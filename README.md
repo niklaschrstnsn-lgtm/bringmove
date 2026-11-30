@@ -72,7 +72,7 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 
 ## Verdienst & Auszahlung (Fahrer)
 
-- Bei jeder Übergabe wird der Fahrerverdienst festgeschrieben: Auftragspreis minus Servicegebühr (`PLATFORM_FEE_PERCENT`, Standard 10 %).
+- Bei jeder Übergabe wird der Fahrerverdienst festgeschrieben: Auftragspreis minus Vermittlungsprovision (`PLATFORM_FEE_PERCENT`, 10 %). Kunden zahlen genau den angenommenen Festpreis, ohne weitere Gebühren.
 - Der Fahrer verbindet sein Bankkonto (IBAN mit Prüfsumme, Kontoinhaber muss zum geprüften Namen passen, Bestätigung per Passwort). Die IBAN wird AES-256-GCM-verschlüsselt gespeichert; jede Änderung löst eine Sicherheits-Benachrichtigung aus.
 - „Jetzt auszahlen“ ab `MIN_PAYOUT_EUR` (Standard 10 €). Verdienst aus Fahrten mit offenem Support-Fall wird zurückgehalten.
 - Auszahlen läuft über den Support: `GET /api/admin/payouts.sepa.xml` erzeugt eine SEPA-Sammelüberweisung (pain.001) für alle beantragten Auszahlungen, die du im Online-Banking hochlädst. Danach `POST /api/admin/payouts/:id/paid` – der Fahrer bekommt eine Push-Nachricht.

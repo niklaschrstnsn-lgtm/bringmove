@@ -30,6 +30,5 @@ Dritter Chat „Futures-Chat-Verbindung“ (Feature-Chat) baut neue Features auf
 
 ## Offene Punkte
 1. **Passwort vergessen / E-Mail bestätigen in der App** – übernimmt laut Nutzer der Feature-Chat (Branch `feature-registrierung-unternehmen`, dort auch neue Registrierungsfelder und dritte Rolle „Unternehmen“). Endpunkte baut der Website-Chat (`POST /api/auth/password/forgot`, `/password/reset`, `/api/me/email/send-verification`, `/api/auth/email/verify`, `emailVerified` in `/api/me`). In der App einbauen, sobald das auf main ist: Link „Passwort vergessen?“ im Login (Text danach: „Falls ein Konto existiert, haben wir dir eine E-Mail mit einem Link geschickt. Er ist 60 Minuten gültig.“) und Hinweis „E-Mail noch nicht bestätigt – erneut senden“.
-2. Buchungsablauf sagt noch „Was möchtest du versenden?“ (aus dem Entwurf) – Nutzer gefragt, ob das geändert werden soll.
-3. Vom Nutzer zu entscheiden: Servicegebühr (Platzhalter 10 %), Mindestauszahlung (Platzhalter 10 €), Zahlungsanbieter für die Kundenzahlung, Hosting, App-Store-Konten.
-4. Noch nie auf einem echten Gerät getestet (nur Web). Bilder in `app/assets/images/brand/` stammen aus dem Design-Entwurf → vor dem Store-Start durch lizenzierte Fotos ersetzen.
+2. Entschieden: 10 % Vermittlungsprovision vom Fahrerpreis, keine Kundengebühr, Mindestauszahlung 10 €, Domain bringmove.de (bringmove.com leitet weiter), Kontakt bringmove@gmail.com. Noch vom Nutzer zu entscheiden: Zahlungsanbieter für die Kundenzahlung, Hosting, App-Store-Konten.
+3. Noch nie auf einem echten Gerät getestet (nur Web). Bilder in `app/assets/images/brand/` stammen aus dem Design-Entwurf → vor dem Store-Start durch lizenzierte Fotos ersetzen.
