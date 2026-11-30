@@ -351,6 +351,11 @@ export function openDb(path = config.dbPath) {
   db.exec(STAFF_SCHEMA);
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
+  const rcols = (db.prepare('PRAGMA table_info(ratings)').all() as Row[]).map(c => c.name);
+  if (!rcols.includes('comment_hidden')) db.exec('ALTER TABLE ratings ADD COLUMN comment_hidden INTEGER NOT NULL DEFAULT 0');
+  const ucols2 = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
+  if (!ucols2.includes('blocked_at')) db.exec('ALTER TABLE users ADD COLUMN blocked_at INTEGER');
+  if (!ucols2.includes('blocked_reason')) db.exec('ALTER TABLE users ADD COLUMN blocked_reason TEXT');
   if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;

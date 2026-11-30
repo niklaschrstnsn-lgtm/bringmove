@@ -3,12 +3,12 @@
   --blue: #1351E8; --blue-dark: #0D3FC0; --navy: #0B1F5B; --ink: #1B2443; --muted: #4F5B7D;
   --line: #E3E8F3; --soft: #EDF2FE; --soft2: #F5F8FE; --bg: #F5F8FE; --card: #FFFFFF;
   --green: #1C9A47; --green-bg: #E3F5E8; --orange: #D9661F; --orange-bg: #FDEEE3; --red: #D0342C; --red-bg: #FBE7E6;
-  --grey-bg: #ECEFF4; --radius: 12px;
+  --grey-bg: #ECEFF4; --radius: 12px; --bar: #1351E8;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); font-size: 15px;
 }
 @media (prefers-color-scheme: dark) {
   :root { --ink: #E6EAF5; --muted: #A4AECA; --line: #2B3555; --soft: #1C2950; --soft2: #141C36; --bg: #0E1430; --card: #151D3A; --grey-bg: #222B48;
-    --green-bg: #12351F; --orange-bg: #3B2414; --red-bg: #3B1716; --navy: #0A132E; }
+    --green-bg: #12351F; --orange-bg: #3B2414; --red-bg: #3B1716; --navy: #0A132E; --bar: #5B87F0; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
@@ -108,3 +108,16 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; }
   .hide-sm { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Diagramm: eine Reihe, dünne Säulen, zurückhaltendes Raster */
+.chart-wrap { position: relative; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .bar { fill: var(--bar); pointer-events: none; }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover, .chart .hit:focus { fill: var(--soft); outline: none; }
+.chart .grid-line { stroke: var(--line); stroke-width: 1; }
+.chart .base-line { stroke: var(--muted); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; pointer-events: none; opacity: 0; white-space: nowrap; }
+.chart-tip.show { opacity: 1; }
+details summary { cursor: pointer; color: var(--blue); margin-top: 8px; }

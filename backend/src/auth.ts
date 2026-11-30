@@ -52,8 +52,9 @@ export function requireAuth(req: FastifyRequest, role?: Auth['role']): Auth {
   const h = req.headers.authorization || '';
   const t = verifyToken(h.startsWith('Bearer ') ? h.slice(7) : '');
   if (!t) fail(401, 'unauthorized', 'Bitte melde dich an.');
-  const s = one('SELECT s.revoked, u.deleted_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.user_id = ?', t!.sid, t!.sub);
+  const s = one('SELECT s.revoked, u.deleted_at, u.blocked_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.user_id = ?', t!.sid, t!.sub);
   if (!s || s.revoked || s.deleted_at) fail(401, 'session_ended', 'Deine Sitzung wurde beendet. Bitte melde dich erneut an.');
+  if (s!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
   run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', now(), t!.sid);
   req.auth = { userId: t!.sub, sid: t!.sid, role: t!.role as Auth['role'] };
   if (role && req.auth.role !== role) fail(403, 'forbidden', 'Keine Berechtigung.');

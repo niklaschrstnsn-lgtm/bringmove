@@ -62,6 +62,7 @@
   const NAV = [
     ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
+    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/stats', 'Statistik', 'stats.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
   function shell(content, counts) {
@@ -155,7 +156,7 @@
       return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Identität', 'Registriert'].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(u => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + u.id; } },
-            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null), el('td', {}, u.email), el('td', {}, ROLE[u.role], u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
+            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, ROLE[u.role], u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
             el('td', {}, u.identity), el('td', { class: 'small' }, fmt(u.createdAt))))))) : empty('Keine Treffer.')];
     },
 
@@ -187,6 +188,45 @@
             el('td', {}, p.status === 'processing' ? el('div', { class: 'row' }, el('button', { onclick: () => set(p, 'paid') }, 'Ausgezahlt'), el('button', { class: 'danger', onclick: () => { const r = prompt('Grund (z. B. Rückläufer):'); if (r) set(p, 'failed', { reason: r }); } }, 'Fehlgeschlagen')) : null)))))) : empty('Noch keine Auszahlungen.')];
     },
 
+    async stats() {
+      const days = views.stats.days || 30;
+      const st = await api('GET', '/staff/stats?days=' + days);
+      const t = st.totals;
+      const tab = (d, l) => el('button', { class: days === d ? 'on' : null, 'aria-pressed': String(days === d), onclick: () => { views.stats.days = d; render(); } }, l);
+      const tile = (n, l) => el('div', { class: 'tile' }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
+      const pct = v => v == null ? '–' : `${String(v).replace('.', ',')} %`;
+      return [el('h1', {}, 'Statistik'), el('div', { class: 'tabs' }, tab(7, '7 Tage'), tab(30, '30 Tage'), tab(90, '90 Tage')),
+        el('h3', {}, 'Umsatz'),
+        el('div', { class: 'grid' }, tile(euro(Math.round(t.revenue * 100)), 'Vermittelter Umsatz (zugestellt)'), tile(euro(Math.round(t.fee * 100)), 'Provision BringMove'),
+          tile(t.avgPrice == null ? '–' : euro(Math.round(t.avgPrice * 100)), 'Ø Auftragspreis')),
+        el('h3', {}, 'Aufträge'),
+        el('div', { class: 'grid' }, tile(t.created, 'Anfragen erstellt'), tile(t.delivered, 'Zugestellt'), tile(t.cancelled, 'Storniert'), tile(pct(t.cancelRate), 'Stornoquote'),
+          tile(t.expired, 'Abgelaufen ohne Fahrer'), tile(t.offersPerOrder == null ? '–' : String(t.offersPerOrder).replace('.', ','), 'Ø Angebote je Anfrage')),
+        barChart('Zugestellte Aufträge pro Tag', st.series, 'delivered', v => `${v} zugestellt`),
+        el('h3', {}, 'Nutzer & Qualität'),
+        el('div', { class: 'grid' }, tile(t.newCustomers, 'Neue Kunden'), tile(t.newDrivers, 'Neue Fahrer'), tile(t.activeDrivers, 'Fahrer mit Fahrten'),
+          tile(t.avgRating == null ? '–' : `${String(t.avgRating).replace('.', ',')} ★`, `Ø Kundenbewertung (${t.ratings})`), tile(t.tickets, 'Support-Fälle')),
+        el('p', { class: 'muted small' }, 'Umsatz = angenommene Fahrerpreise zugestellter Aufträge. Es fließt noch kein Geld über BringMove (Zahlungsanbieter fehlt) – die Provision ist ein Rechenwert.')];
+    },
+
+    async reviews() {
+      const f = views.reviews.f || 'comments';
+      const list = await api('GET', '/staff/reviews?filter=' + (f === 'comments' ? '' : f));
+      const tab = (v, l) => el('button', { class: f === v ? 'on' : null, onclick: () => { views.reviews.f = v; render(); } }, l);
+      const mod = can('reviews.moderate');
+      return [el('h1', {}, 'Bewertungen'), el('div', { class: 'tabs' }, tab('comments', 'Mit Text'), tab('low', '1–2 Sterne'), tab('hidden', 'Ausgeblendet')),
+        el('p', { class: 'muted small' }, 'Ausblenden entfernt nur den Text (z. B. Beleidigung, persönliche Daten, Werbung). Die Sterne zählen weiter – Bewertungen werden nicht gelöscht oder geschönt.'),
+        list.length ? list.map(r => el('div', { class: 'card' }, el('div', { class: 'row between' },
+          el('div', {}, el('strong', {}, '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars)), ' ', el('span', { class: 'small' }, `${r.author.name} (${r.fromRole === 'customer' ? 'Kunde' : 'Fahrer'}) über `),
+            can('users.read') ? el('a', { href: '#/users/' + r.about.id, class: 'small' }, r.about.name) : el('span', { class: 'small' }, r.about.name)),
+          el('span', { class: 'muted small' }, `${r.orderTitle} · ${fmt(r.at)}`)),
+          r.comment ? el('p', { style: 'white-space:pre-wrap' + (r.hidden ? ';opacity:.55;text-decoration:line-through' : '') }, r.comment) : el('p', { class: 'muted small' }, 'Ohne Text'),
+          r.hidden ? pill('ausgeblendet', 'orange') : null,
+          mod && r.comment ? el('div', { style: 'margin-top:8px' }, r.hidden
+            ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/reviews/${r.orderId}/${r.fromRole}/show`, {}), 'Text wieder sichtbar') }, 'Wieder einblenden')
+            : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund (steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/reviews/${r.orderId}/${r.fromRole}/hide`, { reason: why }), 'Text ausgeblendet'); } }, 'Text ausblenden')) : null))
+          : empty('Keine Bewertungen in dieser Ansicht.')];
+    },
     async team() {
       const list = await api('GET', '/staff/team');
       const ROLES = [['owner', 'Inhaber'], ['admin', 'Administration'], ['support', 'Support'], ['viewer', 'Nur lesen']];
@@ -268,7 +308,11 @@
           el('dt', {}, 'Telefon'), el('dd', {}, u.phone || '–', ' ', u.phoneVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
           el('dt', {}, 'Identität'), el('dd', {}, u.identity), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
           el('dt', {}, 'Registriert'), el('dd', {}, fmt(u.createdAt)), el('dt', {}, 'Konto-ID'), el('dd', { class: 'mono' }, u.id)),
-          can('chats.read') && !u.deleted ? el('p', {}, el('a', { href: '#/chats/' + u.id }, 'Support-Chat öffnen')) : null),
+          can('chats.read') && !u.deleted ? el('p', {}, el('a', { href: '#/chats/' + u.id }, 'Support-Chat öffnen')) : null,
+          u.blocked ? el('div', { class: 'note' }, el('strong', {}, 'Gesperrt'), ` seit ${fmt(u.blocked.at)}: ${u.blocked.reason}`) : null,
+          can('users.block') && !u.deleted ? el('div', { class: 'row', style: 'margin-top:8px' }, u.blocked
+            ? el('button', { class: 'secondary', onclick: () => { if (confirm('Konto wieder entsperren?')) act(() => api('POST', `/staff/users/${u.id}/block`, { blocked: false }), 'Konto entsperrt'); } }, 'Entsperren')
+            : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Sperre (intern, steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/users/${u.id}/block`, { reason: why }), 'Konto gesperrt'); } }, 'Konto sperren')) : null),
           u.company ? companyCard(u.company) : null,
           d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Selfie'), el('dd', {}, d.selfieStatus),
             el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
@@ -315,6 +359,34 @@
       body.replaceChildren(el('div', { class: 'photos docs' }, items));
     }).catch(e => body.replaceChildren(el('p', { class: 'error small' }, e.message)));
     return card;
+  }
+
+  /** Einfaches Säulendiagramm (eine Reihe): Titel benennt die Reihe, Hover-Tooltip je Säule, Tabelle als Alternative */
+  function barChart(title, series, key, label) {
+    const W = 720, H = 180, pad = { l: 28, r: 8, t: 10, b: 22 };
+    const max = Math.max(1, ...series.map(x => x[key]));
+    const step = (W - pad.l - pad.r) / series.length, bw = Math.max(2, Math.min(18, step - 2));
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = (tag, attrs, ...kids) => { const n = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); kids.forEach(k => n.append(k)); return n; };
+    const y = v => pad.t + (H - pad.t - pad.b) * (1 - v / max);
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${title}, letzte ${series.length} Tage`, class: 'chart' });
+    const tip = el('div', { class: 'chart-tip', role: 'status' });
+    [0, Math.ceil(max / 2), max].forEach(v => { root.append(svg('line', { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), class: 'grid-line' }), svg('text', { x: pad.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, String(v))); });
+    series.forEach((d, i) => {
+      const x = pad.l + i * step + (step - bw) / 2, v = d[key], h = Math.max(0, H - pad.b - y(v));
+      const day = `${d.date.slice(8, 10)}.${d.date.slice(5, 7)}.`;
+      const hit = svg('rect', { x: pad.l + i * step, y: pad.t, width: step, height: H - pad.t - pad.b, class: 'hit', tabindex: 0, 'aria-label': `${day}: ${label(v)}` });
+      const show = () => { tip.textContent = `${day} · ${label(v)}`; tip.style.left = `${((pad.l + i * step + step / 2) / W) * 100}%`; tip.classList.add('show'); };
+      hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
+      hit.addEventListener('mouseleave', () => tip.classList.remove('show')); hit.addEventListener('blur', () => tip.classList.remove('show'));
+      root.append(hit);
+      if (v > 0) { const r = Math.min(4, bw / 2, h); root.append(svg('path', { class: 'bar', d: `M${x},${H - pad.b} V${y(v) + r} Q${x},${y(v)} ${x + r},${y(v)} H${x + bw - r} Q${x + bw},${y(v)} ${x + bw},${y(v) + r} V${H - pad.b} Z` })); }
+      if (i % Math.ceil(series.length / 8) === 0) root.append(svg('text', { x: pad.l + i * step + step / 2, y: H - 6, 'text-anchor': 'middle', class: 'axis' }, day));
+    });
+    root.append(svg('line', { x1: pad.l, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, class: 'base-line' }));
+    return el('div', { class: 'card' }, el('h2', {}, title), el('div', { class: 'chart-wrap' }, root, tip),
+      el('details', {}, el('summary', { class: 'small' }, 'Als Tabelle anzeigen'), el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Tag'), el('th', {}, 'Wert'))),
+        el('tbody', {}, series.slice().reverse().map(d => el('tr', {}, el('td', {}, d.date.split('-').reverse().join('.')), el('td', {}, d[key]))))))));
   }
 
   function orderTable(list) {
