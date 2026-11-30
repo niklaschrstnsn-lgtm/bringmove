@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { get, uploadPhoto, ApiError, type Order, type Offer } from './api';
@@ -35,4 +35,11 @@ export async function pickAndUpload(source: 'camera' | 'library' = 'camera', fro
   const a = res.assets[0];
   const up = await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg');
   return { ...up, local: a.uri };
+}
+
+/** aktuelle Zeit als State (für relative Zeitangaben), aktualisiert sich regelmäßig */
+export function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), intervalMs); return () => clearInterval(t); }, [intervalMs]);
+  return now;
 }

@@ -8,6 +8,7 @@ import { useMe } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post } from '@/lib/api';
 
+function H({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy}>{t}</T><T size={17}>{s}</T></View>; }
 export default function Onboarding() {
   const me = useMe();
   const resubmit = me.driver?.verification === 'rejected';
@@ -26,7 +27,6 @@ export default function Onboarding() {
   const Steps = <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>{[1, 2, 3, 4].map(i => <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>{i > 1 && <View style={{ width: 32, height: 2, backgroundColor: C.stepLine }} />}
     <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
       {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>)}</View>;
-  const H = ({ t, s }: { t: string; s: string }) => <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy}>{t}</T><T size={17}>{s}</T></View>;
   return (
     <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : 'Fahrer werden'} sub={`Schritt ${step} von 4`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
       footer={<Button label={step < 4 ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < 4} disabled={!valid} loading={busy} onPress={next} />}>

@@ -12,6 +12,6 @@ export default function Edit() {
   return <Screen header={<HeaderSub title={L[field]} />}>
     <Field label={L[field]} value={v} onChangeText={setV} keyboardType={field === 'phone' ? 'phone-pad' : field === 'email' ? 'email-address' : 'default'} autoCapitalize={field === 'middleName' ? 'words' : 'none'} placeholder={field === 'phone' ? '+49 151 12345678' : undefined} />
     <ErrorText>{error}</ErrorText><Info tone="grey">{H[field]}</Info>
-    <Button label="Speichern" loading={busy} onPress={async () => { if (await run(() => patch('/me', { [field]: v }), { title: 'Gespeichert' })) field === 'phone' ? router.replace('/customer/verify') : router.back(); }} />
+    <Button label="Speichern" loading={busy} onPress={async () => { if (await run(() => patch('/me', { [field]: v }), { title: 'Gespeichert' })) { if (field === 'phone') router.replace('/customer/verify'); else router.back(); } }} />
   </Screen>;
 }

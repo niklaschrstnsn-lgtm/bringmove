@@ -50,6 +50,7 @@ async function registerPush() {
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
     if (status !== 'granted') return;
+    // eslint-disable-next-line import/namespace -- Enum wird von expo-notifications exportiert (tsc prüft es)
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'BringMove', importance: Notifications.AndroidImportance.HIGH });
     const projectId = (Constants.expoConfig?.extra as any)?.eas?.projectId || (Constants as any).easConfig?.projectId;
     if (!projectId) return; // ohne EAS-Projekt keine Push-Tokens
@@ -90,7 +91,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
   const logout = useCallback(async () => { try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 4200); }, []);
-  const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); d ? await storage.set(DRAFT_KEY, JSON.stringify(d)) : await storage.del(DRAFT_KEY); }, []);
+  const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); if (d) await storage.set(DRAFT_KEY, JSON.stringify(d)); else await storage.del(DRAFT_KEY); }, []);
 
   return (
     <SessionCtx.Provider value={{ ready, token, me: meQ.data, login, register, logout, toast, showToast, hideToast: () => setToast(null), draft, saveDraft }}>
@@ -109,5 +110,5 @@ export function useNotificationToasts() {
       get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
     }
     seen.current = me.unreadNotifications;
-  }, [me?.unreadNotifications]);
+  }, [me, showToast]);
 }

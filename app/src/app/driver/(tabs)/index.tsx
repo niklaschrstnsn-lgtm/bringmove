@@ -6,13 +6,14 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Segmented, Soft, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
-import { useAction } from '@/lib/hooks';
+import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Order } from '@/lib/api';
 import { ago, dmy, money } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
-  const isNew = Date.now() - o.createdAt < 20 * 60_000 && !o.myOffer;
+  const now = useNow();
+  const isNew = now - o.createdAt < 20 * 60_000 && !o.myOffer;
   return (
     <Card onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 12, padding: 10 }}>
       <View><Thumb uri={o.image} size={92} />{isNew && <View style={{ position: 'absolute', top: 0, left: 0, backgroundColor: C.orangeBg, paddingHorizontal: 8, paddingVertical: 3, borderTopLeftRadius: 12, borderBottomRightRadius: 10 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}</View>

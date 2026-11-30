@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, SectionHeader, Sheet, T } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useSession, refreshAll } from '@/lib/session';
+import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { del } from '@/lib/api';
 import { dmy } from '@/lib/format';

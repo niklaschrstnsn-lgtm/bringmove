@@ -23,7 +23,7 @@ export const storage = {
 };
 let token: string | null = null;
 let onUnauthorized: () => void = () => {};
-export const setToken = async (t: string | null) => { token = t; t ? await storage.set(KEY, t) : await storage.del(KEY); };
+export const setToken = async (t: string | null) => { token = t; if (t) await storage.set(KEY, t); else await storage.del(KEY); };
 export const loadToken = async () => (token = await storage.get(KEY));
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 

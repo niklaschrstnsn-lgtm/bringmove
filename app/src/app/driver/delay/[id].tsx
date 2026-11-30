@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, ChoiceChips, Field, HeaderSub, Info, Loading, Screen, Select, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';

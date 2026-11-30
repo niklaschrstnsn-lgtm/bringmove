@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button, Card, Chip, H1, HeaderMain, Icon, IconFill, Info, LinkBtn, MapSvg, NumSteps, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
-import { useOrders } from '@/lib/hooks';
+import { useNow, useOrders } from '@/lib/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { get, type Order, type Track } from '@/lib/api';
 import { ago, dmy, firstName, hm, money, rating, theItem, DISTRICTS } from '@/lib/format';
@@ -153,6 +153,7 @@ export default function CustomerHome() {
   const active = useOrders('active', !!token && me?.role === 'customer');
   const past = useOrders('past', !!token && me?.role === 'customer');
   const [hideInfo, setHideInfo] = useState(false);
+  const now = useNow();
   const request = () => {
     if (token && me && me.registration.done < 3) { router.push('/customer/verify'); return; }
     router.push('/customer/request');
@@ -178,7 +179,7 @@ export default function CustomerHome() {
   if (!me) return <Screen header={<HeaderMain role="customer" />}><View /></Screen>;
 
   const o = active.data?.[0];
-  const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && Date.now() - x.times.delivered < 14 * 86400_000);
+  const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const lastPast = past.data?.[0];
   const greeting = (
     <View style={{ gap: 6, paddingTop: 6 }}><H1>Hallo, {me.firstName}!</H1><T w="medium" size={20} color={C.navy} style={{ lineHeight: 25 }}>Was möchtest du heute transportieren lassen?</T>

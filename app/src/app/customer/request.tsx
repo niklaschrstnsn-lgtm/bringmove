@@ -7,7 +7,7 @@ import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Order } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, availableSlots, isoDate, addDays, money } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, availableSlots, isoDate, money } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
@@ -36,27 +36,41 @@ function errorsFor(r: Req, step: number) {
   return e;
 }
 
+function Title({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 34 }}>{t}</T><T size={17}>{s}</T></View>; }
+function ZipHint({ zip }: { zip: string }) { return DISTRICTS[zip] ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{DISTRICTS[zip]} – im Servicegebiet</T></View> : null; }
+function Sum({ icon, label, value, onPress }: { icon: any; label: string; value: string; onPress: () => void }) {
+return (
+  <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: '#fff' }}>
+    <Icon name={icon} size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{label}</T><T>{value}</T></View><T w="semibold" size={14} color={C.blue}>Ändern</T>
+  </Pressable>
+);
+}
+
 export default function RequestWizard() {
   const params = useLocalSearchParams<{ step?: string; from?: string }>();
+  const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
+  if (params.from && !from.data) return <Screen header={<HeaderSub title="Transport anfragen" />}><View /></Screen>;
+  return <Wizard step0={Number(params.step ?? 1)} from={from.data} />;
+}
+
+function Wizard({ step0, from }: { step0: number; from?: Order }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const addr = me?.addresses?.[0];
   const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
-  const [r, setR] = useState<Req>(() => draft as Req ?? {
-    title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
-    dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1],
+  const [r, setR] = useState<Req>(() => {
+    const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
+      dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
+    if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
+      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes };
+    return (draft as Req) ?? base;
   });
-  const [step, setStep] = useState(Number(params.step ?? 1));
+  const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
-  const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
-  useEffect(() => {
-    const o = from.data; if (!o) return;
-    setR(x => ({ ...x, title: o.title, category: o.category, size: o.size, value: String(o.value).replace('.', ','), pickupStreet: o.pickup.street ?? '', pickupZip: o.pickup.zip, sellerName: o.pickup.sellerName ?? '', sellerPhone: o.pickup.sellerPhone ?? '', dropStreet: o.drop.street ?? '', dropZip: o.drop.zip, notes: o.notes }));
-  }, [from.data]);
-  useEffect(() => { if (!token) void saveDraft(r); }, [r]); // Gäste: Entwurf lokal sichern
+  useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
   const errs = useMemo(() => (showErr ? errorsFor(r, step) : {}), [r, step, showErr]);
@@ -105,13 +119,6 @@ export default function RequestWizard() {
         </View></View>)}
     </View>
   );
-  const Title = ({ t, s }: { t: string; s: string }) => <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 34 }}>{t}</T><T size={17}>{s}</T></View>;
-  const ZipHint = ({ zip }: { zip: string }) => DISTRICTS[zip] ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{DISTRICTS[zip]} – im Servicegebiet</T></View> : null;
-  const Sum = ({ icon, label, value, to }: { icon: any; label: string; value: string; to: number }) => (
-    <Pressable onPress={() => setStep(to)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: '#fff' }}>
-      <Icon name={icon} size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{label}</T><T>{value}</T></View><T w="semibold" size={14} color={C.blue}>Ändern</T>
-    </Pressable>
-  );
 
   const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? 'Anmelden und veröffentlichen' : 'Anfrage veröffentlichen';
   return (
@@ -158,11 +165,11 @@ export default function RequestWizard() {
       </>}
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
-        <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} to={1} />
-        <Sum icon="expand" label="Größe" value={`${r.size} · Warenwert ${money(Number(r.value.replace(',', '.')))}`} to={1} />
-        <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} to={2} />
-        <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} to={3} />
-        <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} to={3} />
+        <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={() => setStep(1)} />
+        <Sum icon="expand" label="Größe" value={`${r.size} · Warenwert ${money(Number(r.value.replace(',', '.')))}`} onPress={() => setStep(1)} />
+        <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={() => setStep(2)} />
+        <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
+        <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.</Info>}
       </>}

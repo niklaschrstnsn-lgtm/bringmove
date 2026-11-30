@@ -9,6 +9,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { get, type Case, type Order } from '@/lib/api';
 import { ago, dmy, money, short } from '@/lib/format';
 import { OfferRow } from './index';
+import { useNow } from '@/lib/hooks';
 
 const SORTS: Record<string, string> = { new: 'Neueste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
 export default function DriverOrders() {
@@ -17,6 +18,7 @@ export default function DriverOrders() {
   const [seg, setSeg] = useState(params.seg ?? 'near');
   const [sort, setSort] = useState('new');
   const [filter, setFilter] = useState('Alle');
+  const now = useNow();
   const market = useQuery({ queryKey: ['market', sort], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}`), enabled: seg === 'near', refetchInterval: 8000 });
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
@@ -38,7 +40,7 @@ export default function DriverOrders() {
             <Thumb uri={o.image} size={76} />
             <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {o.size}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
               <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
-            {Date.now() - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
+            {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
           </Card>
         ))}
         {market.data && !market.data.length && <Empty title="Aktuell keine neuen Anfragen" text="Wir benachrichtigen dich, sobald neue Aufträge eingehen." />}

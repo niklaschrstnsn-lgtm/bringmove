@@ -1,27 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Soft, T, Card } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { del, post } from '@/lib/api';
+import { del, post, type Order } from '@/lib/api';
 import { ago, money, PRICE_HINT } from '@/lib/format';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
+  if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
+  return <JobBody o={q.data} />;
+}
+
+function JobBody({ o }: { o: Order }) {
+  const id = o.id;
   const { me } = useSession();
   const { run, busy } = useAction();
-  const [price, setPrice] = useState<number | null>(null);
-  const o = q.data;
-  useEffect(() => { if (o && price == null) { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; setPrice(o.myOffer?.price ?? Math.round((lo + hi)) / 2); } }, [o]);
-  if (!o) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
+  const [price, setPrice] = useState<number>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? Math.round(lo + hi) / 2; });
   const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
   const mine = o.myOffer, pending = mine?.status === 'pending';
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
-  const p = price ?? lo;
+  const p = price;
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>

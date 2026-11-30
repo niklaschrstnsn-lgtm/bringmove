@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View, Platform } from 'react-native';
+import { TextInput, View, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, HeaderSub, Icon, Info, Row, List, Screen, SectionHeader, T } from '@/components/ui';

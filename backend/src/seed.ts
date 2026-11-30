@@ -65,6 +65,11 @@ export function seed() {
   order({ customer: anna, title: 'Kleiner Esstisch', img: 'tisch', size: 'M', value: 70, p: ['Rheinstraße 40', '64283'], d: ['Heidelberger Landstraße 95', '64297'], date: addDays(today, 1), slot: '14:00–16:00', status: 'open', offers: [[jonas, 18, 'pending'], [lena, 21, 'pending']], ageMin: 35 });
   order({ customer: peter, title: 'Waschmaschine', img: 'wasch', cat: 'Elektrogeräte', size: 'L', value: 100, p: ['Hofgasse 2', '64347'], d: ['Jägertorstraße 30', '64289'], date: addDays(today, 1), slot: '08:00–10:00', status: 'open', offers: [[murat, 32, 'pending']], notes: '2. OG, kein Aufzug', ageMin: 180 });
   order({ customer: anna, title: 'Umzugskartons (5 Stück)', img: 'kartons', cat: 'Kartons & Kisten', size: 'S', value: 30, p: ['Sandstraße 14', '64285'], d: ['Eberstädter Straße 5', '64319'], date: addDays(today, 2), slot: '16:00–18:00', status: 'open', offers: [[lena, 15, 'pending'], [murat, 17, 'pending']], ageMin: 300 });
+  const note = (uid: string, type: string, title: string, body: string, ago: number, read = true, link?: object) =>
+    run('INSERT INTO notifications (id, user_id, type, title, body, data, read, created_at) VALUES (?,?,?,?,?,?,?,?)', id('n'), uid, type, title, body, JSON.stringify({ link }), read ? 1 : 0, now() - ago);
+  note(niklas, 'delivered', 'Auftrag abgeschlossen', 'Kleiner Esstisch wurde zugestellt.', 21 * 86400_000);
+  note(jonas, 'delivered', 'Fahrt abgeschlossen', 'Bücherregal wurde übergeben. 21,00 € verdient.', 18 * 86400_000);
+  note(jonas, 'new_request', 'Neue Transportanfrage in deiner Nähe', 'Kleiner Esstisch · Darmstadt-Mitte → Darmstadt-Eberstadt', 35 * 60_000, true);
   console.log(`Demo-Daten angelegt. Passwort für alle Demo-Konten: ${DEMO_PASSWORD}`);
   console.log('Kunde: niklas.berger@mail.de · Fahrer: jonas.meier@mail.de · Admin: support@bringmove.de');
 }

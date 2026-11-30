@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Bell, Empty, HeaderTitle, Icon, Screen, T, Thumb, Button } from '@/components/ui';
+import { Bell, Empty, HeaderTitle, Icon, Screen, T, Thumb, Button } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { get, type Thread } from '@/lib/api';

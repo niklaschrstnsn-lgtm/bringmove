@@ -54,7 +54,7 @@ export function normPhone(s: string): string {
   if (!/^\+\d{9,15}$/.test(n)) fail(400, 'phone', 'Bitte gib eine gültige Handynummer ein.');
   return n;
 }
-export const maskPhone = (p?: string | null) => p ? p.slice(0, 6) + ' •••• ' + p.slice(-4) : null;
+export const maskPhone = (p?: string | null) => !p ? null : p.startsWith('+49') ? `+49 ${p.slice(3, 6)} •••• ${p.slice(-4)}` : `${p.slice(0, 6)} •••• ${p.slice(-4)}`;
 export function district(zip: string, field: string) {
   const d = DISTRICTS[zip];
   if (!d) fail(400, 'service_area', /^\d{5}$/.test(zip) ? `${field}: Diese PLZ liegt außerhalb des Servicegebiets.` : `${field}: Bitte gib eine gültige PLZ an.`);

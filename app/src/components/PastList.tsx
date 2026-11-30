@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Empty, Icon, T } from './ui';
 import { C } from '@/lib/theme';
-import { useOrders } from '@/lib/hooks';
+import { useNow, useOrders } from '@/lib/hooks';
 import { get, type Case } from '@/lib/api';
 import { PastCard } from '@/app/customer/(tabs)/index';
 
@@ -15,12 +15,12 @@ export function FilterChips({ value, onChange, extra }: { value: string; onChang
 export function PastList() {
   const past = useOrders('past');
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases') });
-  const [f, setF] = useState('Alle'); const [recent, setRecent] = useState(false);
+  const [f, setF] = useState('Alle'); const [recent, setRecent] = useState(false); const now = useNow();
   let list = past.data ?? [];
   if (f === 'Abgeschlossen') list = list.filter(o => o.status === 'delivered');
   if (f === 'Storniert') list = list.filter(o => o.status !== 'delivered');
   if (f === 'Problem/Klärung') list = list.filter(o => cases.data?.some(c => c.orderId === o.id));
-  if (recent) list = list.filter(o => Date.now() - (o.times.delivered ?? o.createdAt) < 30 * 86400_000);
+  if (recent) list = list.filter(o => now - (o.times.delivered ?? o.createdAt) < 30 * 86400_000);
   return <>
     <FilterChips value={f} onChange={setF} extra={<Pressable onPress={() => setRecent(!recent)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={C.navy}>{recent ? 'Letzte 30 Tage' : 'Zeitraum'}</T><Icon name="down" size={14} /></Pressable>} />
     {list.length ? list.map(o => <PastCard key={o.id} o={o} again />) : <Empty title="Keine Aufträge" text="Für diesen Filter gibt es keine Aufträge." />}

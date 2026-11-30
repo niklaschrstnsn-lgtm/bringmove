@@ -18,7 +18,7 @@ export default function Verify() {
   const item = (done: boolean, label: string, sub: string) => <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}><IconFill name={done ? 'ok' : 'pending'} size={26} color={done ? C.green : C.disabled} /><View><T w="bold">{label}</T><T size={13} color={C.muted}>{sub}</T></View></View>;
   async function finish() {
     await refreshAll();
-    if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); showToast({ title: 'Identität bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Identität bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
+    if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Identität bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Identität bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
     else showToast({ title: 'Identität bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
   }

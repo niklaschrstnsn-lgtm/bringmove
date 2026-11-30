@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { Button, Field, HeaderSub, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useSession } from '@/lib/session';
+import { useSession, refreshAll } from '@/lib/session';
 import { ApiError } from '@/lib/api';
 import { publishDraft, type Req } from '@/lib/draft';
 
@@ -25,7 +25,7 @@ export default function Login() {
       if (me.role === 'driver') { router.replace('/driver'); showToast({ title: `Willkommen zurück, ${me.firstName}!` }); return; }
       if (publish && draft) {
         if (me.registration.done < 3) { router.replace('/customer/verify'); return; }
-        await publishDraft(draft as Req); await saveDraft(null);
+        await publishDraft(draft as Req); await saveDraft(null); await refreshAll();
         showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
       } else showToast({ title: `Willkommen zurück, ${me.firstName}!` });
       router.replace('/customer');
