@@ -113,7 +113,8 @@ const LOCAL: Record<string, any> = {
   hero: require('@/assets/images/products/hero.jpg'), sessel: require('@/assets/images/products/sessel.jpg'), sesselbig: require('@/assets/images/products/sesselbig.jpg'),
 };
 export function Thumb({ uri, local, size = 72, h, radius = 12 }: { uri?: string | null; local?: keyof typeof LOCAL; size?: number; h?: number; radius?: number }) {
-  const src = local ? LOCAL[local] : uri ? { uri } : LOCAL.sessel;
+  if (!local && !uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
+  const src = local ? LOCAL[local] : { uri: uri! };
   return <Image source={src} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
 }
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {

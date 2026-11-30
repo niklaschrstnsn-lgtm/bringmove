@@ -35,6 +35,17 @@ Auf dem Handy erreicht die App das Backend automatisch über die IP des Rechners
 
 Am besten zwei Geräte bzw. ein Gerät und einen Browser nehmen: eins als Kunde, eins als Fahrer.
 
+## Startseite
+
+Die Startseite ist Landingpage und zentraler Einstieg (`app/src/components/StartPage.tsx`):
+
+- **Header:** Menü, BringMove-Logo, Benachrichtigungen (nur angemeldet). **Hero:** „Du kaufst etwas. Wir bringen es zu dir.“ mit Darmstadt-Motiv und den 4 Schritten.
+- **„Jetzt Lieferung buchen“:** Gäste starten den bestehenden Buchungsablauf (Anfrage wird gespeichert, am Ende Anmeldung/Registrierung). Angemeldete Kunden buchen direkt, bei unvollständiger Registrierung zuerst die Identitätsprüfung.
+- **Als Kunde / Als Fahrer registrieren, Anmelden, Fahrerwerbung, Hilfe:** führen in die vorhandene Registrierung (Rolle vorausgewählt), Anmeldung und Hilfe – es gibt keine zweite Anmeldung.
+- **Angemeldete Kunden** sehen statt Registrierung und Anmeldung ihre nächste Aufgabe und die laufenden Aufträge (echte Daten, mit Status und Link zum Auftrag).
+
+Das Darmstadt-Bild und das Auto stammen aus dem Design-Entwurf. Für den Store-Start am besten durch lizenzierte Fotos ersetzen: `app/assets/images/brand/hero-darmstadt.jpg` und `promo-car.jpg`.
+
 ## Ablauf eines Auftrags
 
 ```
@@ -69,7 +80,7 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 
 ## Animationen
 
-- **Start:** Das System-Startbild (blauer Hintergrund, weißer Würfel) geht nahtlos in ein animiertes Intro über – Würfel hüpft, Speed-Lines und „BringMove“ erscheinen, das Paket fährt los und gibt die App frei (`app/src/components/Intro.tsx`).
+- **Start:** Das System-Startbild (schwarzer Grund, leuchtendes BringMove-Logo) geht nahtlos in ein animiertes Intro über – das Logo leuchtet auf, „BringMove“ erscheint Buchstabe für Buchstabe, das Paket fährt los und gibt die App frei (`app/src/components/Intro.tsx`).
 - **Fahrt abgeschlossen:** Konfetti, animierter Haken, Verdienst zählt hoch, Vibration, direkt den Kunden bewerten (`app/src/app/driver/complete/[id].tsx`).
 - Außerdem: einblendende Karten, animierter Statuswechsel auf der Kunden-Startseite, pulsierender Online-Punkt, wachsende Balken im Verdienst-Diagramm. Die Einstellung „Bewegung reduzieren“ des Systems wird respektiert.
 

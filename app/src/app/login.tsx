@@ -1,17 +1,14 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import Svg, { Path } from 'react-native-svg';
+import { Logo as BrandLogo } from '@/components/Start';
 import { Button, Field, HeaderSub, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
-import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError } from '@/lib/api';
 import { publishDraft, type Req } from '@/lib/draft';
 
 export function Logo() {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 18 }}>
-    <Svg width={64} height={44} viewBox="0 0 64 44"><Path d="M2 14h14M6 21h10M2 28h14" stroke={C.blue} strokeWidth={4} strokeLinecap="round" /><Path d="M40 2 60 12v20L40 42 20 32V12z" fill={C.blue} /><Path d="M20 12l20 10 20-10M40 22v20" stroke="#fff" strokeWidth={2.5} fill="none" /><Path d="M30 7l20 10" stroke="#8FB0FF" strokeWidth={3} /></Svg>
-    <T w="extrabold" size={32} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 38 }}>BringMove</T></View>;
+  return <View style={{ alignItems: 'center', marginTop: 18 }}><BrandLogo height={52} /></View>;
 }
 
 export default function Login() {

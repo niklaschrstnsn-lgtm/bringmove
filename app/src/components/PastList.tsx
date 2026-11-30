@@ -1,11 +1,29 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Empty, Icon, T } from './ui';
+import { Card, Chip, Empty, Icon, Stars, T, Thumb } from './ui';
 import { C } from '@/lib/theme';
 import { useNow, useOrders } from '@/lib/hooks';
-import { get, type Case } from '@/lib/api';
-import { PastCard } from '@/app/customer/(tabs)/index';
+import { get, type Case, type Order } from '@/lib/api';
+import { router } from 'expo-router';
+import { dmy } from '@/lib/format';
+
+export function PastCard({ o, again }: { o: Order; again?: boolean }) {
+  return (
+    <Card onPress={() => router.push(`/customer/order/${o.id}`)} style={{ flexDirection: 'row', gap: 16, padding: 12 }}>
+      <Thumb uri={o.image} size={104} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <T w="bold" size={18} color={C.navy}>{o.title}</T>
+        <View style={{ flexDirection: 'row', gap: 8 }}><Icon name="cal" size={16} /><T size={14}>{dmy(o.times.delivered ?? o.times.cancelled ?? o.createdAt)}</T></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}><Icon name="route" size={16} /><T size={14} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
+        {o.driver && <View style={{ flexDirection: 'row', gap: 8 }}><Icon name="users" size={16} /><T size={14}>{o.driver.name}</T></View>}
+        <Chip label={o.status === 'delivered' ? 'Abgeschlossen' : o.status === 'expired' ? 'Abgelaufen' : 'Storniert'} tone={o.status === 'delivered' ? 'green' : 'grey'} />
+        {o.myRating && <Stars value={o.myRating.stars} size={17} />}
+        {again && <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { from: o.id } })}><T w="semibold" size={13.5} color={C.blue} style={{ textDecorationLine: 'underline' }}>Ähnlichen Transport erneut anfragen</T></Pressable>}
+      </View>
+    </Card>
+  );
+}
 
 const FILTERS = ['Alle', 'Abgeschlossen', 'Storniert', 'Problem/Klärung'];
 export function FilterChips({ value, onChange, extra }: { value: string; onChange: (v: string) => void; extra?: React.ReactNode }) {
