@@ -28,7 +28,7 @@ function lastMail(to: string, template?: string): Record<string, any> {
 const PW = 'Sicher!Passwort1';
 
 test('Registrierung verschickt Bestätigungslink; Bestätigen setzt emailVerified', async () => {
-  const r = await call('POST', '/auth/register', { role: 'customer', email: 'kira@example.de', password: PW, firstName: 'Kira', lastName: 'Test' });
+  const r = await call('POST', '/auth/register', { role: 'customer', email: 'kira@example.de', password: PW, acceptTerms: true, firstName: 'Kira', lastName: 'Test' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.user.emailVerified, false);
   const mail = lastMail('kira@example.de', 'verifyEmail');
@@ -43,7 +43,7 @@ test('Registrierung verschickt Bestätigungslink; Bestätigen setzt emailVerifie
 });
 
 test('E-Mail ändern: neue Adresse muss bestätigt werden, alte wird informiert, alter Link wird ungültig', async () => {
-  const r = await call('POST', '/auth/register', { role: 'customer', email: 'alt@example.de', password: PW, firstName: 'Alt', lastName: 'Test' });
+  const r = await call('POST', '/auth/register', { role: 'customer', email: 'alt@example.de', password: PW, acceptTerms: true, firstName: 'Alt', lastName: 'Test' });
   const oldLink = lastMail('alt@example.de', 'verifyEmail').token;
   await call('PATCH', '/me', { email: 'neu@example.de' }, r.body.token);
   assert.equal(lastMail('alt@example.de', 'emailChangedNotice').template, 'emailChangedNotice');
@@ -54,7 +54,7 @@ test('E-Mail ändern: neue Adresse muss bestätigt werden, alte wird informiert,
 
 test('Passwort vergessen: gleiche Antwort für unbekannte Adressen, Reset beendet Sitzungen', async () => {
   resetEmailThrottle();
-  const reg = await call('POST', '/auth/register', { role: 'driver', email: 'fahrer@example.de', password: PW, firstName: 'Fritz', lastName: 'Test' });
+  const reg = await call('POST', '/auth/register', { role: 'driver', email: 'fahrer@example.de', password: PW, acceptTerms: true, phone: '0151 7654321', firstName: 'Fritz', lastName: 'Test' });
   const unknown = await call('POST', '/auth/password/forgot', { email: 'gibtsnicht@example.de' });
   const known = await call('POST', '/auth/password/forgot', { email: 'Fahrer@Example.de' });
   assert.deepEqual(unknown, known);

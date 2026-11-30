@@ -8,6 +8,7 @@ import { useMe, useSession, refreshAll } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post } from '@/lib/api';
 import { publishDraft, type Req } from '@/lib/draft';
+import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Verify() {
   const me = useMe();
@@ -25,7 +26,8 @@ export default function Verify() {
   return (
     <Screen header={<HeaderSub title="Identität bestätigen" />}>
       <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>Damit nur echte Personen Transporte anfragen.</T>
-      <Card padded>{item(true, 'E-Mail bestätigt', me.email)}{item(me.phoneVerified, 'Handynummer bestätigt', me.phone ?? 'Noch nicht hinterlegt')}{item(me.identityStatus === 'verified', 'Identität bestätigt', me.identityStatus === 'pending' ? 'Wird geprüft …' : 'Ausweis oder Reisepass')}</Card>
+      <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, 'Handynummer bestätigt', me.phone ?? 'Noch nicht hinterlegt')}{item(me.identityStatus === 'verified', 'Identität bestätigt', me.identityStatus === 'pending' ? 'Wird geprüft …' : 'Ausweis oder Reisepass')}</Card>
+      <EmailVerifyHint me={me} />
       {!me.phoneVerified ? <Soft style={{ gap: 12 }}>
         <T w="bold" size={18} color={C.navy}>Handynummer bestätigen</T>
         {!sent ? <>

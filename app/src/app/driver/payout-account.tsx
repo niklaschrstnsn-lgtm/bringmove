@@ -22,7 +22,7 @@ function ibanOk(raw: string) {
 export default function PayoutAccount() {
   const me = useMe();
   const e = useQuery({ queryKey: ['earnings', 0], queryFn: () => get<Earnings>('/driver/earnings') });
-  const [holder, setHolder] = useState(`${me.firstName} ${me.lastName}`);
+  const [holder, setHolder] = useState(me.company?.name ?? `${me.firstName} ${me.lastName}`);
   const [iban, setIban] = useState(''); const [pw, setPw] = useState('');
   const { run, busy, error } = useAction();
   const clean = iban.replace(/\s/g, '');
@@ -42,7 +42,7 @@ export default function PayoutAccount() {
       {ibanOk(clean) && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>IBAN gültig</T></View>}
       <Field icon="lock" label="Passwort zur Bestätigung" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
       <ErrorText>{error}</ErrorText>
-      <Info>{'Das Konto muss auf deinen geprüften Namen laufen. Die IBAN wird verschlüsselt gespeichert. Bei jeder Änderung bekommst du eine Benachrichtigung.'}</Info>
+      <Info>{(me.company ? `Das Konto muss auf dein Unternehmen laufen (${me.company.name}).` : 'Das Konto muss auf deinen geprüften Namen laufen.') + ' Die IBAN wird verschlüsselt gespeichert. Bei jeder Änderung bekommst du eine Benachrichtigung.'}</Info>
     </Screen>
   );
 }

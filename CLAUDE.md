@@ -7,7 +7,9 @@ Anleitung, Regeln und Live-Betrieb stehen in `README.md` – diese Datei ergänz
 - `app/` – Expo SDK 58, Expo Router (`src/app/`), TypeScript, React Compiler an. Design-System in `src/components/ui.tsx`, Startseite in `src/components/StartPage.tsx` + `Start.tsx`.
 - `backend/` – Node ≥ 22.13 mit `--experimental-strip-types`, Fastify, `node:sqlite`. Logik in `src/orders.ts`, `src/payouts.ts`, Routen in `src/app.ts`.
 - `backend/demo/` + `demo/build.mjs` – Browser-Demo (Backend als Browser-Paket). Veröffentlicht als Artifact: https://claude.ai/artifact/TMfwT4khtKC7PKxGpbZVfr (neu bauen mit `node demo/build.mjs`, dann mit derselben Artifact-URL neu veröffentlichen).
+- `backend/src/staff.ts` + `backend/console/` – Support-Konsole (`/console/`, Rollen Inhaber/Administration/Support/Nur lesen, Tickets, Notizen, Audit). Tests: `backend/test/staff.test.ts`.
 - `prototype/` – alter HTML-Prototyp, nur Referenz.
+- **Projektwissen:** `docs/PROJECT_STATUS.md` (Bestandsaufnahme, Tests, Fehler, Verlauf – hier zuerst lesen), `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/SECURITY.md`, `docs/LEGAL_CHECKLIST.md`, `HUMAN_TASKS.md` (Aufgaben für den Eigentümer).
 
 ## Vor dem Abschluss jeder Änderung
 ```bash
@@ -22,6 +24,7 @@ Danach im Browser prüfen (Expo Web-Export + Playwright). Achtung: Klicks testen
 - React Compiler: keine Komponenten im Render definieren, kein `Date.now()` im Render (→ `useNow()`), Animated-Werte per `useState(() => new Animated.Value(0))[0]`.
 - Backend muss im Browser laufen (Demo): nur die `node:crypto`-Funktionen aus `backend/demo/shims/crypto.ts`, keine weiteren `node:*`-Module, keine Nicht-ASCII-Zeichen in Regex-Literalen (`ä` schreiben).
 - `backend/src/domain.ts`: Format von DISTRICTS, CATEGORIES, MAX_VALUE_CENTS, SLOTS, PROHIBITED nicht umbauen – die Website liest sie per Regex.
+- **Kontoarten:** Kunde, Fahrer, Transportunternehmen. Ein Unternehmen ist technisch ein Fahrerkonto (`users.role = 'driver'`, `drivers.account_type = 'company'`) mit Firmendaten in `companies` (`backend/src/company.ts`). Registrierung mit `role: 'company'`, `companyName`, `legalForm`; Firmendaten per `PUT /api/company` vor `POST /api/driver/onboarding`. `/api/me` liefert `accountType` und `company`. Auszahlungskonto muss auf die Firma laufen. Registrierung verlangt `acceptTerms: true`; Fahrer/Unternehmen brauchen eine Handynummer.
 - Demo-Konten (Passwort `BringMove!2026`): niklas.berger@mail.de (Kunde), jonas.meier@mail.de (Fahrer).
 
 ## Zusammenarbeit mit dem Website-Chat
@@ -29,6 +32,6 @@ Eine zweite Sitzung („Bringmove Webseite“) baut die Website auf Branch `webs
 Dritter Chat „Futures-Chat-Verbindung“ (Feature-Chat) baut neue Features auf eigenen Branches; vor Änderungen an `app/` kündigt er die Bereiche an. Wichtige Änderungen per send_message an die anderen Chats melden.
 
 ## Offene Punkte
-1. **Passwort vergessen / E-Mail bestätigen in der App** – übernimmt laut Nutzer der Feature-Chat (Branch `feature-registrierung-unternehmen`, dort auch neue Registrierungsfelder und dritte Rolle „Unternehmen“). Endpunkte baut der Website-Chat (`POST /api/auth/password/forgot`, `/password/reset`, `/api/me/email/send-verification`, `/api/auth/email/verify`, `emailVerified` in `/api/me`). In der App einbauen, sobald das auf main ist: Link „Passwort vergessen?“ im Login (Text danach: „Falls ein Konto existiert, haben wir dir eine E-Mail mit einem Link geschickt. Er ist 60 Minuten gültig.“) und Hinweis „E-Mail noch nicht bestätigt – erneut senden“.
+1. Erledigt (Feature-Chat): „Passwort vergessen?“ im Login und unter Passwort ändern (`app/src/app/forgot.tsx`), Hinweis „E-Mail noch nicht bestätigt – erneut senden“ (`components/EmailVerify.tsx`) in Profil und Identitätsprüfung. Offen: Fahrer einladen / mehrere Fahrer pro Unternehmen.
 2. Entschieden: 10 % Vermittlungsprovision vom Fahrerpreis, keine Kundengebühr, Mindestauszahlung 10 €, Domain bringmove.de (bringmove.com leitet weiter), Kontakt bringmove@gmail.com. Noch vom Nutzer zu entscheiden: Zahlungsanbieter für die Kundenzahlung, Hosting, App-Store-Konten.
 3. Noch nie auf einem echten Gerät getestet (nur Web). Bilder in `app/assets/images/brand/` stammen aus dem Design-Entwurf → vor dem Store-Start durch lizenzierte Fotos ersetzen.
