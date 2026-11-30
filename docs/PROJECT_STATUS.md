@@ -92,7 +92,7 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | B-1 | Im Entwicklungsmodus ohne `ADMIN_KEY` sind `/api/admin/*` offen (gewollt für lokale Tests). In Produktion **muss** `NODE_ENV=production` gesetzt sein. | hoch (Betrieb) | dokumentiert in `docs/SECURITY.md` |
 | B-2 | Badge-Zahlen in der Konsolen-Navigation aktualisieren sich erst beim nächsten Öffnen der Übersicht. | niedrig | offen |
 | B-3 | App wurde nie auf einem echten Gerät getestet. | hoch vor Store-Start | H-06 |
-| B-4 | Ausweis- und Selfie-Fotos aus dem Fahrer-Onboarding werden nur auf Vorhandensein geprüft, aber nicht dem Fahrer zugeordnet gespeichert → der Support kann sie bei der Prüfung nicht ansehen. Die Fahrerprüfung ist damit faktisch blind. | **hoch vor Pilot** | Feature-Chat speichert die Zuordnung (Onboarding-Route ist in PR #2 in Arbeit), CEO-Chat zeigt sie in der Konsole an |
+| B-4 | Ausweis- und Selfie-Fotos aus dem Fahrer-Onboarding werden nur auf Vorhandensein geprüft, aber nicht dem Fahrer zugeordnet gespeichert → der Support kann sie bei der Prüfung nicht ansehen. Die Fahrerprüfung ist damit faktisch blind. | **hoch vor Pilot** | Zuordnung erledigt in PR #2 (`backend/src/documents.ts`: Tabelle `driver_documents`, `driverDocuments(uid)`). Offen nach Merge: Anzeige in der Konsole (nur ab Administration) + geschützte Auslieferung dieser Dateien (CEO-Chat) |
 
 ## Verlauf
 - **30.11.2026** – Bestandsaufnahme; Support-Konsole mit Rollen, Tickets, Notizen, Chat, Prüfungen, Audit (Backend `staff.ts`, Oberfläche `backend/console/`, Tests `test/staff.test.ts`); Wissensbasis `docs/` und `HUMAN_TASKS.md` angelegt.
