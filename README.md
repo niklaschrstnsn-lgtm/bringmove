@@ -96,6 +96,17 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 | **Hosting** | Das Backend ist ein einzelner Node-Prozess mit SQLite-Datei (`DB_PATH`) und Upload-Ordner (`UPLOAD_DIR`) – z. B. auf Fly.io, Railway oder einem kleinen VPS mit dauerhaftem Speicher. |
 | **App-Stores** | `npx eas-cli@latest build -p ios` bzw. `-p android`, danach `eas submit`. |
 
+## Demo im Browser (ohne Server)
+
+```bash
+node demo/build.mjs     # baut demo/dist/
+npx serve demo/dist     # oder als Artifact veröffentlichen
+```
+
+Die Demo ist die echte App (Web-Export) mit dem echten Backend als Browser-Paket (`backend/demo/`): SQLite läuft als sql.js, Verschlüsselung über @noble, Fastify wird durch einen kleinen Router ersetzt. Daten bleiben im Browser (localStorage). Im Login gibt es Schnell-Anmeldung als Kunde (Niklas) oder Fahrer (Jonas), im Profil einen Rollenwechsel und „Demo-Daten zurücksetzen“. Standort und Push sind in der Demo simuliert bzw. aus.
+
+Wichtig für Backend-Code: nur `node:crypto`-Funktionen nutzen, die in `backend/demo/shims/crypto.ts` nachgebaut sind, keine weiteren `node:*`-Module, keine Nicht-ASCII-Zeichen in Regex-Literalen.
+
 ## Tests
 
 ```bash

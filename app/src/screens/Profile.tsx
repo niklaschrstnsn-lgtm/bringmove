@@ -5,11 +5,11 @@ import { Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sec
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
-import { del } from '@/lib/api';
+import { del, isDemo } from '@/lib/api';
 import { dmy } from '@/lib/format';
 
 export default function Profile() {
-  const { token, me, logout } = useSession();
+  const { token, me, logout, login } = useSession();
   const { run, busy, error } = useAction();
   const [sheet, setSheet] = useState<'logout' | 'delete' | null>(null);
   const header = (
@@ -70,6 +70,9 @@ export default function Profile() {
         </Card>
         <SectionHeader title="Bewertungen" action="Alle anzeigen" onAction={() => router.push(`/reviews/${me.id}`)} />
       </>}
+      {isDemo() && <Button label={d ? 'Demo: zur Kundenansicht (Niklas)' : 'Demo: zur Fahreransicht (Jonas)'} kind="outline" onPress={async () => {
+        await logout(); await login(d ? 'niklas.berger@mail.de' : 'jonas.meier@mail.de', 'BringMove!2026'); router.replace(d ? '/customer' : '/driver');
+      }} />}
       {menu}
       <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Abmelden?" actions={<><Button label="Abmelden" onPress={async () => { setSheet(null); await logout(); router.replace('/'); }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}><T>Du kannst dich jederzeit wieder anmelden.</T></Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>

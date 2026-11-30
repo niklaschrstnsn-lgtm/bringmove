@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { post } from './api';
+import { isDemo, post } from './api';
 
 let sub: Location.LocationSubscription | null = null;
 let lastSent = 0;
@@ -13,6 +13,7 @@ export function useRideLocation(active: boolean) {
     let cancelled = false;
     (async () => {
       if (!active) { sub?.remove(); sub = null; return; }
+      if (isDemo()) { setGranted(true); return; } // Demo im Browser: Standort wird simuliert
       const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
       if (cancelled) return;
       const ok = status === 'granted'; setGranted(ok);

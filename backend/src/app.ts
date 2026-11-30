@@ -372,7 +372,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (orderId) { const o = O.getOrder(orderId)!; if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.'); }
     const type = str(b, 'type', { max: 80 }), desc = str(b, 'description', { min: 10, max: 2000 });
     const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds : [];
-    if (/beschädigt|Abweichung/i.test(type) && !photoIds.length) fail(400, 'photos', 'Bitte füge mindestens ein Foto hinzu.');
+    if (/besch\u00e4digt|Abweichung/i.test(type) && !photoIds.length) fail(400, 'photos', 'Bitte füge mindestens ein Foto hinzu.');
     const n = one('SELECT COUNT(*) n FROM cases')!.n;
     const cid = `BM-${2051 + n}`;
     tx(() => {

@@ -27,12 +27,26 @@ export const setToken = async (t: string | null) => { token = t; if (t) await st
 export const loadToken = async () => (token = await storage.get(KEY));
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
 
+/* Demo-Modus: das Backend läuft im Browser (window.BringMoveDemo), keine Netzwerkverbindung nötig */
+type Demo = { request: (m: string, url: string, h: Record<string, string>, body?: any) => Promise<{ status: number; body: any }>; reset: () => Promise<void> };
+export const demoApi = (): Demo | undefined => (Platform.OS === 'web' ? (globalThis as any).BringMoveDemo : undefined);
+export const isDemo = () => !!demoApi();
+
 export class ApiError extends Error {
   status: number; code: string;
   constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
 }
 
 export async function api<T = any>(method: string, path: string, body?: any): Promise<T> {
+  const demo = demoApi();
+  if (demo) {
+    const r = await demo.request(method, `/api${path}`, token ? { Authorization: `Bearer ${token}` } : {}, body);
+    if (r.status >= 400) {
+      if (r.status === 401 && token) onUnauthorized();
+      throw new ApiError(r.status, r.body?.error ?? 'error', r.body?.message ?? 'Etwas ist schiefgelaufen.');
+    }
+    return r.body as T;
+  }
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api${path}`, {
@@ -56,7 +70,11 @@ export const patch = <T = any>(p: string, b: any = {}) => api<T>('PATCH', p, b);
 export const del = <T = any>(p: string) => api<T>('DELETE', p);
 
 /** Lädt ein lokales Foto (uri) hoch und liefert die Upload-ID */
-export async function uploadPhoto(uri: string, mime = 'image/jpeg'): Promise<{ id: string; url: string }> {
+export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob): Promise<{ id: string; url: string }> {
+  if (isDemo()) {
+    const dataUrl = file ? await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(file); }) : uri;
+    return api('POST', '/uploads', { __file: dataUrl, mime });
+  }
   const fd = new FormData();
   if (Platform.OS === 'web') {
     const blob = await (await fetch(uri)).blob();
