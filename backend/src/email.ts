@@ -104,23 +104,27 @@ export const templates = {
     heading: `Hallo ${name}`,
     lines: [`Die E-Mail-Adresse deines BringMove-Kontos wurde auf ${newEmail} geändert.`, 'Warst du das nicht? Dann melde dich bitte umgehend beim Support in der App.'],
   }),
-  waitlistConfirm: (role: 'driver' | 'customer', name: string, token: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Fahrer' : 'Bitte bestätige deine Anmeldung',
+  waitlistConfirm: (role: 'driver' | 'customer' | 'company', name: string, token: string, wid: string): Mail => ({
+    subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Fahrer' : role === 'company' ? 'Bitte bestätige die Anmeldung deines Unternehmens' : 'Bitte bestätige deine Anmeldung',
     heading: name ? `Hallo ${name}, nur noch ein Klick` : 'Nur noch ein Klick',
     lines: [role === 'driver'
       ? 'Danke für dein Interesse, als Fahrer bei BringMove mitzumachen. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald die Fahrer-Registrierung in der App startet.'
-      : 'Danke für dein Interesse an BringMove. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald du die App in deiner Region nutzen kannst.'],
+      : role === 'company'
+        ? 'Danke für das Interesse deines Unternehmens an BringMove. Bitte bestätige die Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald sich Transportunternehmen in der App registrieren können.'
+        : 'Danke für dein Interesse an BringMove. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald du die App in deiner Region nutzen kannst.'],
     button: { label: 'Anmeldung bestätigen', url: link('/warteliste-bestaetigen/', token) },
     after: ['Ohne Bestätigung schreiben wir dir nicht. Wenn du dich nicht angemeldet hast, ignoriere diese E-Mail einfach.'],
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
-  launch: (role: 'driver' | 'customer', name: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Die Fahrer-Registrierung bei BringMove ist offen' : 'BringMove ist da',
+  launch: (role: 'driver' | 'customer' | 'company', name: string, wid: string): Mail => ({
+    subject: role === 'driver' ? 'Die Fahrer-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : 'BringMove ist da',
     heading: name ? `Hallo ${name}, es geht los!` : 'Es geht los!',
     lines: [role === 'driver'
       ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Fahrer und übernimm nach der Prüfung deine ersten Aufträge in Darmstadt und Umgebung.'
-      : 'Die BringMove-App ist verfügbar. Lade sie herunter und lass dir deinen nächsten Einkauf von einem Fahrer aus der Region bringen.'],
-    button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'driver' ? 'fahrer/#anmelden' : '#app'}` },
+      : role === 'company'
+        ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App „Als Transportunternehmen“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in Darmstadt und Umgebung.'
+        : 'Die BringMove-App ist verfügbar. Lade sie herunter und lass dir deinen nächsten Einkauf von einem Fahrer aus der Region bringen.'],
+    button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'customer' ? '#app' : 'fahrer/#anmelden'}` },
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
 };

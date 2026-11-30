@@ -44,7 +44,7 @@ for (const f of htmlFiles) {
   for (const m of html.matchAll(/<(input|select|textarea)\b([^>]*)>/g)) {
     const a = m[2]; const id = a.match(/\sid="([^"]+)"/)?.[1];
     if (/type="(hidden|submit)"/.test(a)) continue;
-    if (/type="checkbox"/.test(a)) continue; // in <label> eingebettet
+    if (/type="(checkbox|radio)"/.test(a)) continue; // in <label> eingebettet
     if (!id || !html.includes(`for="${id}"`)) err(f, `Feld ohne Label: ${m[0].slice(0, 80)}`);
   }
   // Buttons haben Text oder Label

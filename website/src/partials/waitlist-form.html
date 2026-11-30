@@ -1,0 +1,39 @@
+<fieldset class="role-pick">
+  <legend>Ich bin …</legend>
+  <label class="role-opt"><input type="radio" name="role" value="customer"><span><b>Kunde</b><small>Ich möchte etwas liefern lassen</small></span></label>
+  <label class="role-opt"><input type="radio" name="role" value="driver"><span><b>Privater Fahrer</b><small>Ich fahre mit meinem eigenen Auto</small></span></label>
+  <label class="role-opt"><input type="radio" name="role" value="company"><span><b>Unternehmen</b><small>Spedition, Kurierdienst, Umzugsfirma …</small></span></label>
+</fieldset>
+<p class="field-err" data-err="role"></p>
+<div class="waitlist-fields">
+  <div class="field" data-for="company" hidden>
+    <label for="wl-company">Name des Unternehmens</label>
+    <input id="wl-company" name="companyName" autocomplete="organization" maxlength="120" placeholder="z. B. Muster Transporte GmbH">
+    <p class="field-err" data-err="companyName"></p>
+  </div>
+  <div class="field" data-for="driver company" hidden>
+    <label for="wl-name"><span data-label="driver">Vorname</span><span data-label="company" hidden>Vorname der Ansprechperson</span></label>
+    <input id="wl-name" name="firstName" autocomplete="given-name" maxlength="60" placeholder="Vorname">
+    <p class="field-err" data-err="firstName"></p>
+  </div>
+  <div class="field">
+    <label for="wl-email">E-Mail-Adresse</label>
+    <input id="wl-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="du@beispiel.de">
+    <p class="field-err" data-err="email"></p>
+  </div>
+  <div class="field field--half">
+    <label for="wl-zip">PLZ</label>
+    <input id="wl-zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required placeholder="64283">
+    <p class="field-err" data-err="zip"></p>
+  </div>
+  <div class="field field--half" data-for="driver" hidden>
+    <label for="wl-vehicle">Fahrzeug <span class="opt">(optional)</span></label>
+    <div class="select"><select id="wl-vehicle" name="vehicleType"><option value="">Bitte wählen</option>{{vehicleOptions}}</select><bm-icon name="chevronDown" size="18"></bm-icon></div>
+    <p class="field-err" data-err="vehicleType"></p>
+  </div>
+  <div class="hp" aria-hidden="true"><label for="wl-website">Website</label><input id="wl-website" name="website" tabindex="-1" autocomplete="off"></div>
+  <label class="consent"><input type="checkbox" name="consent" required><span>Ich möchte per E-Mail informiert werden, sobald BringMove für mich startet. Meine Angaben werden nur dafür genutzt; ich kann jederzeit widersprechen. Details in der <a href="/datenschutz/">Datenschutzerklärung</a>.</span></label>
+  <p class="field-err" data-err="consent"></p>
+  <button class="btn btn--primary btn--lg btn--block" type="submit"><span class="btn-label">Jetzt vormerken</span><span class="spinner" aria-hidden="true"></span></button>
+  <p class="form-status" role="status" aria-live="polite" data-status></p>
+</div>

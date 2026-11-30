@@ -6,7 +6,7 @@
   "breadcrumb": "Fahrer werden",
   "priority": 0.9,
   "ogImage": "og-fahrer.png",
-  "ogImageAlt": "BringMove sucht private Fahrer in Darmstadt"
+  "ogImageAlt": "BringMove sucht Fahrer und Transportunternehmen in Darmstadt"
 }-->
 <body class="page-driver">
 {{> header-landing}}
@@ -25,10 +25,11 @@
           <a class="btn btn--ghost-light btn--lg" href="#so">So funktioniert’s</a>
         </div>
         <ul class="hero-ticks">
-          <li><bm-icon name="car" size="18"></bm-icon>Dein eigenes Auto – keine Firmenflotte</li>
+          <li><bm-icon name="car" size="18"></bm-icon>Dein eigenes Auto – BringMove stellt keine Fahrzeuge</li>
           <li><bm-icon name="toggle" size="18"></bm-icon>Online gehen, wann du willst</li>
           <li><bm-icon name="hand" size="18"></bm-icon>Du wählst deine Aufträge</li>
         </ul>
+        <p class="hero-company"><bm-icon name="van" size="18"></bm-icon><span>Du hast ein Transportunternehmen? <a href="#unternehmen">So machst du als Firma mit</a></span></p>
       </div>
       <div class="hero-visual">
         <img class="app-shot hero-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" alt="Fahrer-Startseite der BringMove-App: Verfügbar-Schalter, Aufträge in der Nähe, eigene Angebote und Prüfstatus" fetchpriority="high">
@@ -57,7 +58,7 @@
         <bm-icon name="wallet" size="28"></bm-icon>
         <div>
           <h3>Deine Vergütung</h3>
-          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Zahlungen und Auszahlungen werden gerade in die App integriert – alle Details veröffentlichen wir vor dem Start. <bm-todo>Auszahlungsweg, Zeitpunkt und eventuelle Plattformgebühr ergänzen.</bm-todo></p>
+          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Nach der Übergabe wird er deinem Guthaben gutgeschrieben – abzüglich {{feePercent}} Vermittlungsprovision für BringMove. Ab {{minPayout}} Guthaben beantragst du in der App eine Auszahlung auf dein Konto; die Überweisung dauert meist 1–2 Werktage. Für Kunden gibt es keine zusätzliche Gebühr, dein Angebot bleibt also der Endpreis.</p>
         </div>
       </div>
     </div>
@@ -73,7 +74,7 @@
       <div class="bento">
         <article class="tile tile--hero reveal"><bm-icon name="toggle" size="280" class="deco"></bm-icon><bm-icon name="toggle" size="34"></bm-icon><h3>Online, wenn du Zeit hast</h3><p>Ein Schalter in der App: online oder offline. Keine Schichten, keine Mindeststunden, keine Verpflichtung, jeden Tag zu fahren.</p></article>
         <article class="tile reveal"><bm-icon name="hand" size="28"></bm-icon><h3>Deine Auswahl</h3><p>Du gibst nur für Aufträge ein Angebot ab, die zu dir, deinem Auto und deinem Tag passen.</p></article>
-        <article class="tile reveal"><bm-icon name="car" size="28"></bm-icon><h3>Dein eigenes Auto</h3><p>Kein Firmenwagen, keine Flotte. Vom Kleinwagen bis zum Transporter.</p></article>
+        <article class="tile reveal"><bm-icon name="car" size="28"></bm-icon><h3>Dein eigenes Auto</h3><p>BringMove stellt keine Fahrzeuge – du fährst mit deinem eigenen, vom Kleinwagen bis zum Transporter.</p></article>
         <article class="tile reveal"><bm-icon name="route" size="28"></bm-icon><h3>Kurze Wege</h3><p>Alle Aufträge liegen in Darmstadt und Umgebung – ideal für eine Fahrt nach Feierabend.</p></article>
         <article class="tile reveal"><bm-icon name="calendar" size="28"></bm-icon><h3>Gut planbar</h3><p>Zwei-Stunden-Zeitfenster, teils bis zu 14 Tage im Voraus.</p></article>
         <article class="tile tile--pink reveal"><bm-icon name="users" size="28"></bm-icon><h3>Nachbarschaftlich</h3><p>Du hilfst Menschen in deiner Stadt und gibst gebrauchten Dingen ein zweites Leben.</p></article>
@@ -136,6 +137,36 @@
     </div>
   </section>
 
+  <!-- ============ UNTERNEHMEN ============ -->
+  <section class="section section--tint" id="unternehmen" aria-labelledby="firma-title">
+    <div class="container company">
+      <header class="section-head reveal">
+        <p class="kicker">Für Unternehmen</p>
+        <h2 id="firma-title" class="h2">Du hast ein Transportunternehmen?</h2>
+        <p class="sub">Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister können BringMove genauso nutzen wie private Fahrer: Aufträge in Darmstadt und Umgebung ansehen, eigene Preise anbieten und selbst entscheiden, was ihr übernehmt.</p>
+      </header>
+      <div class="company-grid">
+        <div class="company-card reveal">
+          <h3>So registrierst du dein Unternehmen</h3>
+          <p>In der App wählst du bei der Registrierung <b>„Als Transportunternehmen“</b> und gibst die Firmendaten an. Wir prüfen sie, bevor ihr Aufträge annehmen könnt.</p>
+          <ul class="checks">
+            <li><bm-icon name="check" size="20"></bm-icon><span>Firmenname, Rechtsform und Anschrift</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>USt-IdNr. oder Steuernummer, bei eingetragenen Firmen auch Handelsregisternummer und Registergericht</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Gewerbeanmeldung oder Handelsregisterauszug als Nachweis</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Bei Fahrzeugen über 3,5 t: Nummer der Güterkraftverkehrserlaubnis oder EU-Lizenz</span></li>
+          </ul>
+        </div>
+        <div class="company-card company-card--navy reveal">
+          <h3>Abrechnung</h3>
+          <p>Die Vergütung geht auf das Konto deines Unternehmens. Es gilt dasselbe Modell wie für private Fahrer: {{feePercent}} Vermittlungsprovision, Auszahlung ab {{minPayout}} Guthaben, keine Anmelde- oder Monatsgebühr.</p>
+          <p>Zum Start meldet sich das Unternehmen mit einem Konto an. Wer im Auftrag fährt, steht im Angebot für den Kunden sichtbar unter eurem Firmennamen.</p>
+          <a class="btn btn--primary btn--lg" href="/fahrer/?rolle=company#anmelden" data-track="cta_click" data-cta="company_section">Unternehmen vormerken <bm-icon name="arrowRight" size="20"></bm-icon></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ FAQ ============ -->
   <section class="section section--tint" id="faq" aria-labelledby="faq-title">
     <div class="container faq-wrap">
@@ -151,9 +182,10 @@
         <details class="faq-item"><summary>Wie funktioniert die Registrierung?</summary><div class="faq-a"><p>In der App in vier Schritten: persönliche Daten wie im Ausweis, Fotos von Vorder- und Rückseite deines Ausweises, ein Live-Selfie und deine Fahrzeugdaten. Danach reichst du alles zur Prüfung ein.</p></div></details>
         <details class="faq-item"><summary>Welche Voraussetzungen gelten?</summary><div class="faq-a"><p>Du bist mindestens 18 Jahre alt, hast einen gültigen Führerschein und Ausweis, ein Auto für die Fahrten und ein Smartphone mit Kamera und Standortfreigabe. Die Aufträge liegen in Darmstadt und Umgebung.</p></div></details>
         <details class="faq-item"><summary>Wie werde ich freigeschaltet?</summary><div class="faq-a"><p>Wir prüfen deinen Ausweis, dein Live-Selfie und deine Fahrzeugdaten. Das dauert meist 1–2 Werktage. Danach kannst du online gehen. Wird die Prüfung nicht bestätigt, kannst du deine Unterlagen erneut einreichen. Von Zeit zu Zeit bittet dich die App um ein neues Live-Selfie.</p></div></details>
-        <details class="faq-item"><summary>Wie funktioniert die Vergütung?</summary><div class="faq-a"><p>Vereinbart wird der Preis aus deinem angenommenen Angebot. Zahlungen und Auszahlungen werden gerade in die App integriert; sobald sie aktiv sind, siehst du deinen Verdienst und deine Auszahlungen direkt in der App. <bm-todo>Auszahlungsrhythmus und -weg ergänzen.</bm-todo></p></div></details>
-        <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du fährst mit deinem eigenen Auto – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. <bm-todo>Klären, ob BringMove eine Gebühr oder Provision berechnet.</bm-todo></p></div></details>
+        <details class="faq-item"><summary>Wie funktioniert die Vergütung?</summary><div class="faq-a"><p>Vereinbart wird der Preis aus deinem angenommenen Angebot. Nach der Übergabe schreibt die App dir den Betrag abzüglich {{feePercent}} Vermittlungsprovision gut. Du hinterlegst einmal dein Konto (IBAN) und beantragst ab {{minPayout}} Guthaben eine Auszahlung – meist ist das Geld nach 1–2 Werktagen da. Ist zu einem Auftrag noch ein Problem offen, wird dieser Betrag erst nach der Klärung freigegeben.</p></div></details>
+        <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du fährst mit deinem eigenen Auto – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. BringMove behält von jedem abgeschlossenen Auftrag {{feePercent}} als Vermittlungsprovision ein. Eine Anmelde- oder Monatsgebühr gibt es nicht.</p></div></details>
         <details class="faq-item"><summary>Was passiert bei Problemen mit einem Auftrag?</summary><div class="faq-a"><p>Du meldest das Problem direkt in der App – etwa wenn der Verkäufer nicht erreichbar ist, der Gegenstand nicht ins Auto passt oder von der Beschreibung abweicht. Bei Verspätung schlägst du eine neue Zeit vor; bis der Kunde sie bestätigt, gilt das alte Zeitfenster. Der Support ist per Chat erreichbar.</p></div></details>
+        <details class="faq-item"><summary>Kann ich als Unternehmen mitmachen?</summary><div class="faq-a"><p>Ja. Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister registrieren sich in der App „Als Transportunternehmen“. Wir prüfen die Firmendaten, einen Nachweis wie Gewerbeanmeldung oder Handelsregisterauszug und die Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung, bei Fahrzeugen über 3,5 t zusätzlich die Güterkraftverkehrserlaubnis. Die Vergütung geht auf das Firmenkonto.</p></div></details>
         <details class="faq-item"><summary>Wie kann ich mich anmelden?</summary><div class="faq-a"><p>Im Moment über das Formular auf dieser Seite. Sobald die App in den Stores ist, meldest du dich direkt in der App an.</p></div></details>
       </div>
     </div>
@@ -166,7 +198,7 @@
         <div class="signup-copy">
           <p class="kicker kicker--light">Fahrer werden</p>
           <h2 id="anmelden-title" class="h2">Sei von Anfang an dabei.</h2>
-          <p>Trag dich ein und wir melden uns per E-Mail, sobald die Fahrer-Registrierung in der BringMove-App startet.</p>
+          <p>Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Registrierung in der BringMove-App startet.</p>
           <ul class="ticks">
             <li><bm-icon name="check" size="18"></bm-icon>Unverbindlich und kostenlos</li>
             <li><bm-icon name="check" size="18"></bm-icon>Nur eine E-Mail zum Start – kein Newsletter</li>
@@ -174,35 +206,8 @@
           </ul>
           {{storeBadgesLight}}
         </div>
-        <form class="waitlist" data-waitlist data-role="driver" novalidate>
-          <div class="waitlist-fields">
-            <div class="field">
-              <label for="d-name">Vorname</label>
-              <input id="d-name" name="firstName" autocomplete="given-name" required maxlength="60" placeholder="Dein Vorname">
-              <p class="field-err" data-err="firstName"></p>
-            </div>
-            <div class="field">
-              <label for="d-email">E-Mail-Adresse</label>
-              <input id="d-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="du@beispiel.de">
-              <p class="field-err" data-err="email"></p>
-            </div>
-            <div class="field field--half">
-              <label for="d-zip">PLZ</label>
-              <input id="d-zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required placeholder="64283">
-              <p class="field-err" data-err="zip"></p>
-            </div>
-            <div class="field field--half">
-              <label for="d-vehicle">Fahrzeug <span class="opt">(optional)</span></label>
-              <div class="select"><select id="d-vehicle" name="vehicleType"><option value="">Bitte wählen</option>{{vehicleOptions}}</select><bm-icon name="chevronDown" size="18"></bm-icon></div>
-              <p class="field-err" data-err="vehicleType"></p>
-            </div>
-            <div class="hp" aria-hidden="true"><label for="d-website">Website</label><input id="d-website" name="website" tabindex="-1" autocomplete="off"></div>
-            <label class="consent"><input type="checkbox" name="consent" required><span>Ich möchte per E-Mail informiert werden, sobald die Fahrer-Registrierung bei BringMove startet. Meine Angaben werden nur dafür genutzt; ich kann jederzeit widersprechen. Details in der <a href="/datenschutz/">Datenschutzerklärung</a>.</span></label>
-            <p class="field-err" data-err="consent"></p>
-            <button class="btn btn--primary btn--lg btn--block" type="submit"><span class="btn-label">Jetzt vormerken</span><span class="spinner" aria-hidden="true"></span></button>
-            <p class="form-status" role="status" aria-live="polite" data-status></p>
-          </div>
-        </form>
+        <form class="waitlist" data-waitlist data-default-role="driver" novalidate>
+{{> waitlist-form}}</form>
       </div>
     </div>
   </section>
