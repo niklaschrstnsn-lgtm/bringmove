@@ -107,7 +107,7 @@ export function RegisterCards() {
         {card('car', 'Als Fahrer registrieren', 'Verdiene Geld mit deinem Auto', 'driver', true)}
       </View>
       <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
-        <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
+        <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
       </Pressable>
     </View>
   );
