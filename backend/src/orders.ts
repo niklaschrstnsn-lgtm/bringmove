@@ -9,6 +9,7 @@ import {
 import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
+import { companyName } from './company.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
@@ -19,7 +20,7 @@ export function driverPublic(uid: string) {
   if (!u) return null;
   const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid)!;
   const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, uid)!.n;
-  return { id: u.id, name: shortName(u.first_name, u.last_name), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: u.vehicle_type, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
+  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(u.id), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: u.vehicle_type, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
 }
 
 /** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */

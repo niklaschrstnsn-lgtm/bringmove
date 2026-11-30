@@ -33,7 +33,7 @@ test('Support-Konsole: Rollen, Tickets, Notizen, Chat, Prüfungen, Audit', async
   const sam = await login('sam@bringmove.de'), vera = await login('vera@bringmove.de');
 
   // Kunden- und Fahrerkonten kommen nicht in die Konsole
-  r = await call('POST', '/auth/register', undefined, { role: 'customer', email: 'kunde@test.de', password: PW, firstName: 'Kim', lastName: 'Kunde', phone: '0151 1234567' });
+  r = await call('POST', '/auth/register', undefined, { role: 'customer', email: 'kunde@test.de', password: PW, acceptTerms: true, firstName: 'Kim', lastName: 'Kunde', phone: '0151 1234567' });
   const kunde = r.body.token, kundeId = r.body.user.id;
   assert.equal((await call('POST', '/staff/login', undefined, { email: 'kunde@test.de', password: PW })).status, 401);
   assert.equal((await call('GET', '/staff/overview', kunde)).status, 403);
@@ -81,7 +81,7 @@ test('Support-Konsole: Rollen, Tickets, Notizen, Chat, Prüfungen, Audit', async
   assert.equal((await call('GET', '/staff/chats', sam)).body[0].waiting, false);
 
   // Fahrerprüfung: nur Administration/Inhaber
-  r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'fahrer@test.de', password: PW, firstName: 'Fred', lastName: 'Fahrer', phone: '0151 7654321' });
+  r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'fahrer@test.de', password: PW, acceptTerms: true, firstName: 'Fred', lastName: 'Fahrer', phone: '0151 7654321' });
   const fahrerId = r.body.user.id;
   assert.equal((await call('POST', `/staff/drivers/${fahrerId}/verify`, sam)).status, 403);
   assert.equal((await call('POST', `/staff/drivers/${fahrerId}/verify`, owner)).status, 200);

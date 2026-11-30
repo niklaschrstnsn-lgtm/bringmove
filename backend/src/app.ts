@@ -17,6 +17,8 @@ import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChange
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { existsSync } from 'node:fs';
+import { addDocument } from './documents.ts';
+import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
@@ -57,24 +59,32 @@ export async function buildApp(): Promise<FastifyInstance> {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
         online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
+        accountType: d.account_type,
       };
+      if (d.account_type === 'company') out.company = companyOut(uid);
     }
+    out.accountType = d?.account_type === 'company' ? 'company' : u!.role;
     return out;
   }
 
+  /* Registrierung: role = 'customer' | 'driver' | 'company' (Transportunternehmen = Fahrerkonto mit Firmendaten) */
   app.post('/api/auth/register', async req => {
     const b = B(req);
-    const role = b.role === 'driver' ? 'driver' : 'customer';
+    const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : 'customer';
+    const role = kind === 'customer' ? 'customer' : 'driver';
+    if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
     const email = str(b, 'email', { max: 120 }).toLowerCase(); if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
     const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
     if (one('SELECT 1 FROM users WHERE email = ?', email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
     const uid = id('u');
+    if (kind !== 'customer' && !b.phone) fail(400, 'phone', 'Bitte gib eine Handynummer an, damit Kunden dich bei der Übergabe erreichen.');
     const phone = b.phone ? normPhone(String(b.phone)) : null;
     tx(() => {
-      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-        uid, role, email, hashPassword(pw), str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now());
-      if (role === 'driver') run(`INSERT INTO drivers (user_id, verification) VALUES (?, 'incomplete')`, uid);
-      postMessage(`support:${uid}`, null, 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
+      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        uid, role, email, hashPassword(pw), str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now(), now());
+      if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
+      if (kind === 'company') createCompany(uid, b);
+      postMessage(`support:${uid}`, null, kind === 'company' ? 'Willkommen bei BringMove! Bei Fragen zur Prüfung deines Unternehmens sind wir hier für dich da.' : 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
     });
     await sendVerification(uid);
     const s = createSession(uid, role, str(b, 'device', { optional: true, max: 80 }));
@@ -256,12 +266,18 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver'), b = B(req);
     const d = O.driverRow(a.userId)!;
     if (!['incomplete', 'rejected'].includes(d.verification)) fail(409, 'state', 'Deine Unterlagen wurden bereits eingereicht.');
+    if (d.account_type === 'company') {
+      // Firmendaten können im selben Aufruf mitkommen (b.company) oder vorher per PUT /api/company gespeichert sein
+      if (b.company) saveCompanyDetails(a.userId, b.company);
+      if (!one('SELECT submitted_at FROM companies WHERE user_id = ?', a.userId)?.submitted_at) fail(400, 'company', 'Bitte gib zuerst die Daten deines Unternehmens an.');
+    }
     if (!/^\d\d\.\d\d\.\d{4}$/.test(str(b, 'birthDate'))) fail(400, 'validation', 'Geburtsdatum im Format TT.MM.JJJJ angeben.');
     const [dd, mm, yy] = b.birthDate.split('.').map(Number);
     if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
     for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
+    tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
     run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
       status, now(), str(b, 'vehicleType', { max: 40 }), str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase(), str(b, 'vehicleArea', { optional: true, max: 40 }), a.userId);
@@ -270,6 +286,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/driver/selfie', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', b.photoId, a.userId) ?? fail(400, 'photos', 'Bitte nimm ein Selfie auf.');
+    addDocument(a.userId, b.photoId, 'selfie');
     // Produktiv: Abgleich mit Ausweisfoto über Ident-Dienst. Hier: sofort bestätigt.
     run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), a.userId);
     notify(a.userId, { type: 'selfie_ok', title: 'Live-Selfie bestätigt', body: 'Du kannst wieder online gehen.', important: true });
@@ -431,6 +448,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerWaitlist(app);
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
   registerEmailRoutes(app);
+  registerCompanyRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);

@@ -1,47 +1,93 @@
-/* Fahrer werden: persönliche Daten, Ausweis, Live-Selfie, Fahrzeug */
+/* Fahrer werden: persönliche Daten, Ausweis, Live-Selfie, Fahrzeug.
+ * Transportunternehmen haben vorher einen Schritt „Unternehmen“ (Firmendaten, Gewerbenachweis, Versicherung). */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
+import { Button, Check, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useMe } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
-import { post } from '@/lib/api';
+import { post, api, type Company } from '@/lib/api';
+import { LEGAL_FORMS, NO_REGISTER } from '@/lib/company';
+
+type CompanyForm = { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string; taxNo: string; registerNo: string; registerCourt: string; fleetSize: string; heavyVehicles: boolean; licenseNo: string; insuranceConfirmed: boolean };
+const companyForm = (c: Company): CompanyForm => ({ name: c.name, legalForm: c.legalForm, street: c.street ?? '', zip: c.zip ?? '', city: c.city ?? '', vatId: c.vatId ?? '', taxNo: c.taxNo ?? '', registerNo: c.registerNo ?? '', registerCourt: c.registerCourt ?? '', fleetSize: c.fleetSize ? String(c.fleetSize) : '1', heavyVehicles: c.heavyVehicles, licenseNo: c.licenseNo ?? '', insuranceConfirmed: c.insuranceConfirmed });
+function companyValid(c: CompanyForm, upload: boolean) {
+  const reg = NO_REGISTER.includes(c.legalForm) || !!(c.registerNo.trim() && c.registerCourt.trim());
+  return !!(c.name.trim().length >= 2 && c.street.trim().length >= 3 && /^\d{5}$/.test(c.zip) && c.city.trim().length >= 2 && (c.vatId.trim() || c.taxNo.trim()) && reg
+    && Number(c.fleetSize) >= 1 && (!c.heavyVehicles || c.licenseNo.trim()) && c.insuranceConfirmed && upload);
+}
 
 function H({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy}>{t}</T><T size={17}>{s}</T></View>; }
 export default function Onboarding() {
   const me = useMe();
   const resubmit = me.driver?.verification === 'rejected';
-  const [step, setStep] = useState(1);
-  const [f, setF] = useState({ firstName: me.firstName, lastName: me.lastName, birthDate: me.birthDate ?? '', vehicleType: me.driver?.vehicle.type ?? 'Kombi', vehiclePlate: me.driver?.vehicle.plate ?? '', vehicleArea: me.driver?.vehicle.area ?? '' });
+  const isCompany = me.accountType === 'company' && !!me.company;
+  // Schlüssel der Schritte; Unternehmen haben zusätzlich „company“ am Anfang
+  const keys = isCompany ? (['company', 'person', 'id', 'selfie', 'vehicle'] as const) : (['person', 'id', 'selfie', 'vehicle'] as const);
+  const [step, setStep] = useState(isCompany && me.company?.submitted ? 2 : 1);
+  const key = keys[step - 1];
+  const total = keys.length;
+  const [f, setF] = useState({ firstName: me.firstName, lastName: me.lastName, birthDate: me.birthDate ?? '', vehicleType: me.driver?.vehicle.type ?? (isCompany ? 'Transporter' : 'Kombi'), vehiclePlate: me.driver?.vehicle.plate ?? '', vehicleArea: me.driver?.vehicle.area ?? '' });
+  const [c, setC] = useState<CompanyForm | null>(me.company ? companyForm(me.company) : null);
+  const [trade, setTrade] = useState<{ id: string; local: string } | null>(null);
   const [ids, setIds] = useState<({ id: string; local: string } | null)[]>([null, null]);
   const [selfie, setSelfie] = useState<{ id: string; local: string } | null>(null);
   const { run, busy, error } = useAction();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
-  const valid = step === 1 ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : step === 2 ? ids.every(Boolean) : step === 3 ? !!selfie : f.vehiclePlate.trim().length >= 4;
+  const setc = <K extends keyof CompanyForm>(k: K) => (v: CompanyForm[K]) => setC(x => x && ({ ...x, [k]: v }));
+  const valid = key === 'company' ? !!c && companyValid(c, !!trade || !!me.company?.tradeLicenseUploaded)
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : f.vehiclePlate.trim().length >= 4;
   const next = async () => {
-    if (step < 4) { setStep(step + 1); return; }
-    const r = await run(() => post('/driver/onboarding', { ...f, idPhotoIds: ids.map(x => x!.id), selfiePhotoId: selfie!.id }), { title: 'Unterlagen eingereicht', text: 'Wir prüfen deine Unterlagen – meist in 1–2 Werktagen.' });
+    if (key === 'company' && c && !me.company?.submitted) {
+      if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
+      const r = await run(() => api('PUT', '/company', { ...c, fleetSize: Number(c.fleetSize), tradeLicensePhotoId: trade.id }));
+      if (r) setStep(step + 1);
+      return;
+    }
+    if (step < total) { setStep(step + 1); return; }
+    const r = await run(() => post('/driver/onboarding', { ...f, idPhotoIds: ids.map(x => x!.id), selfiePhotoId: selfie!.id }), { title: 'Unterlagen eingereicht', text: isCompany ? 'Wir prüfen dein Unternehmen – meist in 1–3 Werktagen.' : 'Wir prüfen deine Unterlagen – meist in 1–2 Werktagen.' });
     if (r) router.replace('/driver');
   };
-  const Steps = <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>{[1, 2, 3, 4].map(i => <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>{i > 1 && <View style={{ width: 32, height: 2, backgroundColor: C.stepLine }} />}
+  const Steps = <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>{keys.map((_, k) => { const i = k + 1; return <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>{i > 1 && <View style={{ width: total > 4 ? 22 : 32, height: 2, backgroundColor: C.stepLine }} />}
     <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
-      {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>)}</View>;
+      {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>; })}</View>;
   return (
-    <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : 'Fahrer werden'} sub={`Schritt ${step} von 4`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
-      footer={<Button label={step < 4 ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < 4} disabled={!valid} loading={busy} onPress={next} />}>
+    <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Fahrer werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
+      footer={<Button label={step < total ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < total} disabled={!valid} loading={busy} onPress={next} />}>
       {Steps}
       {resubmit && <Info tone="grey">{`Grund der Ablehnung: ${me.driver?.rejectReason}`}</Info>}
-      {step === 1 && <><H t="Persönliche Daten" s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
+      {key === 'company' && c && <><H t="Unternehmen" s="Wie in Gewerbeanmeldung oder Handelsregister." />
+        <Field icon="truck" label="Firmenname" value={c.name} onChangeText={setc('name')} />
+        <Select icon="doc" label="Rechtsform" value={c.legalForm} onChange={setc('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
+        <Field icon="pin" label="Straße und Hausnummer" value={c.street} onChangeText={setc('street')} />
+        <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ width: 120 }}><Field label="PLZ" value={c.zip} onChangeText={setc('zip')} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Field label="Ort" value={c.city} onChangeText={setc('city')} /></View></View>
+        <Field icon="doc" label="USt-IdNr." value={c.vatId} onChangeText={setc('vatId')} autoCapitalize="none" placeholder="DE123456789" />
+        <Field icon="doc" label="Steuernummer (falls keine USt-IdNr.)" value={c.taxNo} onChangeText={setc('taxNo')} placeholder="007 123 45678" />
+        {!NO_REGISTER.includes(c.legalForm) && <>
+          <Field icon="id" label="Handelsregisternummer" value={c.registerNo} onChangeText={setc('registerNo')} placeholder="HRB 12345" />
+          <Field icon="id" label="Registergericht" value={c.registerCourt} onChangeText={setc('registerCourt')} placeholder="Amtsgericht Darmstadt" />
+        </>}
+        <Field icon="car" label="Anzahl Fahrzeuge" value={c.fleetSize} onChangeText={setc('fleetSize')} keyboardType="number-pad" />
+        <Check on={c.heavyVehicles} onPress={() => setc('heavyVehicles')(!c.heavyVehicles)} label="Wir setzen auch Fahrzeuge über 3,5 t ein" />
+        {c.heavyVehicles && <Field icon="doc" label="Nr. der Güterkraftverkehrserlaubnis / EU-Lizenz" value={c.licenseNo} onChangeText={setc('licenseNo')} />}
+        <Pressable onPress={async () => { const up = await run(() => pickAndUpload('library')); if (up) setTrade(up); }}
+          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: trade ? C.green : C.line, borderRadius: 16, padding: 14 }}>
+          {trade ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
+          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung hochladen' : 'Handelsregisterauszug hochladen'}</T><T size={13} color={C.muted}>{trade ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan, nicht älter als 6 Monate'}</T></View>
+        </Pressable>
+        <Check on={c.insuranceConfirmed} onPress={() => setc('insuranceConfirmed')(!c.insuranceConfirmed)} label="Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung." />
+        <Info>Ausgezahlt wird auf ein Konto, das auf dein Unternehmen läuft. Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.</Info></>}
+      {key === 'person' && <><H t={isCompany ? 'Ansprechpartner' : 'Persönliche Daten'} s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
         <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="12.03.1994" />
-        <Info>Du musst mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.</Info></>}
-      {step === 2 && <><H t="Ausweis hochladen" s={resubmit ? 'Achte auf gutes Licht und keine Spiegelungen.' : 'Vorder- und Rückseite deines Ausweises.'} />
+        <Info>{isCompany ? 'Der Ansprechpartner fährt zunächst selbst und muss mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.' : 'Du musst mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.'}</Info></>}
+      {key === 'id' && <><H t="Ausweis hochladen" s={resubmit ? 'Achte auf gutes Licht und keine Spiegelungen.' : 'Vorder- und Rückseite deines Ausweises.'} />
         <View style={{ flexDirection: 'row', gap: 12 }}>{['Vorderseite', 'Rückseite'].map((l, i) => <Pressable key={l} onPress={async () => { const up = await run(() => pickAndUpload('camera')); if (up) setIds(x => x.map((y, k) => k === i ? up : y)); }}
           style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
           {ids[i] ? <><Image source={{ uri: ids[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></> : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View></>}
-      {step === 3 && <><H t="Live-Selfie" s="Wir gleichen dein Gesicht mit dem Ausweisfoto ab." /><SelfieFrame local={selfie?.local} />
+      {key === 'selfie' && <><H t="Live-Selfie" s="Wir gleichen dein Gesicht mit dem Ausweisfoto ab." /><SelfieFrame local={selfie?.local} />
         <Button label={selfie ? 'Neu aufnehmen' : 'Selfie aufnehmen'} kind={selfie ? 'outline' : 'primary'} loading={busy} onPress={async () => { const up = await run(() => pickAndUpload('camera', true)); if (up) setSelfie(up); }} /></>}
-      {step === 4 && <><H t="Fahrzeug" s="Damit Kunden wissen, was du transportieren kannst." />
+      {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <Select icon="car" label="Fahrzeugtyp" value={f.vehicleType} onChange={set('vehicleType')} options={['Kleinwagen', 'Kombi', 'Van', 'Transporter'].map(v => ({ value: v, label: v }))} />
         <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="DA-BM 204" />
         <Field icon="expand" label="Ladefläche" value={f.vehicleArea} onChangeText={set('vehicleArea')} placeholder="ca. 1,7 m × 1,0 m" /></>}

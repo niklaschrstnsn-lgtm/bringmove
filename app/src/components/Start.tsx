@@ -101,9 +101,14 @@ export function RegisterCards() {
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
-      {card('user', 'Als Kunde registrieren', 'Für deine Lieferungen', 'customer', false)}
-      {card('car', 'Als Fahrer registrieren', 'Verdiene Geld mit deinem Auto', 'driver', true)}
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
+        {card('user', 'Als Kunde registrieren', 'Für deine Lieferungen', 'customer', false)}
+        {card('car', 'Als Fahrer registrieren', 'Verdiene Geld mit deinem Auto', 'driver', true)}
+      </View>
+      <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
+        <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
+      </Pressable>
     </View>
   );
 }
@@ -193,6 +198,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     item('box', 'Lieferung buchen', onBook), item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Fahrer registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
+    item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz', () => router.push('/privacy')),
   ];
   const user = [

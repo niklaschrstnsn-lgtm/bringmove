@@ -270,6 +270,31 @@ CREATE TABLE IF NOT EXISTS email_outbox (
   created_at INTEGER NOT NULL
 );
 
+/* Transportunternehmen: Firmendaten zu einem Fahrerkonto mit account_type = 'company' (siehe company.ts) */
+CREATE TABLE IF NOT EXISTS companies (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  legal_form TEXT NOT NULL,
+  street TEXT, zip TEXT, city TEXT,
+  vat_id TEXT, tax_no TEXT, register_no TEXT, register_court TEXT,
+  fleet_size INTEGER,
+  heavy_vehicles INTEGER NOT NULL DEFAULT 0,
+  license_no TEXT,
+  insurance_confirmed INTEGER NOT NULL DEFAULT 0,
+  trade_license_upload TEXT,
+  submitted_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+/* Prüfunterlagen (siehe documents.ts) */
+CREATE TABLE IF NOT EXISTS driver_documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  upload_id TEXT NOT NULL REFERENCES uploads(id),
+  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','selfie','trade_license')),
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,
@@ -318,6 +343,9 @@ export function openDb(path = config.dbPath) {
   if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
   const ucols = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
   if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  if (!ucols.includes('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
+  const dcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
+  if (!dcols.includes('account_type')) db.exec(`ALTER TABLE drivers ADD COLUMN account_type TEXT NOT NULL DEFAULT 'individual'`);
   const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
   if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
   db.exec(STAFF_SCHEMA);
