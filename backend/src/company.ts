@@ -6,7 +6,8 @@
  * Die angemeldete Person ist die Ansprechpartnerin des Unternehmens und fährt zunächst selbst.
  */
 import type { FastifyInstance } from 'fastify';
-import { one, run, now } from './db.ts';
+import { one, all, run, now } from './db.ts';
+import { config } from './config.ts';
 import { fail, str, num } from './domain.ts';
 import { requireAuth } from './auth.ts';
 
@@ -38,6 +39,30 @@ export function companyOut(uid: string) {
     insuranceConfirmed: !!c.insurance_confirmed, tradeLicenseUploaded: !!c.trade_license_upload, submitted: !!c.submitted_at,
   };
 }
+
+/** Für die Prüfung durch das Team (Konsole): alle Firmendaten, Ansprechpartner, Prüfstatus und Nachweise.
+ *  Liefert null, wenn die user_id kein Unternehmenskonto ist. Nur hinter Admin-/Staff-Rechten verwenden. */
+export function companyReviewData(uid: string) {
+  const c = companyRow(uid);
+  if (!c) return null;
+  const u = one('SELECT id, email, email_verified, first_name, last_name, phone, phone_verified, birth_date, created_at FROM users WHERE id = ?', uid)!;
+  const d = one('SELECT verification, reject_reason, vehicle_type, vehicle_plate, vehicle_area FROM drivers WHERE user_id = ?', uid)!;
+  const up = (id: string | null) => {
+    const f = id ? one('SELECT id, file, mime, created_at FROM uploads WHERE id = ? AND user_id = ?', id, uid) : null;
+    return f ? { id: f.id, url: `${config.publicUrl}/uploads/${f.file}`, mime: f.mime, uploadedAt: f.created_at } : null;
+  };
+  return {
+    userId: uid,
+    company: { ...companyOut(uid)!, createdAt: c.created_at, submittedAt: c.submitted_at },
+    tradeLicense: up(c.trade_license_upload),
+    contact: { firstName: u.first_name, lastName: u.last_name, email: u.email, emailVerified: !!u.email_verified, phone: u.phone, phoneVerified: !!u.phone_verified, birthDate: u.birth_date, registeredAt: u.created_at },
+    verification: { status: d.verification, rejectReason: d.reject_reason },
+    vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
+  };
+}
+/** Alle Unternehmenskonten (für Listen in der Konsole), neueste zuerst */
+export const listCompanyIds = (verification?: string): string[] =>
+  all(`SELECT c.user_id FROM companies c JOIN drivers d ON d.user_id = c.user_id ${verification ? 'WHERE d.verification = ?' : ''} ORDER BY c.created_at DESC`, ...(verification ? [verification] : [])).map(r => r.user_id as string);
 
 /** Bei der Registrierung: Firmenkonto anlegen (innerhalb der Registrierungs-Transaktion aufrufen) */
 export function createCompany(uid: string, b: Body) {

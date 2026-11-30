@@ -68,6 +68,14 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   assert.equal((await call('PUT', '/driver/payout-account', t, { holder: 'Lena Schnell', iban: 'DE89370400440532013000', password: PW })).body.error, 'holder');
   r = await call('PUT', '/driver/payout-account', t, { holder: 'Schnell Transporte GmbH', iban: 'DE89370400440532013000', password: PW });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  // Prüfdaten für die Konsole
+  const { companyReviewData, listCompanyIds } = await import('../src/company.ts');
+  const uid = (await call('GET', '/me', t)).body.id;
+  const rd = companyReviewData(uid)!;
+  assert.equal(rd.company.name, 'Schnell Transporte GmbH'); assert.equal(rd.contact.lastName, 'Schnell');
+  assert.ok(rd.tradeLicense?.url.includes('/uploads/')); assert.equal(rd.vehicle.plate, 'DA-ST 100');
+  assert.ok(listCompanyIds().includes(uid));
 });
 
 test('Einzelunternehmen braucht kein Handelsregister, aber Steuernummer oder USt-IdNr.', async () => {
