@@ -6,6 +6,7 @@ import { Button, Card, Chip, H1, HeaderMain, Icon, IconFill, Info, LinkBtn, MapS
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
+import { FadeIn } from '@/components/anim';
 import { useQuery } from '@tanstack/react-query';
 import { get, type Order, type Track } from '@/lib/api';
 import { ago, dmy, firstName, hm, money, rating, theItem, DISTRICTS } from '@/lib/format';
@@ -203,7 +204,7 @@ export default function CustomerHome() {
         <HowItWorks />
       </> : o ? <>
         {o.status === 'at_dropoff' && infoBox}
-        <ActiveBlock o={o} />
+        <FadeIn key={o.status + (o.offerCount > 0 ? 'o' : '') + (o.delay?.status ?? '')} style={{ gap: 14 }}><ActiveBlock o={o} /></FadeIn>
         {o.status === 'at_dropoff' && lastPast && <><SectionHeader title="Vergangene Aufträge" action="Alle anzeigen" onAction={() => router.push('/customer/past')} /><PastCard o={lastPast} /></>}
       </> : unrated ? <>
         <Task title={`Wie war dein Transport\nmit ${unrated.driver?.name}?`} text={`${unrated.title} wurde zugestellt. Deine Bewertung hilft anderen Kunden.`}>

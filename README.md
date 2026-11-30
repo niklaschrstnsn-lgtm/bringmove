@@ -59,6 +59,20 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 - Bewertungen werden sichtbar, wenn beide bewertet haben oder nach 14 Tagen.
 - Benachrichtigungen: „Probleme/Stornierungen“ und „Sicherheitsrelevantes“ kommen immer per Push, der Rest je nach Einstellung. Gelesene Meldungen werden nach 90 Tagen gelöscht.
 
+## Verdienst & Auszahlung (Fahrer)
+
+- Bei jeder Übergabe wird der Fahrerverdienst festgeschrieben: Auftragspreis minus Servicegebühr (`PLATFORM_FEE_PERCENT`, Standard 10 %).
+- Der Fahrer verbindet sein Bankkonto (IBAN mit Prüfsumme, Kontoinhaber muss zum geprüften Namen passen, Bestätigung per Passwort). Die IBAN wird AES-256-GCM-verschlüsselt gespeichert; jede Änderung löst eine Sicherheits-Benachrichtigung aus.
+- „Jetzt auszahlen“ ab `MIN_PAYOUT_EUR` (Standard 10 €). Verdienst aus Fahrten mit offenem Support-Fall wird zurückgehalten.
+- Auszahlen läuft über den Support: `GET /api/admin/payouts.sepa.xml` erzeugt eine SEPA-Sammelüberweisung (pain.001) für alle beantragten Auszahlungen, die du im Online-Banking hochlädst. Danach `POST /api/admin/payouts/:id/paid` – der Fahrer bekommt eine Push-Nachricht.
+- Wer automatisch auszahlen will, ersetzt diesen Schritt durch Stripe Connect oder einen anderen Zahlungsdienst (dafür muss auch die Kundenzahlung angebunden werden).
+
+## Animationen
+
+- **Start:** Das System-Startbild (blauer Hintergrund, weißer Würfel) geht nahtlos in ein animiertes Intro über – Würfel hüpft, Speed-Lines und „BringMove“ erscheinen, das Paket fährt los und gibt die App frei (`app/src/components/Intro.tsx`).
+- **Fahrt abgeschlossen:** Konfetti, animierter Haken, Verdienst zählt hoch, Vibration, direkt den Kunden bewerten (`app/src/app/driver/complete/[id].tsx`).
+- Außerdem: einblendende Karten, animierter Statuswechsel auf der Kunden-Startseite, pulsierender Online-Punkt, wachsende Balken im Verdienst-Diagramm. Die Einstellung „Bewegung reduzieren“ des Systems wird respektiert.
+
 ## Für den Live-Betrieb
 
 | Thema | Was zu tun ist |
@@ -66,7 +80,7 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 | **SMS** | Twilio-Konto anlegen und `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` setzen. Ohne diese Werte landen SMS in der Konsole und unter `GET /api/admin/sms`. |
 | **Push** | Für Push-Tokens braucht die App ein EAS-Projekt: `npx eas-cli@latest init` im Ordner `app/`, danach steht die `projectId` in `app.json`. Push funktioniert nur in einem Development- oder Store-Build, nicht im Browser. |
 | **Ausweis- & Fahrerprüfung** | Aktuell prüft der Support über die Admin-Endpunkte (`/api/admin/drivers/:id/verify` usw.). Für automatische Prüfung einen Ident-Dienst anbinden (z. B. IDnow, Veriff); die Stellen sind im Code markiert. |
-| **Zahlungen** | Noch nicht aktiv, wie im Design vorgesehen („sobald Zahlungen aktiviert sind“). |
+| **Zahlungen** | Fahrer-Auszahlungen laufen per SEPA-Datei (siehe oben). Die Bezahlung durch den Kunden ist noch nicht angebunden – dafür einen Zahlungsdienst (z. B. Stripe, Mollie, PayPal) wählen. |
 | **Sicherheit** | `NODE_ENV=production`, langes `JWT_SECRET`, `ADMIN_KEY` setzen; Backend hinter HTTPS betreiben. |
 | **Hosting** | Das Backend ist ein einzelner Node-Prozess mit SQLite-Datei (`DB_PATH`) und Upload-Ordner (`UPLOAD_DIR`) – z. B. auf Fly.io, Railway oder einem kleinen VPS mit dauerhaftem Speicher. |
 | **App-Stores** | `npx eas-cli@latest build -p ios` bzw. `-p android`, danach `eas submit`. |

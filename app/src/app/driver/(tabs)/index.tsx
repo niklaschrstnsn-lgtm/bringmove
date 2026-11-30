@@ -4,11 +4,12 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Segmented, Soft, T, Task, Thumb } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { C, F } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
-import { get, post, type Order } from '@/lib/api';
+import { get, post, type Earnings, type Order } from '@/lib/api';
+import { CountUp, FadeIn } from '@/components/anim';
 import { ago, dmy, money } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
@@ -33,8 +34,24 @@ export function OfferRow({ f }: { f: any }) {
     <View style={{ flex: 1 }}><T w="bold" size={15} color={C.navy}>{f.order.title}</T><T w="bold" size={16} color={C.navy}>{money(f.price)}</T></View>{chip}</Card>;
 }
 export function Overview({ count }: { count: number }) {
-  return <Soft style={{ flexDirection: 'row', gap: 12 }}><IconFill name="info" size={24} /><View style={{ flex: 1, gap: 4 }}><T w="bold" size={17} color={C.navy}>Deine Übersicht</T><T>Abgeschlossene Fahrten: <T w="bold">{count}</T></T>
-    <T size={13} color={C.muted}>Verdienst und Auszahlungen siehst du hier, sobald Zahlungen aktiviert sind.</T></View></Soft>;
+  const e = useQuery({ queryKey: ['earnings', 0], queryFn: () => get<Earnings>('/driver/earnings'), refetchInterval: 20000 });
+  const w = e.data?.week; const up = w && w.lastWeek > 0 ? w.total >= w.lastWeek : null;
+  return (
+    <Card onPress={() => router.push('/driver/earnings')} style={{ padding: 16, gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M4 20V14M9.3 20V9M14.6 20v-8M20 20V4" stroke={C.blue} strokeWidth={3} strokeLinecap="round" /></Svg>
+        <T w="semibold" size={16} color={C.navy} style={{ flex: 1 }}>Dein Verdienst (diese Woche)</T><Icon name="right" size={20} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 36 }}>
+        {e.data ? <CountUp value={w!.total} format={money} style={{ fontFamily: F.extrabold, fontSize: 32, color: C.navy, letterSpacing: -0.8 }} /> : <T w="extrabold" size={32} color={C.navy}>…</T>}
+        {up != null && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: up ? C.greenBg : C.orangeBg, alignItems: 'center', justifyContent: 'center' }}><Icon name={up ? 'up' : 'down'} size={16} color={up ? C.green : C.orange} strokeWidth={3} /></View>}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 36 }}>
+        <T size={13} color={C.muted}>Abgeschlossene Fahrten: {count}</T>
+        {e.data && <T w="semibold" size={13} color={C.blue}>{money(e.data.available)} verfügbar</T>}
+      </View>
+    </Card>
+  );
 }
 export function LocationCard({ ride, onOpen }: { ride: Order; onOpen: () => void }) {
   return <>
@@ -130,7 +147,7 @@ export default function DriverHome() {
       </Screen>
     );
   }
-  const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0' }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
+  const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
   if (!d.online) return (
     <Screen header={header}>{greet}{segment}
       <Soft style={{ alignItems: 'center', gap: 14, paddingVertical: 24 }}><Icon name="wifiOff" size={64} /><T w="semibold" size={19} color={C.navy} center>Du bist offline und{'\n'}erhältst keine neuen Anfragen.</T><Button label="Online gehen" onPress={() => setOnline(true)} style={{ alignSelf: 'stretch' }} /></Soft>
@@ -141,7 +158,7 @@ export default function DriverHome() {
   return (
     <Screen header={header} onRefresh={refreshAll}>{greet}{segment}
       <SectionHeader title="Neue Aufträge" />
-      {jobs.length ? <>{jobs.slice(0, 3).map(o => <JobCard key={o.id} o={o} />)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>
+      {jobs.length ? <>{jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>
         : <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Aktuell keine neuen Anfragen</T><T color={C.muted} center>Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.</T><Button label="Aufträge aktualisieren" onPress={() => refreshAll()} style={{ alignSelf: 'stretch', marginTop: 6 }} /></Card>}
       <Overview count={d.completedRides} />
     </Screen>

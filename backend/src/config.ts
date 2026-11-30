@@ -1,6 +1,15 @@
 import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const env = process.env;
+
+/** Entwicklung: dauerhaftes Geheimnis in data/.dev-secret, damit Anmeldungen einen Neustart überleben */
+function devSecret() {
+  if (env.NODE_TEST_CONTEXT || env.DB_PATH === ':memory:') return 'test-secret-' + randomBytes(8).toString('hex');
+  const f = 'data/.dev-secret';
+  try { if (existsSync(f)) return readFileSync(f, 'utf8').trim(); mkdirSync('data', { recursive: true }); const s = randomBytes(32).toString('hex'); writeFileSync(f, s); return s; }
+  catch { return 'dev-secret-' + randomBytes(8).toString('hex'); }
+}
 
 export const config = {
   port: Number(env.PORT ?? 4000),
@@ -9,7 +18,7 @@ export const config = {
   publicUrl: (env.PUBLIC_URL ?? `http://localhost:${env.PORT ?? 4000}`).replace(/\/$/, ''),
   dbPath: env.DB_PATH ?? 'data/bringmove.db',
   uploadDir: env.UPLOAD_DIR ?? 'data/uploads',
-  jwtSecret: env.JWT_SECRET ?? (env.NODE_ENV === 'production' ? '' : 'dev-secret-' + randomBytes(8).toString('hex')),
+  jwtSecret: env.JWT_SECRET ?? (env.NODE_ENV === 'production' ? '' : devSecret()),
   tokenTtlDays: Number(env.TOKEN_TTL_DAYS ?? 30),
   /** Entwicklungsmodus: SMS landen im Outbox-Log, Prüfungen können automatisch bestätigt werden */
   dev: env.NODE_ENV !== 'production',
@@ -24,6 +33,13 @@ export const config = {
   /** Optionaler Expo-Access-Token für den Push-Versand */
   expoAccessToken: env.EXPO_ACCESS_TOKEN ?? '',
   pushEnabled: env.PUSH_ENABLED !== 'false',
+  /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
+  platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
+  minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),
+  /** Schlüssel zum Verschlüsseln gespeicherter IBANs (Standard: abgeleitet vom JWT_SECRET) */
+  payoutKey: env.PAYOUT_ENCRYPTION_KEY ?? '',
+  sepa: { name: env.SEPA_DEBTOR_NAME ?? 'BringMove', iban: (env.SEPA_DEBTOR_IBAN ?? '').replace(/\s/g, '') },
 };
+if (!config.payoutKey) config.payoutKey = 'payout:' + config.jwtSecret;
 
 if (!config.jwtSecret) throw new Error('JWT_SECRET muss in Produktion gesetzt sein');

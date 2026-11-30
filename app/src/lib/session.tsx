@@ -37,7 +37,7 @@ export function linkTo(link?: { screen: string; params?: Record<string, string> 
   const p = link.params ?? {};
   const map: Record<string, string> = {
     'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
-    'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride',
+    'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings',
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
   };
   const target = map[link.screen];

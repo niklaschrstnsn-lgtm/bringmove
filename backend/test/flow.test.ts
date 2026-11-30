@@ -7,6 +7,7 @@ import { join } from 'node:path';
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.AUTO_APPROVE_IDENTITY = 'true';
+process.env.SEPA_DEBTOR_IBAN = 'DE02120300000000202051';
 const { buildApp } = await import('../src/app.ts');
 const { addDays, berlinDate } = await import('../src/domain.ts');
 const { one } = await import('../src/db.ts');
@@ -144,4 +145,35 @@ test('Sitzungen und Konto', async () => {
   const a = await call('POST', '/me/addresses', t1, { label: 'Lieferadresse', street: 'Frankfurter Landstraße 88', zip: '64291' });
   assert.equal(a.body.district, 'Darmstadt-Arheilgen');
   assert.equal((await call('POST', '/me/addresses', t1, { label: 'X', street: 'Zeil 1', zip: '60311' })).body.error, 'service_area');
+});
+
+test('Verdienst, Auszahlungskonto und Auszahlung', async () => {
+  const d = (await call('POST', '/auth/login', undefined, { email: 'fahrer@test.de', password: PW })).body.token;
+  let r = await call('GET', '/driver/earnings', d);
+  // 22,50 € Auftrag – 10 % Gebühr = 20,25 €
+  assert.equal(r.body.available, 20.25); assert.equal(r.body.items[0].fee, 2.25); assert.equal(r.body.week.total, 20.25); assert.equal(r.body.account, null);
+  assert.equal((await call('POST', '/driver/payouts', d)).body.error, 'no_account');
+  assert.equal((await call('PUT', '/driver/payout-account', d, { holder: 'Jonas Meier', iban: 'DE89370400440532013000', password: 'falsch' })).body.error, 'wrong_password');
+  assert.equal((await call('PUT', '/driver/payout-account', d, { holder: 'Jonas Meier', iban: 'DE89370400440532013001', password: PW })).body.error, 'iban');
+  assert.equal((await call('PUT', '/driver/payout-account', d, { holder: 'Max Muster', iban: 'DE89370400440532013000', password: PW })).body.error, 'holder');
+  r = await call('PUT', '/driver/payout-account', d, { holder: 'Jonas Meier', iban: 'de89 3704 0044 0532 0130 00', password: PW });
+  assert.equal(r.body.iban, 'DE89 •••• •••• 3000');
+  r = await call('POST', '/driver/payouts', d); assert.equal(r.body.amount, 20.25); assert.equal(r.body.status, 'requested');
+  assert.equal((await call('POST', '/driver/payouts', d)).body.error, 'payout_running');
+  assert.equal((await call('GET', '/driver/earnings', d)).body.available, 0);
+  // Admin: SEPA-Datei erzeugen, dann als überwiesen markieren
+  const x = await app.inject({ method: 'GET', url: '/api/admin/payouts.sepa.xml' });
+  assert.equal(x.statusCode, 200); assert.match(x.body, /<IBAN>DE89370400440532013000<\/IBAN>/); assert.match(x.body, /<InstdAmt Ccy="EUR">20.25<\/InstdAmt>/);
+  assert.equal((await call('GET', '/admin/payouts')).body[0].status, 'processing');
+  await call('POST', `/admin/payouts/${r.body.id}/paid`);
+  r = await call('GET', '/driver/earnings', d); assert.equal(r.body.payouts[0].status, 'paid');
+  assert.ok((await call('GET', '/notifications', d)).body.some((n: any) => n.type === 'payout_paid'));
+  assert.equal((await call('POST', '/driver/payouts', d)).body.error, 'too_low');
+});
+
+test('CORS erlaubt alle von der App genutzten Methoden', async () => {
+  const r = await app.inject({ method: 'OPTIONS', url: '/api/me', headers: { origin: 'http://localhost:8081', 'access-control-request-method': 'PATCH' } });
+  assert.match(String(r.headers['access-control-allow-methods']), /PATCH/);
+  assert.match(String(r.headers['access-control-allow-methods']), /DELETE/);
+  assert.match(String(r.headers['access-control-allow-methods']), /PUT/);
 });

@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { C, F, R, shadow } from '@/lib/theme';
 import { Icon, IconFill, type IconName } from './Icon';
 import { useSession } from '@/lib/session';
+import { PulseDot } from './anim';
 
 /* ---------- Text ---------- */
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
@@ -244,10 +245,10 @@ export function ChoiceChips<V extends string | number>({ options, value, onChang
     return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} style={[st.slot, on && { backgroundColor: C.blue, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
       <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? '#fff' : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
-export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
+export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
   return <View style={[st.seg, big && { borderRadius: 20, backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} style={[st.segBtn, big && { paddingVertical: 12, borderRadius: 16 }, on && st.segOn]}>
-      {o.dot && <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />}
+      {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />)}
       <T w="semibold" size={big ? 17 : 14} color={on ? (big && o.dot === C.greenBright ? C.green : C.navy) : C.muted} center>{o.label}</T></Pressable>; })}</View>;
 }
 

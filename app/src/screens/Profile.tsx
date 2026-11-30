@@ -56,6 +56,11 @@ export default function Profile() {
           <Pressable onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
         </Card>
         <Info>Änderungen an Fahrzeugtyp oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
+        <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
+        <List>
+          <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
+          <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
+        </List>
         <T w="bold" size={18} color={C.navy}>Verifizierung</T>
         <Card padded style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'rejected' ? 'alert' : 'ok'} size={22} color={d.verification === 'rejected' ? C.orange : C.green} /><T size={16}>Ausweis – <T w="bold" color={d.verification === 'rejected' ? C.orange : C.green}>{d.verification === 'rejected' ? 'Nicht bestätigt' : d.verification === 'incomplete' ? 'Fehlt' : 'Geprüft'}</T></T></View>

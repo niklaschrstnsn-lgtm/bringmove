@@ -7,7 +7,6 @@ import { C } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { post, type Order } from '@/lib/api';
-import { money } from '@/lib/format';
 
 export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'delivery' }) {
   const { me } = useSession();
@@ -21,8 +20,8 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
   const submit = async () => {
     const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id) }),
-      isPick ? { title: 'Abholung bestätigt', text: 'Die Lieferadresse ist jetzt freigegeben.' } : { title: 'Fahrt abgeschlossen', text: `${money(o.price)} verdient.` });
-    if (r) router.replace(isPick ? '/driver/ride' : '/driver'); else setCode('');
+      isPick ? { title: 'Abholung bestätigt', text: 'Die Lieferadresse ist jetzt freigegeben.' } : undefined);
+    if (r) router.replace(isPick ? '/driver/ride' : `/driver/complete/${o.id}`); else setCode('');
   };
   const tile = (i: number, label: string) => (
     <Pressable onPress={() => take(i)} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' }}>

@@ -12,10 +12,11 @@ import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, str
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import * as O from './orders.ts';
+import * as P from './payouts.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
-  await app.register(cors, { origin: true, credentials: true });
+  await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
   mkdirSync(config.uploadDir, { recursive: true });
   await app.register(staticFiles, { root: resolve(config.uploadDir), prefix: '/uploads/', decorateReply: false });
@@ -283,6 +284,18 @@ export async function buildApp(): Promise<FastifyInstance> {
   rideAction('confirm-delivery', (a, o, b) => O.confirmDelivery(a, o, b));
   rideAction('delay', (a, o, b) => O.reportDelay(a, o, b));
   rideAction('driver-cancel', (a, o, b) => O.cancelByDriver(a, o, b));
+
+  /* Verdienst & Auszahlung */
+  app.get('/api/driver/earnings', async req => P.earningsOverview(requireAuth(req, 'driver'), Number((req.query as any).week ?? 0) || 0));
+  app.put('/api/driver/payout-account', async req => P.setAccount(requireAuth(req, 'driver'), B(req)));
+  app.post('/api/driver/payouts', async req => P.requestPayout(requireAuth(req, 'driver')));
+  app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });
+  app.post('/api/admin/payouts/:pid/:status', async (req) => {
+    requireAdmin(req); const { pid, status } = req.params as any;
+    if (!['processing', 'paid', 'failed'].includes(status)) fail(400, 'status', 'Unbekannter Status.');
+    return P.setPayoutStatus(pid, status, B(req).reason);
+  });
+  app.get('/api/admin/payouts.sepa.xml', async (req, reply) => { requireAdmin(req); reply.header('content-type', 'application/xml').header('content-disposition', 'attachment; filename="bringmove-auszahlungen.xml"'); return P.sepaExport(); });
 
   app.get('/api/drivers/:did/reviews', async req => {
     requireAuth(req); const did = (req.params as any).did;

@@ -94,6 +94,7 @@ export type Order = {
   customer?: { name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
   myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
   customerRating?: number | null;
+  earning?: { price: number; fee: number; net: number } | null;
 };
 export type Offer = { id: string; price: number; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
@@ -101,3 +102,10 @@ export type Thread = { thread: string; orderId: string | null; title: string; su
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Track = { status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null };
+export type Payout = { id: string; amount: number; status: 'requested' | 'processing' | 'paid' | 'failed'; iban: string; reference: string; createdAt: number; paidAt: number | null; failReason: string | null };
+export type Earnings = {
+  available: number; held: number; minPayout: number; feePercent: number; totalEarned: number;
+  week: { start: string; offset: number; days: { date: string; amount: number; rides: number }[]; total: number; rides: number; lastWeek: number };
+  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; at: number; held: boolean }[];
+  payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null;
+};
