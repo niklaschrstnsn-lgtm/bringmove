@@ -1,0 +1,277 @@
+/* End-to-End-Test: startet das echte Backend (mit temporärer Datenbank), das die gebaute Website ausliefert,
+ * und prüft die Seiten im Browser (Chromium via Playwright) auf Desktop, Tablet und Smartphone.
+ *   npm run test:e2e        (Screenshots landen in screenshots/) */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { chromium, devices } from './pw.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 4300 + Math.floor(Math.random() * 500);
+const BASE = `http://localhost:${PORT}`;
+const SHOTS = join(ROOT, 'screenshots');
+mkdirSync(SHOTS, { recursive: true });
+
+const tmp = mkdtempSync(join(tmpdir(), 'bm-e2e-'));
+const api = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/server.ts'], {
+  cwd: join(ROOT, '../backend'),
+  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let apiLog = ''; api.stdout.on('data', d => apiLog += d); api.stderr.on('data', d => apiLog += d);
+for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* startet noch */ } await new Promise(r => setTimeout(r, 250)); }
+
+const results = [];
+async function t(name, fn) {
+  try { await fn(); results.push(['✓', name]); } catch (e) { results.push(['✗', name, e.message.split('\n')[0]]); }
+}
+const browser = await chromium.launch();
+const problems = [];
+async function open(path, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, ...opts });
+  const page = await ctx.newPage();
+  page.on('console', m => { if (m.type() === 'error') problems.push(`${path}: ${m.text()}`); });
+  page.on('pageerror', e => problems.push(`${path}: ${e.message}`));
+  const res = await page.goto(BASE + path, { waitUntil: 'networkidle' });
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; }).catch(() => {});
+  return { page, ctx, res };
+}
+const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+try {
+  await t('Seiten liefern Status 200 bzw. 404', async () => {
+    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', '/agb/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
+  });
+
+  await t('Keine horizontale Scrollbar (320–1920 px)', async () => {
+    for (const path of ['/', '/fahrer/', '/kontakt/', '/datenschutz/']) for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
+      const { page, ctx } = await open(path, { viewport: { width, height: 900 } });
+      assert.equal(await noOverflow(page), 0, `${path} @ ${width}px`);
+      await ctx.close();
+    }
+  });
+
+  await t('Mobile Navigation öffnet, schließt per Link und Escape', async () => {
+    const { page, ctx } = await open('/', { ...devices['iPhone 13'] });
+    const btn = page.locator('[data-nav-toggle]');
+    await btn.click();
+    assert.equal(await btn.getAttribute('aria-expanded'), 'true');
+    assert.ok(await page.locator('#nav').isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(await btn.getAttribute('aria-expanded'), 'false');
+    await btn.click(); await page.locator('#nav a[href="/#faq"]').click();
+    assert.equal(await btn.getAttribute('aria-expanded'), 'false');
+    await page.waitForTimeout(600);
+    assert.ok(await page.evaluate(() => document.querySelector('#faq').getBoundingClientRect().top < 200));
+    await ctx.close();
+  });
+
+  await t('Ablauf: Tabs wechseln den App-Screen (Maus und Tastatur)', async () => {
+    const { page, ctx } = await open('/');
+    await page.locator('#step-3').click();
+    assert.equal(await page.locator('.ps-step.is-active').getAttribute('data-screen'), '3');
+    assert.equal(await page.locator('#step-3').getAttribute('aria-selected'), 'true');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.locator('.ps-step.is-active').getAttribute('data-screen'), '4');
+    await ctx.close();
+  });
+
+  await t('FAQ klappt auf und enthält FAQ-Schema', async () => {
+    const { page, ctx } = await open('/');
+    const item = page.locator('.faq-item').nth(6);
+    await item.locator('summary').click();
+    assert.ok(await item.evaluate(d => d.open));
+    const ld = await page.$$eval('script[type="application/ld+json"]', s => s.map(x => JSON.parse(x.textContent)['@type']));
+    assert.ok(ld.includes('FAQPage') && ld.includes('Organization'));
+    await ctx.close();
+  });
+
+  await t('PLZ-Check erkennt Startgebiet und markiert die Karte', async () => {
+    const { page, ctx } = await open('/');
+    await page.fill('#zip-check', '64285'); await page.click('[data-zipcheck] button');
+    assert.match(await page.textContent('#zip-result'), /Bessungen liegt im Startgebiet/);
+    assert.equal(await page.locator('.map-pt.is-hit').getAttribute('data-zip'), '64285');
+    await page.fill('#zip-check', '60311'); await page.click('[data-zipcheck] button');
+    assert.match(await page.textContent('#zip-result'), /noch nicht dabei/);
+    await page.fill('#zip-check', '12'); await page.click('[data-zipcheck] button');
+    assert.match(await page.textContent('#zip-result'), /fünfstellige/);
+    await page.locator('.region-map').screenshot({ path: join(SHOTS, 'karte.png') });
+    await ctx.close();
+  });
+
+  await t('Kunden-Warteliste: Fehlermeldungen, dann erfolgreiche Eintragung', async () => {
+    const { page, ctx } = await open('/');
+    const form = page.locator('[data-waitlist][data-role="customer"]');
+    await form.locator('button[type="submit"]').click();
+    assert.match(await form.locator('[data-err="email"]').textContent(), /gültige E-Mail/);
+    assert.match(await form.locator('[data-err="consent"]').textContent(), /bestätige/);
+    assert.equal(await page.locator('#c-email').getAttribute('aria-invalid'), 'true');
+    await page.fill('#c-email', 'e2e-kunde@example.de'); await page.fill('#c-zip', '64283');
+    await form.locator('input[name="consent"]').check();
+    await form.locator('button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    assert.match(await page.textContent('.form-done'), /Darmstadt-Mitte/);
+    await ctx.close();
+  });
+
+  await t('Fahrer-Warteliste speichert Kampagnen-Parameter (Mobil)', async () => {
+    const { page, ctx } = await open('/fahrer/?utm_source=instagram&utm_medium=paid_social&utm_campaign=fahrer_start&utm_content=reel_a', { ...devices['Pixel 7'] });
+    await page.locator('.hero .btn--primary').click();
+    await page.fill('#d-name', 'Lea'); await page.fill('#d-email', 'e2e-fahrer@example.de'); await page.fill('#d-zip', '64347');
+    await page.selectOption('#d-vehicle', 'Kombi');
+    await page.locator('[data-role="driver"] input[name="consent"]').check();
+    await page.locator('[data-role="driver"] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    assert.match(await page.textContent('.form-done'), /Fast geschafft, Lea!/);
+    const list = await (await fetch(BASE + '/api/admin/waitlist?role=driver')).json();
+    const row = list.items.find(r => r.email === 'e2e-fahrer@example.de');
+    assert.ok(row, 'Eintrag fehlt in der Datenbank');
+    assert.equal(row.utm_source, 'instagram'); assert.equal(row.utm_content, 'reel_a'); assert.equal(row.vehicle_type, 'Kombi'); assert.equal(row.in_area, 1);
+    await ctx.close();
+  });
+
+  await t('Server-Fehler und fehlende Verbindung werden verständlich angezeigt', async () => {
+    const { page, ctx } = await open('/fahrer/');
+    await page.route('**/api/waitlist', r => r.abort());
+    await page.fill('#d-name', 'Max'); await page.fill('#d-email', 'max@example.de'); await page.fill('#d-zip', '64283');
+    await page.locator('[data-role="driver"] input[name="consent"]').check();
+    await page.locator('[data-role="driver"] button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-role="driver"] [data-status]').textContent.length > 0);
+    assert.match(await page.textContent('[data-role="driver"] [data-status]'), /Keine Verbindung/);
+    assert.equal(await page.locator('[data-role="driver"] button[type="submit"]').isDisabled(), false);
+    await page.unroute('**/api/waitlist');
+    await page.route('**/api/waitlist', r => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'zip', message: 'Bitte gib eine gültige fünfstellige PLZ ein.' }) }));
+    await page.locator('[data-role="driver"] button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-err="zip"]').textContent.length > 0);
+    await ctx.close();
+  });
+
+  await t('UTM-Parameter werden von der Startseite zur Fahrer-Seite weitergegeben', async () => {
+    const { page, ctx } = await open('/?utm_source=tiktok&utm_campaign=test');
+    const href = await page.locator('#fahrer a.btn').getAttribute('href');
+    assert.match(href, /^\/fahrer\/\?utm_source=tiktok&utm_campaign=test/);
+    await ctx.close();
+  });
+
+  await t('Mobile Sticky-CTA auf der Fahrer-Seite erscheint nach dem Hero', async () => {
+    const { page, ctx } = await open('/fahrer/', { ...devices['iPhone 13'] });
+    assert.equal(await page.locator('[data-sticky-cta]').evaluate(e => e.classList.contains('is-visible')), false);
+    await page.evaluate(() => window.scrollTo(0, 1600)); await page.waitForTimeout(500);
+    assert.ok(await page.locator('[data-sticky-cta]').evaluate(e => e.classList.contains('is-visible')));
+    await page.evaluate(() => document.querySelector('#anmelden').scrollIntoView()); await page.waitForTimeout(500);
+    assert.equal(await page.locator('[data-sticky-cta]').evaluate(e => e.classList.contains('is-visible')), false);
+    await ctx.close();
+  });
+
+  await t('Sicherheits-Header und keine externen Anfragen', async () => {
+    const res = await fetch(BASE + '/');
+    assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY');
+    const { page, ctx } = await open('/');
+    const external = [];
+    page.on('request', r => { if (!r.url().startsWith(BASE)) external.push(r.url()); });
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.deepEqual(external, []);
+    await ctx.close();
+  });
+
+  await t('Tastatur: Skip-Link und sichtbarer Fokus', async () => {
+    const { page, ctx } = await open('/');
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
+    assert.ok(await page.evaluate(() => document.activeElement.getBoundingClientRect().top >= 0));
+    await ctx.close();
+  });
+
+  const mailToken = async (to, template) => {
+    const list = await (await fetch(BASE + '/api/admin/emails')).json();
+    const m = list.find(x => x.to_email === to && x.template === template);
+    assert.ok(m, `keine Mail ${template} an ${to}`);
+    return decodeURIComponent(m.body_text.match(/\?token=([\w.%-]+)/)[1]);
+  };
+  const api = (path, body) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+
+  await t('Warteliste: Bestätigungsmail → Bestätigungsseite → Abmeldeseite', async () => {
+    const { page, ctx } = await open('/');
+    await page.fill('#c-email', 'doi@example.de'); await page.fill('#c-zip', '64289');
+    await page.locator('[data-role="customer"] input[name="consent"]').check();
+    await page.locator('[data-role="customer"] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    assert.match(await page.textContent('.form-done'), /Bitte bestätige noch deine Anmeldung/);
+    const token = await mailToken('doi@example.de', 'waitlistConfirm');
+    await page.goto(`${BASE}/warteliste-bestaetigen/?token=${encodeURIComponent(token)}`, { waitUntil: 'networkidle' });
+    await page.locator('[data-state="ok"]:not([hidden])').waitFor();
+    assert.ok(await page.locator('[data-ok-customer]').isVisible());
+    assert.equal(new URL(page.url()).search, '', 'Token wird aus der Adresszeile entfernt');
+    await page.goto(`${BASE}/warteliste-bestaetigen/?token=${encodeURIComponent(token)}`, { waitUntil: 'networkidle' });
+    assert.match(await page.locator('[data-state="error"]').textContent(), /bereits verwendet/);
+    const list = await (await fetch(BASE + '/api/admin/emails')).json();
+    const unsub = decodeURIComponent(list.find(x => x.to_email === 'doi@example.de').body_text.match(/abmelden\/\?token=([\w.%-]+)/)[1]);
+    await page.goto(`${BASE}/abmelden/?token=${encodeURIComponent(unsub)}`, { waitUntil: 'networkidle' });
+    await page.click('[data-token-page] button[type="submit"]');
+    await page.locator('[data-state="ok"]:not([hidden])').waitFor();
+    const rows = await (await fetch(BASE + '/api/admin/waitlist')).json();
+    assert.ok(!rows.items.some(r => r.email === 'doi@example.de'), 'Eintrag ist gelöscht');
+    await ctx.close();
+  });
+
+  await t('Passwort vergessen: Link aus der Mail → neues Passwort → Login klappt', async () => {
+    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test' });
+    await api('/api/auth/password/forgot', { email: 'reset@example.de' });
+    const token = await mailToken('reset@example.de', 'passwordReset');
+    const { page, ctx } = await open(`/passwort-zuruecksetzen/?token=${encodeURIComponent(token)}`, { ...devices['iPhone 13'] });
+    await page.fill('#pw-new', 'kurz'); await page.click('[data-token-page] button[type="submit"]');
+    assert.match(await page.textContent('[data-err="password"]'), /Mindestens 10 Zeichen/);
+    await page.fill('#pw-new', 'Neu!Passwort22'); await page.fill('#pw-repeat', 'Neu!Passwort2X');
+    await page.click('[data-token-page] button[type="submit"]');
+    assert.match(await page.textContent('[data-err="repeat"]'), /stimmen nicht überein/);
+    await page.fill('#pw-repeat', 'Neu!Passwort22');
+    await page.click('[data-token-page] button[type="submit"]');
+    await page.locator('[data-state="ok"]:not([hidden])').waitFor();
+    await page.screenshot({ path: join(SHOTS, 'passwort-zuruecksetzen-mobil.png') });
+    const login = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'reset@example.de', password: 'Neu!Passwort22' }) });
+    assert.equal(login.status, 200);
+    await ctx.close();
+  });
+
+  await t('E-Mail bestätigen: gültiger und ungültiger Link', async () => {
+    const token = await mailToken('reset@example.de', 'verifyEmail');
+    const { page, ctx } = await open(`/e-mail-bestaetigen/?token=${encodeURIComponent(token)}`);
+    await page.locator('[data-state="ok"]:not([hidden])').waitFor();
+    await page.goto(`${BASE}/e-mail-bestaetigen/?token=${'x'.repeat(43)}`, { waitUntil: 'networkidle' });
+    await page.locator('[data-state="error"]:not([hidden])').waitFor();
+    assert.match(await page.textContent('[data-error-text]'), /ungültig/);
+    await page.goto(`${BASE}/passwort-zuruecksetzen/`, { waitUntil: 'networkidle' });
+    assert.match(await page.textContent('[data-error-text]'), /fehlt ein Teil/);
+    await ctx.close();
+  });
+
+  await t('Screenshots (Desktop, Tablet, Smartphone)', async () => {
+    for (const [path, name] of [['/', 'start'], ['/fahrer/', 'fahrer'], ['/kontakt/', 'kontakt']]) for (const [vp, opts] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', { ...devices['iPad Mini'] }], ['mobil', { ...devices['iPhone 13'] }]]) {
+      const { page, ctx } = await open(path, opts);
+      await page.evaluate(() => document.querySelectorAll('.reveal').forEach(e => e.classList.add('is-in')));
+      await page.waitForTimeout(1300);
+      await page.screenshot({ path: join(SHOTS, `${name}-${vp}.png`), fullPage: vp !== 'desktop' || name !== 'start' ? true : false });
+      if (name === 'start' && vp === 'desktop') await page.screenshot({ path: join(SHOTS, `${name}-${vp}-voll.png`), fullPage: true });
+      await ctx.close();
+    }
+  });
+
+  await t('Keine Konsolenfehler oder CSP-Verstöße', async () => {
+    const relevant = problems.filter(p => !/net::ERR_FAILED|Failed to load resource|status of 4\d\d/.test(p));
+    assert.deepEqual(relevant, []);
+  });
+} finally {
+  await browser.close();
+  api.kill();
+}
+
+for (const [s, n, e] of results) console.log(`${s} ${n}${e ? `\n    → ${e}` : ''}`);
+const failed = results.filter(r => r[0] === '✗').length;
+console.log(`\n${results.length - failed}/${results.length} bestanden`);
+if (failed) { console.log('\nAPI-Log (Ende):\n' + apiLog.split('\n').slice(-15).join('\n')); process.exit(1); }

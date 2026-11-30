@@ -1,0 +1,23 @@
+<!--{
+  "title": "Abmelden – BringMove",
+  "ogTitle": "Abmelden – BringMove",
+  "description": "Von den Start-Informationen von BringMove abmelden.",
+  "noindex": true
+}-->
+<body class="page-sub">
+{{> header}}
+<main id="main" class="subpage">
+  <div class="container narrow token-page" data-token-page="unsubscribe">
+    <p class="kicker">Warteliste</p>
+    <h1 class="h1">Keine E-Mails mehr von BringMove?</h1>
+    <form class="tp-form" data-state="form" novalidate>
+      <p class="lead">Wenn du dich abmeldest, löschen wir deine Anmeldung vollständig. Du kannst dich jederzeit wieder eintragen.</p>
+      <button class="btn btn--dark btn--lg" type="submit"><span class="btn-label">Jetzt abmelden</span><span class="spinner" aria-hidden="true"></span></button>
+      <p class="form-status err" role="status" aria-live="polite" data-status></p>
+    </form>
+    <div class="tp-state tp-ok" data-state="ok" hidden><bm-icon name="checkCircle" size="40"></bm-icon><div><h2>Du bist abgemeldet.</h2><p>Wir haben deine Anmeldung gelöscht und schreiben dir nicht mehr.</p></div></div>
+    <div class="tp-state tp-err" data-state="error" hidden><bm-icon name="info" size="40"></bm-icon><div><h2>Das hat nicht geklappt.</h2><p data-error-text>Der Link ist ungültig.</p><p>Schreib uns gern über die <a href="/kontakt/">Kontaktseite</a>, dann löschen wir deine Daten von Hand.</p></div></div>
+  </div>
+</main>
+{{> footer}}
+</body>

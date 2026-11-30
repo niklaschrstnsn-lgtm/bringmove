@@ -33,6 +33,20 @@ export const config = {
   /** Optionaler Expo-Access-Token für den Push-Versand */
   expoAccessToken: env.EXPO_ACCESS_TOKEN ?? '',
   pushEnabled: env.PUSH_ENABLED !== 'false',
+  /** Optional: Ordner der gebauten Website (z. B. ../website/dist). Leer = API liefert keine Website aus. */
+  websiteDir: env.WEBSITE_DIR ?? '',
+  /** Öffentliche Adresse der Website – Ziel der Links in E-Mails (Bestätigen, Passwort zurücksetzen, Abmelden) */
+  websiteUrl: (env.WEBSITE_URL ?? env.PUBLIC_URL ?? `http://localhost:${env.PORT ?? 4000}`).replace(/\/$/, ''),
+  /** E-Mail-Versand. Ohne Anbieter landen Mails im Postausgang (GET /api/admin/emails). */
+  email: {
+    provider: env.EMAIL_PROVIDER ?? '',            // 'brevo' oder leer
+    brevoKey: env.BREVO_API_KEY ?? '',
+    fromAddress: env.EMAIL_FROM_ADDRESS ?? '',     // z. B. hallo@bringmove.de (Domain mit SPF/DKIM/DMARC)
+    fromName: env.EMAIL_FROM_NAME ?? 'BringMove',
+    replyTo: env.EMAIL_REPLY_TO ?? '',
+    /** Absenderangaben im Fuß jeder Mail (Name, Anschrift) – Pflicht vor dem Livegang */
+    footerAddress: env.EMAIL_FOOTER_ADDRESS ?? '',
+  },
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),
