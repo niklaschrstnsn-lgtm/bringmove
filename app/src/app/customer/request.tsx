@@ -126,7 +126,7 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
       footer={<Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} />}>
       {Stepper}
       {step === 1 && <>
-        <Title t="Gegenstand" s="Was möchtest du versenden?" />
+        <Title t="Gegenstand" s="Was sollen wir für dich transportieren?" />
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Grauer Sessel" error={errs.title} />
         <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
         <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).map(([k, l]) => ({ value: k, label: l }))} />
