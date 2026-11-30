@@ -57,7 +57,7 @@ for (const f of htmlFiles) {
     const href = m[1].match(/href="([^"]*)"/)?.[1];
     if (href == null) { err(f, `Link ohne href: ${m[0].slice(0, 80)}`); continue; }
     if (href === '' || href === '#' || href.startsWith('javascript:')) err(f, `leerer/dekorativer Link: ${m[0].slice(0, 80)}`);
-    const text = m[2].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').trim();
+    const text = (m[2].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '') + [...m[2].matchAll(/<img[^>]*alt="([^"]+)"/g)].map(x => x[1]).join(' ')).trim();
     if (!text && !/aria-label=/.test(m[1])) err(f, `Link ohne Text: ${href}`);
     if (/^https?:/.test(href) || href.startsWith('mailto:')) continue;
     const [path, hash] = href.split('#');

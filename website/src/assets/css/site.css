@@ -726,3 +726,12 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 /* App-Mockups in HTML an App-Schrift angleichen */
 .phone-screen { font-family: var(--font-display); }
 .hero--driver .eyebrow--light { margin-bottom: 22px; }
+
+/* Logo (v3): Querformat-Logo mit Route und Standort-Pin */
+.logo { display: block; height: 38px; width: auto; }
+.site-footer .logo { height: 40px; }
+@media (max-width: 420px) { .logo { height: 32px; } }
+.page-driver .site-header .brand-tag { background: rgb(255 255 255 / .14); color: #fff; }
+.werden-glow { display: none; }
+@media (min-width: 960px) { .werden-glow { display: block; width: 340px; height: auto; margin: 36px 0 0 -30px; } }
+.notfound-glow { width: 220px; height: auto; margin: 0 0 12px -20px; }
