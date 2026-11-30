@@ -118,3 +118,46 @@ test('Support-Konsole: Sperre nach 5 falschen Passwörtern', async () => {
   for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/staff/login', undefined, { email: 'lock@bringmove.de', password: 'falsch' })).status, 401);
   assert.equal((await call('POST', '/staff/login', undefined, { email: 'lock@bringmove.de', password: PW })).status, 429);
 });
+
+async function upload(token: string) {
+  const boundary = 'xx' + Math.random();
+  const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`), Buffer.from([0xff, 0xd8, 0xff, 0xd9]), Buffer.from(`\r\n--${boundary}--\r\n`)]);
+  const res = await app.inject({ method: 'POST', url: '/api/uploads', payload: body, headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  assert.equal(res.statusCode, 200, res.body); return res.json() as { id: string; url: string };
+}
+
+test('Prüfunterlagen: nicht öffentlich, nur ab Administration, Abruf im Audit', async () => {
+  createStaff({ email: 'admin2@bringmove.de', password: PW, firstName: 'Ada', lastName: 'Admin', role: 'admin' });
+  createStaff({ email: 'sup2@bringmove.de', password: PW, firstName: 'Su', lastName: 'Port', role: 'support' });
+  const adm = await login('admin2@bringmove.de'), sup = await login('sup2@bringmove.de');
+  let r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'doku@test.de', password: PW, acceptTerms: true, firstName: 'Dora', lastName: 'Doku', phone: '0151 2223334' });
+  const t = r.body.token, uid = r.body.user.id;
+  const a = await upload(t), b = await upload(t), s = await upload(t), other = await upload(t);
+  r = await call('POST', '/driver/onboarding', t, { firstName: 'Dora', lastName: 'Doku', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-DD 1', idPhotoIds: [a.id, b.id], selfiePhotoId: s.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  // Öffentlicher Upload-Ordner: Prüfunterlagen gesperrt, andere Fotos weiter erreichbar
+  const path = (u: string) => new URL(u).pathname;
+  assert.equal((await app.inject({ method: 'GET', url: path(a.url) })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'GET', url: path(s.url) })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'GET', url: path(other.url) })).statusCode, 200);
+
+  // Support darf nicht, Administration schon
+  assert.equal((await call('GET', `/staff/users/${uid}/documents`, sup)).status, 403);
+  r = await call('GET', `/staff/users/${uid}/documents`, adm);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.map((d: any) => d.kind).sort(), ['id_back', 'id_front', 'selfie']);
+  const file = await app.inject({ method: 'GET', url: r.body[0].file, headers: { authorization: `Bearer ${adm}` } });
+  assert.equal(file.statusCode, 200); assert.equal(file.headers['content-type'], 'image/jpeg'); assert.equal(file.headers['cache-control'], 'no-store');
+  assert.equal((await app.inject({ method: 'GET', url: r.body[0].file, headers: { authorization: `Bearer ${sup}` } })).statusCode, 403);
+  assert.equal((await app.inject({ method: 'GET', url: r.body[0].file })).statusCode, 401);
+  assert.ok((await call('GET', '/staff/audit', adm)).body.some((x: any) => x.action === 'Prüfunterlagen angesehen' && x.target === uid));
+
+  // Kunden-Ausweisfotos werden ebenfalls als Prüfunterlage gespeichert
+  r = await call('POST', '/auth/register', undefined, { role: 'customer', email: 'ausweis@test.de', password: PW, acceptTerms: true, firstName: 'Ida', lastName: 'Ausweis', phone: '0151 9998887' });
+  const ct = r.body.token, cid = r.body.user.id; const p = await upload(ct);
+  assert.equal((await call('POST', '/me/identity', ct, { photoIds: [p.id] })).status, 200);
+  assert.equal((await app.inject({ method: 'GET', url: path(p.url) })).statusCode, 404);
+  assert.equal((await call('GET', `/staff/users/${cid}/documents`, adm)).body[0].kind, 'id_front');
+  assert.equal((await call('POST', '/me/identity', ct, { photoIds: ['fremd'] })).status, 400);
+});

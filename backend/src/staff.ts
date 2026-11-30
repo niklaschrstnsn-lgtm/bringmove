@@ -7,6 +7,9 @@ import { all, one, run, tx, id, now } from './db.ts';
 import { fail, str, isEmail, strongPassword, maskPhone } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { companyReviewData, listCompanyIds } from './company.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -16,7 +19,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 
 const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read'],
   support: ['tickets.write', 'chats.write', 'notes.write'],
-  admin: ['drivers.verify', 'identity.verify', 'payouts.manage', 'audit.read', 'contact.read'],
+  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read'],
   owner: ['staff.manage'],
 };
 export function permissionsOf(role: StaffRole) {
@@ -84,9 +87,19 @@ function failedAttempt(key: string) {
 
 export const CASE_STEPS = ['Neu', 'In Prüfung', 'Rückfrage offen', 'Antwort erhalten', 'Abgeschlossen'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
+const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
+/** Prüfunterlagen (Ausweis, Selfie, Gewerbenachweis) sind nie öffentlich – nur über /api/staff/files mit Berechtigung */
+export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file = ?', file);
+
 const ORDER_STATUS: Record<string, string> = { open: 'Offen', confirmed: 'Bestätigt', at_pickup: 'Am Abholort', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
 
 export function registerStaffRoutes(app: FastifyInstance) {
+  // Prüfunterlagen nicht über den öffentlichen Upload-Ordner ausliefern
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.url.startsWith('/uploads/')) return;
+    const file = decodeURIComponent(req.url.slice(9).split('?')[0]);
+    if (isPrivateUpload(file)) return reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' });
+  });
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   const P = (req: any) => (req.params ?? {}) as Record<string, string>;
   const Q = (req: any) => (req.query ?? {}) as Record<string, string>;
@@ -132,6 +145,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       chats: { unanswered: supportThreads(s.userId).filter(t => t.waiting).length },
       drivers: { pending: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), suspended: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'suspended'`), online: n('SELECT COUNT(*) n FROM drivers WHERE online = 1') },
       identity: { pending: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`) },
+      companies: { pending: listCompanyIds('pending').length, total: listCompanyIds().length },
       orders: {
         open: n(`SELECT COUNT(*) n FROM orders WHERE status = 'open'`),
         active: n(`SELECT COUNT(*) n FROM orders WHERE status IN ('confirmed','at_pickup','in_transit','at_dropoff')`),
@@ -270,18 +284,44 @@ export function registerStaffRoutes(app: FastifyInstance) {
       identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
       driver: d ? { verification: d.verification, rejectReason: d.reject_reason, selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
         rating: one(`SELECT ROUND(AVG(r.stars),1) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid) } : null,
+      company: companyPublic(uid, contact),
       orders: all('SELECT * FROM orders WHERE customer_id = ? OR driver_id = ? ORDER BY created_at DESC LIMIT 30', uid, uid).map(orderSummary),
       tickets: all('SELECT id, type, step, created_at FROM cases WHERE user_id = ? ORDER BY created_at DESC', uid).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step], at: c.created_at })),
     };
   });
 
+  /** Firmendaten für die Konsole – ohne öffentliche Datei-Links, Kontaktdaten nur mit Berechtigung */
+  function companyPublic(uid: string, contact: boolean) {
+    const c = companyReviewData(uid);
+    if (!c) return null;
+    return { ...c.company, tradeLicenseUploaded: !!c.tradeLicense, contact: { name: `${c.contact.firstName} ${c.contact.lastName}`, email: c.contact.email, phone: contact ? c.contact.phone : maskPhone(c.contact.phone) } };
+  }
+
+  /* ===== Prüfunterlagen (nur ab Administration) ===== */
+  app.get('/api/staff/users/:uid/documents', async req => {
+    const s = requireStaff(req, 'documents.read'); const uid = P(req).uid;
+    one(`SELECT 1 FROM users WHERE id = ? AND role != 'admin'`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    audit(s, 'Prüfunterlagen angesehen', uid, null);
+    return all(`SELECT d.kind, d.created_at, u.id, u.mime FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE d.user_id = ? ORDER BY d.created_at DESC, d.id DESC`, uid)
+      .map(r => ({ kind: r.kind, label: DOC_LABEL[r.kind] ?? r.kind, file: `/api/staff/files/${r.id}`, mime: r.mime, uploadedAt: r.created_at }));
+  });
+  app.get('/api/staff/files/:upid', async (req, reply) => {
+    requireStaff(req, 'documents.read');
+    const u = one('SELECT file, mime FROM uploads WHERE id = ?', P(req).upid) ?? fail(404, 'not_found', 'Datei nicht gefunden.');
+    let data: Buffer;
+    try { data = readFileSync(resolve(config.uploadDir, u!.file)); } catch { fail(404, 'not_found', 'Datei nicht gefunden.'); }
+    reply.header('content-type', u!.mime || 'application/octet-stream').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('content-disposition', 'inline');
+    return reply.send(data!);
+  });
+
   /* ===== Prüfungen: Fahrer & Identität ===== */
   app.get('/api/staff/verifications', async req => {
     requireStaff(req, 'drivers.read');
+    const companies = new Set(listCompanyIds());
     return {
       drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.selfie_status
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE u.deleted_at IS NULL AND d.verification IN ('pending','suspended','rejected') ORDER BY u.created_at`)
-        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, since: r.created_at })),
+        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, since: r.created_at })),
       identities: all(`SELECT id, role, first_name, last_name, email, created_at FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL ORDER BY created_at`)
         .map(r => ({ id: r.id, role: r.role, name: `${r.first_name} ${r.last_name}`, email: r.email, since: r.created_at })),
     };

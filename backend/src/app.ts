@@ -154,8 +154,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/me/identity', async req => {
     const a = requireAuth(req), b = B(req);
     if (!Array.isArray(b.photoIds) || b.photoIds.length < 1) fail(400, 'photos', 'Bitte fotografiere deinen Ausweis.');
-    for (const pid of b.photoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.');
-    run('UPDATE users SET identity_status = ? WHERE id = ?', config.autoApproveIdentity ? 'verified' : 'pending', a.userId);
+    tx(() => {
+      // Ausweisfotos als Prüfunterlage speichern (nur in der Support-Konsole sichtbar, nicht öffentlich)
+      b.photoIds.slice(0, 4).forEach((pid: string, i: number) => addDocument(a.userId, String(pid), i === 0 ? 'id_front' : 'id_back'));
+      run('UPDATE users SET identity_status = ? WHERE id = ?', config.autoApproveIdentity ? 'verified' : 'pending', a.userId);
+    });
     return me(a.userId);
   });
 

@@ -79,6 +79,7 @@ tr.click:hover td { background: var(--soft2); }
 .note { background: #FFF8E1; color: #5B4500; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
 @media (prefers-color-scheme: dark) { .note { background: #3A3110; color: #F3E2A0; } }
 .photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.photos.docs img { width: 220px; height: auto; max-height: 260px; object-fit: contain; background: var(--soft2); }
 .photos img { width: 110px; height: 110px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
 
 .chat { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 4px; }

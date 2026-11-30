@@ -28,7 +28,7 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 |---|---|---|
 | Registrierung, Login, Sitzungsverwaltung, Konto löschen | ✅ | Löschen gesperrt bei laufendem Auftrag |
 | Telefon per SMS-Code, Identitätsprüfung | 🟡 | SMS ohne Twilio nur im Postausgang; Identität manuell durch Support (Konsole) |
-| E-Mail bestätigen, Passwort vergessen | ✅ Backend / 🟡 App | App-Teil auf Branch `feature-registrierung-unternehmen` (Feature-Chat), noch nicht auf main |
+| E-Mail bestätigen, Passwort vergessen | ✅ | App-Teil aus PR #2 |
 | Auftrag erstellen (Artikel, Foto, Kategorie, Größe S/M/L, Warenwert ≤ 100 €, Adressen, Zeitfenster, Hinweise) | ✅ | Servicegebiet Darmstadt (642xx, Griesheim, Pfungstadt) |
 | Gewicht/Maße, Zusatzleistungen, Helferbedarf | ❌ | siehe Roadmap P2 |
 | Angebote erhalten, vergleichen, annehmen | ✅ | Fahrer setzen den Preis (5–500 €), Preisspanne als Hinweis |
@@ -54,9 +54,9 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 ### Unternehmen, Helfer
 | Funktion | Stand | Anmerkung |
 |---|---|---|
-| Registrierung Transportunternehmen (Firmenprofil, Nachweise, Angebote unter Firmennamen, Auszahlung an Firma) | 🟡 | PR #2 / Branch `feature-registrierung-unternehmen` (Feature-Chat), nicht auf main. Modell: Fahrerkonto mit `drivers.account_type = 'company'` + Tabelle `companies` |
+| Registrierung Transportunternehmen (Firmenprofil, Nachweise, Angebote unter Firmennamen, Auszahlung an Firma) | ✅ | PR #2 (Feature-Chat), im Branch der Support-Konsole enthalten. Modell: Fahrerkonto mit `drivers.account_type = 'company'` + Tabelle `companies` |
 | Mitarbeiter, Fahrzeuge, Teamzuordnung, Unternehmens-Dashboard | ❌ | vom Eigentümer zurückgestellt („noch nicht“) |
-| Firmenprüfung in der Support-Konsole | ❌ | CEO-Chat, sobald PR #2 auf main ist – nutzt `companyReviewData(uid)` / `listCompanyIds()` aus `company.ts` |
+| Firmenprüfung in der Support-Konsole (Firmendaten, Gewerbenachweis, Freigabe) | ✅ | 30.11.2026 |
 | Helfer (Rolle, Profil, Zuordnung, Vergütung) | ❌ | Roadmap P2 – Konzept in `docs/ROADMAP.md` |
 
 ### Betrieb / Support / Admin
@@ -80,11 +80,12 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 ## Tests (letzter Lauf: 30.11.2026)
 | Prüfung | Ergebnis |
 |---|---|
-| `cd backend && npm test` | 21/21 bestanden (u. a. kompletter Auftrag, Storno, Sitzungen, Auszahlung, E-Mail, Warteliste, Support-Konsole inkl. Rechte und Sperre) |
+| `cd backend && npm test` | 27/27 bestanden (inkl. Unternehmen aus PR #2 und Prüfunterlagen-Schutz) (u. a. kompletter Auftrag, Storno, Sitzungen, Auszahlung, E-Mail, Warteliste, Support-Konsole inkl. Rechte und Sperre) |
 | `cd backend && npx tsc --noEmit` | ohne Fehler |
 | Demo-Bundle `node demo/build.mjs` | baut |
 | Support-Konsole Klicktest (Playwright, Desktop 1360 px + Handy 390 px) | Anmeldung (falsch/richtig), Ticket prüfen/Priorität/Notiz/Rückfrage, Chat-Antwort, XSS-Text wird wörtlich angezeigt, Prüfungen, Nutzer, Aufträge, Auszahlungen, Mitarbeiter anlegen, Audit, Support-Rolle sieht keine Admin-Bereiche, kein horizontales Scrollen am Handy |
-| App (`npm run lint && npm run typecheck`) | in dieser Sitzung nicht geändert |
+| App (`npm run lint && npm run typecheck`) | ohne Fehler (Stand inkl. PR #2) |
+| Klicktest Firmenprüfung | Unternehmen registriert mit Nachweisen → Konsole zeigt Firmendaten und 4 Unterlagen (mit Anmeldung geladen), öffentlicher Link liefert 404, Freigabe funktioniert |
 
 ## Bekannte Fehler / Risiken
 | # | Beschreibung | Priorität | Status |
@@ -92,7 +93,8 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | B-1 | Im Entwicklungsmodus ohne `ADMIN_KEY` sind `/api/admin/*` offen (gewollt für lokale Tests). In Produktion **muss** `NODE_ENV=production` gesetzt sein. | hoch (Betrieb) | dokumentiert in `docs/SECURITY.md` |
 | B-2 | Badge-Zahlen in der Konsolen-Navigation aktualisieren sich erst beim nächsten Öffnen der Übersicht. | niedrig | offen |
 | B-3 | App wurde nie auf einem echten Gerät getestet. | hoch vor Store-Start | H-06 |
-| B-4 | Ausweis- und Selfie-Fotos aus dem Fahrer-Onboarding werden nur auf Vorhandensein geprüft, aber nicht dem Fahrer zugeordnet gespeichert → der Support kann sie bei der Prüfung nicht ansehen. Die Fahrerprüfung ist damit faktisch blind. | **hoch vor Pilot** | Zuordnung erledigt in PR #2 (`backend/src/documents.ts`: Tabelle `driver_documents`, `driverDocuments(uid)`). Offen nach Merge: Anzeige in der Konsole (nur ab Administration) + geschützte Auslieferung dieser Dateien (CEO-Chat) |
+| B-4 | Ausweis-, Selfie- und Gewerbenachweis-Fotos waren nicht gespeichert bzw. öffentlich abrufbar → Prüfung war blind. | hoch | **Erledigt 30.11.2026:** Zuordnung (PR #2), Kunden-Ausweisfotos ebenfalls gespeichert, öffentlicher Abruf gesperrt (404), Anzeige nur ab Administration über `/api/staff/files/:id`, Abruf im Audit; getestet |
 
 ## Verlauf
+- **30.11.2026 (2)** – PR #2 (Unternehmen, Passwort vergessen) in den Konsolen-Branch übernommen; Firmenprüfung und Prüfunterlagen in der Konsole; Prüfunterlagen nicht mehr öffentlich; Kunden-Ausweisfotos werden gespeichert.
 - **30.11.2026** – Bestandsaufnahme; Support-Konsole mit Rollen, Tickets, Notizen, Chat, Prüfungen, Audit (Backend `staff.ts`, Oberfläche `backend/console/`, Tests `test/staff.test.ts`); Wissensbasis `docs/` und `HUMAN_TASKS.md` angelegt.
