@@ -215,7 +215,10 @@
       };
       form.classList.add('is-loading'); btn.disabled = true;
       try {
-        const res = await fetch(`${CFG.apiBase}/api/waitlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        // Vorschau-Modus (statische Vorschau ohne Backend): nichts wird gesendet oder gespeichert
+        const res = CFG.preview
+          ? { ok: true, json: async () => ({ ok: true, inArea: DISTRICTS.has(body.zip), district: DISTRICTS.get(body.zip) || null }) }
+          : await fetch(`${CFG.apiBase}/api/waitlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const map = { email: 'email', zip: 'zip', first_name: 'firstName', consent: 'consent', vehicle: 'vehicleType' };
@@ -230,7 +233,7 @@
         const what = role === 'driver' ? 'sobald die Fahrer-Registrierung in der App startet' : 'sobald du die App nutzen kannst';
         const done = document.createElement('div');
         done.className = 'form-done'; done.setAttribute('role', 'status'); done.tabIndex = -1;
-        done.innerHTML = `<h3><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.2 9.6"/></svg>Danke${name}!</h3><p>Du bist vorgemerkt. Wir schreiben dir an <b>${esc(body.email)}</b>, ${what}.</p><p>${area}</p>`;
+        done.innerHTML = `<h3><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.2 9.6"/></svg>Danke${name}!</h3><p>Du bist vorgemerkt. Wir schreiben dir an <b>${esc(body.email)}</b>, ${what}.</p><p>${area}</p>${CFG.preview ? '<p><small>Vorschau: Dieser Eintrag wurde nicht gespeichert.</small></p>' : ''}`;
         form.replaceWith(done); done.focus({ preventScroll: false });
         window.bmTrack('generate_lead', { role, in_area: !!data.inArea });
       } catch {

@@ -12,6 +12,7 @@
     "check": "node build.mjs && node scripts/check.mjs",
     "test:e2e": "node build.mjs && node scripts/e2e.mjs",
     "test": "npm run check && npm run test:e2e",
-    "images": "node scripts/generate-images.mjs"
+    "images": "node scripts/generate-images.mjs",
+    "preview": "node build.mjs && node scripts/preview.mjs"
   }
 }
