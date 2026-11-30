@@ -286,6 +286,15 @@ CREATE TABLE IF NOT EXISTS companies (
   created_at INTEGER NOT NULL
 );
 
+/* Prüfunterlagen (siehe documents.ts) */
+CREATE TABLE IF NOT EXISTS driver_documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  upload_id TEXT NOT NULL REFERENCES uploads(id),
+  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','selfie','trade_license')),
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,

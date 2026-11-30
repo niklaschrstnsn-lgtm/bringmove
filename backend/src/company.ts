@@ -10,6 +10,7 @@ import { one, all, run, now } from './db.ts';
 import { config } from './config.ts';
 import { fail, str, num } from './domain.ts';
 import { requireAuth } from './auth.ts';
+import { addDocument } from './documents.ts';
 
 export const LEGAL_FORMS = ['Einzelunternehmen', 'GbR', 'e.K.', 'OHG', 'KG', 'GmbH', 'UG (haftungsbeschränkt)', 'GmbH & Co. KG', 'AG'] as const;
 /** Rechtsformen ohne Handelsregistereintrag */
@@ -92,6 +93,7 @@ export function saveCompanyDetails(uid: string, b: Body) {
   if (b.insuranceConfirmed !== true) fail(400, 'validation', 'Bitte bestätige, dass eine Betriebshaftpflicht- und Güterschadenversicherung besteht.');
   const upload = str(b, 'tradeLicensePhotoId', { max: 40 });
   one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', upload, uid) ?? fail(400, 'photos', 'Bitte lade die Gewerbeanmeldung oder den Handelsregisterauszug hoch.');
+  addDocument(uid, upload, 'trade_license');
   run(`UPDATE companies SET name = ?, legal_form = ?, street = ?, zip = ?, city = ?, vat_id = ?, tax_no = ?, register_no = ?, register_court = ?,
        fleet_size = ?, heavy_vehicles = ?, license_no = ?, insurance_confirmed = 1, trade_license_upload = ?, submitted_at = ? WHERE user_id = ?`,
     str(b, 'name', { optional: true, min: 2, max: 100 }) || c!.name, form, str(b, 'street', { min: 3, max: 120 }), zip, str(b, 'city', { min: 2, max: 60 }),

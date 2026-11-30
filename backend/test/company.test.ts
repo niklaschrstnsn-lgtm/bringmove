@@ -76,6 +76,10 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   assert.equal(rd.company.name, 'Schnell Transporte GmbH'); assert.equal(rd.contact.lastName, 'Schnell');
   assert.ok(rd.tradeLicense?.url.includes('/uploads/')); assert.equal(rd.vehicle.plate, 'DA-ST 100');
   assert.ok(listCompanyIds().includes(uid));
+  const { driverDocuments } = await import('../src/documents.ts');
+  const kinds = driverDocuments(uid).map(d => d.kind).sort();
+  assert.deepEqual(kinds, ['id_back', 'id_front', 'selfie', 'trade_license']);
+  assert.ok(driverDocuments(uid).every(d => d.url.includes('/uploads/')));
 });
 
 test('Einzelunternehmen braucht kein Handelsregister, aber Steuernummer oder USt-IdNr.', async () => {
