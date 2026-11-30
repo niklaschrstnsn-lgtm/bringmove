@@ -1,0 +1,17 @@
+{
+  "name": "bringmove-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BringMove – Marketing-Website und Fahrer-Recruiting (statisch, ohne Abhängigkeiten)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:release": "node build.mjs --release",
+    "dev": "node build.mjs && node scripts/serve.mjs",
+    "check": "node build.mjs && node scripts/check.mjs",
+    "test:e2e": "node build.mjs && node scripts/e2e.mjs",
+    "test": "npm run check && npm run test:e2e",
+    "images": "node scripts/generate-images.mjs"
+  }
+}

@@ -12,6 +12,7 @@ import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, str
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import * as O from './orders.ts';
+import { registerWaitlist } from './waitlist.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
@@ -405,9 +406,37 @@ export async function buildApp(): Promise<FastifyInstance> {
     return caseOut(one('SELECT * FROM cases WHERE id = ?', cid));
   });
   app.post('/api/admin/support/:uid/reply', async req => { requireAdmin(req); const uid = (req.params as any).uid; const body = str(B(req), 'body'); postMessage(`support:${uid}`, null, body); notify(uid, { type: 'message', title: 'BringMove Support', body, link: { screen: 'chat', params: { thread: `support:${uid}` } } }); return { ok: true }; });
+  /* ================= Website: Warteliste ================= */
+  registerWaitlist(app);
+
   app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
+
+  /* ================= Website (optional) =================
+   * Mit WEBSITE_DIR=../website/dist liefert die API auch die statische Website aus (eine Domain, kein CORS). */
+  if (config.websiteDir) {
+    const root = resolve(config.websiteDir);
+    await app.register(staticFiles, { root, prefix: '/', index: 'index.html', redirect: true, wildcard: true, cacheControl: false,
+      setHeaders: (res, path) => {
+        res.header('cache-control', /\/assets\//.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
+        if (path.endsWith('.html')) for (const [k, v] of Object.entries(WEBSITE_HEADERS)) res.header(k, v);
+      } });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' });
+      for (const [k, v] of Object.entries(WEBSITE_HEADERS)) reply.header(k, v);
+      return reply.status(404).type('text/html; charset=utf-8').sendFile('404.html', root);
+    });
+  }
 
   return app;
 }
+
+/** Sicherheits-Header für die Website-Seiten. Bei späterem Tracking müssen die Anbieter-Domains ergänzt werden. */
+export const WEBSITE_HEADERS: Record<string, string> = {
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  'x-frame-options': 'DENY',
+};
 
 export { addDays, slotAvailable };

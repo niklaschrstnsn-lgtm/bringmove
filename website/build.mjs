@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+/* BringMove Website – Build ohne Abhängigkeiten
+ *
+ *   node build.mjs            → baut nach dist/
+ *   node build.mjs --release  → bricht ab, wenn noch Pflichtangaben fehlen (Domain, Rechtstexte, Platzhalter)
+ *
+ * Fachliche Regeln (Servicegebiet, Kategorien, Warenwert, verbotene Gegenstände, Fahrzeugtypen)
+ * werden direkt aus dem Backend gelesen, damit Website und App nie auseinanderlaufen.
+ */
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync, copyFileSync } from 'node:fs';
+import { join, dirname, relative, extname, basename } from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import config from './site.config.mjs';
+import { icon } from './src/icons.mjs';
+import { artwork } from './src/artwork.mjs';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const SRC = join(ROOT, 'src'), OUT = join(ROOT, 'dist');
+const RELEASE = process.argv.includes('--release');
+const todos = [];
+
+/* ---------------- Fachliche Regeln aus dem Backend ---------------- */
+export function readDomain() {
+  const dom = readFileSync(join(ROOT, '../backend/src/domain.ts'), 'utf8');
+  const wl = readFileSync(join(ROOT, '../backend/src/waitlist.ts'), 'utf8');
+  const districts = [...dom.matchAll(/'(\d{5})': \{ name: '([^']+)', lat: ([\d.]+), lng: ([\d.]+) \}/g)].map(m => ({ zip: m[1], name: m[2], lat: +m[3], lng: +m[4] }));
+  const categories = JSON.parse(dom.match(/CATEGORIES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  const maxValue = Number(dom.match(/MAX_VALUE_CENTS = ([\d_]+)/)[1].replace(/_/g, '')) / 100;
+  const prohibited = dom.match(/PROHIBITED = \/\(([^)]+)\)/)[1].split('|');
+  const vehicles = JSON.parse(wl.match(/VEHICLE_TYPES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  const slots = JSON.parse(dom.match(/SLOTS = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  if (districts.length < 3 || !categories.length || !maxValue || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
+  return { districts, categories, maxValue, prohibited, vehicles, slots };
+}
+const D = readDomain();
+
+/* ---------------- Hilfen ---------------- */
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const read = p => readFileSync(p, 'utf8');
+function walk(dir) { return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
+const hash = buf => createHash('sha256').update(buf).digest('hex').slice(0, 10);
+const attrs = s => Object.fromEntries([...s.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+const absUrl = p => config.siteUrl ? config.siteUrl + p : p;
+
+/* ---------------- Assets kopieren (mit Hash für Langzeit-Caching) ---------------- */
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+const assetMap = {};
+for (const file of walk(join(SRC, 'assets'))) {
+  const rel = relative(SRC, file).split('\\').join('/');
+  const buf = readFileSync(file);
+  const ext = extname(file);
+  const hashed = ['.css', '.js'].includes(ext) ? rel.replace(ext, `.${hash(buf)}${ext}`) : rel;
+  mkdirSync(dirname(join(OUT, hashed)), { recursive: true });
+  writeFileSync(join(OUT, hashed), buf);
+  assetMap['/' + rel] = '/' + hashed;
+}
+for (const f of readdirSync(join(SRC, 'static'))) copyFileSync(join(SRC, 'static', f), join(OUT, f));
+
+/* ---------------- Fotos: vorhandene echte Fotos nutzen, sonst gestaltete Grafik ---------------- */
+const PHOTO_DIR = join(SRC, 'assets/img/photos');
+function photo(a) {
+  const name = a.name, alt = a.alt || '';
+  const found = ['webp', 'jpg', 'jpeg', 'avif'].map(e => `${name}.${e}`).filter(f => existsSync(join(PHOTO_DIR, f)));
+  if (found.length) {
+    const jpg = found.find(f => /jpe?g$/.test(f)) || found[0];
+    const sources = found.filter(f => f !== jpg).map(f => `<source srcset="/assets/img/photos/${f}" type="image/${extname(f).slice(1)}">`).join('');
+    const loading = a.priority ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"';
+    return `<picture class="photo ${a.class || ''}">${sources}<img src="/assets/img/photos/${jpg}" alt="${esc(alt)}" width="${a.width || 1200}" height="${a.height || 900}" ${loading}></picture>`;
+  }
+  todos.push(`Foto fehlt: src/assets/img/photos/${name}.jpg (${a.brief || alt})`);
+  return `<div class="photo photo--art ${a.class || ''}" role="img" aria-label="${esc(alt)}">${artwork(a.fallback || 'route', a)}</div>`;
+}
+
+/* ---------------- Store-Buttons ---------------- */
+function storeBadges(variant = '') {
+  const b = (url, ic, small, big, platform) => url
+    ? `<a class="store ${variant}" href="${esc(url)}" rel="noopener" data-track="app_store_click" data-platform="${platform}">${icon(ic, { size: 24 })}<span><small>${small}</small>${big}</span></a>`
+    : `<span class="store store--soon ${variant}" aria-label="${big}: demnächst verfügbar">${icon(ic, { size: 24 })}<span><small>Demnächst im</small>${big}</span></span>`;
+  return `<div class="stores">${b(config.apps.ios, 'apple', 'Laden im', 'App Store', 'ios')}${b(config.apps.android, 'play', 'Jetzt bei', 'Google Play', 'android')}</div>`;
+}
+const appsLive = !!(config.apps.ios || config.apps.android);
+if (!appsLive) todos.push('App-Store-Links fehlen (site.config.mjs → apps). Bis dahin läuft die Warteliste.');
+
+/* ---------------- Servicegebiet als Karte (echte Koordinaten aus dem Backend) ---------------- */
+function areaMap() {
+  const lat0 = 49.795, lat1 = 49.93, lng0 = 8.50, lng1 = 8.73, W = 560, H = 520;
+  const x = lng => ((lng - lng0) / (lng1 - lng0)) * W, y = lat => ((lat1 - lat) / (lat1 - lat0)) * H;
+  const pts = D.districts.map(d => ({ ...d, x: x(d.lng), y: y(d.lat) }));
+  const center = pts.find(p => p.zip === '64283') || pts[0];
+  const label = p => p.name.replace('Darmstadt-', '');
+  const anchor = p => (p.x < center.x - 40 || p === center) ? 'end' : 'start';
+  const dx = p => anchor(p) === 'end' ? -14 : 14;
+  return `<svg class="areamap" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="map-t map-d">
+  <title id="map-t">Startgebiet von BringMove</title>
+  <desc id="map-d">Stilisierte Karte: ${pts.map(p => p.name).join(', ')}.</desc>
+  <defs>
+    <radialGradient id="mapglow" cx="50%" cy="48%" r="60%"><stop offset="0" stop-color="#ff4f8b" stop-opacity=".22"/><stop offset=".6" stop-color="#ff4f8b" stop-opacity=".06"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
+    <pattern id="mapgrid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="currentColor" stroke-opacity=".07"/></pattern>
+  </defs>
+  <rect width="${W}" height="${H}" fill="url(#mapgrid)"/>
+  <ellipse cx="${center.x}" cy="${center.y + 30}" rx="270" ry="250" fill="url(#mapglow)"/>
+  <path class="map-road" d="M40 ${y(49.874)} C 160 ${y(49.87)}, 330 ${y(49.876)}, ${W - 20} ${y(49.868)}"/>
+  <path class="map-road" d="M${x(8.645)} 20 C ${x(8.65)} 160, ${x(8.648)} 330, ${x(8.632)} ${H - 20}"/>
+  <path class="map-road map-road--thin" d="M${x(8.56)} ${y(49.905)} C ${x(8.6)} ${y(49.89)}, ${x(8.62)} ${y(49.88)}, ${center.x} ${center.y}"/>
+  <path class="map-road map-road--thin" d="M${center.x} ${center.y} C ${x(8.665)} ${y(49.885)}, ${x(8.672)} ${y(49.895)}, ${x(8.68)} ${y(49.915)}"/>
+  <path class="map-road map-road--thin" d="M${x(8.6036)} ${y(49.8056)} C ${x(8.61)} ${y(49.83)}, ${x(8.635)} ${y(49.845)}, ${center.x} ${center.y}"/>
+  ${pts.map(p => `<line class="map-spoke" x1="${center.x.toFixed(1)}" y1="${center.y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`).join('')}
+  ${pts.map(p => `<g class="map-pt${p === center ? ' map-pt--center' : ''}" data-zip="${p.zip}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p === center ? 9 : 6}"/><text x="${(p.x + dx(p)).toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="${anchor(p)}">${esc(label(p))}</text></g>`).join('')}
+</svg>`;
+}
+const districtList = D.districts.map(d => `<li><span class="zip">${d.zip}</span>${esc(d.name)}</li>`).join('');
+
+/* ---------------- Gemeinsame Variablen ---------------- */
+const year = new Date().getFullYear();
+const social = Object.entries(config.social).filter(([, u]) => u);
+const vars = {
+  year,
+  maxValue: `${D.maxValue} €`,
+  categoryList: D.categories.join(', '),
+  prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',
+  districtNames: D.districts.map(d => d.name.replace('Darmstadt-', '')).join(', '),
+  districtCount: D.districts.length,
+  districtList,
+  areaMap: areaMap(),
+  vehicleOptions: D.vehicles.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(''),
+  slotRange: `${D.slots[0].slice(0, 5)} bis ${D.slots.at(-1).slice(-5)} Uhr`,
+  storeBadges: storeBadges(),
+  storeBadgesLight: storeBadges('store--light'),
+  appState: appsLive ? 'live' : 'soon',
+  contactEmail: config.contact.email
+    ? `<a href="mailto:${esc(config.contact.email)}">${esc(config.contact.email)}</a>`
+    : '<bm-todo>E-Mail-Adresse für Anfragen eintragen (site.config.mjs → contact.email)</bm-todo>',
+  socialLinks: social.length ? `<ul class="social" aria-label="BringMove in sozialen Netzwerken">${social.map(([k, u]) => `<li><a href="${esc(u)}" rel="noopener me" aria-label="${k[0].toUpperCase() + k.slice(1)}">${icon(k, { size: 20 })}</a></li>`).join('')}</ul>` : '',
+  consentLink: Object.values(config.tracking).some(Boolean) ? '<li><button type="button" class="linklike" data-consent-open>Cookie-Einstellungen</button></li>' : '',
+};
+if (!social.length) todos.push('Social-Media-Profile fehlen (site.config.mjs → social). Footer blendet die Icons aus.');
+if (!config.contact.email) todos.push('Kontakt-E-Mail fehlt (site.config.mjs → contact.email).');
+if (!config.siteUrl) todos.push('SITE_URL fehlt: Canonical-URLs, Sitemap und Social-Vorschau brauchen die endgültige Domain.');
+
+/* ---------------- Seiten rendern ---------------- */
+const partial = n => read(join(SRC, 'partials', n + '.html'));
+const runtimeConfig = JSON.stringify({ apiBase: config.apiBase, tracking: config.tracking, appsLive, districts: D.districts.map(d => [d.zip, d.name]) });
+const pages = [];
+
+function render(html, page) {
+  for (let i = 0; i < 4; i++) html = html.replace(/\{\{> ([\w-]+)\}\}/g, (_, n) => partial(n));
+  html = html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in page ? page[k] : k in vars ? vars[k] : (() => { throw new Error(`Unbekannte Variable ${m} in ${page.path}`); })()));
+  html = html.replace(/<bm-photo ([^>]*)><\/bm-photo>/g, (_, a) => photo(attrs(a)));
+  html = html.replace(/<bm-icon ([^>]*)><\/bm-icon>/g, (_, a) => { const o = attrs(a); return icon(o.name, { size: +(o.size || 24), cls: o.class || '', label: o.label || '' }); });
+  html = html.replace(/<bm-todo>([\s\S]*?)<\/bm-todo>/g, (_, t) => { todos.push(`${page.path}: ${t.replace(/<[^>]+>/g, '')}`); return `<span class="todo" title="Offener Inhalt – vor Veröffentlichung ergänzen">${t}</span>`; });
+  html = html.replace(/(href|src)="(\/assets\/[^"]+)"/g, (m, k, p) => assetMap[p] ? `${k}="${assetMap[p]}"` : m);
+  return html;
+}
+
+function faqSchema(html) {
+  const items = [...html.matchAll(/<details class="faq-item"[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>\s*<div class="faq-a">([\s\S]*?)<\/div>\s*<\/details>/g)]
+    .map(m => ({ q: m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), a: m[2].replace(/<span class="todo"[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }));
+  if (!items.length) return null;
+  return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(i => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) };
+}
+
+for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
+  const raw = read(file);
+  const m = raw.match(/^<!--(\{[\s\S]*?\})-->\n?/);
+  if (!m) throw new Error(`Front-Matter fehlt in ${file}`);
+  const meta = JSON.parse(m[1]);
+  const rel = relative(join(SRC, 'pages'), file).split('\\').join('/');
+  const path = rel === 'index.html' ? '/' : rel === '404.html' ? '/404.html' : '/' + rel.replace(/index\.html$/, '');
+  const legalKey = meta.legal;
+  const noindex = meta.noindex || (legalKey && !config.legalReady[legalKey]) || path === '/404.html';
+  if (legalKey && !config.legalReady[legalKey]) todos.push(`${path}: Rechtstext ist ein Entwurf (legalReady.${legalKey} = false)`);
+  const page = { ...meta, path, canonical: absUrl(path), noindex };
+  let body = render(raw.slice(m[0].length), page);
+
+  const schemas = [];
+  if (meta.schema?.includes('org')) schemas.push({ '@context': 'https://schema.org', '@type': 'Organization', name: 'BringMove', ...(config.siteUrl ? { url: config.siteUrl + '/', logo: config.siteUrl + '/icon-512.png' } : {}), areaServed: { '@type': 'City', name: 'Darmstadt' }, ...(social.length ? { sameAs: social.map(([, u]) => u) } : {}), description: meta.description });
+  if (meta.schema?.includes('website') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'BringMove', url: config.siteUrl + '/', inLanguage: 'de-DE' });
+  const faq = faqSchema(body); if (faq) schemas.push(faq);
+  if (meta.breadcrumb && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'BringMove', item: config.siteUrl + '/' }, { '@type': 'ListItem', position: 2, name: meta.breadcrumb, item: absUrl(path) }] });
+
+  const og = absUrl(assetMap['/assets/img/' + (meta.ogImage || 'og-home.png')] || '/assets/img/og-home.png');
+  const head = render(partial('head'), {
+    ...page,
+    robots: noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow, max-image-preview:large">',
+    canonicalTag: config.siteUrl && !noindex ? `<link rel="canonical" href="${page.canonical}">` : '',
+    ogUrl: config.siteUrl ? `<meta property="og:url" content="${page.canonical}">` : '',
+    ogImage: og,
+    ogImageAlt: esc(meta.ogImageAlt || 'BringMove – private Abholung und Lieferung in Darmstadt'),
+    title: esc(meta.title), description: esc(meta.description),
+    schemaTags: schemas.map(s => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n'),
+    runtimeConfig: runtimeConfig.replace(/</g, '\\u003c'),
+  });
+  const out = `<!doctype html>\n<html lang="de" data-app="${vars.appState}">\n<head>\n${head}\n</head>\n${body.trim()}\n</html>\n`;
+  const dest = join(OUT, rel);
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, out);
+  pages.push({ path, noindex, priority: meta.priority ?? 0.5 });
+}
+
+/* ---------------- Sitemap, robots.txt ---------------- */
+const today = new Date().toISOString().slice(0, 10);
+const indexable = pages.filter(p => !p.noindex).sort((a, b) => b.priority - a.priority);
+if (config.siteUrl) {
+  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map(p => `  <url><loc>${config.siteUrl}${p.path}</loc><lastmod>${today}</lastmod><priority>${p.priority}</priority></url>`).join('\n')}\n</urlset>\n`);
+}
+writeFileSync(join(OUT, 'robots.txt'), `# BringMove\nUser-agent: *\nAllow: /\nDisallow: /api/\n${config.siteUrl ? `\nSitemap: ${config.siteUrl}/sitemap.xml\n` : ''}`);
+
+/* ---------------- Bericht ---------------- */
+const uniq = [...new Set(todos)];
+console.log(`✓ ${pages.length} Seiten gebaut → ${relative(process.cwd(), OUT) || 'dist'}  (indexierbar: ${indexable.map(p => p.path).join(', ') || '–'})`);
+if (uniq.length) {
+  console.log(`\nOffene Punkte vor Veröffentlichung (${uniq.length}):`);
+  for (const t of uniq) console.log('  • ' + t);
+}
+writeFileSync(join(ROOT, '.open-items.json'), JSON.stringify(uniq, null, 2));
+if (RELEASE && uniq.length) { console.error('\n✗ Release-Build abgebrochen: Bitte die offenen Punkte erledigen.'); process.exit(1); }

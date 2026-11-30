@@ -207,6 +207,24 @@ CREATE TABLE IF NOT EXISTS case_events (
   created_at INTEGER NOT NULL
 );
 
+/* Warteliste der Website (siehe waitlist.ts) */
+CREATE TABLE IF NOT EXISTS waitlist (
+  id TEXT PRIMARY KEY,
+  role TEXT NOT NULL CHECK (role IN ('driver','customer')),
+  email TEXT NOT NULL COLLATE NOCASE,
+  first_name TEXT,
+  zip TEXT NOT NULL,
+  in_area INTEGER NOT NULL,
+  vehicle_type TEXT,
+  consent_version TEXT NOT NULL,
+  consent_at INTEGER NOT NULL,
+  utm_source TEXT, utm_medium TEXT, utm_campaign TEXT, utm_content TEXT, utm_term TEXT,
+  landing_path TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (role, email)
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,

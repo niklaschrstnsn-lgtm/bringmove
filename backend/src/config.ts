@@ -24,6 +24,8 @@ export const config = {
   /** Optionaler Expo-Access-Token für den Push-Versand */
   expoAccessToken: env.EXPO_ACCESS_TOKEN ?? '',
   pushEnabled: env.PUSH_ENABLED !== 'false',
+  /** Optional: Ordner der gebauten Website (z. B. ../website/dist). Leer = API liefert keine Website aus. */
+  websiteDir: env.WEBSITE_DIR ?? '',
 };
 
 if (!config.jwtSecret) throw new Error('JWT_SECRET muss in Produktion gesetzt sein');
