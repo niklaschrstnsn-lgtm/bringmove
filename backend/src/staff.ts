@@ -1,0 +1,408 @@
+/* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
+ * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
+ * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { config } from './config.ts';
+import { all, one, run, tx, id, now } from './db.ts';
+import { fail, str, isEmail, strongPassword, maskPhone } from './domain.ts';
+import { hashPassword, verifyPassword, createSession, requireAuth } from './auth.ts';
+import { notify, postMessage } from './messaging.ts';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { companyReviewData, listCompanyIds } from './company.ts';
+
+export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
+export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
+export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 'Administration', support: 'Support', viewer: 'Nur lesen' };
+
+/** Rechte je Rolle – jede Rolle hat alle Rechte der Rollen darunter */
+const PERMS: Record<StaffRole, string[]> = {
+  viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read'],
+  support: ['tickets.write', 'chats.write', 'notes.write'],
+  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read'],
+  owner: ['staff.manage'],
+};
+export function permissionsOf(role: StaffRole) {
+  const order = STAFF_ROLES.slice().reverse(); // viewer → owner
+  return order.slice(0, order.indexOf(role) + 1).flatMap(r => PERMS[r]);
+}
+
+export type Staff = { userId: string | null; role: StaffRole; label: string };
+declare module 'fastify' { interface FastifyRequest { staff?: Staff } }
+
+/** Rolle eines Admin-Kontos. Ältere Admin-Konten ohne Eintrag gelten als 'admin'. Deaktiviert → null. */
+export function staffRoleOf(userId: string): StaffRole | null {
+  const s = one('SELECT staff_role, active FROM staff WHERE user_id = ?', userId);
+  if (!s) return one(`SELECT 1 FROM users WHERE id = ? AND role = 'admin' AND deleted_at IS NULL`, userId) ? 'admin' : null;
+  return s.active ? s.staff_role : null;
+}
+
+export function requireStaff(req: FastifyRequest, perm?: string): Staff {
+  if (!req.staff) {
+    const key = req.headers['x-admin-key'];
+    if (config.adminKey && key === config.adminKey) req.staff = { userId: null, role: 'owner', label: 'Admin-Schlüssel' };
+    else {
+      const a = requireAuth(req, 'admin');
+      const role = staffRoleOf(a.userId) ?? fail(403, 'staff_inactive', 'Dein Mitarbeiterzugang ist deaktiviert.');
+      const u = one('SELECT first_name, last_name FROM users WHERE id = ?', a.userId)!;
+      req.staff = { userId: a.userId, role: role as StaffRole, label: `${u.first_name} ${u.last_name}` };
+    }
+  }
+  if (perm && !permissionsOf(req.staff.role).includes(perm)) fail(403, 'forbidden', 'Dafür fehlt deiner Rolle die Berechtigung.');
+  return req.staff;
+}
+
+export function audit(actor: Staff | null, action: string, target?: string | null, detail?: string | null) {
+  run('INSERT INTO audit_log (actor_id, actor_label, action, target, detail, created_at) VALUES (?,?,?,?,?,?)',
+    actor?.userId ?? null, actor?.label ?? 'System', action, target ?? null, detail ? detail.slice(0, 500) : null, now());
+}
+
+/** Legt ein Mitarbeiterkonto an (auch für das CLI-Skript und die Demo-Daten) */
+export function createStaff(p: { email: string; password: string; firstName: string; lastName: string; role: StaffRole }) {
+  const email = p.email.trim().toLowerCase();
+  if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
+  if (!STAFF_ROLES.includes(p.role)) fail(400, 'validation', 'Unbekannte Rolle.');
+  strongPassword(p.password);
+  if (one('SELECT 1 FROM users WHERE email = ?', email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
+  const uid = id('u');
+  tx(() => {
+    run(`INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone_verified, identity_status, email_verified, created_at) VALUES (?,'admin',?,?,?,?,0,'verified',1,?)`,
+      uid, email, hashPassword(p.password), p.firstName.trim(), p.lastName.trim(), now());
+    run('INSERT INTO staff (user_id, staff_role, active, created_at) VALUES (?,?,1,?)', uid, p.role, now());
+  });
+  return uid;
+}
+
+/* ---------- Schutz vor Passwort-Raten: 5 Fehlversuche → 15 Minuten gesperrt ---------- */
+const attempts = new Map<string, { n: number; until: number }>();
+function checkLock(key: string) {
+  const a = attempts.get(key);
+  if (a && a.until > now()) fail(429, 'locked', 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut.');
+}
+function failedAttempt(key: string) {
+  const a = attempts.get(key) ?? { n: 0, until: 0 };
+  a.n += 1; if (a.n >= 5) { a.until = now() + 15 * 60_000; a.n = 0; }
+  attempts.set(key, a);
+}
+
+export const CASE_STEPS = ['Neu', 'In Prüfung', 'Rückfrage offen', 'Antwort erhalten', 'Abgeschlossen'];
+const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
+const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
+/** Prüfunterlagen (Ausweis, Selfie, Gewerbenachweis) sind nie öffentlich – nur über /api/staff/files mit Berechtigung */
+export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file = ?', file);
+
+const ORDER_STATUS: Record<string, string> = { open: 'Offen', confirmed: 'Bestätigt', at_pickup: 'Am Abholort', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
+
+export function registerStaffRoutes(app: FastifyInstance) {
+  // Prüfunterlagen nicht über den öffentlichen Upload-Ordner ausliefern
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.url.startsWith('/uploads/')) return;
+    const file = decodeURIComponent(req.url.slice(9).split('?')[0]);
+    if (isPrivateUpload(file)) return reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' });
+  });
+  const B = (req: any) => (req.body ?? {}) as Record<string, any>;
+  const P = (req: any) => (req.params ?? {}) as Record<string, string>;
+  const Q = (req: any) => (req.query ?? {}) as Record<string, string>;
+  const name = (uid?: string | null) => { if (!uid) return null; const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? `${u.first_name} ${u.last_name}` : '–'; };
+  const staffOut = (uid: string) => {
+    const u = one('SELECT id, email, first_name, last_name, created_at FROM users WHERE id = ?', uid)!;
+    const role = staffRoleOf(uid);
+    const s = one('SELECT active FROM staff WHERE user_id = ?', uid);
+    return { id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, role: role ?? one('SELECT staff_role FROM staff WHERE user_id = ?', uid)?.staff_role, roleLabel: role ? ROLE_LABEL[role] : 'Deaktiviert', active: s ? !!s.active : true, createdAt: u.created_at };
+  };
+
+  /* ===== Anmeldung ===== */
+  app.post('/api/staff/login', async req => {
+    const b = B(req); const email = String(b.email ?? '').trim().toLowerCase();
+    checkLock(email);
+    const u = one(`SELECT * FROM users WHERE email = ? AND deleted_at IS NULL`, email);
+    if (!u || u.role !== 'admin' || !verifyPassword(String(b.password ?? ''), u.password_hash)) { failedAttempt(email); fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.'); }
+    const role = staffRoleOf(u!.id) ?? fail(403, 'staff_inactive', 'Dein Mitarbeiterzugang ist deaktiviert.');
+    attempts.delete(email);
+    const s = createSession(u!.id, 'admin', 'Support-Konsole');
+    audit({ userId: u!.id, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Anmeldung', null, null);
+    return { token: s.token, staff: { ...staffOut(u!.id), permissions: permissionsOf(role as StaffRole) } };
+  });
+  app.get('/api/staff/me', async req => {
+    const s = requireStaff(req);
+    return s.userId ? { ...staffOut(s.userId), permissions: permissionsOf(s.role) } : { id: null, name: s.label, role: s.role, roleLabel: ROLE_LABEL[s.role], permissions: permissionsOf(s.role) };
+  });
+  app.post('/api/staff/logout', async req => { const s = requireStaff(req); if (s.userId) run('UPDATE sessions SET revoked = 1 WHERE id = ?', req.auth!.sid); return { ok: true }; });
+
+  /* ===== Übersicht ===== */
+  app.get('/api/staff/overview', async req => {
+    const s = requireStaff(req, 'tickets.read'); const perms = permissionsOf(s.role);
+    const n = (sql: string, ...p: any[]) => one(sql, ...p)!.n as number;
+    return {
+      tickets: {
+        open: n('SELECT COUNT(*) n FROM cases WHERE step < 4'),
+        new: n('SELECT COUNT(*) n FROM cases WHERE step = 0'),
+        answered: n('SELECT COUNT(*) n FROM cases WHERE step = 3'),
+        unassigned: n('SELECT COUNT(*) n FROM cases WHERE step < 4 AND assignee_id IS NULL'),
+        urgent: n(`SELECT COUNT(*) n FROM cases WHERE step < 4 AND priority IN ('high','urgent')`),
+        mine: s.userId ? n('SELECT COUNT(*) n FROM cases WHERE step < 4 AND assignee_id = ?', s.userId) : 0,
+      },
+      chats: { unanswered: supportThreads(s.userId).filter(t => t.waiting).length },
+      drivers: { pending: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), suspended: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'suspended'`), online: n('SELECT COUNT(*) n FROM drivers WHERE online = 1') },
+      identity: { pending: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`) },
+      companies: { pending: listCompanyIds('pending').length, total: listCompanyIds().length },
+      orders: {
+        open: n(`SELECT COUNT(*) n FROM orders WHERE status = 'open'`),
+        active: n(`SELECT COUNT(*) n FROM orders WHERE status IN ('confirmed','at_pickup','in_transit','at_dropoff')`),
+        deliveredToday: n(`SELECT COUNT(*) n FROM orders WHERE status = 'delivered' AND delivered_at > ?`, now() - 86400_000),
+      },
+      payouts: perms.includes('payouts.manage') ? { requested: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`) } : null,
+      users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
+    };
+  });
+
+  /* ===== Tickets (Support-Fälle aus der App) ===== */
+  const ticketRow = (c: any) => ({
+    id: c.id, type: c.type, step: c.step, status: CASE_STEPS[c.step] ?? '–', priority: c.priority, createdAt: c.created_at, updatedAt: c.updated_at,
+    user: { id: c.user_id, name: name(c.user_id), role: one('SELECT role FROM users WHERE id = ?', c.user_id)?.role },
+    orderId: c.order_id, assignee: c.assignee_id ? { id: c.assignee_id, name: name(c.assignee_id) } : null,
+    preview: String(c.description).slice(0, 140),
+  });
+  app.get('/api/staff/tickets', async req => {
+    const s = requireStaff(req, 'tickets.read'); const q = Q(req);
+    const where: string[] = [], p: any[] = [];
+    if (q.status === 'open' || !q.status) where.push('step < 4'); else if (q.status === 'closed') where.push('step = 4');
+    if (q.assignee === 'me') { where.push('assignee_id = ?'); p.push(s.userId); } else if (q.assignee === 'none') where.push('assignee_id IS NULL');
+    if (q.priority && PRIORITIES.includes(q.priority)) { where.push('priority = ?'); p.push(q.priority); }
+    if (q.q) { where.push('(id LIKE ? OR description LIKE ? OR type LIKE ?)'); const l = `%${String(q.q).slice(0, 60)}%`; p.push(l, l, l); }
+    const sql = `SELECT * FROM cases ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END, CASE step WHEN 3 THEN 0 WHEN 0 THEN 1 ELSE 2 END, updated_at DESC LIMIT 200`;
+    return all(sql, ...p).map(ticketRow);
+  });
+  app.get('/api/staff/tickets/:cid', async req => {
+    const s = requireStaff(req, 'tickets.read');
+    const c = one('SELECT * FROM cases WHERE id = ?', P(req).cid) ?? fail(404, 'not_found', 'Fall nicht gefunden.');
+    const u = one('SELECT id, role, email, first_name, last_name, phone, created_at FROM users WHERE id = ?', c!.user_id)!;
+    const contact = permissionsOf(s.role).includes('contact.read');
+    const o = c!.order_id ? one('SELECT * FROM orders WHERE id = ?', c!.order_id) : null;
+    return {
+      ...ticketRow(c), description: c!.description, question: c!.question, answer: c!.answer,
+      user: { id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, phone: contact ? u.phone : maskPhone(u.phone), since: u.created_at },
+      order: o ? orderSummary(o) : null,
+      photos: all('SELECT u.file FROM case_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.case_id = ?', c!.id).map(r => `${config.publicUrl}/uploads/${r.file}`),
+      history: all('SELECT text, created_at at FROM case_events WHERE case_id = ? ORDER BY id', c!.id),
+      notes: all('SELECT id, author_id, body, created_at FROM case_notes WHERE case_id = ? ORDER BY id', c!.id).map(n => ({ id: n.id, author: name(n.author_id) ?? 'Admin-Schlüssel', body: n.body, at: n.created_at })),
+      otherTickets: all('SELECT id, type, step FROM cases WHERE user_id = ? AND id != ? ORDER BY created_at DESC LIMIT 10', c!.user_id, c!.id).map(x => ({ id: x.id, type: x.type, status: CASE_STEPS[x.step] })),
+    };
+  });
+  app.patch('/api/staff/tickets/:cid', async req => {
+    const s = requireStaff(req, 'tickets.write'); const cid = P(req).cid; const b = B(req);
+    one('SELECT 1 FROM cases WHERE id = ?', cid) ?? fail(404, 'not_found', 'Fall nicht gefunden.');
+    if (b.priority !== undefined) {
+      if (!PRIORITIES.includes(b.priority)) fail(400, 'validation', 'Unbekannte Priorität.');
+      run('UPDATE cases SET priority = ?, updated_at = ? WHERE id = ?', b.priority, now(), cid); audit(s, 'Ticket-Priorität geändert', cid, b.priority);
+    }
+    if (b.assigneeId !== undefined) {
+      const aid = b.assigneeId === 'me' ? s.userId : b.assigneeId || null;
+      if (aid && !staffRoleOf(aid)) fail(400, 'validation', 'Dieser Mitarbeiter ist nicht aktiv.');
+      run('UPDATE cases SET assignee_id = ?, updated_at = ? WHERE id = ?', aid, now(), cid); audit(s, 'Ticket zugewiesen', cid, aid ? name(aid) : 'niemand');
+    }
+    return { ok: true };
+  });
+  app.post('/api/staff/tickets/:cid/notes', async req => {
+    const s = requireStaff(req, 'notes.write'); const cid = P(req).cid;
+    one('SELECT 1 FROM cases WHERE id = ?', cid) ?? fail(404, 'not_found', 'Fall nicht gefunden.');
+    run('INSERT INTO case_notes (case_id, author_id, body, created_at) VALUES (?,?,?,?)', cid, s.userId, str(B(req), 'body', { max: 2000 }), now());
+    audit(s, 'Interne Notiz', cid, null);
+    return { ok: true };
+  });
+  app.post('/api/staff/tickets/:cid/:action', async req => {
+    const s = requireStaff(req, 'tickets.write'); const { cid, action } = P(req); const b = B(req);
+    const c = one('SELECT * FROM cases WHERE id = ?', cid) ?? fail(404, 'not_found', 'Fall nicht gefunden.');
+    if (c!.step === 4 && action !== 'reopen') fail(409, 'state', 'Der Fall ist bereits abgeschlossen.');
+    const ev = (t: string) => run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, t, now());
+    const assignIfFree = () => { if (!c!.assignee_id && s.userId) run('UPDATE cases SET assignee_id = ? WHERE id = ?', s.userId, cid); };
+    if (action === 'review') { run('UPDATE cases SET step = 1, updated_at = ? WHERE id = ?', now(), cid); assignIfFree(); ev('Prüfung gestartet'); }
+    else if (action === 'question') {
+      const q = str(b, 'question', { min: 5, max: 500 });
+      run('UPDATE cases SET step = 2, question = ?, answer = NULL, updated_at = ? WHERE id = ?', q, now(), cid); assignIfFree(); ev('Rückfrage vom Support');
+      notify(c!.user_id, { type: 'case_question', title: `Rückfrage zu Fall ${cid}`, body: q, link: { screen: 'case', params: { id: cid } }, important: true });
+    } else if (action === 'close') {
+      const msg = str(b, 'message', { optional: true, max: 300 }) || 'Danke für deine Geduld.';
+      run('UPDATE cases SET step = 4, updated_at = ? WHERE id = ?', now(), cid); ev('Fall abgeschlossen');
+      notify(c!.user_id, { type: 'case_closed', title: `Fall ${cid} abgeschlossen`, body: msg, link: { screen: 'case', params: { id: cid } }, important: true });
+    } else if (action === 'reopen') {
+      if (c!.step !== 4) fail(409, 'state', 'Der Fall ist noch offen.');
+      run('UPDATE cases SET step = 1, updated_at = ? WHERE id = ?', now(), cid); ev('Fall wieder geöffnet');
+    } else fail(400, 'action', 'Unbekannte Aktion.');
+    audit(s, `Ticket: ${action}`, cid, b.question || b.message || null);
+    return { ok: true };
+  });
+
+  /* ===== Support-Chat ===== */
+  function supportThreads(staffId: string | null) {
+    const rows = all(`SELECT m.thread, MAX(m.created_at) at FROM messages m WHERE m.thread LIKE 'support:%' AND m.sender_id IS NOT NULL GROUP BY m.thread ORDER BY at DESC LIMIT 200`);
+    return rows.map(r => {
+      const uid = r.thread.slice(8);
+      const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? AND system = 0 ORDER BY created_at DESC LIMIT 1', r.thread)!;
+      const read = staffId ? one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', staffId, r.thread)?.last_read_at ?? 0 : 0;
+      const u = one('SELECT role FROM users WHERE id = ?', uid);
+      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id, unread: !!last.sender_id && last.created_at > read };
+    });
+  }
+  app.get('/api/staff/chats', async req => supportThreads(requireStaff(req, 'chats.read').userId));
+  app.get('/api/staff/chats/:uid', async req => {
+    const s = requireStaff(req, 'chats.read'); const thread = `support:${P(req).uid}`;
+    one('SELECT 1 FROM users WHERE id = ?', P(req).uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    if (s.userId) run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', s.userId, thread, now());
+    return { user: { id: P(req).uid, name: name(P(req).uid) }, messages: all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, fromUser: !!m.sender_id, system: !!m.system, at: m.created_at })) };
+  });
+  app.post('/api/staff/chats/:uid', async req => {
+    const s = requireStaff(req, 'chats.write'); const uid = P(req).uid;
+    const u = one(`SELECT role FROM users WHERE id = ? AND deleted_at IS NULL`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    if (u!.role === 'admin') fail(400, 'validation', 'Mitarbeiterkonten haben keinen Support-Chat.');
+    const body = str(B(req), 'body', { max: 1000 });
+    postMessage(`support:${uid}`, null, body);
+    notify(uid, { type: 'message', title: 'BringMove Support', body: body.slice(0, 120), link: { screen: 'chat', params: { thread: `support:${uid}` } } });
+    if (s.userId) run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', s.userId, `support:${uid}`, now());
+    audit(s, 'Support-Nachricht gesendet', uid, null);
+    return { ok: true };
+  });
+
+  /* ===== Nutzer ===== */
+  app.get('/api/staff/users', async req => {
+    requireStaff(req, 'users.read'); const q = String(Q(req).q ?? '').trim().slice(0, 60);
+    const role = ['customer', 'driver'].includes(Q(req).role) ? Q(req).role : null;
+    const l = `%${q}%`;
+    return all(`SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.identity_status, u.phone_verified, u.created_at, u.deleted_at, d.verification
+      FROM users u LEFT JOIN drivers d ON d.user_id = u.id WHERE u.role != 'admin' ${role ? 'AND u.role = ?' : ''} AND (? = '' OR u.email LIKE ? OR u.first_name || ' ' || u.last_name LIKE ? OR u.id = ?)
+      ORDER BY u.created_at DESC LIMIT 100`, ...(role ? [role] : []), q, l, l, q)
+      .map(u => ({ id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, identity: u.identity_status, phoneVerified: !!u.phone_verified, driverVerification: u.verification ?? null, createdAt: u.created_at, deleted: !!u.deleted_at }));
+  });
+  app.get('/api/staff/users/:uid', async req => {
+    const s = requireStaff(req, 'users.read'); const uid = P(req).uid;
+    const u = one(`SELECT * FROM users WHERE id = ? AND role != 'admin'`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    const d = one('SELECT * FROM drivers WHERE user_id = ?', uid);
+    const contact = permissionsOf(s.role).includes('contact.read');
+    audit(s, 'Nutzerprofil angesehen', uid, null);
+    return {
+      id: u!.id, role: u!.role, name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? u!.phone : maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
+      identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
+      driver: d ? { verification: d.verification, rejectReason: d.reject_reason, selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
+        rating: one(`SELECT ROUND(AVG(r.stars),1) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid) } : null,
+      company: companyPublic(uid, contact),
+      orders: all('SELECT * FROM orders WHERE customer_id = ? OR driver_id = ? ORDER BY created_at DESC LIMIT 30', uid, uid).map(orderSummary),
+      tickets: all('SELECT id, type, step, created_at FROM cases WHERE user_id = ? ORDER BY created_at DESC', uid).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step], at: c.created_at })),
+    };
+  });
+
+  /** Firmendaten für die Konsole – ohne öffentliche Datei-Links, Kontaktdaten nur mit Berechtigung */
+  function companyPublic(uid: string, contact: boolean) {
+    const c = companyReviewData(uid);
+    if (!c) return null;
+    return { ...c.company, tradeLicenseUploaded: !!c.tradeLicense, contact: { name: `${c.contact.firstName} ${c.contact.lastName}`, email: c.contact.email, phone: contact ? c.contact.phone : maskPhone(c.contact.phone) } };
+  }
+
+  /* ===== Prüfunterlagen (nur ab Administration) ===== */
+  app.get('/api/staff/users/:uid/documents', async req => {
+    const s = requireStaff(req, 'documents.read'); const uid = P(req).uid;
+    one(`SELECT 1 FROM users WHERE id = ? AND role != 'admin'`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    audit(s, 'Prüfunterlagen angesehen', uid, null);
+    return all(`SELECT d.kind, d.created_at, u.id, u.mime FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE d.user_id = ? ORDER BY d.created_at DESC, d.id DESC`, uid)
+      .map(r => ({ kind: r.kind, label: DOC_LABEL[r.kind] ?? r.kind, file: `/api/staff/files/${r.id}`, mime: r.mime, uploadedAt: r.created_at }));
+  });
+  app.get('/api/staff/files/:upid', async (req, reply) => {
+    requireStaff(req, 'documents.read');
+    const u = one('SELECT file, mime FROM uploads WHERE id = ?', P(req).upid) ?? fail(404, 'not_found', 'Datei nicht gefunden.');
+    let data: Buffer;
+    try { data = readFileSync(resolve(config.uploadDir, u!.file)); } catch { fail(404, 'not_found', 'Datei nicht gefunden.'); }
+    reply.header('content-type', u!.mime || 'application/octet-stream').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('content-disposition', 'inline');
+    return reply.send(data!);
+  });
+
+  /* ===== Prüfungen: Fahrer & Identität ===== */
+  app.get('/api/staff/verifications', async req => {
+    requireStaff(req, 'drivers.read');
+    const companies = new Set(listCompanyIds());
+    return {
+      drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.selfie_status
+        FROM drivers d JOIN users u ON u.id = d.user_id WHERE u.deleted_at IS NULL AND d.verification IN ('pending','suspended','rejected') ORDER BY u.created_at`)
+        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, since: r.created_at })),
+      identities: all(`SELECT id, role, first_name, last_name, email, created_at FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL ORDER BY created_at`)
+        .map(r => ({ id: r.id, role: r.role, name: `${r.first_name} ${r.last_name}`, email: r.email, since: r.created_at })),
+    };
+  });
+  app.post('/api/staff/drivers/:uid/:action', async req => {
+    const s = requireStaff(req, 'drivers.verify'); const { uid, action } = P(req); const b = B(req);
+    one('SELECT 1 FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
+    let detail: string | null = null;
+    if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
+    else if (action === 'reject') { detail = str(b, 'reason', { min: 5, max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: detail, important: true }); }
+    else if (action === 'suspend') { detail = str(b, 'caseId', { optional: true, max: 20 }) || null; run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
+    else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
+    else fail(400, 'action', 'Unbekannte Aktion.');
+    audit(s, `Fahrer: ${action}`, uid, detail);
+    return { ok: true };
+  });
+  app.post('/api/staff/users/:uid/identity', async req => {
+    const s = requireStaff(req, 'identity.verify'); const uid = P(req).uid; const approve = B(req).approve !== false;
+    one(`SELECT 1 FROM users WHERE id = ? AND role != 'admin'`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    run('UPDATE users SET identity_status = ? WHERE id = ?', approve ? 'verified' : 'rejected', uid);
+    notify(uid, approve ? { type: 'identity_ok', title: 'Identität bestätigt', body: 'Deine Identität ist bestätigt.', important: true } : { type: 'identity_rejected', title: 'Identität nicht bestätigt', body: 'Bitte melde dich beim Support.', important: true });
+    audit(s, approve ? 'Identität bestätigt' : 'Identität abgelehnt', uid, null);
+    return { ok: true };
+  });
+
+  /* ===== Aufträge ===== */
+  function orderSummary(o: any) {
+    return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, valueCents: o.value_cents,
+      date: o.win_date, slot: o.win_slot, from: o.pickup_district, to: o.drop_district, customer: { id: o.customer_id, name: name(o.customer_id) }, driver: o.driver_id ? { id: o.driver_id, name: name(o.driver_id) } : null,
+      createdAt: o.created_at, deliveredAt: o.delivered_at, cancelledBy: o.cancelled_by };
+  }
+  app.get('/api/staff/orders', async req => {
+    requireStaff(req, 'orders.read'); const st = Q(req).status;
+    const active = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
+    const rows = st === 'active' ? all(`SELECT * FROM orders WHERE status IN (${active.map(() => '?').join(',')}) ORDER BY win_date, created_at DESC LIMIT 200`, ...active)
+      : st && ORDER_STATUS[st] ? all('SELECT * FROM orders WHERE status = ? ORDER BY created_at DESC LIMIT 200', st)
+      : all('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');
+    return rows.map(orderSummary);
+  });
+  app.get('/api/staff/orders/:oid', async req => {
+    requireStaff(req, 'orders.read'); const o = one('SELECT * FROM orders WHERE id = ?', P(req).oid) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
+    return { ...orderSummary(o), notes: o!.notes,
+      events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id', o!.id),
+      offers: all('SELECT driver_id, price_cents, status, created_at FROM offers WHERE order_id = ? ORDER BY created_at', o!.id).map(f => ({ driver: name(f.driver_id), priceCents: f.price_cents, status: f.status, at: f.created_at })),
+      tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };
+  });
+
+  /* ===== Audit-Protokoll ===== */
+  app.get('/api/staff/audit', async req => {
+    requireStaff(req, 'audit.read');
+    return all('SELECT id, actor_label, action, target, detail, created_at FROM audit_log ORDER BY id DESC LIMIT 300').map(r => ({ id: r.id, actor: r.actor_label, action: r.action, target: r.target, detail: r.detail, at: r.created_at }));
+  });
+
+  /* ===== Team (nur Inhaber) ===== */
+  app.get('/api/staff/team', async req => {
+    requireStaff(req, 'tickets.read');
+    return all(`SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at`).map(r => ({ ...staffOut(r.id), openTickets: one('SELECT COUNT(*) n FROM cases WHERE assignee_id = ? AND step < 4', r.id)!.n }));
+  });
+  app.post('/api/staff/team', async req => {
+    const s = requireStaff(req, 'staff.manage'); const b = B(req);
+    const role = b.role as StaffRole;
+    if (role === 'owner' && s.role !== 'owner') fail(403, 'forbidden', 'Nur Inhaber können Inhaber anlegen.');
+    const uid = createStaff({ email: str(b, 'email', { max: 120 }), password: str(b, 'password', { max: 200 }), firstName: str(b, 'firstName', { max: 60 }), lastName: str(b, 'lastName', { max: 60 }), role });
+    audit(s, 'Mitarbeiter angelegt', uid, `${b.email} (${ROLE_LABEL[role]})`);
+    return staffOut(uid);
+  });
+  app.patch('/api/staff/team/:uid', async req => {
+    const s = requireStaff(req, 'staff.manage'); const uid = P(req).uid; const b = B(req);
+    one(`SELECT 1 FROM users WHERE id = ? AND role = 'admin'`, uid) ?? fail(404, 'not_found', 'Mitarbeiter nicht gefunden.');
+    if (uid === s.userId) fail(400, 'validation', 'Deine eigene Rolle kann nur ein anderer Inhaber ändern.');
+    const cur = one('SELECT * FROM staff WHERE user_id = ?', uid);
+    const role: StaffRole = b.role ?? cur?.staff_role ?? 'admin';
+    if (!STAFF_ROLES.includes(role)) fail(400, 'validation', 'Unbekannte Rolle.');
+    const active = b.active === undefined ? (cur ? !!cur.active : true) : !!b.active;
+    const owners = one(`SELECT COUNT(*) n FROM staff WHERE staff_role = 'owner' AND active = 1 AND user_id != ?`, uid)!.n;
+    if (cur?.staff_role === 'owner' && cur.active && (role !== 'owner' || !active) && owners === 0) fail(409, 'last_owner', 'Es muss mindestens ein aktiver Inhaber bleiben.');
+    tx(() => {
+      run('INSERT OR REPLACE INTO staff (user_id, staff_role, active, created_at) VALUES (?,?,?,?)', uid, role, active ? 1 : 0, cur?.created_at ?? now());
+      if (!active) { run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid); run('UPDATE cases SET assignee_id = NULL WHERE assignee_id = ? AND step < 4', uid); }
+    });
+    audit(s, active ? 'Mitarbeiterrolle geändert' : 'Mitarbeiterzugang entzogen', uid, ROLE_LABEL[role]);
+    return staffOut(uid);
+  });
+}

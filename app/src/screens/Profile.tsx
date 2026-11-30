@@ -5,11 +5,12 @@ import { Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sec
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
-import { del, isDemo } from '@/lib/api';
+import { del } from '@/lib/api';
 import { dmy } from '@/lib/format';
+import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Profile() {
-  const { token, me, logout, login } = useSession();
+  const { token, me, logout } = useSession();
   const { run, busy, error } = useAction();
   const [sheet, setSheet] = useState<'logout' | 'delete' | null>(null);
   const header = (
@@ -35,6 +36,7 @@ export default function Profile() {
   return (
     <Screen header={header}>
       <View style={{ alignSelf: 'center', width: 92, height: 92, borderRadius: 46, backgroundColor: '#1B3C96', alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={36} color="#fff" style={{ lineHeight: 42 }}>{me.initials}</T></View>
+      <EmailVerifyHint me={me} />
       <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
       {!d ? <>
         <List>
@@ -48,6 +50,24 @@ export default function Profile() {
         {me.addresses.length < 5 && <Pressable onPress={() => router.push('/address/new')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>{me.addresses.some(a => a.label === 'Lieferadresse') ? 'Adresse' : 'Lieferadresse'} hinzufügen</T></Pressable>}
       </> : <>
         <List>{nameRow}{me.birthDate ? <Row icon="cal" label="Geburtsdatum" value={me.birthDate} /> : null}</List>
+        {me.company && <>
+          <T w="bold" size={18} color={C.navy}>Unternehmen</T>
+          <Card padded style={{ gap: 12 }}>
+            {([
+              ['truck', 'Firma', `${me.company.name} (${me.company.legalForm})`],
+              ['pin', 'Anschrift', me.company.street ? `${me.company.street}, ${me.company.zip} ${me.company.city}` : null],
+              ['doc', me.company.vatId ? 'USt-IdNr.' : 'Steuernummer', me.company.vatId ?? me.company.taxNo],
+              ['id', 'Handelsregister', me.company.registerNo ? `${me.company.registerNo}, ${me.company.registerCourt}` : null],
+              ['car', 'Fahrzeuge', me.company.fleetSize ? `${me.company.fleetSize}${me.company.heavyVehicles ? ' (auch über 3,5 t)' : ''}` : null],
+            ] as const).filter(([, , v]) => !!v).map(([icon, label, value]) => (
+              <View key={label} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                <Icon name={icon} size={22} color={C.navy} />
+                <View style={{ flex: 1 }}><T size={13} color={C.muted}>{label}</T><T w="semibold" size={15.5}>{value}</T></View>
+              </View>
+            ))}
+          </Card>
+          <Info tone="grey">{me.company.submitted ? 'Änderungen an den Firmendaten bitte über den Support.' : 'Die Firmendaten fehlen noch. Reiche sie über „Unterlagen einreichen“ ein.'}</Info>
+        </>}
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>
           <Row icon="car" label="Fahrzeugtyp" value={d.vehicle.type ?? '–'} />
@@ -70,9 +90,6 @@ export default function Profile() {
         </Card>
         <SectionHeader title="Bewertungen" action="Alle anzeigen" onAction={() => router.push(`/reviews/${me.id}`)} />
       </>}
-      {isDemo() && <Button label={d ? 'Demo: zur Kundenansicht (Niklas)' : 'Demo: zur Fahreransicht (Jonas)'} kind="outline" onPress={async () => {
-        await logout(); await login(d ? 'niklas.berger@mail.de' : 'jonas.meier@mail.de', 'BringMove!2026'); router.replace(d ? '/customer' : '/driver');
-      }} />}
       {menu}
       <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Abmelden?" actions={<><Button label="Abmelden" onPress={async () => { setSheet(null); await logout(); router.replace('/'); }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}><T>Du kannst dich jederzeit wieder anmelden.</T></Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>

@@ -89,13 +89,20 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob)
 export type Role = 'customer' | 'driver' | 'admin';
 export type Me = {
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
+  accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
+  company?: Company | null;
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
   driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; rating: number | null; ratingCount: number; completedRides: number };
 };
+export type Company = {
+  name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
+  registerNo: string | null; registerCourt: string | null; fleetSize: number | null; heavyVehicles: boolean; licenseNo: string | null;
+  insuranceConfirmed: boolean; tradeLicenseUploaded: boolean; submitted: boolean;
+};
 export type Address = { id: string; label: string; street: string; zip: string; district: string };
-export type DriverPublic = { id: string; name: string; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
+export type DriverPublic = { id: string; name: string; company: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
   id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number; image: string | null; photos: string[];

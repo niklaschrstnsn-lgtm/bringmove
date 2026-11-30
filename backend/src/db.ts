@@ -271,6 +271,31 @@ CREATE TABLE IF NOT EXISTS email_outbox (
   created_at INTEGER NOT NULL
 );
 
+/* Transportunternehmen: Firmendaten zu einem Fahrerkonto mit account_type = 'company' (siehe company.ts) */
+CREATE TABLE IF NOT EXISTS companies (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  legal_form TEXT NOT NULL,
+  street TEXT, zip TEXT, city TEXT,
+  vat_id TEXT, tax_no TEXT, register_no TEXT, register_court TEXT,
+  fleet_size INTEGER,
+  heavy_vehicles INTEGER NOT NULL DEFAULT 0,
+  license_no TEXT,
+  insurance_confirmed INTEGER NOT NULL DEFAULT 0,
+  trade_license_upload TEXT,
+  submitted_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+/* Prüfunterlagen (siehe documents.ts) */
+CREATE TABLE IF NOT EXISTS driver_documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  upload_id TEXT NOT NULL REFERENCES uploads(id),
+  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','selfie','trade_license')),
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,
@@ -278,6 +303,33 @@ CREATE TABLE IF NOT EXISTS sms_outbox (
   status TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+`;
+
+/* Support-Konsole (siehe staff.ts): Mitarbeiterrollen, interne Notizen, Audit-Protokoll */
+const STAFF_SCHEMA = `
+CREATE TABLE IF NOT EXISTS staff (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  staff_role TEXT NOT NULL CHECK (staff_role IN ('owner','admin','support','viewer')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS case_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+  author_id TEXT,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id TEXT,
+  actor_label TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_log_time ON audit_log(created_at);
 `;
 
 export type Row = Record<string, any>;
@@ -292,6 +344,9 @@ export function openDb(path = config.dbPath) {
   if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
   const ucols = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
   if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  if (!ucols.includes('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
+  const dcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
+  if (!dcols.includes('account_type')) db.exec(`ALTER TABLE drivers ADD COLUMN account_type TEXT NOT NULL DEFAULT 'individual'`);
   // Warteliste: Rolle 'company' (Transportunternehmen) nachrüsten – SQLite kann CHECK nicht per ALTER ändern
   const wsql = String((db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'waitlist'").get() as Row | undefined)?.sql ?? '');
   if (wsql && !wsql.includes("'company'")) {
@@ -303,6 +358,10 @@ export function openDb(path = config.dbPath) {
   }
   const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
   if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
+  db.exec(STAFF_SCHEMA);
+  const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
+  if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
+  if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;
 }

@@ -12,7 +12,8 @@
     "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/server.ts",
     "seed": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/seed.ts",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "staff:create": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/staff-cli.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

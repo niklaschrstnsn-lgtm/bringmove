@@ -27,7 +27,7 @@ async function upload(token: string) {
 const PW = 'Sicher!Passwort1';
 
 async function register(role: string, email: string, first: string) {
-  const r = await call('POST', '/auth/register', undefined, { role, email, password: PW, firstName: first, lastName: 'Test', phone: '0151 1234567' });
+  const r = await call('POST', '/auth/register', undefined, { role, email, password: PW, acceptTerms: true, firstName: first, lastName: 'Test', phone: '0151 1234567' });
   assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token as string;
 }
 

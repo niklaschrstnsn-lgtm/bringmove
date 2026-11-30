@@ -1,0 +1,363 @@
+/* BringMove Support-Konsole – ohne Build-Schritt, alle Daten werden über textContent eingesetzt (kein innerHTML mit Nutzerdaten). */
+'use strict';
+(() => {
+  const store = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* privat */ } } };
+  let token = store.get('bm-staff');
+  let me = null;
+  const $app = document.getElementById('app');
+
+  /* ---------- Hilfen ---------- */
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'class') n.className = v;
+      else if (k === 'style') n.style.cssText = v; // CSSOM statt Attribut – erlaubt unter der strengen CSP
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
+    return n;
+  }
+  const fmt = ts => ts ? new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
+  const euro = c => c == null ? '–' : (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  const can = p => !!me && me.permissions.includes(p);
+  const ROLE = { customer: 'Kunde', driver: 'Fahrer', admin: 'Mitarbeiter' };
+  const PRIO = { low: ['Niedrig', ''], normal: ['Normal', 'blue'], high: ['Hoch', 'orange'], urgent: ['Dringend', 'red'] };
+  const STEP_COLOR = ['blue', 'orange', 'orange', 'green', ''];
+  const pill = (text, color) => el('span', { class: `pill ${color || ''}` }, text);
+  const empty = text => el('div', { class: 'empty' }, text);
+  function toast(t) { const n = document.getElementById('toast'); n.textContent = t; n.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => n.classList.remove('show'), 2600); }
+
+  async function api(method, path, body) {
+    const res = await fetch('/api' + path, { method, headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const isJson = (res.headers.get('content-type') || '').includes('json');
+    const data = isJson ? await res.json() : await res.text();
+    if (res.status === 401 && path !== '/staff/login') { logout(true); throw new Error('Bitte melde dich erneut an.'); }
+    if (!res.ok) throw new Error((data && data.message) || 'Fehler ' + res.status);
+    return data;
+  }
+  /** Führt eine Aktion aus, zeigt Erfolg oder Fehler und lädt die Ansicht neu */
+  async function act(fn, ok) { try { await fn(); if (ok) toast(ok); render(); } catch (e) { toast(e.message); } }
+
+  function logout(expired) { if (!expired && token) api('POST', '/staff/logout').catch(() => {}); token = null; me = null; store.set('bm-staff', null); location.hash = ''; renderLogin(expired ? 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' : ''); }
+
+  /* ---------- Anmeldung ---------- */
+  function renderLogin(msg) {
+    const err = el('div', { class: 'error', role: 'alert' }, msg || '');
+    const email = el('input', { type: 'email', id: 'email', autocomplete: 'username', required: true });
+    const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true });
+    const form = el('form', { class: 'card login', onsubmit: async e => {
+      e.preventDefault(); err.textContent = '';
+      try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value }); token = r.token; me = r.staff; store.set('bm-staff', token); location.hash = '#/'; render(); }
+      catch (x) { err.textContent = x.message; }
+    } },
+      el('div', { class: 'logo' }, 'BringMove'), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
+      el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw,
+      el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')), err);
+    $app.replaceChildren(form); email.focus();
+  }
+
+  /* ---------- Rahmen mit Navigation ---------- */
+  const NAV = [
+    ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
+    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
+    ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
+  ];
+  function shell(content, counts) {
+    const cur = '#/' + (location.hash.slice(2).split('/')[0] || '');
+    const side = el('nav', { class: 'side', 'aria-label': 'Hauptnavigation' },
+      el('div', { class: 'brand' }, 'BringMove', el('small', {}, 'Support-Konsole')),
+      NAV.filter(([, , p]) => !p || can(p)).map(([href, label]) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => side.classList.remove('open') }, label,
+        counts && counts[href] ? el('span', { class: 'badge-n' }, counts[href]) : null)),
+      el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), el('button', { onclick: () => logout() }, 'Abmelden')));
+    const menu = el('button', { class: 'secondary menu-btn', onclick: () => side.classList.toggle('open'), 'aria-label': 'Menü öffnen' }, '☰ Menü');
+    $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, menu, content)));
+  }
+  let lastCounts = null;
+
+  /* ---------- Ansichten ---------- */
+  const views = {
+    async ''() {
+      const o = await api('GET', '/staff/overview');
+      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending };
+      const tile = (n, l, href, warn) => el('a', { class: 'tile' + (warn && n ? ' warn' : ''), href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
+      return [el('h1', {}, `Hallo ${me.name.split(' ')[0]}`),
+        el('h3', {}, 'Support'),
+        el('div', { class: 'grid' }, tile(o.tickets.open, 'Offene Tickets', '#/tickets'), tile(o.tickets.new, 'Neu, noch nicht angesehen', '#/tickets', true), tile(o.tickets.answered, 'Kunde hat geantwortet', '#/tickets', true),
+          tile(o.tickets.urgent, 'Hoch / dringend', '#/tickets', true), tile(o.tickets.unassigned, 'Ohne Bearbeiter', '#/tickets'), tile(o.tickets.mine, 'Mir zugewiesen', '#/tickets'), tile(o.chats.unanswered, 'Chats warten auf Antwort', '#/chats', true)),
+        el('h3', {}, 'Betrieb'),
+        el('div', { class: 'grid' }, tile(o.drivers.pending, 'Fahrer warten auf Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Fahrer', '#/verify'),
+          tile(o.drivers.online, 'Fahrer online', '#/users'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
+          o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
+        el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
+    },
+
+    async tickets(cid) {
+      if (cid) return ticketDetail(cid);
+      const f = Object.assign({ status: 'open', assignee: '' }, views.tickets.f);
+      const qs = new URLSearchParams({ status: f.status, ...(f.assignee ? { assignee: f.assignee } : {}), ...(f.q ? { q: f.q } : {}) });
+      const list = await api('GET', '/staff/tickets?' + qs);
+      const tab = (key, val, label) => el('button', { class: f[key] === val ? 'on' : null, 'aria-pressed': String(f[key] === val), onclick: () => { views.tickets.f = { ...f, [key]: val }; render(); } }, label);
+      const search = el('input', { type: 'search', placeholder: 'Fallnummer oder Stichwort …', value: f.q || '', 'aria-label': 'Tickets durchsuchen', onchange: e => { views.tickets.f = { ...f, q: e.target.value }; render(); } });
+      return [el('h1', {}, 'Tickets'),
+        el('div', { class: 'tabs' }, tab('status', 'open', 'Offen'), tab('status', 'closed', 'Abgeschlossen'), tab('status', 'all', 'Alle'), el('span', { style: 'width:12px' }),
+          tab('assignee', '', 'Alle Bearbeiter'), me.id ? tab('assignee', 'me', 'Mir zugewiesen') : null, tab('assignee', 'none', 'Ohne Bearbeiter')),
+        el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fall', 'Anliegen', 'Von', 'Status', 'Priorität', 'Bearbeiter', 'Aktualisiert'].map(h => el('th', { class: ['Bearbeiter', 'Aktualisiert'].includes(h) ? 'hide-sm' : null }, h)))),
+          el('tbody', {}, list.map(t => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/tickets/' + t.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/tickets/' + t.id; } },
+            el('td', { class: 'mono' }, t.id), el('td', {}, el('strong', {}, t.type), el('div', { class: 'muted small' }, t.preview)), el('td', {}, t.user.name, el('div', { class: 'muted small' }, ROLE[t.user.role] || '')),
+            el('td', {}, pill(t.status, STEP_COLOR[t.step])), el('td', {}, pill(...PRIO[t.priority])), el('td', { class: 'hide-sm' }, t.assignee ? t.assignee.name : el('span', { class: 'muted' }, '–')), el('td', { class: 'hide-sm small' }, fmt(t.updatedAt)))))))
+          : empty('Keine Tickets in dieser Ansicht. 🎉')];
+    },
+
+    async chats(uid) {
+      const list = await api('GET', '/staff/chats');
+      const side = el('div', { class: 'card' }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
+        el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : pill('beantwortet', 'green')),
+        el('div', { class: 'muted small' }, `${ROLE[c.role] || ''} · ${fmt(c.last.at)}`), el('div', { class: 'small' }, (c.last.fromUser ? '' : 'Du: ') + c.last.body))) : empty('Noch keine Nachrichten.'));
+      if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted' }, 'Wähle links eine Unterhaltung.'))];
+      const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
+      const box = el('div', { class: 'chat' }, t.messages.map(m => el('div', { class: 'msg ' + (m.fromUser ? 'user' : 'support') }, m.body, el('span', { class: 't' }, fmt(m.at)))));
+      const input = el('textarea', { placeholder: 'Antwort an ' + t.user.name, 'aria-label': 'Antwort', maxlength: 1000 });
+      const view = [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' },
+        el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', {}, t.user.name), can('users.read') ? el('a', { href: '#/users/' + uid }, 'Profil öffnen') : null), box,
+          can('chats.write') ? el('form', { style: 'margin-top:12px', onsubmit: e => { e.preventDefault(); if (input.value.trim()) act(() => api('POST', '/staff/chats/' + encodeURIComponent(uid), { body: input.value.trim() }), 'Nachricht gesendet'); } },
+            input, el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { type: 'submit' }, 'Senden'), el('span', { class: 'muted small' }, 'Der Nutzer bekommt eine Benachrichtigung.'))) : null),
+        side)];
+      setTimeout(() => { box.scrollTop = box.scrollHeight; });
+      return view;
+    },
+
+    async verify() {
+      const v = await api('GET', '/staff/verifications');
+      const V = { pending: ['wartet', 'orange'], suspended: ['gesperrt', 'red'], rejected: ['abgelehnt', ''] };
+      const driverAct = (d, action, body, ok) => act(() => api('POST', `/staff/drivers/${d.id}/${action}`, body), ok);
+      return [el('h1', {}, 'Prüfungen'),
+        el('div', { class: 'card' }, el('h2', {}, 'Fahrerprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
+          el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`)),
+            el('td', {}, d.vehicle.type || '–', el('div', { class: 'muted small' }, [d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, d.identity), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
+            el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Fahrer freigegeben') }, 'Freigeben'),
+              d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Fahrer):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Fahrer in Prüfung.'),
+          el('p', { class: 'muted small' }, 'Vor der Freigabe die Prüfunterlagen im Profil ansehen (Name klicken): Ausweis, Selfie, bei Unternehmen Gewerbenachweis und Firmendaten.')),
+        el('div', { class: 'card' }, el('h2', {}, 'Identitätsprüfung'), v.identities.length ? v.identities.map(u => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+          el('div', {}, el('a', { href: '#/users/' + u.id }, u.name), el('span', { class: 'muted small' }, ` · ${ROLE[u.role]} · ${u.email}`)),
+          can('identity.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => act(() => api('POST', `/staff/users/${u.id}/identity`, { approve: true }), 'Identität bestätigt') }, 'Bestätigen'),
+            el('button', { class: 'danger', onclick: () => act(() => api('POST', `/staff/users/${u.id}/identity`, { approve: false }), 'Abgelehnt') }, 'Ablehnen')) : null)) : empty('Keine offenen Identitätsprüfungen.'))];
+    },
+
+    async users(uid) {
+      if (uid) return userDetail(uid);
+      const f = views.users.f || { q: '', role: '' };
+      const list = await api('GET', '/staff/users?' + new URLSearchParams(f));
+      const search = el('input', { type: 'search', placeholder: 'Name, E-Mail oder Konto-ID …', value: f.q, 'aria-label': 'Nutzer suchen', onchange: e => { views.users.f = { ...f, q: e.target.value }; render(); } });
+      const tab = (val, label) => el('button', { class: f.role === val ? 'on' : null, onclick: () => { views.users.f = { ...f, role: val }; render(); } }, label);
+      return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Identität', 'Registriert'].map(h => el('th', {}, h)))),
+          el('tbody', {}, list.map(u => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + u.id; } },
+            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null), el('td', {}, u.email), el('td', {}, ROLE[u.role], u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
+            el('td', {}, u.identity), el('td', { class: 'small' }, fmt(u.createdAt))))))) : empty('Keine Treffer.')];
+    },
+
+    async orders(oid) {
+      if (oid) return orderDetail(oid);
+      const st = views.orders.st || 'active';
+      const list = await api('GET', '/staff/orders?status=' + st);
+      const tab = (val, label) => el('button', { class: st === val ? 'on' : null, onclick: () => { views.orders.st = val; render(); } }, label);
+      return [el('h1', {}, 'Aufträge'), el('div', { class: 'tabs' }, tab('active', 'Laufend'), tab('open', 'Offen'), tab('delivered', 'Zugestellt'), tab('cancelled', 'Storniert'), tab('all', 'Alle')),
+        list.length ? orderTable(list) : empty('Keine Aufträge in dieser Ansicht.')];
+    },
+
+    async payouts() {
+      const list = await api('GET', '/admin/payouts');
+      const S = { requested: ['beantragt', 'orange'], processing: ['in Überweisung', 'blue'], paid: ['ausgezahlt', 'green'], failed: ['fehlgeschlagen', 'red'] };
+      const set = (p, status, body) => act(() => api('POST', `/admin/payouts/${p.id}/${status}`, body), 'Status geändert');
+      async function sepa() {
+        try {
+          const res = await fetch('/api/admin/payouts.sepa.xml', { headers: { authorization: 'Bearer ' + token } });
+          if (!res.ok) throw new Error((await res.json()).message);
+          const url = URL.createObjectURL(await res.blob()); const a = el('a', { href: url, download: `bringmove-auszahlungen-${new Date().toISOString().slice(0, 10)}.xml` }); a.click(); URL.revokeObjectURL(url); toast('SEPA-Datei erstellt'); render();
+        } catch (e) { toast(e.message); }
+      }
+      return [el('div', { class: 'row between' }, el('h1', {}, 'Auszahlungen'), el('button', { onclick: sepa }, 'SEPA-Datei für beantragte erstellen')),
+        el('p', { class: 'muted small' }, 'Ablauf: SEPA-Datei erstellen → im Online-Banking hochladen → nach Gutschrift „Ausgezahlt“ setzen. Der Fahrer bekommt jeweils eine Nachricht.'),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Betrag', 'Konto', 'Status', 'Beantragt', ''].map(h => el('th', {}, h)))),
+          el('tbody', {}, list.slice().reverse().map(p => el('tr', {}, el('td', {}, p.holder, el('div', { class: 'muted small' }, p.email)), el('td', {}, euro(Math.round(p.amount * 100))), el('td', { class: 'mono' }, p.iban),
+            el('td', {}, pill(...(S[p.status] || [p.status])), p.failReason ? el('div', { class: 'muted small' }, p.failReason) : null), el('td', { class: 'small' }, fmt(p.createdAt)),
+            el('td', {}, p.status === 'processing' ? el('div', { class: 'row' }, el('button', { onclick: () => set(p, 'paid') }, 'Ausgezahlt'), el('button', { class: 'danger', onclick: () => { const r = prompt('Grund (z. B. Rückläufer):'); if (r) set(p, 'failed', { reason: r }); } }, 'Fehlgeschlagen')) : null)))))) : empty('Noch keine Auszahlungen.')];
+    },
+
+    async team() {
+      const list = await api('GET', '/staff/team');
+      const ROLES = [['owner', 'Inhaber'], ['admin', 'Administration'], ['support', 'Support'], ['viewer', 'Nur lesen']];
+      const manage = can('staff.manage');
+      const out = [el('h1', {}, 'Team'), el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Offene Tickets', ''].map(h => el('th', {}, h)))),
+        el('tbody', {}, list.map(s => el('tr', {}, el('td', {}, s.name, s.id === me.id ? el('span', { class: 'muted small' }, ' (du)') : null), el('td', {}, s.email),
+          el('td', {}, manage && s.id !== me.id && s.active ? el('select', { 'aria-label': 'Rolle von ' + s.name, onchange: e => act(() => api('PATCH', '/staff/team/' + s.id, { role: e.target.value }), 'Rolle geändert') },
+            ROLES.map(([v, l]) => el('option', { value: v, selected: v === s.role }, l))) : pill(s.roleLabel, s.active ? 'blue' : 'red')),
+          el('td', {}, s.openTickets),
+          el('td', {}, manage && s.id !== me.id ? (s.active ? el('button', { class: 'danger', onclick: () => { if (confirm(`Zugang von ${s.name} entziehen? Laufende Sitzungen enden sofort.`)) act(() => api('PATCH', '/staff/team/' + s.id, { active: false }), 'Zugang entzogen'); } }, 'Zugang entziehen')
+            : el('button', { class: 'secondary', onclick: () => act(() => api('PATCH', '/staff/team/' + s.id, { active: true }), 'Zugang wieder aktiv') }, 'Reaktivieren')) : null))))))];
+      if (manage) {
+        const f = { firstName: el('input', { id: 'tf', required: true }), lastName: el('input', { id: 'tl', required: true }), email: el('input', { id: 'te', type: 'email', required: true }),
+          password: el('input', { id: 'tp', type: 'password', autocomplete: 'new-password', required: true }), role: el('select', { id: 'tr' }, ROLES.map(([v, l]) => el('option', { value: v, selected: v === 'support' }, l))) };
+        out.push(el('form', { class: 'card', style: 'margin-top:16px;max-width:520px', onsubmit: e => { e.preventDefault(); act(() => api('POST', '/staff/team', Object.fromEntries(Object.entries(f).map(([k, n]) => [k, n.value]))), 'Mitarbeiter angelegt'); } },
+          el('h2', {}, 'Mitarbeiter hinzufügen'),
+          el('label', { for: 'tf' }, 'Vorname'), f.firstName, el('label', { for: 'tl' }, 'Nachname'), f.lastName, el('label', { for: 'te' }, 'E-Mail'), f.email,
+          el('label', { for: 'tp' }, 'Startpasswort (mind. 8 Zeichen, Groß-/Kleinbuchstabe, Zahl, Sonderzeichen)'), f.password, el('label', { for: 'tr' }, 'Rolle'), f.role,
+          el('p', { class: 'muted small' }, 'Nur lesen: sieht Tickets, Chats, Nutzer. Support: bearbeitet Tickets und Chats. Administration: zusätzlich Prüfungen, Auszahlungen, Kontaktdaten, Audit. Inhaber: zusätzlich Team.'),
+          el('button', { type: 'submit' }, 'Anlegen')));
+      }
+      return out;
+    },
+
+    async audit() {
+      const list = await api('GET', '/staff/audit');
+      return [el('h1', {}, 'Audit-Protokoll'), el('p', { class: 'muted small' }, 'Wer hat wann was geändert oder angesehen – die letzten 300 Einträge.'),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Zeit', 'Mitarbeiter', 'Aktion', 'Ziel', 'Details'].map(h => el('th', {}, h)))),
+          el('tbody', {}, list.map(a => el('tr', {}, el('td', { class: 'small' }, fmt(a.at)), el('td', {}, a.actor), el('td', {}, a.action), el('td', { class: 'mono' }, a.target || ''), el('td', { class: 'small' }, a.detail || '')))))) : empty('Noch keine Einträge.')];
+    },
+  };
+
+  async function ticketDetail(cid) {
+    const t = await api('GET', '/staff/tickets/' + encodeURIComponent(cid));
+    const team = await api('GET', '/staff/team');
+    const write = can('tickets.write'), closed = t.step === 4;
+    const q = el('textarea', { id: 'q', placeholder: 'Rückfrage an ' + t.user.name.split(' ')[0] + ' (sieht der Nutzer in der App)', maxlength: 500 });
+    const note = el('textarea', { id: 'note', placeholder: 'Nur intern sichtbar', maxlength: 2000 });
+    const closeMsg = el('input', { id: 'cm', placeholder: 'Abschlussnachricht (optional)', maxlength: 300 });
+    const post = (action, body, ok) => act(() => api('POST', `/staff/tickets/${t.id}/${action}`, body), ok);
+    return [el('a', { href: '#/tickets', class: 'small' }, '← Alle Tickets'),
+      el('div', { class: 'row between', style: 'margin:8px 0 16px' }, el('h1', { style: 'margin:0' }, `${t.id} · ${t.type}`), el('div', { class: 'row' }, pill(t.status, STEP_COLOR[t.step]), pill(...PRIO[t.priority]))),
+      el('div', { class: 'cols' },
+        el('div', {},
+          el('div', { class: 'card' }, el('h2', {}, 'Beschreibung'), el('p', { style: 'white-space:pre-wrap' }, t.description), t.photos.length ? el('div', { class: 'photos' }, t.photos.map(src => el('a', { href: src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: 'Foto zum Fall' })))) : null,
+            t.question ? [el('h3', {}, 'Rückfrage'), el('p', {}, t.question)] : null, t.answer ? [el('h3', {}, 'Antwort des Nutzers'), el('p', { style: 'white-space:pre-wrap' }, t.answer)] : null),
+          write ? el('div', { class: 'card' }, el('h2', {}, 'Bearbeiten'),
+            closed ? el('button', { class: 'secondary', onclick: () => post('reopen', {}, 'Fall wieder geöffnet') }, 'Fall wieder öffnen') : [
+              t.step === 0 ? el('button', { onclick: () => post('review', {}, 'Prüfung gestartet') }, 'Prüfung starten') : null,
+              el('label', { for: 'q' }, 'Rückfrage stellen'), q, el('div', { style: 'margin-top:8px' }, el('button', { class: 'secondary', onclick: () => q.value.trim().length >= 5 ? post('question', { question: q.value.trim() }, 'Rückfrage gesendet') : toast('Bitte eine Rückfrage eingeben.') }, 'Rückfrage senden')),
+              el('label', { for: 'cm' }, 'Fall abschließen'), closeMsg, el('div', { style: 'margin-top:8px' }, el('button', { onclick: () => post('close', { message: closeMsg.value.trim() || undefined }, 'Fall abgeschlossen') }, 'Abschließen'))]) : null,
+          el('div', { class: 'card' }, el('h2', {}, 'Interne Notizen'), t.notes.length ? t.notes.map(n => el('div', { class: 'note' }, el('strong', {}, n.author), ` · ${fmt(n.at)}`, el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, n.body))) : el('p', { class: 'muted small' }, 'Noch keine Notizen.'),
+            can('notes.write') ? [note, el('div', { style: 'margin-top:8px' }, el('button', { class: 'secondary', onclick: () => note.value.trim() ? act(() => api('POST', `/staff/tickets/${t.id}/notes`, { body: note.value.trim() }), 'Notiz gespeichert') : null }, 'Notiz speichern'))] : null)),
+        el('div', {},
+          el('div', { class: 'card' }, el('h2', {}, 'Zuständigkeit'),
+            el('label', { for: 'as' }, 'Bearbeiter'), el('select', { id: 'as', disabled: !write, onchange: e => act(() => api('PATCH', '/staff/tickets/' + t.id, { assigneeId: e.target.value || null }), 'Zugewiesen') },
+              el('option', { value: '' }, '– niemand –'), team.filter(s => s.active).map(s => el('option', { value: s.id, selected: t.assignee && t.assignee.id === s.id }, s.name))),
+            el('label', { for: 'pr' }, 'Priorität'), el('select', { id: 'pr', disabled: !write, onchange: e => act(() => api('PATCH', '/staff/tickets/' + t.id, { priority: e.target.value }), 'Priorität geändert') },
+              Object.entries(PRIO).map(([v, [l]]) => el('option', { value: v, selected: v === t.priority }, l)))),
+          el('div', { class: 'card' }, el('h2', {}, ROLE[t.user.role] || 'Nutzer'), el('dl', { class: 'kv' }, el('dt', {}, 'Name'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + t.user.id }, t.user.name) : t.user.name),
+            el('dt', {}, 'E-Mail'), el('dd', {}, t.user.email), el('dt', {}, 'Telefon'), el('dd', {}, t.user.phone || '–'), el('dt', {}, 'Kunde seit'), el('dd', {}, fmt(t.user.since))),
+            can('chats.read') ? el('p', {}, el('a', { href: '#/chats/' + t.user.id }, 'Support-Chat öffnen')) : null,
+            t.otherTickets.length ? [el('h3', {}, 'Weitere Fälle'), t.otherTickets.map(o => el('div', { class: 'small' }, el('a', { href: '#/tickets/' + o.id }, o.id), ` · ${o.type} · ${o.status}`))] : null),
+          t.order ? el('div', { class: 'card' }, el('h2', {}, 'Auftrag'), el('dl', { class: 'kv' }, el('dt', {}, 'Titel'), el('dd', {}, el('a', { href: '#/orders/' + t.order.id }, t.order.title)), el('dt', {}, 'Status'), el('dd', {}, t.order.statusLabel),
+            el('dt', {}, 'Termin'), el('dd', {}, `${t.order.date}, ${t.order.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${t.order.from} → ${t.order.to}`), el('dt', {}, 'Preis'), el('dd', {}, euro(t.order.priceCents)),
+            el('dt', {}, 'Kunde'), el('dd', {}, t.order.customer.name), el('dt', {}, 'Fahrer'), el('dd', {}, t.order.driver ? t.order.driver.name : '–'))) : null,
+          el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, t.history.map(h => el('li', {}, h.text, el('div', { class: 'muted small' }, fmt(h.at)))))))) ];
+  }
+
+  async function userDetail(uid) {
+    const u = await api('GET', '/staff/users/' + encodeURIComponent(uid));
+    const d = u.driver;
+    return [el('a', { href: '#/users', class: 'small' }, '← Alle Nutzer'), el('h1', { style: 'margin-top:8px' }, u.company ? u.company.name : u.name, ' ', pill(u.company ? 'Unternehmen' : ROLE[u.role], 'blue'), u.deleted ? pill('gelöscht', 'red') : null),
+      el('div', { class: 'cols' },
+        el('div', {}, can('documents.read') ? documentsCard(u.id) : null, el('div', { class: 'card' }, el('h2', {}, 'Aufträge'), u.orders.length ? orderTable(u.orders) : empty('Keine Aufträge.')),
+          el('div', { class: 'card' }, el('h2', {}, 'Support-Fälle'), u.tickets.length ? u.tickets.map(t => el('div', { class: 'small', style: 'padding:4px 0' }, el('a', { href: '#/tickets/' + t.id }, t.id), ` · ${t.type} · ${t.status} · ${fmt(t.at)}`)) : el('p', { class: 'muted small' }, 'Keine.'))),
+        el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Konto'), el('dl', { class: 'kv' },
+          el('dt', {}, 'E-Mail'), el('dd', {}, u.email, ' ', u.emailVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
+          el('dt', {}, 'Telefon'), el('dd', {}, u.phone || '–', ' ', u.phoneVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
+          el('dt', {}, 'Identität'), el('dd', {}, u.identity), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
+          el('dt', {}, 'Registriert'), el('dd', {}, fmt(u.createdAt)), el('dt', {}, 'Konto-ID'), el('dd', { class: 'mono' }, u.id)),
+          can('chats.read') && !u.deleted ? el('p', {}, el('a', { href: '#/chats/' + u.id }, 'Support-Chat öffnen')) : null),
+          u.company ? companyCard(u.company) : null,
+          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Selfie'), el('dd', {}, d.selfieStatus),
+            el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
+            el('dt', {}, 'Bewertung'), el('dd', {}, d.rating && d.rating.n ? `${d.rating.avg} ★ (${d.rating.n})` : '–')),
+            can('drivers.verify') ? el('div', { class: 'row', style: 'margin-top:12px' },
+              d.verification !== 'verified' ? el('button', { onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/verify`), 'Freigegeben') }, 'Freigeben') : null,
+              d.verification === 'verified' ? el('button', { class: 'danger', onclick: () => { if (confirm('Fahrer vorübergehend sperren? Er geht sofort offline.')) act(() => api('POST', `/staff/drivers/${u.id}/suspend`, {}), 'Gesperrt'); } }, 'Sperren') : null,
+              el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/selfie-due`), 'Selfie angefordert') }, 'Live-Selfie anfordern')) : null) : null))];
+  }
+
+  function companyCard(c) {
+    const yes = v => v ? 'ja' : 'nein';
+    return el('div', { class: 'card' }, el('h2', {}, 'Unternehmen'), el('dl', { class: 'kv' },
+      el('dt', {}, 'Firma'), el('dd', {}, c.name || '–'), el('dt', {}, 'Rechtsform'), el('dd', {}, c.legalForm || '–'),
+      el('dt', {}, 'Anschrift'), el('dd', {}, [c.street, [c.zip, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '–'),
+      el('dt', {}, 'USt-IdNr.'), el('dd', {}, c.vatId || '–'), el('dt', {}, 'Steuernummer'), el('dd', {}, c.taxNo || '–'),
+      el('dt', {}, 'Register'), el('dd', {}, [c.registerNo, c.registerCourt].filter(Boolean).join(' · ') || '–'),
+      el('dt', {}, 'Flotte'), el('dd', {}, c.fleetSize != null ? String(c.fleetSize) : '–'), el('dt', {}, 'Über 3,5 t'), el('dd', {}, yes(c.heavyVehicles)),
+      c.heavyVehicles ? [el('dt', {}, 'GüKG-Erlaubnis / EU-Lizenz'), el('dd', {}, c.licenseNo || el('span', { class: 'pill red' }, 'fehlt'))] : null,
+      el('dt', {}, 'Versicherung bestätigt'), el('dd', {}, c.insuranceConfirmed ? pill('ja', 'green') : pill('nein', 'red')),
+      el('dt', {}, 'Gewerbenachweis'), el('dd', {}, c.tradeLicenseUploaded ? pill('hochgeladen', 'green') : pill('fehlt', 'red')),
+      el('dt', {}, 'Angaben vollständig'), el('dd', {}, c.submitted ? pill('eingereicht', 'green') : pill('noch nicht eingereicht', 'orange')),
+      el('dt', {}, 'Ansprechpartner'), el('dd', {}, `${c.contact.name} · ${c.contact.email} · ${c.contact.phone || '–'}`)),
+      el('p', { class: 'muted small' }, 'Angaben mit dem Nachweis abgleichen (Name, Anschrift, Registernummer). Prüfen, ob die Versicherung Transportschäden abdeckt.'));
+  }
+
+  /** Prüfunterlagen: werden mit Anmeldung geladen (nicht öffentlich) und nur als Bild im Speicher angezeigt */
+  function documentsCard(uid) {
+    const body = el('div', {}, el('p', { class: 'muted small' }, 'Wird geladen …'));
+    const card = el('div', { class: 'card' }, el('h2', {}, 'Prüfunterlagen'), body,
+      el('p', { class: 'muted small' }, 'Nur für Administration sichtbar. Jeder Abruf steht im Audit-Protokoll. Bitte keine Kopien speichern.'));
+    api('GET', `/staff/users/${encodeURIComponent(uid)}/documents`).then(async docs => {
+      if (!docs.length) { body.replaceChildren(el('p', { class: 'muted small' }, 'Keine Unterlagen hochgeladen.')); return; }
+      const items = await Promise.all(docs.map(async d => {
+        let media;
+        try {
+          const res = await fetch(d.file, { headers: { authorization: 'Bearer ' + token } });
+          if (!res.ok) throw new Error();
+          const url = URL.createObjectURL(await res.blob());
+          media = d.mime && d.mime.startsWith('image/') ? el('img', { src: url, alt: d.label }) : el('a', { href: url, target: '_blank', rel: 'noopener' }, 'Datei öffnen');
+        } catch { media = el('span', { class: 'error small' }, 'Datei nicht verfügbar'); }
+        return el('figure', { style: 'margin:0' }, media, el('figcaption', { class: 'small muted' }, `${d.label} · ${fmt(d.uploadedAt)}`));
+      }));
+      body.replaceChildren(el('div', { class: 'photos docs' }, items));
+    }).catch(e => body.replaceChildren(el('p', { class: 'error small' }, e.message)));
+    return card;
+  }
+
+  function orderTable(list) {
+    const C = { open: 'blue', confirmed: 'blue', at_pickup: 'orange', in_transit: 'orange', at_dropoff: 'orange', delivered: 'green', cancelled: 'red', expired: '' };
+    return el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Termin', 'Strecke', 'Kunde / Fahrer', 'Preis', 'Status'].map(h => el('th', {}, h)))),
+      el('tbody', {}, list.map(o => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/orders/' + o.id; } },
+        el('td', {}, el('strong', {}, o.title), el('div', { class: 'muted small' }, o.category)), el('td', { class: 'small' }, o.date, el('div', {}, o.slot)), el('td', { class: 'small' }, `${o.from} → ${o.to}`),
+        el('td', { class: 'small' }, o.customer.name, el('div', { class: 'muted' }, o.driver ? o.driver.name : 'noch kein Fahrer')), el('td', {}, euro(o.priceCents)), el('td', {}, pill(o.statusLabel, C[o.status])))))));
+  }
+
+  async function orderDetail(oid) {
+    const o = await api('GET', '/staff/orders/' + encodeURIComponent(oid));
+    return [el('a', { href: '#/orders', class: 'small' }, '← Alle Aufträge'), el('h1', { style: 'margin-top:8px' }, o.title, ' ', pill(o.statusLabel, 'blue')),
+      el('div', { class: 'cols' },
+        el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
+          el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),
+        el('div', {}, el('div', { class: 'card' }, el('dl', { class: 'kv' }, el('dt', {}, 'Kategorie'), el('dd', {}, o.category), el('dt', {}, 'Termin'), el('dd', {}, `${o.date}, ${o.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${o.from} → ${o.to}`),
+          el('dt', {}, 'Warenwert'), el('dd', {}, euro(o.valueCents)), el('dt', {}, 'Preis'), el('dd', {}, euro(o.priceCents)),
+          el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),
+          el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
+          o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, o.cancelledBy)] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,
+          el('dt', {}, 'Auftrags-ID'), el('dd', { class: 'mono' }, o.id))),
+          o.tickets.length ? el('div', { class: 'card' }, el('h2', {}, 'Support-Fälle'), o.tickets.map(t => el('div', { class: 'small' }, el('a', { href: '#/tickets/' + t.id }, t.id), ` · ${t.type} · ${t.status}`))) : null))];
+  }
+
+  /* ---------- Router ---------- */
+  let seq = 0;
+  async function render() {
+    if (!token) return renderLogin();
+    const my = ++seq;
+    try {
+      if (!me) me = await api('GET', '/staff/me');
+      const [name, arg] = location.hash.slice(2).split('/').map(decodeURIComponent);
+      const view = Object.prototype.hasOwnProperty.call(views, name || '') ? views[name || ''] : null;
+      const content = view ? await view(arg) : [el('h1', {}, 'Seite nicht gefunden'), el('a', { href: '#/' }, 'Zur Übersicht')];
+      if (my !== seq) return;
+      shell(content, lastCounts);
+      const h = document.querySelector('main h1'); if (h) document.title = `${h.textContent} – BringMove Support`;
+    } catch (e) {
+      if (my !== seq || !token) return;
+      shell([el('h1', {}, 'Das hat nicht geklappt'), el('p', { class: 'error' }, e.message), el('button', { onclick: render }, 'Erneut versuchen')], lastCounts);
+    }
+  }
+  window.addEventListener('hashchange', render);
+  render();
+})();

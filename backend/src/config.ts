@@ -35,6 +35,8 @@ export const config = {
   pushEnabled: env.PUSH_ENABLED !== 'false',
   /** Optional: Ordner der gebauten Website (z. B. ../website/dist). Leer = API liefert keine Website aus. */
   websiteDir: env.WEBSITE_DIR ?? '',
+  /** Ordner der Support-Konsole (ausgeliefert unter /console/). Leer = keine Konsole. */
+  consoleDir: env.CONSOLE_DIR ?? 'console',
   /** Öffentliche Adresse der Website – Ziel der Links in E-Mails (Bestätigen, Passwort zurücksetzen, Abmelden) */
   websiteUrl: (env.WEBSITE_URL ?? env.PUBLIC_URL ?? `http://localhost:${env.PORT ?? 4000}`).replace(/\/$/, ''),
   /** E-Mail-Versand. Ohne Anbieter landen Mails im Postausgang (GET /api/admin/emails). */

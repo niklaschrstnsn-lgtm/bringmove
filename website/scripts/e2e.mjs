@@ -246,7 +246,7 @@ try {
   });
 
   await t('Passwort vergessen: Link aus der Mail → neues Passwort → Login klappt', async () => {
-    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test' });
+    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test', acceptTerms: true });
     await api('/api/auth/password/forgot', { email: 'reset@example.de' });
     const token = await mailToken('reset@example.de', 'passwordReset');
     const { page, ctx } = await open(`/passwort-zuruecksetzen/?token=${encodeURIComponent(token)}`, { ...devices['iPhone 13'] });
