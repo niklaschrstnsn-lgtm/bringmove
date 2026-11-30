@@ -138,6 +138,21 @@ Optional weiter möglich: echte Menschen-Fotos über `<bm-photo name="…">` (Bu
 
 ---
 
+## E-Mails
+
+Der Versand liegt im Backend (`backend/src/email.ts`). Die Links in den Mails führen auf diese Website-Seiten (alle `noindex`), die den Token per POST an die API schicken und ihn sofort aus der Adresszeile entfernen:
+
+| Seite | E-Mail | API |
+|---|---|---|
+| `/warteliste-bestaetigen/` | Double-Opt-in nach Eintragung in die Warteliste | `POST /api/waitlist/confirm` |
+| `/abmelden/` | Abmeldelink in jeder Wartelisten-Mail (löscht den Eintrag) | `POST /api/waitlist/unsubscribe` |
+| `/e-mail-bestaetigen/` | nach Registrierung oder Änderung der E-Mail-Adresse | `POST /api/auth/email/verify` |
+| `/passwort-zuruecksetzen/` | „Passwort vergessen“ (60 Minuten gültig) | `POST /api/auth/password/reset` |
+
+Weitere Mails: Hinweis „Passwort geändert“, Hinweis an die alte Adresse bei E-Mail-Änderung, Start-Benachrichtigung an bestätigte Wartelisten-Einträge (`POST /api/admin/waitlist/notify` mit `{ "role": "driver" }`, vorher mit `"dryRun": true` zählen).
+
+Ohne Anbieter landen alle Mails im Postausgang (`GET /api/admin/emails`, im Entwicklungsmodus mit Inhalt). Für den Live-Betrieb im Backend setzen: `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (Domain mit SPF/DKIM/DMARC), `EMAIL_FOOTER_ADDRESS` (Absenderangaben) und `WEBSITE_URL`.
+
 ## Kampagnen & Tracking
 
 **Landingpage für Anzeigen:** `https://<domain>/fahrer/` (mit Schrägstrich am Ende, das spart eine Weiterleitung). Die Seite hat eine reduzierte Navigation (nur Logo + CTA), die mobile Sticky-CTA und das Formular als einziges Ziel.

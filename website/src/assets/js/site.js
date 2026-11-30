@@ -231,9 +231,10 @@
           ? `Deine PLZ ${esc(body.zip)} liegt im Startgebiet${data.district ? ` (${esc(data.district)})` : ''}.`
           : `Deine PLZ ${esc(body.zip)} liegt noch nicht im Startgebiet – wir melden uns trotzdem, sobald BringMove zu dir kommt.`;
         const what = role === 'driver' ? 'sobald die Fahrer-Registrierung in der App startet' : 'sobald du die App nutzen kannst';
+        const doi = `<p><b>Bitte bestätige noch deine Anmeldung:</b> Wir haben dir gerade eine E-Mail an <b>${esc(body.email)}</b> geschickt. Erst nach dem Klick auf den Link bist du auf der Liste. Schau auch im Spam-Ordner nach.</p>`;
         const done = document.createElement('div');
         done.className = 'form-done'; done.setAttribute('role', 'status'); done.tabIndex = -1;
-        done.innerHTML = `<h3><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.2 9.6"/></svg>Danke${name}!</h3><p>Du bist vorgemerkt. Wir schreiben dir an <b>${esc(body.email)}</b>, ${what}.</p><p>${area}</p>${CFG.preview ? '<p><small>Vorschau: Dieser Eintrag wurde nicht gespeichert.</small></p>' : ''}`;
+        done.innerHTML = `<h3><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.2 9.6"/></svg>Fast geschafft${name}!</h3>${doi}<p>Danach schreiben wir dir, ${what}. ${area}</p>${CFG.preview ? '<p><small>Vorschau: Dieser Eintrag wurde nicht gespeichert.</small></p>' : ''}`;
         form.replaceWith(done); done.focus({ preventScroll: false });
         window.bmTrack('generate_lead', { role, in_area: !!data.inArea });
       } catch {
@@ -253,5 +254,62 @@
     new IntersectionObserver(([en]) => { heroOut = !en.isIntersecting; upd(); }).observe($('.hero'));
     new IntersectionObserver(([en]) => { formIn = en.isIntersecting; upd(); }, { rootMargin: '0px 0px 10% 0px' }).observe($('#anmelden'));
     new IntersectionObserver(([en]) => { if (en.isIntersecting) { formIn = true; upd(); } }).observe($('.site-footer'));
+  }
+
+  /* ---------- Seiten aus E-Mail-Links (Bestätigen, Passwort, Abmelden) ---------- */
+  const tp = $('[data-token-page]');
+  if (tp) {
+    const kind = tp.dataset.tokenPage;
+    const token = new URLSearchParams(location.search).get('token') || '';
+    // Token nicht in der Adresszeile/Historie stehen lassen
+    if (token) history.replaceState(null, '', location.pathname);
+    const show = (state, msg) => {
+      $$('[data-state]', tp).forEach(el => { el.hidden = el.dataset.state !== state; });
+      if (msg) { const t = $('[data-error-text]', tp); if (t) t.textContent = msg; }
+      const shown = $(`[data-state="${state}"]`, tp);
+      if (shown && state !== 'form') { shown.tabIndex = -1; shown.focus({ preventScroll: true }); }
+    };
+    const endpoints = { 'verify-email': '/api/auth/email/verify', 'password-reset': '/api/auth/password/reset', 'waitlist-confirm': '/api/waitlist/confirm', unsubscribe: '/api/waitlist/unsubscribe' };
+    const post = async extra => {
+      if (CFG.preview) return { ok: true, data: { ok: true, role: 'driver' } };
+      const res = await fetch(CFG.apiBase + endpoints[kind], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, ...extra }) });
+      return { ok: res.ok, data: await res.json().catch(() => ({})) };
+    };
+    const NET = 'Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung und lade die Seite neu.';
+    if (!token) show('error', 'Dem Link fehlt ein Teil. Bitte öffne ihn direkt aus der E-Mail.');
+    else if (kind === 'verify-email' || kind === 'waitlist-confirm') {
+      post({}).then(({ ok, data }) => {
+        if (!ok) return show('error', data.message);
+        if (kind === 'waitlist-confirm') { const r = data.role === 'customer' ? 'customer' : 'driver'; $(`[data-ok-${r}]`, tp).hidden = false; window.bmTrack('waitlist_confirmed', { role: r }); }
+        show('ok');
+      }).catch(() => show('error', NET));
+    } else {
+      show('form');
+      const form = $('form', tp), btn = $('button[type="submit"]', form), status = $('[data-status]', form);
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        status.textContent = '';
+        const extra = {};
+        if (kind === 'password-reset') {
+          const pw = form.elements.password, rep = form.elements.repeat;
+          const errPw = pw.value.length < 10 || !/\d/.test(pw.value) || !/[^A-Za-z0-9]/.test(pw.value) ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : '';
+          const errRep = !errPw && pw.value !== rep.value ? 'Die Passwörter stimmen nicht überein.' : '';
+          $('[data-err="password"]', form).textContent = errPw; $('[data-err="repeat"]', form).textContent = errRep;
+          errPw ? pw.setAttribute('aria-invalid', 'true') : pw.removeAttribute('aria-invalid');
+          errRep ? rep.setAttribute('aria-invalid', 'true') : rep.removeAttribute('aria-invalid');
+          if (errPw) return pw.focus();
+          if (errRep) return rep.focus();
+          extra.password = pw.value;
+        }
+        form.classList.add('is-loading'); btn.disabled = true;
+        try {
+          const { ok, data } = await post(extra);
+          if (ok) return show('ok');
+          if (['invalid_token', 'token_used', 'token_expired', 'gone'].includes(data.error)) return show('error', data.message);
+          status.textContent = data.message || 'Das hat leider nicht geklappt. Bitte versuche es erneut.';
+        } catch { status.textContent = NET; }
+        finally { form.classList.remove('is-loading'); btn.disabled = false; }
+      });
+    }
   }
 })();

@@ -1,0 +1,19 @@
+<!--{
+  "title": "Anmeldung bestätigen – BringMove",
+  "ogTitle": "Anmeldung bestätigen – BringMove",
+  "description": "Bestätige deine Anmeldung, damit wir dir zum Start von BringMove Bescheid geben.",
+  "noindex": true
+}-->
+<body class="page-sub">
+{{> header}}
+<main id="main" class="subpage">
+  <div class="container narrow token-page" data-token-page="waitlist-confirm">
+    <p class="kicker">Warteliste</p>
+    <h1 class="h1">Anmeldung bestätigen</h1>
+    <div class="tp-state" data-state="loading" role="status"><span class="spinner spinner--dark" aria-hidden="true"></span> Wir bestätigen deine Anmeldung …</div>
+    <div class="tp-state tp-ok" data-state="ok" hidden><bm-icon name="checkCircle" size="40"></bm-icon><div><h2>Geschafft – du bist dabei!</h2><p data-ok-driver hidden>Wir melden uns per E-Mail, sobald die Fahrer-Registrierung in der App startet.</p><p data-ok-customer hidden>Wir melden uns per E-Mail, sobald du BringMove in deiner Region nutzen kannst.</p><p>Bis dahin bekommst du von uns keine weiteren E-Mails.</p></div></div>
+    <div class="tp-state tp-err" data-state="error" hidden><bm-icon name="info" size="40"></bm-icon><div><h2>Das hat nicht geklappt.</h2><p data-error-text>Der Link ist ungültig.</p><p>Trag dich einfach erneut ein – auf der <a href="/#app">Startseite</a> oder der <a href="/fahrer/#anmelden">Fahrer-Seite</a>.</p></div></div>
+  </div>
+</main>
+{{> footer}}
+</body>

@@ -222,6 +222,8 @@ CREATE TABLE IF NOT EXISTS waitlist (
   landing_path TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
+  confirmed_at INTEGER,
+  notified_at INTEGER,
   UNIQUE (role, email)
 );
 
@@ -247,6 +249,27 @@ CREATE TABLE IF NOT EXISTS payouts (
   paid_at INTEGER
 );
 
+/* E-Mail: Einmal-Links (nur als HMAC gespeichert) und Postausgang (siehe email.ts) */
+CREATE TABLE IF NOT EXISTS email_tokens (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL,
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  ref TEXT,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS email_outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  to_email TEXT NOT NULL,
+  template TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body_text TEXT,
+  status TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,
@@ -266,6 +289,11 @@ export function openDb(path = config.dbPath) {
   const cols = (db.prepare('PRAGMA table_info(orders)').all() as Row[]).map(c => c.name);
   if (!cols.includes('fee_cents')) db.exec('ALTER TABLE orders ADD COLUMN fee_cents INTEGER');
   if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
+  const ucols = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
+  if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
+  if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
+  if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;
 }
 

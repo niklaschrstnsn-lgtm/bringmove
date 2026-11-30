@@ -13,6 +13,7 @@ import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin,
 import { notify, postMessage, sendSms } from './messaging.ts';
 import * as O from './orders.ts';
 import { registerWaitlist } from './waitlist.ts';
+import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -41,6 +42,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const out: Record<string, any> = {
       id: u!.id, role: u!.role, email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
       initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
+      emailVerified: !!u!.email_verified,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
@@ -72,6 +74,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (role === 'driver') run(`INSERT INTO drivers (user_id, verification) VALUES (?, 'incomplete')`, uid);
       postMessage(`support:${uid}`, null, 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
     });
+    await sendVerification(uid);
     const s = createSession(uid, role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(uid) };
   });
@@ -92,7 +95,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ('email' in b) {
       const e = str(b, 'email').toLowerCase(); if (!isEmail(e)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
       if (one('SELECT 1 FROM users WHERE email = ? AND id != ?', e, a.userId)) fail(409, 'email_taken', 'Diese E-Mail wird bereits verwendet.');
+      const old = one('SELECT email FROM users WHERE id = ?', a.userId)!.email as string;
       run('UPDATE users SET email = ? WHERE id = ?', e, a.userId);
+      if (old.toLowerCase() !== e) await onEmailChanged(a.userId, old);
     }
     if ('phone' in b) run('UPDATE users SET phone = ?, phone_verified = 0 WHERE id = ?', normPhone(str(b, 'phone')), a.userId);
     if (b.settings) {
@@ -109,6 +114,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const pw = str(b, 'next'); strongPassword(pw);
     run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), a.userId);
     run('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', a.userId, a.sid);
+    await onPasswordChanged(a.userId);
     return { ok: true };
   });
 
@@ -421,6 +427,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/admin/support/:uid/reply', async req => { requireAdmin(req); const uid = (req.params as any).uid; const body = str(B(req), 'body'); postMessage(`support:${uid}`, null, body); notify(uid, { type: 'message', title: 'BringMove Support', body, link: { screen: 'chat', params: { thread: `support:${uid}` } } }); return { ok: true }; });
   /* ================= Website: Warteliste ================= */
   registerWaitlist(app);
+  /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
+  registerEmailRoutes(app);
 
   app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
 

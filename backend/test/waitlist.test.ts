@@ -24,7 +24,7 @@ const driver = { role: 'driver', email: 'Lea@Example.de', firstName: 'Lea', zip:
 test('Fahrer trägt sich ein – mit Kampagnen-Parametern und PLZ-Prüfung', async () => {
   const r = await post(driver);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body, { ok: true, inArea: true, district: 'Darmstadt-Mitte' });
+  assert.deepEqual(r.body, { ok: true, inArea: true, district: 'Darmstadt-Mitte', confirmationRequired: true });
   const row = one('SELECT * FROM waitlist WHERE email = ?', 'lea@example.de')!;
   assert.equal(row.utm_source, 'instagram'); assert.equal(row.vehicle_type, 'Kombi'); assert.equal(row.landing_path, '/fahrer');
 });
