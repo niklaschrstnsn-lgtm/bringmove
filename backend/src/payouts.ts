@@ -6,6 +6,7 @@ import { fail, str, money, berlinDate, addDays } from './domain.ts';
 import { verifyPassword, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { uploadUrl } from './orders.ts';
+import { companyName } from './company.ts';
 
 /* ---------- IBAN ---------- */
 export function normIban(raw: string) { return raw.replace(/\s+/g, '').toUpperCase(); }
@@ -90,7 +91,10 @@ export function setAccount(auth: Auth, b: Record<string, any>) {
   if (!validIban(iban)) fail(400, 'iban', 'Diese IBAN ist ungültig. Bitte prüfe deine Eingabe.');
   // Das Konto muss auf den geprüften Namen laufen (Schutz vor Umleitung des Verdiensts)
   const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z]/g, '');
-  if (!norm(holder).includes(norm(u.last_name)) || !norm(holder).includes(norm(u.first_name))) fail(400, 'holder', `Das Konto muss auf deinen Namen laufen (${u.first_name} ${u.last_name}).`);
+  const firm = companyName(auth.userId);
+  if (firm) { // Transportunternehmen: Konto muss auf die Firma laufen
+    if (!norm(holder).includes(norm(firm))) fail(400, 'holder', `Das Konto muss auf dein Unternehmen laufen (${firm}).`);
+  } else if (!norm(holder).includes(norm(u.last_name)) || !norm(holder).includes(norm(u.first_name))) fail(400, 'holder', `Das Konto muss auf deinen Namen laufen (${u.first_name} ${u.last_name}).`);
   if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Während eine Auszahlung läuft, kannst du das Konto nicht ändern.');
   const existed = !!one('SELECT 1 FROM payout_accounts WHERE user_id = ?', auth.userId);
   run('INSERT OR REPLACE INTO payout_accounts (user_id, holder, iban_enc, iban_masked, updated_at) VALUES (?,?,?,?,?)', auth.userId, holder, encrypt(iban), maskIban(iban), now());

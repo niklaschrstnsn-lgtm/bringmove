@@ -88,11 +88,12 @@ export default function DriverHome() {
       <View style={{ gap: 8, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ lineHeight: 36 }}>Willkommen bei{'\n'}BringMove!</T><T w="bold" size={19} color={C.navy}>Verdiene etwas dazu mit{'\n'}deinen Fahrten.</T><T size={16}>Werde geprüfter BringMove-Fahrer und entscheide selbst, welche Aufträge du übernimmst.</T></View>
       <Button label="Jetzt Fahrer werden" onPress={() => router.push({ pathname: '/register', params: { role: 'driver' } })} />
       <LinkBtn label="Ich habe schon ein Konto" onPress={() => router.push({ pathname: '/login', params: { role: 'driver' } })} />
+      <LinkBtn label="Du hast ein Transportunternehmen? Hier registrieren" size={14} onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} />
       <Soft style={{ flexDirection: 'row' }}>{([['shield', 'Geprüft\nund sicher', C.blue], ['car', 'Aufträge\nselbst\nauswählen', C.navy], ['pin', 'Nur in\nDarmstadt\nund Umgebung', C.navy]] as const).map(([i, t, c]) => <View key={t} style={{ flex: 1, alignItems: 'center', gap: 6 }}><Icon name={i} size={30} color={c} /><T w="medium" size={13.5} color={C.navy} center>{t}</T></View>)}</Soft>
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text="Lade Ausweis, Live-Selfie und Fahrzeugdaten hoch, um geprüfter Fahrer zu werden."><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
+  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis, Live-Selfie und Fahrzeugdaten hoch, um geprüfter Fahrer zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Fahrerprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>

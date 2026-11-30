@@ -15,6 +15,7 @@ import * as O from './orders.ts';
 import { registerWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
+import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
@@ -55,24 +56,32 @@ export async function buildApp(): Promise<FastifyInstance> {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
         online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
+        accountType: d.account_type,
       };
+      if (d.account_type === 'company') out.company = companyOut(uid);
     }
+    out.accountType = d?.account_type === 'company' ? 'company' : u!.role;
     return out;
   }
 
+  /* Registrierung: role = 'customer' | 'driver' | 'company' (Transportunternehmen = Fahrerkonto mit Firmendaten) */
   app.post('/api/auth/register', async req => {
     const b = B(req);
-    const role = b.role === 'driver' ? 'driver' : 'customer';
+    const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : 'customer';
+    const role = kind === 'customer' ? 'customer' : 'driver';
+    if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
     const email = str(b, 'email', { max: 120 }).toLowerCase(); if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
     const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
     if (one('SELECT 1 FROM users WHERE email = ?', email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
     const uid = id('u');
+    if (kind !== 'customer' && !b.phone) fail(400, 'phone', 'Bitte gib eine Handynummer an, damit Kunden dich bei der Übergabe erreichen.');
     const phone = b.phone ? normPhone(String(b.phone)) : null;
     tx(() => {
-      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-        uid, role, email, hashPassword(pw), str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now());
-      if (role === 'driver') run(`INSERT INTO drivers (user_id, verification) VALUES (?, 'incomplete')`, uid);
-      postMessage(`support:${uid}`, null, 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
+      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        uid, role, email, hashPassword(pw), str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now(), now());
+      if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
+      if (kind === 'company') createCompany(uid, b);
+      postMessage(`support:${uid}`, null, kind === 'company' ? 'Willkommen bei BringMove! Bei Fragen zur Prüfung deines Unternehmens sind wir hier für dich da.' : 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
     });
     await sendVerification(uid);
     const s = createSession(uid, role, str(b, 'device', { optional: true, max: 80 }));
@@ -254,6 +263,11 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver'), b = B(req);
     const d = O.driverRow(a.userId)!;
     if (!['incomplete', 'rejected'].includes(d.verification)) fail(409, 'state', 'Deine Unterlagen wurden bereits eingereicht.');
+    if (d.account_type === 'company') {
+      // Firmendaten können im selben Aufruf mitkommen (b.company) oder vorher per PUT /api/company gespeichert sein
+      if (b.company) saveCompanyDetails(a.userId, b.company);
+      if (!one('SELECT submitted_at FROM companies WHERE user_id = ?', a.userId)?.submitted_at) fail(400, 'company', 'Bitte gib zuerst die Daten deines Unternehmens an.');
+    }
     if (!/^\d\d\.\d\d\.\d{4}$/.test(str(b, 'birthDate'))) fail(400, 'validation', 'Geburtsdatum im Format TT.MM.JJJJ angeben.');
     const [dd, mm, yy] = b.birthDate.split('.').map(Number);
     if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
@@ -429,6 +443,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerWaitlist(app);
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
   registerEmailRoutes(app);
+  registerCompanyRoutes(app);
 
   app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
 

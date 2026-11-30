@@ -52,6 +52,7 @@ export default function Login() {
       <T center>{role === 'driver' ? 'Melde dich im Fahrerbereich an.' : 'Melde dich an, um Transporte anzufragen.'}</T>
       <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
+      <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>
       <ErrorText>{err}</ErrorText>
       <Button label="Anmelden" onPress={submit} loading={busy} disabled={!email || !pw} />
       {isDemo() && <DemoLogin onLogin={async (mail) => { setEmail(mail); setPw('BringMove!2026'); setBusy(true); try { const me = await login(mail, 'BringMove!2026'); router.replace(me.role === 'driver' ? '/driver' : '/customer'); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung fehlgeschlagen.'); } finally { setBusy(false); } }} />}
