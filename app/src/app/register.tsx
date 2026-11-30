@@ -11,7 +11,7 @@ type Kind = 'customer' | 'driver' | 'company';
 const KINDS: { kind: Kind; title: string; sub: string }[] = [
   { kind: 'customer', title: 'Als Kunde', sub: 'Transporte buchen' },
   { kind: 'driver', title: 'Als Fahrer', sub: 'Mit deinem Auto Geld verdienen' },
-  { kind: 'company', title: 'Als Transportunternehmen', sub: 'Aufträge für deine Firma annehmen' },
+  { kind: 'company', title: 'Als Transportunternehmen', sub: 'Spedition, Kurierdienst, Umzugsfirma oder andere Transport-Dienstleister' },
 ];
 
 function KindIcon({ kind, on }: { kind: Kind; on: boolean }) {

@@ -88,7 +88,7 @@ export default function DriverHome() {
       <View style={{ gap: 8, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ lineHeight: 36 }}>Willkommen bei{'\n'}BringMove!</T><T w="bold" size={19} color={C.navy}>Verdiene etwas dazu mit{'\n'}deinen Fahrten.</T><T size={16}>Werde geprüfter BringMove-Fahrer und entscheide selbst, welche Aufträge du übernimmst.</T></View>
       <Button label="Jetzt Fahrer werden" onPress={() => router.push({ pathname: '/register', params: { role: 'driver' } })} />
       <LinkBtn label="Ich habe schon ein Konto" onPress={() => router.push({ pathname: '/login', params: { role: 'driver' } })} />
-      <LinkBtn label="Du hast ein Transportunternehmen? Hier registrieren" size={14} onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} />
+      <LinkBtn label="Spedition, Kurier oder Umzugsfirma? Als Unternehmen registrieren" size={14} onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} />
       <Soft style={{ flexDirection: 'row' }}>{([['shield', 'Geprüft\nund sicher', C.blue], ['car', 'Aufträge\nselbst\nauswählen', C.navy], ['pin', 'Nur in\nDarmstadt\nund Umgebung', C.navy]] as const).map(([i, t, c]) => <View key={t} style={{ flex: 1, alignItems: 'center', gap: 6 }}><Icon name={i} size={30} color={c} /><T w="medium" size={13.5} color={C.navy} center>{t}</T></View>)}</Soft>
     </Screen>
   );
