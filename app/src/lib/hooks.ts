@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import * as ImagePicker from 'expo-image-picker';
+import { get, uploadPhoto, ApiError, type Order, type Offer } from './api';
+import { refreshAll, useSession } from './session';
+
+export const useOrders = (scope: 'active' | 'past' | 'all' = 'all', enabled = true) =>
+  useQuery({ queryKey: ['orders', scope], queryFn: () => get<Order[]>(`/orders${scope === 'all' ? '' : `?scope=${scope}`}`), enabled, refetchInterval: 5000 });
+export const useOrder = (id?: string) => useQuery({ queryKey: ['order', id], queryFn: () => get<Order>(`/orders/${id}`), enabled: !!id, refetchInterval: 4000 });
+export const useOffers = (id?: string) => useQuery({ queryKey: ['offers', id], queryFn: () => get<Offer[]>(`/orders/${id}/offers`), enabled: !!id, refetchInterval: 5000 });
+
+/** Führt eine API-Aktion aus, zeigt Fehler als Toast und lädt danach alle Daten neu */
+export function useAction() {
+  const { showToast } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run<T>(fn: () => Promise<T>, success?: { title: string; text?: string }): Promise<T | undefined> {
+    setBusy(true); setError(null);
+    try { const r = await fn(); await refreshAll(); if (success) showToast(success); return r; }
+    catch (e) { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; setError(msg); if (!(e instanceof ApiError) || e.status !== 400) showToast({ title: msg }); return undefined; }
+    finally { setBusy(false); }
+  }
+  return { run, busy, error, setError };
+}
+
+/** Foto aufnehmen (Kamera) oder aus der Mediathek wählen und hochladen */
+export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false): Promise<{ id: string; url: string; local: string } | null> {
+  const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: false, cameraType: front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back };
+  let res: ImagePicker.ImagePickerResult;
+  if (source === 'camera' && perm.granted) {
+    try { res = await ImagePicker.launchCameraAsync(opts); } catch { res = await ImagePicker.launchImageLibraryAsync(opts); } // z. B. Simulator/Web ohne Kamera
+  } else res = await ImagePicker.launchImageLibraryAsync(opts);
+  if (res.canceled || !res.assets?.[0]) return null;
+  const a = res.assets[0];
+  const up = await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg');
+  return { ...up, local: a.uri };
+}

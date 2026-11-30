@@ -1,0 +1,47 @@
+/* Abholung bzw. Übergabe bestätigen: 6-stelliger Code + 2 Pflichtfotos */
+import { useState } from 'react';
+import { Image, Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, T, ErrorText } from './ui';
+import { C } from '@/lib/theme';
+import { useAction, pickAndUpload } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
+import { post, type Order } from '@/lib/api';
+import { money } from '@/lib/format';
+
+export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'delivery' }) {
+  const { me } = useSession();
+  const isPick = kind === 'pickup';
+  const [code, setCode] = useState('');
+  const [photos, setPhotos] = useState<({ id: string; local: string } | null)[]>([null, null]);
+  const { run, busy, error, setError } = useAction();
+  const left = isPick ? o.pickupAttemptsLeft ?? 3 : o.deliveryAttemptsLeft ?? 3;
+  const locked = left <= 0;
+  const ok = code.length === 6 && photos.every(Boolean) && !locked;
+  const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
+  const submit = async () => {
+    const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id) }),
+      isPick ? { title: 'Abholung bestätigt', text: 'Die Lieferadresse ist jetzt freigegeben.' } : { title: 'Fahrt abgeschlossen', text: `${money(o.price)} verdient.` });
+    if (r) router.replace(isPick ? '/driver/ride' : '/driver'); else setCode('');
+  };
+  const tile = (i: number, label: string) => (
+    <Pressable onPress={() => take(i)} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' }}>
+      {photos[i] ? <><Image source={{ uri: photos[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></>
+        : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}
+      <T w="medium" center>{label}</T>
+    </Pressable>
+  );
+  return (
+    <Screen header={<HeaderSub title={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} right={<Bell count={me?.unreadNotifications ?? 0} />} />}>
+      <Chip label={isPick ? 'Am Abholort' : 'Am Lieferort'} tone="blue" dot big wide />
+      <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-Code des Kunden eingeben'}</T>
+      <CodeInput value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
+      <ErrorText>{locked ? 'Zu viele Fehlversuche. Bitte kontaktiere den Support.' : error}</ErrorText>
+      <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>
+      <View style={{ flexDirection: 'row', gap: 12 }}>{tile(0, 'Gegenstand\ngesamt')}{tile(1, 'Zustand / Details')}</View>
+      <Info>Bitte nur den Gegenstand fotografieren – keine Personen, Hausnummern oder Kennzeichen.</Info>
+      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} disabled={!ok} loading={busy} onPress={submit} />
+      <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
+    </Screen>
+  );
+}

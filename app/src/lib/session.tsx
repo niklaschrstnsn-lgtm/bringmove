@@ -1,0 +1,113 @@
+/* Anmeldung, aktueller Nutzer, Toasts, Gast-Entwurf, Push-Registrierung */
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import { QueryClient, useQuery } from '@tanstack/react-query';
+import * as Notifications from 'expo-notifications';
+import * as Device from 'expo-device';
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { api, get, post, loadToken, setToken, setUnauthorizedHandler, storage, type Me } from './api';
+
+export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 2_000, refetchOnWindowFocus: true } } });
+/** nach jeder Aktion alles neu laden – Daten ändern sich durch Kunde und Fahrer gleichzeitig */
+export const refreshAll = () => queryClient.invalidateQueries();
+
+export type Draft = Record<string, any>;
+type Toast = { title: string; text?: string; link?: () => void } | null;
+type Ctx = {
+  ready: boolean; token: string | null; me: Me | undefined;
+  login: (email: string, password: string) => Promise<Me>;
+  register: (data: Record<string, any>) => Promise<Me>;
+  logout: () => Promise<void>;
+  toast: Toast; showToast: (t: Exclude<Toast, null>) => void; hideToast: () => void;
+  draft: Draft | null; saveDraft: (d: Draft | null) => Promise<void>;
+};
+const SessionCtx = createContext<Ctx>(null as any);
+export const useSession = () => useContext(SessionCtx);
+export const useMe = () => useContext(SessionCtx).me!;
+const DRAFT_KEY = 'bringmove.draft';
+
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
+}
+
+/** Ziel aus einer Benachrichtigung in eine App-Route übersetzen */
+export function linkTo(link?: { screen: string; params?: Record<string, string> }) {
+  if (!link) return;
+  const p = link.params ?? {};
+  const map: Record<string, string> = {
+    'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
+    'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride',
+    chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
+  };
+  const target = map[link.screen];
+  if (target) router.push(target as any);
+}
+
+async function registerPush() {
+  if (Platform.OS === 'web' || !Device.isDevice) return;
+  try {
+    let { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+    if (status !== 'granted') return;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'BringMove', importance: Notifications.AndroidImportance.HIGH });
+    const projectId = (Constants.expoConfig?.extra as any)?.eas?.projectId || (Constants as any).easConfig?.projectId;
+    if (!projectId) return; // ohne EAS-Projekt keine Push-Tokens
+    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    await post('/me/push-token', { token: data, platform: Platform.OS });
+  } catch { /* Push ist optional */ }
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [token, setTok] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const meQ = useQuery({ queryKey: ['me'], queryFn: () => get<Me>('/me'), enabled: !!token, refetchInterval: 8_000 });
+
+  useEffect(() => {
+    (async () => {
+      const t = await loadToken(); setTok(t);
+      const d = await storage.get(DRAFT_KEY); if (d) try { setDraft(JSON.parse(d)); } catch {}
+      setReady(true);
+    })();
+    setUnauthorizedHandler(() => { void setToken(null); setTok(null); queryClient.clear(); router.replace('/'); });
+  }, []);
+
+  useEffect(() => { if (token) void registerPush(); }, [token]);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Notifications.addNotificationResponseReceivedListener(r => { refreshAll(); linkTo((r.notification.request.content.data as any)?.link); });
+    const rec = Notifications.addNotificationReceivedListener(() => refreshAll());
+    return () => { sub.remove(); rec.remove(); };
+  }, []);
+
+  const device = `${Device.modelName ?? (Platform.OS === 'web' ? 'Browser' : Platform.OS)} · ${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Web'}`;
+  const finish = async (res: { token: string; user: Me }) => { await setToken(res.token); queryClient.clear(); queryClient.setQueryData(['me'], res.user); setTok(res.token); return res.user; };
+  const login = useCallback((email: string, password: string) => api<{ token: string; user: Me }>('POST', '/auth/login', { email, password, device }).then(finish), [device]);
+  const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
+  const logout = useCallback(async () => { try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
+  const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 4200); }, []);
+  const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); d ? await storage.set(DRAFT_KEY, JSON.stringify(d)) : await storage.del(DRAFT_KEY); }, []);
+
+  return (
+    <SessionCtx.Provider value={{ ready, token, me: meQ.data, login, register, logout, toast, showToast, hideToast: () => setToast(null), draft, saveDraft }}>
+      {children}
+    </SessionCtx.Provider>
+  );
+}
+
+/** Neue ungelesene Benachrichtigungen als Toast anzeigen (für Web/ohne Push) */
+export function useNotificationToasts() {
+  const { me, showToast } = useSession();
+  const seen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!me) return;
+    if (seen.current != null && me.unreadNotifications > seen.current) {
+      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
+    }
+    seen.current = me.unreadNotifications;
+  }, [me?.unreadNotifications]);
+}

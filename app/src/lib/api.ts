@@ -1,0 +1,103 @@
+/* API-Client für das BringMove-Backend */
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+
+function defaultUrl() {
+  const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  if (fromEnv) return fromEnv;
+  const fromConfig = (Constants.expoConfig?.extra as any)?.apiUrl as string | undefined;
+  // Im Expo-Dev-Server: gleicher Rechner wie der Metro-Bundler
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (host && Platform.OS !== 'web' && fromConfig?.includes('localhost')) return fromConfig.replace('localhost', host);
+  return fromConfig ?? 'http://localhost:4000';
+}
+export const API_URL = defaultUrl().replace(/\/$/, '');
+
+/* ---------- Token-Speicher ---------- */
+const KEY = 'bringmove.token';
+export const storage = {
+  async get(k: string) { if (Platform.OS === 'web') { try { return localStorage.getItem(k); } catch { return null; } } return SecureStore.getItemAsync(k); },
+  async set(k: string, v: string) { if (Platform.OS === 'web') { try { localStorage.setItem(k, v); } catch {} return; } await SecureStore.setItemAsync(k, v); },
+  async del(k: string) { if (Platform.OS === 'web') { try { localStorage.removeItem(k); } catch {} return; } await SecureStore.deleteItemAsync(k); },
+};
+let token: string | null = null;
+let onUnauthorized: () => void = () => {};
+export const setToken = async (t: string | null) => { token = t; t ? await storage.set(KEY, t) : await storage.del(KEY); };
+export const loadToken = async () => (token = await storage.get(KEY));
+export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
+
+export class ApiError extends Error {
+  status: number; code: string;
+  constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
+}
+
+export async function api<T = any>(method: string, path: string, body?: any): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}/api${path}`, {
+      method,
+      headers: { ...(body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'network', 'Verbindung unterbrochen. Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.');
+  }
+  const json: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && token) onUnauthorized();
+    throw new ApiError(res.status, json.error ?? 'error', json.message ?? 'Etwas ist schiefgelaufen.');
+  }
+  return json as T;
+}
+export const get = <T = any>(p: string) => api<T>('GET', p);
+export const post = <T = any>(p: string, b: any = {}) => api<T>('POST', p, b);
+export const patch = <T = any>(p: string, b: any = {}) => api<T>('PATCH', p, b);
+export const del = <T = any>(p: string) => api<T>('DELETE', p);
+
+/** Lädt ein lokales Foto (uri) hoch und liefert die Upload-ID */
+export async function uploadPhoto(uri: string, mime = 'image/jpeg'): Promise<{ id: string; url: string }> {
+  const fd = new FormData();
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(uri)).blob();
+    fd.append('file', blob, 'foto.jpg');
+  } else {
+    fd.append('file', { uri, name: 'foto.jpg', type: mime } as any);
+  }
+  return api('POST', '/uploads', fd);
+}
+
+/* ---------- Typen ---------- */
+export type Role = 'customer' | 'driver' | 'admin';
+export type Me = {
+  id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
+  phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
+  settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
+  addresses: Address[]; unreadNotifications: number; unreadMessages: number;
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; rating: number | null; ratingCount: number; completedRides: number };
+};
+export type Address = { id: string; label: string; street: string; zip: string; district: string };
+export type DriverPublic = { id: string; name: string; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
+export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
+export type Order = {
+  id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number; image: string | null; photos: string[];
+  status: OrderStatus; reopened: boolean; createdAt: number;
+  window: { date: string; slot: string; originalSlot: string | null; label: string };
+  pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };
+  drop: { district: string; zip: string; street?: string };
+  notes: string; offerCount: number; totalOffers: number; price: number | null;
+  times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
+  delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
+  cancelledBy: string | null;
+  driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
+  myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
+  customer?: { name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
+  myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
+  customerRating?: number | null;
+};
+export type Offer = { id: string; price: number; at: number; driver: DriverPublic };
+export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
+export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
+export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
+export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
+export type Track = { status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null };

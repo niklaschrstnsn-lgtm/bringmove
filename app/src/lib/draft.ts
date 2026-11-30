@@ -1,0 +1,14 @@
+import { post, uploadPhoto, type Order } from './api';
+import { addDays, isoDate } from './format';
+
+export type Photo = { id?: string; url: string; local?: string };
+export type Req = { title: string; category: string; size: string; value: string; photos: Photo[]; pickupStreet: string; pickupZip: string; sellerName: string; sellerPhone: string; dropStreet: string; dropZip: string; notes: string; day: string; slot: string };
+export const DAYS = ['Heute', 'Morgen', 'Übermorgen'];
+export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
+
+/** Wandelt den Entwurf in den API-Body um (lädt lokale Fotos vorher hoch) */
+export async function publishDraft(r: Req): Promise<Order> {
+  const photoIds: string[] = [];
+  for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
+  return post<Order>('/orders', { ...r, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds });
+}
