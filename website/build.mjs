@@ -30,8 +30,11 @@ export function readDomain() {
   const prohibited = dom.match(/PROHIBITED = \/\(([^)]+)\)/)[1].split('|');
   const vehicles = JSON.parse(wl.match(/VEHICLE_TYPES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   const slots = JSON.parse(dom.match(/SLOTS = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  const cfg = readFileSync(join(ROOT, '../backend/src/config.ts'), 'utf8');
+  const feePercent = Number(cfg.match(/PLATFORM_FEE_PERCENT \?\? (\d+)/)[1]);
+  const minPayout = Number(cfg.match(/MIN_PAYOUT_EUR \?\? (\d+)/)[1]);
   if (districts.length < 3 || !categories.length || !maxValue || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
-  return { districts, categories, maxValue, prohibited, vehicles, slots };
+  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout };
 }
 const D = readDomain();
 
@@ -118,6 +121,8 @@ const social = Object.entries(config.social).filter(([, u]) => u);
 const vars = {
   year,
   maxValue: `${D.maxValue} €`,
+  feePercent: `${D.feePercent} %`,
+  minPayout: `${D.minPayout} €`,
   categoryList: D.categories.join(', '),
   prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',
   districtNames: D.districts.map(d => d.name.replace('Darmstadt-', '')).join(', '),

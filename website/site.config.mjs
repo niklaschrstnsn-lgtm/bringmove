@@ -3,12 +3,13 @@
  * Alles, was vor der Veröffentlichung noch festgelegt werden muss, steht hier.
  * Leere Werte ('' / null) bedeuten: noch nicht vorhanden. Die Website blendet die
  * zugehörigen Elemente dann aus oder zeigt einen sauberen Hinweis – es werden nie Platzhalter-Links erzeugt.
- * `npm run check:release` listet alle noch offenen Punkte.
+ * `npm run build:release` listet alle noch offenen Punkte.
  */
 export default {
-  /** Öffentliche Adresse der Website, ohne Schrägstrich am Ende. Pflicht für Canonical-URLs, Sitemap und Social-Vorschau.
-   *  OFFEN: Die endgültige Domain ist noch nicht festgelegt. Per Umgebungsvariable SITE_URL setzen. */
-  siteUrl: (process.env.SITE_URL || '').replace(/\/$/, ''),
+  /** Öffentliche Adresse der Website, ohne Schrägstrich am Ende (Canonical-URLs, Sitemap, Social-Vorschau).
+   *  Hauptdomain ist bringmove.de; bringmove.com soll per 301 auf bringmove.de weiterleiten.
+   *  Für lokale Tests: SITE_URL=http://localhost:8080 */
+  siteUrl: (process.env.SITE_URL ?? 'https://bringmove.de').replace(/\/$/, ''),
 
   /** Basis der API für das Wartelisten-Formular. '' = gleiche Domain (/api/...), empfohlen. */
   apiBase: process.env.API_BASE || '',
@@ -19,9 +20,9 @@ export default {
     android: process.env.PLAY_STORE_URL || '', // z. B. https://play.google.com/store/apps/details?id=…
   },
 
-  /** Kontakt – OFFEN: keine echten Kontaktdaten hinterlegt. Bitte eintragen, sobald vorhanden. */
+  /** Kontakt */
   contact: {
-    email: process.env.CONTACT_EMAIL || '',
+    email: process.env.CONTACT_EMAIL || 'bringmove@gmail.com',
   },
 
   /** Social-Media-Profile – nur eintragen, wenn die Profile existieren. */

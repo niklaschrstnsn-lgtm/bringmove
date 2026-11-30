@@ -17,6 +17,7 @@ import { createToken, consumeToken, readUnsubscribeToken, sendSafe, templates } 
 /** Version des Einwilligungstexts im Formular – bei Textänderung erhöhen (Nachweis nach Art. 7 Abs. 1 DSGVO) */
 export const CONSENT_VERSION = '2026-11-30';
 export const VEHICLE_TYPES = ['Kleinwagen', 'Kombi', 'Van', 'Transporter'];
+export type WaitlistRole = 'driver' | 'customer' | 'company';
 
 /* ---- einfache Drosselung pro Client (nur im Speicher, gehasht, nicht persistiert) ---- */
 const WINDOW = 10 * 60_000, LIMIT = 20;
@@ -41,13 +42,15 @@ export function registerWaitlist(app: FastifyInstance) {
     if (typeof b.website === 'string' && b.website.trim()) return { ok: true, inArea: false };
     throttle(req.ip);
 
-    const role = b.role === 'customer' ? 'customer' : b.role === 'driver' ? 'driver' : fail(400, 'validation', 'Bitte wähle aus, wofür du dich einträgst.');
+    const role: WaitlistRole = b.role === 'customer' || b.role === 'driver' || b.role === 'company' ? b.role : fail(400, 'validation', 'Bitte wähle aus, ob du Kunde, privater Fahrer oder Unternehmen bist.');
     const email = str(b, 'email', { max: 160 }).toLowerCase();
     if (!isEmail(email)) fail(400, 'email', 'Bitte gib eine gültige E-Mail-Adresse ein.');
     const zip = str(b, 'zip', { max: 5 });
     if (!/^\d{5}$/.test(zip)) fail(400, 'zip', 'Bitte gib eine gültige fünfstellige PLZ ein.');
-    const firstName = str(b, 'firstName', { optional: role === 'customer', max: 60 });
-    if (role === 'driver' && firstName.length < 2) fail(400, 'first_name', 'Bitte gib deinen Vornamen ein.');
+    const firstName = str(b, 'firstName', { optional: true, max: 60 });
+    if (role !== 'customer' && firstName.length < 2) fail(400, 'first_name', role === 'company' ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
+    const companyName = role === 'company' ? str(b, 'companyName', { optional: true, max: 120 }) : '';
+    if (role === 'company' && companyName.length < 2) fail(400, 'company_name', 'Bitte gib den Namen deines Unternehmens ein.');
     let vehicle: string | null = null;
     if (role === 'driver') {
       vehicle = str(b, 'vehicleType', { optional: true, max: 40 }) || null;
@@ -64,14 +67,14 @@ export function registerWaitlist(app: FastifyInstance) {
     if (existing) {
       wid = existing.id;
       // Doppelte Eintragung: aktualisieren, ohne zu verraten, dass die Adresse schon bekannt ist
-      run(`UPDATE waitlist SET first_name = ?, zip = ?, in_area = ?, vehicle_type = ?, consent_version = ?, consent_at = ?, updated_at = ? WHERE id = ?`,
-        firstName || null, zip, inArea, vehicle, CONSENT_VERSION, t, t, existing.id);
+      run(`UPDATE waitlist SET first_name = ?, company_name = ?, zip = ?, in_area = ?, vehicle_type = ?, consent_version = ?, consent_at = ?, updated_at = ? WHERE id = ?`,
+        firstName || null, companyName || null, zip, inArea, vehicle, CONSENT_VERSION, t, t, existing.id);
     } else {
       wid = id('wl');
-      run(`INSERT INTO waitlist (id, role, email, first_name, zip, in_area, vehicle_type, consent_version, consent_at,
+      run(`INSERT INTO waitlist (id, role, email, first_name, company_name, zip, in_area, vehicle_type, consent_version, consent_at,
              utm_source, utm_medium, utm_campaign, utm_content, utm_term, landing_path, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        wid, role, email, firstName || null, zip, inArea, vehicle, CONSENT_VERSION, t,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        wid, role, email, firstName || null, companyName || null, zip, inArea, vehicle, CONSENT_VERSION, t,
         utmVal(u.source), utmVal(u.medium), utmVal(u.campaign), utmVal(u.content), utmVal(u.term), page, t, t);
     }
     // Double-Opt-in: Wir schreiben erst nach Klick auf den Bestätigungslink. Bereits bestätigte Adressen bekommen keine neue Mail.
@@ -104,7 +107,7 @@ export function registerWaitlist(app: FastifyInstance) {
     const where = [q.role ? 'role = ?' : '', q.confirmed === '1' ? 'confirmed_at IS NOT NULL' : q.confirmed === '0' ? 'confirmed_at IS NULL' : ''].filter(Boolean);
     const rows = all(`SELECT * FROM waitlist ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`, ...(q.role ? [q.role] : []));
     if (q.format !== 'csv') return { count: rows.length, items: rows };
-    const cols = ['id', 'role', 'email', 'first_name', 'zip', 'in_area', 'vehicle_type', 'consent_version', 'consent_at', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_path', 'created_at', 'confirmed_at', 'notified_at'];
+    const cols = ['id', 'role', 'email', 'first_name', 'company_name', 'zip', 'in_area', 'vehicle_type', 'consent_version', 'consent_at', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_path', 'created_at', 'confirmed_at', 'notified_at'];
     const cell = (v: any) => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
     reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="bringmove-warteliste.csv"');
     return [cols.join(';'), ...rows.map(r => cols.map(c => cell(r[c])).join(';'))].join('\n');
@@ -114,7 +117,7 @@ export function registerWaitlist(app: FastifyInstance) {
   app.post('/api/admin/waitlist/notify', async req => {
     requireAdmin(req);
     const b = (req.body ?? {}) as Record<string, any>;
-    const role = b.role === 'driver' ? 'driver' : b.role === 'customer' ? 'customer' : fail(400, 'validation', 'role muss driver oder customer sein.');
+    const role: WaitlistRole = b.role === 'driver' || b.role === 'customer' || b.role === 'company' ? b.role : fail(400, 'validation', 'role muss driver, customer oder company sein.');
     const rows = all('SELECT id, email, first_name FROM waitlist WHERE role = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL', role);
     if (b.dryRun) return { ok: true, wouldSend: rows.length };
     let sent = 0;
