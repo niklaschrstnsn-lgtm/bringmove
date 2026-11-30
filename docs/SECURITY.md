@@ -23,6 +23,7 @@
 Erstes Mitarbeiterkonto auf dem Server: `cd backend && npm run staff:create -- <E-Mail> <Vorname> <Nachname> owner` (Passwort wird abgefragt).
 
 ## Offen / später
+- **Uploads sind öffentlich erreichbar:** `/uploads/<Dateiname>` wird ohne Anmeldung ausgeliefert. Die zufälligen Dateinamen schützen nur, solange niemand den Link kennt. Für Ausweis- und Selfie-Fotos ist das vor dem Pilot nicht ausreichend → geschützte Auslieferung (signierte, kurzlebige Links oder Abruf nur mit Berechtigungsprüfung). Priorität hoch, gehört zu B-4.
 - Zwei-Faktor-Anmeldung für die Support-Konsole (TOTP) – empfohlen, bevor weitere Mitarbeitende Zugang bekommen.
 - Löschfristen: Support-Fälle, Chats, Fotos und Audit-Protokoll brauchen definierte Aufbewahrungsfristen (mit Anwalt/Datenschutz festlegen, dann automatisch löschen). Benachrichtigungen werden bereits nach 90 Tagen gelöscht.
 - Drosselung auch für Kunden-Login und Uploads (derzeit nur Passwort-vergessen und Konsole).
