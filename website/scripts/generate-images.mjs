@@ -8,32 +8,32 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const font = f => pathToFileURL(join(ROOT, 'src/assets/fonts', f)).href;
-const favicon = readFileSync(join(ROOT, 'src/static/favicon.svg'), 'utf8');
-const logo = readFileSync(join(ROOT, 'src/partials/logo.html'), 'utf8');
+const img = f => pathToFileURL(join(ROOT, 'src/assets/img', f)).href;
 
 const base = `<style>
-@font-face{font-family:B;src:url(${font('bricolage.woff2')});font-weight:200 800}
+@font-face{font-family:J;src:url(${font('jakarta.woff2')});font-weight:200 800}
 @font-face{font-family:I;src:url(${font('inter.woff2')});font-weight:100 900}
-*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;overflow:hidden;font-family:I;background:#0b1f5b;color:#fff;position:relative}
-.glow{position:absolute;width:900px;height:900px;right:-300px;top:-420px;background:radial-gradient(closest-side,rgba(255,79,139,.55),transparent)}
-.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:40px 40px}
-.wrap{position:absolute;inset:0;padding:72px 80px;display:flex;flex-direction:column;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:14px;font-family:B;font-weight:700;font-size:40px;letter-spacing:-.03em}.brand b{color:#ff4f8b}
-.brand svg{width:56px;height:44px;color:#fff}.brand svg path[stroke="#fff"]{stroke:#0b1f5b}
-h1{font-family:B;font-weight:750;font-size:92px;line-height:.98;letter-spacing:-.045em;max-width:900px}h1 span{color:#ff4f8b}
-p{font-size:30px;color:#cfd5ee;max-width:820px;line-height:1.35}
-.tag{display:inline-flex;align-items:center;gap:12px;font-size:24px;font-weight:600;padding:12px 22px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);width:max-content}
-.tag i{width:12px;height:12px;border-radius:50%;background:#ff4f8b}
+*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;overflow:hidden;font-family:I;color:#fff;position:relative;background:#00185f}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ov{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,24,95,.95) 0%,rgba(0,24,95,.85) 45%,rgba(0,24,95,.2) 80%)}
+.wrap{position:absolute;inset:0;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;width:820px}
+.brand{display:flex;align-items:center;gap:14px;font-family:J;font-weight:800;font-size:42px;letter-spacing:-.035em}
+.brand img{height:50px;background:#fff;border-radius:12px;padding:6px 8px}
+h1{font-family:J;font-weight:800;font-size:78px;line-height:1.02;letter-spacing:-.04em}h1 span{color:#7ea6ff}
+p{font-size:28px;color:#d3dcf7;line-height:1.35;margin-top:22px}
+.tag{display:inline-flex;align-items:center;gap:12px;font-size:23px;font-weight:600;padding:12px 22px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);width:max-content}
+.tag i{width:12px;height:12px;border-radius:50%;background:#7ea6ff}
+.phone{position:absolute;right:70px;top:70px;width:290px;filter:drop-shadow(0 30px 40px rgba(0,12,51,.5))}
 </style>`;
 
-const og = (title, text, tag) => `<!doctype html><meta charset="utf-8">${base}<div class="grid"></div><div class="glow"></div>
-<div class="wrap"><div class="brand">${logo}<span>Bring<b>Move</b></span></div><div><h1>${title}</h1><p style="margin-top:26px">${text}</p></div><span class="tag"><i></i>${tag}</span></div>`;
+const og = (title, text, tag, phone) => `<!doctype html><meta charset="utf-8">${base}<img class="bg" src="${pathToFileURL(join(ROOT, 'src/assets/img/photos/darmstadt.jpg')).href}"><div class="ov"></div>
+<img class="phone" src="${img('app/' + phone)}"><div class="wrap"><div class="brand"><img src="${img('logo-mark.png')}"><span>BringMove</span></div><div><h1>${title}</h1><p>${text}</p></div><span class="tag"><i></i>${tag}</span></div>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const shots = {
-  'og-home.png': og('Gekauft. Abgeholt. <span>Bei dir.</span>', 'Private Fahrer aus deiner Region holen deinen Einkauf ab und bringen ihn zu dir.', 'Startet in Darmstadt & Umgebung'),
-  'og-fahrer.png': og('Dein Auto. Deine Zeit. <span>Dein Nebenverdienst.</span>', 'Übernimm Abholungen und Lieferungen in Darmstadt – wann es dir passt.', 'Jetzt als Fahrer vormerken'),
+  'og-home.png': og('Du kaufst etwas. <span>Wir bringen es zu dir.</span>', 'Private Fahrer aus deiner Region holen deinen Einkauf ab und bringen ihn zu dir.', 'Startet in Darmstadt & Umgebung', 'app-start.webp'),
+  'og-fahrer.png': og('Dein Auto. Deine Zeit. <span>Dein Nebenverdienst.</span>', 'Übernimm Abholungen und Lieferungen in Darmstadt – wann es dir passt.', 'Jetzt als Fahrer vormerken', 'app-fahrer.webp'),
 };
 for (const [name, html] of Object.entries(shots)) {
   await page.setContent(html, { waitUntil: 'load' });
@@ -41,10 +41,9 @@ for (const [name, html] of Object.entries(shots)) {
   writeFileSync(join(ROOT, 'src/assets/img', name), await page.screenshot({ type: 'png' }));
   console.log('✓', name);
 }
-for (const [name, size] of [['favicon-32.png', 32], ['apple-touch-icon.png', 180], ['icon-192.png', 192], ['icon-512.png', 512]]) {
+for (const [name, size, radius] of [['favicon-32.png', 32, 7], ['apple-touch-icon.png', 180, 0], ['icon-192.png', 192, 40], ['icon-512.png', 512, 110]]) {
   const p = await browser.newPage({ viewport: { width: size, height: size } });
-  const svg = name === 'apple-touch-icon.png' ? favicon.replace('rx="16"', 'rx="0"') : favicon;
-  await p.setContent(`<style>*{margin:0}svg{width:${size}px;height:${size}px;display:block}</style>${svg}`);
+  await p.setContent(`<style>*{margin:0}body{width:${size}px;height:${size}px;display:grid;place-items:center;background:#fff;border-radius:${radius}px;overflow:hidden}img{width:${Math.round(size * .78)}px}</style><img src="${img('logo-mark.png')}">`, { waitUntil: 'load' });
   writeFileSync(join(ROOT, 'src/static', name), await p.screenshot({ type: 'png', omitBackground: true }));
   await p.close();
   console.log('✓', name);

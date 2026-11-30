@@ -1,6 +1,6 @@
 <!--{
   "title": "BringMove – Kleinanzeigen-Käufe abholen lassen in Darmstadt",
-  "ogTitle": "Gekauft. Abgeholt. Bei dir. – BringMove Darmstadt",
+  "ogTitle": "Du kaufst etwas. Wir bringen es zu dir. – BringMove Darmstadt",
   "description": "Sofa, Regal oder Waschmaschine gekauft, aber kein Auto? Mit der BringMove-App holen private Fahrer aus Darmstadt deinen Einkauf ab und bringen ihn zu dir.",
   "schema": ["org", "website"],
   "priority": 1.0,
@@ -11,21 +11,22 @@
 <main id="main">
 
   <!-- ============ HERO ============ -->
-  <section class="hero" aria-labelledby="hero-title">
+  <section class="hero hero--photo" aria-labelledby="hero-title">
+    {{> hero-bg}}
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span>Startet in Darmstadt &amp; Umgebung</p>
-        <h1 id="hero-title" class="display">Gekauft. Abgeholt. <span class="hl">Bei dir.</span></h1>
+        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>Startet in Darmstadt &amp; Umgebung</p>
+        <h1 id="hero-title" class="display">Du kaufst etwas. <span class="hl">Wir bringen es zu dir.</span></h1>
+        <p class="tagline">Einfach. Sicher. Bequem.</p>
         <p class="lead">Sofa, Regal oder Waschmaschine gekauft – aber kein Auto, keine Zeit oder es passt einfach nicht rein? Mit der BringMove-App holen <strong>private Fahrer aus deiner Region</strong> deinen Einkauf beim Verkäufer ab und bringen ihn zu dir.</p>
         <div class="cta-row">
           <a class="btn btn--primary btn--lg" href="#app" data-track="cta_click" data-cta="hero_app">App-Start nicht verpassen <bm-icon name="arrowRight" size="20"></bm-icon></a>
-          <a class="btn btn--ghost btn--lg" href="#ablauf">So funktioniert’s</a>
+          <a class="btn btn--ghost-light btn--lg" href="#ablauf">So funktioniert’s</a>
         </div>
-        <p class="app-note"><bm-icon name="phone" size="18"></bm-icon><span>Anfrage, Angebote und Lieferung laufen komplett über die App. <a href="#app">Die App startet bald.</a></span></p>
+        <p class="app-note"><bm-icon name="phone" size="18"></bm-icon><span>Buchung, Angebote und Lieferung laufen komplett über die App. <a href="#app">Die App startet bald.</a></span></p>
       </div>
       <div class="hero-visual">
-        <bm-photo name="hero-kunde" class="hero-photo" fallback="route" item="sofa" priority="1" width="1200" height="1400" alt="Eine Frau nimmt vor ihrer Haustür einen Sessel entgegen, den ein privater Fahrer aus seinem Kombi geladen hat" brief="Hero: Kundin nimmt an der Haustür einen Sessel vom Fahrer entgegen, Kombi im Hintergrund, Darmstädter Altbau, natürliches Licht, Hochformat"></bm-photo>
-        <div class="hero-phone">{{> phone-offers}}</div>
+        <img class="app-shot hero-shot" src="/assets/img/app/app-start.webp" width="458" height="972" alt="Startseite der BringMove-App mit „Jetzt buchen“, laufenden Aufträgen und Hilfe" fetchpriority="high">
         <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Abholcode bestätigt</b><small>Sessel ist an Bord</small></span></div>
         <div class="float-chip float-chip--b" aria-hidden="true"><span class="chip-ic"><bm-icon name="live" size="16"></bm-icon></span><span><b>Lea ist unterwegs</b><small>Live in der App verfolgen</small></span></div>
       </div>
@@ -77,23 +78,41 @@
     </div>
   </section>
 
+  <!-- ============ APP-EINBLICK ============ -->
+  <section class="section section--app" id="app-einblick" aria-labelledby="einblick-title">
+    <div class="container">
+      <header class="section-head section-head--center reveal">
+        <p class="kicker">Die App</p>
+        <h2 id="einblick-title" class="h2">So sieht BringMove aus.</h2>
+        <p class="sub">Alles läuft in einer App – für Kunden und für Fahrer.</p>
+      </header>
+      <ul class="showcase">
+        <li class="reveal"><img class="app-shot" src="/assets/img/app/app-start.webp" width="458" height="972" loading="lazy" decoding="async" alt="App-Startseite: Slogan, vier Schritte, Button „Jetzt buchen“, laufende Aufträge und Hilfe"><h3>Startseite</h3><p>Buchung starten, laufende Aufträge im Blick, Hilfe mit einem Tipp.</p></li>
+        <li class="reveal showcase-mid"><img class="app-shot" src="/assets/img/app/app-buchung.webp" width="455" height="972" loading="lazy" decoding="async" alt="Neue Buchung, Schritt Gegenstand: Kategorie Möbel, Größe Mittel, Warenwert bis 100 Euro, Fotos hinzufügen"><h3>Neue Buchung</h3><p>Gegenstand, Größe, Warenwert und Fotos – in vier kurzen Schritten.</p></li>
+        <li class="reveal"><img class="app-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" loading="lazy" decoding="async" alt="Fahrer-Startseite: Verfügbar-Schalter, Aufträge in der Nähe auf einer Karte, eigene Angebote und laufender Auftrag"><h3>Für Fahrer</h3><p>Verfügbar schalten, Aufträge in der Nähe sehen, eigene Angebote abgeben.</p></li>
+      </ul>
+      <p class="showcase-note">App-Ansichten mit Beispieldaten.</p>
+    </div>
+  </section>
+
   <!-- ============ ABLAUF ============ -->
   <section class="section" id="ablauf" aria-labelledby="ablauf-title">
     <div class="container">
       <header class="section-head reveal">
         <p class="kicker">So funktioniert’s</p>
         <h2 id="ablauf-title" class="h2">In vier Schritten vom Fund bis vor deine Tür.</h2>
+        <p class="sub">Tippe auf einen Schritt und sieh, was in der App passiert.</p>
       </header>
       <div class="steps" data-steps>
         <ol class="steps-list" role="tablist" aria-label="Ablauf in der App">
           <li role="presentation"><button class="step is-active" role="tab" id="step-1" aria-selected="true" aria-controls="steps-panel" data-step="1" type="button">
-            <span class="step-n">1</span><span class="step-t"><b>Artikel beschreiben</b><span>Was, wie groß, ungefährer Warenwert. Fotos helfen Fahrern bei der Einschätzung.</span></span></button></li>
+            <span class="step-n">1</span><span class="step-t"><b>Buchung erstellen</b><span>Was, wie groß, ungefährer Warenwert und gern Fotos. Dazu Abholadresse beim Verkäufer, deine Lieferadresse und ein Zeitfenster.</span></span></button></li>
           <li role="presentation"><button class="step" role="tab" id="step-2" aria-selected="false" aria-controls="steps-panel" data-step="2" type="button" tabindex="-1">
-            <span class="step-n">2</span><span class="step-t"><b>Abholung &amp; Zeitfenster wählen</b><span>Adresse des Verkäufers, deine Lieferadresse und ein Zeitfenster. Der Verkäufer bekommt per SMS einen Abholcode.</span></span></button></li>
+            <span class="step-n">2</span><span class="step-t"><b>Angebote erhalten</b><span>Fahrer aus der Region sehen deine Buchung und schicken dir Festpreise inklusive Abholung und Lieferung.</span></span></button></li>
           <li role="presentation"><button class="step" role="tab" id="step-3" aria-selected="false" aria-controls="steps-panel" data-step="3" type="button" tabindex="-1">
-            <span class="step-n">3</span><span class="step-t"><b>Angebote vergleichen</b><span>Fahrer aus der Region schicken dir Festpreise. Du siehst Bewertung und Fahrzeug – und wählst selbst. Erst dann wird’s verbindlich.</span></span></button></li>
+            <span class="step-n">3</span><span class="step-t"><b>Fahrer wählen</b><span>Vergleiche Preis, Bewertung und Fahrzeug. Erst wenn du ein Angebot annimmst, wird es verbindlich. Der Verkäufer bekommt per SMS seinen Abholcode.</span></span></button></li>
           <li role="presentation"><button class="step" role="tab" id="step-4" aria-selected="false" aria-controls="steps-panel" data-step="4" type="button" tabindex="-1">
-            <span class="step-n">4</span><span class="step-t"><b>Liefern lassen &amp; bestätigen</b><span>Verfolge die Fahrt live. Prüfe deinen Artikel und bestätige die Übergabe mit deinem Code. Danach bewertet ihr euch gegenseitig.</span></span></button></li>
+            <span class="step-n">4</span><span class="step-t"><b>Lieferung erhalten</b><span>Verfolge die Fahrt live. Prüfe deinen Artikel, bestätige die Übergabe mit deinem Code – und bewertet euch gegenseitig.</span></span></button></li>
         </ol>
         <div class="steps-stage" id="steps-panel" role="tabpanel" aria-labelledby="step-1" aria-live="polite">
           <div class="steps-glow" aria-hidden="true"></div>
@@ -211,7 +230,7 @@
   <section class="section section--tight" id="fahrer" aria-labelledby="fahrer-title">
     <div class="container">
       <div class="driver-teaser reveal">
-        <bm-photo name="fahrer-teaser" class="driver-teaser-photo" fallback="driver" width="1200" height="1000" alt="Ein junger Mann lädt eine Kommode in den Kofferraum seines privaten Kombis" brief="Fahrer-Teaser: Privatperson (20–40) lädt eine Kommode in den eigenen Kombi, Wohnstraße, freundlich, Querformat"></bm-photo>
+        <div class="driver-teaser-visual"><img class="app-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" loading="lazy" decoding="async" alt="Fahrer-Startseite der BringMove-App mit Verfügbar-Schalter und Aufträgen in der Nähe"></div>
         <div class="driver-teaser-copy">
           <p class="kicker kicker--light">Für Fahrer</p>
           <h2 id="fahrer-title" class="h2">Du hast ein Auto und ab und zu Zeit?</h2>
@@ -281,7 +300,7 @@
             <p class="form-status" role="status" aria-live="polite" data-status></p>
           </form>
         </div>
-        <div class="app-cta-visual" aria-hidden="true">{{> phone-track}}</div>
+        <div class="app-cta-visual"><img class="app-shot" src="/assets/img/app/app-buchung.webp" width="455" height="972" loading="lazy" decoding="async" alt=""></div>
       </div>
     </div>
   </section>

@@ -13,7 +13,8 @@
 <main id="main">
 
   <!-- ============ HERO ============ -->
-  <section class="hero hero--driver" aria-labelledby="hero-title">
+  <section class="hero hero--photo hero--driver" aria-labelledby="hero-title">
+    {{> hero-bg}}
     <div class="container hero-grid">
       <div class="hero-copy">
         <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>Wir suchen Fahrer in Darmstadt &amp; Umgebung</p>
@@ -30,8 +31,8 @@
         </ul>
       </div>
       <div class="hero-visual">
-        <bm-photo name="fahrer-hero" class="hero-photo" fallback="driver" priority="1" width="1200" height="1400" alt="Ein privater Fahrer steht lächelnd neben seinem Kombi, das Smartphone mit der BringMove-App in der Hand" brief="Fahrer-Hero: Privatperson (25–45) neben eigenem Kombi/Van in Darmstädter Wohnstraße, Smartphone in der Hand, authentisch, kein Firmenlogo, Hochformat"></bm-photo>
-        <div class="hero-phone">{{> phone-driver}}</div>
+        <img class="app-shot hero-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" alt="Fahrer-Startseite der BringMove-App: Verfügbar-Schalter, Aufträge in der Nähe, eigene Angebote und Prüfstatus" fetchpriority="high">
+        <p class="shot-note">App-Ansicht mit Beispieldaten</p>
         <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Angebot angenommen</b><small>Kommode · Heute 16–18 Uhr</small></span></div>
       </div>
     </div>

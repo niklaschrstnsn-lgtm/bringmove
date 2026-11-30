@@ -59,14 +59,12 @@ website/
 
 ## Designkonzept
 
-- **Idee: „Nachbarschaft, digital“.** Navy (`#0b1f5b`) aus der App als Vertrauensanker, Pink (`#ff4f8b` / `#d81b5f` für Buttons) als Energie für Handlungen, warmes Papierweiß als Grundfläche. Mehr Farben gibt es nicht. Royalblau taucht nur in den App-Mockups auf, weil die App es nutzt.
-- **Typografie:** Bricolage Grotesque für Headlines (charakterstark, nicht austauschbar), Inter für Text. Beide liegen **lokal** auf dem eigenen Server (SIL Open Font License, Lizenzen in `src/assets/fonts/`), es gibt also keine Google-Fonts-Abfrage.
-- **Logo:** Die Paket-Bildmarke aus dem App-Prototyp wurde in Navy/Pink überarbeitet, dazu kommt die Wortmarke „Bring**Move**“.
-- **App-Mockups:** Die Telefon-Ansichten sind in HTML/CSS nachgebaut und zeigen echte App-Abläufe aus dem Prototyp: Angebote, Anfrage-Assistent, Abhol- und Übergabecode, Live-Tracking, Fahrer-Auftragsliste. Sie bleiben scharf, laden schnell und sind leicht anzupassen.
-- **Interaktiv:** Ablauf-Tabs mit wechselndem App-Screen, PLZ-Check mit Karte (echte Koordinaten aus dem Backend), FAQ-Akkordeon, Warteliste, mobile Sticky-CTA auf `/fahrer/`.
-- **Bewegung:** dezentes Einblenden beim Scrollen und Hover-Effekte. Bei „Bewegung reduzieren“ ist alles abgeschaltet.
-
----
+- **Optik wie die App.** Farben aus Logo und App-Design: App-Blau `#0049E5` für Buttons und Akzente, Navy `#00185F` für Text und dunkle Flächen, helles Blau `#E3EBFE` / `#F8FAFE` für Hintergründe. Schrift für Überschriften: Plus Jakarta Sans (nah an der Logo-Schrift), für Text: Inter. Beide lokal gehostet (SIL Open Font License).
+- **Logo:** Die Bildmarke kommt aus der gelieferten Logo-Datei (`src/assets/img/logo-mark.png`), die Wortmarke „BringMove“ ist gesetzter Text. Originale liegen in `brand/`.
+- **Hero:** Das Darmstadt-Bild als großes Hintergrundbild, dazu der App-Slogan „Du kaufst etwas. Wir bringen es zu dir.“ und die echte App-Startseite.
+- **Echte App-Ansichten:** Die drei gelieferten Screens (Startseite, Neue Buchung, Fahrer-Startseite) liegen freigestellt unter `src/assets/img/app/`. Sie erscheinen im Hero, im Abschnitt „So sieht BringMove aus“, im Fahrer-Teaser, im App-Abschnitt und auf `/fahrer/`. Sie sind als „Beispieldaten“ gekennzeichnet, weil u. a. ein Wochenverdienst zu sehen ist.
+- **Interaktiver Ablauf:** Die vier Schritte heißen wie in der App (Buchung erstellen, Angebote erhalten, Fahrer wählen, Lieferung erhalten); der Telefon-Bildschirm daneben wechselt mit.
+- **Bewegung:** dezentes Einblenden und Hover-Effekte; bei „Bewegung reduzieren“ abgeschaltet.
 
 ## Was wurde geprüft (Stand der Umsetzung)
 
@@ -108,25 +106,23 @@ website/
 8. **Plattformen bestätigen:** Die Store-Badges nennen App Store und Google Play. Falls nur eine Plattform kommt, eine Zeile in `build.mjs → storeBadges` entfernen.
 
 **Empfohlen**
-- **Echte Fotos** (siehe Shotlist unten). Bis dahin zeigen die Foto-Plätze gestaltete Grafiken.
+- Darmstadt-Bild ggf. durch ein echtes, lizenziertes Foto ersetzen (siehe „Bilder“).
 - Social-Media-Profile in `site.config.mjs → social` eintragen. Die Icons im Footer erscheinen dann automatisch.
 - Google Search Console und Bing Webmaster einrichten und die Sitemap einreichen. Google-Unternehmensprofil, sobald es eine Anschrift gibt.
 
 ---
 
-## Fotos – Shotlist
+## Bilder
 
-Die Bilder einfach als `src/assets/img/photos/<name>.jpg` ablegen, optional zusätzlich `.webp`/`.avif`. Der Build nutzt sie automatisch statt der Grafik.
-
-| Datei | Motiv | Format |
+| Datei | Herkunft | Verwendung |
 |---|---|---|
-| `hero-kunde.jpg` | Kundin oder Kunde nimmt an der Haustür einen Sessel vom Fahrer entgegen, Kombi im Hintergrund, Darmstädter Altbau, natürliches Licht. **Linkes Drittel ruhig halten**, dort liegt das App-Mockup. | Hochformat, ca. 1200 × 1400 |
-| `fahrer-hero.jpg` | Privatperson (25–45) neben dem eigenen Kombi oder Van in einer Wohnstraße, Smartphone in der Hand, kein Firmenlogo. Linkes Drittel ruhig. | Hochformat, ca. 1200 × 1400 |
-| `fahrer-teaser.jpg` | Privatperson lädt eine Kommode in den eigenen Kombi | Querformat, ca. 1200 × 1000 |
+| `src/assets/img/photos/darmstadt*.jpg/.webp` | geliefertes Darmstadt-Bild (mobil 900 px, Desktop 1672 px) | Hero auf `/` und `/fahrer/`, Social-Vorschau |
+| `src/assets/img/app/app-*.webp` | gelieferte App-Mockups, freigestellt | Hero, App-Einblick, Fahrer-Teaser, App-Abschnitt |
+| `src/assets/img/logo-mark.png` | geliefertes Logo (Bildmarke) | Header, Footer, Favicons |
 
-Empfehlung: ein halbtägiges lokales Shooting in Darmstadt (Mathildenhöhe, Martinsviertel, Bessungen) mit echten Personen und Model-Releases. Das wirkt glaubwürdiger als Stockfotos. KI-generierte Menschen sollten für eine Vertrauensmarke höchstens als klar gekennzeichnetes Symbolbild dienen. Dateien vor dem Ablegen auf ≤ 250 KB komprimieren.
+**Hinweis:** Das Darmstadt-Bild wirkt KI-generiert (Fantasie-Kombination aus Gebäuden und „DARMSTADT ♥“-Schriftzug). Als Stimmungsbild ist das in Ordnung; im Alt-Text wird kein konkretes Gebäude behauptet. Für mehr Glaubwürdigkeit später gern durch ein echtes Foto (z. B. Hochzeitsturm/Mathildenhöhe, mit Nutzungsrecht) ersetzen – einfach die Dateien gleichen Namens überschreiben und `npm run images` für die Social-Vorschau ausführen.
 
----
+Optional weiter möglich: echte Menschen-Fotos über `<bm-photo name="…">` (Build nimmt `src/assets/img/photos/<name>.jpg` automatisch).
 
 ## SEO-Strategie (lokal, Darmstadt)
 

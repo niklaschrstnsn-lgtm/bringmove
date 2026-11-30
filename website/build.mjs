@@ -96,7 +96,7 @@ function areaMap() {
   <title id="map-t">Startgebiet von BringMove</title>
   <desc id="map-d">Stilisierte Karte: ${pts.map(p => p.name).join(', ')}.</desc>
   <defs>
-    <radialGradient id="mapglow" cx="50%" cy="48%" r="60%"><stop offset="0" stop-color="#ff4f8b" stop-opacity=".22"/><stop offset=".6" stop-color="#ff4f8b" stop-opacity=".06"/><stop offset="1" stop-color="#ff4f8b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mapglow" cx="50%" cy="48%" r="60%"><stop offset="0" stop-color="#0049e5" stop-opacity=".22"/><stop offset=".6" stop-color="#0049e5" stop-opacity=".06"/><stop offset="1" stop-color="#0049e5" stop-opacity="0"/></radialGradient>
     <pattern id="mapgrid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="currentColor" stroke-opacity=".07"/></pattern>
   </defs>
   <rect width="${W}" height="${H}" fill="url(#mapgrid)"/>
