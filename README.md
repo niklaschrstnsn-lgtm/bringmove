@@ -14,7 +14,6 @@ Transport-Marktplatz für Darmstadt: Kunden fragen einen Transport an, geprüfte
 # 1. Backend
 cd backend
 npm install
-npm run seed                      # Demo-Daten anlegen
 AUTO_APPROVE_IDENTITY=true npm run dev   # API auf http://localhost:4000
 
 # 2. App (zweites Terminal)
@@ -25,15 +24,9 @@ npx expo start                    # QR-Code mit Expo Go scannen, oder "w" für d
 
 Auf dem Handy erreicht die App das Backend automatisch über die IP des Rechners, auf dem `expo start` läuft (gleiches WLAN). Eine andere Adresse setzt du mit `EXPO_PUBLIC_API_URL=http://192.168.x.x:4000 npx expo start`.
 
-**Demo-Konten** (Passwort für alle: `BringMove!2026`)
+Die Datenbank startet leer: Kunde und Fahrer registrieren sich wie im Echtbetrieb. Am besten zwei Geräte bzw. ein Gerät und einen Browser nehmen: eins als Kunde, eins als Fahrer. Solange kein SMS-Anbieter und kein Prüfdienst angebunden sind, zeigt die App den SMS-Code an und `AUTO_APPROVE_IDENTITY` / `AUTO_APPROVE_DRIVERS` geben Ausweis- und Fahrerprüfung frei. Beides wird mit dem Server-Start abgeschaltet.
 
-| Rolle | E-Mail |
-|---|---|
-| Kunde | niklas.berger@mail.de |
-| Fahrer | jonas.meier@mail.de |
-| Weitere Fahrer | murat.aydin@mail.de, lena.kraus@mail.de |
-
-Am besten zwei Geräte bzw. ein Gerät und einen Browser nehmen: eins als Kunde, eins als Fahrer.
+`npm run seed` legt optional Beispieldaten für Entwicklung und Screenshots an – nicht für den Echtbetrieb.
 
 ## Startseite
 
@@ -116,7 +109,7 @@ node demo/build.mjs     # baut demo/dist/
 npx serve demo/dist     # oder als Artifact veröffentlichen
 ```
 
-Die Demo ist die echte App (Web-Export) mit dem echten Backend als Browser-Paket (`backend/demo/`): SQLite läuft als sql.js, Verschlüsselung über @noble, Fastify wird durch einen kleinen Router ersetzt. Daten bleiben im Browser (localStorage). Im Login gibt es Schnell-Anmeldung als Kunde (Niklas) oder Fahrer (Jonas), im Profil einen Rollenwechsel und „Demo-Daten zurücksetzen“. Standort und Push sind in der Demo simuliert bzw. aus.
+Die Demo ist die echte App (Web-Export) mit dem echten Backend als Browser-Paket (`backend/demo/`): SQLite läuft als sql.js, Verschlüsselung über @noble, Fastify wird durch einen kleinen Router ersetzt. Daten bleiben im Browser (localStorage). Die Demo startet leer – man registriert sich wie im Echtbetrieb. Im Login gibt es „Alle Demo-Daten in diesem Browser löschen“. Standort und Push sind in der Demo simuliert bzw. aus.
 
 Wichtig für Backend-Code: nur `node:crypto`-Funktionen nutzen, die in `backend/demo/shims/crypto.ts` nachgebaut sind, keine weiteren `node:*`-Module, keine Nicht-ASCII-Zeichen in Regex-Literalen.
 

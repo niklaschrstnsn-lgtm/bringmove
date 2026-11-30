@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Logo as BrandLogo } from '@/components/Start';
-import { Button, Card, Field, HeaderSub, Icon, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
+import { Button, Field, HeaderSub, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, demoApi, isDemo } from '@/lib/api';
 import { C } from '@/lib/theme';
@@ -12,21 +12,10 @@ export function Logo() {
   return <View style={{ alignItems: 'center', marginTop: 18 }}><BrandLogo height={52} /></View>;
 }
 
-/** Nur in der Browser-Demo: mit einem Tipp als Kunde oder Fahrer anmelden */
-function DemoLogin({ onLogin }: { onLogin: (email: string) => void }) {
+/** Nur in der Browser-Demo: alle im Browser gespeicherten Daten löschen (es gibt keine Beispielkonten) */
+function DemoReset() {
   const { showToast } = useSession();
-  const row = (icon: 'user' | 'car', title: string, sub: string, email: string) => (
-    <Button key={email} label={`${title} – ${sub}`} kind="outline" onPress={() => onLogin(email)} />
-  );
-  return (
-    <Card padded style={{ gap: 10, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="eye" size={20} color={C.blue} /><T w="bold" color={C.navy}>Demo – schnell anmelden</T></View>
-      <T size={13.5} color={C.muted}>Alle Daten bleiben nur in diesem Browser. Passwort für alle Demo-Konten: BringMove!2026</T>
-      {row('user', 'Als Kunde', 'Niklas', 'niklas.berger@mail.de')}
-      {row('car', 'Als Fahrer', 'Jonas', 'jonas.meier@mail.de')}
-      <LinkBtn label="Demo-Daten zurücksetzen" size={14} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Demo zurückgesetzt', text: 'Alle Demo-Daten sind wieder im Ausgangszustand.' }); }} />
-    </Card>
-  );
+  return <LinkBtn label="Alle Demo-Daten in diesem Browser löschen" size={13} color={C.muted} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Daten gelöscht', text: 'Die App startet wieder leer.' }); }} />;
 }
 
 export default function Login() {
@@ -55,8 +44,8 @@ export default function Login() {
       <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>
       <ErrorText>{err}</ErrorText>
       <Button label="Anmelden" onPress={submit} loading={busy} disabled={!email || !pw} />
-      {isDemo() && <DemoLogin onLogin={async (mail) => { setEmail(mail); setPw('BringMove!2026'); setBusy(true); try { const me = await login(mail, 'BringMove!2026'); router.replace(me.role === 'driver' ? '/driver' : '/customer'); } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung fehlgeschlagen.'); } finally { setBusy(false); } }} />}
       <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role, publish: publish ?? '' } })} />
+      {isDemo() && <DemoReset />}
     </Screen>
   );
 }

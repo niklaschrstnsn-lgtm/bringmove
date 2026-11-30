@@ -21,7 +21,7 @@ export default function Chat() {
   const scroll = useRef<any>(null);
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length]);
   const send = async (body = text) => { if (!body.trim()) return; setText(''); await post(`/threads/${encodeURIComponent(key)}/messages`, { body }); refreshAll(); };
-  const quick = me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte bei Schneider klingeln.', 'Danke!'];
+  const quick = me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte klingeln.', 'Danke!'];
   const canWrite = t?.canWrite ?? true;
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
