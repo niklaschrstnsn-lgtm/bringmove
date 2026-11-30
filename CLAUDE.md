@@ -25,6 +25,7 @@ Danach im Browser prüfen (Expo Web-Export + Playwright). Achtung: Klicks testen
 - Backend muss im Browser laufen (Demo): nur die `node:crypto`-Funktionen aus `backend/demo/shims/crypto.ts`, keine weiteren `node:*`-Module, keine Nicht-ASCII-Zeichen in Regex-Literalen (`ä` schreiben).
 - `backend/src/domain.ts`: Format von DISTRICTS, CATEGORIES, MAX_VALUE_CENTS, SLOTS, PROHIBITED nicht umbauen – die Website liest sie per Regex.
 - **Kontoarten:** Kunde, Fahrer, Transportunternehmen. Ein Unternehmen ist technisch ein Fahrerkonto (`users.role = 'driver'`, `drivers.account_type = 'company'`) mit Firmendaten in `companies` (`backend/src/company.ts`). Registrierung mit `role: 'company'`, `companyName`, `legalForm`; Firmendaten per `PUT /api/company` vor `POST /api/driver/onboarding`. `/api/me` liefert `accountType` und `company`. Auszahlungskonto muss auf die Firma laufen. Registrierung verlangt `acceptTerms: true`; Fahrer/Unternehmen brauchen eine Handynummer.
+- **Echte Prüfung:** Live-Selfies gehen auf `selfie_status = 'checking'`, bis das Team sie freigibt (`reviewSelfie` in `documents.ts`, Admin-Aktionen `selfie-ok` / `selfie-reject`). Automatische Freigaben nur mit `AUTO_APPROVE_IDENTITY` / `AUTO_APPROVE_DRIVERS` = `true` (die Browser-Demo setzt beides). `npm run seed` bricht bei `NODE_ENV=production` ab. Prüfunterlagen stehen in `driver_documents`.
 - Demo-Konten (Passwort `BringMove!2026`): niklas.berger@mail.de (Kunde), jonas.meier@mail.de (Fahrer).
 
 ## Zusammenarbeit mit dem Website-Chat

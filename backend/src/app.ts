@@ -17,7 +17,7 @@ import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChange
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { existsSync } from 'node:fs';
-import { addDocument } from './documents.ts';
+import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -290,9 +290,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver'), b = B(req);
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', b.photoId, a.userId) ?? fail(400, 'photos', 'Bitte nimm ein Selfie auf.');
     addDocument(a.userId, b.photoId, 'selfie');
-    // Produktiv: Abgleich mit Ausweisfoto über Ident-Dienst. Hier: sofort bestätigt.
-    run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), a.userId);
-    notify(a.userId, { type: 'selfie_ok', title: 'Live-Selfie bestätigt', body: 'Du kannst wieder online gehen.', important: true });
+    // Das Team gleicht das Selfie mit dem Ausweisfoto ab (reviewSelfie). Nur mit AUTO_APPROVE_DRIVERS sofort bestätigt.
+    if (config.autoApproveDrivers) {
+      run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), a.userId);
+      notify(a.userId, { type: 'selfie_ok', title: 'Live-Selfie bestätigt', body: 'Du kannst wieder online gehen.', important: true });
+    } else {
+      run(`UPDATE drivers SET selfie_status = 'checking', online = 0 WHERE user_id = ?`, a.userId);
+    }
     return me(a.userId);
   });
   app.patch('/api/driver/vehicle', async req => {
@@ -431,6 +435,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
     else if (action === 'reject') { const reason = str(b, 'reason', { max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, reason, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: reason, important: true }); }
     else if (action === 'suspend') { run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, str(b, 'caseId', { optional: true }) || null, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
+    else if (action === 'selfie-ok') reviewSelfie(uid, true);
+    else if (action === 'selfie-reject') reviewSelfie(uid, false, b.reason);
     else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
     else fail(400, 'action', 'Unbekannte Aktion.');
     return { ok: true };

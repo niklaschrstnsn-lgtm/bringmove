@@ -84,4 +84,8 @@ export function seed() {
   console.log('Kunde: niklas.berger@mail.de · Fahrer: jonas.meier@mail.de · Admin: support@bringmove.de');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) { seed(); db.close(); }
+// Aufruf über `npm run seed`: nie auf dem echten Server (die Browser-Demo ruft seed() direkt auf)
+if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.env.NODE_ENV === 'production') { console.error('Demo-Daten werden im Produktivbetrieb nicht angelegt (NODE_ENV=production).'); process.exit(1); }
+  seed(); db.close();
+}

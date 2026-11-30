@@ -116,11 +116,13 @@ export default function DriverHome() {
   );
   if (d.selfieStatus !== 'ok') return (
     <Screen header={header}>
-      <Task icon="shieldFace" inline title="Live-Selfie erforderlich" text="Bevor du online gehst, bestätige bitte kurz, dass du es bist."><Button label="Selfie aufnehmen" onPress={() => router.push('/driver/selfie')} style={{ marginTop: 8 }} /></Task>
+      {d.selfieStatus === 'checking'
+        ? <Task icon="shieldFace" inline kicker="Status" title="Selfie wird geprüft" text="Wir gleichen dein Selfie mit deinem Ausweis ab. Du bekommst eine Benachrichtigung, sobald du wieder online gehen kannst." />
+        : <Task icon="shieldFace" inline title="Live-Selfie erforderlich" text="Bevor du online gehst, bestätige bitte kurz, dass du es bist."><Button label="Selfie aufnehmen" onPress={() => router.push('/driver/selfie')} style={{ marginTop: 8 }} /></Task>}
       {lockCard('Online gehen ist nach der Prüfung wieder möglich.')}
       <SectionHeader title="Verifizierung" />
       <Card padded style={{ gap: 10 }}><View style={{ flexDirection: 'row', gap: 12 }}><IconFill name="ok" size={24} color={C.green} /><T size={16}>Ausweis – <T w="bold" color={C.green}>Geprüft</T></T></View>
-        <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name="pending" size={24} color={C.disabled} /><T size={16}>Live-Selfie – Prüfung ausstehend</T></View>
+        <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name="pending" size={24} color={C.disabled} /><T size={16}>Live-Selfie – {d.selfieStatus === 'checking' ? 'Wird geprüft' : 'Prüfung ausstehend'}</T></View>
         {d.lastSelfieAt && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={22} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}</Card>
     </Screen>
   );
