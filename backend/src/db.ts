@@ -279,6 +279,33 @@ CREATE TABLE IF NOT EXISTS sms_outbox (
 );
 `;
 
+/* Support-Konsole (siehe staff.ts): Mitarbeiterrollen, interne Notizen, Audit-Protokoll */
+const STAFF_SCHEMA = `
+CREATE TABLE IF NOT EXISTS staff (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  staff_role TEXT NOT NULL CHECK (staff_role IN ('owner','admin','support','viewer')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS case_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+  author_id TEXT,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id TEXT,
+  actor_label TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  detail TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_log_time ON audit_log(created_at);
+`;
+
 export type Row = Record<string, any>;
 
 export function openDb(path = config.dbPath) {
@@ -293,6 +320,10 @@ export function openDb(path = config.dbPath) {
   if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
   const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
   if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
+  db.exec(STAFF_SCHEMA);
+  const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
+  if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
+  if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;
 }

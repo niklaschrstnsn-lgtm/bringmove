@@ -15,6 +15,8 @@ import * as O from './orders.ts';
 import { registerWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
+import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
+import { existsSync } from 'node:fs';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
@@ -430,6 +432,18 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
   registerEmailRoutes(app);
 
+  /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
+  registerStaffRoutes(app);
+  // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;
+    try { const s = req.staff ?? (req.headers['x-admin-key'] || req.auth ? requireStaff(req) : null); audit(s, `Admin-Aktion ${req.method} ${req.url.split('?')[0]}`, null, null); } catch { /* nicht angemeldet (Entwicklungsmodus) */ }
+  });
+  if (config.consoleDir && existsSync(resolve(config.consoleDir, 'index.html'))) {
+    await app.register(staticFiles, { root: resolve(config.consoleDir), prefix: '/console/', index: 'index.html', decorateReply: false, cacheControl: false,
+      setHeaders: res => { for (const [k, v] of Object.entries(CONSOLE_HEADERS)) res.header(k, v); } });
+  }
+
   app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
 
   /* ================= Website (optional) =================
@@ -458,6 +472,14 @@ export const WEBSITE_HEADERS: Record<string, string> = {
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
   'x-frame-options': 'DENY',
+};
+
+/** Support-Konsole: kein Einbetten, keine fremden Skripte; Bilder auch von der Upload-Adresse */
+export const CONSOLE_HEADERS: Record<string, string> = {
+  ...WEBSITE_HEADERS,
+  'content-security-policy': "default-src 'self'; img-src 'self' data: blob: http: https:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'cache-control': 'no-store',
+  'x-robots-tag': 'noindex, nofollow',
 };
 
 export { addDays, slotAvailable };

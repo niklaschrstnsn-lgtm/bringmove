@@ -84,6 +84,19 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 - **Fahrt abgeschlossen:** Konfetti, animierter Haken, Verdienst zählt hoch, Vibration, direkt den Kunden bewerten (`app/src/app/driver/complete/[id].tsx`).
 - Außerdem: einblendende Karten, animierter Statuswechsel auf der Kunden-Startseite, pulsierender Online-Punkt, wachsende Balken im Verdienst-Diagramm. Die Einstellung „Bewegung reduzieren“ des Systems wird respektiert.
 
+## Support-Konsole (für Mitarbeitende)
+
+Eigene Web-Oberfläche unter **`/console/`** (z. B. http://localhost:4000/console/), getrennt von der App. Demo-Anmeldung: `support@bringmove.de` / `BringMove!2026` (Inhaber).
+
+- **Übersicht:** offene/neue Tickets, wartende Chats, Prüfungen, laufende Aufträge, beantragte Auszahlungen.
+- **Tickets** (Support-Fälle aus der App): Filter, Priorität, Zuweisung, Rückfrage an den Nutzer, Abschluss, Wiedereröffnen, **interne Notizen** (sieht der Nutzer nie).
+- **Support-Chat**, **Prüfungen** (Fahrer freigeben/ablehnen, Identität), **Nutzer** und **Aufträge** (Verlauf, Angebote), **Auszahlungen** (SEPA-Datei), **Team**, **Audit-Protokoll**.
+- **Rollen:** Inhaber (alles + Team) › Administration (Prüfungen, Auszahlungen, Kontaktdaten, Audit) › Support (Tickets, Chat, Notizen) › Nur lesen. 5 falsche Passwörter → 15 Minuten gesperrt; Zugang entziehen beendet alle Sitzungen.
+- Erstes Konto auf dem Server: `cd backend && npm run staff:create -- chef@bringmove.de Vorname Nachname owner`.
+- Code: `backend/src/staff.ts` (API unter `/api/staff/*`), `backend/console/` (HTML/CSS/JS ohne Build).
+
+Projektstand, Roadmap, Entscheidungen, Sicherheit und Aufgaben für den Eigentümer: [`docs/`](docs) und [`HUMAN_TASKS.md`](HUMAN_TASKS.md).
+
 ## Für den Live-Betrieb
 
 | Thema | Was zu tun ist |

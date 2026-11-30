@@ -1,0 +1,96 @@
+# BringMove – Projektstand & Bestandsaufnahme
+
+Stand: 30.11.2026 · Pflege: CEO-Sitzung (Claude Code). Diese Datei ist der Einstieg für jede neue Sitzung – zusammen mit `CLAUDE.md`, `HUMAN_TASKS.md` und `docs/ROADMAP.md`.
+
+## Wiederaufnahme in einer neuen Sitzung
+1. `CLAUDE.md` (Arbeitsregeln, Zusammenarbeit mit den anderen Chats) und diese Datei lesen.
+2. `HUMAN_TASKS.md` prüfen: Hat der Eigentümer etwas erledigt? → Status anpassen, freigegebene Arbeit fortsetzen.
+3. `docs/ROADMAP.md`: nächsten offenen Punkt der höchsten Priorität nehmen.
+4. Vor jedem Abschluss: Prüfkette aus `CLAUDE.md` (Backend-Tests, App-Lint/Typecheck, Demo-Bundle, Klicktest im Browser).
+5. Ergebnis hier unter „Verlauf“ eintragen, `docs/DECISIONS.md` bei Grundsatzentscheidungen ergänzen.
+
+## Architektur (kurz)
+| Teil | Technik | Inhalt |
+|---|---|---|
+| `app/` | Expo SDK 58, Expo Router, TypeScript | Kunden- und Fahrerbereich (iOS/Android/Web) |
+| `backend/` | Node ≥ 22.13, Fastify, `node:sqlite` | API, Auftragslogik, Codes, SMS, Push, Chat, Support-Fälle, Auszahlungen, E-Mail |
+| `backend/console/` | HTML/CSS/JS ohne Build | **Support-Konsole** für Mitarbeitende (`/console/`) |
+| `website/` | statischer Generator (eigener Chat) | Landingpages, Fahrer-Recruiting, Warteliste |
+| `backend/demo/` | esbuild-Bundle | Backend läuft im Browser für die Artifact-Demo |
+
+Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `sessions`, `orders`, `offers`, `order_photos`, `order_events` (Auftragsprotokoll), `delays`, `ratings`, `messages`/`thread_reads` (Chat), `cases`/`case_events`/`case_photos`/`case_notes` (Support), `notifications`, `push_tokens`, `payout_accounts`/`payouts`, `email_tokens`/`email_outbox`, `sms_outbox`, `waitlist`, `staff` (Mitarbeiterrollen), `audit_log`.
+
+## Funktionsstand
+✅ = umgesetzt und getestet · 🟡 = teilweise / simuliert · ❌ = fehlt
+
+### Kunde
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Registrierung, Login, Sitzungsverwaltung, Konto löschen | ✅ | Löschen gesperrt bei laufendem Auftrag |
+| Telefon per SMS-Code, Identitätsprüfung | 🟡 | SMS ohne Twilio nur im Postausgang; Identität manuell durch Support (Konsole) |
+| E-Mail bestätigen, Passwort vergessen | ✅ Backend / 🟡 App | App-Teil auf Branch `feature-registrierung-unternehmen` (Feature-Chat), noch nicht auf main |
+| Auftrag erstellen (Artikel, Foto, Kategorie, Größe S/M/L, Warenwert ≤ 100 €, Adressen, Zeitfenster, Hinweise) | ✅ | Servicegebiet Darmstadt (642xx, Griesheim, Pfungstadt) |
+| Gewicht/Maße, Zusatzleistungen, Helferbedarf | ❌ | siehe Roadmap P2 |
+| Angebote erhalten, vergleichen, annehmen | ✅ | Fahrer setzen den Preis (5–500 €), Preisspanne als Hinweis |
+| Chat mit Fahrer (auftragsbezogen), Support-Chat | ✅ | |
+| Status, Live-Standort des Fahrers | ✅ | Standort nur während aktiver Fahrt |
+| Abholcode (Verkäufer per SMS), Übergabecode, Pflichtfotos | ✅ | 3 Fehlversuche → gesperrt |
+| Verspätung bestätigen/ablehnen, Stornierung | ✅ | |
+| Bewertung (beidseitig, sichtbar nach beiden oder 14 Tagen) | ✅ | |
+| Problem melden (Support-Fall mit Fotos, Rückfrage/Antwort) | ✅ | |
+| Bezahlung durch den Kunden | ❌ | Zahlungsanbieter offen → `HUMAN_TASKS.md` H-01 |
+| Rechnungen/Belege | ❌ | hängt an Zahlungsanbieter und Rechtsform |
+
+### Fahrer (privat)
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Onboarding (Ausweis, Selfie, Fahrzeug), Prüfung durch Support | ✅ | manuelle Prüfung in der Konsole |
+| Online/Offline, Live-Selfie-Pflicht, Neuprüfung bei Fahrzeugwechsel | ✅ | |
+| Markt (Stadtteile vor Annahme), Angebote abgeben/zurückziehen | ✅ | |
+| Abholung/Übergabe mit Codes und Fotos, Navigation, Verspätung, Storno | ✅ | |
+| Verdienst, Provision 10 %, Auszahlungskonto (IBAN verschlüsselt), Auszahlung per SEPA-Datei | ✅ | |
+| Einsatzgebiet/Verfügbarkeit als Profilangabe, Fähigkeiten | ❌ | Roadmap P2 (Matching) |
+
+### Unternehmen, Helfer
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Registrierung Transportunternehmen | 🟡 | Branch `feature-registrierung-unternehmen` (Feature-Chat), nicht auf main |
+| Mitarbeiter, Fahrzeuge, Teamzuordnung, Unternehmens-Dashboard | ❌ | Roadmap P2 – mit Feature-Chat abstimmen |
+| Helfer (Rolle, Profil, Zuordnung, Vergütung) | ❌ | Roadmap P2 – Konzept in `docs/ROADMAP.md` |
+
+### Betrieb / Support / Admin
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| **Support-Konsole** (`/console/`): Anmeldung für Mitarbeitende, Rollen Inhaber/Administration/Support/Nur lesen | ✅ | neu (30.11.2026) |
+| Tickets: Liste, Filter, Priorität, Zuweisung, Rückfrage, Abschluss, Wiedereröffnen, interne Notizen | ✅ | neu |
+| Support-Chat beantworten, Fahrer- und Identitätsprüfung, Nutzer- und Auftragsansicht, Auszahlungen, Team, Audit-Protokoll | ✅ | neu |
+| Statistiken/Umsätze, Gutscheine, Konfiguration, Moderation von Bewertungen | ❌ | Roadmap P3 |
+| KI-Support | ❌ | Roadmap P3 – Konzept vorhanden, braucht Freigabe (Kosten) |
+| Warteliste/E-Mail-Postausgang (Website-Chat) | ✅ | über `/api/admin/*` mit `ADMIN_KEY` |
+
+### Infrastruktur
+| Thema | Stand |
+|---|---|
+| Hosting, Domain-Anbindung, HTTPS | ❌ – `HUMAN_TASKS.md` H-02 |
+| SMS (Twilio), E-Mail (Brevo), Push (EAS) | 🟡 Code fertig, Konten/Schlüssel fehlen – H-03, H-04, H-05 |
+| Browser-Demo (Artifact) | ✅ |
+| Test auf echtem Gerät | ❌ – H-06 |
+
+## Tests (letzter Lauf: 30.11.2026)
+| Prüfung | Ergebnis |
+|---|---|
+| `cd backend && npm test` | 21/21 bestanden (u. a. kompletter Auftrag, Storno, Sitzungen, Auszahlung, E-Mail, Warteliste, Support-Konsole inkl. Rechte und Sperre) |
+| `cd backend && npx tsc --noEmit` | ohne Fehler |
+| Demo-Bundle `node demo/build.mjs` | baut |
+| Support-Konsole Klicktest (Playwright, Desktop 1360 px + Handy 390 px) | Anmeldung (falsch/richtig), Ticket prüfen/Priorität/Notiz/Rückfrage, Chat-Antwort, XSS-Text wird wörtlich angezeigt, Prüfungen, Nutzer, Aufträge, Auszahlungen, Mitarbeiter anlegen, Audit, Support-Rolle sieht keine Admin-Bereiche, kein horizontales Scrollen am Handy |
+| App (`npm run lint && npm run typecheck`) | in dieser Sitzung nicht geändert |
+
+## Bekannte Fehler / Risiken
+| # | Beschreibung | Priorität | Status |
+|---|---|---|---|
+| B-1 | Im Entwicklungsmodus ohne `ADMIN_KEY` sind `/api/admin/*` offen (gewollt für lokale Tests). In Produktion **muss** `NODE_ENV=production` gesetzt sein. | hoch (Betrieb) | dokumentiert in `docs/SECURITY.md` |
+| B-2 | Badge-Zahlen in der Konsolen-Navigation aktualisieren sich erst beim nächsten Öffnen der Übersicht. | niedrig | offen |
+| B-3 | App wurde nie auf einem echten Gerät getestet. | hoch vor Store-Start | H-06 |
+
+## Verlauf
+- **30.11.2026** – Bestandsaufnahme; Support-Konsole mit Rollen, Tickets, Notizen, Chat, Prüfungen, Audit (Backend `staff.ts`, Oberfläche `backend/console/`, Tests `test/staff.test.ts`); Wissensbasis `docs/` und `HUMAN_TASKS.md` angelegt.

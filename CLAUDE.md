@@ -7,7 +7,9 @@ Anleitung, Regeln und Live-Betrieb stehen in `README.md` – diese Datei ergänz
 - `app/` – Expo SDK 58, Expo Router (`src/app/`), TypeScript, React Compiler an. Design-System in `src/components/ui.tsx`, Startseite in `src/components/StartPage.tsx` + `Start.tsx`.
 - `backend/` – Node ≥ 22.13 mit `--experimental-strip-types`, Fastify, `node:sqlite`. Logik in `src/orders.ts`, `src/payouts.ts`, Routen in `src/app.ts`.
 - `backend/demo/` + `demo/build.mjs` – Browser-Demo (Backend als Browser-Paket). Veröffentlicht als Artifact: https://claude.ai/artifact/TMfwT4khtKC7PKxGpbZVfr (neu bauen mit `node demo/build.mjs`, dann mit derselben Artifact-URL neu veröffentlichen).
+- `backend/src/staff.ts` + `backend/console/` – Support-Konsole (`/console/`, Rollen Inhaber/Administration/Support/Nur lesen, Tickets, Notizen, Audit). Tests: `backend/test/staff.test.ts`.
 - `prototype/` – alter HTML-Prototyp, nur Referenz.
+- **Projektwissen:** `docs/PROJECT_STATUS.md` (Bestandsaufnahme, Tests, Fehler, Verlauf – hier zuerst lesen), `docs/ROADMAP.md`, `docs/DECISIONS.md`, `docs/SECURITY.md`, `docs/LEGAL_CHECKLIST.md`, `HUMAN_TASKS.md` (Aufgaben für den Eigentümer).
 
 ## Vor dem Abschluss jeder Änderung
 ```bash

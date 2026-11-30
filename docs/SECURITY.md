@@ -1,0 +1,30 @@
+# Sicherheit & Datenschutz – Stand und Pflichten vor dem Livegang
+
+## Umgesetzt
+- Passwörter mit scrypt + Salt; Mindestanforderungen an Passwörter.
+- Sitzungen als signierte Tokens (HS256) **mit** serverseitiger Sitzungstabelle → Abmelden/Sperren wirkt sofort; Sitzungsliste und „überall abmelden“ für Nutzer.
+- Rollenprüfung serverseitig bei jedem Endpunkt; Fahrer sehen Adressen erst nach Annahme bzw. bestätigter Abholung.
+- Abhol-/Übergabecodes gehasht, 3 Fehlversuche → gesperrt.
+- IBAN AES-256-GCM-verschlüsselt, Änderung nur mit Passwort, Sicherheitsbenachrichtigung.
+- Standort nur während aktiver Fahrt.
+- E-Mail-Links zweckgebunden und befristet, Passwort vergessen ohne Kontenaufzählung, Drosselung.
+- **Support-Konsole:** nur Konten mit Mitarbeiterrolle; Sperre nach 5 Fehlversuchen für 15 Minuten; Rollen mit geringsten Rechten; Kontaktdaten (Telefon, Geburtsdatum) nur ab Rolle Administration; Zugang entziehen beendet alle Sitzungen sofort; letzter Inhaber kann nicht entfernt werden; Audit-Protokoll; strenge Content-Security-Policy (keine Inline-Skripte), `X-Frame-Options: DENY`, `noindex`, `no-store`; Nutzerdaten werden ausschließlich als Text eingesetzt (kein `innerHTML`) – geprüft mit einem Skript-Text im Klicktest.
+
+## Pflicht vor dem Livegang (Konfiguration)
+| Variable | Warum |
+|---|---|
+| `NODE_ENV=production` | **sonst sind `/api/admin/*` ohne Anmeldung offen** (Entwicklungsmodus) und Prüfungen können automatisch bestätigt werden |
+| `JWT_SECRET` (≥ 32 zufällige Zeichen) | Signatur der Sitzungen |
+| `ADMIN_KEY` (lang, zufällig) oder leer lassen und nur Mitarbeiterkonten nutzen | Notfallzugang; wirkt als Inhaber |
+| `PAYOUT_ENCRYPTION_KEY` | eigener Schlüssel für IBANs, getrennt vom JWT-Geheimnis |
+| HTTPS vor dem Backend | Tokens und Daten nur verschlüsselt übertragen |
+| Backups der SQLite-Datei + Upload-Ordner (verschlüsselt) | Datenverlust vermeiden |
+
+Erstes Mitarbeiterkonto auf dem Server: `cd backend && npm run staff:create -- <E-Mail> <Vorname> <Nachname> owner` (Passwort wird abgefragt).
+
+## Offen / später
+- Zwei-Faktor-Anmeldung für die Support-Konsole (TOTP) – empfohlen, bevor weitere Mitarbeitende Zugang bekommen.
+- Löschfristen: Support-Fälle, Chats, Fotos und Audit-Protokoll brauchen definierte Aufbewahrungsfristen (mit Anwalt/Datenschutz festlegen, dann automatisch löschen). Benachrichtigungen werden bereits nach 90 Tagen gelöscht.
+- Drosselung auch für Kunden-Login und Uploads (derzeit nur Passwort-vergessen und Konsole).
+- Datenschutz-Folgenabschätzung für Standortdaten und Ausweisfotos prüfen lassen.
+- Ausweisfotos: sobald ein Ident-Dienst angebunden ist, eigene Kopien nicht dauerhaft speichern.

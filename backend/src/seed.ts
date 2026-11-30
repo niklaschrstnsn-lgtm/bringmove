@@ -34,7 +34,9 @@ export function seed() {
   const jonas = user('driver', 'jonas.meier@mail.de', 'Jonas', 'Meier', '+491517778899', { birth: '12.03.1994', online: true, vehicle: 'Kombi', plate: 'DA-BM 204' });
   const murat = user('driver', 'murat.aydin@mail.de', 'Murat', 'Aydin', '+491516665544', { online: true, vehicle: 'Transporter', plate: 'DA-MA 77', area: 'ca. 2,5 m × 1,6 m' });
   const lena = user('driver', 'lena.kraus@mail.de', 'Lena', 'Kraus', '+491514443322', { online: true, vehicle: 'Kleintransporter', plate: 'DA-LK 12' });
-  user('admin', 'support@bringmove.de', 'BringMove', 'Support', '+4961510000');
+  const support = user('admin', 'support@bringmove.de', 'BringMove', 'Support', '+4961510000');
+  run(`INSERT INTO staff (user_id, staff_role, active, created_at) VALUES (?, 'owner', 1, ?)`, support, now());
+  run(`DELETE FROM messages WHERE thread = ?`, `support:${support}`);
   run(`INSERT INTO addresses (id, user_id, label, street, zip, district) VALUES (?,?,?,?,?,?)`, id('a'), niklas, 'Abholadresse', 'Heidelberger Straße 12', '64285', 'Darmstadt-Bessungen');
 
   const today = berlinDate();

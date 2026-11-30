@@ -1,0 +1,50 @@
+# BringMove – Roadmap
+
+Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte bis 100 € Warenwert), dann Ausbau. Alles, was Geld, Verträge oder Rechtsfragen berührt, braucht eine Freigabe des Eigentümers (`HUMAN_TASKS.md`).
+
+## P0 – Pilot-Voraussetzungen (blockiert durch Eigentümer)
+| Punkt | Wer | Abhängigkeit |
+|---|---|---|
+| Rechtsform, Impressum, AGB Kunden/Fahrer, Datenschutzerklärung, Versicherungskonzept | Eigentümer + Anwalt | H-07, H-08, H-09 |
+| Zahlungsanbieter für Kundenzahlung wählen → Anbindung (Zahlung bei Annahme, Auszahlung nach Übergabe, Erstattung bei Storno) | Eigentümer entscheidet, dann CEO | H-01 |
+| Hosting + Domain + HTTPS | Eigentümer (Konto/Kosten), CEO (Einrichtung) | H-02 |
+| SMS, E-Mail, Push aktivieren | Eigentümer (Konten), CEO (Konfiguration) | H-03 – H-05 |
+| Test auf echten Geräten | Eigentümer (Gerät/Expo Go) | H-06 |
+| Erstes Inhaber-Konto der Support-Konsole auf dem Server | CEO (Skript), Eigentümer (Passwort) | nach H-02 |
+
+## P1 – direkt umsetzbar (kein Eigentümer nötig)
+1. ✅ Support-Konsole mit Rollen, Tickets, Audit (30.11.2026)
+2. Passwort vergessen / E-Mail bestätigen in der App → liegt beim Feature-Chat; nach Merge auf main prüfen.
+3. Belegansicht für Kunden und Fahrer (Auftragsbeleg ohne Zahlungsfunktion: Preis, Provision, Leistung, Datum) – Grundlage für spätere Rechnungen.
+4. KI-freie Support-Hilfe: FAQ-Antwortvorschläge in der Konsole (Textbausteine), automatische Kategorisierung nach Fall-Typ.
+5. Konsole: Statistik-Seite (Aufträge/Tag, Umsatz, Provision, Stornoquote, Ø Bewertung) aus vorhandenen Daten.
+6. Moderation: Bewertung ausblenden (mit Begründung, Audit), Nutzer sperren/entsperren.
+
+## P2 – Ausbau Produkt (Konzept steht, Umsetzung nach Pilotstart oder parallel)
+### Unternehmen (mit Feature-Chat abstimmen – dort liegt die Registrierung)
+- Rolle `company` mit Firmenprofil, Verifizierung (Handelsregister/Gewerbeanmeldung, Güterkraftverkehrs-Erlaubnis falls > 3,5 t), Ansprechpartner.
+- Mitarbeiter per Einladung (E-Mail-Link) mit Rollen *Disponent*, *Fahrer*, *Helfer*; Fahrzeuge als eigene Tabelle; Angebote im Namen der Firma, Zuweisung an Mitarbeiter + Fahrzeug.
+- Dashboard: offene Angebote, laufende Aufträge, Team-Verfügbarkeit, Einnahmen, Bewertungen.
+- **MVP-Schnitt:** Firmenprofil + Angebote als Firma + Zuweisung an einen Mitarbeiter-Fahrer. Später: Fahrzeugplanung, Statistiken, Sammelabrechnung.
+
+### Helfer
+- Kunde gibt bei der Anfrage „Tragehilfe nötig: keine / 1 / 2 Personen“ und Stockwerk/Aufzug an.
+- Fahrer/Unternehmen geben im Angebot an, wie viele Helfer sie mitbringen (Preis inkl. Helfer, getrennt ausgewiesen).
+- Eigenständige Helferkonten erst in Stufe 2: Helfer bewerben sich auf Aufträge mit Helferbedarf, Fahrer bestätigt; Vergütung je Helfer, eigener Verdienst-Bereich.
+- **MVP-Schnitt:** Helferbedarf als Auftragsfeld + Helferanzahl/-preis im Angebot. Keine eigene Helferrolle im Pilot.
+
+### Matching & Preise
+- Fahrerprofil: Einsatzgebiet (Stadtteile), Fahrzeugklasse (Kombi, Kleintransporter, Transporter), max. Größe S/M/L.
+- Markt filtert automatisch nach Fahrzeug passend zur Größe und nach Einsatzgebiet; Benachrichtigung nur an passende Fahrer.
+- Preisempfehlung (keine Garantie): Grundpreis nach Größe + Entfernung zwischen Stadtteilen + Helferzuschlag; Fahrer bleiben frei im Preis, Untergrenze verhindert Dumping.
+- Wirtschaftlichkeit: bei 10 % Provision und z. B. 35 € Ø-Auftrag bleiben 3,50 € je Auftrag – Zahlungsgebühren (~1,5–3 %) davon abziehen. Kostendeckung erst bei hohem Volumen → Preis-/Provisionsmodell nach dem Pilot neu bewerten (Entscheidung Eigentümer).
+
+### Weitere Produktpunkte
+- Gewicht/Maße als optionale Angaben, Zusatzleistungen (Stockwerk, Aufbau).
+- Rechnungen (nach Zahlungsanbieter und Rechtsform; Vermittlungsprovision als Rechnung an Fahrer).
+- Benachrichtigungen per E-Mail als Fallback zu Push.
+
+## P3 – Später
+- KI-Support für Nutzer (FAQ, Bedienhilfe, Fall vorbereiten; **keine** Entscheidungen zu Geld/Recht/Sperren, Eskalation an Menschen, nur eigene Daten des Nutzers). Braucht Kostenfreigabe (Claude API) → H-10.
+- Gutscheine, Marketing-Auswertung, Empfehlungsprogramm.
+- Expansion auf weitere Städte (Servicegebiet konfigurierbar statt fest in `domain.ts`).
