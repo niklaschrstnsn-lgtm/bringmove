@@ -62,7 +62,7 @@
   const NAV = [
     ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
-    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/stats', 'Statistik', 'stats.read'],
+    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
   function shell(content, counts) {
@@ -227,6 +227,42 @@
             : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund (steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/reviews/${r.orderId}/${r.fromRole}/hide`, { reason: why }), 'Text ausgeblendet'); } }, 'Text ausblenden')) : null))
           : empty('Keine Bewertungen in dieser Ansicht.')];
     },
+    async waitlist() {
+      const role = views.waitlist.role || '';
+      const data = await api('GET', '/admin/waitlist' + (role ? '?role=' + role : ''));
+      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen' };
+      const tab = (v, l) => el('button', { class: role === v ? 'on' : null, onclick: () => { views.waitlist.role = v; render(); } }, l);
+      async function csv() {
+        try {
+          const res = await fetch('/api/admin/waitlist?format=csv' + (role ? '&role=' + role : ''), { headers: { authorization: 'Bearer ' + token } });
+          if (!res.ok) throw new Error('Export fehlgeschlagen');
+          const url = URL.createObjectURL(await res.blob()); el('a', { href: url, download: 'bringmove-warteliste.csv' }).click(); URL.revokeObjectURL(url);
+        } catch (e) { toast(e.message); }
+      }
+      async function notifyAll() {
+        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Fahrer, Kunden oder Unternehmen).'); return; }
+        try {
+          const dry = await api('POST', '/admin/waitlist/notify', { role, dryRun: true });
+          if (!dry.wouldSend) { toast('Keine bestätigten, noch nicht benachrichtigten Einträge.'); return; }
+          if (!confirm(`Start-Mail jetzt an ${dry.wouldSend} bestätigte ${R[role]}-Einträge senden? Das lässt sich nicht rückgängig machen.`)) return;
+          const r = await api('POST', '/admin/waitlist/notify', { role });
+          toast(`${r.sent} gesendet${r.failed ? `, ${r.failed} fehlgeschlagen` : ''}`); render();
+        } catch (e) { toast(e.message); }
+      }
+      const items = data.items;
+      return [el('div', { class: 'row between' }, el('h1', {}, 'Warteliste'), el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: csv }, 'CSV exportieren'), el('button', { onclick: notifyAll }, 'Start-Mail senden …'))),
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('customer', 'Kunden')),
+        el('div', { class: 'grid' }, el('div', { class: 'tile' }, el('div', { class: 'n' }, items.length), el('div', { class: 'l' }, 'Einträge')),
+          el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.confirmed_at).length), el('div', { class: 'l' }, 'E-Mail bestätigt')),
+          el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.in_area).length), el('div', { class: 'l' }, 'im Servicegebiet')),
+          el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.notified_at).length), el('div', { class: 'l' }, 'Start-Mail erhalten'))),
+        items.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['E-Mail', 'Gruppe', 'Name / Firma', 'PLZ', 'Quelle', 'Eingetragen', 'Status', ''].map(h => el('th', {}, h)))),
+          el('tbody', {}, items.map(i => el('tr', {}, el('td', {}, i.email), el('td', {}, R[i.role] || i.role), el('td', {}, i.company_name || i.first_name || '–'), el('td', {}, i.zip || '–', i.zip && !i.in_area ? el('div', { class: 'muted small' }, 'außerhalb') : null),
+            el('td', { class: 'small' }, i.utm_source || '–'), el('td', { class: 'small' }, fmt(i.created_at)),
+            el('td', {}, i.notified_at ? pill('benachrichtigt', 'green') : i.confirmed_at ? pill('bestätigt', 'blue') : pill('unbestätigt', 'orange')),
+            el('td', {}, el('button', { class: 'ghost', 'aria-label': 'Eintrag löschen', onclick: () => { if (confirm(`Eintrag ${i.email} endgültig löschen (z. B. Löschanfrage nach DSGVO)?`)) act(() => api('DELETE', '/admin/waitlist', { id: i.id }), 'Eintrag gelöscht'); } }, 'Löschen'))))))) : empty('Noch keine Einträge.')];
+    },
+
     async team() {
       const list = await api('GET', '/staff/team');
       const ROLES = [['owner', 'Inhaber'], ['admin', 'Administration'], ['support', 'Support'], ['viewer', 'Nur lesen']];

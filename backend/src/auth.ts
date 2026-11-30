@@ -63,7 +63,7 @@ export function requireAuth(req: FastifyRequest, role?: Auth['role']): Auth {
 export function requireAdmin(req: FastifyRequest) {
   const key = req.headers['x-admin-key'];
   if (config.adminKey && key === config.adminKey) return;
-  if (config.dev && !config.adminKey) return; // im Entwicklungsmodus offen
+  if (config.devOpenAdmin && !config.adminKey) return; // nur lokal mit DEV_OPEN_ADMIN=true (bzw. in Tests) offen
   const a = requireAuth(req, 'admin');
   // Support-Konsole: Admin-Endpunkte nur für Inhaber und Administration (Support/Nur-lesen arbeiten über /api/staff)
   const st = one('SELECT staff_role, active FROM staff WHERE user_id = ?', a.userId);

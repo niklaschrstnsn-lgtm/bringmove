@@ -94,7 +94,7 @@ Projektstand, Roadmap, Entscheidungen, Sicherheit und Aufgaben für den Eigentü
 
 | Thema | Was zu tun ist |
 |---|---|
-| **SMS** | Twilio-Konto anlegen und `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` setzen. Ohne diese Werte landen SMS in der Konsole und unter `GET /api/admin/sms`. |
+| **SMS** | Twilio-Konto anlegen und `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` setzen. Ohne diese Werte landen SMS in der Konsole und unter `GET /api/admin/sms` (lokal mit `DEV_OPEN_ADMIN=true` ohne Anmeldung, sonst mit `ADMIN_KEY` oder über die Support-Konsole). |
 | **Push** | Für Push-Tokens braucht die App ein EAS-Projekt: `npx eas-cli@latest init` im Ordner `app/`, danach steht die `projectId` in `app.json`. Push funktioniert nur in einem Development- oder Store-Build, nicht im Browser. |
 | **Ausweis- & Fahrerprüfung** | Aktuell prüft der Support über die Admin-Endpunkte (`/api/admin/drivers/:id/verify` usw.). Für automatische Prüfung einen Ident-Dienst anbinden (z. B. IDnow, Veriff); die Stellen sind im Code markiert. |
 | **Zahlungen** | Fahrer-Auszahlungen laufen per SEPA-Datei (siehe oben). Die Bezahlung durch den Kunden ist noch nicht angebunden – dafür einen Zahlungsdienst (z. B. Stripe, Mollie, PayPal) wählen. |

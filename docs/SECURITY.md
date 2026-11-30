@@ -13,7 +13,7 @@
 ## Pflicht vor dem Livegang (Konfiguration)
 | Variable | Warum |
 |---|---|
-| `NODE_ENV=production` | **sonst sind `/api/admin/*` ohne Anmeldung offen** (Entwicklungsmodus) und Prüfungen können automatisch bestätigt werden |
+| `NODE_ENV=production` | sonst stehen SMS-Codes in der API-Antwort (Entwicklungsmodus). Schutz: Der Server **startet nicht**, wenn `PUBLIC_URL` eine https-Adresse ist und `NODE_ENV` nicht `production`. `/api/admin/*` ist seit 30.11.2026 nur noch mit `DEV_OPEN_ADMIN=true` (lokal) ohne Anmeldung offen. |
 | `JWT_SECRET` (≥ 32 zufällige Zeichen) | Signatur der Sitzungen |
 | `ADMIN_KEY` (lang, zufällig) oder leer lassen und nur Mitarbeiterkonten nutzen | Notfallzugang; wirkt als Inhaber |
 | `PAYOUT_ENCRYPTION_KEY` | eigener Schlüssel für IBANs, getrennt vom JWT-Geheimnis |
