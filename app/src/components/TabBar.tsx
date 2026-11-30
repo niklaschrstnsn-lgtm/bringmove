@@ -7,9 +7,10 @@ import { Icon, IconFill, type IconName } from './Icon';
 import { T } from './ui';
 import { useSession } from '@/lib/session';
 
-type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigation: any; role: 'customer' | 'driver'; disabled?: string[]; midIdle?: boolean };
+/** Props wie BottomTabBarProps im Expo Router (SDK 58): Tabs werden über navigateToTab(routeKey) gewechselt */
+type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigateToTab: (routeKey: string) => void; role: 'customer' | 'driver'; disabled?: string[]; midIdle?: boolean };
 
-export function TabBar({ state, navigation, role, disabled = [], midIdle }: Props) {
+export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: Props) {
   const insets = useSafeAreaInsets();
   const { me, showToast } = useSession();
   const active = state.routes[state.index]?.name;
@@ -23,7 +24,8 @@ export function TabBar({ state, navigation, role, disabled = [], midIdle }: Prop
   const go = (name: string) => {
     if (disabled.includes(name)) { showToast({ title: 'Aktuell nicht verfügbar', text: 'Erst nach erfolgreicher Prüfung möglich.' }); return; }
     if (name === 'new') { router.push('/customer/request'); return; }
-    navigation.navigate(name);
+    const route = state.routes.find(r => r.name === name);
+    if (route) navigateToTab(route.key);
   };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingTop: 8, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>

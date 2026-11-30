@@ -33,7 +33,7 @@ export async function pickAndUpload(source: 'camera' | 'library' = 'camera', fro
   } else res = await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return null;
   const a = res.assets[0];
-  const up = await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg');
+  const up = await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', (a as any).file);
   return { ...up, local: a.uri };
 }
 
