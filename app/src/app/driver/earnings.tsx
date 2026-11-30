@@ -72,7 +72,7 @@ export default function EarningsScreen() {
             {diff != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: diff >= 0 ? C.greenBg : C.orangeBg, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 6 }}>
               <Icon name={diff >= 0 ? 'up' : 'down'} size={14} color={diff >= 0 ? C.green : C.orange} /><T w="semibold" size={13} color={diff >= 0 ? C.green : C.orange}>{Math.abs(diff)} %</T></View>}
           </View>
-          <T size={13} color={C.muted}>{e.week.rides} Fahrt{e.week.rides === 1 ? '' : 'en'} · nach {e.feePercent} % Servicegebühr</T>
+          <T size={13} color={C.muted}>{e.week.rides} Fahrt{e.week.rides === 1 ? '' : 'en'} · nach {e.feePercent} % Vermittlungsprovision</T>
           <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>
             {e.week.days.map((d, i) => (
               <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
@@ -100,7 +100,7 @@ export default function EarningsScreen() {
       {e.items.length ? <Card>{e.items.slice(0, 12).map((it, i) => (
         <View key={it.orderId} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
           <Thumb uri={it.image} size={48} radius={10} />
-          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Gebühr</T></View>
+          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Provision</T></View>
           <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{it.held && <T size={11} color={C.orange}>zurückgehalten</T>}</View>
         </View>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
       <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben.`}</Info>

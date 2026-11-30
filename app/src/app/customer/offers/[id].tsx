@@ -40,7 +40,7 @@ export default function Offers() {
               <Button label="Angebot annehmen" onPress={() => setPick(f)} />
             </Card>
           ))}
-          <Info>Andere Angebote werden automatisch abgelehnt. Der Preis ist ein Festpreis inkl. Abholung und Lieferung.</Info>
+          <Info>Andere Angebote werden automatisch abgelehnt. Der Preis ist ein Festpreis inkl. Abholung und Lieferung – ohne weitere Gebühren.</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => setPick(null)} title="Angebot annehmen?" actions={<><Button label="Angebot annehmen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
