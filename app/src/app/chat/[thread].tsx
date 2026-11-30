@@ -1,0 +1,49 @@
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HeaderSub, Icon, T, ToastView } from '@/components/ui';
+import { C, F } from '@/lib/theme';
+import { refreshAll, useSession } from '@/lib/session';
+import { get, post, type Message, type Thread } from '@/lib/api';
+import { hm } from '@/lib/format';
+
+export default function Chat() {
+  const { thread, draft } = useLocalSearchParams<{ thread: string; draft?: string }>();
+  const key = decodeURIComponent(thread);
+  const { me } = useSession();
+  const insets = useSafeAreaInsets();
+  const msgs = useQuery({ queryKey: ['messages', key], queryFn: () => get<Message[]>(`/threads/${encodeURIComponent(key)}/messages`), refetchInterval: 3000 });
+  const threads = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads') });
+  const t = threads.data?.find(x => x.thread === key);
+  const [text, setText] = useState(draft ?? '');
+  const scroll = useRef<any>(null);
+  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length]);
+  const send = async (body = text) => { if (!body.trim()) return; setText(''); await post(`/threads/${encodeURIComponent(key)}/messages`, { body }); refreshAll(); };
+  const quick = me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte bei Schneider klingeln.', 'Danke!'];
+  const canWrite = t?.canWrite ?? true;
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ paddingTop: insets.top }}><HeaderSub title={t?.title ?? 'Chat'} sub={t?.subtitle || undefined} /></View>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8 }}>
+        {(msgs.data ?? []).map(m => m.system
+          ? <View key={m.id} style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 }}><T size={12.5} color={C.muted} center>{m.body}</T></View>
+          : <View key={m.id} style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 18, borderBottomRightRadius: m.mine ? 6 : 18, borderBottomLeftRadius: m.mine ? 18 : 6, paddingHorizontal: 13, paddingVertical: 9 }}>
+              <T color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>)}
+        {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>Schreib die erste Nachricht.</T>}
+      </ScrollView>
+      <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
+        {canWrite ? <>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TextInput value={text} onChangeText={setText} placeholder="Nachricht schreiben …" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()} returnKeyType="send"
+              style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+            <Pressable onPress={() => send()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Senden"><Icon name="send" size={20} color="#fff" /></Pressable>
+          </View>
+        </> : <T size={13} color={C.muted} center>Dieser Chat ist abgeschlossen.</T>}
+      </View>
+      <ToastView />
+    </KeyboardAvoidingView>
+  );
+}

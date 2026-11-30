@@ -8,6 +8,7 @@ import {
 } from './domain.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
+import { bookEarning } from './payouts.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
@@ -77,6 +78,7 @@ export function orderView(o: Row, auth: Auth) {
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
       thread: `order:${o.id}`,
+      earning: o.driver_earning_cents != null ? { price: o.price_cents / 100, fee: o.fee_cents / 100, net: o.driver_earning_cents / 100 } : null,
     });
   } else {
     const [lo, hi] = PRICE_HINT[o.size];
@@ -283,8 +285,9 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
     run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, now(), orderId);
     event(orderId, 'Übergabe bestätigt – Auftrag abgeschlossen');
   });
+  const earning = bookEarning(orderId);
   notify(o.customer_id, { type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
-  notify(auth.userId, { type: 'delivered', title: 'Fahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(o.price_cents)} verdient.` });
+  notify(auth.userId, { type: 'delivered', title: 'Fahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });
   return getOrder(orderId);
 }
 export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>) {

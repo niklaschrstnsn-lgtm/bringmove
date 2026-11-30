@@ -1,0 +1,367 @@
+/* BringMove UI-Bausteine */
+import { useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
+import { router } from 'expo-router';
+import { C, F, R, shadow } from '@/lib/theme';
+import { Icon, IconFill, type IconName } from './Icon';
+import { useSession } from '@/lib/session';
+import { PulseDot } from './anim';
+
+/* ---------- Text ---------- */
+type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
+export function T({ w = 'regular', size = 15, color = C.ink, style, center, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean }) {
+  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, center && { textAlign: 'center' }, style]} />;
+}
+export const H1 = (p: { children: ReactNode; style?: any }) => <T w="extrabold" size={32} color={C.navy} style={[{ letterSpacing: -0.6, lineHeight: 36 }, p.style]}>{p.children}</T>;
+
+/* ---------- Layout ---------- */
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white }: {
+  header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string;
+}) {
+  const insets = useSafeAreaInsets();
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 28, gap };
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={{ paddingTop: insets.top, backgroundColor: C.white }}>{header}</View>
+      {scroll ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
+      ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
+      {footer ? <View style={[st.footer, { paddingBottom: 14 + (insets.bottom && !footer ? 0 : 0) }]}>{footer}</View> : null}
+      <ToastView />
+    </KeyboardAvoidingView>
+  );
+}
+
+export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
+  const { me, token } = useSession();
+  const left = role === 'customer'
+    ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Darmstadt</T></View></View>
+    : <View style={[st.row, { gap: 8 }]}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Fahrerbereich</T></View>;
+  if (!token) return <View style={st.header}>{left}<Pressable onPress={() => router.push(`/login?role=${role}`)} style={st.pillBtn}><T w="semibold" size={16} color="#fff">Anmelden</T></Pressable></View>;
+  return (
+    <View style={st.header}>{left}
+      <View style={[st.row, { gap: 14 }]}><Bell count={me?.unreadNotifications ?? 0} />
+        <Pressable onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} style={st.avatar}><T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T></Pressable>
+      </View>
+    </View>
+  );
+}
+export function Bell({ count }: { count: number }) {
+  return <Pressable onPress={() => router.push('/notifications')} hitSlop={8} accessibilityLabel="Benachrichtigungen"><Icon name="bell" size={26} />{count > 0 && <View style={st.bellDot} />}</Pressable>;
+}
+export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
+  return (
+    <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }]}>
+      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityLabel="Zurück" style={{ padding: 6 }}><Icon name="back" size={24} /></Pressable>
+      <View style={{ flex: 1 }}><T w="bold" size={19} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>
+      {right}
+    </View>
+  );
+}
+export function HeaderTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
+  return <View style={[st.header, { paddingTop: 12 }]}><View style={{ flex: 1 }}><T w="bold" size={21} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>{right}</View>;
+}
+
+/* ---------- Buttons ---------- */
+export function Button({ label, onPress, kind = 'primary', disabled, loading, arrow, small, style }: {
+  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
+}) {
+  const off = disabled || kind === 'grey';
+  const bg = off ? C.grey : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
+  const fg = off ? '#fff' : kind === 'outline' || kind === 'link' ? C.blue : '#fff';
+  return (
+    <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
+      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
+        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.blue }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
+      {loading ? <ActivityIndicator color={fg} /> : <><T w="semibold" size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
+    </Pressable>
+  );
+}
+export function LinkBtn({ label, onPress, color = C.blue, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
+  return <Pressable onPress={onPress} hitSlop={6} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
+}
+
+/* ---------- Karten & Hinweise ---------- */
+export function Card({ children, style, onPress, padded }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; padded?: boolean }) {
+  const s = [st.card, padded && { padding: 16 }, style];
+  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
+}
+export const Soft = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
+export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
+  return (
+    <View style={[st.info, plain && { backgroundColor: 'transparent', padding: 0 }]}>
+      <IconFill name={icon ?? 'info'} size={22} color={tone === 'grey' ? C.slate : C.blue} />
+      <View style={{ flex: 1 }}>{typeof children === 'string' ? <T size={15}>{children}</T> : children}</View>
+      {onClose && <Pressable onPress={onClose} hitSlop={10}><Icon name="x" size={22} /></Pressable>}
+    </View>
+  );
+}
+export function Chip({ label, tone = 'green', dot, big, wide }: { label: string; tone?: 'green' | 'grey' | 'orange' | 'blue'; dot?: boolean; big?: boolean; wide?: boolean }) {
+  const bg = { green: C.greenBg, grey: C.greyBg, orange: C.orangeBg, blue: C.soft }[tone];
+  const fg = { green: C.green, grey: C.greyText, orange: C.orange, blue: C.navy }[tone];
+  return (
+    <View style={[st.chip, { backgroundColor: bg }, big && { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }, wide && { alignSelf: 'stretch', justifyContent: 'center' }]}>
+      {tone === 'green' && !dot ? <IconFill name="ok" size={big ? 20 : 15} color={C.green} /> : dot ? <View style={[st.dot, { backgroundColor: tone === 'blue' ? C.blue : fg }]} /> : null}
+      <T w="semibold" size={big ? 17 : 13} color={fg}>{label}</T>
+    </View>
+  );
+}
+const LOCAL: Record<string, any> = {
+  hero: require('@/assets/images/products/hero.jpg'), sessel: require('@/assets/images/products/sessel.jpg'), sesselbig: require('@/assets/images/products/sesselbig.jpg'),
+};
+export function Thumb({ uri, local, size = 72, h, radius = 12 }: { uri?: string | null; local?: keyof typeof LOCAL; size?: number; h?: number; radius?: number }) {
+  if (!local && !uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
+  const src = local ? LOCAL[local] : { uri: uri! };
+  return <Image source={src} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
+}
+export function Stars({ value, size = 16 }: { value: number; size?: number }) {
+  return <View style={st.row}>{[1, 2, 3, 4, 5].map(i => <IconFill key={i} name="star" size={size} color={value >= i - 0.25 ? C.star : value >= i - 0.75 ? '#F8C977' : C.starOff} />)}</View>;
+}
+export function Avatar({ initials, size = 48, color = '#1B3C96' }: { initials: string; size?: number; color?: string }) {
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={size * 0.36} color="#fff">{initials}</T></View>;
+}
+export function Task({ icon = 'task', kicker = 'Deine nächste Aufgabe', title, text, children, inline }: { icon?: IconName | 'alert'; kicker?: string | null; title: string; text?: ReactNode; children?: ReactNode; inline?: boolean }) {
+  const ico = icon === 'alert' ? <IconFill name="alert" size={28} color={C.orange} /> : <Icon name={icon} size={inline ? 34 : 26} color={C.orange} />;
+  return (
+    <View style={st.task}>
+      {inline || kicker === null
+        ? <View style={[st.row, { gap: 12 }]}>{ico}<T w="extrabold" size={22} color={C.navy} style={{ flex: 1, lineHeight: 27 }}>{title}</T></View>
+        : <><View style={[st.row, { gap: 10 }]}>{ico}<T size={17} color={C.navy}>{kicker}</T></View><T w="extrabold" size={22} color={C.navy} style={{ lineHeight: 27 }}>{title}</T></>}
+      {typeof text === 'string' ? <T size={15}>{text}</T> : text}
+      {children}
+    </View>
+  );
+}
+export function NumSteps({ labels, done, small }: { labels: string[]; done: number; small?: boolean }) {
+  const d = small ? 24 : 32;
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      <View style={{ position: 'absolute', left: '16%', right: '16%', top: d / 2 - 1, height: 2, backgroundColor: C.stepLine }} />
+      {labels.map((l, i) => (
+        <View key={i} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+          <View style={[{ width: d, height: d, borderRadius: d / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.stepLine, backgroundColor: '#fff' }, i <= done && { backgroundColor: C.blue, borderColor: C.blue }]}>
+            <T w="bold" size={small ? 12 : 15} color={i <= done ? '#fff' : C.navy}>{i + 1}</T></View>
+          {!!l && <T w="semibold" size={small ? 12.5 : 14} color={C.navy} center style={{ lineHeight: small ? 15 : 17 }}>{l}</T>}
+        </View>
+      ))}
+    </View>
+  );
+}
+export function StatusSteps({ labels, current }: { labels: string[]; current: number }) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      <View style={{ position: 'absolute', left: '12%', right: '12%', top: 17, height: 2, backgroundColor: '#CFDAF3' }} />
+      {labels.map((l, i) => {
+        const s = i < current ? 'done' : i === current ? 'cur' : 'todo';
+        return (
+          <View key={l} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
+            <View style={[{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#CFDAF3', backgroundColor: '#fff' },
+              s !== 'todo' && { backgroundColor: C.blue, borderColor: s === 'cur' ? '#BCD0FB' : C.blue }]}>
+              {s === 'done' ? <Icon name="check" size={16} color="#fff" strokeWidth={3} /> : <T w="semibold" color={s === 'cur' ? '#fff' : C.muted}>{i + 1}</T>}
+            </View>
+            <T size={13} w={s === 'cur' ? 'bold' : 'regular'} color={s === 'cur' ? C.navy : C.ink} center>{l}</T>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return <View style={[st.row, { justifyContent: 'space-between', marginTop: 4 }]}><T w="bold" size={19} color={C.navy}>{title}</T>
+    {action && <Pressable onPress={onAction} style={[st.row, { gap: 2 }]}><T w="semibold" size={14} color={C.blue}>{action}</T><Icon name="right" size={14} color={C.blue} /></Pressable>}</View>;
+}
+export function Row({ icon, label, value, onPress, right, top }: { icon?: IconName; label: ReactNode; value?: ReactNode; onPress?: () => void; right?: ReactNode; top?: boolean }) {
+  const body = <>
+    {icon && <Icon name={icon} size={22} />}
+    <View style={{ flex: 1 }}>{typeof label === 'string' ? <T size={15.5}>{label}</T> : label}</View>
+    {value != null && (typeof value === 'string' ? <T w="medium" size={15} style={{ textAlign: 'right' }}>{value}</T> : value)}
+    {right}{onPress && !right && <Icon name="right" size={20} />}
+  </>;
+  const s = [st.listRow, top && { alignItems: 'flex-start' as const }];
+  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable> : <View style={s}>{body}</View>;
+}
+export const List = ({ children }: { children: ReactNode }) => {
+  const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return <Card>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</Card>;
+};
+export function Toggle({ value, onChange, locked }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean }) {
+  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
+    style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
+}
+export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
+  return <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 12 }}><Icon name={icon} size={44} color="#3C4D80" /><T w="bold" size={18} color={C.navy} center>{title}</T><T color={C.muted} center>{text}</T>{children}</View>;
+}
+export const Loading = () => <View style={{ padding: 40, alignItems: 'center' }}><ActivityIndicator color={C.blue} size="large" /></View>;
+export const ErrorText = ({ children }: { children?: string | null }) => children ? <T size={13.5} color={C.red} style={{ marginTop: -8 }}>{children}</T> : null;
+
+/* ---------- Formulare ---------- */
+export function Field({ label, icon, value, onChangeText, error, suffix, keyboardType, placeholder, multiline, secure, autoCapitalize }: {
+  label?: string; icon?: IconName; value: string; onChangeText: (v: string) => void; error?: string | null; suffix?: string; keyboardType?: KeyboardTypeOptions; placeholder?: string; multiline?: boolean; secure?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
+}) {
+  const [focus, setFocus] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={[st.field, focus && { borderColor: C.blue }, !!error && { borderColor: C.red }, multiline && { alignItems: 'flex-start' }]}>
+        {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
+        <View style={{ flex: 1 }}>
+          {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
+          <TextInput value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
+            keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
+            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: multiline ? 16 : 17, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+        </View>
+        {suffix ? <T w="semibold" size={17} color={C.navy}>{suffix}</T> : null}
+      </View>
+      {error ? <T size={13.5} color={C.red}>{error}</T> : null}
+    </View>
+  );
+}
+export function Select<V extends string>({ label, icon, value, options, onChange }: { label: string; icon?: IconName; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find(o => o.value === value);
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} style={st.field} accessibilityRole="button">
+        {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
+        <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>{label}</T><T w="medium" size={17}>{cur?.label ?? 'Bitte wählen'}</T></View>
+        <Icon name="down" size={22} />
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
+        {options.map(o => <Pressable key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} style={[st.listRow, { paddingHorizontal: 4 }]}>
+          <T size={16} w={o.value === value ? 'semibold' : 'regular'} color={o.value === value ? C.blue : C.ink} style={{ flex: 1 }}>{o.label}</T>{o.value === value && <Icon name="check" size={20} color={C.blue} />}</Pressable>)}
+      </Sheet>
+    </>
+  );
+}
+export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+}
+export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} style={[st.check, on && { borderColor: C.blue }]}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+}
+export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} style={[st.slot, on && { backgroundColor: C.blue, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
+      <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? '#fff' : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
+}
+export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
+  return <View style={[st.seg, big && { borderRadius: 20, backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} style={[st.segBtn, big && { paddingVertical: 12, borderRadius: 16 }, on && st.segOn]}>
+      {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />)}
+      <T w="semibold" size={big ? 17 : 14} color={on ? (big && o.dot === C.greenBright ? C.green : C.navy) : C.muted} center>{o.label}</T></Pressable>; })}</View>;
+}
+
+/* ---------- Codes ---------- */
+export function CodeInput({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: boolean }) {
+  const ref = useRef<any>(null);
+  return (
+    <Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
+      {Array.from({ length: 6 }).map((_, i) => (
+        <View key={i} style={[st.codeBox, value.length === i && { borderColor: C.blue }, error && { borderColor: C.red }]}><T w="bold" size={24} color={C.navy}>{value[i] ?? ''}</T></View>
+      ))}
+      <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode"
+        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel="6-stelliger Code" />
+    </Pressable>
+  );
+}
+export function CodeShow({ code }: { code: string }) {
+  return <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 8 }}>{[...code].map((c, i) => <View key={i} style={st.codeShow}><T w="extrabold" size={28} color={C.navy}>{c}</T></View>)}</View>;
+}
+
+/* ---------- Sheet & Toast ---------- */
+export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose} />
+      <View style={[st.sheet, { paddingBottom: 24 + insets.bottom }]}>
+        <View style={st.grab} /><T w="bold" size={21} color={C.navy}>{title}</T>
+        <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
+        {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
+      </View>
+    </Modal>
+  );
+}
+export function ToastView() {
+  const { toast, hideToast } = useSession();
+  const insets = useSafeAreaInsets();
+  if (!toast) return null;
+  return (
+    <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { top: insets.top + 6 }]}>
+      <IconFill name="info" size={22} /><View style={{ flex: 1 }}><T w="bold" color={C.navy}>{toast.title}</T>{toast.text ? <T size={14}>{toast.text}</T> : null}</View>
+    </Pressable>
+  );
+}
+
+/* ---------- Karte (stilisierte Stadtkarte mit Route) ---------- */
+const ROUTE = [[0.18, 0.78], [0.28, 0.66], [0.36, 0.62], [0.46, 0.54], [0.52, 0.44], [0.6, 0.38], [0.7, 0.26], [0.8, 0.2]];
+function pointAt(t: number) {
+  const segs: number[] = []; let total = 0;
+  for (let i = 1; i < ROUTE.length; i++) { const l = Math.hypot(ROUTE[i][0] - ROUTE[i - 1][0], ROUTE[i][1] - ROUTE[i - 1][1]); segs.push(l); total += l; }
+  let d = Math.max(0, Math.min(1, t)) * total;
+  for (let i = 0; i < segs.length; i++) { if (d <= segs[i]) { const k = d / segs[i]; return [ROUTE[i][0] + (ROUTE[i + 1][0] - ROUTE[i][0]) * k, ROUTE[i][1] + (ROUTE[i + 1][1] - ROUTE[i][1]) * k]; } d -= segs[i]; }
+  return ROUTE[ROUTE.length - 1];
+}
+export function MapSvg({ progress = 0.6, car = true, seed = 7, height = 196, radius }: { progress?: number; car?: boolean; seed?: number; height?: number; radius?: boolean }) {
+  const W = 400, H = 240; let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const streets: string[] = [], minor: string[] = [];
+  for (let i = 0; i < 9; i++) { const y = 10 + i * 28 + r() * 10; streets.push(`M-10 ${y} L${W + 10} ${y + (r() - 0.5) * 70}`); }
+  for (let i = 0; i < 11; i++) { const x = 10 + i * 40 + r() * 14; streets.push(`M${x} -10 L${x + (r() - 0.5) * 80} ${H + 10}`); }
+  for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, a = r() * Math.PI; minor.push(`M${x} ${y} l${Math.cos(a) * 40} ${Math.sin(a) * 40}`); }
+  const pts = ROUTE.map(([x, y]) => `${x * W},${y * H}`).join(' ');
+  const done = Array.from({ length: 41 }, (_, k) => { const p = pointAt((k / 40) * progress); return `${p[0] * W},${p[1] * H}`; }).join(' ');
+  const c = pointAt(progress);
+  return (
+    <Svg width="100%" height={height} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
+      <Rect width={W} height={H} fill="#ECEEE9" />
+      <G fill="#D3E7CC"><Path d="M0 150 C40 140 70 170 60 240 L0 240Z" /><Path d="M300 0 L370 0 C360 40 330 60 300 50Z" /><Path d="M150 180 C190 170 220 190 210 230 C180 240 150 230 150 180Z" /><Path d="M40 20 L90 10 L100 50 L50 60Z" /></G>
+      <G stroke="#fff" strokeWidth={2.2} fill="none">{minor.map((d, i) => <Path key={i} d={d} />)}</G>
+      <G stroke="#fff" strokeWidth={5} fill="none">{streets.map((d, i) => <Path key={i} d={d} />)}</G>
+      {radius ? <G><Circle cx={W / 2} cy={H / 2} r={78} fill="#2F6BFF" fillOpacity={0.16} stroke="#2F6BFF" strokeOpacity={0.25} /><Path d={`M${W / 2} ${H / 2 + 6}s14-12.5 14-24a14 14 0 0 0-28 0c0 11.5 14 24 14 24z`} fill={C.blue} /></G> : <>
+        <Polyline points={pts} fill="none" stroke={C.blue} strokeOpacity={0.28} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+        <Polyline points={done} fill="none" stroke={C.blue} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+        <G x={ROUTE[0][0] * W - 17} y={ROUTE[0][1] * H - 40}><Path d="M17 44s17-15 17-28A17 17 0 0 0 0 16c0 13 17 28 17 28z" fill={C.blue} /><Path d="M9 18 17 11l8 7v8h-5v-5h-6v5H9z" fill="#fff" /></G>
+        <Circle cx={ROUTE[7][0] * W} cy={ROUTE[7][1] * H} r={7} fill="#fff" stroke={C.navy} strokeWidth={3} />
+        {car && <G x={c[0] * W - 18} y={c[1] * H - 18}><Circle cx={18} cy={18} r={18} fill={C.navy} stroke="#fff" strokeWidth={3} />
+          <G x={7} y={7} scale={0.92}><Path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6" stroke="#fff" strokeWidth={2} fill="none" strokeLinecap="round" /><Circle cx={7} cy={17} r={2} stroke="#fff" strokeWidth={2} fill="none" /><Circle cx={17} cy={17} r={2} stroke="#fff" strokeWidth={2} fill="none" /></G></G>}
+      </>}
+    </Svg>
+  );
+}
+
+export const st = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: '#fff' },
+  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', ...shadow },
+  bellDot: { position: 'absolute', top: 0, right: 1, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
+  pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 22 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
+  btn: { minHeight: 52, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  btnShadow: { shadowColor: C.blue, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...shadow },
+  info: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: C.soft },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  task: { backgroundColor: C.orangeBg, borderRadius: R.card, padding: 18, paddingLeft: 20, borderLeftWidth: 6, borderLeftColor: C.orange, gap: 8 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  toggle: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D3D8E2', justifyContent: 'center' },
+  knob: { position: 'absolute', left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', ...shadow },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: C.field, borderRadius: R.field, paddingHorizontal: 14, paddingVertical: 10, minHeight: 62, backgroundColor: '#fff' },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#C3CBDC', alignItems: 'center', justifyContent: 'center' },
+  radioIn: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.blue },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderColor: C.line, borderRadius: 14 },
+  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: '#C3CBDC', alignItems: 'center', justifyContent: 'center' },
+  slot: { borderWidth: 1.5, borderColor: C.field, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: '#fff', flexGrow: 1, alignItems: 'center' },
+  seg: { flexDirection: 'row', backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 4, gap: 4 },
+  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10 },
+  segOn: { backgroundColor: '#fff', ...shadow },
+  codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  codeShow: { width: 44, height: 56, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  overlay: { flex: 1, backgroundColor: 'rgba(11,31,91,0.38)' },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingTop: 10, gap: 12 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
+  toast: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 12, alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.line, shadowColor: '#0B1F5B', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+});
+export { Icon, IconFill };

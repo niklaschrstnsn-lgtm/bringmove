@@ -1,0 +1,184 @@
+/* Transport anfragen – 4 Schritte: Gegenstand · Abholung · Lieferung & Zeit · Übersicht */
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Button, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { useSession, refreshAll } from '@/lib/session';
+import { ApiError, type Order } from '@/lib/api';
+import { pickAndUpload } from '@/lib/hooks';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, availableSlots, isoDate, money } from '@/lib/format';
+import { useQuery } from '@tanstack/react-query';
+import { get } from '@/lib/api';
+
+import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
+const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;
+
+function errorsFor(r: Req, step: number) {
+  const e: Record<string, string> = {};
+  if (step === 1) {
+    if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
+    else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
+    const v = Number(r.value.replace(',', '.'));
+    if (!r.value || !(v > 0)) e.value = 'Bitte gib den Warenwert an.'; else if (v > 100) e.value = 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.';
+  }
+  if (step === 2) {
+    if (r.pickupStreet.trim().length < 5 || !/\d/.test(r.pickupStreet)) e.pickupStreet = 'Bitte Straße und Hausnummer angeben.';
+    if (!DISTRICTS[r.pickupZip]) e.pickupZip = /^\d{5}$/.test(r.pickupZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
+    if (r.sellerName.trim().length < 2) e.sellerName = 'Bitte gib den Namen des Verkäufers an.';
+    if (r.sellerPhone.replace(/\D/g, '').length < 9) e.sellerPhone = 'Bitte gültige Handynummer angeben.';
+  }
+  if (step === 3) {
+    if (r.dropStreet.trim().length < 5 || !/\d/.test(r.dropStreet)) e.dropStreet = 'Bitte Straße und Hausnummer angeben.';
+    if (!DISTRICTS[r.dropZip]) e.dropZip = /^\d{5}$/.test(r.dropZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
+    if (!availableSlots(dayToDate(r.day)).includes(r.slot)) e.slot = 'Bitte wähle ein Zeitfenster.';
+  }
+  return e;
+}
+
+function Title({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 34 }}>{t}</T><T size={17}>{s}</T></View>; }
+function ZipHint({ zip }: { zip: string }) { return DISTRICTS[zip] ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{DISTRICTS[zip]} – im Servicegebiet</T></View> : null; }
+function Sum({ icon, label, value, onPress }: { icon: any; label: string; value: string; onPress: () => void }) {
+return (
+  <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: '#fff' }}>
+    <Icon name={icon} size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{label}</T><T>{value}</T></View><T w="semibold" size={14} color={C.blue}>Ändern</T>
+  </Pressable>
+);
+}
+
+export default function RequestWizard() {
+  const params = useLocalSearchParams<{ step?: string; from?: string }>();
+  const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
+  if (params.from && !from.data) return <Screen header={<HeaderSub title="Transport anfragen" />}><View /></Screen>;
+  return <Wizard step0={Number(params.step ?? 1)} from={from.data} />;
+}
+
+function Wizard({ step0, from }: { step0: number; from?: Order }) {
+  const { token, me, draft, saveDraft, showToast } = useSession();
+  const addr = me?.addresses?.[0];
+  const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
+  const [r, setR] = useState<Req>(() => {
+    const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
+      dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
+    if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
+      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes };
+    return (draft as Req) ?? base;
+  });
+  const [step, setStep] = useState(step0);
+  const [showErr, setShowErr] = useState(false);
+  const [netErr, setNetErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [photoInfo, setPhotoInfo] = useState(false);
+  useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
+
+  const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
+  const errs = useMemo(() => (showErr ? errorsFor(r, step) : {}), [r, step, showErr]);
+  const slots = availableSlots(dayToDate(r.day));
+
+  async function addPhoto() {
+    try {
+      if (!token) {
+        const ImagePicker = await import('expo-image-picker');
+        const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+        if (!res.canceled && res.assets[0]) set('photos')([...r.photos, { url: res.assets[0].uri, local: res.assets[0].uri }]);
+        return;
+      }
+      const up = await pickAndUpload('library');
+      if (up) set('photos')([...r.photos, { id: up.id, url: up.url, local: up.local }]);
+    } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Foto konnte nicht hinzugefügt werden.' }); }
+  }
+
+  async function next() {
+    const e = errorsFor(r, step);
+    if (Object.keys(e).length) { setShowErr(true); return; }
+    setShowErr(false);
+    if (step < 4) { setStep(step + 1); return; }
+    if (!token) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
+    if (me && me.registration.done < 3) { await saveDraft(r); router.replace('/customer/verify'); return; }
+    setBusy(true); setNetErr(null);
+    try {
+      await publishDraft(r);
+      await saveDraft(null); await refreshAll();
+      showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
+      router.dismissTo('/customer');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 0) setNetErr(e.message);
+      else { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; showToast({ title: msg }); }
+    } finally { setBusy(false); }
+  }
+  const back = () => { if (step > 1) { setStep(step - 1); setShowErr(false); setNetErr(null); } else router.back(); };
+
+  const Stepper = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 4, marginBottom: 8 }}>
+      {[1, 2, 3, 4].map(i => <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {i > 1 && <View style={{ width: 32, height: 2, backgroundColor: C.stepLine }} />}
+        <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+          i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
+          {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}
+        </View></View>)}
+    </View>
+  );
+
+  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? 'Anmelden und veröffentlichen' : 'Anfrage veröffentlichen';
+  return (
+    <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
+      footer={<Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} />}>
+      {Stepper}
+      {step === 1 && <>
+        <Title t="Gegenstand" s="Was möchtest du versenden?" />
+        <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Grauer Sessel" error={errs.title} />
+        <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
+        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).map(([k, l]) => ({ value: k, label: l }))} />
+        <Field icon="euro" label="Warenwert (bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 12, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
+            <Pressable onPress={() => set('photos')(r.photos.filter((_, k) => k !== i))} style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,31,91,.75)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={14} color="#fff" /></Pressable></View>)}
+          {r.photos.length < 3 && <Pressable onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <Icon name="camera" size={24} color={C.blue} /><T size={13.5} center>Fotos{'\n'}hinzufügen</T></Pressable>}
+          {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
+        </View>
+        <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.'}</Info>
+      </>}
+      {step === 2 && <>
+        <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
+        {addr && <Pressable onPress={() => setR(x => ({ ...x, pickupStreet: addr.street, pickupZip: addr.zip }))} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}><IconFill name="pin" size={16} /><T w="semibold" size={14} color={C.navy}>{addr.street} verwenden</T></Pressable>}
+        <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="z. B. Heidelberger Straße 12" error={errs.pickupStreet} />
+        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="64285" error={errs.pickupZip} />
+        <ZipHint zip={r.pickupZip} />
+        <T w="bold" size={16} color={C.navy}>Verkäufer</T>
+        <Field icon="user" label="Name des Verkäufers" value={r.sellerName} onChangeText={set('sellerName')} error={errs.sellerName} />
+        <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />
+        <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Fahrer die Abholung bestätigen.</Info>
+      </>}
+      {step === 3 && <>
+        <Title t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />
+        <Field icon="flag" label="Straße und Hausnummer" value={r.dropStreet} onChangeText={set('dropStreet')} placeholder="z. B. Frankfurter Landstraße 88" error={errs.dropStreet} />
+        <Field label="PLZ" value={r.dropZip} onChangeText={set('dropZip')} keyboardType="number-pad" placeholder="64291" error={errs.dropZip} />
+        <ZipHint zip={r.dropZip} />
+        <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. 2. OG, kein Aufzug" />
+        <T w="bold" size={16} color={C.navy}>Abholzeitfenster</T>
+        <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: availableSlots(dayToDate(d)).includes(x.slot) ? x.slot : availableSlots(dayToDate(d))[0] ?? '' }))} />
+        <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} />
+        <ErrorText>{errs.slot}</ErrorText>
+      </>}
+      {step === 4 && <>
+        <Title t="Übersicht" s="Prüfe deine Anfrage." />
+        <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={() => setStep(1)} />
+        <Sum icon="expand" label="Größe" value={`${r.size} · Warenwert ${money(Number(r.value.replace(',', '.')))}`} onPress={() => setStep(1)} />
+        <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={() => setStep(2)} />
+        <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
+        <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
+          : <Info>Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.</Info>}
+      </>}
+      <Sheet visible={discard} onClose={() => setDiscard(false)} title="Anfrage verwerfen?" actions={<><Button label="Verwerfen" kind="danger" onPress={async () => { await saveDraft(null); setDiscard(false); router.dismissTo('/customer'); }} /><Button label="Weiter bearbeiten" kind="outline" onPress={() => setDiscard(false)} /></>}>
+        <T>Deine Eingaben gehen verloren.</T>
+      </Sheet>
+      <Sheet visible={photoInfo} onClose={() => setPhotoInfo(false)} title="Warum Fotos?" actions={<Button label="Verstanden" onPress={() => setPhotoInfo(false)} />}>
+        <T>Fotos helfen Fahrern, Größe und Gewicht besser einzuschätzen – so bekommst du passendere Angebote. Bitte nur den Gegenstand fotografieren.</T>
+      </Sheet>
+    </Screen>
+  );
+}

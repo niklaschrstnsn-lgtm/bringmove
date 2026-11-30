@@ -1,0 +1,85 @@
+{
+  "expo": {
+    "name": "BringMove",
+    "slug": "bringmove",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "bringmove",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "de.bringmove.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "BringMove nutzt die Kamera für Fotos deines Gegenstands, Pflichtfotos und das Live-Selfie.",
+        "NSPhotoLibraryUsageDescription": "BringMove nutzt deine Fotos, um deinen Gegenstand zu zeigen.",
+        "NSLocationWhenInUseUsageDescription": "Während einer Fahrt sehen Kunden deinen Standort und die Ankunftszeit."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "de.bringmove.app",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 240
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "color": "#1351E8"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "BringMove nutzt die Kamera für Fotos deines Gegenstands, Pflichtfotos und das Live-Selfie.",
+          "photosPermission": "BringMove nutzt deine Fotos, um deinen Gegenstand zu zeigen."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Während einer Fahrt sehen Kunden deinen Standort und die Ankunftszeit."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "reactCompiler": true
+    },
+    "extra": {
+      "apiUrl": "http://localhost:4000",
+      "eas": {
+        "projectId": ""
+      }
+    },
+    "backgroundColor": "#000000"
+  }
+}

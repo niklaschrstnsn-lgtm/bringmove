@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { useAction, useOrder } from '@/lib/hooks';
+import { post } from '@/lib/api';
+import { ago, dmy, firstName, hm, money, rating } from '@/lib/format';
+
+const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
+
+export default function OrderDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const q = useOrder(id);
+  const { run, busy } = useAction();
+  const [cancel, setCancel] = useState(false);
+  if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
+  const o = q.data, d = o.driver;
+  const ride = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'].includes(o.status);
+  const chat = () => router.push(`/chat/${encodeURIComponent(o.thread!)}`);
+  return (
+    <Screen header={<HeaderSub title="Auftrag" />}>
+      {o.delay?.status === 'pending' && d && <Task icon="clock" title={`${d.name} verspätet sich`} text={`Neue Ankunftszeit: ${o.delay.time} Uhr statt ${o.window.slot} Uhr`}><Button label="Antworten" onPress={() => router.push(`/customer/delay/${o.id}`)} style={{ marginTop: 8 }} /></Task>}
+      {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
+      {o.status === 'open' && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount} Fahrerangebot(e) · veröffentlicht {ago(o.createdAt)}</T>
+        {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}</Soft>}
+      {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : 'Dieser Auftrag wurde storniert.'}</Info>}
+      {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
+      <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
+        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size} · Warenwert {money(o.value)}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}</View></Card>
+      {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
+        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={d.rating ?? 0} size={14} /><T size={14}>{rating(d.rating)}</T></View><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
+        {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}
+      <List>
+        <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
+        <Row icon="pin" label="Abholung" value={`${o.pickup.street}\n${o.pickup.district}`} />
+        <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
+        {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
+      </List>
+      {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} /><T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName} gesendet. {firstName(d.name)} braucht ihn bei der Abholung.</T></Card>}
+      {ride && d && (o.status === 'at_dropoff'
+        ? <Card padded style={{ gap: 8 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${o.id}`)} /></Card>
+        : <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="lock" size={22} color={C.muted} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><T size={13} color={C.muted}>Wird freigegeben, sobald {firstName(d.name)} am Lieferort ist.</T></View></Card>)}
+      {o.status === 'in_transit' && <Button label="Live-Standort anzeigen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
+      {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
+      {o.status === 'delivered' && !o.myRating && <Button label="Fahrer bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
+      <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
+      {o.status === 'confirmed' && <LinkBtn label="Auftrag stornieren" color={C.red} onPress={() => setCancel(true)} />}
+      {['delivered', 'cancelled', 'expired'].includes(o.status) && <Button label="Ähnlichen Transport erneut anfragen" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { from: o.id } })} />}
+      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Auftrag stornieren?" actions={<><Button label="Stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Auftrag storniert' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
+        <T>Bis zur Abholung ist die Stornierung kostenlos. {d?.name} wird informiert.</T>
+      </Sheet>
+    </Screen>
+  );
+}

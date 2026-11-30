@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, SectionHeader, Sheet, T } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { useSession } from '@/lib/session';
+import { useAction } from '@/lib/hooks';
+import { del } from '@/lib/api';
+import { dmy } from '@/lib/format';
+
+export default function Profile() {
+  const { token, me, logout } = useSession();
+  const { run, busy, error } = useAction();
+  const [sheet, setSheet] = useState<'logout' | 'delete' | null>(null);
+  const header = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
+      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell count={me.unreadNotifications} /><View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={17} color="#fff">{me.firstName[0]}</T></View></View>}
+    </View>
+  );
+  if (!token || !me) return <Screen header={header}><Empty icon="user" title="Nicht angemeldet" text="Melde dich an, um dein Profil zu sehen."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
+  const d = me.driver;
+  const menu = (
+    <List>
+      <Row label="Passwort" onPress={() => router.push('/password')} />
+      <Row label="Benachrichtigungen" onPress={() => router.push('/settings')} />
+      <Row label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
+      <Row label="Hilfe" onPress={() => router.push('/help')} />
+      <Row label="Datenschutz" onPress={() => router.push('/privacy')} />
+      <Row label="Abmelden" onPress={() => setSheet('logout')} />
+      <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
+    </List>
+  );
+  const nameRow = <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft2 }}><Icon name="lock" size={22} /><View><T w="bold" size={16} color={C.navy}>{me.firstName} {me.lastName}</T><T size={13} color={C.muted}>Änderung nur über den Support</T></View></View>;
+  return (
+    <Screen header={header}>
+      <View style={{ alignSelf: 'center', width: 92, height: 92, borderRadius: 46, backgroundColor: '#1B3C96', alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={36} color="#fff" style={{ lineHeight: 42 }}>{me.initials}</T></View>
+      <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
+      {!d ? <>
+        <List>
+          {nameRow}
+          <Row icon="userPlus" label={me.middleName || 'Zweiter Vorname (optional)'} right={<Pressable onPress={() => router.push('/edit/middleName')}><T w="semibold" size={14} color={C.blue}>{me.middleName ? 'Ändern' : 'Hinzufügen'}</T></Pressable>} />
+          <Row icon="mail" label={me.email} right={<Pressable onPress={() => router.push('/edit/email')}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
+          <Row icon="phone" label={me.phone ?? 'Keine Handynummer'} right={<Pressable onPress={() => router.push('/edit/phone')}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
+        </List>
+        <T w="bold" size={18} color={C.navy}>Gespeicherte Adressen (optional)</T>
+        {!!me.addresses.length && <List>{me.addresses.map(a => <Row key={a.id} top label={<View style={{ flexDirection: 'row', gap: 10 }}><IconFill name="pin" size={22} /><View><T w="bold">{a.label}</T><T>{a.street},{'\n'}{a.district}</T></View></View>} right={<Pressable onPress={() => router.push(`/address/${a.id}`)}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />)}</List>}
+        {me.addresses.length < 5 && <Pressable onPress={() => router.push('/address/new')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>{me.addresses.some(a => a.label === 'Lieferadresse') ? 'Adresse' : 'Lieferadresse'} hinzufügen</T></Pressable>}
+      </> : <>
+        <List>{nameRow}{me.birthDate ? <Row icon="cal" label="Geburtsdatum" value={me.birthDate} /> : null}</List>
+        <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
+        <Card>
+          <Row icon="car" label="Fahrzeugtyp" value={d.vehicle.type ?? '–'} />
+          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.area || '–'} /></View>
+          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="id" label="Kennzeichen" value={d.vehicle.plate ?? '–'} /></View>
+          <Pressable onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
+        </Card>
+        <Info>Änderungen an Fahrzeugtyp oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
+        <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
+        <List>
+          <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
+          <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
+        </List>
+        <T w="bold" size={18} color={C.navy}>Verifizierung</T>
+        <Card padded style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'rejected' ? 'alert' : 'ok'} size={22} color={d.verification === 'rejected' ? C.orange : C.green} /><T size={16}>Ausweis – <T w="bold" color={d.verification === 'rejected' ? C.orange : C.green}>{d.verification === 'rejected' ? 'Nicht bestätigt' : d.verification === 'incomplete' ? 'Fehlt' : 'Geprüft'}</T></T></View>
+          <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.selfieStatus === 'ok' ? 'ok' : 'pending'} size={22} color={d.selfieStatus === 'ok' ? C.green : C.disabled} /><T size={16}>Live-Selfie – {d.selfieStatus === 'ok' ? <T w="bold" color={C.green}>Geprüft</T> : 'Prüfung ausstehend'}</T></View>
+          <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'verified' ? 'ok' : 'pending'} size={22} color={d.verification === 'verified' ? C.green : C.disabled} /><T size={16}>Fahrzeugdaten – {d.verification === 'verified' ? <T w="bold" color={C.green}>Geprüft</T> : 'In Prüfung'}</T></View>
+          {d.lastSelfieAt && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={20} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}
+        </Card>
+        <SectionHeader title="Bewertungen" action="Alle anzeigen" onAction={() => router.push(`/reviews/${me.id}`)} />
+      </>}
+      {menu}
+      <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Abmelden?" actions={<><Button label="Abmelden" onPress={async () => { setSheet(null); await logout(); router.replace('/'); }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}><T>Du kannst dich jederzeit wieder anmelden.</T></Sheet>
+      <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        <T>Deine Daten werden gelöscht. Abgeschlossene Aufträge bleiben aus rechtlichen Gründen anonymisiert gespeichert.</T>
+        {error && <Info>{error}</Info>}
+      </Sheet>
+    </Screen>
+  );
+}

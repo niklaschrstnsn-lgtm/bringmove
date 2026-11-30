@@ -225,6 +225,28 @@ CREATE TABLE IF NOT EXISTS waitlist (
   UNIQUE (role, email)
 );
 
+CREATE TABLE IF NOT EXISTS payout_accounts (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  holder TEXT NOT NULL,
+  iban_enc TEXT NOT NULL,
+  iban_masked TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS payouts (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  amount_cents INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('requested','processing','paid','failed')),
+  holder TEXT NOT NULL,
+  iban_enc TEXT NOT NULL,
+  iban_masked TEXT NOT NULL,
+  reference TEXT NOT NULL,
+  fail_reason TEXT,
+  created_at INTEGER NOT NULL,
+  paid_at INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,
@@ -240,6 +262,10 @@ export function openDb(path = config.dbPath) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  // Migrationen für bestehende Datenbanken
+  const cols = (db.prepare('PRAGMA table_info(orders)').all() as Row[]).map(c => c.name);
+  if (!cols.includes('fee_cents')) db.exec('ALTER TABLE orders ADD COLUMN fee_cents INTEGER');
+  if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
   return db;
 }
 

@@ -1,0 +1,104 @@
+# BringMove
+
+Transport-Marktplatz für Darmstadt: Kunden fragen einen Transport an, geprüfte Fahrer machen Angebote, der Kunde wählt aus. Abholung und Übergabe werden mit 6-stelligen Codes und Pflichtfotos abgesichert.
+
+| Ordner | Inhalt |
+|---|---|
+| [`app/`](app) | Handy-App (React Native / Expo SDK 58, Expo Router, TypeScript) – Kunden- und Fahrerbereich |
+| [`backend/`](backend) | API (Node.js ≥ 22.13, Fastify, SQLite) – Konten, Aufträge, Angebote, Codes, SMS, Push, Chat, Support |
+| [`prototype/`](prototype) | Klickbarer HTML-Prototyp ohne Backend (Design-Referenz) |
+
+## Schnellstart (lokal)
+
+```bash
+# 1. Backend
+cd backend
+npm install
+npm run seed                      # Demo-Daten anlegen
+AUTO_APPROVE_IDENTITY=true npm run dev   # API auf http://localhost:4000
+
+# 2. App (zweites Terminal)
+cd app
+npm install
+npx expo start                    # QR-Code mit Expo Go scannen, oder "w" für den Browser
+```
+
+Auf dem Handy erreicht die App das Backend automatisch über die IP des Rechners, auf dem `expo start` läuft (gleiches WLAN). Eine andere Adresse setzt du mit `EXPO_PUBLIC_API_URL=http://192.168.x.x:4000 npx expo start`.
+
+**Demo-Konten** (Passwort für alle: `BringMove!2026`)
+
+| Rolle | E-Mail |
+|---|---|
+| Kunde | niklas.berger@mail.de |
+| Fahrer | jonas.meier@mail.de |
+| Weitere Fahrer | murat.aydin@mail.de, lena.kraus@mail.de |
+
+Am besten zwei Geräte bzw. ein Gerät und einen Browser nehmen: eins als Kunde, eins als Fahrer.
+
+## Startseite
+
+Die Startseite ist Landingpage und zentraler Einstieg (`app/src/components/StartPage.tsx`):
+
+- **Header:** Menü, BringMove-Logo, Benachrichtigungen (nur angemeldet). **Hero:** „Du kaufst etwas. Wir bringen es zu dir.“ mit Darmstadt-Motiv und den 4 Schritten.
+- **„Jetzt Lieferung buchen“:** Gäste starten den bestehenden Buchungsablauf (Anfrage wird gespeichert, am Ende Anmeldung/Registrierung). Angemeldete Kunden buchen direkt, bei unvollständiger Registrierung zuerst die Identitätsprüfung.
+- **Als Kunde / Als Fahrer registrieren, Anmelden, Fahrerwerbung, Hilfe:** führen in die vorhandene Registrierung (Rolle vorausgewählt), Anmeldung und Hilfe – es gibt keine zweite Anmeldung.
+- **Angemeldete Kunden** sehen statt Registrierung und Anmeldung ihre nächste Aufgabe und die laufenden Aufträge (echte Daten, mit Status und Link zum Auftrag).
+
+Das Darmstadt-Bild und das Auto stammen aus dem Design-Entwurf. Für den Store-Start am besten durch lizenzierte Fotos ersetzen: `app/assets/images/brand/hero-darmstadt.jpg` und `promo-car.jpg`.
+
+## Ablauf eines Auftrags
+
+```
+open ──Angebot annehmen──▶ confirmed ──„Ich bin am Abholort“──▶ at_pickup
+  ▲                            │                                    │ Abholcode des Verkäufers + 2 Pflichtfotos
+  │ Fahrer storniert           │ Kunde storniert (kostenlos)        ▼
+  └────────────────────────────┤                               in_transit ──„Ich bin am Lieferort“──▶ at_dropoff
+                               ▼                                                                       │ Übergabecode des Kunden + 2 Fotos
+                           cancelled          Zeitfenster vorbei ohne Annahme → expired                ▼
+                                                                                                   delivered → Bewertung
+```
+
+Umgesetzte Regeln (alle serverseitig geprüft):
+- Warenwert max. 100 €, verbotene Gegenstände (Tiere, Gefahrstoffe, Lebensmittel, Waffen …) werden abgelehnt, Adressen müssen im Servicegebiet liegen (PLZ 642xx, Griesheim, Pfungstadt).
+- Anfragen nur mit bestätigter Handynummer (SMS-Code) und bestätigter Identität.
+- Fahrer sehen vor der Annahme nur Stadtteile; Abholadresse nach Annahme, Lieferadresse erst nach bestätigter Abholung.
+- Bei Annahme bekommt der Verkäufer seinen Abholcode per SMS. Den Übergabecode sieht der Kunde erst, wenn der Fahrer am Lieferort ist und der Kunde die Prüf-Checkliste bestätigt hat. Nach 3 Fehlversuchen ist der Code gesperrt.
+- Verspätung: Fahrer schlägt eine neue Zeit vor, sie gilt erst nach Bestätigung durch den Kunden.
+- Fahrer storniert → Anfrage wieder offen, zuvor abgelehnte Angebote werden wieder gültig.
+- Fahrer: online und Angebote nur mit bestandener Prüfung und gültigem Live-Selfie; Fahrzeugänderung löst Neuprüfung aus; Standort wird nur während einer aktiven Fahrt übertragen.
+- Konto löschen ist gesperrt, solange ein Auftrag läuft.
+- Bewertungen werden sichtbar, wenn beide bewertet haben oder nach 14 Tagen.
+- Benachrichtigungen: „Probleme/Stornierungen“ und „Sicherheitsrelevantes“ kommen immer per Push, der Rest je nach Einstellung. Gelesene Meldungen werden nach 90 Tagen gelöscht.
+
+## Verdienst & Auszahlung (Fahrer)
+
+- Bei jeder Übergabe wird der Fahrerverdienst festgeschrieben: Auftragspreis minus Servicegebühr (`PLATFORM_FEE_PERCENT`, Standard 10 %).
+- Der Fahrer verbindet sein Bankkonto (IBAN mit Prüfsumme, Kontoinhaber muss zum geprüften Namen passen, Bestätigung per Passwort). Die IBAN wird AES-256-GCM-verschlüsselt gespeichert; jede Änderung löst eine Sicherheits-Benachrichtigung aus.
+- „Jetzt auszahlen“ ab `MIN_PAYOUT_EUR` (Standard 10 €). Verdienst aus Fahrten mit offenem Support-Fall wird zurückgehalten.
+- Auszahlen läuft über den Support: `GET /api/admin/payouts.sepa.xml` erzeugt eine SEPA-Sammelüberweisung (pain.001) für alle beantragten Auszahlungen, die du im Online-Banking hochlädst. Danach `POST /api/admin/payouts/:id/paid` – der Fahrer bekommt eine Push-Nachricht.
+- Wer automatisch auszahlen will, ersetzt diesen Schritt durch Stripe Connect oder einen anderen Zahlungsdienst (dafür muss auch die Kundenzahlung angebunden werden).
+
+## Animationen
+
+- **Start:** Das System-Startbild (schwarzer Grund, leuchtendes BringMove-Logo) geht nahtlos in ein animiertes Intro über – das Logo leuchtet auf, „BringMove“ erscheint Buchstabe für Buchstabe, das Paket fährt los und gibt die App frei (`app/src/components/Intro.tsx`).
+- **Fahrt abgeschlossen:** Konfetti, animierter Haken, Verdienst zählt hoch, Vibration, direkt den Kunden bewerten (`app/src/app/driver/complete/[id].tsx`).
+- Außerdem: einblendende Karten, animierter Statuswechsel auf der Kunden-Startseite, pulsierender Online-Punkt, wachsende Balken im Verdienst-Diagramm. Die Einstellung „Bewegung reduzieren“ des Systems wird respektiert.
+
+## Für den Live-Betrieb
+
+| Thema | Was zu tun ist |
+|---|---|
+| **SMS** | Twilio-Konto anlegen und `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` setzen. Ohne diese Werte landen SMS in der Konsole und unter `GET /api/admin/sms`. |
+| **Push** | Für Push-Tokens braucht die App ein EAS-Projekt: `npx eas-cli@latest init` im Ordner `app/`, danach steht die `projectId` in `app.json`. Push funktioniert nur in einem Development- oder Store-Build, nicht im Browser. |
+| **Ausweis- & Fahrerprüfung** | Aktuell prüft der Support über die Admin-Endpunkte (`/api/admin/drivers/:id/verify` usw.). Für automatische Prüfung einen Ident-Dienst anbinden (z. B. IDnow, Veriff); die Stellen sind im Code markiert. |
+| **Zahlungen** | Fahrer-Auszahlungen laufen per SEPA-Datei (siehe oben). Die Bezahlung durch den Kunden ist noch nicht angebunden – dafür einen Zahlungsdienst (z. B. Stripe, Mollie, PayPal) wählen. |
+| **Sicherheit** | `NODE_ENV=production`, langes `JWT_SECRET`, `ADMIN_KEY` setzen; Backend hinter HTTPS betreiben. |
+| **Hosting** | Das Backend ist ein einzelner Node-Prozess mit SQLite-Datei (`DB_PATH`) und Upload-Ordner (`UPLOAD_DIR`) – z. B. auf Fly.io, Railway oder einem kleinen VPS mit dauerhaftem Speicher. |
+| **App-Stores** | `npx eas-cli@latest build -p ios` bzw. `-p android`, danach `eas submit`. |
+
+## Tests
+
+```bash
+cd backend && npm test        # Integrationstests: kompletter Auftrag, Stornierung, Sitzungen
+cd app && npm run lint && npm run typecheck
+```

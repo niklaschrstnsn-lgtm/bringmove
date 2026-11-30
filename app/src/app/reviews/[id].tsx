@@ -1,0 +1,25 @@
+import { View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { Avatar, Card, HeaderSub, Info, Loading, Screen, Stars, T } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { get, type DriverPublic } from '@/lib/api';
+import { dmy, rating } from '@/lib/format';
+
+export default function Reviews() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const q = useQuery({ queryKey: ['reviews', id], queryFn: () => get<{ driver: DriverPublic; reviews: { name: string; stars: number; comment: string; at: number }[] }>(`/drivers/${id}/reviews`) });
+  if (!q.data) return <Screen header={<HeaderSub title="Bewertungen" />}><Loading /></Screen>;
+  const { driver: d, reviews } = q.data;
+  return (
+    <Screen header={<HeaderSub title="Bewertungen" />}>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Avatar initials={d.initials} size={56} color={C.blue} /><T w="bold" size={26} color={C.navy}>{d.name}</T></View>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><T w="extrabold" size={44} color={C.navy} style={{ lineHeight: 52 }}>{d.rating ? rating(d.rating) : '–'}</T><Stars value={d.rating ?? 0} size={30} /></View>
+      <T center>{d.rides} abgeschlossene Fahrten</T>
+      <T w="bold" size={18} color={C.navy}>Letzte geprüfte Kommentare</T>
+      {reviews.map((r, i) => <Card key={i} padded style={{ gap: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" color={C.navy}>{r.name}</T><T>{dmy(r.at)}</T></View><Stars value={r.stars} size={20} /><T>{r.comment || 'Ohne Kommentar'}</T></Card>)}
+      {!reviews.length && <T color={C.muted} center>Noch keine freigegebenen Bewertungen.</T>}
+      <Info>Bewertungen werden freigegeben, sobald beide bewertet haben oder nach 14 Tagen.</Info>
+    </Screen>
+  );
+}

@@ -1,0 +1,215 @@
+/* Bausteine der Startseite (Landingpage + Einstieg für Kunden und Fahrer) */
+import { useState, type ReactNode } from 'react';
+import { Image, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui';
+import { FadeIn } from './anim';
+import { C, shadow } from '@/lib/theme';
+import { useSession } from '@/lib/session';
+import type { Order } from '@/lib/api';
+import { hm, short } from '@/lib/format';
+
+export const LOGO = require('@/assets/images/brand/logo-full.png');
+const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
+const CAR = require('@/assets/images/brand/promo-car.jpg');
+export const LOGO_RATIO = 1200 / 269;
+
+export function Logo({ height = 40 }: { height?: number }) {
+  return <Image source={LOGO} style={{ height, width: height * LOGO_RATIO }} resizeMode="contain" accessibilityLabel="BringMove" />;
+}
+
+/* ---------- Header + Hero (gemeinsam auf dem Darmstadt-Bild) ---------- */
+export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: string }) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { me } = useSession();
+  const w = Math.min(width, 720);
+  const h = w * 568 / 852;
+  const head = 62;
+  return (
+    <ImageBackground source={HERO} resizeMode="cover" style={{ width: '100%', height: h + insets.top, paddingTop: insets.top }} imageStyle={{ top: insets.top > 0 ? 0 : 0 }}>
+      <View style={{ height: head, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
+        <Pressable onPress={onMenu} hitSlop={10} accessibilityLabel="Menü öffnen" style={{ width: 40 }}><Icon name="menu" size={28} /></Pressable>
+        <Logo height={Math.min(46, w * 0.115)} />
+        <View style={{ width: 40, alignItems: 'flex-end' }}>
+          {me ? <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel="Benachrichtigungen">
+            <Icon name="bell" size={27} />{me.unreadNotifications > 0 && <View style={{ position: 'absolute', top: -1, right: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#E5322D', borderWidth: 2, borderColor: '#fff' }} />}
+          </Pressable> : null}
+        </View>
+      </View>
+      <View style={{ paddingHorizontal: 22, paddingTop: Math.max(4, h * 0.03) }}>
+        {greeting && <T w="semibold" size={16} color={C.navy} style={{ marginBottom: 2 }}>{greeting}</T>}
+        <T w="extrabold" size={Math.min(34, w * 0.079)} color={C.navy} style={{ letterSpacing: -0.8, lineHeight: Math.min(38, w * 0.09) }}>Du kaufst etwas.{'\n'}Wir bringen es zu dir.</T>
+        <T w="medium" size={Math.min(20, w * 0.047)} color={C.navy} style={{ marginTop: 8 }}>Einfach. Sicher. Bequem.</T>
+      </View>
+    </ImageBackground>
+  );
+}
+
+/* ---------- So funktioniert BringMove ---------- */
+const STEPS: { label: string; icon: 'cart' | 'car' | 'done' | 'box' }[] = [
+  { label: 'Buchung\nerstellen', icon: 'cart' }, { label: 'Angebote\nerhalten', icon: 'car' }, { label: 'Fahrer\nwählen', icon: 'done' }, { label: 'Lieferung\nerhalten', icon: 'box' },
+];
+export function Steps() {
+  return (
+    <View accessibilityLabel="So funktioniert BringMove: 1. Buchung erstellen, 2. Angebote erhalten, 3. Fahrer wählen, 4. Lieferung erhalten" style={{ paddingHorizontal: 12, marginTop: -26 }}>
+      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 11, height: 2, backgroundColor: '#C9D7F5' }} />
+      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 50, height: 2, backgroundColor: '#DCE5F7' }} />
+      <View style={{ flexDirection: 'row' }}>
+        {STEPS.map((s, i) => (
+          <FadeIn key={s.label} delay={150 + i * 90} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}><T w="bold" size={12} color="#fff" style={{ lineHeight: 14 }}>{i + 1}</T></View>
+            <View style={{ height: 42, justifyContent: 'center', backgroundColor: '#F5F8FE', paddingHorizontal: 4 }}>
+              {s.icon === 'done' ? <IconFill name="ok" size={40} color={C.blue} /> : <Icon name={s.icon} size={36} color={C.blue} strokeWidth={2.2} />}
+            </View>
+            <T size={14} color={C.navy} center style={{ lineHeight: 17 }}>{s.label}</T>
+          </FadeIn>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* ---------- Hauptaktion ---------- */
+export function BookButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Jetzt Lieferung buchen"
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.blue, borderRadius: 34, minHeight: 66, paddingHorizontal: 18, gap: 12,
+        shadowColor: C.blue, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }, pressed && { transform: [{ scale: 0.98 }], backgroundColor: C.blueDark }]}>
+      <Icon name="box" size={28} color="#fff" strokeWidth={2.2} />
+      <View style={{ width: 1.5, height: 32, backgroundColor: 'rgba(255,255,255,0.55)' }} />
+      <T w="bold" size={19} color="#fff" style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Jetzt Lieferung buchen</T>
+      <Icon name="right" size={24} color="#fff" strokeWidth={2.6} />
+    </Pressable>
+  );
+}
+
+/* ---------- Registrierung ---------- */
+export function RegisterCards() {
+  const { width } = useWindowDimensions();
+  const stack = width < 350;
+  const card = (icon: 'user' | 'car', title: string, sub: string, role: 'customer' | 'driver', tint: boolean) => (
+    <Pressable key={role} onPress={() => router.push({ pathname: '/register', params: { role } })} accessibilityRole="button" accessibilityLabel={title}
+      style={({ pressed }) => [{ flex: 1, borderRadius: 20, padding: 14, gap: 8, borderWidth: 1, borderColor: tint ? '#CFDCFA' : C.line, backgroundColor: tint ? '#EEF3FF' : '#fff', ...shadow }, pressed && { transform: [{ scale: 0.98 }] }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {icon === 'user' ? <IconFill name="user" size={34} color={C.navy} /> : <Icon name="car" size={36} color={C.navy} strokeWidth={2.2} />}
+        <View style={{ flex: 1 }} /><Icon name="right" size={20} />
+      </View>
+      <T w="bold" size={17} color={C.navy} style={{ lineHeight: 21 }}>{title}</T>
+      <T size={13.5} color={C.muted}>{sub}</T>
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
+      {card('user', 'Als Kunde registrieren', 'Für deine Lieferungen', 'customer', false)}
+      {card('car', 'Als Fahrer registrieren', 'Verdiene Geld mit deinem Auto', 'driver', true)}
+    </View>
+  );
+}
+export function LoginBlock() {
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /><T size={15} color={C.muted}>Du hast bereits ein Konto?</T><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /></View>
+      <Pressable onPress={() => router.push('/login')} accessibilityRole="button"
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.navy, borderRadius: 30, minHeight: 58, paddingHorizontal: 22, backgroundColor: '#fff' }, pressed && { backgroundColor: C.soft2 }]}>
+        <Icon name="login" size={26} /><T w="bold" size={19} color={C.navy} center style={{ flex: 1 }}>Anmelden</T><Icon name="right" size={22} />
+      </Pressable>
+    </View>
+  );
+}
+
+/* ---------- Fahrerwerbung ---------- */
+export function DriverPromo({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 22, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
+      <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
+      <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
+        <T w="bold" size={18} color={C.navy}>Fahrgeld verdienen?</T>
+        <T size={13.5} color={C.ink}>Entdecke Lieferaufträge in deiner Nähe und verdiene Geld mit deinem eigenen Auto.</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Jetzt Fahrer werden</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
+      </View>
+    </Pressable>
+  );
+}
+
+/* ---------- Hilfe ---------- */
+export function HelpCard() {
+  return (
+    <Card onPress={() => router.push('/help')} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 }}>
+      <Icon name="headset" size={34} color={C.navy} strokeWidth={2.2} />
+      <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Hilfe</T><T size={14}>Antworten auf deine Fragen</T></View>
+      <Icon name="right" size={22} />
+    </Card>
+  );
+}
+
+/* ---------- Laufende Aufträge (nur echte Daten) ---------- */
+const STATUS: Record<string, { label: string; tone: 'blue' | 'green' | 'orange' }> = {
+  open: { label: 'Warte auf Angebote', tone: 'blue' }, confirmed: { label: 'Bestätigt', tone: 'green' }, at_pickup: { label: 'Fahrer am Abholort', tone: 'blue' },
+  in_transit: { label: 'Unterwegs', tone: 'blue' }, at_dropoff: { label: 'Fahrer am Lieferort', tone: 'orange' },
+};
+export function RunningOrders({ orders }: { orders: Order[] }) {
+  if (!orders.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T w="bold" size={19} color={C.navy}>Laufende Aufträge</T>
+        <Pressable onPress={() => router.push('/customer/orders')} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><T w="semibold" size={14} color={C.blue}>Alle anzeigen</T><Icon name="right" size={14} color={C.blue} /></Pressable>
+      </View>
+      {orders.map((o, i) => {
+        const st = o.status === 'open' && o.offerCount ? { label: `${o.offerCount} Angebot${o.offerCount > 1 ? 'e' : ''}`, tone: 'green' as const } : STATUS[o.status];
+        const info = o.status === 'in_transit' ? `Lieferung nach ${short(o.drop.district)}` : o.status === 'open' ? `${short(o.pickup.district)} → ${short(o.drop.district)}` : o.window.label;
+        const to = o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : o.status === 'in_transit' ? `/customer/track/${o.id}` : o.status === 'at_dropoff' ? `/customer/code/${o.id}` : `/customer/order/${o.id}`;
+        return (
+          <FadeIn key={o.id} delay={i * 70}>
+            <Card onPress={() => router.push(to as any)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 }}>
+              <Thumb uri={o.image} size={70} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Chip label={st.label} tone={st.tone} dot={st.tone !== 'green'} />
+                <T w="bold" size={16.5} color={C.navy}>{o.title}</T>
+                <T size={13.5}>{info}{o.driver ? ` · ${o.driver.name}` : ''}</T>
+              </View>
+              <Icon name="right" size={20} />
+            </Card>
+          </FadeIn>
+        );
+      })}
+    </View>
+  );
+}
+export const etaText = (eta: number | null) => (eta ? `Ankunft ca. ${hm(eta)} Uhr` : '');
+
+/* ---------- Menü ---------- */
+export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: () => void; onBook: () => void }) {
+  const { token, me, logout } = useSession();
+  const go = (fn: () => void) => () => { onClose(); setTimeout(fn, 50); };
+  const item = (icon: Parameters<typeof Icon>[0]['name'], label: string, fn: () => void, color: string = C.navy) => (
+    <Pressable key={label} onPress={go(fn)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 }, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} size={22} color={color} /><T w="medium" size={16.5} color={color} style={{ flex: 1 }}>{label}</T><Icon name="right" size={18} color={C.disabled} />
+    </Pressable>
+  );
+  const guest = [
+    item('box', 'Lieferung buchen', onBook), item('login', 'Anmelden', () => router.push('/login')),
+    item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
+    item('car', 'Als Fahrer registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
+    item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz', () => router.push('/privacy')),
+  ];
+  const user = [
+    item('box', 'Lieferung buchen', onBook), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
+    item('msg', 'Nachrichten', () => router.push('/customer/messages')), item('bell', 'Benachrichtigungen', () => router.push('/notifications')),
+    item('user', 'Profil', () => router.push('/customer/profile')), item('headset', 'Hilfe', () => router.push('/help')),
+    item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),
+  ];
+  return (
+    <Sheet visible={open} onClose={onClose} title={token && me ? `Hallo, ${me.firstName}!` : 'Willkommen bei BringMove'}>
+      <View>{token ? user : guest}</View>
+    </Sheet>
+  );
+}
+
+export function Section({ children, gap = 16 }: { children: ReactNode; gap?: number }) {
+  return <View style={{ paddingHorizontal: 18, gap }}>{children}</View>;
+}
+export function useMenu() { const [open, setOpen] = useState(false); return { open, show: () => setOpen(true), hide: () => setOpen(false) }; }
+export { Button };

@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { useAction, useOffers, useOrder } from '@/lib/hooks';
+import { post, type Offer } from '@/lib/api';
+import { money, rating } from '@/lib/format';
+
+export default function Offers() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const o = useOrder(id), offers = useOffers(id);
+  const { run, busy } = useAction();
+  const [pick, setPick] = useState<Offer | null>(null);
+  const [cancel, setCancel] = useState(false);
+  if (!o.data) return <Screen header={<HeaderSub title="Fahrerangebote" />}><Loading /></Screen>;
+  const order = o.data, list = offers.data ?? [];
+  const accept = async () => {
+    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
+    setPick(null); if (r) router.dismissTo('/customer');
+  };
+  return (
+    <Screen header={<HeaderSub title="Fahrerangebote" />}>
+      <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={order.image} size={104} />
+        <View style={{ flex: 1, gap: 6 }}><T w="bold" size={19} color={C.navy}>{order.title}</T><T>{order.pickup.district} →{'\n'}{order.drop.district}</T>
+          <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={16} /><T size={14} style={{ flex: 1 }}>{order.window.label}</T></View></View></Card>
+      {order.status !== 'open' ? <Info>Für diese Anfrage wurde bereits ein Angebot angenommen.</Info>
+        : !list.length ? <Empty icon="users" title="Noch keine Angebote" text={'Fahrer in deiner Nähe wurden informiert.\nNeue Angebote erscheinen hier.'} />
+        : <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
+          {list.map((f, i) => (
+            <Card key={f.id} style={{ padding: 14, gap: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                <Avatar initials={f.driver.initials} />
+                <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
+                  <Pressable onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
+                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="car" size={15} color={C.muted} /><T size={13} color={C.muted}>{f.driver.vehicle}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
+                <T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
+              </View>
+              <Button label="Angebot annehmen" onPress={() => setPick(f)} />
+            </Card>
+          ))}
+          <Info>Andere Angebote werden automatisch abgelehnt. Der Preis ist ein Festpreis inkl. Abholung und Lieferung.</Info>
+        </>}
+      {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
+      <Sheet visible={!!pick} onClose={() => setPick(null)} title="Angebot annehmen?" actions={<><Button label="Angebot annehmen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
+        {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
+          <T size={13} color={C.muted}>Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren.</T></>}
+      </Sheet>
+      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
+        <T>Alle Fahrerangebote verfallen.</T>
+      </Sheet>
+    </Screen>
+  );
+}

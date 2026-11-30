@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { Image, Pressable, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Button, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Soft, T, Card } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { useAction, useOrder } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
+import { del, post, type Order } from '@/lib/api';
+import { ago, money, PRICE_HINT } from '@/lib/format';
+
+export default function Job() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const q = useOrder(id);
+  if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
+  return <JobBody o={q.data} />;
+}
+
+function JobBody({ o }: { o: Order }) {
+  const id = o.id;
+  const { me } = useSession();
+  const { run, busy } = useAction();
+  const [price, setPrice] = useState<number>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? Math.round(lo + hi) / 2; });
+  const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
+  const mine = o.myOffer, pending = mine?.status === 'pending';
+  const online = !!me?.driver?.online;
+  const taken = o.status !== 'open';
+  const p = price;
+  return (
+    <Screen header={<HeaderSub title="Auftrag" />}
+      footer={!taken && online ? <>
+        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)} · Der Kunde wird benachrichtigt.` })} />
+        {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
+      </> : undefined}>
+      <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}>{o.image && <Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="extrabold" size={26} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {o.size}</T></View></View>
+      <T color={C.muted}>{o.category} · {ago(o.createdAt)} eingestellt · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}</T>
+      <List>
+        <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end' }}><T w="medium">{o.pickup.street ?? o.pickup.district}</T>{!o.pickup.street && <T size={12} color={C.muted}>Genaue Adresse nach Bestätigung</T>}</View>} />
+        <Row icon="flag" label="Lieferung" value={o.drop.street ? `${o.drop.street}\n${o.drop.district}` : o.drop.district} />
+        <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
+        <Row icon="euro" label="Warenwert" value={money(o.value)} />
+        {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
+      </List>
+      {taken ? <>
+        <Info tone="grey">{o.driver === undefined && o.customer ? 'Du hast diesen Auftrag erhalten.' : mine?.status === 'rejected' ? 'Der Kunde hat sich für ein anderes Angebot entschieden.' : 'Dieser Auftrag ist nicht mehr verfügbar.'}</Info>
+        {o.customer && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
+      </> : <>
+        {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>Dein Angebot: <T w="bold">{money(mine!.price)}</T> · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
+        {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
+        {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{pending ? 'Angebot ändern' : 'Dein Angebot'}</T><T size={13} color={C.muted}>Empfohlen: {lo}–{hi} €</T></View>
+          <Card padded style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Pressable onPress={() => setPrice(Math.max(5, p - 0.5))} style={stepBtn} accessibilityLabel="Weniger"><T w="bold" size={24} color={C.blue}>−</T></Pressable>
+            <T w="extrabold" size={34} color={C.navy}>{money(p)}</T>
+            <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr"><Icon name="plus" size={20} color={C.blue} /></Pressable>
+          </Card>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>
+          <Info>Dein Preis gilt für Abholung und Lieferung. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.</Info>
+        </>}
+      </>}
+    </Screen>
+  );
+}
+const stepBtn = { width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center' as const, justifyContent: 'center' as const };

@@ -45,7 +45,7 @@ export function seed() {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       oid, x.customer, x.title, x.cat ?? 'Möbel', x.size, x.value * 100, up.file, x.p[0], x.p[1], DISTRICTS[x.p[1]].name, 'Verkäufer', '+491500000000', x.d[0], x.d[1], DISTRICTS[x.d[1]].name, x.notes ?? '', x.date, x.slot, x.status,
       x.driver ?? null, x.price ? x.price * 100 : null, code6(), code6(), x.ageMin ? now() - x.ageMin * 60_000 : t - 86400_000,
-      x.driver ? t - 3600_000 : null, x.status === 'delivered' ? t + 3600_000 : null, x.status === 'delivered' ? t + 5400_000 : null, x.status === 'cancelled' ? t - 7200_000 : null, x.status === 'cancelled' ? 'customer' : null);
+      x.driver ? t - 3600_000 : null, x.status === 'delivered' ? Math.min(t + 3600_000, now() - 3600_000) : null, x.status === 'delivered' ? Math.min(t + 5400_000, now() - 1800_000) : null, x.status === 'cancelled' ? t - 7200_000 : null, x.status === 'cancelled' ? 'customer' : null);
     run(`INSERT INTO order_photos (id, order_id, upload_id, kind, created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.uid, now());
     for (const [drv, price, status] of x.offers ?? []) run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)`, id('f'), oid, drv, price * 100, status, now() - 20 * 60_000, now() - 20 * 60_000);
     if (x.rating) { run(`INSERT INTO ratings (order_id, from_role, stars, comment, created_at) VALUES (?, 'customer', ?, ?, ?)`, oid, x.rating[0], x.rating[1], t + 7200_000); if (x.rating[2]) run(`INSERT INTO ratings (order_id, from_role, stars, created_at) VALUES (?, 'driver', ?, ?)`, oid, x.rating[2], t + 7200_000); }
@@ -61,10 +61,23 @@ export function seed() {
   // Bewertungen für Jonas (für die Bewertungsseite)
   const ratingsJonas: [string, number, string][] = [['Lena', 5, 'Freundlich, Tisch kam heil an.'], ['Tom', 4, 'Etwas später als geplant, aber gut informiert.'], ['Sabine', 5, 'Sehr sorgfältig und pünktlich.']];
   ratingsJonas.forEach(([, stars, comment], i) => order({ customer: i % 2 ? anna : peter, title: ['Bücherregal', 'Kommode', 'Sofa, 2-Sitzer'][i], img: ['regal', 'kommode', 'sofa'][i], size: 'M', value: 60, p: ['Elisabethenstraße 20', '64283'], d: ['Pfungstädter Straße 8', '64297'], date: past(18 + i * 7), slot: '10:00–12:00', status: 'delivered', driver: jonas, price: 21 + i, offers: [[jonas, 21 + i, 'accepted']], rating: [stars, comment, 5] }));
+  // Fahrten von Jonas in dieser Woche (für die Verdienstübersicht)
+  const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  const weekRides: [string, string, number, number][] = [['Umzugskartons (3 Stück)', 'kartons', 16, 0], ['Kleiner Esstisch', 'tisch', 22.5, 1], ['Kommode', 'kommode', 28, 2], ['Sofa, 2-Sitzer', 'sofa', 34, 3], ['Regal', 'regal', 19, 4]];
+  [[17.5, 0], [24, 1], [21, 3], [30, 4], [19.5, 5]].forEach(([price, d], i) => order({ customer: i % 2 ? anna : peter, title: ['Stehlampe', 'Kleiner Esstisch', 'Umzugskartons (5 Stück)', 'Sofa, 2-Sitzer', 'Regal'][i], img: ['regal', 'tisch', 'kartons', 'sofa', 'regal'][i], size: 'M', value: 50, p: ['Sandstraße 14', '64285'], d: ['Bartningstraße 12', '64289'], date: addDays(today, d - dow - 7), slot: '14:00–16:00', status: 'delivered', driver: jonas, price, offers: [[jonas, price, 'accepted']], rating: [5, '', 5] }));
+  weekRides.filter(([, , , d]) => d <= dow).forEach(([title, img, price, d]) => order({ customer: d % 2 ? anna : peter, title, img, size: 'M', value: 50, p: ['Rheinstraße 40', '64283'], d: ['Grundstraße 7', '64289'], date: addDays(today, d - dow), slot: '10:00–12:00', status: 'delivered', driver: jonas, price, offers: [[jonas, price, 'accepted']], rating: [5, '', 5] }));
+  // Verdienst für alle abgeschlossenen Fahrten festschreiben
+  run(`UPDATE orders SET fee_cents = CAST(ROUND(price_cents * ? / 100.0) AS INTEGER) WHERE status = 'delivered' AND price_cents IS NOT NULL`, config.platformFeePercent);
+  run(`UPDATE orders SET driver_earning_cents = price_cents - fee_cents WHERE status = 'delivered' AND price_cents IS NOT NULL`);
   // Offene Anfragen anderer Kunden
   order({ customer: anna, title: 'Kleiner Esstisch', img: 'tisch', size: 'M', value: 70, p: ['Rheinstraße 40', '64283'], d: ['Heidelberger Landstraße 95', '64297'], date: addDays(today, 1), slot: '14:00–16:00', status: 'open', offers: [[jonas, 18, 'pending'], [lena, 21, 'pending']], ageMin: 35 });
   order({ customer: peter, title: 'Waschmaschine', img: 'wasch', cat: 'Elektrogeräte', size: 'L', value: 100, p: ['Hofgasse 2', '64347'], d: ['Jägertorstraße 30', '64289'], date: addDays(today, 1), slot: '08:00–10:00', status: 'open', offers: [[murat, 32, 'pending']], notes: '2. OG, kein Aufzug', ageMin: 180 });
   order({ customer: anna, title: 'Umzugskartons (5 Stück)', img: 'kartons', cat: 'Kartons & Kisten', size: 'S', value: 30, p: ['Sandstraße 14', '64285'], d: ['Eberstädter Straße 5', '64319'], date: addDays(today, 2), slot: '16:00–18:00', status: 'open', offers: [[lena, 15, 'pending'], [murat, 17, 'pending']], ageMin: 300 });
+  const note = (uid: string, type: string, title: string, body: string, ago: number, read = true, link?: object) =>
+    run('INSERT INTO notifications (id, user_id, type, title, body, data, read, created_at) VALUES (?,?,?,?,?,?,?,?)', id('n'), uid, type, title, body, JSON.stringify({ link }), read ? 1 : 0, now() - ago);
+  note(niklas, 'delivered', 'Auftrag abgeschlossen', 'Kleiner Esstisch wurde zugestellt.', 21 * 86400_000);
+  note(jonas, 'delivered', 'Fahrt abgeschlossen', 'Bücherregal wurde übergeben. 21,00 € verdient.', 18 * 86400_000);
+  note(jonas, 'new_request', 'Neue Transportanfrage in deiner Nähe', 'Kleiner Esstisch · Darmstadt-Mitte → Darmstadt-Eberstadt', 35 * 60_000, true);
   console.log(`Demo-Daten angelegt. Passwort für alle Demo-Konten: ${DEMO_PASSWORD}`);
   console.log('Kunde: niklas.berger@mail.de · Fahrer: jonas.meier@mail.de · Admin: support@bringmove.de');
 }
