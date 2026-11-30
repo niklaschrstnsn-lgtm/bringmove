@@ -96,10 +96,10 @@ website/
 `npm run build` listet sie jedes Mal auf. Im Entwicklungsstand sind offene Inhalte auf der Seite **gelb als „OFFEN“ markiert**. `npm run build:release` lässt sie nicht durch.
 
 **Pflicht**
-1. **Domain** → `SITE_URL=https://… npm run build` (Canonical, Sitemap und OG-URLs hängen daran)
+1. **Domains registrieren und einrichten:** `bringmove.de` ist Hauptdomain (bereits als `siteUrl` eingetragen), `bringmove.com` per 301 auf `bringmove.de` weiterleiten.
 2. **Impressum** (§ 5 DDG), **Datenschutzerklärung** und **AGB** einfügen und rechtlich prüfen lassen, danach `legalReady` in `site.config.mjs` auf `true` setzen. Die Datenschutzseite beschreibt bereits ehrlich, was die Website technisch tut.
-3. **Kontakt-E-Mail** → `CONTACT_EMAIL` bzw. `contact.email`. Danach in `src/pages/kontakt/index.html` `"noindex": true` entfernen.
-4. **Geschäftsmodell klären und eintragen:** Servicegebühr bzw. Provision, Zahlungsablauf, Auszahlung an Fahrer (FAQ und `/fahrer/` sind markiert)
+3. ~~Kontakt-E-Mail~~ erledigt: `bringmove@gmail.com`. Fürs Impressum fehlt noch ein zweiter Kontaktweg (z. B. Telefon).
+4. **Geschäftsmodell:** Festgelegt sind 10 % Vermittlungsprovision vom Fahrerpreis, keine Servicegebühr für Kunden und eine Auszahlung ab 10 €. Die Werte kommen aus `backend/src/config.ts`. Offen ist noch der Zahlungsablauf für Kunden (Zahlungsanbieter und -methoden).
 5. **Fahrer-Regeln klären:** Muss das Auto auf den Fahrer zugelassen sein? Gibt es Anforderungen an die Versicherung? Hinweise zu Steuern und Gewerbe
 6. **E-Mail-Versand** für die Warteliste einrichten. Empfohlen ist Double-Opt-in. Aktuell wird nur gespeichert, es geht noch keine E-Mail raus. Speicherdauer festlegen.
 7. **Identitätsprüfung im Betrieb:** Die Website sagt „Wir prüfen Ausweis, Live-Selfie und Fahrzeugdaten“. Das entspricht der App-Logik (Prüfung durch den Support). Das Backend bestätigt Selfies derzeit aber automatisch (`// Produktiv: Abgleich … über Ident-Dienst`). Vor dem Start muss der Prozess tatsächlich laufen.

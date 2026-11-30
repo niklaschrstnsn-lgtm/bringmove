@@ -105,12 +105,12 @@ try {
 
   await t('Kunden-Warteliste: Fehlermeldungen, dann erfolgreiche Eintragung', async () => {
     const { page, ctx } = await open('/');
-    const form = page.locator('[data-waitlist][data-role="customer"]');
+    const form = page.locator('[data-waitlist]');
     await form.locator('button[type="submit"]').click();
     assert.match(await form.locator('[data-err="email"]').textContent(), /gültige E-Mail/);
     assert.match(await form.locator('[data-err="consent"]').textContent(), /bestätige/);
-    assert.equal(await page.locator('#c-email').getAttribute('aria-invalid'), 'true');
-    await page.fill('#c-email', 'e2e-kunde@example.de'); await page.fill('#c-zip', '64283');
+    assert.equal(await page.locator('#wl-email').getAttribute('aria-invalid'), 'true');
+    await page.fill('#wl-email', 'e2e-kunde@example.de'); await page.fill('#wl-zip', '64283');
     await form.locator('input[name="consent"]').check();
     await form.locator('button[type="submit"]').click();
     await page.locator('.form-done').waitFor();
@@ -121,10 +121,10 @@ try {
   await t('Fahrer-Warteliste speichert Kampagnen-Parameter (Mobil)', async () => {
     const { page, ctx } = await open('/fahrer/?utm_source=instagram&utm_medium=paid_social&utm_campaign=fahrer_start&utm_content=reel_a', { ...devices['Pixel 7'] });
     await page.locator('.hero .btn--primary').click();
-    await page.fill('#d-name', 'Lea'); await page.fill('#d-email', 'e2e-fahrer@example.de'); await page.fill('#d-zip', '64347');
-    await page.selectOption('#d-vehicle', 'Kombi');
-    await page.locator('[data-role="driver"] input[name="consent"]').check();
-    await page.locator('[data-role="driver"] button[type="submit"]').click();
+    await page.fill('#wl-name', 'Lea'); await page.fill('#wl-email', 'e2e-fahrer@example.de'); await page.fill('#wl-zip', '64347');
+    await page.selectOption('#wl-vehicle', 'Kombi');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
     await page.locator('.form-done').waitFor();
     assert.match(await page.textContent('.form-done'), /Fast geschafft, Lea!/);
     const list = await (await fetch(BASE + '/api/admin/waitlist?role=driver')).json();
@@ -134,18 +134,43 @@ try {
     await ctx.close();
   });
 
+  await t('Rollenwahl: Unternehmen zeigt Firmenfelder und wird gespeichert', async () => {
+    const { page, ctx } = await open('/fahrer/?rolle=company');
+    assert.ok(await page.locator('input[name="role"][value="company"]').isChecked());
+    assert.ok(await page.locator('#wl-company').isVisible());
+    assert.equal(await page.locator('#wl-vehicle').isVisible(), false);
+    await page.fill('#wl-name', 'Ali'); await page.fill('#wl-email', 'firma@example.de'); await page.fill('#wl-zip', '64295');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    assert.match(await page.textContent('[data-err="companyName"]'), /Namen deines Unternehmens/);
+    await page.fill('#wl-company', 'Muster Transporte GmbH');
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    assert.match(await page.textContent('.form-done'), /Transportunternehmen/);
+    const list = await (await fetch(BASE + '/api/admin/waitlist?role=company')).json();
+    assert.equal(list.items.find(r => r.email === 'firma@example.de')?.company_name, 'Muster Transporte GmbH');
+    // Wechsel auf Kunde blendet Name und Firma aus
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+    assert.ok(await page.locator('input[name="role"][value="customer"]').isChecked());
+    assert.equal(await page.locator('#wl-name').isVisible(), false);
+    await page.locator('label.role-opt', { hasText: 'Privater Fahrer' }).click();
+    assert.ok(await page.locator('#wl-name').isVisible());
+    assert.ok(await page.locator('#wl-vehicle').isVisible());
+    await ctx.close();
+  });
+
   await t('Server-Fehler und fehlende Verbindung werden verständlich angezeigt', async () => {
     const { page, ctx } = await open('/fahrer/');
     await page.route('**/api/waitlist', r => r.abort());
-    await page.fill('#d-name', 'Max'); await page.fill('#d-email', 'max@example.de'); await page.fill('#d-zip', '64283');
-    await page.locator('[data-role="driver"] input[name="consent"]').check();
-    await page.locator('[data-role="driver"] button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector('[data-role="driver"] [data-status]').textContent.length > 0);
-    assert.match(await page.textContent('[data-role="driver"] [data-status]'), /Keine Verbindung/);
-    assert.equal(await page.locator('[data-role="driver"] button[type="submit"]').isDisabled(), false);
+    await page.fill('#wl-name', 'Max'); await page.fill('#wl-email', 'max@example.de'); await page.fill('#wl-zip', '64283');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-waitlist] [data-status]').textContent.length > 0);
+    assert.match(await page.textContent('[data-waitlist] [data-status]'), /Keine Verbindung/);
+    assert.equal(await page.locator('[data-waitlist] button[type="submit"]').isDisabled(), false);
     await page.unroute('**/api/waitlist');
     await page.route('**/api/waitlist', r => r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'zip', message: 'Bitte gib eine gültige fünfstellige PLZ ein.' }) }));
-    await page.locator('[data-role="driver"] button[type="submit"]').click();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
     await page.waitForFunction(() => document.querySelector('[data-err="zip"]').textContent.length > 0);
     await ctx.close();
   });
@@ -198,9 +223,9 @@ try {
 
   await t('Warteliste: Bestätigungsmail → Bestätigungsseite → Abmeldeseite', async () => {
     const { page, ctx } = await open('/');
-    await page.fill('#c-email', 'doi@example.de'); await page.fill('#c-zip', '64289');
-    await page.locator('[data-role="customer"] input[name="consent"]').check();
-    await page.locator('[data-role="customer"] button[type="submit"]').click();
+    await page.fill('#wl-email', 'doi@example.de'); await page.fill('#wl-zip', '64289');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
     await page.locator('.form-done').waitFor();
     assert.match(await page.textContent('.form-done'), /Bitte bestätige noch deine Anmeldung/);
     const token = await mailToken('doi@example.de', 'waitlistConfirm');
@@ -221,7 +246,7 @@ try {
   });
 
   await t('Passwort vergessen: Link aus der Mail → neues Passwort → Login klappt', async () => {
-    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test' });
+    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test', acceptTerms: true });
     await api('/api/auth/password/forgot', { email: 'reset@example.de' });
     const token = await mailToken('reset@example.de', 'passwordReset');
     const { page, ctx } = await open(`/passwort-zuruecksetzen/?token=${encodeURIComponent(token)}`, { ...devices['iPhone 13'] });
