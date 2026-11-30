@@ -172,31 +172,47 @@
     input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 5); });
   }
 
-  /* ---------- Warteliste ---------- */
+  /* ---------- Warteliste (Kunde / privater Fahrer / Unternehmen) ---------- */
   const MSG = {
+    role: 'Bitte wähle aus, ob du Kunde, privater Fahrer oder Unternehmen bist.',
     email: 'Bitte gib eine gültige E-Mail-Adresse ein.',
     zip: 'Bitte gib eine fünfstellige PLZ ein.',
     firstName: 'Bitte gib deinen Vornamen ein.',
+    firstNameCompany: 'Bitte gib den Vornamen der Ansprechperson ein.',
+    companyName: 'Bitte gib den Namen deines Unternehmens ein.',
     consent: 'Bitte bestätige, dass wir dich per E-Mail informieren dürfen.',
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const roleParam = params.get('rolle');
   for (const form of $$('[data-waitlist]')) {
-    const role = form.dataset.role;
     const btn = $('button[type="submit"]', form), status = $('[data-status]', form);
     const field = n => form.elements[n];
-    const setErr = (name, msg) => {
-      const el = field(name), err = $(`[data-err="${name}"]`, form);
-      if (err) { err.textContent = msg || ''; if (el && el.type !== 'checkbox') err.id = err.id || `${form.dataset.role}-${name}-err`; }
-      if (el) { msg ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'); if (err && msg) el.setAttribute('aria-describedby', err.id || ''); }
+    const radios = $$('input[name="role"]', form);
+    const role = () => radios.find(r => r.checked)?.value || '';
+    const start = ['customer', 'driver', 'company'].includes(roleParam) ? roleParam : form.dataset.defaultRole;
+    const def = radios.find(r => r.value === start); if (def) def.checked = true;
+    const applyRole = () => {
+      const r = role();
+      $$('[data-for]', form).forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(r); });
+      $$('[data-label]', form).forEach(el => { el.hidden = el.dataset.label !== r; });
+      setErr('role', '');
     };
+    const setErr = (name, msg) => {
+      const el = name === 'role' ? radios[0] : field(name), err = $(`[data-err="${name}"]`, form);
+      if (err) { err.textContent = msg || ''; err.id = err.id || `wl-${name}-err`; }
+      if (el && name !== 'role') { msg ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'); if (err && msg && el.type !== 'checkbox') el.setAttribute('aria-describedby', err.id); }
+    };
+    radios.forEach(r => r.addEventListener('change', applyRole));
+    applyRole();
     const validate = () => {
-      const errs = {};
-      const email = field('email').value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) errs.email = MSG.email;
+      const errs = {}, r = role();
+      if (!r) errs.role = MSG.role;
+      if (r === 'company' && field('companyName').value.trim().length < 2) errs.companyName = MSG.companyName;
+      if (r !== 'customer' && field('firstName').value.trim().length < 2) errs.firstName = r === 'company' ? MSG.firstNameCompany : MSG.firstName;
+      if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(field('email').value.trim())) errs.email = MSG.email;
       if (!/^\d{5}$/.test(field('zip').value.trim())) errs.zip = MSG.zip;
-      if (field('firstName') && field('firstName').value.trim().length < 2) errs.firstName = MSG.firstName;
       if (!field('consent').checked) errs.consent = MSG.consent;
-      for (const n of ['email', 'zip', 'firstName', 'consent', 'vehicleType']) if (field(n)) setErr(n, errs[n]);
+      for (const n of ['role', 'companyName', 'firstName', 'email', 'zip', 'consent', 'vehicleType']) setErr(n, errs[n]);
       return errs;
     };
     field('zip').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 5); });
@@ -207,10 +223,13 @@
       status.textContent = ''; status.className = 'form-status';
       const errs = validate();
       const first = Object.keys(errs)[0];
-      if (first) { field(first).focus(); return; }
+      if (first) { (first === 'role' ? radios[0] : field(first)).focus(); return; }
+      const r = role();
       const body = {
-        role, email: field('email').value.trim(), zip: field('zip').value.trim(), consent: true,
-        firstName: field('firstName')?.value.trim() || '', vehicleType: field('vehicleType')?.value || '',
+        role: r, email: field('email').value.trim(), zip: field('zip').value.trim(), consent: true,
+        firstName: r === 'customer' ? '' : field('firstName').value.trim(),
+        companyName: r === 'company' ? field('companyName').value.trim() : '',
+        vehicleType: r === 'driver' ? field('vehicleType').value : '',
         website: field('website')?.value || '', page: location.pathname, utm,
       };
       form.classList.add('is-loading'); btn.disabled = true;
@@ -221,22 +240,22 @@
           : await fetch(`${CFG.apiBase}/api/waitlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const map = { email: 'email', zip: 'zip', first_name: 'firstName', consent: 'consent', vehicle: 'vehicleType' };
+          const map = { email: 'email', zip: 'zip', first_name: 'firstName', company_name: 'companyName', consent: 'consent', vehicle: 'vehicleType' };
           if (map[data.error]) { setErr(map[data.error], data.message); field(map[data.error]).focus(); }
           else { status.textContent = data.message || 'Das hat leider nicht geklappt. Bitte versuche es erneut.'; status.classList.add('err'); }
           return;
         }
         const name = body.firstName ? `, ${esc(body.firstName)}` : '';
         const area = data.inArea
-          ? `Deine PLZ ${esc(body.zip)} liegt im Startgebiet${data.district ? ` (${esc(data.district)})` : ''}.`
-          : `Deine PLZ ${esc(body.zip)} liegt noch nicht im Startgebiet – wir melden uns trotzdem, sobald BringMove zu dir kommt.`;
-        const what = role === 'driver' ? 'sobald die Fahrer-Registrierung in der App startet' : 'sobald du die App nutzen kannst';
+          ? `Die PLZ ${esc(body.zip)} liegt im Startgebiet${data.district ? ` (${esc(data.district)})` : ''}.`
+          : `Die PLZ ${esc(body.zip)} liegt noch nicht im Startgebiet – wir melden uns trotzdem, sobald BringMove dorthin kommt.`;
+        const what = { driver: 'sobald die Fahrer-Registrierung in der App startet', company: 'sobald sich Transportunternehmen in der App registrieren können', customer: 'sobald du die App nutzen kannst' }[r];
         const doi = `<p><b>Bitte bestätige noch deine Anmeldung:</b> Wir haben dir gerade eine E-Mail an <b>${esc(body.email)}</b> geschickt. Erst nach dem Klick auf den Link bist du auf der Liste. Schau auch im Spam-Ordner nach.</p>`;
         const done = document.createElement('div');
         done.className = 'form-done'; done.setAttribute('role', 'status'); done.tabIndex = -1;
         done.innerHTML = `<h3><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.2 9.6"/></svg>Fast geschafft${name}!</h3>${doi}<p>Danach schreiben wir dir, ${what}. ${area}</p>${CFG.preview ? '<p><small>Vorschau: Dieser Eintrag wurde nicht gespeichert.</small></p>' : ''}`;
         form.replaceWith(done); done.focus({ preventScroll: false });
-        window.bmTrack('generate_lead', { role, in_area: !!data.inArea });
+        window.bmTrack('generate_lead', { role: r, in_area: !!data.inArea });
       } catch {
         status.textContent = 'Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung und versuche es erneut.'; status.classList.add('err');
       } finally {

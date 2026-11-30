@@ -210,9 +210,10 @@ CREATE TABLE IF NOT EXISTS case_events (
 /* Warteliste der Website (siehe waitlist.ts) */
 CREATE TABLE IF NOT EXISTS waitlist (
   id TEXT PRIMARY KEY,
-  role TEXT NOT NULL CHECK (role IN ('driver','customer')),
+  role TEXT NOT NULL CHECK (role IN ('driver','customer','company')),
   email TEXT NOT NULL COLLATE NOCASE,
   first_name TEXT,
+  company_name TEXT,
   zip TEXT NOT NULL,
   in_area INTEGER NOT NULL,
   vehicle_type TEXT,
@@ -291,6 +292,15 @@ export function openDb(path = config.dbPath) {
   if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
   const ucols = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
   if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  // Warteliste: Rolle 'company' (Transportunternehmen) nachrüsten – SQLite kann CHECK nicht per ALTER ändern
+  const wsql = String((db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'waitlist'").get() as Row | undefined)?.sql ?? '');
+  if (wsql && !wsql.includes("'company'")) {
+    const old = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name as string);
+    db.exec('ALTER TABLE waitlist RENAME TO waitlist_old');
+    db.exec(SCHEMA.slice(SCHEMA.indexOf('CREATE TABLE IF NOT EXISTS waitlist'), SCHEMA.indexOf(');', SCHEMA.indexOf('CREATE TABLE IF NOT EXISTS waitlist')) + 2));
+    db.exec(`INSERT INTO waitlist (${old.join(', ')}) SELECT ${old.join(', ')} FROM waitlist_old`);
+    db.exec('DROP TABLE waitlist_old');
+  }
   const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
   if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');

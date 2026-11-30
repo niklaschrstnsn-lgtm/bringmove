@@ -467,7 +467,7 @@ body.nav-open { overflow: hidden; }
 .app-cta .h2 { color: #fff; }
 .app-cta-copy > p:not(.kicker) { margin-top: 16px; font-size: 1.08rem; max-width: 34em; color: #cfd5ee; }
 .app-cta-visual { display: none; }
-html[data-app="soon"] .app-cta-live, html[data-app="live"] .app-cta-soon, html[data-app="live"] .waitlist--inline { display: none; }
+html[data-app="soon"] .app-cta-live, html[data-app="live"] .app-cta-soon, html[data-app="live"] .app-cta .waitlist { display: none; }
 @media (min-width: 960px) {
   .app-cta { grid-template-columns: 1.3fr .7fr; align-items: center; }
   .app-cta-visual { display: block; margin: -40px 0 -160px; transform: rotate(6deg); }
@@ -761,3 +761,37 @@ input[type="password"] { width: 100%; min-height: 52px; padding: 12px 16px; bord
 input[type="password"]:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 4px rgb(0 24 95 / .1); }
 input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .spinner--dark { display: inline-block; border-color: rgb(0 24 95 / .2); border-top-color: var(--blue); vertical-align: -3px; margin-right: 8px; }
+
+/* Warteliste: Auswahl Kunde / privater Fahrer / Unternehmen */
+.role-pick { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.role-pick legend { padding: 0; margin-bottom: 8px; font-size: .9rem; font-weight: 600; color: #fff; }
+.role-opt { position: relative; display: block; cursor: pointer; }
+.role-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.role-opt span { display: grid; gap: 2px; padding: 12px 14px 12px 44px; border-radius: 14px; border: 1.5px solid rgb(255 255 255 / .22); background: rgb(255 255 255 / .06); color: #fff; transition: border-color .2s, background-color .2s; position: relative; }
+.role-opt span::before { content: ""; position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .55); background: transparent; transition: border-color .2s, box-shadow .2s; }
+.role-opt b { font-weight: 650; }
+.role-opt small { color: #c9d0ea; font-size: .82rem; }
+.role-opt input:checked + span { border-color: #fff; background: rgb(255 255 255 / .14); }
+.role-opt input:checked + span::before { border-color: #fff; box-shadow: inset 0 0 0 4px var(--navy), inset 0 0 0 10px #fff; }
+.role-opt input:focus-visible + span { outline: 3px solid var(--sky); outline-offset: 2px; }
+.waitlist [hidden] { display: none !important; }
+.waitlist .field-err[data-err="role"]:empty { display: none; }
+@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .role-pick legend { grid-column: 1 / -1; } }
+.app-cta .waitlist { max-width: 680px; }
+
+/* Fahrer-Seite: Unternehmen */
+.hero-company { display: flex; gap: 10px; align-items: center; margin-top: 22px; font-size: .95rem; color: #dfe6ff; }
+.hero-company .ic { color: var(--sky); flex: none; }
+.hero-company a { color: #fff; font-weight: 600; text-decoration-color: var(--sky); text-underline-offset: 3px; }
+.company-grid { display: grid; gap: 14px; }
+.company-card { padding: 28px; border-radius: var(--r-lg); background: var(--surface); }
+.company-card h3 { font-family: var(--font-display); font-size: 1.3rem; color: var(--navy); letter-spacing: -.02em; }
+.company-card > p { color: var(--ink-2); margin-top: 10px; }
+.company-card .checks { margin-top: 18px; }
+.company-card--navy { background: var(--navy); color: #d3dcf7; display: flex; flex-direction: column; }
+.company-card--navy h3 { color: #fff; }
+.company-card--navy > p { color: #c9d0ea; }
+.company-card--navy .btn { margin-top: auto; align-self: flex-start; }
+.company-card--navy p + .btn { margin-top: 24px; }
+@media (min-width: 900px) { .company-grid { grid-template-columns: 1.3fr 1fr; } }
+.role-opt { height: 100%; } .role-opt span { height: 100%; align-content: center; }
