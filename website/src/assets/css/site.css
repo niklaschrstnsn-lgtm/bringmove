@@ -668,11 +668,11 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .hero-bg { position: absolute; inset: 0; z-index: -2; }
 .hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
 .hero--photo::after { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, rgb(0 24 95 / .88) 0%, rgb(0 24 95 / .72) 45%, rgb(0 24 95 / .55) 70%, rgb(0 17 74 / .9) 100%); }
+  background: linear-gradient(180deg, rgb(0 24 95 / .72) 0%, rgb(0 24 95 / .55) 45%, rgb(0 24 95 / .3) 70%, rgb(0 17 74 / .7) 100%); }
 @media (min-width: 960px) {
   .hero--photo::after { background:
-    linear-gradient(90deg, rgb(0 24 95 / .94) 0%, rgb(0 24 95 / .82) 38%, rgb(0 24 95 / .25) 68%, rgb(0 24 95 / .1) 100%),
-    linear-gradient(180deg, transparent 60%, rgb(0 17 74 / .75) 100%); }
+    linear-gradient(90deg, rgb(0 24 95 / .78) 0%, rgb(0 24 95 / .58) 36%, rgb(0 24 95 / .1) 64%, transparent 100%),
+    linear-gradient(180deg, transparent 65%, rgb(0 17 74 / .5) 100%); }
 }
 .hero--photo .display { color: #fff; }
 .hero--photo .hl { color: var(--sky); background: none; }
@@ -735,3 +735,6 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .werden-glow { display: none; }
 @media (min-width: 960px) { .werden-glow { display: block; width: 340px; height: auto; margin: 36px 0 0 -30px; } }
 .notfound-glow { width: 220px; height: auto; margin: 0 0 12px -20px; }
+
+/* Hero heller: dezenter Textschatten statt dunkler Fläche hält die Schrift lesbar */
+.hero--photo .display, .hero--photo .tagline, .hero--photo .lead, .hero--photo .app-note, .hero--photo .hero-ticks { text-shadow: 0 1px 2px rgb(0 12 51 / .45), 0 2px 18px rgb(0 12 51 / .35); }
