@@ -11,7 +11,7 @@ export default function Fastify(_opts?: any) {
   };
   const app: any = {
     log: { info() {}, warn() {}, error: (e: any) => console.error(e) },
-    register: async () => {}, setErrorHandler(fn: any) { onError = fn; },
+    register: async () => {}, setErrorHandler(fn: any) { onError = fn; }, setNotFoundHandler() {}, addHook() {}, decorate() {},
     get: add('GET'), post: add('POST'), put: add('PUT'), patch: add('PATCH'), delete: add('DELETE'),
     async handle(method: string, url: string, headers: Record<string, string>, body: any, file?: any) {
       const [path, qs = ''] = url.split('?');
