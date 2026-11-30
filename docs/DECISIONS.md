@@ -11,3 +11,4 @@
 | 30.11.2026 | Jede schreibende Mitarbeiteraktion und jede Ansicht eines Nutzerprofils kommt ins Audit-Protokoll | Nachvollziehbarkeit, DSGVO-Rechenschaft | CEO |
 | 30.11.2026 | Alte `/api/admin/*`-Endpunkte nur noch für Inhaber/Administration (bzw. `ADMIN_KEY`) | Support-Rolle soll keine Auszahlungen/Freigaben auslösen | CEO |
 | 30.11.2026 | Helfer und Unternehmen im Pilot nur als MVP-Schnitt (siehe Roadmap P2) | Komplexität vor Pilotstart klein halten | CEO |
+| 30.11.2026 | Belege statt Rechnungen, bis Rechtsform und Zahlungsanbieter feststehen; Beleg nennt den Anbieter mit vollem Namen bzw. Firma als Vertragspartner, Kunde sieht keine Provision | Transparenz ohne steuerliche Aussage, die noch nicht geprüft ist | CEO |

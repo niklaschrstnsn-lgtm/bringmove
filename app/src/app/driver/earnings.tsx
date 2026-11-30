@@ -98,11 +98,11 @@ export default function EarningsScreen() {
       {/* Fahrten */}
       <SectionHeader title="Letzte Fahrten" />
       {e.items.length ? <Card>{e.items.slice(0, 12).map((it, i) => (
-        <View key={it.orderId} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
+        <Pressable key={it.orderId} accessibilityRole="button" accessibilityLabel={`Beleg für ${it.title}`} onPress={() => router.push(`/receipt/${it.orderId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
           <Thumb uri={it.image} size={48} radius={10} />
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Provision</T></View>
-          <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{it.held && <T size={11} color={C.orange}>zurückgehalten</T>}</View>
-        </View>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
+          <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{it.held ? <T size={11} color={C.orange}>zurückgehalten</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
+        </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
       <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben.`}</Info>
 
       <Sheet visible={confirm} onClose={() => setConfirm(false)} title="Guthaben auszahlen?" actions={<><Button label={`${money(e.available)} auszahlen`} loading={busy} onPress={payout} /><Button label="Abbrechen" kind="link" onPress={() => setConfirm(false)} /></>}>

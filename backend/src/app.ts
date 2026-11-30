@@ -16,6 +16,7 @@ import { registerWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
+import { registerReceiptRoutes } from './receipts.ts';
 import { existsSync } from 'node:fs';
 import { addDocument } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
@@ -455,6 +456,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
+  registerReceiptRoutes(app);
   // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;
