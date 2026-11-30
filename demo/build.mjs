@@ -39,9 +39,6 @@ for (const f of readdirSync(jsDir)) {
   writeFileSync(join(dist, 'js', f), code);
 }
 cpSync(join(web, 'assets'), join(dist, 'assets'), { recursive: true });
-// Beispielfotos der Demo-Daten
-mkdirSync(join(dist, 'img'), { recursive: true });
-for (const f of readdirSync(join(root, 'prototype/img'))) cpSync(join(root, 'prototype/img', f), join(dist, 'img', f));
 
 // Seite: Basis-URL merken, Skripte mit absoluter URL laden, dann Pfad auf „/“ setzen (Expo Router)
 const loader = `(function(){var b=location.href.split('#')[0].split('?')[0].replace(/[^/]*$/,'');window.__BM_BASE=b;

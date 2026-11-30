@@ -13,8 +13,8 @@ Object.assign(g.process.env, {
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
   AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development',
 });
-const KEY = 'bringmove.demo.v1';
-let app: any, seedFn: () => void, resetDb: () => void;
+const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
+let app: any, resetDb: () => void;
 
 const ready = (async () => {
   g.__BM_SQL = await initSqlJs();
@@ -24,10 +24,8 @@ const ready = (async () => {
     if (s) { const j = JSON.parse(s); g.__BM_DB_BYTES = Buffer.from(j.db, 'base64'); g.__BM_FILES = j.files ?? {}; }
   } catch { g.__BM_DB_BYTES = null; }
   const appMod = await import('../src/app.ts');
-  const seedMod = await import('../src/seed.ts');
   const dbMod = await import('../src/db.ts');
-  seedFn = seedMod.seed; resetDb = dbMod.resetDb;
-  if (!g.__BM_DB_BYTES) seedFn();
+  resetDb = dbMod.resetDb; // keine Beispieldaten: die Demo startet leer wie der Echtbetrieb
   app = await appMod.buildApp();
 })();
 
@@ -76,7 +74,7 @@ async function reset() {
   await ready;
   try { g.localStorage?.removeItem(KEY); } catch {}
   g.__BM_DB_BYTES = null; g.__BM_FILES = {};
-  resetDb(); seedFn(); persist();
+  resetDb(); persist();
 }
 
 g.BringMoveDemo = { ready, request, reset, demo: true };
