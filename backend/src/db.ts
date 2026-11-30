@@ -1,0 +1,244 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { config } from './config.ts';
+
+const SCHEMA = `
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  role TEXT NOT NULL CHECK (role IN ('customer','driver','admin')),
+  email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_hash TEXT NOT NULL,
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL,
+  middle_name TEXT,
+  phone TEXT,
+  phone_verified INTEGER NOT NULL DEFAULT 0,
+  identity_status TEXT NOT NULL DEFAULT 'none',
+  birth_date TEXT,
+  settings TEXT NOT NULL DEFAULT '{"updates":true,"reminders":true}',
+  deleted_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS drivers (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  verification TEXT NOT NULL DEFAULT 'pending',
+  reject_reason TEXT,
+  case_id TEXT,
+  selfie_status TEXT NOT NULL DEFAULT 'ok',
+  last_selfie_at INTEGER,
+  online INTEGER NOT NULL DEFAULT 0,
+  vehicle_type TEXT,
+  vehicle_plate TEXT,
+  vehicle_area TEXT,
+  lat REAL, lng REAL, location_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device TEXT,
+  created_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS phone_codes (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  phone TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS addresses (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,
+  street TEXT NOT NULL,
+  zip TEXT NOT NULL,
+  district TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS uploads (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  file TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,
+  customer_id TEXT NOT NULL REFERENCES users(id),
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  size TEXT NOT NULL CHECK (size IN ('S','M','L')),
+  value_cents INTEGER NOT NULL,
+  image TEXT,
+  pickup_street TEXT NOT NULL, pickup_zip TEXT NOT NULL, pickup_district TEXT NOT NULL,
+  seller_name TEXT NOT NULL, seller_phone TEXT NOT NULL,
+  drop_street TEXT NOT NULL, drop_zip TEXT NOT NULL, drop_district TEXT NOT NULL,
+  notes TEXT,
+  win_date TEXT NOT NULL,
+  win_slot TEXT NOT NULL,
+  win_slot_original TEXT,
+  status TEXT NOT NULL,
+  driver_id TEXT REFERENCES users(id),
+  price_cents INTEGER,
+  pickup_code TEXT NOT NULL,
+  delivery_code TEXT NOT NULL,
+  pickup_attempts INTEGER NOT NULL DEFAULT 0,
+  delivery_attempts INTEGER NOT NULL DEFAULT 0,
+  code_revealed INTEGER NOT NULL DEFAULT 0,
+  reopened INTEGER NOT NULL DEFAULT 0,
+  cancelled_by TEXT,
+  created_at INTEGER NOT NULL,
+  confirmed_at INTEGER, at_pickup_at INTEGER, pickup_at INTEGER,
+  at_dropoff_at INTEGER, delivered_at INTEGER, cancelled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id);
+CREATE INDEX IF NOT EXISTS orders_driver ON orders(driver_id);
+
+CREATE TABLE IF NOT EXISTS order_photos (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  upload_id TEXT NOT NULL REFERENCES uploads(id),
+  kind TEXT NOT NULL CHECK (kind IN ('listing','pickup','delivery')),
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS offers (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  driver_id TEXT NOT NULL REFERENCES users(id),
+  price_cents INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (order_id, driver_id)
+);
+
+CREATE TABLE IF NOT EXISTS delays (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  new_time TEXT NOT NULL,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ratings (
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  from_role TEXT NOT NULL CHECK (from_role IN ('customer','driver')),
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment TEXT,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (order_id, from_role)
+);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '{}',
+  important INTEGER NOT NULL DEFAULT 0,
+  read INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS push_tokens (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform TEXT,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  thread TEXT NOT NULL,
+  sender_id TEXT,
+  body TEXT NOT NULL,
+  system INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread, created_at);
+
+CREATE TABLE IF NOT EXISTS thread_reads (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  thread TEXT NOT NULL,
+  last_read_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, thread)
+);
+
+CREATE TABLE IF NOT EXISTS cases (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  order_id TEXT REFERENCES orders(id),
+  type TEXT NOT NULL,
+  description TEXT NOT NULL,
+  step INTEGER NOT NULL DEFAULT 0,
+  question TEXT,
+  answer TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS case_photos (case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id));
+CREATE TABLE IF NOT EXISTS case_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sms_outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  to_phone TEXT NOT NULL,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`;
+
+export type Row = Record<string, any>;
+
+export function openDb(path = config.dbPath) {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(SCHEMA);
+  return db;
+}
+
+export let db = openDb(process.env.NODE_TEST_CONTEXT ? ':memory:' : config.dbPath);
+/** nur für Tests: frische In-Memory-Datenbank */
+export function resetDb() { db.close(); db = openDb(':memory:'); }
+
+export const one = (sql: string, ...p: any[]): Row | undefined => db.prepare(sql).get(...p) as Row | undefined;
+export const all = (sql: string, ...p: any[]): Row[] => db.prepare(sql).all(...p) as Row[];
+export const run = (sql: string, ...p: any[]) => db.prepare(sql).run(...p);
+
+/** Führt fn in einer Transaktion aus (synchron) */
+export function tx<T>(fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = fn(); db.exec('COMMIT'); return r; }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+export const id = (prefix: string) => `${prefix}_${randomBytes(9).toString('base64url')}`;
+export const now = () => Date.now();

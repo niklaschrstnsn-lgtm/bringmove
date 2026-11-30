@@ -1,0 +1,334 @@
+/* Auftrags-Logik: Status-Maschine, Angebote, Codes, Verspätung, Stornierung, Bewertung */
+import { all, one, run, tx, id, now, type Row } from './db.ts';
+import { config } from './config.ts';
+import {
+  ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, DISTRICTS, PRICE_HINT,
+  fail, str, num, street, district, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
+  money, code6, shortName, hm, km, etaMinutes,
+} from './domain.ts';
+import { notify, postMessage, sendSms } from './messaging.ts';
+import type { Auth } from './auth.ts';
+
+export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
+const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
+const userName = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : 'Unbekannt'; };
+
+export function driverPublic(uid: string) {
+  const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
+  if (!u) return null;
+  const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid)!;
+  const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, uid)!.n;
+  return { id: u.id, name: shortName(u.first_name, u.last_name), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: u.vehicle_type, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
+}
+
+/** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */
+export function expireOrders() {
+  const open = all(`SELECT id, win_date, win_slot FROM orders WHERE status = 'open'`);
+  for (const o of open) if (slotEnd(o.win_date, o.win_slot) < now()) {
+    run(`UPDATE orders SET status = 'expired' WHERE id = ?`, o.id);
+    run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), o.id);
+  }
+}
+
+const photos = (orderId: string, kind: string) => all(`SELECT u.file FROM order_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.order_id = ? AND p.kind = ? ORDER BY p.created_at`, orderId, kind).map(r => uploadUrl(r.file));
+
+/** Sicht auf einen Auftrag – je nach Rolle unterschiedlich viel Information */
+export function orderView(o: Row, auth: Auth) {
+  const isOwner = o.customer_id === auth.userId;
+  const isDriver = o.driver_id && o.driver_id === auth.userId;
+  if (!isOwner && !isDriver && !(auth.role === 'driver' && o.status === 'open') && auth.role !== 'admin') fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  const offers = all('SELECT * FROM offers WHERE order_id = ?', o.id);
+  const pending = offers.filter(f => f.status === 'pending');
+  const delay = one(`SELECT new_time, reason, status, created_at FROM delays WHERE order_id = ? ORDER BY created_at DESC LIMIT 1`, o.id);
+  const ratings = all('SELECT from_role, stars, comment FROM ratings WHERE order_id = ?', o.id);
+  const afterPickup = ['in_transit', 'at_dropoff', 'delivered'].includes(o.status);
+  const base: Record<string, any> = {
+    id: o.id, title: o.title, category: o.category, size: o.size, value: o.value_cents / 100,
+    image: uploadUrl(o.image), photos: photos(o.id, 'listing'),
+    status: o.status, reopened: !!o.reopened, createdAt: o.created_at,
+    window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
+    pickup: { district: o.pickup_district, zip: o.pickup_zip },
+    drop: { district: o.drop_district, zip: o.drop_zip },
+    notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length,
+    price: o.price_cents != null ? o.price_cents / 100 : null,
+    times: { confirmed: o.confirmed_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
+    delay: delay ? { time: delay.new_time, reason: delay.reason, status: delay.status, at: delay.created_at } : null,
+    cancelledBy: o.cancelled_by,
+  };
+  if (isOwner || auth.role === 'admin') {
+    Object.assign(base, {
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name, sellerPhone: o.seller_phone },
+      drop: { street: o.drop_street, zip: o.drop_zip, district: o.drop_district },
+      driver: o.driver_id ? driverPublic(o.driver_id) : null,
+      pickupCode: ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
+      deliveryCode: o.code_revealed && ['at_dropoff', 'delivered'].includes(o.status) ? o.delivery_code : null,
+      codeRevealed: !!o.code_revealed,
+      myRating: ratings.find(r => r.from_role === 'customer') ?? null,
+      events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id DESC', o.id),
+      pickupPhotos: photos(o.id, 'pickup'), deliveryPhotos: photos(o.id, 'delivery'),
+      thread: o.driver_id ? `order:${o.id}` : null,
+    });
+  } else if (isDriver) {
+    Object.assign(base, {
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name, sellerPhone: o.seller_phone },
+      drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
+      customer: { name: userName(o.customer_id) },
+      pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
+      myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
+      myRating: ratings.find(r => r.from_role === 'driver') ?? null,
+      thread: `order:${o.id}`,
+    });
+  } else {
+    const [lo, hi] = PRICE_HINT[o.size];
+    Object.assign(base, { myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: { min: lo, max: hi } });
+  }
+  return base;
+}
+const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at } : null;
+export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
+
+/* ---------- Kunde ---------- */
+export function createOrder(auth: Auth, b: Record<string, any>) {
+  const u = one('SELECT phone_verified, identity_status FROM users WHERE id = ?', auth.userId)!;
+  if (!u.phone_verified || u.identity_status !== 'verified') fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer und Identität.');
+  const title = str(b, 'title', { max: 80 }); checkTitle(title);
+  const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
+  const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
+  const value = Math.round(Number(String(b.value).replace(',', '.')) * 100);
+  if (!Number.isFinite(value) || value <= 0) fail(400, 'validation', 'Bitte gib den Warenwert an.');
+  if (value > MAX_VALUE_CENTS) fail(400, 'value_too_high', 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.');
+  const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
+  const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
+  const seller = str(b, 'sellerName', { min: 2, max: 80 }), sellerPhone = normPhone(str(b, 'sellerPhone'));
+  const date = str(b, 'date'), slot = str(b, 'slot');
+  if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
+  const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
+  const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
+  const oid = id('o');
+  tx(() => {
+    run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
+      oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
+    ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
+    event(oid, 'Anfrage veröffentlicht');
+  });
+  // Fahrer in der Nähe informieren (online & geprüft)
+  for (const d of all(`SELECT user_id FROM drivers WHERE online = 1 AND verification = 'verified' AND selfie_status = 'ok'`))
+    notify(d.user_id, { type: 'new_request', title: 'Neue Transportanfrage in deiner Nähe', body: `${title} · ${pD.name} → ${dD.name}`, link: { screen: 'driver/job', params: { id: oid } } });
+  return getOrder(oid);
+}
+
+export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
+  const o = getOrder(orderId);
+  if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (o.status !== 'open') fail(409, 'state', 'Für diese Anfrage wurde bereits ein Angebot angenommen.');
+  const f = one(`SELECT * FROM offers WHERE id = ? AND order_id = ?`, offerId, orderId);
+  if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
+  const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, orderId, offerId);
+  tx(() => {
+    run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, offerId, now(), orderId);
+    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f!.driver_id, f!.price_cents, now(), orderId);
+    event(orderId, `Angebot von ${userName(f!.driver_id)} angenommen`);
+    postMessage(`order:${orderId}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
+  });
+  notify(f!.driver_id, { type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
+  losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
+  void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f!.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+  return getOrder(orderId);
+}
+
+export function cancelByCustomer(auth: Auth, orderId: string) {
+  const o = getOrder(orderId);
+  if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (!['open', 'confirmed'].includes(o.status)) fail(409, 'state', 'Nach der Abholung ist keine Stornierung mehr möglich.');
+  tx(() => {
+    run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE id = ?`, now(), orderId);
+    run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), orderId);
+    event(orderId, o.status === 'open' ? 'Anfrage zurückgezogen' : 'Vom Kunden storniert');
+  });
+  if (o.driver_id) notify(o.driver_id, { type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
+  return getOrder(orderId);
+}
+
+export function revealCode(auth: Auth, orderId: string) {
+  const o = getOrder(orderId);
+  if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (o.status !== 'at_dropoff') fail(409, 'state', 'Der Code wird freigegeben, sobald der Fahrer am Lieferort ist.');
+  run('UPDATE orders SET code_revealed = 1 WHERE id = ?', orderId);
+  return getOrder(orderId);
+}
+
+export function respondDelay(auth: Auth, orderId: string, accept: boolean) {
+  const o = getOrder(orderId);
+  if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  const d = one(`SELECT * FROM delays WHERE order_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, orderId) ?? fail(409, 'state', 'Keine offene Verspätung.');
+  tx(() => {
+    run('UPDATE delays SET status = ? WHERE id = ?', accept ? 'accepted' : 'declined', d!.id);
+    if (accept) run('UPDATE orders SET win_slot_original = COALESCE(win_slot_original, win_slot), win_slot = ? WHERE id = ?', `ab ${d!.new_time}`, orderId);
+    event(orderId, accept ? `Neue Ankunftszeit ${d!.new_time} Uhr bestätigt` : 'Neue Ankunftszeit abgelehnt');
+  });
+  notify(o.driver_id, accept
+    ? { type: 'delay_accepted', title: 'Neue Zeit bestätigt', body: `${o.title}: Ankunft ${d!.new_time} Uhr ist bestätigt.`, link: { screen: 'driver/ride' }, reminder: true }
+    : { type: 'delay_declined', title: 'Neue Zeit abgelehnt', body: `${o.title}: Es gilt das vereinbarte Zeitfenster. Bitte schau in den Chat.`, link: { screen: 'driver/ride' }, important: true });
+  return getOrder(orderId);
+}
+
+export function rateOrder(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = getOrder(orderId);
+  const role = o.customer_id === auth.userId ? 'customer' : o.driver_id === auth.userId ? 'driver' : fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (o.status !== 'delivered') fail(409, 'state', 'Bewerten ist erst nach der Übergabe möglich.');
+  if (one('SELECT 1 FROM ratings WHERE order_id = ? AND from_role = ?', orderId, role)) fail(409, 'already_rated', 'Du hast bereits bewertet.');
+  run('INSERT INTO ratings (order_id, from_role, stars, comment, created_at) VALUES (?,?,?,?,?)', orderId, role, num(b, 'stars', 1, 5), str(b, 'comment', { optional: true, max: 500 }), now());
+  return getOrder(orderId);
+}
+
+/* ---------- Fahrer ---------- */
+export function driverRow(uid: string) { return one('SELECT * FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Fahrerkonto.'); }
+export function assertCanWork(uid: string, needOnline = true) {
+  const d = driverRow(uid)!;
+  if (d.verification === 'suspended') fail(403, 'suspended', 'Dein Fahrerkonto ist vorübergehend gesperrt.');
+  if (d.verification !== 'verified') fail(403, 'not_verified', 'Erst nach erfolgreicher Prüfung möglich.');
+  if (d.selfie_status !== 'ok') fail(403, 'selfie_due', 'Bitte bestätige zuerst dein Live-Selfie.');
+  if (needOnline && !d.online) fail(403, 'offline', 'Geh online, um Angebote abzugeben.');
+  return d;
+}
+
+export function market(auth: Auth, sort = 'new') {
+  assertCanWork(auth.userId, false);
+  expireOrders();
+  const order = sort === 'time' ? 'win_date, win_slot' : sort === 'price' ? 'value_cents' : 'created_at DESC';
+  return all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? ORDER BY ${order}`, auth.userId)
+    .filter(o => offerStatus(o.id, auth.userId) !== 'withdrawn')
+    .map(o => orderView(o, auth));
+}
+const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM offers WHERE order_id = ? AND driver_id = ?', orderId, uid)?.status;
+
+export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
+  assertCanWork(auth.userId);
+  const o = getOrder(orderId);
+  if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
+  if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');
+  const cents = Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
+  const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
+  if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
+  if (existing) run(`UPDATE offers SET price_cents = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, now(), existing.id);
+  else run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?, ?)`, id('f'), orderId, auth.userId, cents, now(), now());
+  const name = userName(auth.userId);
+  event(orderId, `Angebot von ${name}: ${money(cents)}`);
+  const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
+  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(cents)} an.`, link: { screen: 'customer/offers', params: { id: orderId } }, image: uploadUrl(o.image) ?? undefined });
+  return { offerCount: n, order: orderView(getOrder(orderId), auth) };
+}
+export function withdrawOffer(auth: Auth, orderId: string) {
+  const f = one(`SELECT * FROM offers WHERE order_id = ? AND driver_id = ? AND status = 'pending'`, orderId, auth.userId) ?? fail(404, 'not_found', 'Kein offenes Angebot.');
+  run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f!.id);
+  event(orderId, `${userName(auth.userId)} hat das Angebot zurückgezogen`);
+}
+
+function ownRide(auth: Auth, orderId: string, states: string[]) {
+  const o = getOrder(orderId);
+  if (o.driver_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (!states.includes(o.status)) fail(409, 'state', 'Dieser Schritt ist gerade nicht möglich.');
+  return o;
+}
+export function activeRide(uid: string) { return one(`SELECT * FROM orders WHERE driver_id = ? AND status IN ('confirmed','at_pickup','in_transit','at_dropoff') ORDER BY confirmed_at DESC LIMIT 1`, uid); }
+
+export function arrivePickup(auth: Auth, orderId: string) {
+  const o = ownRide(auth, orderId, ['confirmed']);
+  run(`UPDATE orders SET status = 'at_pickup', at_pickup_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Fahrer am Abholort');
+  notify(o.customer_id, { type: 'at_pickup', title: `${userName(auth.userId)} ist am Abholort`, body: 'Der Verkäufer bestätigt die Abholung mit seinem Code.', link: { screen: 'customer/order', params: { id: orderId } } });
+  return getOrder(orderId);
+}
+
+function attachPhotos(auth: Auth, orderId: string, ids: unknown, kind: 'pickup' | 'delivery') {
+  if (!Array.isArray(ids) || ids.length < 2) fail(400, 'photos', 'Bitte mache die 2 Pflichtfotos.');
+  for (const pid of (ids as string[]).slice(0, 4)) {
+    const up = one('SELECT id FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.');
+    run('INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?,?,?)', id('p'), orderId, up!.id, kind, now());
+  }
+}
+function checkCode(o: Row, given: unknown, field: 'pickup' | 'delivery') {
+  const attempts = o[`${field}_attempts`];
+  if (attempts >= MAX_CODE_ATTEMPTS) fail(423, 'code_locked', 'Zu viele Fehlversuche. Bitte kontaktiere den Support.');
+  if (String(given ?? '').trim() !== o[`${field}_code`]) {
+    run(`UPDATE orders SET ${field}_attempts = ${field}_attempts + 1 WHERE id = ?`, o.id);
+    const left = MAX_CODE_ATTEMPTS - attempts - 1;
+    if (left <= 0) { event(o.id, `${field === 'pickup' ? 'Abholcode' : 'Übergabecode'} gesperrt (3 Fehlversuche)`); notify(o.customer_id, { type: 'code_locked', title: 'Code-Eingabe gesperrt', body: `Bei „${o.title}“ wurde der Code dreimal falsch eingegeben. Der Support meldet sich.`, important: true }); }
+    fail(400, 'wrong_code', left > 0 ? `Der Code stimmt nicht. Noch ${left} Versuch${left === 1 ? '' : 'e'}.` : 'Zu viele Fehlversuche. Bitte kontaktiere den Support.');
+  }
+}
+export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = ownRide(auth, orderId, ['at_pickup']);
+  checkCode(o, b.code, 'pickup');
+  tx(() => {
+    attachPhotos(auth, orderId, b.photoIds, 'pickup');
+    run(`UPDATE orders SET status = 'in_transit', pickup_at = ? WHERE id = ?`, now(), orderId);
+    run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
+    event(orderId, 'Abholung bestätigt');
+  });
+  notify(o.customer_id, { type: 'in_transit', title: 'Dein Gegenstand ist unterwegs', body: `Ankunft voraussichtlich ${hm(trackInfo(getOrder(orderId)).eta!)} Uhr.`, link: { screen: 'customer/track', params: { id: orderId } } });
+  return getOrder(orderId);
+}
+export function arriveDropoff(auth: Auth, orderId: string) {
+  const o = ownRide(auth, orderId, ['in_transit']);
+  run(`UPDATE orders SET status = 'at_dropoff', at_dropoff_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Fahrer am Lieferort');
+  notify(o.customer_id, { type: 'at_dropoff', title: 'Übergabe bestätigen', body: `${userName(auth.userId)} ist am Lieferort. Prüfe deinen Gegenstand und zeige dann den Code.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
+  return getOrder(orderId);
+}
+export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = ownRide(auth, orderId, ['at_dropoff']);
+  checkCode(o, b.code, 'delivery');
+  tx(() => {
+    attachPhotos(auth, orderId, b.photoIds, 'delivery');
+    run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, now(), orderId);
+    event(orderId, 'Übergabe bestätigt – Auftrag abgeschlossen');
+  });
+  notify(o.customer_id, { type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
+  notify(auth.userId, { type: 'delivered', title: 'Fahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(o.price_cents)} verdient.` });
+  return getOrder(orderId);
+}
+export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = ownRide(auth, orderId, ['confirmed', 'at_pickup']);
+  const time = str(b, 'time'); if (!/^\d\d:\d\d$/.test(time)) fail(400, 'validation', 'Ungültige Uhrzeit.');
+  const reason = str(b, 'reason', { optional: true, max: 200 });
+  run(`UPDATE delays SET status = 'replaced' WHERE order_id = ? AND status = 'pending'`, orderId);
+  run('INSERT INTO delays (id, order_id, new_time, reason, created_at) VALUES (?,?,?,?,?)', id('d'), orderId, time, reason, now());
+  event(orderId, `Verspätung gemeldet: ${time} Uhr`);
+  notify(o.customer_id, { type: 'delay', title: `${userName(auth.userId)} verspätet sich`, body: `Neue Ankunftszeit: ${time} Uhr${reason ? ' · ' + reason : ''}`, link: { screen: 'customer/delay', params: { id: orderId } }, reminder: true, important: true });
+  return getOrder(orderId);
+}
+export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = ownRide(auth, orderId, ['confirmed', 'at_pickup']);
+  const reason = str(b, 'reason', { optional: true, max: 120 });
+  tx(() => {
+    run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
+    // zuvor abgelehnte Angebote werden wieder gültig
+    run(`UPDATE offers SET status = 'pending', updated_at = ? WHERE order_id = ? AND status = 'rejected'`, now(), orderId);
+    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
+    run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
+    event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
+  });
+  const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
+  notify(o.customer_id, { type: 'driver_cancelled', title: 'Fahrer hat storniert – deine Anfrage ist wieder offen', body: n ? 'Du kannst ein anderes gültiges Angebot auswählen.' : 'Wir informieren dich, sobald neue Angebote eingehen.', link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
+  return getOrder(orderId);
+}
+
+/* ---------- Live-Standort / ETA ---------- */
+export function trackInfo(o: Row) {
+  const d = o.driver_id ? one('SELECT lat, lng, location_at FROM drivers WHERE user_id = ?', o.driver_id) : null;
+  const target = ['in_transit', 'at_dropoff'].includes(o.status) ? DISTRICTS[o.drop_zip] : DISTRICTS[o.pickup_zip];
+  const start = DISTRICTS[o.pickup_zip];
+  const fresh = d?.lat != null && now() - d.location_at < 10 * 60_000;
+  const pos = fresh ? { lat: d!.lat, lng: d!.lng } : null;
+  let eta: number | null = null, progress = 0;
+  if (o.status === 'in_transit') {
+    const total = km(start, target) || 1;
+    if (pos) { const rest = km(pos, target); eta = now() + etaMinutes(rest) * 60_000; progress = Math.max(0, Math.min(0.97, 1 - rest / total)); }
+    else { const mins = etaMinutes(total); eta = (o.pickup_at ?? now()) + mins * 60_000; progress = Math.max(0.05, Math.min(0.95, (now() - o.pickup_at) / (mins * 60_000))); }
+  } else if (o.status === 'at_dropoff' || o.status === 'delivered') progress = 1;
+  return { status: o.status, eta, progress, driverPosition: pos, from: start, to: target, locationAt: fresh ? d!.location_at : null };
+}
+
+export const isActive = (s: string) => ACTIVE.includes(s);
+export const isRide = (s: string) => RIDE.includes(s);
+export { berlinDate };

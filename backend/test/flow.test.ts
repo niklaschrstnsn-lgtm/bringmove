@@ -1,0 +1,147 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+process.env.DB_PATH = ':memory:';
+process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
+process.env.AUTO_APPROVE_IDENTITY = 'true';
+const { buildApp } = await import('../src/app.ts');
+const { addDays, berlinDate } = await import('../src/domain.ts');
+const { one } = await import('../src/db.ts');
+
+const app = await buildApp();
+type R = { status: number; body: any };
+async function call(method: string, url: string, token?: string, payload?: any): Promise<R> {
+  const res = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} });
+  return { status: res.statusCode, body: res.json() };
+}
+async function upload(token: string) {
+  const boundary = 'xx' + Math.random();
+  const body = Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`), Buffer.from([0xff, 0xd8, 0xff, 0xd9]), Buffer.from(`\r\n--${boundary}--\r\n`)]);
+  const res = await app.inject({ method: 'POST', url: '/api/uploads', payload: body, headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/form-data; boundary=${boundary}` } });
+  assert.equal(res.statusCode, 200, res.body); return res.json().id as string;
+}
+const PW = 'Sicher!Passwort1';
+
+async function register(role: string, email: string, first: string) {
+  const r = await call('POST', '/auth/register', undefined, { role, email, password: PW, firstName: first, lastName: 'Test', phone: '0151 1234567' });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token as string;
+}
+
+test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
+  // Kunde registrieren, Telefon + Identität bestätigen
+  const c = await register('customer', 'kunde@test.de', 'Niklas');
+  let r = await call('POST', '/orders', c, {});
+  assert.equal(r.body.error, 'registration_incomplete');
+  r = await call('POST', '/me/phone/send-code', c, {}); assert.equal(r.status, 200);
+  assert.equal((await call('POST', '/me/phone/verify', c, { code: '000000' })).body.error, 'wrong_code');
+  r = await call('POST', '/me/phone/verify', c, { code: r.body.devCode }); assert.equal(r.body.phoneVerified, true);
+  r = await call('POST', '/me/identity', c, { photoIds: [await upload(c)] }); assert.equal(r.body.identityStatus, 'verified');
+  assert.equal(r.body.registration.done, 3);
+
+  // Fahrer registrieren, Onboarding, Admin-Freigabe
+  const d = await register('driver', 'fahrer@test.de', 'Jonas');
+  const d2 = await register('driver', 'fahrer2@test.de', 'Murat');
+  for (const t of [d, d2]) {
+    r = await call('POST', '/driver/onboarding', t, { firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+    assert.equal(r.body.driver.verification, 'pending');
+    assert.equal((await call('POST', '/driver/online', t, { online: true })).body.error, 'not_verified');
+    await call('POST', `/admin/drivers/${r.body.id}/verify`);
+    r = await call('POST', '/driver/online', t, { online: true }); assert.equal(r.body.driver.online, true);
+  }
+
+  // Validierung
+  const base = { title: 'Grauer Sessel', category: 'Möbel', size: 'M', value: 65, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Frankfurter Landstraße 88', dropZip: '64291', date: addDays(berlinDate(), 1), slot: '10:00–12:00' };
+  assert.equal((await call('POST', '/orders', c, { ...base, value: 150 })).body.error, 'value_too_high');
+  assert.equal((await call('POST', '/orders', c, { ...base, title: 'Katze' })).body.error, 'prohibited');
+  assert.equal((await call('POST', '/orders', c, { ...base, dropZip: '60311' })).body.error, 'service_area');
+  r = await call('POST', '/orders', c, { ...base, photoIds: [await upload(c)] });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); const oid = r.body.id;
+  assert.equal(r.body.status, 'open');
+
+  // Fahrer sieht nur Stadtteil
+  r = await call('GET', '/driver/market', d);
+  const m = r.body.find((o: any) => o.id === oid); assert.ok(m); assert.equal(m.pickup.street, undefined); assert.equal(m.pickupCode, undefined);
+  // Benachrichtigung über neue Anfrage
+  assert.ok((await call('GET', '/notifications', d)).body.some((n: any) => n.type === 'new_request'));
+
+  // Zwei Angebote, Kunde nimmt Jonas an
+  r = await call('POST', `/orders/${oid}/offer`, d, { price: 22.4 }); assert.equal(r.body.order.myOffer.price, 22.5);
+  await call('POST', `/orders/${oid}/offer`, d2, { price: 25 });
+  r = await call('GET', `/orders/${oid}/offers`, c); assert.equal(r.body.length, 2); assert.equal(r.body[0].price, 22.5);
+  r = await call('POST', `/orders/${oid}/offers/${r.body[0].id}/accept`, c);
+  assert.equal(r.body.status, 'confirmed'); assert.equal(r.body.driver.name, 'Jonas M.'); assert.match(r.body.pickupCode, /^\d{6}$/);
+  assert.equal(r.body.deliveryCode, null);
+  const pickupCode = r.body.pickupCode;
+  // SMS an Verkäufer mit Code
+  assert.ok((await call('GET', '/admin/sms')).body.some((s: any) => s.body.includes(pickupCode) && s.to_phone === '+4915123456789'));
+
+  // Fahrer sieht Abholadresse, aber Lieferadresse nur als Stadtteil
+  r = await call('GET', '/driver/ride', d); assert.equal(r.body.ride.pickup.street, 'Heidelberger Straße 12'); assert.equal(r.body.ride.drop.street, undefined);
+  assert.equal((await call('POST', `/orders/${oid}/offer`, d2, { price: 20 })).body.error, 'state');
+
+  // Verspätung
+  await call('POST', `/orders/${oid}/delay`, d, { time: '12:30', reason: 'Stau auf der B3.' });
+  r = await call('POST', `/orders/${oid}/delay/respond`, c, { accept: true }); assert.equal(r.body.window.slot, 'ab 12:30');
+
+  // Abholung: falscher Code, dann richtig
+  await call('POST', `/orders/${oid}/arrive-pickup`, d);
+  const p1 = await upload(d), p2 = await upload(d);
+  r = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: '111111', photoIds: [p1, p2] });
+  assert.equal(r.body.error, 'wrong_code'); assert.match(r.body.message, /Noch 2 Versuche/);
+  assert.equal((await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [p1] })).body.error, 'photos');
+  r = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [p1, p2] });
+  assert.equal(r.body.status, 'in_transit'); assert.equal(r.body.drop.street, 'Frankfurter Landstraße 88');
+  r = await call('GET', `/orders/${oid}/track`, c); assert.ok(r.body.eta > Date.now());
+
+  // Übergabe
+  assert.equal((await call('POST', `/orders/${oid}/reveal-code`, c)).body.error, 'state');
+  await call('POST', `/orders/${oid}/arrive-dropoff`, d);
+  r = await call('POST', `/orders/${oid}/reveal-code`, c); const deliveryCode = r.body.deliveryCode; assert.match(deliveryCode, /^\d{6}$/);
+  r = await call('POST', `/orders/${oid}/confirm-delivery`, d, { code: deliveryCode, photoIds: [await upload(d), await upload(d)] });
+  assert.equal(r.body.status, 'delivered');
+
+  // Chat ist danach geschlossen
+  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c, { body: 'Hallo' })).body.error, 'closed');
+
+  // Bewertung
+  r = await call('POST', `/orders/${oid}/rating`, c, { stars: 5, comment: 'Super' }); assert.equal(r.body.myRating.stars, 5);
+  assert.equal((await call('POST', `/orders/${oid}/rating`, c, { stars: 4 })).body.error, 'already_rated');
+  r = await call('GET', `/drivers/${one(`SELECT id FROM users WHERE email='fahrer@test.de'`)!.id}/reviews`, c);
+  assert.equal(r.body.reviews.length, 0, 'erst sichtbar, wenn beide bewertet haben');
+  await call('POST', `/orders/${oid}/rating`, d, { stars: 5 });
+  r = await call('GET', `/drivers/${r.body.driver.id}/reviews`, c); assert.equal(r.body.reviews.length, 1); assert.equal(r.body.driver.rating, 5);
+});
+
+test('Fahrer storniert → Anfrage wieder offen, abgelehnte Angebote wieder gültig', async () => {
+  const c = (await call('POST', '/auth/login', undefined, { email: 'kunde@test.de', password: PW })).body.token;
+  const d = (await call('POST', '/auth/login', undefined, { email: 'fahrer@test.de', password: PW })).body.token;
+  const d2 = (await call('POST', '/auth/login', undefined, { email: 'fahrer2@test.de', password: PW })).body.token;
+  const base = { title: 'Kommode', category: 'Möbel', size: 'L', value: 90, pickupStreet: 'Rheinstraße 40', pickupZip: '64283', sellerName: 'Herr Müller', sellerPhone: '0151 9988776', dropStreet: 'Grundstraße 7', dropZip: '64289', date: addDays(berlinDate(), 2), slot: '12:00–14:00' };
+  const oid = (await call('POST', '/orders', c, base)).body.id;
+  await call('POST', `/orders/${oid}/offer`, d, { price: 30 });
+  await call('POST', `/orders/${oid}/offer`, d2, { price: 34 });
+  const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
+  await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c);
+  assert.equal((await call('DELETE', '/me', c)).body.error, 'active_order');
+  const r = await call('POST', `/orders/${oid}/driver-cancel`, d, { reason: 'Fahrzeug defekt' });
+  assert.equal(r.body.status, 'open'); assert.equal(r.body.pickup.street, undefined, 'Fahrer sieht danach nur noch die Marktansicht');
+  const o = (await call('GET', `/orders/${oid}`, c)).body;
+  assert.equal(o.status, 'open'); assert.equal(o.reopened, true); assert.equal(o.offerCount, 1);
+  assert.ok((await call('GET', '/notifications', c)).body.some((n: any) => n.type === 'driver_cancelled'));
+});
+
+test('Sitzungen und Konto', async () => {
+  const t1 = (await call('POST', '/auth/login', undefined, { email: 'kunde@test.de', password: PW, device: 'iPhone' })).body.token;
+  const t2 = (await call('POST', '/auth/login', undefined, { email: 'kunde@test.de', password: PW, device: 'Chrome' })).body.token;
+  assert.equal((await call('POST', '/auth/login', undefined, { email: 'kunde@test.de', password: 'falsch' })).status, 401);
+  await call('DELETE', '/me/sessions', t1);
+  assert.equal((await call('GET', '/me', t2)).status, 401);
+  assert.equal((await call('GET', '/me', t1)).status, 200);
+  assert.equal((await call('POST', '/me/password', t1, { current: PW, next: 'kurz' })).body.error, 'weak_password');
+  const a = await call('POST', '/me/addresses', t1, { label: 'Lieferadresse', street: 'Frankfurter Landstraße 88', zip: '64291' });
+  assert.equal(a.body.district, 'Darmstadt-Arheilgen');
+  assert.equal((await call('POST', '/me/addresses', t1, { label: 'X', street: 'Zeil 1', zip: '60311' })).body.error, 'service_area');
+});

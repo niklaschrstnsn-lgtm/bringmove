@@ -1,0 +1,413 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import staticFiles from '@fastify/static';
+import { mkdirSync, createWriteStream } from 'node:fs';
+import { resolve, extname } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { randomBytes } from 'node:crypto';
+import { config } from './config.ts';
+import { all, one, run, tx, id, now } from './db.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable } from './domain.ts';
+import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
+import { notify, postMessage, sendSms } from './messaging.ts';
+import * as O from './orders.ts';
+
+export async function buildApp(): Promise<FastifyInstance> {
+  const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
+  await app.register(cors, { origin: true, credentials: true });
+  await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+  mkdirSync(config.uploadDir, { recursive: true });
+  await app.register(staticFiles, { root: resolve(config.uploadDir), prefix: '/uploads/', decorateReply: false });
+
+  app.setErrorHandler((err: any, _req, reply) => {
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err.validation || err.statusCode === 400) return reply.status(400).send({ error: 'bad_request', message: err.message });
+    if (err.code === 'FST_REQ_FILE_TOO_LARGE') return reply.status(413).send({ error: 'too_large', message: 'Das Foto ist zu groß (max. 8 MB).' });
+    app.log.error(err);
+    return reply.status(500).send({ error: 'server', message: 'Unerwarteter Fehler. Bitte versuche es erneut.' });
+  });
+
+  const B = (req: any) => (req.body ?? {}) as Record<string, any>;
+  app.get('/api/health', async () => ({ ok: true, time: now() }));
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100 }));
+
+  /* ================= Konto ================= */
+  function me(uid: string) {
+    const u = one('SELECT * FROM users WHERE id = ?', uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    const d = u!.role === 'driver' ? one('SELECT * FROM drivers WHERE user_id = ?', uid) : null;
+    const out: Record<string, any> = {
+      id: u!.id, role: u!.role, email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
+      initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
+      identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
+      registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
+      addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
+      unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
+      unreadMessages: unreadMessages(uid),
+    };
+    if (d) {
+      const pub = O.driverPublic(uid)!;
+      out.driver = {
+        verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
+        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
+        rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
+      };
+    }
+    return out;
+  }
+
+  app.post('/api/auth/register', async req => {
+    const b = B(req);
+    const role = b.role === 'driver' ? 'driver' : 'customer';
+    const email = str(b, 'email', { max: 120 }).toLowerCase(); if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
+    const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
+    if (one('SELECT 1 FROM users WHERE email = ?', email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
+    const uid = id('u');
+    const phone = b.phone ? normPhone(String(b.phone)) : null;
+    tx(() => {
+      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+        uid, role, email, hashPassword(pw), str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now());
+      if (role === 'driver') run(`INSERT INTO drivers (user_id, verification) VALUES (?, 'incomplete')`, uid);
+      postMessage(`support:${uid}`, null, 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
+    });
+    const s = createSession(uid, role, str(b, 'device', { optional: true, max: 80 }));
+    return { token: s.token, user: me(uid) };
+  });
+
+  app.post('/api/auth/login', async req => {
+    const b = B(req);
+    const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', String(b.email ?? '').trim().toLowerCase());
+    if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.');
+    const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
+    return { token: s.token, user: me(u!.id) };
+  });
+  app.post('/api/auth/logout', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE id = ?', a.sid); return { ok: true }; });
+
+  app.get('/api/me', async req => me(requireAuth(req).userId));
+  app.patch('/api/me', async req => {
+    const a = requireAuth(req), b = B(req);
+    if ('middleName' in b) run('UPDATE users SET middle_name = ? WHERE id = ?', str(b, 'middleName', { optional: true, max: 60 }) || null, a.userId);
+    if ('email' in b) {
+      const e = str(b, 'email').toLowerCase(); if (!isEmail(e)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
+      if (one('SELECT 1 FROM users WHERE email = ? AND id != ?', e, a.userId)) fail(409, 'email_taken', 'Diese E-Mail wird bereits verwendet.');
+      run('UPDATE users SET email = ? WHERE id = ?', e, a.userId);
+    }
+    if ('phone' in b) run('UPDATE users SET phone = ?, phone_verified = 0 WHERE id = ?', normPhone(str(b, 'phone')), a.userId);
+    if (b.settings) {
+      const cur = JSON.parse(one('SELECT settings FROM users WHERE id = ?', a.userId)!.settings);
+      for (const k of ['updates', 'reminders']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
+      run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(cur), a.userId);
+    }
+    return me(a.userId);
+  });
+  app.post('/api/me/password', async req => {
+    const a = requireAuth(req), b = B(req);
+    const u = one('SELECT password_hash FROM users WHERE id = ?', a.userId)!;
+    if (!verifyPassword(String(b.current ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Das aktuelle Passwort ist falsch.');
+    const pw = str(b, 'next'); strongPassword(pw);
+    run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), a.userId);
+    run('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', a.userId, a.sid);
+    return { ok: true };
+  });
+
+  /* Handynummer per SMS bestätigen */
+  app.post('/api/me/phone/send-code', async req => {
+    const a = requireAuth(req), b = B(req);
+    const phone = b.phone ? normPhone(String(b.phone)) : one('SELECT phone FROM users WHERE id = ?', a.userId)?.phone ?? fail(400, 'phone', 'Bitte gib deine Handynummer ein.');
+    const last = one('SELECT expires_at FROM phone_codes WHERE user_id = ?', a.userId);
+    if (last && last.expires_at - 9 * 60_000 > now()) fail(429, 'too_fast', 'Bitte warte eine Minute, bevor du einen neuen Code anforderst.');
+    const code = String(100000 + Math.floor(Math.random() * 900000));
+    run('INSERT OR REPLACE INTO phone_codes (user_id, phone, code_hash, expires_at, attempts) VALUES (?,?,?,?,0)', a.userId, phone, hashCode(code), now() + 10 * 60_000);
+    await sendSms(phone, `BringMove: Dein Bestätigungscode lautet ${code}. Er ist 10 Minuten gültig.`);
+    return { ok: true, phone: maskPhone(phone), ...(config.dev && !config.twilio.sid ? { devCode: code } : {}) };
+  });
+  app.post('/api/me/phone/verify', async req => {
+    const a = requireAuth(req), b = B(req);
+    const c = one('SELECT * FROM phone_codes WHERE user_id = ?', a.userId) ?? fail(400, 'no_code', 'Bitte fordere zuerst einen Code an.');
+    if (c!.expires_at < now()) fail(400, 'expired', 'Der Code ist abgelaufen. Fordere einen neuen an.');
+    if (c!.attempts >= 5) fail(423, 'locked', 'Zu viele Fehlversuche. Fordere einen neuen Code an.');
+    if (hashCode(String(b.code ?? '').trim()) !== c!.code_hash) { run('UPDATE phone_codes SET attempts = attempts + 1 WHERE user_id = ?', a.userId); fail(400, 'wrong_code', 'Der Code stimmt nicht.'); }
+    tx(() => { run('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?', c!.phone, a.userId); run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); });
+    return me(a.userId);
+  });
+  /* Identität (Ausweisfotos). Produktiv an einen Ident-Dienst anbinden; hier Prüfung durch Admin oder automatisch im Dev-Modus */
+  app.post('/api/me/identity', async req => {
+    const a = requireAuth(req), b = B(req);
+    if (!Array.isArray(b.photoIds) || b.photoIds.length < 1) fail(400, 'photos', 'Bitte fotografiere deinen Ausweis.');
+    for (const pid of b.photoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.');
+    run('UPDATE users SET identity_status = ? WHERE id = ?', config.autoApproveIdentity ? 'verified' : 'pending', a.userId);
+    return me(a.userId);
+  });
+
+  app.get('/api/me/addresses', async req => all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', requireAuth(req).userId));
+  app.post('/api/me/addresses', async req => {
+    const a = requireAuth(req), b = B(req);
+    if (one('SELECT COUNT(*) n FROM addresses WHERE user_id = ?', a.userId)!.n >= 5) fail(400, 'limit', 'Maximal 5 Adressen.');
+    const zip = str(b, 'zip'); const aid = id('a');
+    run('INSERT INTO addresses (id, user_id, label, street, zip, district) VALUES (?,?,?,?,?,?)', aid, a.userId, str(b, 'label', { max: 40 }), street(b, 'street', 'Adresse'), zip, district(zip, 'Adresse').name);
+    return one('SELECT id, label, street, zip, district FROM addresses WHERE id = ?', aid);
+  });
+  app.patch('/api/me/addresses/:aid', async req => {
+    const a = requireAuth(req), b = B(req), { aid } = req.params as any;
+    one('SELECT 1 FROM addresses WHERE id = ? AND user_id = ?', aid, a.userId) ?? fail(404, 'not_found', 'Adresse nicht gefunden.');
+    const zip = str(b, 'zip');
+    run('UPDATE addresses SET label = ?, street = ?, zip = ?, district = ? WHERE id = ?', str(b, 'label', { max: 40 }), street(b, 'street', 'Adresse'), zip, district(zip, 'Adresse').name, aid);
+    return one('SELECT id, label, street, zip, district FROM addresses WHERE id = ?', aid);
+  });
+  app.delete('/api/me/addresses/:aid', async req => { const a = requireAuth(req); run('DELETE FROM addresses WHERE id = ? AND user_id = ?', (req.params as any).aid, a.userId); return { ok: true }; });
+
+  app.get('/api/me/sessions', async req => {
+    const a = requireAuth(req);
+    return all('SELECT id, device, last_seen_at FROM sessions WHERE user_id = ? AND revoked = 0 ORDER BY last_seen_at DESC', a.userId).map(s => ({ id: s.id, device: s.device, lastSeenAt: s.last_seen_at, current: s.id === a.sid }));
+  });
+  app.delete('/api/me/sessions/:sid', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE id = ? AND user_id = ?', (req.params as any).sid, a.userId); return { ok: true }; });
+  app.delete('/api/me/sessions', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', a.userId, a.sid); return { ok: true }; });
+  app.post('/api/me/push-token', async req => {
+    const a = requireAuth(req), b = B(req);
+    run('INSERT OR REPLACE INTO push_tokens (token, user_id, platform, created_at) VALUES (?,?,?,?)', str(b, 'token', { max: 200 }), a.userId, str(b, 'platform', { optional: true, max: 20 }), now());
+    return { ok: true };
+  });
+  app.delete('/api/me', async req => {
+    const a = requireAuth(req);
+    const active = one(`SELECT 1 FROM orders WHERE (customer_id = ? OR driver_id = ?) AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`, a.userId, a.userId);
+    if (active) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange ein Auftrag läuft. Schließe zuerst deinen aktiven Auftrag ab.');
+    tx(() => {
+      run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
+      run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
+      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
+      run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
+      run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
+    });
+    return { ok: true };
+  });
+
+  /* ================= Fotos ================= */
+  app.post('/api/uploads', async req => {
+    const a = requireAuth(req);
+    const file = await req.file() ?? fail(400, 'no_file', 'Keine Datei gesendet.');
+    if (!/^image\/(jpeg|png|webp|heic)$/.test(file!.mimetype)) fail(400, 'type', 'Nur Fotos (JPG, PNG, WEBP, HEIC) sind erlaubt.');
+    const name = `${randomBytes(16).toString('hex')}${extname(file!.filename || '') || '.jpg'}`;
+    await pipeline(file!.file, createWriteStream(resolve(config.uploadDir, name)));
+    if (file!.file.truncated) fail(413, 'too_large', 'Das Foto ist zu groß (max. 8 MB).');
+    const uid = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', uid, a.userId, name, file!.mimetype, now());
+    return { id: uid, url: O.uploadUrl(name) };
+  });
+
+  /* ================= Aufträge (Kunde) ================= */
+  app.post('/api/orders', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.createOrder(a, B(req)), a); });
+  app.get('/api/orders', async req => {
+    const a = requireAuth(req, 'customer'); O.expireOrders();
+    const q = req.query as any;
+    const rows = all('SELECT * FROM orders WHERE customer_id = ? ORDER BY created_at DESC', a.userId);
+    const list = rows.map(o => O.orderView(o, a));
+    if (q.scope === 'active') return list.filter(o => O.isActive(o.status));
+    if (q.scope === 'past') return list.filter(o => ['delivered', 'cancelled', 'expired'].includes(o.status));
+    return list;
+  });
+  app.get('/api/orders/:oid', async req => { const a = requireAuth(req); return O.orderView(O.getOrder((req.params as any).oid)!, a); });
+  app.get('/api/orders/:oid/offers', async req => {
+    const a = requireAuth(req, 'customer'); const o = O.getOrder((req.params as any).oid)!;
+    if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: f.price_cents / 100, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
+  });
+  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
+  app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
+  app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
+  app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
+  app.post('/api/orders/:oid/rating', async req => { const a = requireAuth(req); return O.orderView(O.rateOrder(a, (req.params as any).oid, B(req))!, a); });
+  app.get('/api/orders/:oid/track', async req => {
+    const a = requireAuth(req); const o = O.getOrder((req.params as any).oid)!;
+    if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+    return O.trackInfo(o);
+  });
+
+  /* ================= Fahrer ================= */
+  app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort));
+  app.get('/api/driver/offers', async req => {
+    const a = requireAuth(req, 'driver');
+    return all(`SELECT f.*, o.id oid FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? AND NOT (o.driver_id = ? AND o.status != 'open') ORDER BY f.updated_at DESC`, a.userId, a.userId)
+      .map(f => { const o = O.getOrder(f.oid)!; return { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at, order: { id: o.id, title: o.title, image: O.uploadUrl(o.image), size: o.size } }; });
+  });
+  app.get('/api/driver/rides', async req => {
+    const a = requireAuth(req, 'driver');
+    return all(`SELECT * FROM orders WHERE driver_id = ? AND status IN ('delivered','cancelled') ORDER BY COALESCE(delivered_at, cancelled_at, created_at) DESC`, a.userId).map(o => ({ ...O.orderView(o, a), customerRating: one(`SELECT stars FROM ratings WHERE order_id = ? AND from_role = 'customer'`, o.id)?.stars ?? null }));
+  });
+  app.get('/api/driver/ride', async req => { const a = requireAuth(req, 'driver'); const o = O.activeRide(a.userId); return { ride: o ? O.orderView(o, a) : null }; });
+  app.post('/api/driver/online', async req => {
+    const a = requireAuth(req, 'driver'); const on = !!B(req).online;
+    if (on) O.assertCanWork(a.userId, false);
+    run('UPDATE drivers SET online = ? WHERE user_id = ?', on ? 1 : 0, a.userId); return me(a.userId);
+  });
+  app.post('/api/driver/location', async req => {
+    const a = requireAuth(req, 'driver'), b = B(req);
+    run('UPDATE drivers SET lat = ?, lng = ?, location_at = ? WHERE user_id = ?', num(b, 'lat', -90, 90), num(b, 'lng', -180, 180), now(), a.userId); return { ok: true };
+  });
+  app.post('/api/driver/onboarding', async req => {
+    const a = requireAuth(req, 'driver'), b = B(req);
+    const d = O.driverRow(a.userId)!;
+    if (!['incomplete', 'rejected'].includes(d.verification)) fail(409, 'state', 'Deine Unterlagen wurden bereits eingereicht.');
+    if (!/^\d\d\.\d\d\.\d{4}$/.test(str(b, 'birthDate'))) fail(400, 'validation', 'Geburtsdatum im Format TT.MM.JJJJ angeben.');
+    const [dd, mm, yy] = b.birthDate.split('.').map(Number);
+    if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
+    for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
+    if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
+    const status = config.autoApproveDrivers ? 'verified' : 'pending';
+    run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
+    run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
+      status, now(), str(b, 'vehicleType', { max: 40 }), str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase(), str(b, 'vehicleArea', { optional: true, max: 40 }), a.userId);
+    return me(a.userId);
+  });
+  app.post('/api/driver/selfie', async req => {
+    const a = requireAuth(req, 'driver'), b = B(req);
+    one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', b.photoId, a.userId) ?? fail(400, 'photos', 'Bitte nimm ein Selfie auf.');
+    // Produktiv: Abgleich mit Ausweisfoto über Ident-Dienst. Hier: sofort bestätigt.
+    run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), a.userId);
+    notify(a.userId, { type: 'selfie_ok', title: 'Live-Selfie bestätigt', body: 'Du kannst wieder online gehen.', important: true });
+    return me(a.userId);
+  });
+  app.patch('/api/driver/vehicle', async req => {
+    const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
+    const type = str(b, 'type', { max: 40 }), plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase(), area = str(b, 'area', { optional: true, max: 40 });
+    const recheck = type !== d.vehicle_type || plate !== d.vehicle_plate;
+    if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du Fahrzeugdaten nicht ändern.');
+    run(`UPDATE drivers SET vehicle_type = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, type, plate, area, a.userId);
+    return { recheck, user: me(a.userId) };
+  });
+  app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); return O.makeOffer(a, (req.params as any).oid, B(req)); });
+  app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
+  const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
+    app.post(`/api/orders/:oid/${path}`, async req => { const a = requireAuth(req, 'driver'); return O.orderView(fn(a, (req.params as any).oid, B(req)), a); });
+  rideAction('arrive-pickup', (a, o) => O.arrivePickup(a, o));
+  rideAction('confirm-pickup', (a, o, b) => O.confirmPickup(a, o, b));
+  rideAction('arrive-dropoff', (a, o) => O.arriveDropoff(a, o));
+  rideAction('confirm-delivery', (a, o, b) => O.confirmDelivery(a, o, b));
+  rideAction('delay', (a, o, b) => O.reportDelay(a, o, b));
+  rideAction('driver-cancel', (a, o, b) => O.cancelByDriver(a, o, b));
+
+  app.get('/api/drivers/:did/reviews', async req => {
+    requireAuth(req); const did = (req.params as any).did;
+    const pub = O.driverPublic(did) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
+    // Freigabe: beide haben bewertet oder 14 Tage vergangen
+    const reviews = all(`SELECT r.stars, r.comment, r.created_at, u.first_name, u.last_name FROM ratings r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = o.customer_id
+      WHERE o.driver_id = ? AND r.from_role = 'customer' AND (EXISTS (SELECT 1 FROM ratings r2 WHERE r2.order_id = r.order_id AND r2.from_role = 'driver') OR r.created_at < ?) ORDER BY r.created_at DESC LIMIT 20`, did, now() - 14 * 86400_000)
+      .map(r => ({ name: shortName(r.first_name, r.last_name), stars: r.stars, comment: r.comment, at: r.created_at }));
+    return { driver: pub, reviews };
+  });
+
+  /* ================= Benachrichtigungen ================= */
+  app.get('/api/notifications', async req => {
+    const a = requireAuth(req);
+    run('DELETE FROM notifications WHERE user_id = ? AND read = 1 AND created_at < ?', a.userId, now() - 90 * 86400_000);
+    return all('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 100', a.userId).map(n => ({ id: n.id, type: n.type, title: n.title, body: n.body, ...JSON.parse(n.data), important: !!n.important, read: !!n.read, at: n.created_at }));
+  });
+  app.post('/api/notifications/read-all', async req => { run('UPDATE notifications SET read = 1 WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
+  app.post('/api/notifications/:nid/read', async req => { run('UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
+
+  /* ================= Chat ================= */
+  function threadsOf(uid: string) {
+    const orders = all(`SELECT id, title, image, customer_id, driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ?) AND driver_id IS NOT NULL`, uid, uid);
+    const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
+    list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true });
+    return list;
+  }
+  const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
+  function canAccess(uid: string, thread: string) {
+    if (thread === `support:${uid}`) return;
+    const m = thread.match(/^order:(.+)$/);
+    const o = m && one('SELECT customer_id, driver_id FROM orders WHERE id = ?', m[1]);
+    if (!o || (o.customer_id !== uid && o.driver_id !== uid)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
+  }
+  function unreadMessages(uid: string) {
+    return threadsOf(uid).reduce((s, t) => s + unreadIn(uid, t.thread), 0);
+  }
+  const unreadIn = (uid: string, thread: string) => {
+    const r = one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', uid, thread);
+    return one('SELECT COUNT(*) n FROM messages WHERE thread = ? AND (sender_id IS NULL OR sender_id != ?) AND system = 0 AND created_at > ?', thread, uid, r?.last_read_at ?? 0)!.n;
+  };
+  app.get('/api/threads', async req => {
+    const a = requireAuth(req);
+    return threadsOf(a.userId).map(t => { const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? ORDER BY created_at DESC LIMIT 1', t.thread); return { ...t, last: last ? { body: last.body, mine: last.sender_id === a.userId, at: last.created_at } : null, unread: unreadIn(a.userId, t.thread) }; })
+      .filter(t => t.last || t.thread.startsWith('support:')).sort((x, y) => (y.last?.at ?? 0) - (x.last?.at ?? 0));
+  });
+  app.get('/api/threads/:thread/messages', async req => {
+    const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
+    run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
+    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
+  });
+  app.post('/api/threads/:thread/messages', async req => {
+    const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
+    const body = str(B(req), 'body', { max: 1000 });
+    const m = thread.match(/^order:(.+)$/);
+    if (m) {
+      const o = O.getOrder(m[1])!;
+      if (!O.isRide(o.status)) fail(409, 'closed', 'Dieser Chat ist abgeschlossen.');
+      const other = o.customer_id === a.userId ? o.driver_id : o.customer_id;
+      notify(other, { type: 'message', title: userNameSafe(a.userId), body: body.slice(0, 120), link: { screen: 'chat', params: { thread } } });
+    }
+    postMessage(thread, a.userId, body);
+    run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
+    return { ok: true };
+  });
+
+  /* ================= Support-Fälle ================= */
+  const caseOut = (c: any) => ({ id: c.id, orderId: c.order_id, orderTitle: c.order_id ? O.getOrder(c.order_id)!.title : 'Allgemeines Anliegen', type: c.type, description: c.description, step: c.step, question: c.question, answer: c.answer, createdAt: c.created_at,
+    photos: all('SELECT u.file FROM case_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.case_id = ?', c.id).map(r => O.uploadUrl(r.file)),
+    history: all('SELECT text, created_at at FROM case_events WHERE case_id = ? ORDER BY id', c.id) });
+  app.post('/api/cases', async req => {
+    const a = requireAuth(req), b = B(req);
+    const orderId = b.orderId || null;
+    if (orderId) { const o = O.getOrder(orderId)!; if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.'); }
+    const type = str(b, 'type', { max: 80 }), desc = str(b, 'description', { min: 10, max: 2000 });
+    const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds : [];
+    if (/beschädigt|Abweichung/i.test(type) && !photoIds.length) fail(400, 'photos', 'Bitte füge mindestens ein Foto hinzu.');
+    const n = one('SELECT COUNT(*) n FROM cases')!.n;
+    const cid = `BM-${2051 + n}`;
+    tx(() => {
+      run('INSERT INTO cases (id, user_id, order_id, type, description, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', cid, a.userId, orderId, type, desc, now(), now());
+      photoIds.forEach(pid => { one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'); run('INSERT INTO case_photos (case_id, upload_id) VALUES (?,?)', cid, pid); });
+      run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Meldung eingegangen', now());
+      if (orderId) run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `Problem gemeldet (Fall ${cid})`, now());
+    });
+    return caseOut(one('SELECT * FROM cases WHERE id = ?', cid));
+  });
+  app.get('/api/cases', async req => all('SELECT * FROM cases WHERE user_id = ? ORDER BY created_at DESC', requireAuth(req).userId).map(caseOut));
+  app.get('/api/cases/:cid', async req => { const a = requireAuth(req); return caseOut(one('SELECT * FROM cases WHERE id = ? AND user_id = ?', (req.params as any).cid, a.userId) ?? fail(404, 'not_found', 'Fall nicht gefunden.')); });
+  app.post('/api/cases/:cid/answer', async req => {
+    const a = requireAuth(req); const cid = (req.params as any).cid;
+    const c = one('SELECT * FROM cases WHERE id = ? AND user_id = ?', cid, a.userId) ?? fail(404, 'not_found', 'Fall nicht gefunden.');
+    if (c!.step !== 2) fail(409, 'state', 'Aktuell ist keine Rückfrage offen.');
+    run('UPDATE cases SET step = 3, answer = ?, updated_at = ? WHERE id = ?', str(B(req), 'answer', { max: 2000 }), now(), cid);
+    run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Antwort gesendet', now());
+    return caseOut(one('SELECT * FROM cases WHERE id = ?', cid));
+  });
+
+  /* ================= Admin / Support ================= */
+  app.get('/api/admin/drivers', async req => { requireAdmin(req); return all(`SELECT u.id, u.email, u.first_name, u.last_name, d.* FROM drivers d JOIN users u ON u.id = d.user_id ORDER BY u.created_at DESC`); });
+  app.post('/api/admin/drivers/:uid/:action', async req => {
+    requireAdmin(req); const { uid, action } = req.params as any; const b = B(req);
+    O.driverRow(uid);
+    if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
+    else if (action === 'reject') { const reason = str(b, 'reason', { max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, reason, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: reason, important: true }); }
+    else if (action === 'suspend') { run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, str(b, 'caseId', { optional: true }) || null, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
+    else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
+    else fail(400, 'action', 'Unbekannte Aktion.');
+    return { ok: true };
+  });
+  app.post('/api/admin/users/:uid/identity', async req => { requireAdmin(req); run(`UPDATE users SET identity_status = ? WHERE id = ?`, B(req).approve === false ? 'rejected' : 'verified', (req.params as any).uid); return { ok: true }; });
+  app.post('/api/admin/cases/:cid/:action', async req => {
+    requireAdmin(req); const { cid, action } = req.params as any; const b = B(req);
+    const c = one('SELECT * FROM cases WHERE id = ?', cid) ?? fail(404, 'not_found', 'Fall nicht gefunden.');
+    const ev = (t: string) => run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, t, now());
+    if (action === 'review') { run('UPDATE cases SET step = 1, updated_at = ? WHERE id = ?', now(), cid); ev('Prüfung gestartet'); }
+    else if (action === 'question') { const q = str(b, 'question', { max: 500 }); run('UPDATE cases SET step = 2, question = ?, updated_at = ? WHERE id = ?', q, now(), cid); ev('Rückfrage vom Support'); notify(c!.user_id, { type: 'case_question', title: `Rückfrage zu Fall ${cid}`, body: q, link: { screen: 'case', params: { id: cid } }, important: true }); }
+    else if (action === 'close') { run('UPDATE cases SET step = 4, updated_at = ? WHERE id = ?', now(), cid); ev('Fall abgeschlossen'); notify(c!.user_id, { type: 'case_closed', title: `Fall ${cid} abgeschlossen`, body: str(b, 'message', { optional: true, max: 300 }) || 'Danke für deine Geduld.', link: { screen: 'case', params: { id: cid } }, important: true }); }
+    else fail(400, 'action', 'Unbekannte Aktion.');
+    return caseOut(one('SELECT * FROM cases WHERE id = ?', cid));
+  });
+  app.post('/api/admin/support/:uid/reply', async req => { requireAdmin(req); const uid = (req.params as any).uid; const body = str(B(req), 'body'); postMessage(`support:${uid}`, null, body); notify(uid, { type: 'message', title: 'BringMove Support', body, link: { screen: 'chat', params: { thread: `support:${uid}` } } }); return { ok: true }; });
+  app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
+
+  return app;
+}
+
+export { addDays, slotAvailable };
