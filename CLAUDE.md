@@ -1,0 +1,34 @@
+# BringMove – Arbeitsstand für neue Sitzungen
+
+Transport-Marktplatz für Darmstadt (Kunde bucht, geprüfte Fahrer machen Angebote). Sprache im Produkt und mit dem Nutzer: **Deutsch, „du“**.
+Anleitung, Regeln und Live-Betrieb stehen in `README.md` – diese Datei ergänzt nur den Arbeitsstand.
+
+## Aufbau
+- `app/` – Expo SDK 58, Expo Router (`src/app/`), TypeScript, React Compiler an. Design-System in `src/components/ui.tsx`, Startseite in `src/components/StartPage.tsx` + `Start.tsx`.
+- `backend/` – Node ≥ 22.13 mit `--experimental-strip-types`, Fastify, `node:sqlite`. Logik in `src/orders.ts`, `src/payouts.ts`, Routen in `src/app.ts`.
+- `backend/demo/` + `demo/build.mjs` – Browser-Demo (Backend als Browser-Paket). Veröffentlicht als Artifact: https://claude.ai/artifact/TMfwT4khtKC7PKxGpbZVfr (neu bauen mit `node demo/build.mjs`, dann mit derselben Artifact-URL neu veröffentlichen).
+- `prototype/` – alter HTML-Prototyp, nur Referenz.
+
+## Vor dem Abschluss jeder Änderung
+```bash
+cd backend && npm test                      # Integrationstests
+cd app && npm run lint && npm run typecheck
+cd backend && node demo/build.mjs /tmp/x.js # Demo-Bundle muss bauen
+```
+Danach im Browser prüfen (Expo Web-Export + Playwright). Achtung: Klicks testen, nicht nur per URL navigieren – so ist der Tab-Leisten-Fehler aufgefallen.
+
+## Wichtige Eigenheiten
+- **Expo SDK 58 ist neuer als das Trainingswissen.** docs.expo.dev ist aus der Cloud-Umgebung gesperrt → APIs in `node_modules/*/build/*.d.ts` nachsehen. Pakete mit `EXPO_OFFLINE=1 npx expo install …` installieren. Tabs: `tabBar` bekommt `navigateToTab(routeKey)`, nicht `navigation`.
+- React Compiler: keine Komponenten im Render definieren, kein `Date.now()` im Render (→ `useNow()`), Animated-Werte per `useState(() => new Animated.Value(0))[0]`.
+- Backend muss im Browser laufen (Demo): nur die `node:crypto`-Funktionen aus `backend/demo/shims/crypto.ts`, keine weiteren `node:*`-Module, keine Nicht-ASCII-Zeichen in Regex-Literalen (`ä` schreiben).
+- `backend/src/domain.ts`: Format von DISTRICTS, CATEGORIES, MAX_VALUE_CENTS, SLOTS, PROHIBITED nicht umbauen – die Website liest sie per Regex.
+- Demo-Konten (Passwort `BringMove!2026`): niklas.berger@mail.de (Kunde), jonas.meier@mail.de (Fahrer).
+
+## Zusammenarbeit mit dem Website-Chat
+Eine zweite Sitzung („Bringmove Webseite“) baut die Website auf Branch `website-und-fahrer-recruiting`. Absprache: App-Chat arbeitet auf `main`, fasst `website/` und `backend/src/waitlist.ts` nicht an; Website-Chat fasst `app/` und `payouts.ts` nicht an; `app.ts`/`db.ts` nur ergänzen. PR nach main nur mit Zustimmung des Nutzers.
+
+## Offene Punkte
+1. **Passwort vergessen / E-Mail bestätigen in der App** – Endpunkte baut der Website-Chat (`POST /api/auth/password/forgot`, `/password/reset`, `/api/me/email/send-verification`, `/api/auth/email/verify`, `emailVerified` in `/api/me`). In der App einbauen, sobald das auf main ist: Link „Passwort vergessen?“ im Login (Text danach: „Falls ein Konto existiert, haben wir dir eine E-Mail mit einem Link geschickt. Er ist 60 Minuten gültig.“) und Hinweis „E-Mail noch nicht bestätigt – erneut senden“.
+2. Buchungsablauf sagt noch „Was möchtest du versenden?“ (aus dem Entwurf) – Nutzer gefragt, ob das geändert werden soll.
+3. Vom Nutzer zu entscheiden: Servicegebühr (Platzhalter 10 %), Mindestauszahlung (Platzhalter 10 €), Zahlungsanbieter für die Kundenzahlung, Hosting, App-Store-Konten.
+4. Noch nie auf einem echten Gerät getestet (nur Web). Bilder in `app/assets/images/brand/` stammen aus dem Design-Entwurf → vor dem Store-Start durch lizenzierte Fotos ersetzen.
