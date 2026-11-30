@@ -54,8 +54,9 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 ### Unternehmen, Helfer
 | Funktion | Stand | Anmerkung |
 |---|---|---|
-| Registrierung Transportunternehmen | 🟡 | Branch `feature-registrierung-unternehmen` (Feature-Chat), nicht auf main |
-| Mitarbeiter, Fahrzeuge, Teamzuordnung, Unternehmens-Dashboard | ❌ | Roadmap P2 – mit Feature-Chat abstimmen |
+| Registrierung Transportunternehmen (Firmenprofil, Nachweise, Angebote unter Firmennamen, Auszahlung an Firma) | 🟡 | PR #2 / Branch `feature-registrierung-unternehmen` (Feature-Chat), nicht auf main. Modell: Fahrerkonto mit `drivers.account_type = 'company'` + Tabelle `companies` |
+| Mitarbeiter, Fahrzeuge, Teamzuordnung, Unternehmens-Dashboard | ❌ | vom Eigentümer zurückgestellt („noch nicht“) |
+| Firmenprüfung in der Support-Konsole | ❌ | CEO-Chat, sobald PR #2 auf main ist |
 | Helfer (Rolle, Profil, Zuordnung, Vergütung) | ❌ | Roadmap P2 – Konzept in `docs/ROADMAP.md` |
 
 ### Betrieb / Support / Admin

@@ -21,11 +21,11 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte bi
 6. Moderation: Bewertung ausblenden (mit Begründung, Audit), Nutzer sperren/entsperren.
 
 ## P2 – Ausbau Produkt (Konzept steht, Umsetzung nach Pilotstart oder parallel)
-### Unternehmen (mit Feature-Chat abstimmen – dort liegt die Registrierung)
-- Rolle `company` mit Firmenprofil, Verifizierung (Handelsregister/Gewerbeanmeldung, Güterkraftverkehrs-Erlaubnis falls > 3,5 t), Ansprechpartner.
-- Mitarbeiter per Einladung (E-Mail-Link) mit Rollen *Disponent*, *Fahrer*, *Helfer*; Fahrzeuge als eigene Tabelle; Angebote im Namen der Firma, Zuweisung an Mitarbeiter + Fahrzeug.
-- Dashboard: offene Angebote, laufende Aufträge, Team-Verfügbarkeit, Einnahmen, Bewertungen.
-- **MVP-Schnitt:** Firmenprofil + Angebote als Firma + Zuweisung an einen Mitarbeiter-Fahrer. Später: Fahrzeugplanung, Statistiken, Sammelabrechnung.
+### Unternehmen (Registrierung liegt beim Feature-Chat, PR #2)
+- **Datenmodell (entschieden im Feature-Chat):** keine eigene Rolle `company`. Ein Unternehmen ist `users.role = 'driver'` mit `drivers.account_type = 'company'` und einer Zeile in `companies` (siehe `backend/src/company.ts` auf Branch `feature-registrierung-unternehmen`). Alle Fahrer-Endpunkte gelten damit auch für Firmen.
+- **In PR #2 umgesetzt:** Firmenprofil mit Ansprechpartner, Rechtsform, USt-IdNr./Steuernummer, Registergericht; Nachweis per Gewerbeanmeldung oder Handelsregisterauszug, GüKG-Erlaubnis bzw. EU-Lizenz bei > 3,5 t, Versicherungsbestätigung; Angebote erscheinen unter dem Firmennamen; Auszahlungskonto auf die Firma.
+- **Bewusst noch nicht (Eigentümer: „noch nicht“):** Mitarbeiter einladen, Rollen Disponent/Fahrer/Helfer, Zuweisung an Mitarbeiter-Fahrer, Fahrzeugtabelle, Unternehmens-Dashboard. Aktuell: ein Login pro Firma, der Ansprechpartner fährt selbst.
+- **Nach Merge von PR #2 (CEO-Chat):** Firmenprüfung in der Support-Konsole (Firmendaten + Nachweise ansehen, freigeben/ablehnen, im Audit-Protokoll).
 
 ### Helfer
 - Kunde gibt bei der Anfrage „Tragehilfe nötig: keine / 1 / 2 Personen“ und Stockwerk/Aufzug an.
