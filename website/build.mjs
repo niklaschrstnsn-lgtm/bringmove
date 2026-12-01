@@ -148,7 +148,7 @@ const social = Object.entries(config.social).filter(([, u]) => u);
 const vars = {
   year,
   maxValue: `${D.maxValue} €`,
-  feePercent: `${D.feePercent} %`,
+  feePercent: `${D.feePercent}&nbsp;%`,
   minPayout: `${D.minPayout} €`,
   categoryList: D.categories.join(', '),
   prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',
@@ -193,7 +193,7 @@ function render(html, page) {
 
 function faqSchema(html) {
   const items = [...html.matchAll(/<details class="faq-item"[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>\s*<div class="faq-a">([\s\S]*?)<\/div>\s*<\/details>/g)]
-    .map(m => ({ q: m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), a: m[2].replace(/<span class="todo"[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }));
+    .map(m => ({ q: m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), a: m[2].replace(/<span class="todo"[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&').replace(/[ \t\n\r]+/g, ' ').trim() }));
   if (!items.length) return null;
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(i => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) };
 }

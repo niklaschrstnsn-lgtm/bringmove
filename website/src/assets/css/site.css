@@ -1139,3 +1139,39 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .pay-copy > p { color: var(--ink-2); margin-top: 10px; }
 .pay-copy .checks { margin-top: 18px; }
 @media (min-width: 900px) { .pay { grid-template-columns: 1.05fr 1fr; } .pay-photo img { aspect-ratio: auto; min-height: 100%; } }
+
+/* ---------- Zwei Wege / Festpreis-Angebote ---------- */
+.ways { display: grid; gap: 14px; }
+.way { position: relative; padding: 28px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.way--accent { background: var(--navy); border-color: var(--navy); color: #c9d0ea; overflow: hidden; }
+.way--accent::after { content: ""; position: absolute; right: -90px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(closest-side, rgb(64 120 255 / .45), transparent); pointer-events: none; }
+.way-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--blue-50); color: var(--blue); }
+.way--accent .way-ic { background: rgb(126 166 255 / .18); color: #fff; }
+.way-tag { margin-top: 18px; font-size: .78rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
+.way--accent .way-tag { color: var(--sky); }
+.way h3 { font-family: var(--font-display); font-size: 1.35rem; letter-spacing: -.02em; color: var(--navy); margin-top: 6px; line-height: 1.2; }
+.way--accent h3 { color: #fff; }
+.way > p:not(.way-tag) { margin-top: 8px; color: var(--muted); }
+.way--accent > p:not(.way-tag) { color: #c9d0ea; }
+.way-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; position: relative; }
+.way-facts li { padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / .1); color: #fff; font-size: .85rem; font-weight: 600; }
+@media (min-width: 860px) { .ways { grid-template-columns: 1fr 1.25fr; } }
+
+.listing-promo { display: grid; gap: 32px; align-items: center; padding: clamp(24px, 4vw, 48px); border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); }
+.lp-copy .sub { margin-top: 14px; }
+.lp-copy .checks { margin-top: 20px; }
+.lp-card { justify-self: center; width: min(100%, 360px); padding: 20px; border-radius: 22px; background: #fff; border: 1px solid var(--line); box-shadow: 0 30px 60px -36px rgb(0 24 95 / .55); display: grid; gap: 14px; position: relative; }
+.lp-head { display: flex; gap: 12px; align-items: center; }
+.lp-head b { display: block; color: var(--navy); font-size: 1rem; }
+.lp-head small { color: var(--muted); font-size: .85rem; }
+.lp-av { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; flex: none; }
+.lp-price b { font-family: var(--font-display); font-size: 2rem; color: var(--navy); letter-spacing: -.03em; line-height: 1; }
+.lp-price small { display: block; color: var(--muted); font-size: .85rem; margin-top: 2px; }
+.lp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.lp-tags span { padding: 5px 10px; border-radius: 99px; background: var(--tint); color: var(--navy); font-size: .8rem; font-weight: 600; }
+.lp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lp-btn { display: block; text-align: center; padding: 11px; border-radius: 99px; background: var(--blue); color: #fff; font-weight: 600; font-size: .92rem; }
+.lp-btn--ghost { background: #fff; color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--blue); }
+.lp-note { position: absolute; top: 12px; right: 14px; font-size: .72rem; color: var(--muted); }
+@media (min-width: 900px) { .listing-promo { grid-template-columns: 1.2fr 1fr; gap: 56px; } }
+.lp-note { position: static; order: 9; text-align: right; margin-top: -6px; }
