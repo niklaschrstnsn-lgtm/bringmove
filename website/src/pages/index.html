@@ -33,7 +33,7 @@
     </div>
     <div class="container">
       <dl class="facts" aria-label="BringMove in Zahlen">
-        <div><dt>Servicegebühr für Kunden</dt><dd><span data-count="0">0</span>&nbsp;€</dd></div>
+        <div><dt>Zeitfenster pro Tag, je zwei Stunden</dt><dd><span data-count="{{slotCount}}">{{slotCount}}</span></dd></div>
         <div><dt>Warenwert pro Auftrag bis</dt><dd><span data-count="{{maxValueNum}}">{{maxValueNum}}</span>&nbsp;€</dd></div>
         <div><dt>Tage im Voraus buchbar</dt><dd><span data-count="14">14</span></dd></div>
         <div><dt>Postleitzahlen im Startgebiet</dt><dd><span data-count="{{districtCount}}">{{districtCount}}</span></dd></div>
@@ -151,7 +151,7 @@
           <p class="way-tag">Fahrer mit Festpreis</p>
           <h3>Direkt einen Fahrer buchen</h3>
           <p>Geprüfte Fahrer und Transportunternehmen bieten sich mit Festpreis, Foto und Fahrzeug an. Du schreibst sie vorher an oder buchst gleich. Der Fahrer bestätigt – kann er nicht, wird deine Anfrage automatisch für alle Fahrer sichtbar.</p>
-          <ul class="way-facts"><li>Festpreis ohne Gebühr</li><li>Foto von Fahrer und Fahrzeug</li><li>Chat vor der Buchung</li></ul>
+          <ul class="way-facts"><li>Endpreis vorher sichtbar</li><li>Foto von Fahrer und Fahrzeug</li><li>Chat vor der Buchung</li></ul>
         </article>
       </div>
     </div>
@@ -344,7 +344,7 @@
         <details class="faq-item"><summary>Hilft mir jemand beim Tragen?</summary><div class="faq-a"><p>Ja, wenn du es angibst: In der Anfrage wählst du keine, einen oder zwei Helfer und nennst für Abholung und Lieferung Stockwerk und Aufzug. Der Fahrer bringt die Helfer mit und berücksichtigt das in seinem Festpreis – meist wird das Angebot dadurch etwas teurer.</p></div></details>
         <details class="faq-item"><summary>Wie werden Fahrer ausgewählt?</summary><div class="faq-a"><p>Du wählst selbst: Zu jedem Angebot siehst du Preis, Bewertungen und Fahrzeug. Bevor Fahrer überhaupt Angebote abgeben können, prüfen wir Ausweis, Führerschein, Live-Selfie und Fahrzeugdaten, bei Transportunternehmen auch die Firmendaten. Im Angebot siehst du, ob ein Privatfahrer oder ein Unternehmen fährt.</p></div></details>
         <details class="faq-item"><summary>Kann ich einen Fahrer direkt buchen?</summary><div class="faq-a"><p>Ja. In der App findest du unter „Fahrer mit Festpreis“ Angebote von geprüften Fahrern und Transportunternehmen – mit Festpreis, Foto vom Fahrer und vom Fahrzeug, der maximalen Größe und dem Gebiet, in dem sie fahren. Du kannst den Anbieter vorher anschreiben oder direkt buchen. Der Fahrer bestätigt die Buchung; kann er nicht, wird deine Anfrage für alle Fahrer in der Nähe sichtbar und du bekommst andere Angebote.</p></div></details>
-        <details class="faq-item"><summary>Was kostet BringMove?</summary><div class="faq-a"><p>Den Preis legt der Fahrer in seinem Angebot fest. Du siehst ihn vorher als Festpreis inklusive Abholung und Lieferung und entscheidest, ob du annimmst. Eine zusätzliche Servicegebühr für Kunden gibt es nicht – du zahlst genau den Preis, den du angenommen hast.</p></div></details>
+        <details class="faq-item"><summary>Was kostet BringMove?</summary><div class="faq-a"><p>Den Preis legt der Fahrer in seinem Angebot fest. Vor der Buchung siehst du den Endpreis inklusive Abholung und Lieferung und entscheidest, ob du annimmst. Du zahlst genau diesen Betrag – es kommen keine weiteren Kosten dazu.</p></div></details>
         <details class="faq-item"><summary>Wie funktioniert die Zahlung?</summary><div class="faq-a"><p>Die Bezahlung wird gerade in die App integriert. Wie und wann genau bezahlt wird, erfährst du vor dem Start hier und in der App. <bm-todo>Zahlungsablauf und Zahlungsmethoden ergänzen, sobald sie feststehen.</bm-todo></p></div></details>
         <details class="faq-item"><summary>Wie kann ich meine Lieferung verfolgen?</summary><div class="faq-a"><p>In der App siehst du jederzeit den Stand deines Auftrags – von der Bestätigung über die Abholung bis zur Lieferung. Während der Fahrt siehst du den Live-Standort deines Fahrers. Wichtige Schritte meldet dir die App per Benachrichtigung, und im Chat kannst du dich direkt abstimmen.</p></div></details>
         <details class="faq-item"><summary>Wo ist BringMove verfügbar?</summary><div class="faq-a"><p>Wir starten in Darmstadt und Umgebung: {{districtNames}}. Abholadresse und Lieferadresse müssen beide im Startgebiet liegen. Weitere Städte sollen folgen.</p></div></details>
