@@ -90,3 +90,17 @@ test('Umkreis: Markt und Benachrichtigungen nur im eingestellten Umkreis, auch o
   const after = await notes(f);
   assert.ok(after.some((n: string) => n.startsWith('Auftrag in deiner Nähe wieder frei') && n.includes('Stuhl Umkreis')), JSON.stringify(after));
 });
+
+test('Kunde: genau eine feste Lieferadresse, änderbar (Umzug), mit Stockwerk und Aufzug', async () => {
+  ensureOwnerAccounts();
+  const k = (await call('POST', '/auth/login', undefined, { email: OWNER_ACCOUNTS[0].email, password: OWNER_PASSWORD })).body.token;
+  assert.equal((await call('GET', '/me', k)).body.homeAddress, null);
+  assert.equal((await call('PUT', '/me/home-address', k, { street: 'Rheinstraße 5', zip: '60311' })).body.error, 'service_area');
+  let r = await call('PUT', '/me/home-address', k, { street: 'Rheinstraße 5', zip: '64283', floor: 3, elevator: true });
+  assert.deepEqual(r.body, { street: 'Rheinstraße 5', zip: '64283', district: 'Darmstadt-Mitte', floor: 3, elevator: true });
+  r = await call('PUT', '/me/home-address', k, { street: 'Jägertorstraße 5', zip: '64289', floor: 0 }); // Umzug
+  const me = (await call('GET', '/me', k)).body;
+  assert.equal(me.homeAddress.street, 'Jägertorstraße 5'); assert.equal(me.addresses.length, 1, 'nie mehr als eine');
+  await call('DELETE', '/me/home-address', k);
+  assert.equal((await call('GET', '/me', k)).body.homeAddress, null);
+});

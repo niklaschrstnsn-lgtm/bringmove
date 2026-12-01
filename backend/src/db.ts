@@ -380,6 +380,10 @@ export function openDb(path = config.dbPath) {
     CREATE INDEX IF NOT EXISTS ride_track_order ON ride_track(order_id, at);`);
   const ocols = (db.prepare('PRAGMA table_info(orders)').all() as Row[]).map(c => c.name);
   for (const c of ['pickup_lat', 'pickup_lng', 'drop_lat', 'drop_lng']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} REAL`);
+  // Kunden: eine feste Lieferadresse mit Stockwerk und Aufzug
+  const acols = (db.prepare('PRAGMA table_info(addresses)').all() as Row[]).map(c => c.name);
+  if (!acols.includes('floor')) db.exec('ALTER TABLE addresses ADD COLUMN floor INTEGER NOT NULL DEFAULT 0');
+  if (!acols.includes('elevator')) db.exec('ALTER TABLE addresses ADD COLUMN elevator INTEGER NOT NULL DEFAULT 0');
   // Tragehilfe: Anzahl Helfer, Stockwerk und Aufzug je Adresse
   if (!ocols.includes('helpers')) db.exec('ALTER TABLE orders ADD COLUMN helpers INTEGER NOT NULL DEFAULT 0');
   for (const c of ['pickup_floor', 'pickup_elevator', 'drop_floor', 'drop_elevator']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} INTEGER`);

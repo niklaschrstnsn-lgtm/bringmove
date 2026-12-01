@@ -88,6 +88,7 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob)
 /* ---------- Typen ---------- */
 export type Role = 'customer' | 'driver' | 'admin';
 export type Me = {
+  homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
   /** Profilbild (nur Kunden), sonst null */

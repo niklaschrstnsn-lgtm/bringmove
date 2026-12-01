@@ -6,7 +6,7 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
-import { dmy } from '@/lib/format';
+import { dmy, floorLabel } from '@/lib/format';
 import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Profile() {
@@ -68,9 +68,14 @@ export default function Profile() {
           <Row icon="mail" label={me.email} right={<Pressable onPress={() => router.push('/edit/email')}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
           <Row icon="phone" label={me.phone ?? 'Keine Handynummer'} right={<Pressable onPress={() => router.push('/edit/phone')}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
         </List>
-        <T w="bold" size={18} color={C.navy}>Gespeicherte Adressen (optional)</T>
-        {!!me.addresses.length && <List>{me.addresses.map(a => <Row key={a.id} top label={<View style={{ flexDirection: 'row', gap: 10 }}><IconFill name="pin" size={22} /><View><T w="bold">{a.label}</T><T>{a.street},{'\n'}{a.district}</T></View></View>} right={<Pressable onPress={() => router.push(`/address/${a.id}`)}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />)}</List>}
-        {me.addresses.length < 5 && <Pressable onPress={() => router.push('/address/new')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>{me.addresses.some(a => a.label === 'Lieferadresse') ? 'Adresse' : 'Lieferadresse'} hinzufügen</T></Pressable>}
+        <T w="bold" size={18} color={C.navy}>Meine Lieferadresse</T>
+        {me.homeAddress ? <Card onPress={() => router.push('/address/home')}>
+            <Row top label={<View style={{ flexDirection: 'row', gap: 10 }}><IconFill name="pin" size={22} /><View><T w="bold">{me.homeAddress.street}</T><T>{me.homeAddress.zip} {me.homeAddress.district}</T>
+              <T size={13} color={C.muted}>{floorLabel(me.homeAddress.floor)}{me.homeAddress.floor > 0 ? (me.homeAddress.elevator ? ' · mit Aufzug' : ' · ohne Aufzug') : ''}</T></View></View>}
+              right={<T w="semibold" size={14} color={C.blue}>Ändern</T>} />
+          </Card>
+          : <Pressable onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
+        <T size={13} color={C.muted}>Wird bei neuen Anfragen automatisch als Ziel eingetragen. Die Abholadresse gibst du bei jedem Auftrag neu an.</T>
       </> : <>
         <List>{nameRow}{me.birthDate ? <Row icon="cal" label="Geburtsdatum" value={me.birthDate} /> : null}</List>
         {me.company && <>

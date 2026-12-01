@@ -23,6 +23,12 @@ import { existsSync } from 'node:fs';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
+/** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
+function homeAddress(uid: string) {
+  const a = one(`SELECT street, zip, district, floor, elevator FROM addresses WHERE user_id = ? ORDER BY (label = 'Lieferadresse') DESC, rowid LIMIT 1`, uid);
+  return a ? { street: a.street, zip: a.zip, district: a.district, floor: a.floor ?? 0, elevator: !!a.elevator } : null;
+}
+
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
@@ -54,6 +60,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
+      homeAddress: homeAddress(uid),
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
       unreadMessages: unreadMessages(uid),
     };
@@ -167,6 +174,19 @@ export async function buildApp(): Promise<FastifyInstance> {
     return me(a.userId);
   });
 
+  /* Feste Lieferadresse des Kunden (eine pro Konto): Ziel neuer Anfragen, jederzeit änderbar */
+  app.put('/api/me/home-address', async req => {
+    const a = requireAuth(req), b = B(req);
+    const zip = str(b, 'zip'); const d = district(zip, 'Lieferadresse');
+    const floor = b.floor === undefined || b.floor === '' ? 0 : Number(b.floor);
+    if (!Number.isInteger(floor) || floor < -1 || floor > 20) fail(400, 'validation', 'Bitte prüfe das Stockwerk.');
+    tx(() => {
+      run('DELETE FROM addresses WHERE user_id = ?', a.userId);
+      run('INSERT INTO addresses (id, user_id, label, street, zip, district, floor, elevator) VALUES (?,?,?,?,?,?,?,?)', id('a'), a.userId, 'Lieferadresse', street(b, 'street', 'Lieferadresse'), zip, d.name, floor, b.elevator ? 1 : 0);
+    });
+    return homeAddress(a.userId);
+  });
+  app.delete('/api/me/home-address', async req => { run('DELETE FROM addresses WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.get('/api/me/addresses', async req => all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', requireAuth(req).userId));
   app.post('/api/me/addresses', async req => {
     const a = requireAuth(req), b = B(req);

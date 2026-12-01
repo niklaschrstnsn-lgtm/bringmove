@@ -55,14 +55,16 @@ export default function RequestWizard() {
 
 function Wizard({ step0, from }: { step0: number; from?: Order }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
-  const addr = me?.addresses?.[0];
+  const home = me?.homeAddress;
   const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
       sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}) };
-    return (draft as Req) ?? base;
+    // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
+    const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
+    return (draft as Req) ?? withHome;
   });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
@@ -146,7 +148,6 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
       </>}
       {step === 2 && <>
         <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
-        {addr && <Pressable onPress={() => setR(x => ({ ...x, pickupStreet: addr.street, pickupZip: addr.zip }))} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}><IconFill name="pin" size={16} /><T w="semibold" size={14} color={C.navy}>{addr.street} verwenden</T></Pressable>}
         <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="z. B. Heidelberger Straße 12" error={errs.pickupStreet} />
         <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="64285" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
@@ -159,6 +160,10 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
       </>}
       {step === 3 && <>
         <Title t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />
+        {home && (r.dropStreet === home.street && r.dropZip === home.zip
+          ? <T size={13} color={C.muted}>Deine hinterlegte Lieferadresse – für diesen Auftrag änderbar.</T>
+          : <Pressable onPress={() => setR(x => ({ ...x, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator }))} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}>
+              <Icon name="pin" size={16} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Meine Lieferadresse einsetzen</T></Pressable>)}
         <Field icon="flag" label="Straße und Hausnummer" value={r.dropStreet} onChangeText={set('dropStreet')} placeholder="z. B. Frankfurter Landstraße 88" error={errs.dropStreet} />
         <Field label="PLZ" value={r.dropZip} onChangeText={set('dropZip')} keyboardType="number-pad" placeholder="64291" error={errs.dropZip} />
         <ZipHint zip={r.dropZip} />
