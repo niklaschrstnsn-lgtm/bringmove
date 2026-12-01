@@ -45,7 +45,7 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   assert.equal(r.body.user.company.submitted, false);
 
   // Fahrer-Unterlagen ohne Firmendaten werden abgelehnt
-  const driverDocs = async () => ({ firstName: 'Lena', lastName: 'Schnell', birthDate: '01.02.1988', vehicleType: 'Transporter', vehiclePlate: 'DA-ST 100', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const driverDocs = async () => ({ firstName: 'Lena', lastName: 'Schnell', birthDate: '01.02.1988', vehicleType: 'Transporter', vehiclePlate: 'DA-ST 100', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   r = await call('POST', '/driver/onboarding', t, await driverDocs());
   assert.equal(r.body.error, 'company');
 
@@ -78,7 +78,7 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   assert.ok(listCompanyIds().includes(uid));
   const { driverDocuments } = await import('../src/documents.ts');
   const kinds = driverDocuments(uid).map(d => d.kind).sort();
-  assert.deepEqual(kinds, ['id_back', 'id_front', 'selfie', 'trade_license']);
+  assert.deepEqual(kinds, ['id_back', 'id_front', 'license_back', 'license_front', 'selfie', 'trade_license']);
   assert.ok(driverDocuments(uid).every(d => d.url.includes('/uploads/')));
 });
 

@@ -88,7 +88,7 @@ function failedAttempt(key: string) {
 
 export const CASE_STEPS = ['Neu', 'In Prüfung', 'Rückfrage offen', 'Antwort erhalten', 'Abgeschlossen'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
-const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
+const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', license_front: 'Führerschein Vorderseite', license_back: 'Führerschein Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
 /** Prüfunterlagen (Ausweis, Selfie, Gewerbenachweis) sind nie öffentlich – nur über /api/staff/files mit Berechtigung */
 export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file = ?', file);
 

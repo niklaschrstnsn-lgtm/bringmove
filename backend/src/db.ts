@@ -292,7 +292,7 @@ CREATE TABLE IF NOT EXISTS driver_documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   upload_id TEXT NOT NULL REFERENCES uploads(id),
-  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','selfie','trade_license')),
+  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','license_front','license_back','selfie','trade_license')),
   created_at INTEGER NOT NULL
 );
 
@@ -359,6 +359,13 @@ export function openDb(path = config.dbPath) {
   }
   const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
   if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
+  // Führerschein als Prüfunterlage: ältere Datenbanken haben eine engere CHECK-Regel → Tabelle neu anlegen
+  const ddl = (db.prepare(`SELECT sql FROM sqlite_master WHERE name = 'driver_documents'`).get() as Row | undefined)?.sql as string | undefined;
+  if (ddl && !ddl.includes('license_front')) db.exec(`BEGIN;
+    ALTER TABLE driver_documents RENAME TO driver_documents_old;
+    CREATE TABLE driver_documents (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id),
+      kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','license_front','license_back','selfie','trade_license')), created_at INTEGER NOT NULL);
+    INSERT INTO driver_documents SELECT * FROM driver_documents_old; DROP TABLE driver_documents_old; COMMIT;`);
   db.exec(STAFF_SCHEMA);
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);

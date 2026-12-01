@@ -296,8 +296,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
     for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
+    if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
+    for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
-    tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); });
+    tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
     run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
       status, now(), str(b, 'vehicleType', { max: 40 }), str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase(), str(b, 'vehicleArea', { optional: true, max: 40 }), a.userId);

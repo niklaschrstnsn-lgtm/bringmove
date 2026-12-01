@@ -93,7 +93,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis, Live-Selfie und Fahrzeugdaten hoch, um geprüfter Fahrer zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
+  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis, Führerschein, Live-Selfie und Fahrzeugdaten hoch, um geprüfter Fahrer zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Fahrerprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>

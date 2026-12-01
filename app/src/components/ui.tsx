@@ -209,7 +209,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
         {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
-          <TextInput value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
+          <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
             style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: multiline ? 16 : 17, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
