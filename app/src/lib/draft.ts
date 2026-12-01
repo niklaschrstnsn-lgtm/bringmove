@@ -3,7 +3,9 @@ import { addDays, isoDate } from './format';
 
 export type Photo = { id?: string; url: string; local?: string };
 export type Req = { title: string; category: string; size: string; value: string; photos: Photo[]; pickupStreet: string; pickupZip: string; sellerName: string; sellerPhone: string; dropStreet: string; dropZip: string; notes: string; day: string; slot: string;
-  helpers?: number; pickupFloor?: number; pickupElevator?: boolean; dropFloor?: number; dropElevator?: boolean };
+  helpers?: number; pickupFloor?: number; pickupElevator?: boolean; dropFloor?: number; dropElevator?: boolean;
+  /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
+  listingId?: string };
 export const DAYS = ['Heute', 'Morgen', 'Übermorgen'];
 export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
 

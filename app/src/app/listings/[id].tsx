@@ -1,0 +1,50 @@
+/* Ein Fahrer-Angebot: Details, Anbieter anschreiben, zum Festpreis buchen */
+import { router, useLocalSearchParams } from 'expo-router';
+import { Image, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Card, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, T } from '@/components/ui';
+import { ProviderRow, SIZE_SHORT, areaLabel, helpersLabel } from '@/components/ListingCard';
+import { C } from '@/lib/theme';
+import { useSession } from '@/lib/session';
+import { useAction } from '@/lib/hooks';
+import { get, post, type Listing } from '@/lib/api';
+import { money } from '@/lib/format';
+
+export default function ListingDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { token, me } = useSession();
+  const { run, busy } = useAction();
+  const q = useQuery({ queryKey: ['listing', id], queryFn: () => get<Listing>(`/listings/${id}`) });
+  if (!q.data) return <Screen header={<HeaderSub title="Angebot" />}><Loading /></Screen>;
+  const l = q.data;
+  const isCustomer = !token || me?.role === 'customer';
+  const book = () => router.push({ pathname: '/customer/request', params: { listing: l.id } });
+  const contact = async () => {
+    if (!token) { router.push('/login'); return; }
+    const r = await run(() => post<{ thread: string }>(`/listings/${l.id}/contact`));
+    if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`);
+  };
+  return (
+    <Screen header={<HeaderSub title="Angebot" />}
+      footer={isCustomer && !l.mine ? <View style={{ gap: 4 }}>
+        <Button label={`Zum Festpreis ${money(l.price)} buchen`} disabled={!l.bookable} onPress={book} />
+        <LinkBtn label={token ? 'Fahrer anschreiben' : 'Anmelden und Fahrer anschreiben'} onPress={contact} />
+      </View> : undefined}>
+      {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: '#EEF1F6' }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
+      <T w="extrabold" size={26} color={C.navy}>{l.title}</T>
+      <View style={{ gap: 2 }}><T w="extrabold" size={32} color={C.navy}>{money(l.price)}</T><T color={C.muted}>Festpreis, ohne weitere Gebühren</T></View>
+      {!l.bookable && <Info tone="grey">Dieses Angebot ist gerade nicht buchbar.</Info>}
+      <Card padded><ProviderRow l={l} /></Card>
+      {!!l.description && <T size={16}>{l.description}</T>}
+      <List>
+        <Row icon="expand" label="Größe" value={SIZE_SHORT[l.maxSize]} />
+        <Row icon="users" label="Tragehilfe" value={helpersLabel(l.helpers)} />
+        <Row icon="pin" label="Einsatzgebiet" value={l.area === 'all' ? areaLabel(l) : l.area.map(a => a.name).join('\n')} />
+        {l.driver?.vehicle ? <Row icon="car" label="Fahrzeug" value={l.driver.plate ? `${l.driver.vehicle}\n${l.driver.plate}` : l.driver.vehicle} /> : null}
+      </List>
+      {l.driver && <LinkBtn label="Bewertungen ansehen" onPress={() => router.push(`/reviews/${l.driver!.id}`)} />}
+      <Info>{'So funktioniert’s: Du gibst Gegenstand, Adressen und Zeitfenster an. Der Fahrer bestätigt – dann bekommst du Abholcode und Übergabecode wie gewohnt. Kann er nicht, wird deine Anfrage automatisch für alle Fahrer sichtbar.'}</Info>
+      {busy && <Loading />}
+    </Screen>
+  );
+}

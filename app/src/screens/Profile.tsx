@@ -110,6 +110,7 @@ export default function Profile() {
         <Info>Änderungen an Fahrzeugtyp oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
         <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
         <List>
+          <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
           <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
           <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
         </List>

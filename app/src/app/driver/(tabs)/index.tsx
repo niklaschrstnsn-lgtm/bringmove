@@ -19,6 +19,7 @@ export function JobCard({ o }: { o: Order }) {
     <Card onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 12, padding: 10 }}>
       <View><Thumb uri={o.image} size={92} />{isNew && <View style={{ position: 'absolute', top: 0, left: 0, backgroundColor: C.orangeBg, paddingHorizontal: 8, paddingVertical: 3, borderTopLeftRadius: 12, borderBottomRightRadius: 10 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}</View>
       <View style={{ flex: 1, gap: 3 }}>
+        {o.direct?.waiting && <T w="bold" size={13} color={C.blue}>Direktbuchung · Festpreis {money(o.direct.price)}</T>}
         <T w="bold" size={17} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>Größe {o.size} • {ago(o.createdAt)} eingestellt</T>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="pin" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={15} /><T size={13.5}>{o.window.label.replace(' Uhr', '')}</T></View>
@@ -77,6 +78,9 @@ export default function DriverHome() {
   const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), enabled: !!ok, refetchInterval: 5000 });
   const market = useQuery({ queryKey: ['market'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok && !!d?.online && !ride.data?.ride, refetchInterval: 8000 });
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: !!ok });
+  // Direktbuchungen über eigene Festpreis-Angebote: auch offline und während einer Fahrt sichtbar
+  const direct = useQuery({ queryKey: ['market', 'direct'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok, refetchInterval: 8000, select: list => list.filter(o => o.direct?.waiting) });
+  const directList = !!direct.data?.length && <><SectionHeader title="Direktbuchungen – bitte bestätigen" />{direct.data.map(o => <JobCard key={o.id} o={o} />)}</>;
   const loc = useRideLocation(!!ride.data?.ride);
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
@@ -138,6 +142,7 @@ export default function DriverHome() {
       <Screen header={header} onRefresh={refreshAll}>{greet}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 6-stelligen Übergabe-Code geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
+        {directList}
         {r.delay?.status === 'pending' && <Info>{`Neue Ankunftszeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung des Kunden.`}</Info>}
         <SectionHeader title="Meine aktive Fahrt" />
         <Card style={{ overflow: 'hidden' }}>
@@ -153,7 +158,7 @@ export default function DriverHome() {
   }
   const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
   if (!d.online) return (
-    <Screen header={header}>{greet}{segment}
+    <Screen header={header}>{greet}{directList}{segment}
       <Soft style={{ alignItems: 'center', gap: 14, paddingVertical: 24 }}><Icon name="wifiOff" size={64} /><T w="semibold" size={19} color={C.navy} center>Du bist offline und{'\n'}erhältst keine neuen Anfragen.</T><Button label="Online gehen" onPress={() => setOnline(true)} style={{ alignSelf: 'stretch' }} /></Soft>
       <Overview count={d.completedRides} />
     </Screen>

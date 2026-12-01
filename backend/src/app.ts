@@ -20,6 +20,7 @@ import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { existsSync } from 'node:fs';
+import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
@@ -350,6 +351,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     run(`UPDATE drivers SET vehicle_type = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, type, plate, area, a.userId);
     return { recheck, user: me(a.userId) };
   });
+  app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
+  app.post('/api/orders/:oid/direct/decline', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.declineDirect(a, (req.params as any).oid, B(req)), a); });
   app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); return O.makeOffer(a, (req.params as any).oid, B(req)); });
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
@@ -397,11 +400,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     const orders = all(`SELECT id, title, image, customer_id, driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ?) AND driver_id IS NOT NULL`, uid, uid);
     const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
     list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true });
-    return list;
+    return [...list, ...listingThreadsOf(uid, userNameSafe)];
   }
   const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
   function canAccess(uid: string, thread: string) {
     if (thread === `support:${uid}`) return;
+    if (thread.startsWith('listing:')) { listingThreadAccess(uid, thread); return; }
     const m = thread.match(/^order:(.+)$/);
     const o = m && one('SELECT customer_id, driver_id FROM orders WHERE id = ?', m[1]);
     if (!o || (o.customer_id !== uid && o.driver_id !== uid)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
@@ -426,6 +430,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     const body = str(B(req), 'body', { max: 1000 });
+    const lt = listingThreadAccess(a.userId, thread);
+    if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const m = thread.match(/^order:(.+)$/);
     if (m) {
       const o = O.getOrder(m[1])!;
@@ -501,6 +507,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
   registerEmailRoutes(app);
   registerCompanyRoutes(app);
+  registerListingRoutes(app, O.driverPublic);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);

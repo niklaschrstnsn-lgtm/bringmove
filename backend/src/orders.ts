@@ -11,6 +11,7 @@ import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
+import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
@@ -39,7 +40,9 @@ const photos = (orderId: string, kind: string) => all(`SELECT u.file FROM order_
 export function orderView(o: Row, auth: Auth) {
   const isOwner = o.customer_id === auth.userId;
   const isDriver = o.driver_id && o.driver_id === auth.userId;
-  if (!isOwner && !isDriver && !(auth.role === 'driver' && o.status === 'open') && auth.role !== 'admin') fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  // Direktbuchungen sieht nur der gebuchte Anbieter
+  const marketVisible = auth.role === 'driver' && o.status === 'open' && (!o.direct_driver_id || o.direct_driver_id === auth.userId);
+  if (!isOwner && !isDriver && !marketVisible && auth.role !== 'admin') fail(404, 'not_found', 'Auftrag nicht gefunden.');
   const offers = all('SELECT * FROM offers WHERE order_id = ?', o.id);
   const pending = offers.filter(f => f.status === 'pending');
   const delay = one(`SELECT new_time, reason, status, created_at FROM delays WHERE order_id = ? ORDER BY created_at DESC LIMIT 1`, o.id);
@@ -57,6 +60,7 @@ export function orderView(o: Row, auth: Auth) {
     times: { confirmed: o.confirmed_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
     delay: delay ? { time: delay.new_time, reason: delay.reason, status: delay.status, at: delay.created_at } : null,
     cancelledBy: o.cancelled_by,
+    direct: directOut(o),
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
@@ -87,6 +91,13 @@ export function orderView(o: Row, auth: Auth) {
     Object.assign(base, { myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: { min: lo, max: hi } });
   }
   return base;
+}
+/** Direktbuchung über ein Fahrer-Angebot: Angebot, Festpreis und ob der Anbieter noch bestätigen muss */
+function directOut(o: Row) {
+  if (!o.listing_id) return null;
+  const l = one('SELECT id, title, price_cents, driver_id FROM listings WHERE id = ?', o.listing_id);
+  if (!l) return null;
+  return { listingId: l.id, listingTitle: l.title, price: l.price_cents / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
 }
 const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at } : null;
 export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
@@ -121,6 +132,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const date = str(b, 'date'), slot = str(b, 'slot');
   if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
+  // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
+  const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers }) : null;
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
   const oid = id('o');
@@ -130,10 +143,14 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
       oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
     run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
-    event(oid, 'Anfrage veröffentlicht');
+    if (listing) {
+      run('UPDATE orders SET listing_id = ?, direct_driver_id = ? WHERE id = ?', listing.id, listing.driver_id, oid);
+      event(oid, `Direkt gebucht: „${listing.title}“ zum Festpreis ${money(listing.price_cents)}`);
+    } else event(oid, 'Anfrage veröffentlicht');
   });
-  // Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
-  notifyNearby(getOrder(oid), 'new');
+  if (listing) notifyDirectBooking(listing, oid, title, slot);
+  // sonst: Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
+  else notifyNearby(getOrder(oid), 'new');
   return getOrder(oid);
 }
 
@@ -143,16 +160,51 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
   if (o.status !== 'open') fail(409, 'state', 'Für diese Anfrage wurde bereits ein Angebot angenommen.');
   const f = one(`SELECT * FROM offers WHERE id = ? AND order_id = ?`, offerId, orderId);
   if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
-  const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, orderId, offerId);
-  tx(() => {
-    run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, offerId, now(), orderId);
-    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f!.driver_id, f!.price_cents, now(), orderId);
-    event(orderId, `Angebot von ${userName(f!.driver_id)} angenommen`);
-    postMessage(`order:${orderId}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
-  });
+  confirmWithOffer(o, f!, `Angebot von ${userName(f!.driver_id)} angenommen`);
   notify(f!.driver_id, { orderId, type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
+  return getOrder(orderId);
+}
+
+/** Auftrag mit einem Angebot bestätigen: übrige Angebote ablehnen, Chat starten, Abholcode an den Verkäufer */
+function confirmWithOffer(o: Row, f: Row, eventText: string) {
+  const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
+  tx(() => {
+    run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
+    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, now(), o.id);
+    event(o.id, eventText);
+    postMessage(`order:${o.id}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
+  });
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
-  void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f!.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+  void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+}
+
+/* ---------- Direktbuchung über ein Fahrer-Angebot ---------- */
+function directForDriver(auth: Auth, orderId: string) {
+  const o = getOrder(orderId)!;
+  if (o.direct_driver_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (o.status !== 'open') fail(409, 'state', 'Diese Buchung ist nicht mehr offen.');
+  return o;
+}
+/** Anbieter bestätigt die Direktbuchung zum Festpreis des Angebots */
+export function acceptDirect(auth: Auth, orderId: string) {
+  assertCanWork(auth.userId, false);
+  const o = directForDriver(auth, orderId);
+  if (activeRide(auth.userId)) fail(409, 'active_ride', 'Schließe zuerst deine laufende Fahrt ab.');
+  const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
+  const fid = id('f');
+  run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, now(), now());
+  confirmWithOffer(o, one('SELECT * FROM offers WHERE id = ?', fid)!, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${money(l.price_cents)})`);
+  notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Buchung bestätigt', body: `${userName(auth.userId)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Festpreis ${money(l.price_cents)}.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
+  return getOrder(orderId);
+}
+/** Anbieter lehnt ab: Die Anfrage wird für alle Fahrer im Umkreis veröffentlicht */
+export function declineDirect(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = directForDriver(auth, orderId);
+  const reason = str(b, 'reason', { optional: true, max: 200 });
+  run('UPDATE orders SET direct_driver_id = NULL WHERE id = ?', o.id);
+  event(o.id, `${userName(auth.userId)} kann die Direktbuchung nicht übernehmen${reason ? ` (${reason})` : ''} – Anfrage für alle Fahrer veröffentlicht`);
+  notify(o.customer_id, { orderId, type: 'direct_declined', title: 'Fahrer kann leider nicht', body: `${userName(auth.userId)} kann „${o.title}“ nicht übernehmen${reason ? `: ${reason}` : '.'} Deine Anfrage ist jetzt für alle Fahrer in der Nähe sichtbar.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
+  notifyNearby(getOrder(o.id), 'new');
   return getOrder(orderId);
 }
 
@@ -216,9 +268,9 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
   const d = assertCanWork(auth.userId, false);
   expireOrders();
   const order = sort === 'time' ? 'win_date, win_slot' : sort === 'price' ? 'value_cents' : 'created_at DESC';
-  const list = all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? ORDER BY ${order}`, auth.userId)
+  const list = all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND (direct_driver_id IS NULL OR direct_driver_id = ?) ORDER BY ${order}`, auth.userId, auth.userId)
     .filter(o => offerStatus(o.id, auth.userId) !== 'withdrawn')
-    .filter(o => everywhere || inRadius(d, o) || !!offerStatus(o.id, auth.userId))
+    .filter(o => everywhere || o.direct_driver_id === auth.userId || inRadius(d, o) || !!offerStatus(o.id, auth.userId))
     .map(o => ({ ...orderView(o, auth), distanceKm: distanceKm(d, o) }));
   return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999)) : list;
 }
@@ -229,6 +281,7 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = getOrder(orderId);
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
   if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');
+  if (o.direct_driver_id) fail(409, 'direct', o.direct_driver_id === auth.userId ? 'Das ist eine Direktbuchung zu deinem Festpreis. Bitte bestätige oder lehne sie ab.' : 'Dieser Auftrag ist nicht mehr verfügbar.');
   const cents = Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
