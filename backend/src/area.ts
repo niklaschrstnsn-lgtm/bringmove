@@ -6,6 +6,7 @@ import { all, one, run, now, type Row } from './db.ts';
 import { DISTRICTS, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
 
+// Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25];
 const FRESH_GPS = 30 * 60_000;
 
