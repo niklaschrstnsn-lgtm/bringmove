@@ -134,7 +134,7 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
     event(orderId, `Angebot von ${userName(f!.driver_id)} angenommen`);
     postMessage(`order:${orderId}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
   });
-  notify(f!.driver_id, { type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
+  notify(f!.driver_id, { orderId, type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
   void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f!.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
   return getOrder(orderId);
@@ -149,7 +149,7 @@ export function cancelByCustomer(auth: Auth, orderId: string) {
     run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), orderId);
     event(orderId, o.status === 'open' ? 'Anfrage zurückgezogen' : 'Vom Kunden storniert');
   });
-  if (o.driver_id) notify(o.driver_id, { type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
+  if (o.driver_id) notify(o.driver_id, { orderId, type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
   return getOrder(orderId);
 }
 
@@ -256,7 +256,7 @@ function checkCode(o: Row, given: unknown, field: 'pickup' | 'delivery') {
   if (String(given ?? '').trim() !== o[`${field}_code`]) {
     run(`UPDATE orders SET ${field}_attempts = ${field}_attempts + 1 WHERE id = ?`, o.id);
     const left = MAX_CODE_ATTEMPTS - attempts - 1;
-    if (left <= 0) { event(o.id, `${field === 'pickup' ? 'Abholcode' : 'Übergabecode'} gesperrt (3 Fehlversuche)`); notify(o.customer_id, { type: 'code_locked', title: 'Code-Eingabe gesperrt', body: `Bei „${o.title}“ wurde der Code dreimal falsch eingegeben. Der Support meldet sich.`, important: true }); }
+    if (left <= 0) { event(o.id, `${field === 'pickup' ? 'Abholcode' : 'Übergabecode'} gesperrt (3 Fehlversuche)`); notify(o.customer_id, { orderId: o.id, type: 'code_locked', title: 'Code-Eingabe gesperrt', body: `Bei „${o.title}“ wurde der Code dreimal falsch eingegeben. Der Support meldet sich.`, important: true }); }
     fail(400, 'wrong_code', left > 0 ? `Der Code stimmt nicht. Noch ${left} Versuch${left === 1 ? '' : 'e'}.` : 'Zu viele Fehlversuche. Bitte kontaktiere den Support.');
   }
 }
@@ -287,8 +287,8 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
     event(orderId, 'Übergabe bestätigt – Auftrag abgeschlossen');
   });
   const earning = bookEarning(orderId);
-  notify(o.customer_id, { type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
-  notify(auth.userId, { type: 'delivered', title: 'Fahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });
+  notify(o.customer_id, { orderId, type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
+  notify(auth.userId, { orderId, type: 'delivered', title: 'Fahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });
   return getOrder(orderId);
 }
 export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>) {
@@ -313,7 +313,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
   });
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
-  notify(o.customer_id, { type: 'driver_cancelled', title: 'Fahrer hat storniert – deine Anfrage ist wieder offen', body: n ? 'Du kannst ein anderes gültiges Angebot auswählen.' : 'Wir informieren dich, sobald neue Angebote eingehen.', link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
+  notify(o.customer_id, { orderId, type: 'driver_cancelled', title: 'Fahrer hat storniert – deine Anfrage ist wieder offen', body: n ? 'Du kannst ein anderes gültiges Angebot auswählen.' : 'Wir informieren dich, sobald neue Angebote eingehen.', link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
   return getOrder(orderId);
 }
 

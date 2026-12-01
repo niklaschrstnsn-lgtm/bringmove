@@ -112,6 +112,11 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.equal(r.body.fee, 2.25); assert.equal(r.body.net, 20.25); assert.equal(r.body.role, 'provider');
   assert.equal((await call('GET', `/orders/${oid}/receipt`, d2)).status, 404);
 
+  // E-Mail zum Ereignis: Kunde bekommt „Auftrag abgeschlossen“ mit Auftragsdaten
+  const mail = one(`SELECT * FROM email_outbox WHERE to_email = 'kunde@test.de' AND template = 'event' AND subject = 'Auftrag abgeschlossen'`);
+  assert.ok(mail, 'E-Mail zur Zustellung'); assert.match(mail!.body_text, /Strecke: .* → /); assert.match(mail!.body_text, /Preis: 22,50 €/);
+  assert.ok(one(`SELECT 1 FROM email_outbox WHERE to_email = 'fahrer@test.de' AND subject = 'Dein Angebot wurde angenommen'`), 'Fahrer bekommt Annahme per E-Mail');
+
   // Chat ist danach geschlossen
   assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c, { body: 'Hallo' })).body.error, 'closed');
 

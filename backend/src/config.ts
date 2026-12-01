@@ -50,6 +50,8 @@ export const config = {
     replyTo: env.EMAIL_REPLY_TO ?? '',
     /** Absenderangaben im Fuß jeder Mail (Name, Anschrift) – Pflicht vor dem Livegang */
     footerAddress: env.EMAIL_FOOTER_ADDRESS ?? '',
+    /** Logo im Kopf der Mails (öffentliche https-Adresse, quadratisch). Standard: Icon der Website */
+    logoUrl: env.EMAIL_LOGO_URL ?? '',
   },
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),

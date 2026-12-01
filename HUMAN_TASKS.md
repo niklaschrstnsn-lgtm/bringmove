@@ -34,6 +34,8 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ### H-04 · E-Mail-Versand (Brevo) und Absenderdomain
 - **Priorität:** hoch vor Pilot (Bestätigungslinks, Passwort vergessen)
+- **Stand 01.12.2026:** Vorlagen sind gestaltet (Vorschau: `cd backend && npm run email:preview -- vorschau.html`), dazu E-Mails zu wichtigen App-Ereignissen (Angebot angenommen, zugestellt, storniert, Prüfung, Auszahlung, Support-Rückfrage). Es fehlt nur noch der Versanddienst.
+- **Kosten:** Brevo kostenlos bis 300 E-Mails/Tag (Stand der Recherche; bitte bei Anmeldung prüfen).
 - **Schritte:** Brevo-Konto, Domain bringmove.de verifizieren (SPF/DKIM/DMARC-Einträge beim Domain-Anbieter), `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_FOOTER_ADDRESS` (Name + Anschrift) setzen.
 - **Status:** Wartet auf Eigentümer
 
