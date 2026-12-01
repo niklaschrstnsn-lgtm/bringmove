@@ -344,6 +344,7 @@ export function openDb(path = config.dbPath) {
   if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
   const ucols = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
   if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  if (!ucols.includes('avatar_upload')) db.exec('ALTER TABLE users ADD COLUMN avatar_upload TEXT');
   if (!ucols.includes('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
   const dcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
   if (!dcols.includes('account_type')) db.exec(`ALTER TABLE drivers ADD COLUMN account_type TEXT NOT NULL DEFAULT 'individual'`);

@@ -47,6 +47,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       id: u!.id, role: u!.role, email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
       initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       emailVerified: !!u!.email_verified,
+      avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
@@ -197,11 +198,25 @@ export async function buildApp(): Promise<FastifyInstance> {
     tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
-      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
+      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
     });
     return { ok: true };
+  });
+
+  /* ================= Profilbild (Kunden) ================= */
+  app.post('/api/me/avatar', async req => {
+    const a = requireAuth(req, 'customer');
+    const uploadId = str(B(req), 'uploadId', { max: 60 });
+    one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', uploadId, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
+    run('UPDATE users SET avatar_upload = ? WHERE id = ?', uploadId, a.userId);
+    return me(a.userId);
+  });
+  app.delete('/api/me/avatar', async req => {
+    const a = requireAuth(req, 'customer');
+    run('UPDATE users SET avatar_upload = NULL WHERE id = ?', a.userId);
+    return me(a.userId);
   });
 
   /* ================= Fotos ================= */

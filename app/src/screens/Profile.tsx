@@ -1,22 +1,23 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, SectionHeader, Sheet, T } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, SectionHeader, Sheet, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { useAction } from '@/lib/hooks';
-import { del } from '@/lib/api';
+import { pickAndUpload, useAction } from '@/lib/hooks';
+import { del, post } from '@/lib/api';
 import { dmy } from '@/lib/format';
 import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Profile() {
   const { token, me, logout } = useSession();
   const { run, busy, error } = useAction();
-  const [sheet, setSheet] = useState<'logout' | 'delete' | null>(null);
+  const [sheet, setSheet] = useState<'logout' | 'delete' | 'avatar' | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
-      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell count={me.unreadNotifications} /><View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={17} color="#fff">{me.firstName[0]}</T></View></View>}
+      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell count={me.unreadNotifications} /><Avatar initials={me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
     </View>
   );
   if (!token || !me) return <Screen header={header}><Empty icon="user" title="Nicht angemeldet" text="Melde dich an, um dein Profil zu sehen."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
@@ -32,10 +33,32 @@ export default function Profile() {
       <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
     </List>
   );
+  async function changePhoto(source: 'camera' | 'library') {
+    setSheet(null); setPhotoBusy(true);
+    try {
+      const up = await pickAndUpload(source, true, true);
+      if (up) await run(() => post('/me/avatar', { uploadId: up.id }), { title: 'Profilbild gespeichert' });
+    } catch { /* Fehler zeigt useAction bzw. Abbruch durch den Nutzer */ }
+    finally { setPhotoBusy(false); }
+  }
+  async function removePhoto() {
+    setSheet(null); setPhotoBusy(true);
+    try { await run(() => del('/me/avatar'), { title: 'Profilbild entfernt' }); } finally { setPhotoBusy(false); }
+  }
   const nameRow = <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft2 }}><Icon name="lock" size={22} /><View><T w="bold" size={16} color={C.navy}>{me.firstName} {me.lastName}</T><T size={13} color={C.muted}>Änderung nur über den Support</T></View></View>;
   return (
     <Screen header={header}>
-      <View style={{ alignSelf: 'center', width: 92, height: 92, borderRadius: 46, backgroundColor: '#1B3C96', alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={36} color="#fff" style={{ lineHeight: 42 }}>{me.initials}</T></View>
+      {d ? <View style={{ alignSelf: 'center' }}><Avatar initials={me.initials} size={92} /></View> : (
+        <View style={{ alignItems: 'center', gap: 6 }}>
+          <Pressable onPress={() => setSheet('avatar')} accessibilityRole="button" accessibilityLabel={me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'} style={{ width: 92, height: 92 }}>
+            <Avatar initials={me.initials} size={92} uri={me.avatarUrl} />
+            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.blue, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+              {photoBusy ? <T size={11} w="bold" color="#fff">…</T> : <Icon name="camera" size={17} color="#fff" />}
+            </View>
+          </Pressable>
+          <Pressable onPress={() => setSheet('avatar')} hitSlop={8}><T w="semibold" size={14} color={C.blue}>{me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'}</T></Pressable>
+        </View>
+      )}
       <EmailVerifyHint me={me} />
       <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
       {!d ? <>
@@ -91,6 +114,12 @@ export default function Profile() {
         <SectionHeader title="Bewertungen" action="Alle anzeigen" onAction={() => router.push(`/reviews/${me.id}`)} />
       </>}
       {menu}
+      <Sheet visible={sheet === 'avatar'} onClose={() => setSheet(null)} title="Profilbild" actions={<>
+        <Button label="Foto aufnehmen" disabled={photoBusy} onPress={() => changePhoto('camera')} />
+        <Button label="Aus Mediathek wählen" kind="outline" disabled={photoBusy} onPress={() => changePhoto('library')} />
+        {me.avatarUrl ? <Button label="Profilbild entfernen" kind="link" disabled={photoBusy} onPress={removePhoto} /> : null}
+        <Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} />
+      </>}><T>Das Bild erscheint in deinem Profil in der App. Bitte lade nur ein Foto von dir hoch – keine Fotos anderer Personen.</T></Sheet>
       <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Abmelden?" actions={<><Button label="Abmelden" onPress={async () => { setSheet(null); await logout(); router.replace('/'); }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}><T>Du kannst dich jederzeit wieder anmelden.</T></Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Deine Daten werden gelöscht. Abgeschlossene Aufträge bleiben aus rechtlichen Gründen anonymisiert gespeichert.</T>

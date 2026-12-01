@@ -90,6 +90,8 @@ export type Role = 'customer' | 'driver' | 'admin';
 export type Me = {
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
+  /** Profilbild (nur Kunden), sonst null */
+  avatarUrl?: string | null;
   company?: Company | null;
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
