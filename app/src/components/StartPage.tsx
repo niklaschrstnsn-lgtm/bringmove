@@ -15,7 +15,32 @@ import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
 import { DISTRICTS, firstName } from '@/lib/format';
-import type { Order } from '@/lib/api';
+import { get, type Listing, type Order } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
+import { ListingCard } from './ListingCard';
+
+/** Fahrer mit Festpreis: Vorschau der ersten Angebote, sonst nur der Einstieg */
+function ListingsPreview() {
+  const q = useQuery({ queryKey: ['listings', ''], queryFn: () => get<Listing[]>('/listings') });
+  const list = q.data ?? [];
+  const entry = (
+    <Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Fahrer mit Festpreis</T><T size={13.5} color={C.muted}>{list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – direkt buchen oder anschreiben` : 'Direkt buchen oder vorher anschreiben'}</T></View>
+      <Icon name="right" size={20} />
+    </Card>
+  );
+  if (!list.length) return entry;
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <T w="bold" size={19} color={C.navy}>Fahrer mit Festpreis</T>
+        {list.length > 2 && <T w="semibold" size={14} color={C.blue} onPress={() => router.push('/listings')}>Alle {list.length} anzeigen</T>}
+      </View>
+      {list.slice(0, 2).map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}
+    </View>
+  );
+}
 
 const BG = '#F5F8FE';
 
@@ -74,11 +99,7 @@ export function StartPage() {
         <Section>
           <View style={{ height: 6 }} />
           <FadeIn delay={250}><BookButton onPress={book} /></FadeIn>
-          <FadeIn delay={290}><Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-            <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Fahrer mit Festpreis</T><T size={13.5} color={C.muted}>Direkt buchen oder vorher anschreiben</T></View>
-            <Icon name="right" size={20} />
-          </Card></FadeIn>
+          <FadeIn delay={290}><ListingsPreview /></FadeIn>
 
           {/* Gast: gespeicherter Entwurf aus dem Buchungsablauf */}
           {!loggedIn && draft && (

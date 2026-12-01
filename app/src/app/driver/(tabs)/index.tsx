@@ -8,7 +8,7 @@ import { C, F } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
-import { get, post, type Earnings, type Order } from '@/lib/api';
+import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
 import { ago, dmy, money, carryShort } from '@/lib/format';
 
@@ -71,6 +71,27 @@ function BoxSearch() {
 }
 export { BoxSearch };
 
+/** Einstieg „Biete dich zum Festpreis an“ bzw. Übersicht der eigenen Angebote */
+function ListingPromo({ listings }: { listings: Listing[] }) {
+  const active = listings.filter(l => l.active).length;
+  if (!listings.length) return (
+    <Card padded style={{ gap: 10, borderColor: '#D6E2FB', backgroundColor: C.soft }}>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Biete dich zum Festpreis an</T><T size={14}>Kunden sehen dein Foto, dein Auto und deinen Preis und buchen dich direkt.</T></View>
+      </View>
+      <Button label="Angebot erstellen" onPress={() => router.push('/driver/listing')} />
+    </Card>
+  );
+  return (
+    <Card onPress={() => router.push('/driver/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Meine Festpreis-Angebote</T><T size={13.5} color={C.muted}>{active ? `${active} aktiv – Kunden können dich direkt buchen` : 'Alle pausiert – für Kunden unsichtbar'}</T></View>
+      <Icon name="right" size={20} />
+    </Card>
+  );
+}
+
 export default function DriverHome() {
   const { token, me } = useSession();
   const d = me?.driver;
@@ -80,6 +101,9 @@ export default function DriverHome() {
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: !!ok });
   // Direktbuchungen über eigene Festpreis-Angebote: auch offline und während einer Fahrt sichtbar
   const direct = useQuery({ queryKey: ['market', 'direct'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok, refetchInterval: 8000, select: list => list.filter(o => o.direct?.waiting) });
+  // Festpreis-Angebote: gut sichtbar auf der Startseite (nicht nur im Profil)
+  const myListings = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings'), enabled: !!ok });
+  const listingCard = !!ok && myListings.data && <ListingPromo listings={myListings.data} />;
   const directList = !!direct.data?.length && <><SectionHeader title="Direktbuchungen – bitte bestätigen" />{direct.data.map(o => <JobCard key={o.id} o={o} />)}</>;
   const loc = useRideLocation(!!ride.data?.ride);
   const { run } = useAction();
@@ -158,7 +182,7 @@ export default function DriverHome() {
   }
   const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
   if (!d.online) return (
-    <Screen header={header}>{greet}{directList}{segment}
+    <Screen header={header}>{greet}{directList}{segment}{listingCard}
       <Soft style={{ alignItems: 'center', gap: 14, paddingVertical: 24 }}><Icon name="wifiOff" size={64} /><T w="semibold" size={19} color={C.navy} center>Du bist offline und{'\n'}erhältst keine neuen Anfragen.</T><Button label="Online gehen" onPress={() => setOnline(true)} style={{ alignSelf: 'stretch' }} /></Soft>
       <Overview count={d.completedRides} />
     </Screen>
@@ -166,6 +190,7 @@ export default function DriverHome() {
   const jobs = market.data ?? [];
   return (
     <Screen header={header} onRefresh={refreshAll}>{greet}{segment}
+      {listingCard}
       <SectionHeader title="Neue Aufträge" />
       {jobs.length ? <>{jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>
         : <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Aktuell keine neuen Anfragen</T><T color={C.muted} center>Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.</T><Button label="Aufträge aktualisieren" onPress={() => refreshAll()} style={{ alignSelf: 'stretch', marginTop: 6 }} /></Card>}
