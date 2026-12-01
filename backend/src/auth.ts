@@ -52,8 +52,9 @@ export function requireAuth(req: FastifyRequest, role?: Auth['role']): Auth {
   const h = req.headers.authorization || '';
   const t = verifyToken(h.startsWith('Bearer ') ? h.slice(7) : '');
   if (!t) fail(401, 'unauthorized', 'Bitte melde dich an.');
-  const s = one('SELECT s.revoked, u.deleted_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.user_id = ?', t!.sid, t!.sub);
+  const s = one('SELECT s.revoked, u.deleted_at, u.blocked_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.user_id = ?', t!.sid, t!.sub);
   if (!s || s.revoked || s.deleted_at) fail(401, 'session_ended', 'Deine Sitzung wurde beendet. Bitte melde dich erneut an.');
+  if (s!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
   run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', now(), t!.sid);
   req.auth = { userId: t!.sub, sid: t!.sid, role: t!.role as Auth['role'] };
   if (role && req.auth.role !== role) fail(403, 'forbidden', 'Keine Berechtigung.');
@@ -62,7 +63,7 @@ export function requireAuth(req: FastifyRequest, role?: Auth['role']): Auth {
 export function requireAdmin(req: FastifyRequest) {
   const key = req.headers['x-admin-key'];
   if (config.adminKey && key === config.adminKey) return;
-  if (config.dev && !config.adminKey) return; // im Entwicklungsmodus offen
+  if (config.devOpenAdmin && !config.adminKey) return; // nur lokal mit DEV_OPEN_ADMIN=true (bzw. in Tests) offen
   const a = requireAuth(req, 'admin');
   // Support-Konsole: Admin-Endpunkte nur für Inhaber und Administration (Support/Nur-lesen arbeiten über /api/staff)
   const st = one('SELECT staff_role, active FROM staff WHERE user_id = ?', a.userId);

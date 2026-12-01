@@ -16,6 +16,7 @@ import { registerWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
+import { registerReceiptRoutes } from './receipts.ts';
 import { existsSync } from 'node:fs';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
@@ -96,6 +97,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const b = B(req);
     const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', String(b.email ?? '').trim().toLowerCase());
     if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.');
+    if (u!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
     const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(u!.id) };
   });
@@ -349,7 +351,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     requireAuth(req); const did = (req.params as any).did;
     const pub = O.driverPublic(did) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
     // Freigabe: beide haben bewertet oder 14 Tage vergangen
-    const reviews = all(`SELECT r.stars, r.comment, r.created_at, u.first_name, u.last_name FROM ratings r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = o.customer_id
+    const reviews = all(`SELECT r.stars, CASE WHEN r.comment_hidden = 1 THEN NULL ELSE r.comment END AS comment, r.created_at, u.first_name, u.last_name FROM ratings r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = o.customer_id
       WHERE o.driver_id = ? AND r.from_role = 'customer' AND (EXISTS (SELECT 1 FROM ratings r2 WHERE r2.order_id = r.order_id AND r2.from_role = 'driver') OR r.created_at < ?) ORDER BY r.created_at DESC LIMIT 20`, did, now() - 14 * 86400_000)
       .map(r => ({ name: shortName(r.first_name, r.last_name), stars: r.stars, comment: r.comment, at: r.created_at }));
     return { driver: pub, reviews };
@@ -476,6 +478,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
+  registerReceiptRoutes(app);
   // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;

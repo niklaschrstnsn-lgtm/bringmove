@@ -18,8 +18,8 @@ export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 
 /** Rechte je Rolle – jede Rolle hat alle Rechte der Rollen darunter */
 const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read'],
-  support: ['tickets.write', 'chats.write', 'notes.write'],
-  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read'],
+  support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate'],
+  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block'],
   owner: ['staff.manage'],
 };
 export function permissionsOf(role: StaffRole) {
@@ -268,10 +268,10 @@ export function registerStaffRoutes(app: FastifyInstance) {
     requireStaff(req, 'users.read'); const q = String(Q(req).q ?? '').trim().slice(0, 60);
     const role = ['customer', 'driver'].includes(Q(req).role) ? Q(req).role : null;
     const l = `%${q}%`;
-    return all(`SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.identity_status, u.phone_verified, u.created_at, u.deleted_at, d.verification
+    return all(`SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.identity_status, u.phone_verified, u.created_at, u.deleted_at, u.blocked_at, d.verification
       FROM users u LEFT JOIN drivers d ON d.user_id = u.id WHERE u.role != 'admin' ${role ? 'AND u.role = ?' : ''} AND (? = '' OR u.email LIKE ? OR u.first_name || ' ' || u.last_name LIKE ? OR u.id = ?)
       ORDER BY u.created_at DESC LIMIT 100`, ...(role ? [role] : []), q, l, l, q)
-      .map(u => ({ id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, identity: u.identity_status, phoneVerified: !!u.phone_verified, driverVerification: u.verification ?? null, createdAt: u.created_at, deleted: !!u.deleted_at }));
+      .map(u => ({ id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, identity: u.identity_status, phoneVerified: !!u.phone_verified, driverVerification: u.verification ?? null, createdAt: u.created_at, deleted: !!u.deleted_at, blocked: !!u.blocked_at }));
   });
   app.get('/api/staff/users/:uid', async req => {
     const s = requireStaff(req, 'users.read'); const uid = P(req).uid;
@@ -282,6 +282,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     return {
       id: u!.id, role: u!.role, name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? u!.phone : maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
+      blocked: u!.blocked_at ? { at: u!.blocked_at, reason: u!.blocked_reason } : null,
       driver: d ? { verification: d.verification, rejectReason: d.reject_reason, selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
         rating: one(`SELECT ROUND(AVG(r.stars),1) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid) } : null,
       company: companyPublic(uid, contact),
@@ -345,6 +346,82 @@ export function registerStaffRoutes(app: FastifyInstance) {
     notify(uid, approve ? { type: 'identity_ok', title: 'Identität bestätigt', body: 'Deine Identität ist bestätigt.', important: true } : { type: 'identity_rejected', title: 'Identität nicht bestätigt', body: 'Bitte melde dich beim Support.', important: true });
     audit(s, approve ? 'Identität bestätigt' : 'Identität abgelehnt', uid, null);
     return { ok: true };
+  });
+
+  /* ===== Moderation: Bewertungen ===== */
+  app.get('/api/staff/reviews', async req => {
+    requireStaff(req, 'tickets.read'); const f = Q(req).filter;
+    const where = f === 'hidden' ? 'r.comment_hidden = 1' : f === 'low' ? 'r.stars <= 2' : "r.comment IS NOT NULL AND r.comment != ''";
+    return all(`SELECT r.order_id, r.from_role, r.stars, r.comment, r.comment_hidden, r.created_at, o.title, o.customer_id, o.driver_id FROM ratings r JOIN orders o ON o.id = r.order_id WHERE ${where} ORDER BY r.created_at DESC LIMIT 200`)
+      .map(r => ({ orderId: r.order_id, fromRole: r.from_role, stars: r.stars, comment: r.comment, hidden: !!r.comment_hidden, at: r.created_at, orderTitle: r.title,
+        author: r.from_role === 'customer' ? { id: r.customer_id, name: name(r.customer_id) } : { id: r.driver_id, name: name(r.driver_id) },
+        about: r.from_role === 'customer' ? { id: r.driver_id, name: name(r.driver_id) } : { id: r.customer_id, name: name(r.customer_id) } }));
+  });
+  app.post('/api/staff/reviews/:oid/:role/:action', async req => {
+    const s = requireStaff(req, 'reviews.moderate'); const { oid, role, action } = P(req);
+    if (!['customer', 'driver'].includes(role) || !['hide', 'show'].includes(action)) fail(400, 'action', 'Unbekannte Aktion.');
+    one('SELECT 1 FROM ratings WHERE order_id = ? AND from_role = ?', oid, role) ?? fail(404, 'not_found', 'Bewertung nicht gefunden.');
+    const reason = action === 'hide' ? str(B(req), 'reason', { min: 5, max: 200 }) : null;
+    run('UPDATE ratings SET comment_hidden = ? WHERE order_id = ? AND from_role = ?', action === 'hide' ? 1 : 0, oid, role);
+    audit(s, action === 'hide' ? 'Bewertungstext ausgeblendet' : 'Bewertungstext wieder sichtbar', oid, reason);
+    return { ok: true };
+  });
+
+  /* ===== Moderation: Konto sperren ===== */
+  app.post('/api/staff/users/:uid/block', async req => {
+    const s = requireStaff(req, 'users.block'); const uid = P(req).uid; const b = B(req);
+    const u = one(`SELECT id, blocked_at FROM users WHERE id = ? AND role != 'admin' AND deleted_at IS NULL`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    if (b.blocked === false) {
+      run('UPDATE users SET blocked_at = NULL, blocked_reason = NULL WHERE id = ?', uid);
+      audit(s, 'Konto entsperrt', uid, null);
+      return { ok: true };
+    }
+    if (u!.blocked_at) fail(409, 'state', 'Das Konto ist bereits gesperrt.');
+    const reason = str(b, 'reason', { min: 5, max: 300 });
+    if (one(`SELECT 1 FROM orders WHERE (customer_id = ? OR driver_id = ?) AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`, uid, uid))
+      fail(409, 'active_ride', 'Das Konto hat eine laufende Fahrt. Bitte zuerst die Fahrt klären (Ticket), dann sperren.');
+    tx(() => {
+      run('UPDATE users SET blocked_at = ?, blocked_reason = ? WHERE id = ?', now(), reason, uid);
+      run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid);
+      run('UPDATE drivers SET online = 0 WHERE user_id = ?', uid);
+      run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE driver_id = ? AND status = 'pending'`, now(), uid);
+    });
+    audit(s, 'Konto gesperrt', uid, reason);
+    return { ok: true };
+  });
+
+  /* ===== Statistik ===== */
+  app.get('/api/staff/stats', async req => {
+    requireStaff(req, 'stats.read');
+    const days = Math.min(90, Math.max(7, Number(Q(req).days) || 30));
+    const since = now() - days * 86400_000;
+    const n = (sql: string, ...p: any[]) => one(sql, ...p)!.n as number;
+    const dayKey = (ts: number) => new Date(ts).toISOString().slice(0, 10);
+    const series: Record<string, { date: string; created: number; delivered: number; cancelled: number; revenue: number; fee: number }> = {};
+    for (let i = days - 1; i >= 0; i--) { const d = dayKey(now() - i * 86400_000); series[d] = { date: d, created: 0, delivered: 0, cancelled: 0, revenue: 0, fee: 0 }; }
+    for (const o of all('SELECT created_at FROM orders WHERE created_at >= ?', since)) { const x = series[dayKey(o.created_at)]; if (x) x.created++; }
+    for (const o of all(`SELECT delivered_at, price_cents, fee_cents FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since)) { const x = series[dayKey(o.delivered_at)]; if (x) { x.delivered++; x.revenue += (o.price_cents ?? 0) / 100; x.fee += (o.fee_cents ?? 0) / 100; } }
+    for (const o of all(`SELECT cancelled_at FROM orders WHERE status = 'cancelled' AND cancelled_at >= ?`, since)) { const x = series[dayKey(o.cancelled_at)]; if (x) x.cancelled++; }
+    const list = Object.values(series);
+    const sum = (k: 'created' | 'delivered' | 'cancelled' | 'revenue' | 'fee') => Math.round(list.reduce((a, x) => a + x[k], 0) * 100) / 100;
+    const delivered = sum('delivered'), cancelled = sum('cancelled');
+    const rating = one(`SELECT ROUND(AVG(stars), 2) avg, COUNT(*) n FROM ratings WHERE from_role = 'customer' AND created_at >= ?`, since)!;
+    const offers = one(`SELECT COUNT(*) n, COUNT(DISTINCT order_id) o FROM offers WHERE created_at >= ?`, since)!;
+    return {
+      days, series: list,
+      totals: {
+        created: sum('created'), delivered, cancelled, revenue: sum('revenue'), fee: sum('fee'),
+        avgPrice: delivered ? Math.round(sum('revenue') / delivered * 100) / 100 : null,
+        cancelRate: delivered + cancelled ? Math.round(cancelled / (delivered + cancelled) * 1000) / 10 : null,
+        expired: n(`SELECT COUNT(*) n FROM orders WHERE status = 'expired' AND created_at >= ?`, since),
+        offersPerOrder: offers.o ? Math.round(offers.n / offers.o * 10) / 10 : null,
+        avgRating: rating.avg, ratings: rating.n,
+        newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND created_at >= ?`, since),
+        newDrivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND created_at >= ?`, since),
+        activeDrivers: n(`SELECT COUNT(DISTINCT driver_id) n FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since),
+        tickets: n('SELECT COUNT(*) n FROM cases WHERE created_at >= ?', since),
+      },
+    };
   });
 
   /* ===== Aufträge ===== */

@@ -22,6 +22,8 @@ export const config = {
   tokenTtlDays: Number(env.TOKEN_TTL_DAYS ?? 30),
   /** Entwicklungsmodus: SMS landen im Outbox-Log, Prüfungen können automatisch bestätigt werden */
   dev: env.NODE_ENV !== 'production',
+  /** Admin-Endpunkte ohne Anmeldung – nur lokal und nur ausdrücklich (DEV_OPEN_ADMIN=true) oder in Tests */
+  devOpenAdmin: env.NODE_ENV !== 'production' && (env.DEV_OPEN_ADMIN === 'true' || !!env.NODE_TEST_CONTEXT),
   autoApproveIdentity: env.AUTO_APPROVE_IDENTITY === 'true',
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
   adminKey: env.ADMIN_KEY ?? '',
