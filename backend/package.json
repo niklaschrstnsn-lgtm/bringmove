@@ -14,7 +14,8 @@
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "staff:create": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/staff-cli.ts",
-    "email:preview": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/email-preview.ts"
+    "email:preview": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/email-preview.ts",
+    "owner-accounts": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/owner-accounts.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
