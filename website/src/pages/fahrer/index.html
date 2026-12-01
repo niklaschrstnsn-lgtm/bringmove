@@ -54,12 +54,22 @@
         <li class="reveal"><span class="flow-n">4</span><bm-icon name="key" size="26"></bm-icon><h3>Abholen</h3><p>Beim Verkäufer bestätigst du die Abholung mit seinem Code und machst zwei Fotos vom Gegenstand.</p></li>
         <li class="reveal"><span class="flow-n">5</span><bm-icon name="home" size="26"></bm-icon><h3>Liefern</h3><p>Beim Kunden: zwei Fotos, Übergabecode eingeben, fertig. Danach bewertet ihr euch gegenseitig.</p></li>
       </ol>
-      <div class="pay-note reveal">
-        <bm-icon name="wallet" size="28"></bm-icon>
-        <div>
+      <div class="pay reveal">
+        <figure class="pay-photo">
+          <img src="/assets/img/photos/fahrer-verdienst-760.webp" srcset="/assets/img/photos/fahrer-verdienst-760.webp 760w, /assets/img/photos/fahrer-verdienst-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="1050" loading="lazy" decoding="async" alt="Ein Fahrer zeigt lächelnd sein Handy mit dem Abschluss-Bildschirm der BringMove-App: Fahrt abgeschlossen, Verdienst plus 21,60 Euro nach 10 Prozent Provision">
+          <figcaption>App-Ansicht mit Beispieldaten</figcaption>
+        </figure>
+        <div class="pay-copy">
+          <span class="pay-ic"><bm-icon name="wallet" size="26"></bm-icon></span>
           <h3>Deine Vergütung</h3>
-          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Nach der Übergabe wird er deinem Guthaben gutgeschrieben – abzüglich {{feePercent}} Vermittlungsprovision für BringMove. Ab {{minPayout}} Guthaben beantragst du in der App eine Auszahlung auf dein Konto; die Überweisung dauert meist 1–2 Werktage. Für Kunden gibt es keine zusätzliche Gebühr, dein Angebot bleibt also der Endpreis.</p>
+          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Nach der Übergabe wird er deinem Guthaben gutgeschrieben – abzüglich {{feePercent}} Vermittlungsprovision für BringMove.</p>
+          <ul class="checks">
+            <li><bm-icon name="check" size="20"></bm-icon><span>Den Betrag siehst du direkt nach der Übergabe in der App.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Auszahlung ab <b>{{minPayout}}</b> Guthaben, meist in 1–2 Werktagen auf deinem Konto.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Für Kunden gibt es keine Zusatzgebühr – dein Angebot ist der Endpreis.</span></li>
+          </ul>
         </div>
+      </div>
       </div>
     </div>
   </section>
