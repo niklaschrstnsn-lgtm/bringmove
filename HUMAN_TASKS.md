@@ -63,6 +63,13 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Angebote für eine Plattform- oder Güterschaden-Versicherung einholen (Makler), klären, ob Fahrer eigene Versicherung nachweisen müssen.
 - **Status:** Wartet auf Eigentümer
 
+### H-12 · Automatische Ausweis-, Selfie- und Führerscheinprüfung (später)
+- **Priorität:** niedrig – zurückgestellt, bis die App vollständig funktioniert (Entscheidung 01.12.2026)
+- **Empfehlung:** Didit (10 $ Guthaben/Monat ≈ 30 volle Prüfungen gratis, danach ca. 0,33 $/Prüfung; Konto mit Firmen-E-Mail anlegen). Alternative: Veriff (ab 49 $/Monat).
+- **Vorher klären:** deutscher Personalausweis und EU-Führerschein unterstützt? Auftragsverarbeitungsvertrag (DSGVO), Datenspeicherort.
+- **Aufteilung bei Umsetzung:** CEO-Chat Backend/Konsole/USt-IdNr.-Check (VIES), Website-Chat App-Bildschirme.
+- **Status:** Offen (zurückgestellt)
+
 ### H-10 · Freigabe KI-Support (später)
 - **Priorität:** niedrig (Roadmap P3)
 - **Warum:** Ein KI-Support verursacht laufende API-Kosten (Anthropic). Ohne Freigabe baue ich nur die kostenfreie Variante (Textbausteine, Kategorisierung).
