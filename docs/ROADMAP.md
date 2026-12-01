@@ -1,5 +1,7 @@
 # BringMove – Roadmap
 
+> **Reihenfolge (Eigentümer, 01.12.2026):** Zuerst die App vollständig bauen. Alle Drittanbieter-Anbindungen und alles Rechtliche (bisher „P0 – Pilot-Voraussetzungen“) kommen erst ganz am Ende.
+
 Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte bis 100 € Warenwert), dann Ausbau. Alles, was Geld, Verträge oder Rechtsfragen berührt, braucht eine Freigabe des Eigentümers (`HUMAN_TASKS.md`).
 
 ## P0 – Pilot-Voraussetzungen (blockiert durch Eigentümer)
