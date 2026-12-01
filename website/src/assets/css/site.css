@@ -996,3 +996,134 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 
 .company-photo { margin: -28px -28px 22px; aspect-ratio: 16 / 9; overflow: hidden; }
 .company-photo img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Karte im App-Look ---------- */
+.region-map { position: relative; padding: 0; overflow: hidden; border: 6px solid #fff; box-shadow: 0 30px 70px -40px rgb(0 24 95 / .55); }
+.areamap { display: block; }
+.map-land { fill: #f1f4f8; }
+.map-forest { fill: #dcebd9; opacity: .8; }
+.map-street { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; }
+.map-road { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
+.map-hwy { fill: none; stroke: #9fb6e6; stroke-width: 5; stroke-linecap: round; }
+.map-hwy--b { stroke: #b9c9ee; stroke-width: 4; }
+.map-shield rect { fill: #2459c8; }
+.map-shield text { font: 700 12px var(--font-body); fill: #fff; text-anchor: middle; }
+.map-ring { fill: none; stroke: #2f6bff; stroke-opacity: .6; stroke-width: 1.6; stroke-dasharray: 6 6; }
+.js .region-map .map-ring { stroke-dashoffset: 0; animation: ringSpin 40s linear infinite; }
+@keyframes ringSpin { to { stroke-dashoffset: -240; } }
+.map-pt circle { fill: #1f5ad6; stroke: #fff; stroke-width: 3; }
+.map-pt text { font: 600 14px var(--font-body); fill: var(--navy); paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.map-pin { fill: #1f6bff; filter: drop-shadow(0 6px 8px rgb(0 40 140 / .35)); }
+.map-pin-dot { fill: #fff; }
+.map-city { font: 800 19px var(--font-display) !important; letter-spacing: -.02em; }
+.map-pt--center circle.map-pin-dot { fill: #fff; stroke: none; }
+.map-pt.is-hit > circle:first-child { fill: var(--sky); r: 10; }
+.map-chip { position: absolute; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px 9px 11px; border-radius: 99px; background: rgb(255 255 255 / .94); box-shadow: 0 10px 24px -14px rgb(0 24 95 / .45); font-weight: 650; font-size: .9rem; color: var(--navy); }
+.map-chip .ic { color: var(--blue); }
+.map-card { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; border-radius: 16px; background: rgb(255 255 255 / .96); box-shadow: 0 16px 30px -18px rgb(0 24 95 / .5); }
+.map-card b { display: block; color: var(--navy); font-family: var(--font-display); font-size: 1.02rem; letter-spacing: -.01em; }
+.map-card small { color: var(--muted); font-size: .82rem; }
+.map-card-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--blue); color: #fff; flex: none; }
+
+/* ---------- Vorteile im neuen Layout ---------- */
+.hl-blue { color: var(--blue); }
+.perks { display: grid; gap: 16px; }
+.perk-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--r-lg); background: var(--navy); color: #c9d0ea; min-height: 460px; display: flex; align-items: flex-end; }
+.perk-photo { position: absolute; right: 0; top: 0; height: 100%; width: 62%; object-fit: cover; object-position: 40% 20%; z-index: -2; }
+.perk-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--navy) 36%, rgb(0 24 95 / .75) 52%, rgb(0 24 95 / 0) 78%), linear-gradient(0deg, rgb(0 17 74 / .45), transparent 40%); }
+.perk-route { position: absolute; left: 14%; top: 26px; width: 46%; max-width: 320px; overflow: visible; }
+.pr-path { fill: none; stroke: var(--sky); stroke-width: 2.5; stroke-dasharray: .02 .02; stroke-linecap: round; opacity: .9; }
+.pr-pin { fill: #2f6bff; } .pr-dot { fill: var(--navy); }
+.perk-copy { padding: 34px; max-width: 30rem; }
+.perk-badge { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgb(126 166 255 / .18); color: #fff; margin-bottom: 20px; }
+.perk-hero h3 { font-family: var(--font-display); font-size: clamp(1.9rem, 1.4rem + 1.6vw, 2.6rem); line-height: 1.05; letter-spacing: -.03em; color: #fff; }
+.perk-hero h3 span { color: #4d8bff; display: block; }
+.perk-hero p { margin: 14px 0 24px; max-width: 26rem; }
+.perk-list { display: grid; gap: 12px; }
+.perk-list li { display: flex; gap: 16px; align-items: flex-start; padding: 20px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); transition: border-color .3s, box-shadow .4s var(--ease-out), transform .4s var(--ease-out); }
+.perk-list li:hover { border-color: var(--line-2); transform: translateY(-2px); box-shadow: 0 16px 36px -28px rgb(0 24 95 / .5); }
+.perk-ic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--blue-50); color: var(--blue); }
+.perk-list h3 { font-family: var(--font-display); font-size: 1.12rem; color: var(--navy); letter-spacing: -.015em; line-height: 1.25; }
+.perk-list p { color: var(--muted); font-size: .95rem; margin-top: 4px; }
+@media (min-width: 960px) {
+  .perks { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: stretch; }
+  .perk-list { gap: 10px; }
+  .perk-list li { padding: 16px 18px; }
+}
+
+/* =====================================================================
+   Handy zuerst: kompakter, wischbar, Daumen-freundlich
+   ===================================================================== */
+.m-dots { display: none; }
+@media (max-width: 759px) {
+  :root { --gutter: 18px; }
+  .section { padding-block: 64px; }
+  .section-head { margin-bottom: 28px; }
+  .h2 { font-size: clamp(1.75rem, 1.2rem + 3vw, 2.2rem); line-height: 1.08; }
+  .sub { font-size: 1rem; }
+
+  /* Hero: Buttons in voller Breite, ruhiger Text */
+  .hero--photo .lead { font-size: 1.02rem; }
+  .hero .cta-row { display: grid; gap: 10px; }
+  .hero .cta-row .btn { width: 100%; }
+  .hero--photo .app-note { font-size: .86rem; }
+  .facts > div { padding: 18px 16px 16px; }
+
+  /* Wischleisten mit Vorschau der nächsten Karte */
+  .m-scroll { display: grid !important; grid-auto-flow: column; grid-template-columns: none !important; grid-auto-columns: 84%; gap: 12px !important; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; margin-inline: calc(-1 * var(--gutter)); padding: 4px var(--gutter) 6px; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+  .m-scroll::-webkit-scrollbar { display: none; }
+  .m-scroll > * { scroll-snap-align: start; }
+  .js .m-scroll > .reveal { opacity: 1; transform: none; }
+  .m-dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px; }
+  .m-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--line-2); transition: width .3s var(--ease-out), background-color .3s; }
+  .m-dots i.on { width: 20px; background: var(--blue); }
+  .section--dark .m-dots i { background: rgb(255 255 255 / .25); } .section--dark .m-dots i.on { background: var(--sky); }
+
+  .showcase.m-scroll { grid-auto-columns: 72%; align-items: start; }
+  .showcase.m-scroll .showcase-mid { transform: none; }
+  .showcase.m-scroll .app-shot { width: 100%; }
+  .trust.m-scroll { background: none; border: 0; border-radius: 0; }
+  .trust.m-scroll li { border-radius: var(--r); border: 1px solid rgb(255 255 255 / .12); padding: 22px; }
+  .flow.m-scroll li { min-height: 100%; }
+
+  /* Kategorien und Fahrzeuge: kompaktes 2er-Raster */
+  .cats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cats .cat--wide { grid-column: 1 / -1; }
+  .cats .cat:not(.cat--wide) { flex-direction: column; gap: 10px; padding: 16px; }
+  .cats .cat:not(.cat--wide) .cat-ic { width: 44px; height: 44px; border-radius: 13px; }
+  .cats .cat h3 { font-size: 1.04rem; }
+  .cats .cat p { font-size: .86rem; }
+  .vehicles { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+  .vehicles li { padding: 16px !important; }
+
+  /* Vorteile: Fotokachel kompakter, Liste dicht */
+  .perk-hero { min-height: 520px; align-items: flex-end; }
+  .perk-photo { width: 100%; height: 62%; object-position: 50% 18%; }
+  .perk-hero::before { background: linear-gradient(0deg, var(--navy) 42%, rgb(0 24 95 / .7) 56%, rgb(0 24 95 / 0) 75%); }
+  .perk-route { display: none; }
+  .perk-copy { padding: 24px; }
+  .perk-badge { width: 52px; height: 52px; margin-bottom: 14px; }
+  .perk-hero .btn { width: 100%; }
+  .perk-list li { padding: 16px; gap: 14px; }
+  .perk-ic { width: 44px; height: 44px; }
+
+  /* Postleitzahlen als ruhiges 2er-Raster */
+  .districts.m-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .districts.m-chips li { font-size: .8rem; padding: 6px 8px 6px 5px; }
+  .region { gap: 32px; }
+  .region-map { border-width: 4px; }
+  .map-chip { top: 10px; right: 10px; font-size: .8rem; padding: 7px 11px 7px 9px; }
+  .map-card { left: 10px; right: 10px; bottom: 10px; padding: 10px 12px 10px 10px; }
+  .map-card small { font-size: .76rem; }
+
+  /* Platz für den Sticky-Button */
+  body:has(.sticky-cta) .site-footer { padding-bottom: 96px; }
+}
+.map-chip { right: auto; left: 14px; }
+.map-card { left: auto; right: 14px; }
+.map-pt--center.is-hit .map-pin { fill: var(--sky); }
+@media (max-width: 759px) { .map-chip { left: 10px; } .map-card { left: 10px; right: 10px; } }
+.region-map .map-card { position: static; margin: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); padding: 14px 16px; }
+@media (max-width: 759px) { .region-map .map-card { padding: 12px 14px; } }
+@media (max-width: 759px) { .vehicles .v-size { flex-wrap: wrap; gap: 4px; } .vehicles .v-size span { font-size: .7rem; padding: 2px 7px; } .vehicles h3 { font-size: 1.05rem; } .vehicles p:not(.v-size) { font-size: .86rem; } }
+@media (max-width: 759px) { .districts.m-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } .districts.m-chips li { min-width: 0; } .districts.m-chips li > :last-child, .districts.m-chips li { overflow-wrap: anywhere; } .perk-hero .btn { white-space: normal; text-align: center; } .region > * { min-width: 0; } }

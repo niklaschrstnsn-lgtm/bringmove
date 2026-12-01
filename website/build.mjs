@@ -91,29 +91,53 @@ if (!appsLive) todos.push('App-Store-Links fehlen (site.config.mjs → apps). Bi
 
 /* ---------------- Servicegebiet als Karte (echte Koordinaten aus dem Backend) ---------------- */
 function areaMap() {
-  const lat0 = 49.795, lat1 = 49.93, lng0 = 8.50, lng1 = 8.73, W = 560, H = 520;
+  // Stilisierte Karte im Look einer Karten-App: Wald, Straßen, Autobahnen (A5, A67, B26), Umkreis um Darmstadt.
+  // Orte und Postleitzahlen kommen aus backend/src/domain.ts – es erscheinen nur echte Orte des Startgebiets.
+  const lat0 = 49.78, lat1 = 49.96, lng0 = 8.47, lng1 = 8.79, W = 640, H = 560;
   const x = lng => ((lng - lng0) / (lng1 - lng0)) * W, y = lat => ((lat1 - lat) / (lat1 - lat0)) * H;
+  const P = (lng, lat) => `${x(lng).toFixed(1)} ${y(lat).toFixed(1)}`;
   const pts = D.districts.map(d => ({ ...d, x: x(d.lng), y: y(d.lat) }));
   const center = pts.find(p => p.zip === '64283') || pts[0];
   const label = p => p.name.replace('Darmstadt-', '');
-  const anchor = p => (p.x < center.x - 40 || p === center) ? 'end' : 'start';
-  const dx = p => anchor(p) === 'end' ? -14 : 14;
+  const far = pts.reduce((m, p) => Math.max(m, Math.hypot(p.x - center.x, p.y - center.y)), 0) + 26;
+  const side = p => (p.x < center.x - 6 ? 'end' : 'start');
+  const forest = [
+    [8.66, 49.905, 60, 40], [8.70, 49.86, 70, 52], [8.68, 49.82, 64, 44], [8.53, 49.86, 48, 34],
+    [8.57, 49.82, 40, 30], [8.74, 49.92, 46, 34], [8.50, 49.91, 40, 28], [8.61, 49.79, 54, 26],
+  ];
+  const roads = [
+    `M${P(8.47, 49.874)} C ${P(8.56, 49.872)}, ${P(8.62, 49.874)}, ${P(8.65, 49.872)} S ${P(8.72, 49.885)}, ${P(8.76, 49.893)}`,
+    `M${P(8.652, 49.94)} C ${P(8.651, 49.91)}, ${P(8.652, 49.89)}, ${P(8.651, 49.872)} S ${P(8.64, 49.83)}, ${P(8.635, 49.785)}`,
+    `M${P(8.56, 49.92)} C ${P(8.60, 49.90)}, ${P(8.63, 49.885)}, ${P(8.651, 49.872)}`,
+    `M${P(8.651, 49.872)} C ${P(8.68, 49.88)}, ${P(8.69, 49.90)}, ${P(8.70, 49.94)}`,
+    `M${P(8.548, 49.785)} C ${P(8.58, 49.81)}, ${P(8.61, 49.84)}, ${P(8.651, 49.872)}`,
+    `M${P(8.651, 49.872)} C ${P(8.69, 49.86)}, ${P(8.72, 49.84)}, ${P(8.76, 49.83)}`,
+    `M${P(8.47, 49.83)} C ${P(8.53, 49.835)}, ${P(8.58, 49.85)}, ${P(8.62, 49.862)}`,
+  ];
+  const minor = Array.from({ length: 14 }, (_, i) => {
+    const t = i / 13, la = 49.80 + t * 0.13, lo = 8.49 + ((i * 37) % 23) / 100;
+    return `M${P(lo, la)} l ${(i % 2 ? 60 : -50)} ${(i % 3 - 1) * 24}`;
+  });
+  const a5 = `M${P(8.585, 49.94)} C ${P(8.60, 49.90)}, ${P(8.612, 49.87)}, ${P(8.615, 49.85)} S ${P(8.628, 49.81)}, ${P(8.632, 49.785)}`;
+  const a67 = `M${P(8.585, 49.885)} C ${P(8.57, 49.86)}, ${P(8.55, 49.83)}, ${P(8.52, 49.785)}`;
+  const b26 = `M${P(8.68, 49.878)} C ${P(8.71, 49.884)}, ${P(8.74, 49.89)}, ${P(8.76, 49.895)}`;
+  const shield = (lng, lat, t) => `<g class="map-shield" transform="translate(${P(lng, lat)})"><rect x="-13" y="-10" width="26" height="20" rx="5"/><text y="5">${t}</text></g>`;
   return `<svg class="areamap" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="map-t map-d">
   <title id="map-t">Startgebiet von BringMove</title>
-  <desc id="map-d">Stilisierte Karte: ${pts.map(p => p.name).join(', ')}.</desc>
+  <desc id="map-d">Stilisierte Karte von Darmstadt und Umgebung mit den Orten des Startgebiets: ${pts.map(p => p.name).join(', ')}.</desc>
   <defs>
-    <radialGradient id="mapglow" cx="50%" cy="48%" r="60%"><stop offset="0" stop-color="#0049e5" stop-opacity=".22"/><stop offset=".6" stop-color="#0049e5" stop-opacity=".06"/><stop offset="1" stop-color="#0049e5" stop-opacity="0"/></radialGradient>
-    <pattern id="mapgrid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="currentColor" stroke-opacity=".07"/></pattern>
+    <radialGradient id="mapglow"><stop offset="0" stop-color="#2f6bff" stop-opacity=".34"/><stop offset=".55" stop-color="#2f6bff" stop-opacity=".14"/><stop offset="1" stop-color="#2f6bff" stop-opacity="0"/></radialGradient>
   </defs>
-  <rect width="${W}" height="${H}" fill="url(#mapgrid)"/>
-  <ellipse cx="${center.x}" cy="${center.y + 30}" rx="270" ry="250" fill="url(#mapglow)"/>
-  <path class="map-road" d="M40 ${y(49.874)} C 160 ${y(49.87)}, 330 ${y(49.876)}, ${W - 20} ${y(49.868)}"/>
-  <path class="map-road" d="M${x(8.645)} 20 C ${x(8.65)} 160, ${x(8.648)} 330, ${x(8.632)} ${H - 20}"/>
-  <path class="map-road map-road--thin" d="M${x(8.56)} ${y(49.905)} C ${x(8.6)} ${y(49.89)}, ${x(8.62)} ${y(49.88)}, ${center.x} ${center.y}"/>
-  <path class="map-road map-road--thin" d="M${center.x} ${center.y} C ${x(8.665)} ${y(49.885)}, ${x(8.672)} ${y(49.895)}, ${x(8.68)} ${y(49.915)}"/>
-  <path class="map-road map-road--thin" d="M${x(8.6036)} ${y(49.8056)} C ${x(8.61)} ${y(49.83)}, ${x(8.635)} ${y(49.845)}, ${center.x} ${center.y}"/>
-  ${pts.map(p => `<line class="map-spoke" x1="${center.x.toFixed(1)}" y1="${center.y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}"/>`).join('')}
-  ${pts.map(p => `<g class="map-pt${p === center ? ' map-pt--center' : ''}" data-zip="${p.zip}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p === center ? 9 : 6}"/><text x="${(p.x + dx(p)).toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="${anchor(p)}">${esc(label(p))}</text></g>`).join('')}
+  <rect class="map-land" width="${W}" height="${H}"/>
+  ${forest.map(([lo, la, rx, ry], i) => `<ellipse class="map-forest" cx="${x(lo).toFixed(1)}" cy="${y(la).toFixed(1)}" rx="${rx}" ry="${ry}" transform="rotate(${(i * 23) % 50 - 25} ${x(lo).toFixed(1)} ${y(la).toFixed(1)})"/>`).join('')}
+  ${minor.map(d => `<path class="map-street" d="${d}"/>`).join('')}
+  ${roads.map(d => `<path class="map-road" d="${d}"/>`).join('')}
+  <path class="map-hwy" d="${a5}"/><path class="map-hwy" d="${a67}"/><path class="map-hwy map-hwy--b" d="${b26}"/>
+  ${shield(8.598, 49.915, '5')}${shield(8.565, 49.845, '67')}${shield(8.735, 49.889, '26')}
+  <circle class="map-glow" cx="${center.x.toFixed(1)}" cy="${center.y.toFixed(1)}" r="${(far * 1.25).toFixed(0)}" fill="url(#mapglow)"/>
+  <circle class="map-ring" cx="${center.x.toFixed(1)}" cy="${center.y.toFixed(1)}" r="${far.toFixed(0)}"/>
+  ${pts.filter(p => p !== center).map(p => `<g class="map-pt" data-zip="${p.zip}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6"/><text x="${(p.x + (side(p) === 'end' ? -12 : 12)).toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="${side(p)}">${esc(label(p))}</text></g>`).join('')}
+  <g class="map-pt map-pt--center" data-zip="${center.zip}"><path class="map-pin" d="M${center.x.toFixed(1)} ${(center.y + 2).toFixed(1)} c -4 -9 -16 -17 -16 -29 a 16 16 0 1 1 32 0 c 0 12 -12 20 -16 29 z"/><circle class="map-pin-dot" cx="${center.x.toFixed(1)}" cy="${(center.y - 27).toFixed(1)}" r="6"/><text class="map-city" x="${(center.x - 24).toFixed(1)}" y="${(center.y - 10).toFixed(1)}" text-anchor="end">Darmstadt</text></g>
 </svg>`;
 }
 const districtList = D.districts.map(d => `<li><span class="zip">${d.zip}</span>${esc(d.name)}</li>`).join('');

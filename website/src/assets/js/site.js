@@ -187,6 +187,25 @@
     }
   }
 
+  /* ---------- Handy: Wischleisten mit Punkten ---------- */
+  for (const list of $$('[data-carousel]')) {
+    const dots = document.createElement('div');
+    dots.className = 'm-dots'; dots.setAttribute('aria-hidden', 'true');
+    const items = [...list.children];
+    items.forEach(() => dots.appendChild(document.createElement('i')));
+    list.after(dots);
+    const mark = () => {
+      if (list.scrollWidth <= list.clientWidth + 4) { dots.hidden = true; return; }
+      dots.hidden = false;
+      const mid = list.scrollLeft + list.clientWidth / 2;
+      let best = 0, d = Infinity;
+      items.forEach((it, i) => { const c = it.offsetLeft - list.offsetLeft + it.offsetWidth / 2, x = Math.abs(c - mid); if (x < d) { d = x; best = i; } });
+      [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === best));
+    };
+    list.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+    addEventListener('resize', mark); mark();
+  }
+
   /* ---------- Vertrauen: Lichtkegel folgt dem Zeiger ---------- */
   const spot = $('[data-spotlight]');
   if (spot && !reduced && matchMedia('(hover: hover)').matches) {
@@ -319,7 +338,7 @@
     let heroOut = false, formIn = false;
     const upd = () => sticky.classList.toggle('is-visible', heroOut && !formIn);
     new IntersectionObserver(([en]) => { heroOut = !en.isIntersecting; upd(); }).observe($('.hero'));
-    new IntersectionObserver(([en]) => { formIn = en.isIntersecting; upd(); }, { rootMargin: '0px 0px 10% 0px' }).observe($('#anmelden'));
+    new IntersectionObserver(([en]) => { formIn = en.isIntersecting; upd(); }, { rootMargin: '0px 0px 10% 0px' }).observe($(sticky.dataset.target || '#anmelden'));
     new IntersectionObserver(([en]) => { if (en.isIntersecting) { formIn = true; upd(); } }).observe($('.site-footer'));
   }
 
