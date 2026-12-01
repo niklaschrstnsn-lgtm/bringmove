@@ -23,6 +23,7 @@ for (const [src, dest] of Object.entries(pages)) {
     .replace('</body>', () => `<script>${js}</script>\n</body>`)
     .replace(/("apiBase":"[^"]*")/, '$1,"preview":true')
     .replace(/(src|href|srcset)="\/assets\//g, '$1="assets/')
+    .replace(/, \/assets\//g, ', assets/')
     .replace(/href="\/#/g, 'href="index.html#')
     .replace(/href="\/"/g, 'href="index.html"')
     .replace(/href="\/(\w+)\/([?#][^"]*)?"/g, (_, p, rest = '') => `href="${p}.html${rest}"`);
