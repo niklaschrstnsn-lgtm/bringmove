@@ -33,8 +33,11 @@ export function readDomain() {
   const cfg = readFileSync(join(ROOT, '../backend/src/config.ts'), 'utf8');
   const feePercent = Number(cfg.match(/PLATFORM_FEE_PERCENT \?\? (\d+)/)[1]);
   const minPayout = Number(cfg.match(/MIN_PAYOUT_EUR \?\? (\d+)/)[1]);
+  // Einsatzgebiet der Fahrer (Umkreis-Stufen in km) – optional, falls area.ts (noch) fehlt
+  let radius = [];
+  try { radius = JSON.parse(readFileSync(join(ROOT, '../backend/src/area.ts'), 'utf8').match(/RADIUS_OPTIONS = (\[[^\]]+\])/)[1]); } catch { /* ohne Einsatzgebiet */ }
   if (districts.length < 3 || !categories.length || !maxValue || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
-  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout };
+  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius };
 }
 const D = readDomain();
 
@@ -127,6 +130,11 @@ const vars = {
   prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',
   districtNames: D.districts.map(d => d.name.replace('Darmstadt-', '')).join(', '),
   districtCount: D.districts.length,
+  maxValueNum: D.maxValue,
+  feeNum: D.feePercent,
+  slotCount: D.slots.length,
+  radiusRange: D.radius.length ? `${D.radius[0]} bis ${D.radius.at(-1)} km` : 'einige Kilometer',
+  radiusMax: D.radius.length ? D.radius.at(-1) : 25,
   districtList,
   areaMap: areaMap(),
   vehicleOptions: D.vehicles.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(''),
