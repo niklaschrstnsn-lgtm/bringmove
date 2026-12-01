@@ -96,7 +96,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; rating: number | null; ratingCount: number; completedRides: number };
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; rating: number | null; ratingCount: number; completedRides: number };
 };
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
@@ -113,7 +113,7 @@ export type Order = {
   pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
-  carry?: Carry;
+  carry?: Carry; distanceKm?: number | null;
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;

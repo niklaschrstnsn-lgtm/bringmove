@@ -372,6 +372,10 @@ export function openDb(path = config.dbPath) {
   if (!tcols.includes('street')) db.exec('ALTER TABLE drivers ADD COLUMN street TEXT');
   if (!tcols.includes('heading')) db.exec('ALTER TABLE drivers ADD COLUMN heading REAL');
   if (!tcols.includes('speed')) db.exec('ALTER TABLE drivers ADD COLUMN speed REAL');
+  // Einsatzgebiet (area.ts): Stadtteil, Umkreis, Benachrichtigung auch offline
+  if (!tcols.includes('base_zip')) db.exec('ALTER TABLE drivers ADD COLUMN base_zip TEXT');
+  if (!tcols.includes('radius_km')) db.exec('ALTER TABLE drivers ADD COLUMN radius_km INTEGER NOT NULL DEFAULT 10');
+  if (!tcols.includes('notify_offline')) db.exec('ALTER TABLE drivers ADD COLUMN notify_offline INTEGER NOT NULL DEFAULT 0');
   db.exec(`CREATE TABLE IF NOT EXISTS ride_track (order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, lat REAL NOT NULL, lng REAL NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS ride_track_order ON ride_track(order_id, at);`);
   const ocols = (db.prepare('PRAGMA table_info(orders)').all() as Row[]).map(c => c.name);

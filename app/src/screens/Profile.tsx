@@ -91,6 +91,10 @@ export default function Profile() {
           </Card>
           <Info tone="grey">{me.company.submitted ? 'Änderungen an den Firmendaten bitte über den Support.' : 'Die Firmendaten fehlen noch. Reiche sie über „Unterlagen einreichen“ ein.'}</Info>
         </>}
+        <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
+        <Card onPress={() => router.push('/driver/area')}>
+          <Row icon="pin" label={d.workArea?.baseDistrict ?? 'Kein fester Standort'} value={`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`} right={<Icon name="right" size={18} />} />
+        </Card>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>
           <Row icon="car" label="Fahrzeugtyp" value={d.vehicle.type ?? '–'} />

@@ -10,6 +10,7 @@ import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { companyName } from './company.ts';
+import { notifyNearby, distanceKm, inRadius } from './area.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
@@ -131,9 +132,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     event(oid, 'Anfrage veröffentlicht');
   });
-  // Fahrer in der Nähe informieren (online & geprüft)
-  for (const d of all(`SELECT user_id FROM drivers WHERE online = 1 AND verification = 'verified' AND selfie_status = 'ok'`))
-    notify(d.user_id, { type: 'new_request', title: 'Neue Transportanfrage in deiner Nähe', body: `${title} · ${pD.name} → ${dD.name}`, link: { screen: 'driver/job', params: { id: oid } } });
+  // Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
+  notifyNearby(getOrder(oid), 'new');
   return getOrder(oid);
 }
 
@@ -212,13 +212,15 @@ export function assertCanWork(uid: string, needOnline = true) {
   return d;
 }
 
-export function market(auth: Auth, sort = 'new') {
-  assertCanWork(auth.userId, false);
+export function market(auth: Auth, sort = 'new', everywhere = false) {
+  const d = assertCanWork(auth.userId, false);
   expireOrders();
   const order = sort === 'time' ? 'win_date, win_slot' : sort === 'price' ? 'value_cents' : 'created_at DESC';
-  return all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? ORDER BY ${order}`, auth.userId)
+  const list = all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? ORDER BY ${order}`, auth.userId)
     .filter(o => offerStatus(o.id, auth.userId) !== 'withdrawn')
-    .map(o => orderView(o, auth));
+    .filter(o => everywhere || inRadius(d, o) || !!offerStatus(o.id, auth.userId))
+    .map(o => ({ ...orderView(o, auth), distanceKm: distanceKm(d, o) }));
+  return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999)) : list;
 }
 const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM offers WHERE order_id = ? AND driver_id = ?', orderId, uid)?.status;
 
@@ -329,6 +331,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
   });
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
+  notifyNearby(getOrder(orderId), 'reopened', auth.userId); // wieder frei → Fahrer im Umkreis informieren
   notify(o.customer_id, { orderId, type: 'driver_cancelled', title: 'Fahrer hat storniert – deine Anfrage ist wieder offen', body: n ? 'Du kannst ein anderes gültiges Angebot auswählen.' : 'Wir informieren dich, sobald neue Angebote eingehen.', link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
   return getOrder(orderId);
 }

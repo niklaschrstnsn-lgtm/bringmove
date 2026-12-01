@@ -18,6 +18,7 @@ import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
+import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { existsSync } from 'node:fs';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
@@ -60,7 +61,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       const pub = O.driverPublic(uid)!;
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
-        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
+        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, workArea: areaOf(d),
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type,
       };
@@ -263,7 +264,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   /* ================= Fahrer ================= */
-  app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort));
+  app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
+  app.patch('/api/driver/area', async req => setArea(requireAuth(req, 'driver').userId, B(req)));
+  app.get('/api/driver/area', async req => ({ ...areaOf(O.driverRow(requireAuth(req, 'driver').userId)!), radiusOptions: RADIUS_OPTIONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })) }));
   app.get('/api/driver/offers', async req => {
     const a = requireAuth(req, 'driver');
     return all(`SELECT f.*, o.id oid FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? AND NOT (o.driver_id = ? AND o.status != 'open') ORDER BY f.updated_at DESC`, a.userId, a.userId)

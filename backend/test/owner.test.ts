@@ -54,3 +54,39 @@ test('Tragehilfe: Helfer, Stockwerk und Aufzug landen im Auftrag und in der Prei
   const r2 = await call('POST', '/orders', k, { ...base, title: 'Lampe', size: 'S' });
   assert.deepEqual(r2.body.carry, { helpers: 0, pickupFloor: 0, pickupElevator: false, dropFloor: 0, dropElevator: false });
 });
+
+test('Umkreis: Markt und Benachrichtigungen nur im eingestellten Umkreis, auch offline auf Wunsch, „wieder frei“ nach Storno', async () => {
+  ensureOwnerAccounts();
+  const login = async (email: string) => (await call('POST', '/auth/login', undefined, { email, password: OWNER_PASSWORD })).body.token as string;
+  const k = await login(OWNER_ACCOUNTS[0].email), f = await login(OWNER_ACCOUNTS[1].email), u = await login(OWNER_ACCOUNTS[2].email);
+  const meta = (await call('GET', '/meta')).body;
+  const day = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const order = (title: string) => call('POST', '/orders', k, { title, category: 'Möbel', size: 'S', value: 20, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day, slot: meta.slots[4] });
+  const notes = async (t: string) => (await call('GET', '/notifications', t)).body.filter((n: any) => n.type === 'new_request').map((n: any) => n.title + ' | ' + n.body);
+
+  // Fahrer: Kranichstein, 2 km, online. Firma: Kranichstein, 5 km, offline – aber „auch offline benachrichtigen“
+  assert.equal((await call('PATCH', '/driver/area', f, { baseZip: '64289', radiusKm: 3 })).status, 400, 'nur feste Stufen');
+  let r = await call('PATCH', '/driver/area', f, { baseZip: '64289', radiusKm: 2, notifyOffline: false });
+  assert.deepEqual(r.body, { baseZip: '64289', baseDistrict: 'Darmstadt-Kranichstein', radiusKm: 2, notifyOffline: false });
+  await call('POST', '/driver/online', f, { online: true });
+  await call('PATCH', '/driver/area', u, { baseZip: '64289', radiusKm: 5, notifyOffline: true });
+  await call('POST', '/driver/online', u, { online: false });
+
+  const o = (await order('Stuhl Umkreis')).body;
+  assert.ok(!(await notes(f)).some((n: string) => n.includes('Stuhl Umkreis')), 'Bessungen liegt außerhalb von 2 km');
+  assert.ok((await notes(u)).some((n: string) => n.includes('Stuhl Umkreis') && /km entfernt/.test(n)), 'Firma im 5-km-Umkreis, offline benachrichtigt');
+  assert.ok(!(await call('GET', '/driver/market', f)).body.some((x: any) => x.id === o.id), 'Markt filtert nach Umkreis');
+  const all = (await call('GET', '/driver/market?all=1', f)).body.find((x: any) => x.id === o.id);
+  assert.ok(all && all.distanceKm > 2, 'mit „alle anzeigen“ sichtbar, mit Entfernung');
+  assert.equal((await call('GET', '/me', f)).body.driver.workArea.radiusKm, 2);
+
+  // Firma übernimmt und storniert → Fahrer mit größerem Umkreis bekommt „wieder frei“
+  await call('PATCH', '/driver/area', f, { baseZip: '64289', radiusKm: 10, notifyOffline: false });
+  await call('POST', '/driver/online', u, { online: true });
+  await call('POST', `/orders/${o.id}/offer`, u, { price: 20 });
+  const offer = (await call('GET', `/orders/${o.id}/offers`, k)).body[0];
+  await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k);
+  assert.equal((await call('POST', `/orders/${o.id}/driver-cancel`, u, { reason: 'Fahrzeug defekt' })).status, 200);
+  const after = await notes(f);
+  assert.ok(after.some((n: string) => n.startsWith('Auftrag in deiner Nähe wieder frei') && n.includes('Stuhl Umkreis')), JSON.stringify(after));
+});
