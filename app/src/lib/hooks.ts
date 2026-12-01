@@ -24,9 +24,9 @@ export function useAction() {
 }
 
 /** Foto aufnehmen (Kamera) oder aus der Mediathek wählen und hochladen */
-export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false): Promise<{ id: string; url: string; local: string } | null> {
+export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false, square = false): Promise<{ id: string; url: string; local: string } | null> {
   const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: false, cameraType: front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back };
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: square, ...(square ? { aspect: [1, 1] as [number, number] } : {}), cameraType: front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back };
   let res: ImagePicker.ImagePickerResult;
   if (source === 'camera' && perm.granted) {
     try { res = await ImagePicker.launchCameraAsync(opts); } catch { res = await ImagePicker.launchImageLibraryAsync(opts); } // z. B. Simulator/Web ohne Kamera

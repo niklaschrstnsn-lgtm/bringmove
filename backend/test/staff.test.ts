@@ -161,3 +161,13 @@ test('Prüfunterlagen: nicht öffentlich, nur ab Administration, Abruf im Audit'
   assert.equal((await call('GET', `/staff/users/${cid}/documents`, adm)).body[0].kind, 'id_front');
   assert.equal((await call('POST', '/me/identity', ct, { photoIds: ['fremd'] })).status, 400);
 });
+
+test('Admin-Endpunkte sind ohne Anmeldung zu, sobald nicht ausdrücklich geöffnet', async () => {
+  const { config } = await import('../src/config.ts');
+  const open = config.devOpenAdmin;
+  try {
+    config.devOpenAdmin = false;
+    assert.equal((await call('GET', '/admin/sms')).status, 401);
+    assert.equal((await call('GET', '/admin/sms', 'KEY')).status, 200);
+  } finally { config.devOpenAdmin = open; }
+});

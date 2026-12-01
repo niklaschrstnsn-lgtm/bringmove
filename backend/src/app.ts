@@ -16,8 +16,9 @@ import { registerWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
+import { registerReceiptRoutes } from './receipts.ts';
 import { existsSync } from 'node:fs';
-import { addDocument } from './documents.ts';
+import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -47,6 +48,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       id: u!.id, role: u!.role, email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
       initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       emailVerified: !!u!.email_verified,
+      avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
@@ -95,6 +97,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const b = B(req);
     const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', String(b.email ?? '').trim().toLowerCase());
     if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.');
+    if (u!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
     const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(u!.id) };
   });
@@ -197,11 +200,25 @@ export async function buildApp(): Promise<FastifyInstance> {
     tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
-      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
+      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
     });
     return { ok: true };
+  });
+
+  /* ================= Profilbild (Kunden) ================= */
+  app.post('/api/me/avatar', async req => {
+    const a = requireAuth(req, 'customer');
+    const uploadId = str(B(req), 'uploadId', { max: 60 });
+    one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', uploadId, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
+    run('UPDATE users SET avatar_upload = ? WHERE id = ?', uploadId, a.userId);
+    return me(a.userId);
+  });
+  app.delete('/api/me/avatar', async req => {
+    const a = requireAuth(req, 'customer');
+    run('UPDATE users SET avatar_upload = NULL WHERE id = ?', a.userId);
+    return me(a.userId);
   });
 
   /* ================= Fotos ================= */
@@ -290,9 +307,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver'), b = B(req);
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', b.photoId, a.userId) ?? fail(400, 'photos', 'Bitte nimm ein Selfie auf.');
     addDocument(a.userId, b.photoId, 'selfie');
-    // Produktiv: Abgleich mit Ausweisfoto über Ident-Dienst. Hier: sofort bestätigt.
-    run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), a.userId);
-    notify(a.userId, { type: 'selfie_ok', title: 'Live-Selfie bestätigt', body: 'Du kannst wieder online gehen.', important: true });
+    // Das Team gleicht das Selfie mit dem Ausweisfoto ab (reviewSelfie). Nur mit AUTO_APPROVE_DRIVERS sofort bestätigt.
+    if (config.autoApproveDrivers) {
+      run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), a.userId);
+      notify(a.userId, { type: 'selfie_ok', title: 'Live-Selfie bestätigt', body: 'Du kannst wieder online gehen.', important: true });
+    } else {
+      run(`UPDATE drivers SET selfie_status = 'checking', online = 0 WHERE user_id = ?`, a.userId);
+    }
     return me(a.userId);
   });
   app.patch('/api/driver/vehicle', async req => {
@@ -330,7 +351,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     requireAuth(req); const did = (req.params as any).did;
     const pub = O.driverPublic(did) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
     // Freigabe: beide haben bewertet oder 14 Tage vergangen
-    const reviews = all(`SELECT r.stars, r.comment, r.created_at, u.first_name, u.last_name FROM ratings r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = o.customer_id
+    const reviews = all(`SELECT r.stars, CASE WHEN r.comment_hidden = 1 THEN NULL ELSE r.comment END AS comment, r.created_at, u.first_name, u.last_name FROM ratings r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = o.customer_id
       WHERE o.driver_id = ? AND r.from_role = 'customer' AND (EXISTS (SELECT 1 FROM ratings r2 WHERE r2.order_id = r.order_id AND r2.from_role = 'driver') OR r.created_at < ?) ORDER BY r.created_at DESC LIMIT 20`, did, now() - 14 * 86400_000)
       .map(r => ({ name: shortName(r.first_name, r.last_name), stars: r.stars, comment: r.comment, at: r.created_at }));
     return { driver: pub, reviews };
@@ -431,6 +452,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
     else if (action === 'reject') { const reason = str(b, 'reason', { max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, reason, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: reason, important: true }); }
     else if (action === 'suspend') { run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, str(b, 'caseId', { optional: true }) || null, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
+    else if (action === 'selfie-ok') reviewSelfie(uid, true);
+    else if (action === 'selfie-reject') reviewSelfie(uid, false, b.reason);
     else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
     else fail(400, 'action', 'Unbekannte Aktion.');
     return { ok: true };
@@ -455,6 +478,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
+  registerReceiptRoutes(app);
   // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;

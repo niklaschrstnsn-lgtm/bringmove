@@ -15,10 +15,10 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte bi
 ## P1 – direkt umsetzbar (kein Eigentümer nötig)
 1. ✅ Support-Konsole mit Rollen, Tickets, Audit (30.11.2026)
 2. Passwort vergessen / E-Mail bestätigen in der App → liegt beim Feature-Chat; nach Merge auf main prüfen.
-3. Belegansicht für Kunden und Fahrer (Auftragsbeleg ohne Zahlungsfunktion: Preis, Provision, Leistung, Datum) – Grundlage für spätere Rechnungen.
+3. ✅ Belegansicht für Kunden und Fahrer (30.11.2026) (Auftragsbeleg ohne Zahlungsfunktion: Preis, Provision, Leistung, Datum) – Grundlage für spätere Rechnungen.
 4. KI-freie Support-Hilfe: FAQ-Antwortvorschläge in der Konsole (Textbausteine), automatische Kategorisierung nach Fall-Typ.
-5. Konsole: Statistik-Seite (Aufträge/Tag, Umsatz, Provision, Stornoquote, Ø Bewertung) aus vorhandenen Daten.
-6. Moderation: Bewertung ausblenden (mit Begründung, Audit), Nutzer sperren/entsperren.
+5. ✅ Konsole: Statistik-Seite (Aufträge/Tag, Umsatz, Provision, Stornoquote, Ø Bewertung) aus vorhandenen Daten.
+6. ✅ Moderation: Bewertung ausblenden (mit Begründung, Audit), Nutzer sperren/entsperren.
 
 ## P2 – Ausbau Produkt (Konzept steht, Umsetzung nach Pilotstart oder parallel)
 ### Unternehmen (Registrierung liegt beim Feature-Chat, PR #2)

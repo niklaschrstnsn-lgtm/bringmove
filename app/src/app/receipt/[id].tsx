@@ -1,0 +1,60 @@
+/* Auftragsbeleg – für Kunden (Preis) und Fahrer/Unternehmen (Preis, Provision, Auszahlungsbetrag). Keine Rechnung. */
+import { Platform, Share, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Card, HeaderSub, Info, Loading, Screen, T } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { get, type Receipt } from '@/lib/api';
+import { dmy, isoToDmy, money } from '@/lib/format';
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}>
+    <T size={15} color={strong ? C.navy : C.muted} w={strong ? 'bold' : 'regular'} style={{ flexShrink: 1 }}>{label}</T>
+    <T size={15} color={C.navy} w={strong ? 'bold' : 'semibold'} style={{ textAlign: 'right', flexShrink: 1 }}>{value}</T>
+  </View>;
+}
+
+function asText(r: Receipt) {
+  const lines = [`BringMove – Beleg ${r.number}`, `Zugestellt am ${dmy(r.deliveredAt)}`, '',
+    `${r.service.title} (${r.service.category}, Größe ${r.service.size})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
+    `Anbieter: ${r.provider.name}${r.provider.company?.address ? `, ${r.provider.company.address}` : ''}`, `Kunde: ${r.customer.name}`, '',
+    `Auftragspreis: ${money(r.price)}`];
+  if (r.role === 'provider') lines.push(`Vermittlungsprovision (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
+  lines.push('', r.note);
+  return lines.join('\n');
+}
+
+export default function ReceiptScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const q = useQuery({ queryKey: ['receipt', id], queryFn: () => get<Receipt>(`/orders/${id}/receipt`) });
+  if (q.error) return <Screen header={<HeaderSub title="Beleg" />}><Info tone="grey">{(q.error as Error).message}</Info></Screen>;
+  if (!q.data) return <Screen header={<HeaderSub title="Beleg" />}><Loading /></Screen>;
+  const r = q.data, s = r.service;
+  const share = () => Platform.OS === 'web' ? (globalThis as any).print?.() : Share.share({ message: asText(r), title: `Beleg ${r.number}` }).catch(() => {});
+  return (
+    <Screen header={<HeaderSub title="Beleg" sub={r.number} />}>
+      <Card padded style={{ gap: 2 }}>
+        <T w="extrabold" size={22} color={C.blue}>BringMove</T>
+        <T size={13} color={C.muted}>Beleg {r.number} · zugestellt am {dmy(r.deliveredAt)}</T>
+        <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
+        <T w="bold" size={17} color={C.navy}>{s.title}</T>
+        <T size={14} color={C.muted}>{s.category} · Größe {s.size}</T>
+        <T size={14} color={C.muted}>{s.from} → {s.to}</T>
+        <T size={14} color={C.muted}>Termin: {isoToDmy(s.date)}, {s.slot} Uhr</T>
+        <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
+        <Line label="Anbieter" value={r.provider.name} />
+        {r.provider.company?.address ? <Line label="Anschrift" value={r.provider.company.address} /> : null}
+        {r.provider.company?.vatId ? <Line label="USt-IdNr." value={r.provider.company.vatId} /> : null}
+        <Line label="Kunde" value={r.customer.name} />
+        <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
+        <Line label="Auftragspreis" value={money(r.price)} strong={r.role === 'customer'} />
+        {r.role === 'provider' && <>
+          <Line label={`Vermittlungsprovision (${r.feePercent} %)`} value={`−${money(r.fee)}`} />
+          <Line label="Dein Verdienst" value={money(r.net)} strong />
+        </>}
+      </Card>
+      <Info tone="grey">{r.note}</Info>
+      <Button label={Platform.OS === 'web' ? 'Drucken / als PDF speichern' : 'Beleg teilen'} kind="outline" onPress={share} />
+    </Screen>
+  );
+}

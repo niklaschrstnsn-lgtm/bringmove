@@ -98,11 +98,19 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('GET', `/orders/${oid}/track`, c); assert.ok(r.body.eta > Date.now());
 
   // Übergabe
+  assert.equal((await call('GET', `/orders/${oid}/receipt`, c)).body.error, 'not_delivered');
   assert.equal((await call('POST', `/orders/${oid}/reveal-code`, c)).body.error, 'state');
   await call('POST', `/orders/${oid}/arrive-dropoff`, d);
   r = await call('POST', `/orders/${oid}/reveal-code`, c); const deliveryCode = r.body.deliveryCode; assert.match(deliveryCode, /^\d{6}$/);
   r = await call('POST', `/orders/${oid}/confirm-delivery`, d, { code: deliveryCode, photoIds: [await upload(d), await upload(d)] });
   assert.equal(r.body.status, 'delivered');
+
+  // Beleg: Kunde sieht nur seinen Preis, Fahrer Provision und Auszahlungsbetrag, Fremde nichts
+  r = await call('GET', `/orders/${oid}/receipt`, c);
+  assert.equal(r.body.price, 22.5); assert.equal(r.body.fee, undefined); assert.equal(r.body.net, undefined); assert.equal(r.body.role, 'customer'); assert.match(r.body.number, /^BM-\d{4}-/);
+  r = await call('GET', `/orders/${oid}/receipt`, d);
+  assert.equal(r.body.fee, 2.25); assert.equal(r.body.net, 20.25); assert.equal(r.body.role, 'provider');
+  assert.equal((await call('GET', `/orders/${oid}/receipt`, d2)).status, 404);
 
   // Chat ist danach geschlossen
   assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c, { body: 'Hallo' })).body.error, 'closed');

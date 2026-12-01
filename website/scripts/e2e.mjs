@@ -18,7 +18,7 @@ mkdirSync(SHOTS, { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), 'bm-e2e-'));
 const api = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/server.ts'], {
   cwd: join(ROOT, '../backend'),
-  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development' },
+  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development', DEV_OPEN_ADMIN: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let apiLog = ''; api.stdout.on('data', d => apiLog += d); api.stderr.on('data', d => apiLog += d);

@@ -44,7 +44,7 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   return (
     <View style={st.header}>{left}
       <View style={[st.row, { gap: 14 }]}><Bell count={me?.unreadNotifications ?? 0} />
-        <Pressable onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} style={st.avatar}><T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T></Pressable>
+        <Pressable onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
       </View>
     </View>
   );
@@ -120,7 +120,8 @@ export function Thumb({ uri, local, size = 72, h, radius = 12 }: { uri?: string 
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
   return <View style={st.row}>{[1, 2, 3, 4, 5].map(i => <IconFill key={i} name="star" size={size} color={value >= i - 0.25 ? C.star : value >= i - 0.75 ? '#F8C977' : C.starOff} />)}</View>;
 }
-export function Avatar({ initials, size = 48, color = '#1B3C96' }: { initials: string; size?: number; color?: string }) {
+export function Avatar({ initials, size = 48, color = '#1B3C96', uri }: { initials: string; size?: number; color?: string; uri?: string | null }) {
+  if (uri) return <Image source={{ uri }} accessibilityLabel="Profilbild" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={size * 0.36} color="#fff">{initials}</T></View>;
 }
 export function Task({ icon = 'task', kicker = 'Deine nächste Aufgabe', title, text, children, inline }: { icon?: IconName | 'alert'; kicker?: string | null; title: string; text?: ReactNode; children?: ReactNode; inline?: boolean }) {

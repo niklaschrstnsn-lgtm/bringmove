@@ -344,6 +344,7 @@ export function openDb(path = config.dbPath) {
   if (!cols.includes('driver_earning_cents')) db.exec('ALTER TABLE orders ADD COLUMN driver_earning_cents INTEGER');
   const ucols = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
   if (!ucols.includes('email_verified')) db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+  if (!ucols.includes('avatar_upload')) db.exec('ALTER TABLE users ADD COLUMN avatar_upload TEXT');
   if (!ucols.includes('terms_accepted_at')) db.exec('ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER');
   const dcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
   if (!dcols.includes('account_type')) db.exec(`ALTER TABLE drivers ADD COLUMN account_type TEXT NOT NULL DEFAULT 'individual'`);
@@ -361,6 +362,11 @@ export function openDb(path = config.dbPath) {
   db.exec(STAFF_SCHEMA);
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
+  const rcols = (db.prepare('PRAGMA table_info(ratings)').all() as Row[]).map(c => c.name);
+  if (!rcols.includes('comment_hidden')) db.exec('ALTER TABLE ratings ADD COLUMN comment_hidden INTEGER NOT NULL DEFAULT 0');
+  const ucols2 = (db.prepare('PRAGMA table_info(users)').all() as Row[]).map(c => c.name);
+  if (!ucols2.includes('blocked_at')) db.exec('ALTER TABLE users ADD COLUMN blocked_at INTEGER');
+  if (!ucols2.includes('blocked_reason')) db.exec('ALTER TABLE users ADD COLUMN blocked_reason TEXT');
   if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;

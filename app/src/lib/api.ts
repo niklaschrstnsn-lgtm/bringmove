@@ -90,6 +90,8 @@ export type Role = 'customer' | 'driver' | 'admin';
 export type Me = {
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
+  /** Profilbild (nur Kunden), sonst null */
+  avatarUrl?: string | null;
   company?: Company | null;
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
@@ -133,4 +135,10 @@ export type Earnings = {
   week: { start: string; offset: number; days: { date: string; amount: number; rides: number }[]; total: number; rides: number; lastWeek: number };
   items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; at: number; held: boolean }[];
   payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null;
+};
+export type Receipt = {
+  number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
+  service: { title: string; category: string; size: string; date: string; slot: string; from: string; to: string };
+  customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
+  price: number; fee?: number; feePercent?: number; net?: number; note: string;
 };

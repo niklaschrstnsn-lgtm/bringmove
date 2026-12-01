@@ -39,7 +39,8 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Bewertung (beidseitig, sichtbar nach beiden oder 14 Tagen) | ✅ | |
 | Problem melden (Support-Fall mit Fotos, Rückfrage/Antwort) | ✅ | |
 | Bezahlung durch den Kunden | ❌ | Zahlungsanbieter offen → `HUMAN_TASKS.md` H-01 |
-| Rechnungen/Belege | ❌ | hängt an Zahlungsanbieter und Rechtsform |
+| Belege (Kunde: Preis · Fahrer/Unternehmen: Preis, Provision, Verdienst), teilen/drucken | ✅ | 30.11.2026 – ausdrücklich **keine Rechnung** |
+| Rechnungen | ❌ | hängt an Zahlungsanbieter und Rechtsform (H-01, H-07) |
 
 ### Fahrer (privat)
 | Funktion | Stand | Anmerkung |
@@ -65,9 +66,11 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | **Support-Konsole** (`/console/`): Anmeldung für Mitarbeitende, Rollen Inhaber/Administration/Support/Nur lesen | ✅ | neu (30.11.2026) |
 | Tickets: Liste, Filter, Priorität, Zuweisung, Rückfrage, Abschluss, Wiedereröffnen, interne Notizen | ✅ | neu |
 | Support-Chat beantworten, Fahrer- und Identitätsprüfung, Nutzer- und Auftragsansicht, Auszahlungen, Team, Audit-Protokoll | ✅ | neu |
-| Statistiken/Umsätze, Gutscheine, Konfiguration, Moderation von Bewertungen | ❌ | Roadmap P3 |
+| Statistik (Umsatz, Provision, Aufträge, Stornoquote, Angebote je Anfrage, Bewertungen; 7/30/90 Tage, Diagramm + Tabelle) | ✅ | 30.11.2026, ab Administration |
+| Moderation: Bewertungstext ausblenden (Sterne zählen weiter), Konto sperren/entsperren (nicht bei laufender Fahrt, beendet Sitzungen, zieht offene Angebote zurück) | ✅ | 30.11.2026, Audit-Protokoll |
+| Gutscheine, Konfiguration im Admin | ❌ | Roadmap P3 |
 | KI-Support | ❌ | Roadmap P3 – Konzept vorhanden, braucht Freigabe (Kosten) |
-| Warteliste/E-Mail-Postausgang (Website-Chat) | ✅ | über `/api/admin/*` mit `ADMIN_KEY` |
+| Warteliste (Website-Chat) – in der Konsole ansehen, filtern, CSV-Export, Löschen (DSGVO), Start-Mail mit Vorab-Zählung | ✅ | Konsole ab Administration |
 
 ### Infrastruktur
 | Thema | Stand |
@@ -80,21 +83,27 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 ## Tests (letzter Lauf: 30.11.2026)
 | Prüfung | Ergebnis |
 |---|---|
-| `cd backend && npm test` | 27/27 bestanden (inkl. Unternehmen aus PR #2 und Prüfunterlagen-Schutz) (u. a. kompletter Auftrag, Storno, Sitzungen, Auszahlung, E-Mail, Warteliste, Support-Konsole inkl. Rechte und Sperre) |
+| `cd backend && npm test` | 30/30 bestanden (inkl. Belege, Moderation, Kontosperre, Statistik) (inkl. Unternehmen aus PR #2 und Prüfunterlagen-Schutz) (u. a. kompletter Auftrag, Storno, Sitzungen, Auszahlung, E-Mail, Warteliste, Support-Konsole inkl. Rechte und Sperre) |
 | `cd backend && npx tsc --noEmit` | ohne Fehler |
 | Demo-Bundle `node demo/build.mjs` | baut |
 | Support-Konsole Klicktest (Playwright, Desktop 1360 px + Handy 390 px) | Anmeldung (falsch/richtig), Ticket prüfen/Priorität/Notiz/Rückfrage, Chat-Antwort, XSS-Text wird wörtlich angezeigt, Prüfungen, Nutzer, Aufträge, Auszahlungen, Mitarbeiter anlegen, Audit, Support-Rolle sieht keine Admin-Bereiche, kein horizontales Scrollen am Handy |
 | App (`npm run lint && npm run typecheck`) | ohne Fehler (Stand inkl. PR #2) |
+| Klicktest Belege (App-Demo, Handy 390 px) | Kunde: Menü → Meine Aufträge → abgeschlossener Auftrag → „Beleg ansehen“ zeigt Preis ohne Provision · Fahrer: Verdienst → Fahrt antippen → Beleg mit 10 % Provision und Verdienst |
+| Klicktest Statistik/Moderation (Konsole) | Statistik mit Hover-Tooltip und Zeitraumwechsel, Bewertungstext ausblenden/Filter „Ausgeblendet“, Konto sperren mit Grund |
 | Klicktest Firmenprüfung | Unternehmen registriert mit Nachweisen → Konsole zeigt Firmendaten und 4 Unterlagen (mit Anmeldung geladen), öffentlicher Link liefert 404, Freigabe funktioniert |
 
 ## Bekannte Fehler / Risiken
 | # | Beschreibung | Priorität | Status |
 |---|---|---|---|
-| B-1 | Im Entwicklungsmodus ohne `ADMIN_KEY` sind `/api/admin/*` offen (gewollt für lokale Tests). In Produktion **muss** `NODE_ENV=production` gesetzt sein. | hoch (Betrieb) | dokumentiert in `docs/SECURITY.md` |
+| B-1 | Im Entwicklungsmodus ohne `ADMIN_KEY` waren `/api/admin/*` offen – gefährlich, falls `NODE_ENV=production` auf dem Server vergessen wird (Hinweis Feature-Chat). | hoch | **Erledigt 30.11.2026:** nur noch mit `DEV_OPEN_ADMIN=true`; Server startet nicht mit https-`PUBLIC_URL` im Entwicklungsmodus; Test |
 | B-2 | Badge-Zahlen in der Konsolen-Navigation aktualisieren sich erst beim nächsten Öffnen der Übersicht. | niedrig | offen |
 | B-3 | App wurde nie auf einem echten Gerät getestet. | hoch vor Store-Start | H-06 |
 | B-4 | Ausweis-, Selfie- und Gewerbenachweis-Fotos waren nicht gespeichert bzw. öffentlich abrufbar → Prüfung war blind. | hoch | **Erledigt 30.11.2026:** Zuordnung (PR #2), Kunden-Ausweisfotos ebenfalls gespeichert, öffentlicher Abruf gesperrt (404), Anzeige nur ab Administration über `/api/staff/files/:id`, Abruf im Audit; getestet |
 
 ## Verlauf
+- **01.12.2026** – Nur noch eine Sitzung arbeitet (Website-Chat hat übernommen, App-, Feature- und CEO-Chat gestoppt; offene Branches: `feature-echte-pruefung`, `ccr-ca750cd2-rz6a5r` mit PR #5). Neu: **Profilbild für Kunden** – `POST /api/me/avatar {uploadId}` / `DELETE /api/me/avatar` (nur Kunden), `avatarUrl` in `/api/me`, Spalte `users.avatar_upload`, wird beim Konto-Löschen entfernt; App: Profil mit Kamera-Knopf (Foto aufnehmen, Mediathek, entfernen, quadratischer Zuschnitt). Tests `test/avatar.test.ts`, Klicktest im Web-Export.
+- **30.11.2026 (5)** – Admin-Bereich lokal nur noch mit `DEV_OPEN_ADMIN=true` offen, Startschutz gegen vergessenes `NODE_ENV=production`; Warteliste in der Konsole.
+- **30.11.2026 (4)** – Konsole: Statistik-Seite, Bewertungs-Moderation, Kontosperre (Backend: gesperrte Konten können sich nicht anmelden).
+- **30.11.2026 (3)** – Belege für Kunden und Fahrer (`backend/src/receipts.ts`, `app/src/app/receipt/[id].tsx`), Links aus Auftragsdetail und Verdienst-Liste.
 - **30.11.2026 (2)** – PR #2 (Unternehmen, Passwort vergessen) in den Konsolen-Branch übernommen; Firmenprüfung und Prüfunterlagen in der Konsole; Prüfunterlagen nicht mehr öffentlich; Kunden-Ausweisfotos werden gespeichert.
 - **30.11.2026** – Bestandsaufnahme; Support-Konsole mit Rollen, Tickets, Notizen, Chat, Prüfungen, Audit (Backend `staff.ts`, Oberfläche `backend/console/`, Tests `test/staff.test.ts`); Wissensbasis `docs/` und `HUMAN_TASKS.md` angelegt.

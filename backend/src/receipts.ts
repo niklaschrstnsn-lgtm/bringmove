@@ -1,0 +1,39 @@
+/* Auftragsbelege für Kunden und Fahrer/Unternehmen.
+ * Ein Beleg fasst die abgeschlossene Leistung zusammen (Preis, Provision, Auszahlungsbetrag).
+ * Er ist bewusst KEINE Rechnung im steuerlichen Sinn – Rechnungen kommen erst mit Rechtsform und Zahlungsanbieter (HUMAN_TASKS H-01, H-07). */
+import type { FastifyInstance } from 'fastify';
+import { one } from './db.ts';
+import { fail } from './domain.ts';
+import { requireAuth } from './auth.ts';
+import { config } from './config.ts';
+import { companyOut } from './company.ts';
+
+const name = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? `${u.first_name} ${u.last_name}` : '–'; };
+
+export function receipt(orderId: string, userId: string) {
+  const o = one('SELECT * FROM orders WHERE id = ?', orderId);
+  if (!o || (o.customer_id !== userId && o.driver_id !== userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (o!.status !== 'delivered') fail(409, 'not_delivered', 'Einen Beleg gibt es erst nach der Zustellung.');
+  const role = o!.customer_id === userId ? 'customer' : 'provider';
+  const price = o!.price_cents / 100;
+  const fee = (o!.fee_cents ?? Math.round(o!.price_cents * config.platformFeePercent / 100)) / 100;
+  const company = companyOut(o!.driver_id);
+  const year = new Date(o!.delivered_at).getFullYear();
+  return {
+    number: `BM-${year}-${String(o!.id).replace(/^o_/, '').slice(0, 8).toUpperCase()}`,
+    role, orderId: o!.id, deliveredAt: o!.delivered_at, confirmedAt: o!.confirmed_at,
+    service: { title: o!.title, category: o!.category, size: o!.size, date: o!.win_date, slot: o!.win_slot, from: o!.pickup_district, to: o!.drop_district },
+    customer: { name: name(o!.customer_id) },
+    provider: { name: company?.name ?? name(o!.driver_id), company: company ? { legalForm: company.legalForm, address: [company.street, [company.zip, company.city].filter(Boolean).join(' ')].filter(Boolean).join(', '), vatId: company.vatId } : null },
+    price,
+    // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
+    ...(role === 'provider' ? { fee, feePercent: config.platformFeePercent, net: Math.round((price - fee) * 100) / 100 } : {}),
+    note: role === 'customer'
+      ? 'Leistung vermittelt über BringMove. Vertragspartner für den Transport ist der genannte Anbieter. Dieser Beleg ist keine Rechnung.'
+      : 'Die Vermittlungsprovision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',
+  };
+}
+
+export function registerReceiptRoutes(app: FastifyInstance) {
+  app.get('/api/orders/:oid/receipt', async req => receipt((req.params as any).oid, requireAuth(req).userId));
+}
