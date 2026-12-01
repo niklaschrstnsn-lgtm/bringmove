@@ -102,12 +102,12 @@ export default function Profile() {
         </Card>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>
-          <Row icon="car" label="Fahrzeugtyp" value={d.vehicle.type ?? '–'} />
-          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.area || '–'} /></View>
+          <Row icon="car" label="Fahrzeug" value={d.vehicle.name && d.vehicle.name !== d.vehicle.type ? `${d.vehicle.name}\n${d.vehicle.type ?? ''}` : d.vehicle.type ?? '–'} />
+          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.cargo || d.vehicle.area || '–'} /></View>
           <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="id" label="Kennzeichen" value={d.vehicle.plate ?? '–'} /></View>
           <Pressable onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
         </Card>
-        <Info>Änderungen an Fahrzeugtyp oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
+        <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
         <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
         <List>
           <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />

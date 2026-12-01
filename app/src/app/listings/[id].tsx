@@ -40,7 +40,8 @@ export default function ListingDetail() {
         <Row icon="expand" label="Größe" value={SIZE_SHORT[l.maxSize]} />
         <Row icon="users" label="Tragehilfe" value={helpersLabel(l.helpers)} />
         <Row icon="pin" label="Einsatzgebiet" value={l.area === 'all' ? areaLabel(l) : l.area.map(a => a.name).join('\n')} />
-        {l.driver?.vehicle ? <Row icon="car" label="Fahrzeug" value={l.driver.plate ? `${l.driver.vehicle}\n${l.driver.plate}` : l.driver.vehicle} /> : null}
+        {l.driver?.vehicle ? <Row icon="car" label="Fahrzeug" value={[l.driver.vehicle, l.driver.vehicleType && l.driver.vehicleType !== l.driver.vehicle ? l.driver.vehicleType : null, l.driver.plate].filter(Boolean).join('\n')} /> : null}
+        {l.driver?.cargo ? <Row icon="expand" label="Ladefläche" value={l.driver.cargo} /> : null}
       </List>
       {l.driver && <LinkBtn label="Bewertungen ansehen" onPress={() => router.push(`/reviews/${l.driver!.id}`)} />}
       <Info>{'So funktioniert’s: Du gibst Gegenstand, Adressen und Zeitfenster an. Der Fahrer bestätigt – dann bekommst du Abholcode und Übergabecode wie gewohnt. Kann er nicht, wird deine Anfrage automatisch für alle Fahrer sichtbar.'}</Info>

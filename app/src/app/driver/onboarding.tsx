@@ -9,6 +9,7 @@ import { useMe, useSession } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post, api, type Company, type Me } from '@/lib/api';
 import { LEGAL_FORMS, NO_REGISTER } from '@/lib/company';
+import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
 
 type CompanyForm = { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string; taxNo: string; registerNo: string; registerCourt: string; fleetSize: string; heavyVehicles: boolean; licenseNo: string; insuranceConfirmed: boolean };
 const companyForm = (c: Company): CompanyForm => ({ name: c.name, legalForm: c.legalForm, street: c.street ?? '', zip: c.zip ?? '', city: c.city ?? '', vatId: c.vatId ?? '', taxNo: c.taxNo ?? '', registerNo: c.registerNo ?? '', registerCourt: c.registerCourt ?? '', fleetSize: c.fleetSize ? String(c.fleetSize) : '1', heavyVehicles: c.heavyVehicles, licenseNo: c.licenseNo ?? '', insuranceConfirmed: c.insuranceConfirmed });
@@ -29,6 +30,7 @@ export default function Onboarding() {
   const key = keys[step - 1];
   const total = keys.length;
   const [f, setF] = useState({ firstName: me.firstName, lastName: me.lastName, birthDate: me.birthDate ?? '', vehicleType: me.driver?.vehicle.type ?? (isCompany ? 'Transporter' : 'Kombi'), vehiclePlate: me.driver?.vehicle.plate ?? '', vehicleArea: me.driver?.vehicle.area ?? '' });
+  const [veh, setVeh] = useState<VehicleValue>(() => ({ model: me.driver?.vehicle.model ?? '', custom: me.driver?.vehicle.custom ?? '', type: me.driver?.vehicle.type ?? (isCompany ? 'Transporter' : 'Kombi'), area: me.driver?.vehicle.model === 'other' ? me.driver?.vehicle.area ?? '' : '' }));
   const [c, setC] = useState<CompanyForm | null>(me.company ? companyForm(me.company) : null);
   const [trade, setTrade] = useState<{ id: string; local: string } | null>(null);
   const [ids, setIds] = useState<({ id: string; local: string } | null)[]>([null, null]);
@@ -39,7 +41,7 @@ export default function Onboarding() {
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const setc = <K extends keyof CompanyForm>(k: K) => (v: CompanyForm[K]) => setC(x => x && ({ ...x, [k]: v }));
   const valid = key === 'company' ? !!c && companyValid(c, !!trade || !!me.company?.tradeLicenseUploaded)
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : f.vehiclePlate.trim().length >= 4;
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
@@ -48,7 +50,7 @@ export default function Onboarding() {
       return;
     }
     if (step < total) { setStep(step + 1); return; }
-    const r = await run(() => post<Me>('/driver/onboarding', { ...f, idPhotoIds: ids.map(x => x!.id), licensePhotoIds: lic.map(x => x!.id), selfiePhotoId: selfie!.id }));
+    const r = await run(() => post<Me>('/driver/onboarding', { ...f, ...vehicleBody(veh, 'onboarding'), idPhotoIds: ids.map(x => x!.id), licensePhotoIds: lic.map(x => x!.id), selfiePhotoId: selfie!.id }));
     if (!r) return;
     // Sofort bestätigt (z. B. Demo) oder Prüfung durch das Team – die Meldung muss zum echten Stand passen
     showToast(r.driver?.verification === 'verified' ? { title: 'Prüfung bestanden', text: 'Du kannst jetzt online gehen.' }
@@ -101,9 +103,8 @@ export default function Onboarding() {
       {key === 'selfie' && <><H t="Live-Selfie" s="Wir gleichen dein Gesicht mit dem Ausweisfoto ab." /><SelfieFrame local={selfie?.local} />
         <Button label={selfie ? 'Neu aufnehmen' : 'Selfie aufnehmen'} kind={selfie ? 'outline' : 'primary'} loading={busy} onPress={async () => { const up = await run(() => pickAndUpload('camera', true)); if (up) setSelfie(up); }} /></>}
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
-        <Select icon="car" label="Fahrzeugtyp" value={f.vehicleType} onChange={set('vehicleType')} options={['Kleinwagen', 'Kombi', 'Van', 'Transporter'].map(v => ({ value: v, label: v }))} />
-        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="DA-BM 204" />
-        <Field icon="expand" label="Ladefläche" value={f.vehicleArea} onChangeText={set('vehicleArea')} placeholder="ca. 1,7 m × 1,0 m" /></>}
+        <VehiclePicker value={veh} onChange={setVeh} />
+        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="DA-BM 204" /></>}
       <ErrorText>{error}</ErrorText>
     </Screen>
   );
