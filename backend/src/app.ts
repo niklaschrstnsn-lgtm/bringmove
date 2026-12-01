@@ -17,9 +17,17 @@ import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChange
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
+import { recordPosition, liveTrack } from './tracking.ts';
+import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { existsSync } from 'node:fs';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
+
+/** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
+function homeAddress(uid: string) {
+  const a = one(`SELECT street, zip, district, floor, elevator FROM addresses WHERE user_id = ? ORDER BY (label = 'Lieferadresse') DESC, rowid LIMIT 1`, uid);
+  return a ? { street: a.street, zip: a.zip, district: a.district, floor: a.floor ?? 0, elevator: !!a.elevator } : null;
+}
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
@@ -52,6 +60,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
+      homeAddress: homeAddress(uid),
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
       unreadMessages: unreadMessages(uid),
     };
@@ -59,7 +68,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       const pub = O.driverPublic(uid)!;
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
-        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
+        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, workArea: areaOf(d),
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type,
       };
@@ -165,6 +174,19 @@ export async function buildApp(): Promise<FastifyInstance> {
     return me(a.userId);
   });
 
+  /* Feste Lieferadresse des Kunden (eine pro Konto): Ziel neuer Anfragen, jederzeit änderbar */
+  app.put('/api/me/home-address', async req => {
+    const a = requireAuth(req), b = B(req);
+    const zip = str(b, 'zip'); const d = district(zip, 'Lieferadresse');
+    const floor = b.floor === undefined || b.floor === '' ? 0 : Number(b.floor);
+    if (!Number.isInteger(floor) || floor < -1 || floor > 20) fail(400, 'validation', 'Bitte prüfe das Stockwerk.');
+    tx(() => {
+      run('DELETE FROM addresses WHERE user_id = ?', a.userId);
+      run('INSERT INTO addresses (id, user_id, label, street, zip, district, floor, elevator) VALUES (?,?,?,?,?,?,?,?)', id('a'), a.userId, 'Lieferadresse', street(b, 'street', 'Lieferadresse'), zip, d.name, floor, b.elevator ? 1 : 0);
+    });
+    return homeAddress(a.userId);
+  });
+  app.delete('/api/me/home-address', async req => { run('DELETE FROM addresses WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.get('/api/me/addresses', async req => all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', requireAuth(req).userId));
   app.post('/api/me/addresses', async req => {
     const a = requireAuth(req), b = B(req);
@@ -258,11 +280,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/track', async req => {
     const a = requireAuth(req); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return O.trackInfo(o);
+    return liveTrack(o);
   });
 
   /* ================= Fahrer ================= */
-  app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort));
+  app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
+  app.patch('/api/driver/area', async req => setArea(requireAuth(req, 'driver').userId, B(req)));
+  app.get('/api/driver/area', async req => ({ ...areaOf(O.driverRow(requireAuth(req, 'driver').userId)!), radiusOptions: RADIUS_OPTIONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })) }));
   app.get('/api/driver/offers', async req => {
     const a = requireAuth(req, 'driver');
     return all(`SELECT f.*, o.id oid FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? AND NOT (o.driver_id = ? AND o.status != 'open') ORDER BY f.updated_at DESC`, a.userId, a.userId)
@@ -280,7 +304,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.post('/api/driver/location', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
-    run('UPDATE drivers SET lat = ?, lng = ?, location_at = ? WHERE user_id = ?', num(b, 'lat', -90, 90), num(b, 'lng', -180, 180), now(), a.userId); return { ok: true };
+    return recordPosition(a.userId, b);
   });
   app.post('/api/driver/onboarding', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
@@ -296,8 +320,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
     for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
+    if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
+    for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
-    tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); });
+    tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
     run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
       status, now(), str(b, 'vehicleType', { max: 40 }), str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase(), str(b, 'vehicleArea', { optional: true, max: 40 }), a.userId);

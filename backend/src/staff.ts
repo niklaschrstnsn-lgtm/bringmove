@@ -10,6 +10,7 @@ import { notify, postMessage } from './messaging.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { companyReviewData, listCompanyIds } from './company.ts';
+import { reviewSelfie } from './documents.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -87,7 +88,7 @@ function failedAttempt(key: string) {
 
 export const CASE_STEPS = ['Neu', 'In Prüfung', 'Rückfrage offen', 'Antwort erhalten', 'Abgeschlossen'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
-const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
+const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', license_front: 'Führerschein Vorderseite', license_back: 'Führerschein Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
 /** Prüfunterlagen (Ausweis, Selfie, Gewerbenachweis) sind nie öffentlich – nur über /api/staff/files mit Berechtigung */
 export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file = ?', file);
 
@@ -145,6 +146,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       chats: { unanswered: supportThreads(s.userId).filter(t => t.waiting).length },
       drivers: { pending: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), suspended: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'suspended'`), online: n('SELECT COUNT(*) n FROM drivers WHERE online = 1') },
       identity: { pending: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`) },
+      selfies: { pending: n(`SELECT COUNT(*) n FROM drivers WHERE selfie_status = 'checking'`) },
       companies: { pending: listCompanyIds('pending').length, total: listCompanyIds().length },
       orders: {
         open: n(`SELECT COUNT(*) n FROM orders WHERE status = 'open'`),
@@ -320,6 +322,10 @@ export function registerStaffRoutes(app: FastifyInstance) {
     requireStaff(req, 'drivers.read');
     const companies = new Set(listCompanyIds());
     return {
+      selfies: all(`SELECT u.id, u.first_name, u.last_name, d.last_selfie_at,
+          (SELECT MAX(x.created_at) FROM driver_documents x WHERE x.user_id = u.id AND x.kind = 'selfie') submitted_at
+        FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.selfie_status = 'checking' AND u.deleted_at IS NULL ORDER BY submitted_at`)
+        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, submittedAt: r.submitted_at, lastOkAt: r.last_selfie_at })),
       drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.selfie_status
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE u.deleted_at IS NULL AND d.verification IN ('pending','suspended','rejected') ORDER BY u.created_at`)
         .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, since: r.created_at })),
@@ -334,6 +340,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
     if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
     else if (action === 'reject') { detail = str(b, 'reason', { min: 5, max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: detail, important: true }); }
     else if (action === 'suspend') { detail = str(b, 'caseId', { optional: true, max: 20 }) || null; run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
+    else if (action === 'selfie-ok') reviewSelfie(uid, true);
+    else if (action === 'selfie-reject') { detail = str(b, 'reason', { min: 5, max: 200 }); reviewSelfie(uid, false, detail); }
     else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
     else fail(400, 'action', 'Unbekannte Aktion.');
     audit(s, `Fahrer: ${action}`, uid, detail);

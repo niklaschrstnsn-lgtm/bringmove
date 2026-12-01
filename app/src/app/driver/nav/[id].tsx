@@ -1,14 +1,17 @@
 import { Linking, Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { Button, Card, HeaderSub, Loading, MapSvg, Screen, T } from '@/components/ui';
+import { LiveMap } from '@/components/LiveMap';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
-import { post } from '@/lib/api';
+import { get, post, type Track } from '@/lib/api';
 
 /** Navigation: öffnet die Karten-App mit der Zieladresse; danach „Ich bin da“ */
 export default function Nav() {
   const { id } = useLocalSearchParams<{ id: string }>(); const q = useOrder(id);
   const { run, busy } = useAction();
+  const t = useQuery({ queryKey: ['track', id], queryFn: () => get<Track>(`/orders/${id}/track`), refetchInterval: 5000 });
   if (!q.data) return <Screen header={<HeaderSub title="Navigation" />}><Loading /></Screen>;
   const o = q.data; const toDrop = o.status === 'in_transit'; const a = toDrop ? o.drop : o.pickup;
   const dest = encodeURIComponent(`${a.street}, ${a.zip} Darmstadt`);
@@ -16,9 +19,12 @@ export default function Nav() {
   const arrive = async () => { if (await run(() => post(`/orders/${id}/${toDrop ? 'arrive-dropoff' : 'arrive-pickup'}`))) router.replace(`/driver/${toDrop ? 'drop' : 'pickup'}/${id}`); };
   return (
     <Screen header={<HeaderSub title="Navigation" />} padded={false} gap={0}>
-      <MapSvg progress={toDrop ? 0.55 : 0.3} seed={toDrop ? 11 : 5} height={360} />
+      {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} trail={t.data.trail} route={t.data.route} target={t.data.target} height={380} />
+        : <MapSvg progress={toDrop ? 0.55 : 0.3} seed={toDrop ? 11 : 5} height={380} />}
       <View style={{ paddingHorizontal: 20, marginTop: -40 }}><Card padded style={{ gap: 8 }}>
         <T size={13} color={C.muted}>{toDrop ? 'Lieferung' : 'Abholung'}</T><T w="bold" size={18} color={C.navy}>{a.street}</T><T color={C.muted}>{a.zip} {a.district}</T>
+        {t.data?.remainingMin != null && <T w="semibold" color={C.blue}>ca. {t.data.remainingMin} Min.{t.data.remainingKm != null ? ` · ${String(t.data.remainingKm).replace('.', ',')} km` : ''}{t.data.etaSource === 'estimate' ? ' (geschätzt)' : ''}</T>}
+        {!t.data?.driverPosition && <T size={13} color={C.muted}>Dein Standort erscheint, sobald GPS aktiv ist.</T>}
         <Button label="In Karten-App öffnen" kind="outline" onPress={open} />
         <Button label={toDrop ? 'Ich bin am Lieferort' : 'Ich bin am Abholort'} loading={busy} onPress={arrive} />
       </Card></View>

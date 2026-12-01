@@ -133,7 +133,7 @@ test('Prüfunterlagen: nicht öffentlich, nur ab Administration, Abruf im Audit'
   let r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'doku@test.de', password: PW, acceptTerms: true, firstName: 'Dora', lastName: 'Doku', phone: '0151 2223334' });
   const t = r.body.token, uid = r.body.user.id;
   const a = await upload(t), b = await upload(t), s = await upload(t), other = await upload(t);
-  r = await call('POST', '/driver/onboarding', t, { firstName: 'Dora', lastName: 'Doku', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-DD 1', idPhotoIds: [a.id, b.id], selfiePhotoId: s.id });
+  r = await call('POST', '/driver/onboarding', t, { firstName: 'Dora', lastName: 'Doku', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-DD 1', idPhotoIds: [a.id, b.id], licensePhotoIds: [(await upload(t)).id, (await upload(t)).id], selfiePhotoId: s.id });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 
   // Öffentlicher Upload-Ordner: Prüfunterlagen gesperrt, andere Fotos weiter erreichbar
@@ -146,7 +146,7 @@ test('Prüfunterlagen: nicht öffentlich, nur ab Administration, Abruf im Audit'
   assert.equal((await call('GET', `/staff/users/${uid}/documents`, sup)).status, 403);
   r = await call('GET', `/staff/users/${uid}/documents`, adm);
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.map((d: any) => d.kind).sort(), ['id_back', 'id_front', 'selfie']);
+  assert.deepEqual(r.body.map((d: any) => d.kind).sort(), ['id_back', 'id_front', 'license_back', 'license_front', 'selfie']);
   const file = await app.inject({ method: 'GET', url: r.body[0].file, headers: { authorization: `Bearer ${adm}` } });
   assert.equal(file.statusCode, 200); assert.equal(file.headers['content-type'], 'image/jpeg'); assert.equal(file.headers['cache-control'], 'no-store');
   assert.equal((await app.inject({ method: 'GET', url: r.body[0].file, headers: { authorization: `Bearer ${sup}` } })).statusCode, 403);
@@ -170,4 +170,29 @@ test('Admin-Endpunkte sind ohne Anmeldung zu, sobald nicht ausdrücklich geöffn
     assert.equal((await call('GET', '/admin/sms')).status, 401);
     assert.equal((await call('GET', '/admin/sms', 'KEY')).status, 200);
   } finally { config.devOpenAdmin = open; }
+});
+
+test('Selfie-Prüfung: Warteschlange, Ablehnen mit Grund, Freigeben, nur ab Administration', async () => {
+  createStaff({ email: 'admin3@bringmove.de', password: PW, firstName: 'Ad', lastName: 'Min', role: 'admin' });
+  createStaff({ email: 'sup3@bringmove.de', password: PW, firstName: 'Su', lastName: 'P', role: 'support' });
+  const adm = await login('admin3@bringmove.de'), sup = await login('sup3@bringmove.de');
+  let r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'selfie@test.de', password: PW, acceptTerms: true, firstName: 'Sel', lastName: 'Fie', phone: '0151 3334445' });
+  const t = r.body.token, uid = r.body.user.id;
+  r = await call('POST', '/driver/selfie', t, { photoId: (await upload(t)).id });
+  assert.equal(r.body.driver.selfieStatus, 'checking');
+  assert.equal((await call('GET', '/staff/overview', adm)).body.selfies.pending, 1);
+  r = await call('GET', '/staff/verifications', adm);
+  assert.equal(r.body.selfies[0].id, uid); assert.ok(r.body.selfies[0].submittedAt);
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-ok`, sup)).status, 403);
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-reject`, adm, { reason: 'zu' })).status, 400);
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-reject`, adm, { reason: 'Gesicht nicht erkennbar.' })).status, 200);
+  assert.equal(one('SELECT selfie_status FROM drivers WHERE user_id = ?', uid)!.selfie_status, 'due');
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-ok`, adm)).status, 409, 'nichts mehr zu prüfen');
+  await call('POST', '/driver/selfie', t, { photoId: (await upload(t)).id });
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-ok`, adm)).status, 200);
+  assert.equal(one('SELECT selfie_status FROM drivers WHERE user_id = ?', uid)!.selfie_status, 'ok');
+  assert.equal((await call('GET', '/staff/verifications', adm)).body.selfies.length, 0);
+  const audit = (await call('GET', '/staff/audit', adm)).body;
+  assert.ok(audit.some((a: any) => a.action === 'Fahrer: selfie-reject' && a.detail === 'Gesicht nicht erkennbar.'));
+  assert.ok(audit.some((a: any) => a.action === 'Fahrer: selfie-ok' && a.target === uid));
 });

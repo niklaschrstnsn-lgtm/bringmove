@@ -46,7 +46,8 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   const d = await register('driver', 'fahrer@test.de', 'Jonas');
   const d2 = await register('driver', 'fahrer2@test.de', 'Murat');
   for (const t of [d, d2]) {
-    r = await call('POST', '/driver/onboarding', t, { firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+    assert.equal((await call('POST', '/driver/onboarding', t, { firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) })).body.error, 'license', 'Führerschein ist Pflicht');
+    r = await call('POST', '/driver/onboarding', t, { firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
     assert.equal(r.body.driver.verification, 'pending');
     assert.equal((await call('POST', '/driver/online', t, { online: true })).body.error, 'not_verified');
     await call('POST', `/admin/drivers/${r.body.id}/verify`);
@@ -96,6 +97,12 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [p1, p2] });
   assert.equal(r.body.status, 'in_transit'); assert.equal(r.body.drop.street, 'Frankfurter Landstraße 88');
   r = await call('GET', `/orders/${oid}/track`, c); assert.ok(r.body.eta > Date.now());
+  // Live-Verfolgung: Position mit Straße, Wegpunkte, Restzeit; Fremde sehen nichts
+  await call('POST', '/driver/location', d, { lat: 49.865, lng: 8.652, street: 'Heidelberger Straße', heading: 10, speed: 8 });
+  r = await call('GET', `/orders/${oid}/track`, c);
+  assert.equal(r.body.street, 'Heidelberger Straße'); assert.equal(r.body.speedKmh, 29); assert.equal(r.body.trail.length, 1);
+  assert.ok(r.body.remainingMin >= 1); assert.equal(r.body.etaSource, 'estimate'); assert.equal(r.body.target, 'drop'); assert.ok(r.body.drop.lat);
+  assert.equal((await call('GET', `/orders/${oid}/track`, d2)).status, 404);
 
   // Übergabe
   assert.equal((await call('GET', `/orders/${oid}/receipt`, c)).body.error, 'not_delivered');
@@ -111,6 +118,15 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('GET', `/orders/${oid}/receipt`, d);
   assert.equal(r.body.fee, 2.25); assert.equal(r.body.net, 20.25); assert.equal(r.body.role, 'provider');
   assert.equal((await call('GET', `/orders/${oid}/receipt`, d2)).status, 404);
+
+  // Nach der Zustellung sind die Wegpunkte gelöscht
+  await call('POST', '/driver/location', d, { lat: 49.87, lng: 8.65 });
+  assert.equal(one('SELECT COUNT(*) n FROM ride_track WHERE order_id = ?', oid)!.n, 0);
+
+  // E-Mail zum Ereignis: Kunde bekommt „Auftrag abgeschlossen“ mit Auftragsdaten
+  const mail = one(`SELECT * FROM email_outbox WHERE to_email = 'kunde@test.de' AND template = 'event' AND subject = 'Auftrag abgeschlossen'`);
+  assert.ok(mail, 'E-Mail zur Zustellung'); assert.match(mail!.body_text, /Strecke: .* → /); assert.match(mail!.body_text, /Preis: 22,50 €/);
+  assert.ok(one(`SELECT 1 FROM email_outbox WHERE to_email = 'fahrer@test.de' AND subject = 'Dein Angebot wurde angenommen'`), 'Fahrer bekommt Annahme per E-Mail');
 
   // Chat ist danach geschlossen
   assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c, { body: 'Hallo' })).body.error, 'closed');

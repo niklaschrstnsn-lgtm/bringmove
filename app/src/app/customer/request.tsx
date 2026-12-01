@@ -1,13 +1,13 @@
-/* Transport anfragen – 4 Schritte: Gegenstand · Abholung · Lieferung & Zeit · Übersicht */
+/* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Order } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, availableSlots, isoDate, money } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, availableSlots, isoDate, money, carryLong } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
@@ -55,14 +55,16 @@ export default function RequestWizard() {
 
 function Wizard({ step0, from }: { step0: number; from?: Order }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
-  const addr = me?.addresses?.[0];
+  const home = me?.homeAddress;
   const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
-      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes };
-    return (draft as Req) ?? base;
+      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}) };
+    // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
+    const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
+    return (draft as Req) ?? withHome;
   });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
@@ -139,14 +141,18 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
             <Icon name="camera" size={24} color={C.blue} /><T size={13.5} center>Fotos{'\n'}hinzufügen</T></Pressable>}
           {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
         </View>
+        <T w="bold" size={16} color={C.navy}>Tragehilfe</T>
+        <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={r.helpers ?? 0} onChange={set('helpers')} />
+        <T size={13} color={C.muted}>Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).</T>
         <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.'}</Info>
       </>}
       {step === 2 && <>
         <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
-        {addr && <Pressable onPress={() => setR(x => ({ ...x, pickupStreet: addr.street, pickupZip: addr.zip }))} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}><IconFill name="pin" size={16} /><T w="semibold" size={14} color={C.navy}>{addr.street} verwenden</T></Pressable>}
         <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="z. B. Heidelberger Straße 12" error={errs.pickupStreet} />
         <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="64285" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
+        <Select icon="stairs" label="Stockwerk" value={String(r.pickupFloor ?? 0)} onChange={(v: string) => set('pickupFloor')(Number(v))} options={FLOORS} />
+        {(r.pickupFloor ?? 0) > 0 && <Check on={!!r.pickupElevator} onPress={() => set('pickupElevator')(!r.pickupElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <T w="bold" size={16} color={C.navy}>Verkäufer</T>
         <Field icon="user" label="Name des Verkäufers" value={r.sellerName} onChangeText={set('sellerName')} error={errs.sellerName} />
         <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />
@@ -154,10 +160,16 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
       </>}
       {step === 3 && <>
         <Title t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />
+        {home && (r.dropStreet === home.street && r.dropZip === home.zip
+          ? <T size={13} color={C.muted}>Deine hinterlegte Lieferadresse – für diesen Auftrag änderbar.</T>
+          : <Pressable onPress={() => setR(x => ({ ...x, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator }))} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}>
+              <Icon name="pin" size={16} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Meine Lieferadresse einsetzen</T></Pressable>)}
         <Field icon="flag" label="Straße und Hausnummer" value={r.dropStreet} onChangeText={set('dropStreet')} placeholder="z. B. Frankfurter Landstraße 88" error={errs.dropStreet} />
         <Field label="PLZ" value={r.dropZip} onChangeText={set('dropZip')} keyboardType="number-pad" placeholder="64291" error={errs.dropZip} />
         <ZipHint zip={r.dropZip} />
-        <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. 2. OG, kein Aufzug" />
+        <Select icon="stairs" label="Stockwerk" value={String(r.dropFloor ?? 0)} onChange={(v: string) => set('dropFloor')(Number(v))} options={FLOORS} />
+        {(r.dropFloor ?? 0) > 0 && <Check on={!!r.dropElevator} onPress={() => set('dropElevator')(!r.dropElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
+        <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, bitte klingeln bei Müller" />
         <T w="bold" size={16} color={C.navy}>Abholzeitfenster</T>
         <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: availableSlots(dayToDate(d)).includes(x.slot) ? x.slot : availableSlots(dayToDate(d))[0] ?? '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} />
@@ -170,6 +182,7 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={() => setStep(2)} />
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.</Info>}
       </>}

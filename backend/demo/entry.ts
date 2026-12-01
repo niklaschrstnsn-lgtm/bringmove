@@ -11,10 +11,10 @@ g.Buffer = g.Buffer ?? Buffer;
 g.process = g.process ?? { env: {}, argv: [] };
 Object.assign(g.process.env, {
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
-  AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development',
+  AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
 const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
-let app: any, resetDb: () => void;
+let app: any, resetDb: () => void, ensureOwner: () => number = () => 0;
 
 const ready = (async () => {
   g.__BM_SQL = await initSqlJs();
@@ -27,6 +27,8 @@ const ready = (async () => {
   const dbMod = await import('../src/db.ts');
   resetDb = dbMod.resetDb; // keine Beispieldaten: die Demo startet leer wie der Echtbetrieb
   app = await appMod.buildApp();
+  ensureOwner = (await import('../src/owner-accounts.ts')).ensureOwnerAccounts;
+  if (ensureOwner()) persist(); // Testkonten des Eigentümers (Kunde, Fahrer, Firma) – keine Beispiel-Aufträge
 })();
 
 let timer: any;
@@ -74,7 +76,7 @@ async function reset() {
   await ready;
   try { g.localStorage?.removeItem(KEY); } catch {}
   g.__BM_DB_BYTES = null; g.__BM_FILES = {};
-  resetDb(); persist();
+  resetDb(); ensureOwner(); persist();
 }
 
 g.BringMoveDemo = { ready, request, reset, demo: true };

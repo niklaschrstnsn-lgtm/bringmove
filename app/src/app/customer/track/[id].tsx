@@ -2,25 +2,44 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Button, Card, HeaderSub, Icon, Loading, MapSvg, Screen, T } from '@/components/ui';
+import { LiveMap } from '@/components/LiveMap';
 import { C } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
 import { get, type Track } from '@/lib/api';
 import { ago, hm } from '@/lib/format';
 
+/** Überschrift je nach Fahrtabschnitt: Restzeit groß, Ankunftszeit klein */
+function headline(status: string, t?: Track) {
+  if (status === 'at_dropoff') return <T w="extrabold" size={24} color={C.navy}>Am Lieferort</T>;
+  if (status === 'delivered') return <T w="extrabold" size={24} color={C.navy}>Zugestellt</T>;
+  if (status === 'in_transit' && t?.remainingMin != null) return <>
+    <T size={13} color={C.muted}>Ankunft in</T>
+    <T w="extrabold" size={26} color={C.navy}>ca. {t.remainingMin} Min.{t.remainingKm != null ? <T size={15} color={C.muted}>{`  · ${String(t.remainingKm).replace('.', ',')} km`}</T> : null}</T>
+    {t.eta ? <T size={13} color={C.muted}>voraussichtlich {hm(t.eta)} Uhr</T> : null}</>;
+  if (status === 'confirmed' || status === 'at_pickup') return <>
+    <T size={13} color={C.muted}>{status === 'at_pickup' ? 'Fahrer ist am Abholort' : 'Fahrer ist auf dem Weg zur Abholung'}</T>
+    <T w="extrabold" size={22} color={C.navy}>{status === 'confirmed' && t?.remainingMin != null ? `ca. ${t.remainingMin} Min. bis zur Abholung` : 'Abholung läuft'}</T></>;
+  return <T w="extrabold" size={24} color={C.navy}>–</T>;
+}
+
 export default function LiveTrack() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
-  const t = useQuery({ queryKey: ['track', id], queryFn: () => get<Track>(`/orders/${id}/track`), refetchInterval: 8000 });
+  const t = useQuery({ queryKey: ['track', id], queryFn: () => get<Track>(`/orders/${id}/track`), refetchInterval: 5000 });
   if (!q.data) return <Screen header={<HeaderSub title="Live-Standort" />}><Loading /></Screen>;
   const o = q.data, d = o.driver!;
   return (
     <Screen header={<HeaderSub title="Live-Standort" />} padded={false} gap={0}>
-      <MapSvg progress={t.data?.progress ?? 0} height={360} />
+      {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} trail={t.data.trail} route={t.data.route} target={t.data.target} height={380} />
+        : <MapSvg progress={t.data?.progress ?? 0} height={380} />}
       <View style={{ paddingHorizontal: 20, marginTop: -40 }}>
         <Card padded style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={28} color={C.blue} />
-            <View><T size={13} color={C.muted}>Ankunft voraussichtlich</T><T w="extrabold" size={24} color={C.navy}>{o.status === 'in_transit' && t.data?.eta ? `${hm(t.data.eta)} Uhr` : o.status === 'at_dropoff' ? 'Am Lieferort' : o.status === 'delivered' ? 'Zugestellt' : '–'}</T></View></View>
-          {t.data?.locationAt ? <T size={13} color={C.muted}>Standort aktualisiert {ago(t.data.locationAt)}</T> : <T size={13} color={C.muted}>Schätzung anhand der Strecke</T>}
+            <View style={{ flex: 1 }}>{headline(o.status, t.data)}</View></View>
+          {t.data?.street ? <T size={15} color={C.navy}>Fährt gerade: <T w="bold" color={C.navy}>{t.data.street}</T>{t.data.speedKmh ? ` · ${t.data.speedKmh} km/h` : ''}</T> : null}
+          {t.data?.simulated ? <T size={13} color={C.muted}>Demo: simulierte Fahrt. In der App siehst du den echten GPS-Standort.</T>
+            : t.data?.locationAt ? <T size={13} color={C.muted}>Live · Standort aktualisiert {ago(t.data.locationAt)}{t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}</T>
+            : <T size={13} color={C.muted}>Noch kein Live-Standort – Schätzung anhand der Strecke</T>}
           <View style={{ height: 1, backgroundColor: C.line }} />
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} /><View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
             {o.thread && <Button small kind="outline" label="Chat" onPress={() => router.push(`/chat/${encodeURIComponent(o.thread!)}`)} style={{ minWidth: 80 }} />}</View>

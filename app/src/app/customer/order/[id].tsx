@@ -5,7 +5,7 @@ import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, L
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { post } from '@/lib/api';
-import { ago, dmy, firstName, hm, money, rating } from '@/lib/format';
+import { ago, dmy, firstName, hm, money, rating, carryLong } from '@/lib/format';
 
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
 
@@ -35,6 +35,7 @@ export default function OrderDetail() {
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         <Row icon="pin" label="Abholung" value={`${o.pickup.street}\n${o.pickup.district}`} />
         <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
+        <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} /><T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName} gesendet. {firstName(d.name)} braucht ihn bei der Abholung.</T></Card>}

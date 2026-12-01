@@ -1,0 +1,55 @@
+/* Einsatzgebiet der Fahrer: Standort (Stadtteil oder aktueller GPS-Standort) und Umkreis in km.
+ * - Der Markt zeigt standardmäßig nur Aufträge im Umkreis (mit Entfernung), auf Wunsch alle.
+ * - Neue Anfragen und wieder frei gewordene Aufträge werden nur Fahrern im Umkreis gemeldet:
+ *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist. */
+import { all, one, run, now, type Row } from './db.ts';
+import { DISTRICTS, km, fail } from './domain.ts';
+import { notify } from './messaging.ts';
+
+export const RADIUS_OPTIONS = [2, 5, 10, 15, 25];
+const FRESH_GPS = 30 * 60_000;
+
+export type Area = { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean };
+export function areaOf(d: Row): Area {
+  return { baseZip: d.base_zip ?? null, baseDistrict: d.base_zip ? DISTRICTS[d.base_zip]?.name ?? null : null, radiusKm: d.radius_km ?? 10, notifyOffline: !!d.notify_offline };
+}
+
+/** Bezugspunkt: frischer GPS-Standort (online), sonst gewählter Stadtteil, sonst keiner (= keine Einschränkung) */
+export function basePoint(d: Row): { lat: number; lng: number } | null {
+  if (d.online && d.lat != null && now() - (d.location_at ?? 0) < FRESH_GPS) return { lat: d.lat, lng: d.lng };
+  const z = d.base_zip && DISTRICTS[d.base_zip];
+  return z ? { lat: z.lat, lng: z.lng } : null;
+}
+const pickupPoint = (o: Row) => o.pickup_lat != null ? { lat: o.pickup_lat, lng: o.pickup_lng } : DISTRICTS[o.pickup_zip];
+
+/** Entfernung Fahrer → Abholung in km (eine Nachkommastelle), null ohne Bezugspunkt */
+export function distanceKm(d: Row, o: Row): number | null {
+  const b = basePoint(d), p = pickupPoint(o);
+  return b && p ? Math.round(km(b, p) * 10) / 10 : null;
+}
+export const inRadius = (d: Row, o: Row) => { const x = distanceKm(d, o); return x == null || x <= (d.radius_km ?? 10); };
+
+/** Fahrer im Umkreis über eine neue oder wieder freie Anfrage informieren */
+export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: string | null) {
+  const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
+  for (const d of drivers) {
+    if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o)) continue;
+    const dist = distanceKm(d, o);
+    notify(d.user_id, {
+      type: 'new_request',
+      title: kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
+      body: `${o.title} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}`,
+      link: { screen: 'driver/job', params: { id: o.id } },
+    });
+  }
+}
+
+/** PATCH /api/driver/area */
+export function setArea(uid: string, b: Record<string, any>) {
+  const zip = b.baseZip === null || b.baseZip === '' ? null : String(b.baseZip ?? '');
+  if (zip !== null && !DISTRICTS[zip]) fail(400, 'validation', 'Bitte wähle einen Stadtteil im Servicegebiet.');
+  const r = Number(b.radiusKm);
+  if (!RADIUS_OPTIONS.includes(r)) fail(400, 'validation', `Umkreis: ${RADIUS_OPTIONS.join(', ')} km.`);
+  run('UPDATE drivers SET base_zip = ?, radius_km = ?, notify_offline = ? WHERE user_id = ?', zip, r, b.notifyOffline ? 1 : 0, uid);
+  return areaOf(one('SELECT * FROM drivers WHERE user_id = ?', uid)!);
+}

@@ -121,3 +121,6 @@ dl.kv dd { margin: 0; overflow-wrap: anywhere; }
 .chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 6px; pointer-events: none; opacity: 0; white-space: nowrap; }
 .chart-tip.show { opacity: 1; }
 details summary { cursor: pointer; color: var(--blue); margin-top: 8px; }
+
+.selfie-item { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.selfie-item:last-child { border-bottom: 0; }

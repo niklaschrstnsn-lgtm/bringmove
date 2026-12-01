@@ -56,28 +56,59 @@ export function readUnsubscribeToken(raw: unknown) {
 const link = (path: string, token: string) => `${config.websiteUrl}${path}?token=${encodeURIComponent(token)}`;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-type Mail = { subject: string; heading: string; lines: string[]; button?: { label: string; url: string }; after?: string[]; marketing?: { unsubscribeUrl: string } };
+type Mail = {
+  subject: string; heading: string; lines: string[];
+  /** Kurzvorschau im Posteingang (unter dem Betreff) */
+  preheader?: string;
+  /** Übersicht als Tabelle, z. B. Auftrag, Zeitfenster, Preis */
+  details?: [string, string][];
+  /** Hervorgehobener Hinweis (z. B. Sicherheit) */
+  note?: { tone: 'info' | 'warn'; text: string };
+  button?: { label: string; url: string }; after?: string[]; marketing?: { unsubscribeUrl: string };
+};
+
+/* Farben wie in der App (app/src/lib/theme.ts) */
+const B = { blue: '#1351E8', navy: '#0B1F5B', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F5F8FE', orangeBg: '#FDEEE3', orange: '#9A4410' };
+const FONT = "-apple-system,'Segoe UI',Roboto,Inter,Arial,sans-serif";
 
 function render(m: Mail) {
-  const p = (t: string) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#39466b">${esc(t)}</p>`;
-  const footer = [config.email.footerAddress || 'BringMove · Darmstadt', 'Du erhältst diese E-Mail, weil sie zu deinem BringMove-Konto oder deiner Anmeldung gehört.'];
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(m.subject)}</title></head>
-<body style="margin:0;background:#f1f5ff;font-family:Inter,Segoe UI,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5ff;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden">
-<tr><td style="background:#00185f;padding:22px 28px;font:800 22px/1 Arial,sans-serif;color:#ffffff;letter-spacing:-.5px">BringMove</td></tr>
-<tr><td style="padding:30px 28px 10px">
-<h1 style="margin:0 0 16px;font:800 24px/1.2 Arial,sans-serif;color:#00185f">${esc(m.heading)}</h1>
+  const p = (t: string) => `<p style="margin:0 0 14px;font:16px/1.6 ${FONT};color:${B.ink}">${esc(t)}</p>`;
+  const logo = config.email.logoUrl || `${config.websiteUrl}/icon-192.png`;
+  const year = new Date(now()).getFullYear();
+  const footer = [config.email.footerAddress || 'BringMove · Darmstadt'];
+  const links = [['Kontakt', `${config.websiteUrl}/kontakt/`], ['Datenschutz', `${config.websiteUrl}/datenschutz/`], ['Impressum', `${config.websiteUrl}/impressum/`]];
+  const details = m.details?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:${B.bg};border:1px solid ${B.line};border-radius:14px">
+${m.details.map(([k, v], i) => `<tr><td style="padding:12px 16px;${i ? `border-top:1px solid ${B.line};` : ''}font:14px/1.4 ${FONT};color:${B.muted};width:42%;vertical-align:top">${esc(k)}</td><td style="padding:12px 16px;${i ? `border-top:1px solid ${B.line};` : ''}font:600 14px/1.4 ${FONT};color:${B.navy};text-align:right;vertical-align:top">${esc(v)}</td></tr>`).join('\n')}
+</table>` : '';
+  const note = m.note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px"><tr><td style="background:${m.note.tone === 'warn' ? B.orangeBg : B.soft};border-radius:12px;padding:14px 16px;font:14px/1.5 ${FONT};color:${m.note.tone === 'warn' ? B.orange : B.navy}">${esc(m.note.text)}</td></tr></table>` : '';
+  const button = m.button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:${B.blue};border-radius:99px"><a href="${esc(m.button.url)}" style="display:inline-block;padding:15px 28px;font:600 16px/1 ${FONT};color:#ffffff;text-decoration:none">${esc(m.button.label)} &rarr;</a></td></tr></table>
+<p style="margin:0 0 16px;font:12px/1.5 ${FONT};color:${B.muted}">Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a href="${esc(m.button.url)}" style="color:${B.blue};word-break:break-all">${esc(m.button.url)}</a></p>` : '';
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>${esc(m.subject)}</title></head>
+<body style="margin:0;padding:0;background:${B.bg}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(m.preheader || m.lines[0] || '')}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${B.bg}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-right:10px;vertical-align:middle"><img src="${esc(logo)}" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px"></td>
+<td style="vertical-align:middle;font:800 22px/1 ${FONT};color:${B.navy};letter-spacing:-.4px">Bring<span style="color:${B.blue}">Move</span></td></tr></table></td></tr>
+<tr><td style="background:#ffffff;border-radius:20px;border:1px solid ${B.line};overflow:hidden">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:6px;background:${B.blue};border-radius:19px 19px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:30px 30px 10px">
+<h1 style="margin:0 0 18px;font:800 24px/1.25 ${FONT};color:${B.navy};letter-spacing:-.3px">${esc(m.heading)}</h1>
 ${m.lines.map(p).join('')}
-${m.button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 24px"><tr><td style="background:#0049e5;border-radius:99px"><a href="${esc(m.button.url)}" style="display:inline-block;padding:14px 26px;font:600 16px Arial,sans-serif;color:#ffffff;text-decoration:none">${esc(m.button.label)}</a></td></tr></table>
-<p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:#56617f">Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a href="${esc(m.button.url)}" style="color:#0049e5;word-break:break-all">${esc(m.button.url)}</a></p>` : ''}
-${(m.after || []).map(p).join('')}
-</td></tr>
-<tr><td style="padding:18px 28px 26px;border-top:1px solid #e1e7f3;font-size:12px;line-height:1.5;color:#56617f">${footer.map(esc).join('<br>')}${m.marketing ? `<br><a href="${esc(m.marketing.unsubscribeUrl)}" style="color:#56617f">Vom Verteiler abmelden</a>` : ''}</td></tr>
-</table></td></tr></table></body></html>`;
-  const text = [m.heading, '', ...m.lines, ...(m.button ? ['', `${m.button.label}: ${m.button.url}`] : []), ...(m.after?.length ? ['', ...m.after] : []), '', '—', ...footer, ...(m.marketing ? [`Abmelden: ${m.marketing.unsubscribeUrl}`] : [])].join('\n');
+${details}${note}${button}
+${(m.after || []).map(t => `<p style="margin:0 0 14px;font:14px/1.55 ${FONT};color:${B.muted}">${esc(t)}</p>`).join('')}
+</td></tr></table></td></tr>
+<tr><td style="padding:22px 8px 8px;text-align:center;font:12px/1.6 ${FONT};color:${B.muted}">
+${links.map(([l, u]) => `<a href="${esc(u)}" style="color:${B.muted};text-decoration:underline">${l}</a>`).join(' &nbsp;·&nbsp; ')}<br>
+${footer.map(esc).join('<br>')} · © ${year}<br>
+Du erhältst diese E-Mail, weil sie zu deinem BringMove-Konto oder deiner Anmeldung gehört.${m.marketing ? `<br><a href="${esc(m.marketing.unsubscribeUrl)}" style="color:${B.muted}">Vom Verteiler abmelden</a>` : ''}
+</td></tr></table></td></tr></table></body></html>`;
+  const text = [m.heading, '', ...m.lines, ...(m.details?.length ? ['', ...m.details.map(([k, v]) => `${k}: ${v}`)] : []), ...(m.note ? ['', m.note.text] : []),
+    ...(m.button ? ['', `${m.button.label}: ${m.button.url}`] : []), ...(m.after?.length ? ['', ...m.after] : []), '', '—', ...footer, ...(m.marketing ? [`Abmelden: ${m.marketing.unsubscribeUrl}`] : [])].join('\n');
   return { subject: m.subject, html, text };
 }
+export const renderMail = render;
 
 export const templates = {
   verifyEmail: (name: string, token: string): Mail => ({
@@ -129,8 +160,45 @@ export const templates = {
   }),
 };
 
+/* ---------------- E-Mails zu App-Ereignissen ----------------
+ * Wichtige Ereignisse kommen zusätzlich zur Push-Nachricht per E-Mail (z. B. wenn die App nicht installiert ist).
+ * Sicherheits- und Statusmeldungen (important) immer, alle anderen nur, wenn „Updates“ und E-Mails nicht abbestellt sind. */
+const EVENT_MAIL: Record<string, { preheader?: (b: string) => string; warn?: boolean; after?: string }> = {
+  offer_accepted: { after: 'Die genaue Abholadresse und den Ablauf findest du in der App unter „Meine Fahrt“.' },
+  cancelled: {}, driver_cancelled: {}, code_locked: { warn: true },
+  delivered: { after: 'Den Beleg findest du in der App beim Auftrag.' },
+  verified: {}, rejected: {}, suspended: { warn: true }, identity_ok: {}, identity_rejected: {}, selfie_due: {},
+  payout_paid: {}, payout_failed: { warn: true }, payout_account: { warn: true },
+  case_question: { after: 'Antworte direkt in der App beim Fall – so landet deine Antwort beim richtigen Ansprechpartner.' }, case_closed: {},
+};
+const euro = (c: number | null | undefined) => c == null ? '–' : (c / 100).toFixed(2).replace('.', ',') + ' €';
+const isoToDe = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+export function eventMail(type: string, title: string, body: string, orderId?: string | null): Mail | null {
+  const cfg = EVENT_MAIL[type];
+  if (!cfg) return null;
+  const o = orderId ? one('SELECT title, pickup_district, drop_district, win_date, win_slot, price_cents FROM orders WHERE id = ?', orderId) : null;
+  const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`], ...(o.price_cents != null ? [['Preis', euro(o.price_cents)] as [string, string]] : [])] : [];
+  return {
+    subject: title, heading: title, preheader: body, lines: cfg.warn ? [] : [body],
+    ...(cfg.warn ? { note: { tone: 'warn' as const, text: body } } : {}),
+    details,
+    after: [cfg.after ?? 'Alle Details findest du in der BringMove-App.'],
+  };
+}
+
+export function notifyEmail(userId: string, n: { type: string; title: string; body: string; important?: boolean; orderId?: string | null }) {
+  if (!EVENT_MAIL[n.type]) return;
+  const u = one('SELECT email, settings, deleted_at FROM users WHERE id = ?', userId);
+  if (!u || u.deleted_at) return;
+  const s = JSON.parse(u.settings || '{}');
+  if (!n.important && (s.updates === false || s.emails === false)) return;
+  const mail = eventMail(n.type, n.title, n.body, n.orderId);
+  if (mail) void sendSafe(u.email, 'event', mail);
+}
+
 /* ---------------- Versand ---------------- */
-export async function sendEmail(to: string, template: keyof typeof templates, mail: Mail) {
+export async function sendEmail(to: string, template: keyof typeof templates | 'event', mail: Mail) {
   const { subject, html, text } = render(mail);
   const useBrevo = config.email.provider === 'brevo' && config.email.brevoKey && config.email.fromAddress;
   let status = useBrevo ? 'queued' : 'dev-outbox';
@@ -154,7 +222,7 @@ export async function sendEmail(to: string, template: keyof typeof templates, ma
   return status;
 }
 /** Versand, der eine Anfrage nie scheitern lässt (Fehler stehen im Postausgang) */
-export const sendSafe = (to: string, template: keyof typeof templates, mail: Mail) => sendEmail(to, template, mail).catch(() => 'error');
+export const sendSafe = (to: string, template: keyof typeof templates | 'event', mail: Mail) => sendEmail(to, template, mail).catch(() => 'error');
 
 /* ---------------- Drosselung (pro Client und Adresse, nur im Speicher) ---------------- */
 const hits = new Map<string, number[]>();

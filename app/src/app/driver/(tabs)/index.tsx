@@ -10,7 +10,7 @@ import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Earnings, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
-import { ago, dmy, money } from '@/lib/format';
+import { ago, dmy, money, carryShort } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
   const now = useNow();
@@ -22,6 +22,7 @@ export function JobCard({ o }: { o: Order }) {
         <T w="bold" size={17} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>Größe {o.size} • {ago(o.createdAt)} eingestellt</T>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="pin" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={15} /><T size={13.5}>{o.window.label.replace(' Uhr', '')}</T></View>
+        {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="users" size={15} /><T size={13.5}>{o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · ' : ''}</T>{o.myOffer?.status === 'pending' && <T w="bold" size={13.5} color={C.green}>Dein Angebot: {money(o.myOffer.price)}</T>}</View>
       </View>
       <View style={{ justifyContent: 'center' }}><Icon name="right" size={20} /></View>
@@ -93,7 +94,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis, Live-Selfie und Fahrzeugdaten hoch, um geprüfter Fahrer zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
+  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis, Führerschein, Live-Selfie und Fahrzeugdaten hoch, um geprüfter Fahrer zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Fahrerprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>

@@ -50,7 +50,13 @@ export const config = {
     replyTo: env.EMAIL_REPLY_TO ?? '',
     /** Absenderangaben im Fuß jeder Mail (Name, Anschrift) – Pflicht vor dem Livegang */
     footerAddress: env.EMAIL_FOOTER_ADDRESS ?? '',
+    /** Logo im Kopf der Mails (öffentliche https-Adresse, quadratisch). Standard: Icon der Website */
+    logoUrl: env.EMAIL_LOGO_URL ?? '',
   },
+  /** Optional: OpenRouteService-Schlüssel für Fahrzeit über echte Straßen und genaue Adress-Koordinaten. Leer = Schätzung */
+  orsKey: env.ORS_API_KEY ?? '',
+  /** Nur Browser-Demo: Fahrt wird simuliert, weil Kunde und Fahrer im selben Browser sind (kein echtes GPS) */
+  simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),

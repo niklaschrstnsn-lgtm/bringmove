@@ -209,7 +209,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
         {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
-          <TextInput value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
+          <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
             style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: multiline ? 16 : 17, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
@@ -240,7 +240,7 @@ export function Radio({ label, on, onPress }: { label: string; on: boolean; onPr
   return <Pressable onPress={onPress} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={[st.check, on && { borderColor: C.blue }]}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[st.check, on && { borderColor: C.blue }]}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);

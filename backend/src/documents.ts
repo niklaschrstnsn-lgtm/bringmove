@@ -6,7 +6,7 @@ import { config } from './config.ts';
 import { fail, str } from './domain.ts';
 import { notify } from './messaging.ts';
 
-export type DocKind = 'id_front' | 'id_back' | 'selfie' | 'trade_license';
+export type DocKind = 'id_front' | 'id_back' | 'license_front' | 'license_back' | 'selfie' | 'trade_license';
 
 /** Upload-Besitz prüfen und als Unterlage speichern */
 export function addDocument(uid: string, uploadId: string, kind: DocKind) {

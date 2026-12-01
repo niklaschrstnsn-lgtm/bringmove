@@ -8,7 +8,7 @@ import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Order } from '@/lib/api';
-import { hm, money } from '@/lib/format';
+import { hm, money, carryShort, carryLong } from '@/lib/format';
 import { LocationCard } from './index';
 
 const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
@@ -50,6 +50,7 @@ export default function Ride() {
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}><IconFill name="pin" size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Abholung</T><T>{r.pickup.street},{'\n'}{r.pickup.zip} {r.pickup.district}</T>{r.pickup.sellerName && <T size={13} color={C.muted}>Verkäufer: {r.pickup.sellerName} · {r.pickup.sellerPhone}</T>}</View></View>
+          {!!carryShort(r.carry) && <Info icon="alert">{carryLong(r.carry)}</Info>}
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
         {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><Button label="Ich bin am Abholort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-pickup`))) router.push(`/driver/pickup/${r.id}`); }} /></>

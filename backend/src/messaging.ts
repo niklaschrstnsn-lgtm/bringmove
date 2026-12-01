@@ -1,6 +1,7 @@
 /* SMS, Push und In-App-Benachrichtigungen */
 import { config } from './config.ts';
 import { all, one, run, id, now } from './db.ts';
+import { notifyEmail } from './email.ts';
 
 /* ---------- SMS ---------- */
 export async function sendSms(to: string, body: string) {
@@ -45,13 +46,14 @@ export type NotifyLink = { screen: string; params?: Record<string, string> };
  * important = Probleme, Stornierungen, sicherheitsrelevante Schritte → immer per Push.
  * Sonst entscheidet die Einstellung „Auftrags- und Angebotsupdates“ bzw. „Zeitkritische Erinnerungen“.
  */
-export function notify(userId: string, n: { type: string; title: string; body: string; link?: NotifyLink; image?: string; important?: boolean; reminder?: boolean }) {
+export function notify(userId: string, n: { type: string; title: string; body: string; link?: NotifyLink; image?: string; important?: boolean; reminder?: boolean; orderId?: string | null }) {
   const nid = id('n');
   const data = { link: n.link, image: n.image };
   run('INSERT INTO notifications (id,user_id,type,title,body,data,important,created_at) VALUES (?,?,?,?,?,?,?,?)', nid, userId, n.type, n.title, n.body, JSON.stringify(data), n.important ? 1 : 0, now());
   const u = one('SELECT settings FROM users WHERE id = ?', userId);
   const s = u ? JSON.parse(u.settings) : {};
   if (n.important || (n.reminder ? s.reminders !== false : s.updates !== false)) void sendPush(userId, n.title, n.body, { ...data, notificationId: nid });
+  try { notifyEmail(userId, n); } catch { /* E-Mail darf eine Aktion nie scheitern lassen */ }
   return nid;
 }
 

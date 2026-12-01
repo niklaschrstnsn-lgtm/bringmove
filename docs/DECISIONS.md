@@ -14,3 +14,4 @@
 | 30.11.2026 | Belege statt Rechnungen, bis Rechtsform und Zahlungsanbieter feststehen; Beleg nennt den Anbieter mit vollem Namen bzw. Firma als Vertragspartner, Kunde sieht keine Provision | Transparenz ohne steuerliche Aussage, die noch nicht geprüft ist | CEO |
 | 30.11.2026 | Moderation blendet nur den **Text** einer Bewertung aus, die Sterne zählen weiter; Bewertungen werden nie gelöscht | Keine Schönung der Bewertungen (Verbraucherschutz/UWG), trotzdem Schutz vor Beleidigung und persönlichen Daten | CEO |
 | 30.11.2026 | Konten mit laufender Fahrt können nicht gesperrt werden | Ware darf nicht „hängen bleiben“; erst Fall klären, dann sperren | CEO |
+| 01.12.2026 | Erst App komplett fertig (Aufbau, Funktionen, Zusammenspiel); Anbindungen an Drittanbieter (Zahlung, SMS, E-Mail, Push, Ident, Routing, Hosting, Stores) und Rechtliches erst ganz am Ende | Fokus auf ein vollständiges Produkt vor Verträgen und Kosten | Eigentümer |

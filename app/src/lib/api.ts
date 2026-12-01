@@ -88,6 +88,7 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob)
 /* ---------- Typen ---------- */
 export type Role = 'customer' | 'driver' | 'admin';
 export type Me = {
+  homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
   /** Profilbild (nur Kunden), sonst null */
@@ -96,7 +97,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; rating: number | null; ratingCount: number; completedRides: number };
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; rating: number | null; ratingCount: number; completedRides: number };
 };
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
@@ -113,6 +114,7 @@ export type Order = {
   pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
+  carry?: Carry; distanceKm?: number | null;
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
@@ -128,7 +130,13 @@ export type Notification = { id: string; type: string; title: string; body: stri
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
-export type Track = { status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null };
+export type Carry = { helpers: number; pickupFloor: number; pickupElevator: boolean; dropFloor: number; dropElevator: boolean };
+export type Track = {
+  status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null;
+  remainingKm: number | null; remainingMin: number | null; etaSource: 'route' | 'estimate'; simulated: boolean;
+  pickup: { lat: number; lng: number }; drop: { lat: number; lng: number }; target: 'pickup' | 'drop';
+  street: string | null; heading: number | null; speedKmh: number | null; trail: [number, number][]; route: [number, number][];
+};
 export type Payout = { id: string; amount: number; status: 'requested' | 'processing' | 'paid' | 'failed'; iban: string; reference: string; createdAt: number; paidAt: number | null; failReason: string | null };
 export type Earnings = {
   available: number; held: number; minPayout: number; feePercent: number; totalEarned: number;

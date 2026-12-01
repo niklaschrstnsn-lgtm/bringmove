@@ -292,7 +292,7 @@ CREATE TABLE IF NOT EXISTS driver_documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   upload_id TEXT NOT NULL REFERENCES uploads(id),
-  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','selfie','trade_license')),
+  kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','license_front','license_back','selfie','trade_license')),
   created_at INTEGER NOT NULL
 );
 
@@ -359,7 +359,34 @@ export function openDb(path = config.dbPath) {
   }
   const wcols = (db.prepare('PRAGMA table_info(waitlist)').all() as Row[]).map(c => c.name);
   if (!wcols.includes('confirmed_at')) db.exec('ALTER TABLE waitlist ADD COLUMN confirmed_at INTEGER');
+  // Führerschein als Prüfunterlage: ältere Datenbanken haben eine engere CHECK-Regel → Tabelle neu anlegen
+  const ddl = (db.prepare(`SELECT sql FROM sqlite_master WHERE name = 'driver_documents'`).get() as Row | undefined)?.sql as string | undefined;
+  if (ddl && !ddl.includes('license_front')) db.exec(`BEGIN;
+    ALTER TABLE driver_documents RENAME TO driver_documents_old;
+    CREATE TABLE driver_documents (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id),
+      kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','license_front','license_back','selfie','trade_license')), created_at INTEGER NOT NULL);
+    INSERT INTO driver_documents SELECT * FROM driver_documents_old; DROP TABLE driver_documents_old; COMMIT;`);
   db.exec(STAFF_SCHEMA);
+  // Live-Verfolgung: Straße/Richtung des Fahrers, Wegpunkte nur während einer Fahrt (werden danach gelöscht)
+  const tcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
+  if (!tcols.includes('street')) db.exec('ALTER TABLE drivers ADD COLUMN street TEXT');
+  if (!tcols.includes('heading')) db.exec('ALTER TABLE drivers ADD COLUMN heading REAL');
+  if (!tcols.includes('speed')) db.exec('ALTER TABLE drivers ADD COLUMN speed REAL');
+  // Einsatzgebiet (area.ts): Stadtteil, Umkreis, Benachrichtigung auch offline
+  if (!tcols.includes('base_zip')) db.exec('ALTER TABLE drivers ADD COLUMN base_zip TEXT');
+  if (!tcols.includes('radius_km')) db.exec('ALTER TABLE drivers ADD COLUMN radius_km INTEGER NOT NULL DEFAULT 10');
+  if (!tcols.includes('notify_offline')) db.exec('ALTER TABLE drivers ADD COLUMN notify_offline INTEGER NOT NULL DEFAULT 0');
+  db.exec(`CREATE TABLE IF NOT EXISTS ride_track (order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, lat REAL NOT NULL, lng REAL NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ride_track_order ON ride_track(order_id, at);`);
+  const ocols = (db.prepare('PRAGMA table_info(orders)').all() as Row[]).map(c => c.name);
+  for (const c of ['pickup_lat', 'pickup_lng', 'drop_lat', 'drop_lng']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} REAL`);
+  // Kunden: eine feste Lieferadresse mit Stockwerk und Aufzug
+  const acols = (db.prepare('PRAGMA table_info(addresses)').all() as Row[]).map(c => c.name);
+  if (!acols.includes('floor')) db.exec('ALTER TABLE addresses ADD COLUMN floor INTEGER NOT NULL DEFAULT 0');
+  if (!acols.includes('elevator')) db.exec('ALTER TABLE addresses ADD COLUMN elevator INTEGER NOT NULL DEFAULT 0');
+  // Tragehilfe: Anzahl Helfer, Stockwerk und Aufzug je Adresse
+  if (!ocols.includes('helpers')) db.exec('ALTER TABLE orders ADD COLUMN helpers INTEGER NOT NULL DEFAULT 0');
+  for (const c of ['pickup_floor', 'pickup_elevator', 'drop_floor', 'drop_elevator']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} INTEGER`);
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
   const rcols = (db.prepare('PRAGMA table_info(ratings)').all() as Row[]).map(c => c.name);

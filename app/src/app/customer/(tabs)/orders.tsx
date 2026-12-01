@@ -17,7 +17,7 @@ export default function Orders() {
       {active.data?.map(o => (
         <Card key={o.id} onPress={() => router.push(o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : `/customer/order/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 12, alignItems: 'center' }}>
           <Thumb uri={o.image} size={88} />
-          <View style={{ flex: 1, gap: 6 }}><Chip label={o.status === 'open' ? (o.offerCount ? `${o.offerCount} Angebote` : 'Warte auf Angebote') : LABEL[o.status]} tone="blue" dot />
+          <View style={{ flex: 1, gap: 6 }}><Chip label={o.status === 'open' ? (o.offerCount ? (o.offerCount === 1 ? '1 Angebot' : `${o.offerCount} Angebote`) : 'Warte auf Angebote') : LABEL[o.status]} tone="blue" dot />
             <T w="bold" size={18} color={C.navy}>{o.title}</T><T size={14}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
           <Icon name="right" size={20} />
         </Card>

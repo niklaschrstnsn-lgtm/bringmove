@@ -22,7 +22,7 @@ export function receipt(orderId: string, userId: string) {
   return {
     number: `BM-${year}-${String(o!.id).replace(/^o_/, '').slice(0, 8).toUpperCase()}`,
     role, orderId: o!.id, deliveredAt: o!.delivered_at, confirmedAt: o!.confirmed_at,
-    service: { title: o!.title, category: o!.category, size: o!.size, date: o!.win_date, slot: o!.win_slot, from: o!.pickup_district, to: o!.drop_district },
+    service: { title: o!.title, category: o!.category, size: o!.size, helpers: o!.helpers ?? 0, date: o!.win_date, slot: o!.win_slot, from: o!.pickup_district, to: o!.drop_district },
     customer: { name: name(o!.customer_id) },
     provider: { name: company?.name ?? name(o!.driver_id), company: company ? { legalForm: company.legalForm, address: [company.street, [company.zip, company.city].filter(Boolean).join(' ')].filter(Boolean).join(', '), vatId: company.vatId } : null },
     price,

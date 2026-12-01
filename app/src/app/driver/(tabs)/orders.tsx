@@ -7,24 +7,26 @@ import { FilterChips } from '@/components/PastList';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { get, type Case, type Order } from '@/lib/api';
-import { ago, dmy, money, short } from '@/lib/format';
+import { ago, dmy, money, short, carryShort } from '@/lib/format';
 import { OfferRow } from './index';
 import { useNow } from '@/lib/hooks';
 
-const SORTS: Record<string, string> = { new: 'Neueste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
+const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
 export default function DriverOrders() {
   const params = useLocalSearchParams<{ seg?: string }>();
   const { me } = useSession();
   const [seg, setSeg] = useState(params.seg ?? 'near');
   const [sort, setSort] = useState('new');
   const [filter, setFilter] = useState('Alle');
+  const [everywhere, setEverywhere] = useState(false);
+  const area = me?.driver?.workArea;
   const now = useNow();
-  const market = useQuery({ queryKey: ['market', sort], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}`), enabled: seg === 'near', refetchInterval: 8000 });
+  const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near', refetchInterval: 8000 });
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: seg === 'history' });
   const title = seg === 'near' ? 'Transportaufträge\nin deiner Nähe' : seg === 'offers' ? 'Meine Angebote' : 'Meine Fahrten';
-  const sub = seg === 'near' ? 'Darmstadt und Umgebung' : seg === 'offers' ? 'Abgegebene Angebote und ihr Status' : `${me?.driver?.completedRides ?? 0} abgeschlossene Fahrten`;
+  const sub = seg === 'near' ? (everywhere ? 'Alle Aufträge im Servicegebiet' : `Im Umkreis von ${area?.radiusKm ?? 10} km${area?.baseDistrict ? ` um ${short(area.baseDistrict)}` : ''}`) : seg === 'offers' ? 'Abgegebene Angebote und ihr Status' : `${me?.driver?.completedRides ?? 0} abgeschlossene Fahrten`;
   let hist = rides.data ?? [];
   if (filter === 'Abgeschlossen') hist = hist.filter(o => o.status === 'delivered');
   if (filter === 'Storniert') hist = hist.filter(o => o.status === 'cancelled');
@@ -33,17 +35,24 @@ export default function DriverOrders() {
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell count={me?.unreadNotifications ?? 0} />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: 'In der Nähe' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Fahrten' }]} />
       {seg === 'near' && <>
-        <Pressable onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % 3])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
+        <Pressable onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Pressable onPress={() => setEverywhere(!everywhere)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: everywhere ? C.line : C.blue, backgroundColor: everywhere ? '#fff' : C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <T w="medium" color={everywhere ? C.navy : C.blue}>{everywhere ? 'Alle Aufträge' : `Umkreis ${area?.radiusKm ?? 10} km`}</T></Pressable>
+          <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <Icon name="pin" size={15} /><T w="medium" color={C.navy}>Einsatzgebiet</T></Pressable>
+        </View>
         {!me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
         {(market.data ?? []).map(o => (
           <Card key={o.id} onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 10 }}>
             <Thumb uri={o.image} size={76} />
-            <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {o.size}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
+            <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {o.size}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
+              {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
               <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
             {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
           </Card>
         ))}
-        {market.data && !market.data.length && <Empty title="Aktuell keine neuen Anfragen" text="Wir benachrichtigen dich, sobald neue Aufträge eingehen." />}
+        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine Anfragen in deinem Umkreis'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Tippe auf „Umkreis“, um alle Aufträge zu sehen, oder vergrößere dein Einsatzgebiet.'} />}
       </>}
       {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib unter „In der Nähe“ dein erstes Angebot ab." />)}
       {seg === 'history' && <>
