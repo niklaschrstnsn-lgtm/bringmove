@@ -11,7 +11,7 @@ g.Buffer = g.Buffer ?? Buffer;
 g.process = g.process ?? { env: {}, argv: [] };
 Object.assign(g.process.env, {
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
-  AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development',
+  AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
 const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
 let app: any, resetDb: () => void;

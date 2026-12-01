@@ -71,13 +71,22 @@ async function route(orderId: string, from: Pt, to: Pt) {
 
 /** Alles, was die Live-Karte braucht. Der Kunde sieht den Fahrer nur während der eigenen Fahrt. */
 export async function liveTrack(o: Row) {
-  const base = trackInfo(o);
+  const base = trackInfo(o) as ReturnType<typeof trackInfo>;
+  let simulated = false;
   const d = o.driver_id ? one('SELECT street, heading, speed, location_at FROM drivers WHERE user_id = ?', o.driver_id) : null;
   const fresh = !!base.driverPosition;
   const toDrop = ['in_transit', 'at_dropoff'].includes(o.status);
   const pickup = await placeOf(o, 'pickup');
   const drop = await placeOf(o, 'drop');
   const target = toDrop ? drop : pickup;
+  // Demo: ohne echtes GPS fährt der Fahrer sichtbar von der Abholung zum Ziel (zeitbasiert, deutlich markiert)
+  if (config.simulateDrive && !base.driverPosition && o.status === 'in_transit') {
+    const f = Math.max(0.03, Math.min(0.97, base.progress));
+    // leichte Kurve statt Luftlinie, damit es nach Straße aussieht
+    const bend = Math.sin(f * Math.PI) * 0.004;
+    base.driverPosition = { lat: pickup.lat + (drop.lat - pickup.lat) * f + bend, lng: pickup.lng + (drop.lng - pickup.lng) * f - bend };
+    simulated = true;
+  }
   // Die genaue Abholadresse ist für den Kunden ohnehin bekannt; der Zielpunkt hängt vom Fahrtabschnitt ab
   let eta = base.eta, remainingKm: number | null = null, remainingMin: number | null = null, source: 'route' | 'estimate' = 'estimate';
   let routeLine: [number, number][] = [];
@@ -89,9 +98,10 @@ export async function liveTrack(o: Row) {
     }
     if (o.status === 'in_transit') eta = now() + remainingMin * 60_000;
   } else if (o.status === 'in_transit' && eta) remainingMin = Math.max(1, Math.round((eta - now()) / 60_000));
-  const trail = o.status === 'in_transit' ? all('SELECT lat, lng FROM ride_track WHERE order_id = ? ORDER BY at', o.id).map(p => [p.lat, p.lng] as [number, number]) : [];
+  const trail = simulated ? Array.from({ length: 12 }, (_, i) => { const f = Math.max(0.03, Math.min(0.97, base.progress)) * i / 11, bend = Math.sin(f * Math.PI) * 0.004; return [pickup.lat + (drop.lat - pickup.lat) * f + bend, pickup.lng + (drop.lng - pickup.lng) * f - bend] as [number, number]; })
+    : o.status === 'in_transit' ? all('SELECT lat, lng FROM ride_track WHERE order_id = ? ORDER BY at', o.id).map(p => [p.lat, p.lng] as [number, number]) : [];
   return {
-    ...base, eta, remainingKm, remainingMin, etaSource: source,
+    ...base, eta, remainingKm, remainingMin, etaSource: source, simulated,
     pickup, drop, target: toDrop ? 'drop' : 'pickup',
     street: fresh ? d?.street ?? null : null, heading: fresh ? d?.heading ?? null : null,
     speedKmh: fresh && d?.speed != null ? Math.round(d.speed * 3.6) : null,

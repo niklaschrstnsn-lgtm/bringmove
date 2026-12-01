@@ -128,7 +128,12 @@ export type Notification = { id: string; type: string; title: string; body: stri
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
-export type Track = { status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null };
+export type Track = {
+  status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null;
+  remainingKm: number | null; remainingMin: number | null; etaSource: 'route' | 'estimate'; simulated: boolean;
+  pickup: { lat: number; lng: number }; drop: { lat: number; lng: number }; target: 'pickup' | 'drop';
+  street: string | null; heading: number | null; speedKmh: number | null; trail: [number, number][]; route: [number, number][];
+};
 export type Payout = { id: string; amount: number; status: 'requested' | 'processing' | 'paid' | 'failed'; iban: string; reference: string; createdAt: number; paidAt: number | null; failReason: string | null };
 export type Earnings = {
   available: number; held: number; minPayout: number; feePercent: number; totalEarned: number;
