@@ -108,7 +108,7 @@ export type Address = { id: string; label: string; street: string; zip: string; 
 export type DriverPublic = { id: string; name: string; company: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
-  id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number; image: string | null; photos: string[];
+  id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
   status: OrderStatus; reopened: boolean; createdAt: number;
   window: { date: string; slot: string; originalSlot: string | null; label: string };
   pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };

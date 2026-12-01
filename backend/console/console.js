@@ -465,7 +465,7 @@
         el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
           el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),
         el('div', {}, el('div', { class: 'card' }, el('dl', { class: 'kv' }, el('dt', {}, 'Kategorie'), el('dd', {}, o.category), el('dt', {}, 'Termin'), el('dd', {}, `${o.date}, ${o.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${o.from} → ${o.to}`),
-          el('dt', {}, 'Warenwert'), el('dd', {}, euro(o.valueCents)), el('dt', {}, 'Preis'), el('dd', {}, euro(o.priceCents)),
+          el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, euro(o.priceCents)),
           el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),
           el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
           o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, o.cancelledBy)] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,

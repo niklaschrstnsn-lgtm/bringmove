@@ -46,7 +46,7 @@ export function orderView(o: Row, auth: Auth) {
   const ratings = all('SELECT from_role, stars, comment FROM ratings WHERE order_id = ?', o.id);
   const afterPickup = ['in_transit', 'at_dropoff', 'delivered'].includes(o.status);
   const base: Record<string, any> = {
-    id: o.id, title: o.title, category: o.category, size: o.size, value: o.value_cents / 100,
+    id: o.id, title: o.title, category: o.category, size: o.size, value: o.value_cents ? o.value_cents / 100 : null,
     image: uploadUrl(o.image), photos: photos(o.id, 'listing'),
     status: o.status, reopened: !!o.reopened, createdAt: o.created_at,
     window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
@@ -112,8 +112,10 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const title = str(b, 'title', { max: 80 }); checkTitle(title);
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
   const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
-  const value = Math.round(Number(String(b.value).replace(',', '.')) * 100);
-  if (!Number.isFinite(value) || value <= 0) fail(400, 'validation', 'Bitte gib den Warenwert an.');
+  // Warenwert ist optional (0 = keine Angabe); wenn angegeben, gilt die Obergrenze
+  const raw = b.value === undefined || b.value === null ? '' : String(b.value).trim().replace(',', '.');
+  const value = raw === '' ? 0 : Math.round(Number(raw) * 100);
+  if (!Number.isFinite(value) || value < 0) fail(400, 'validation', 'Bitte prüfe den Warenwert.');
   if (value > MAX_VALUE_CENTS) fail(400, 'value_too_high', 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.');
   const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
   const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
