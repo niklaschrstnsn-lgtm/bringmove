@@ -407,6 +407,8 @@ export function openDb(path = config.dbPath) {
   for (const c of ['pickup_floor', 'pickup_elevator', 'drop_floor', 'drop_elevator']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} INTEGER`);
   // Direktbuchung über ein Fahrer-Angebot (listings.ts)
   if (!ocols.includes('listing_id')) db.exec('ALTER TABLE orders ADD COLUMN listing_id TEXT');
+  // Servicepauschale je Auftrag (pricing.ts), festgeschrieben bei Bestätigung
+  if (!ocols.includes('service_cents')) db.exec('ALTER TABLE orders ADD COLUMN service_cents INTEGER');
   // Fahrzeugkatalog (vehicles.ts): Modell-ID oder frei eingegebenes Fahrzeug
   const dcols2 = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
   if (!dcols2.includes('vehicle_model')) db.exec('ALTER TABLE drivers ADD COLUMN vehicle_model TEXT');

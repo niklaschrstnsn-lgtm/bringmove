@@ -59,6 +59,8 @@ export const config = {
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
+  /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */
+  serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
   minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),
   /** Schlüssel zum Verschlüsseln gespeicherter IBANs (Standard: abgeleitet vom JWT_SECRET) */
   payoutKey: env.PAYOUT_ENCRYPTION_KEY ?? '',

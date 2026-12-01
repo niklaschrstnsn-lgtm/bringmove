@@ -72,7 +72,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   // Zwei Angebote, Kunde nimmt Jonas an
   r = await call('POST', `/orders/${oid}/offer`, d, { price: 22.4 }); assert.equal(r.body.order.myOffer.price, 22.5);
   await call('POST', `/orders/${oid}/offer`, d2, { price: 25 });
-  r = await call('GET', `/orders/${oid}/offers`, c); assert.equal(r.body.length, 2); assert.equal(r.body[0].price, 22.5);
+  r = await call('GET', `/orders/${oid}/offers`, c); assert.equal(r.body.length, 2); assert.equal(r.body[0].price, 24.5, 'Kunde sieht Endpreis inkl. 2 € Servicepauschale');
   r = await call('POST', `/orders/${oid}/offers/${r.body[0].id}/accept`, c);
   assert.equal(r.body.status, 'confirmed'); assert.equal(r.body.driver.name, 'Jonas M.'); assert.match(r.body.pickupCode, /^\d{6}$/);
   assert.equal(r.body.deliveryCode, null);
@@ -114,7 +114,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
 
   // Beleg: Kunde sieht nur seinen Preis, Fahrer Provision und Auszahlungsbetrag, Fremde nichts
   r = await call('GET', `/orders/${oid}/receipt`, c);
-  assert.equal(r.body.price, 22.5); assert.equal(r.body.fee, undefined); assert.equal(r.body.net, undefined); assert.equal(r.body.role, 'customer'); assert.match(r.body.number, /^BM-\d{4}-/);
+  assert.equal(r.body.price, 24.5); assert.equal(r.body.serviceFee, 2); assert.equal(r.body.fee, undefined); assert.equal(r.body.net, undefined); assert.equal(r.body.role, 'customer'); assert.match(r.body.number, /^BM-\d{4}-/);
   r = await call('GET', `/orders/${oid}/receipt`, d);
   assert.equal(r.body.fee, 2.25); assert.equal(r.body.net, 20.25); assert.equal(r.body.role, 'provider');
   assert.equal((await call('GET', `/orders/${oid}/receipt`, d2)).status, 404);
@@ -125,7 +125,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
 
   // E-Mail zum Ereignis: Kunde bekommt „Auftrag abgeschlossen“ mit Auftragsdaten
   const mail = one(`SELECT * FROM email_outbox WHERE to_email = 'kunde@test.de' AND template = 'event' AND subject = 'Auftrag abgeschlossen'`);
-  assert.ok(mail, 'E-Mail zur Zustellung'); assert.match(mail!.body_text, /Strecke: .* → /); assert.match(mail!.body_text, /Preis: 22,50 €/);
+  assert.ok(mail, 'E-Mail zur Zustellung'); assert.match(mail!.body_text, /Strecke: .* → /); assert.match(mail!.body_text, /Preis: 24,50 €/, 'Kunde sieht in der Mail den Endpreis');
   assert.ok(one(`SELECT 1 FROM email_outbox WHERE to_email = 'fahrer@test.de' AND subject = 'Dein Angebot wurde angenommen'`), 'Fahrer bekommt Annahme per E-Mail');
 
   // Chat ist danach geschlossen

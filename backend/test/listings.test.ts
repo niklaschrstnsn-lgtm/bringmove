@@ -65,7 +65,7 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
 
   // Öffentlich sichtbar, auch ohne Anmeldung; Filter nach Größe
   r = await call('GET', '/listings');
-  assert.equal(r.body.length, 1); assert.equal(r.body[0].driver.name, 'Jonas T.');
+  assert.equal(r.body.length, 1); assert.equal(r.body[0].driver.name, 'Jonas T.'); assert.equal(r.body[0].price, 31, 'öffentlich: Endpreis');
   assert.equal((await call('GET', '/listings?size=L')).body.length, 0);
 
   // Kunde schreibt an
@@ -87,7 +87,7 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   r = await call('POST', '/orders', c.token, { ...order, listingId: lid, helpers: 1 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const oid = r.body.id as string;
-  assert.equal(r.body.direct.waiting, true); assert.equal(r.body.direct.price, 29);
+  assert.equal(r.body.direct.waiting, true); assert.equal(r.body.direct.price, 31, 'Kunde sieht Festpreis + 2 € Servicepauschale');
 
   // Nur dieser Fahrer sieht die Anfrage
   const d2 = await verifiedDriver('murat@fahrer.de', 'Murat');
@@ -105,6 +105,7 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   assert.equal(r.body.status, 'confirmed'); assert.equal(r.body.price, 29);
   r = await call('GET', `/orders/${oid}`, c.token);
   assert.equal(r.body.driver.name, 'Jonas T.'); assert.equal(r.body.direct.waiting, false); assert.ok(r.body.pickupCode);
+  assert.equal(r.body.price, 31, 'Kunde: Endpreis'); assert.equal((await call('GET', `/orders/${oid}`, d.token)).body.price, 29, 'Fahrer: sein Preis');
 });
 
 test('Fahrer-Angebot: Ablehnen veröffentlicht die Anfrage für alle; Gebiet und Deaktivieren', async () => {

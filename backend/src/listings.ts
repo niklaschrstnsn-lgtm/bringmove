@@ -10,6 +10,7 @@
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
+import { customerCents } from './pricing.ts';
 import { fail, str, num, money, DISTRICTS, SIZES } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
@@ -74,7 +75,8 @@ const photoUrl = (uploadId: string | null) => {
 export function listingView(l: Row, driverPublic: (uid: string) => any, viewer?: string) {
   const zips: string[] | null = l.zips ? JSON.parse(l.zips) : null;
   return {
-    id: l.id, title: l.title, description: l.description, price: l.price_cents / 100, maxSize: l.max_size, helpers: l.helpers,
+    // Anbieter sieht seinen Preis, alle anderen den Endpreis inkl. Servicepauschale
+    id: l.id, title: l.title, description: l.description, price: (viewer === l.driver_id ? l.price_cents : customerCents(l.price_cents)) / 100, maxSize: l.max_size, helpers: l.helpers,
     area: zips ? zips.map(z => ({ zip: z, name: DISTRICTS[z]?.name ?? z })) : 'all',
     driverPhoto: photoUrl(l.driver_photo), vehiclePhoto: photoUrl(l.vehicle_photo),
     active: !!l.active, createdAt: l.created_at, updatedAt: l.updated_at,
