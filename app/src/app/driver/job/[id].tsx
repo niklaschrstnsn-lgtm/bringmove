@@ -6,7 +6,7 @@ import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { del, post, type Order } from '@/lib/api';
-import { ago, money, PRICE_HINT } from '@/lib/format';
+import { ago, money, PRICE_HINT, carryLong } from '@/lib/format';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -39,6 +39,7 @@ function JobBody({ o }: { o: Order }) {
         <Row icon="flag" label="Lieferung" value={o.drop.street ? `${o.drop.street}\n${o.drop.district}` : o.drop.district} />
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         <Row icon="euro" label="Warenwert" value={money(o.value)} />
+        <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       {taken ? <>

@@ -36,3 +36,19 @@ export function availableSlots(date: string) {
   return SLOTS.filter(s => parseInt(s.slice(6, 8), 10) - 1 > h);
 }
 export const firstName = (n: string) => n.split(' ')[0];
+
+/* Tragehilfe */
+export const floorLabel = (n: number) => n < 0 ? 'Keller' : n === 0 ? 'Erdgeschoss' : `${n}. OG`;
+export const FLOORS = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ({ value: String(n), label: floorLabel(n) }));
+const place = (floor: number, elevator: boolean) => floor === 0 ? 'Erdgeschoss' : `${floorLabel(floor)}${floor > 0 ? (elevator ? ' mit Aufzug' : ' ohne Aufzug') : ''}`;
+/** Kurz für Karten: „2 Helfer · 3. OG ohne Aufzug“ – leer, wenn nichts Besonderes */
+export function carryShort(c?: { helpers: number; pickupFloor: number; pickupElevator: boolean; dropFloor: number; dropElevator: boolean }) {
+  if (!c) return '';
+  const parts = [c.helpers ? `${c.helpers} Helfer` : '', ...[c.pickupFloor, c.dropFloor].some(f => f !== 0) ? [`Treppen: ${floorLabel(c.pickupFloor)} → ${floorLabel(c.dropFloor)}`] : []];
+  return parts.filter(Boolean).join(' · ');
+}
+/** Ausführlich für Details */
+export function carryLong(c?: { helpers: number; pickupFloor: number; pickupElevator: boolean; dropFloor: number; dropElevator: boolean }) {
+  if (!c) return 'Keine Angaben';
+  return `${c.helpers ? `${c.helpers} Helfer zum Tragen` : 'Keine Helfer nötig'}\nAbholung: ${place(c.pickupFloor, c.pickupElevator)}\nLieferung: ${place(c.dropFloor, c.dropElevator)}`;
+}
