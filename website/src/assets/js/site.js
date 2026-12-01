@@ -116,7 +116,12 @@
     const io = new IntersectionObserver(entries => {
       for (const en of entries) if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    reveals.forEach((el, i) => { el.style.transitionDelay = `${(i % 4) * 60}ms`; io.observe(el); });
+    // Staffelung innerhalb einer Gruppe (Geschwister), nicht quer über die Seite
+    reveals.forEach(el => {
+      const sibs = [...el.parentElement.children].filter(c => c.classList.contains('reveal'));
+      el.style.setProperty('--d', `${Math.min(sibs.indexOf(el), 5) * 70}ms`);
+      io.observe(el);
+    });
   } else reveals.forEach(el => el.classList.add('is-in'));
 
   /* ---------- Ablauf: Tabs mit wechselndem App-Screen ---------- */
@@ -133,8 +138,11 @@
       const list = tabs[current].closest('ol');
       if (list && list.scrollWidth > list.clientWidth) list.scrollTo({ left: tabs[current].parentElement.offsetLeft - list.offsetLeft, behavior: reduced ? 'auto' : 'smooth' });
     };
-    const stop = () => { userTook = true; clearInterval(timer); timer = null; };
-    const play = () => { if (userTook || reduced || timer || !visible) return; timer = setInterval(() => show(current + 1), 4200); };
+    const STEP_MS = 4200;
+    steps.style.setProperty('--step-ms', STEP_MS + 'ms');
+    const playing = on => steps.classList.toggle('is-playing', on);
+    const stop = () => { userTook = true; clearInterval(timer); timer = null; playing(false); };
+    const play = () => { if (userTook || reduced || timer || !visible) return; playing(true); timer = setInterval(() => show(current + 1), STEP_MS); };
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => { stop(); show(i); });
       t.addEventListener('keydown', e => {
@@ -144,7 +152,66 @@
         if (e.key === 'End') { e.preventDefault(); stop(); show(tabs.length - 1, true); }
       });
     });
-    if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { visible = en.isIntersecting; visible ? play() : (clearInterval(timer), timer = null); }, { threshold: 0.4 }).observe(steps);
+    if ('IntersectionObserver' in window) new IntersectionObserver(([en]) => { visible = en.isIntersecting; visible ? play() : (clearInterval(timer), timer = null, playing(false)); }, { threshold: 0.4 }).observe(steps);
+  }
+
+  /* ---------- Zahlen zählen beim Erscheinen hoch ---------- */
+  const counters = $$('[data-count]');
+  if (counters.length && 'IntersectionObserver' in window && !reduced) {
+    const fmt = n => n.toLocaleString('de-DE');
+    const run = el => {
+      const to = Number(el.dataset.count); if (!to) return;
+      const t0 = performance.now(), dur = 1100 + Math.min(to, 1000) / 2;
+      const tick = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = fmt(Math.round(to * (1 - Math.pow(1 - k, 4)))); if (k < 1) requestAnimationFrame(tick); };
+      el.textContent = '0'; requestAnimationFrame(tick);
+    };
+    const cio = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { run(en.target); cio.unobserve(en.target); } }), { threshold: 0.6 });
+    counters.forEach(el => cio.observe(el));
+  }
+
+  /* ---------- Hero: leichte Tiefe (Foto-Parallaxe, Telefon folgt dem Zeiger) ---------- */
+  const hero = $('[data-hero]');
+  if (hero && !reduced) {
+    const img = $('.hero-bg img', hero);
+    let ticking = false;
+    const par = () => { ticking = false; const y = Math.min(scrollY, hero.offsetHeight); if (img) img.style.setProperty('--py', `${(y * 0.18).toFixed(1)}px`); };
+    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(par); } }, { passive: true });
+    const tilt = $('[data-tilt]', hero);
+    if (tilt && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      hero.addEventListener('pointermove', e => {
+        const r = tilt.getBoundingClientRect();
+        const x = (e.clientX - (r.left + r.width / 2)) / innerWidth, y = (e.clientY - (r.top + r.height / 2)) / innerHeight;
+        tilt.style.setProperty('--ry', `${(x * 7).toFixed(2)}deg`); tilt.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`);
+      });
+      hero.addEventListener('pointerleave', () => { tilt.style.setProperty('--ry', '0deg'); tilt.style.setProperty('--rx', '0deg'); });
+    }
+  }
+
+  /* ---------- Handy: Wischleisten mit Punkten ---------- */
+  for (const list of $$('[data-carousel]')) {
+    const dots = document.createElement('div');
+    dots.className = 'm-dots'; dots.setAttribute('aria-hidden', 'true');
+    const items = [...list.children];
+    items.forEach(() => dots.appendChild(document.createElement('i')));
+    list.after(dots);
+    const mark = () => {
+      if (list.scrollWidth <= list.clientWidth + 4) { dots.hidden = true; return; }
+      dots.hidden = false;
+      const mid = list.scrollLeft + list.clientWidth / 2;
+      let best = 0, d = Infinity;
+      items.forEach((it, i) => { const c = it.offsetLeft - list.offsetLeft + it.offsetWidth / 2, x = Math.abs(c - mid); if (x < d) { d = x; best = i; } });
+      [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === best));
+    };
+    list.addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+    addEventListener('resize', mark); mark();
+  }
+
+  /* ---------- Vertrauen: Lichtkegel folgt dem Zeiger ---------- */
+  const spot = $('[data-spotlight]');
+  if (spot && !reduced && matchMedia('(hover: hover)').matches) {
+    spot.addEventListener('pointermove', e => {
+      for (const li of spot.children) { const r = li.getBoundingClientRect(); li.style.setProperty('--mx', `${e.clientX - r.left}px`); li.style.setProperty('--my', `${e.clientY - r.top}px`); }
+    });
   }
 
   /* ---------- FAQ: Öffnen messen (nur mit Einwilligung) ---------- */
@@ -271,7 +338,7 @@
     let heroOut = false, formIn = false;
     const upd = () => sticky.classList.toggle('is-visible', heroOut && !formIn);
     new IntersectionObserver(([en]) => { heroOut = !en.isIntersecting; upd(); }).observe($('.hero'));
-    new IntersectionObserver(([en]) => { formIn = en.isIntersecting; upd(); }, { rootMargin: '0px 0px 10% 0px' }).observe($('#anmelden'));
+    new IntersectionObserver(([en]) => { formIn = en.isIntersecting; upd(); }, { rootMargin: '0px 0px 10% 0px' }).observe($(sticky.dataset.target || '#anmelden'));
     new IntersectionObserver(([en]) => { if (en.isIntersecting) { formIn = true; upd(); } }).observe($('.site-footer'));
   }
 

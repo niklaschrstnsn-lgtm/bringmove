@@ -11,12 +11,12 @@
 <main id="main">
 
   <!-- ============ HERO ============ -->
-  <section class="hero hero--photo" aria-labelledby="hero-title">
+  <section class="hero hero--photo" aria-labelledby="hero-title" data-hero>
     {{> hero-bg}}
     <div class="container hero-grid">
       <div class="hero-copy">
         <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>Startet in Darmstadt &amp; Umgebung</p>
-        <h1 id="hero-title" class="display">Du kaufst etwas. <span class="hl">Wir bringen es zu dir.</span></h1>
+        <h1 id="hero-title" class="display"><span class="line"><span>Du kaufst etwas.</span></span> <span class="line"><span class="hl">Wir bringen es zu dir.</span></span></h1>
         <p class="tagline">Einfach. Sicher. Bequem.</p>
         <p class="lead">Sofa, Regal oder Waschmaschine gekauft – aber kein Auto, keine Zeit oder es passt einfach nicht rein? Mit der BringMove-App holen <strong>Fahrer aus deiner Region</strong> – Privatleute und Transportunternehmen – deinen Einkauf beim Verkäufer ab und bringen ihn zu dir.</p>
         <div class="cta-row">
@@ -25,18 +25,19 @@
         </div>
         <p class="app-note"><bm-icon name="phone" size="18"></bm-icon><span>Buchung, Angebote und Lieferung laufen komplett über die App. <a href="#app">Die App startet bald.</a></span></p>
       </div>
-      <div class="hero-visual">
+      <div class="hero-visual" data-tilt>
         <img class="app-shot hero-shot" src="/assets/img/app/app-start.webp" width="458" height="972" alt="Startseite der BringMove-App mit „Jetzt buchen“, laufenden Aufträgen und Hilfe" fetchpriority="high">
         <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Abholcode bestätigt</b><small>Sessel ist an Bord</small></span></div>
         <div class="float-chip float-chip--b" aria-hidden="true"><span class="chip-ic"><bm-icon name="live" size="16"></bm-icon></span><span><b>Lea ist unterwegs</b><small>Live in der App verfolgen</small></span></div>
       </div>
     </div>
     <div class="container">
-      <ul class="proof" aria-label="Das Wichtigste in Kürze">
-        <li><bm-icon name="compare"></bm-icon><span><b>Angebote vergleichen</b> von Fahrern aus der Region</span></li>
-        <li><bm-icon name="hash"></bm-icon><span><b>Codes bei Abholung &amp; Übergabe</b> – nichts geht verloren</span></li>
-        <li><bm-icon name="live"></bm-icon><span><b>Live verfolgen</b>, bis es bei dir ist</span></li>
-      </ul>
+      <dl class="facts" aria-label="BringMove in Zahlen">
+        <div><dt>Servicegebühr für Kunden</dt><dd><span data-count="0">0</span>&nbsp;€</dd></div>
+        <div><dt>Warenwert pro Auftrag bis</dt><dd><span data-count="{{maxValueNum}}">{{maxValueNum}}</span>&nbsp;€</dd></div>
+        <div><dt>Tage im Voraus buchbar</dt><dd><span data-count="14">14</span></dd></div>
+        <div><dt>Postleitzahlen im Startgebiet</dt><dd><span data-count="{{districtCount}}">{{districtCount}}</span></dd></div>
+      </dl>
     </div>
   </section>
 
@@ -48,14 +49,22 @@
         <h2 id="problem-title" class="h2">Der perfekte Fund. Nur der Heimweg fehlt.</h2>
         <p class="sub">Online ist schnell etwas gekauft. Danach wird’s kompliziert.</p>
       </header>
-      <ul class="scenes">
-        <li class="scene reveal"><span class="scene-ic"><bm-icon name="sofa" size="28"></bm-icon></span><h3>Das Sofa ist perfekt.</h3><p>Nur passt es leider nicht in die Straßenbahn.</p></li>
-        <li class="scene reveal"><span class="scene-ic"><bm-icon name="washer" size="28"></bm-icon></span><h3>Waschmaschine gefunden.</h3><p>Aber kein Auto – und tragen ist keine Option.</p></li>
-        <li class="scene reveal"><span class="scene-ic"><bm-icon name="clock" size="28"></bm-icon></span><h3>Das Regal muss bis Samstag weg.</h3><p>Der Verkäufer drängelt, dein Kalender ist voll.</p></li>
-        <li class="scene reveal"><span class="scene-ic"><bm-icon name="desk" size="28"></bm-icon></span><h3>Der Schreibtisch ist zu groß.</h3><p>Zumindest für deinen Kleinwagen.</p></li>
-        <li class="scene reveal"><span class="scene-ic"><bm-icon name="route" size="28"></bm-icon></span><h3>Der Verkäufer wohnt am anderen Ende.</h3><p>Mit Bus und Bahn wird das ein halber Tag.</p></li>
-        <li class="scene scene--answer reveal"><span class="scene-ic"><bm-icon name="sparkle" size="28"></bm-icon></span><h3>Genau dafür gibt es BringMove.</h3><p>Du kaufst. Jemand aus deiner Nähe holt es ab und bringt es zu dir.</p><a class="textlink" href="#loesung">Wie das geht <bm-icon name="arrowDown" size="18"></bm-icon></a></li>
-      </ul>
+      <div class="problem">
+        <ol class="scenes-list">
+          <li class="reveal"><span class="sl-ic"><bm-icon name="sofa" size="22"></bm-icon></span><b>Das Sofa ist perfekt.</b><span>Nur passt es leider nicht in die Straßenbahn.</span></li>
+          <li class="reveal"><span class="sl-ic"><bm-icon name="washer" size="22"></bm-icon></span><b>Waschmaschine gefunden.</b><span>Aber kein Auto – und tragen ist keine Option.</span></li>
+          <li class="reveal"><span class="sl-ic"><bm-icon name="clock" size="22"></bm-icon></span><b>Das Regal muss bis Samstag weg.</b><span>Der Verkäufer drängelt, dein Kalender ist voll.</span></li>
+          <li class="reveal"><span class="sl-ic"><bm-icon name="desk" size="22"></bm-icon></span><b>Der Schreibtisch ist zu groß.</b><span>Zumindest für deinen Kleinwagen.</span></li>
+          <li class="reveal"><span class="sl-ic"><bm-icon name="route" size="22"></bm-icon></span><b>Der Verkäufer wohnt am anderen Ende.</b><span>Mit Bus und Bahn wird das ein halber Tag.</span></li>
+        </ol>
+        <aside class="answer reveal">
+          <figure class="answer-photo"><img src="/assets/img/photos/uebergabe-tisch-760.webp" srcset="/assets/img/photos/uebergabe-tisch-760.webp 760w, /assets/img/photos/uebergabe-tisch-1400.webp 1400w" sizes="(min-width: 960px) 460px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Ein Fahrer übergibt einen kleinen Beistelltisch an der Haustür"></figure>
+          <p class="kicker kicker--light">Die Antwort</p>
+          <h3>Genau dafür gibt es BringMove.</h3>
+          <p>Du kaufst. Jemand aus deiner Nähe holt es ab und bringt es zu dir – zum Festpreis, den du vorher kennst.</p>
+          <a class="textlink textlink--light" href="#loesung">Wie das geht <bm-icon name="arrowDown" size="18"></bm-icon></a>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -70,7 +79,7 @@
           <li>Private Fahrer</li><li>Transportunternehmen</li><li>Alle aus der Region</li>
         </ul>
       </div>
-      <ol class="chain reveal" aria-label="So läuft eine Lieferung">
+      <ol class="chain reveal" aria-label="So läuft eine Lieferung" data-chain>
         <li><span class="chain-ic"><bm-icon name="pin" size="26"></bm-icon></span><b>Verkäufer</b><small>übergibt mit seinem Abholcode</small></li>
         <li class="chain-mid"><span class="chain-ic chain-ic--pink"><bm-icon name="car" size="26"></bm-icon></span><b>Fahrer mit eigenem Auto</b><small>holt ab und bringt es zu dir</small></li>
         <li><span class="chain-ic"><bm-icon name="home" size="26"></bm-icon></span><b>Du</b><small>prüfst und bestätigst mit deinem Code</small></li>
@@ -86,9 +95,9 @@
         <h2 id="einblick-title" class="h2">So sieht BringMove aus.</h2>
         <p class="sub">Alles läuft in einer App – für Kunden und für Fahrer.</p>
       </header>
-      <ul class="showcase">
+      <ul class="showcase m-scroll" data-carousel>
         <li class="reveal"><img class="app-shot" src="/assets/img/app/app-start.webp" width="458" height="972" loading="lazy" decoding="async" alt="App-Startseite: Slogan, vier Schritte, Button „Jetzt buchen“, laufende Aufträge und Hilfe"><h3>Startseite</h3><p>Buchung starten, laufende Aufträge im Blick, Hilfe mit einem Tipp.</p></li>
-        <li class="reveal showcase-mid"><img class="app-shot" src="/assets/img/app/app-buchung.webp" width="455" height="972" loading="lazy" decoding="async" alt="Neue Buchung, Schritt Gegenstand: Kategorie Möbel, Größe Mittel, Warenwert bis 100 Euro, Fotos hinzufügen"><h3>Neue Buchung</h3><p>Gegenstand, Größe, Warenwert und Fotos – in vier kurzen Schritten.</p></li>
+        <li class="reveal showcase-mid"><img class="app-shot" src="/assets/img/app/app-buchung.webp" width="455" height="972" loading="lazy" decoding="async" alt="Neue Buchung, Schritt Gegenstand: Kategorie Möbel, Größe Mittel, Warenwert bis 100 Euro, Fotos hinzufügen"><h3>Neue Buchung</h3><p>Gegenstand, Größe, Fotos und optional der Warenwert – in vier kurzen Schritten.</p></li>
         <li class="reveal"><img class="app-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" loading="lazy" decoding="async" alt="Fahrer-Startseite: Verfügbar-Schalter, Aufträge in der Nähe auf einer Karte, eigene Angebote und laufender Auftrag"><h3>Für Fahrer</h3><p>Verfügbar schalten, Aufträge in der Nähe sehen, eigene Angebote abgeben.</p></li>
       </ul>
       <p class="showcase-note">App-Ansichten mit Beispieldaten.</p>
@@ -106,13 +115,13 @@
       <div class="steps" data-steps>
         <ol class="steps-list" role="tablist" aria-label="Ablauf in der App">
           <li role="presentation"><button class="step is-active" role="tab" id="step-1" aria-selected="true" aria-controls="steps-panel" data-step="1" type="button">
-            <span class="step-n">1</span><span class="step-t"><b>Buchung erstellen</b><span>Was, wie groß, ungefährer Warenwert und gern Fotos. Dazu Abholadresse beim Verkäufer, deine Lieferadresse und ein Zeitfenster.</span></span></button></li>
+            <i class="step-bar" aria-hidden="true"></i><span class="step-n">1</span><span class="step-t"><b>Buchung erstellen</b><span>Was und wie groß, gern Fotos und auf Wunsch der ungefähre Warenwert. Dazu Abholadresse beim Verkäufer, Stockwerk und Aufzug, bei Bedarf Tragehilfe – und ein Zeitfenster. Deine Lieferadresse ist schon hinterlegt.</span></span></button></li>
           <li role="presentation"><button class="step" role="tab" id="step-2" aria-selected="false" aria-controls="steps-panel" data-step="2" type="button" tabindex="-1">
-            <span class="step-n">2</span><span class="step-t"><b>Angebote erhalten</b><span>Fahrer aus der Region sehen deine Buchung und schicken dir Festpreise inklusive Abholung und Lieferung.</span></span></button></li>
+            <i class="step-bar" aria-hidden="true"></i><span class="step-n">2</span><span class="step-t"><b>Angebote erhalten</b><span>Fahrer aus der Region sehen deine Buchung und schicken dir Festpreise inklusive Abholung und Lieferung.</span></span></button></li>
           <li role="presentation"><button class="step" role="tab" id="step-3" aria-selected="false" aria-controls="steps-panel" data-step="3" type="button" tabindex="-1">
-            <span class="step-n">3</span><span class="step-t"><b>Fahrer wählen</b><span>Vergleiche Preis, Bewertung und Fahrzeug. Erst wenn du ein Angebot annimmst, wird es verbindlich. Der Verkäufer bekommt per SMS seinen Abholcode.</span></span></button></li>
+            <i class="step-bar" aria-hidden="true"></i><span class="step-n">3</span><span class="step-t"><b>Fahrer wählen</b><span>Vergleiche Preis, Bewertung und Fahrzeug. Erst wenn du ein Angebot annimmst, wird es verbindlich. Der Verkäufer bekommt per SMS seinen Abholcode.</span></span></button></li>
           <li role="presentation"><button class="step" role="tab" id="step-4" aria-selected="false" aria-controls="steps-panel" data-step="4" type="button" tabindex="-1">
-            <span class="step-n">4</span><span class="step-t"><b>Lieferung erhalten</b><span>Verfolge die Fahrt live. Prüfe deinen Artikel, bestätige die Übergabe mit deinem Code – und bewertet euch gegenseitig.</span></span></button></li>
+            <i class="step-bar" aria-hidden="true"></i><span class="step-n">4</span><span class="step-t"><b>Lieferung erhalten</b><span>Verfolge die Fahrt live. Prüfe deinen Artikel, bestätige die Übergabe mit deinem Code – und bewertet euch gegenseitig.</span></span></button></li>
         </ol>
         <div class="steps-stage" id="steps-panel" role="tabpanel" aria-labelledby="step-1" aria-live="polite">
           <div class="steps-glow" aria-hidden="true"></div>
@@ -130,8 +139,9 @@
         <h2 id="was-title" class="h2">Für alles, was du online gekauft hast – und nicht selbst abholen kannst.</h2>
         <p class="sub">Ideal für Käufe über Kleinanzeigen, Marketplace &amp; Co. – oder wenn du ein Möbelstück von Freunden übernimmst.</p>
       </header>
+      <figure class="wide-photo reveal"><img src="/assets/img/photos/dinge-karton-760.webp" srcset="/assets/img/photos/dinge-karton-760.webp 760w, /assets/img/photos/dinge-karton-1400.webp 1400w" sizes="(min-width: 1240px) 1160px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Sessel, Fahrrad, Fernseher, Mikrowelle, Kartons und weitere Gegenstände in einem Wohnzimmer – darunter ein Karton mit BringMove-Logo"></figure>
       <ul class="cats">
-        <li class="cat cat--wide reveal"><bm-icon name="sofa" size="260" class="deco"></bm-icon><span class="cat-ic"><bm-icon name="sofa" size="30"></bm-icon></span><div><h3>Möbel</h3><p>Sofa, Sessel, Regal, Kommode, Schreibtisch, Stühle</p></div></li>
+        <li class="cat cat--wide cat--photo reveal"><img class="cat-bg" src="/assets/img/photos/sessel-kofferraum-760.webp" srcset="/assets/img/photos/sessel-kofferraum-760.webp 760w, /assets/img/photos/sessel-kofferraum-1400.webp 1400w" sizes="(min-width: 1000px) 580px, 100vw" width="1400" height="1050" loading="lazy" decoding="async" alt=""><span class="cat-ic"><bm-icon name="sofa" size="30"></bm-icon></span><div><h3>Möbel</h3><p>Sofa, Sessel, Regal, Kommode, Schreibtisch, Stühle</p></div></li>
         <li class="cat reveal"><span class="cat-ic"><bm-icon name="washer" size="30"></bm-icon></span><div><h3>Elektrogeräte</h3><p>Waschmaschine, Fernseher, Lampen, Küchengeräte</p></div></li>
         <li class="cat reveal"><span class="cat-ic"><bm-icon name="box" size="30"></bm-icon></span><div><h3>Kartons &amp; Kisten</h3><p>Bücher, Geschirr, Kleinteile – auch ohne genaue Maße</p></div></li>
         <li class="cat reveal"><span class="cat-ic"><bm-icon name="bike" size="30"></bm-icon></span><div><h3>Fahrrad &amp; Sport</h3><p>Fahrräder, Kinderwagen, Sportgeräte</p></div></li>
@@ -149,12 +159,41 @@
         <div class="rules-list">
           <h3 class="h4">Gut zu wissen</h3>
           <ul class="checks">
-            <li><bm-icon name="euro" size="20"></bm-icon><span>Warenwert bis <b>{{maxValue}}</b> pro Auftrag.</span></li>
+            <li><bm-icon name="euro" size="20"></bm-icon><span>Warenwert bis <b>{{maxValue}}</b> pro Auftrag – die Angabe ist freiwillig.</span></li>
             <li><bm-icon name="pin" size="20"></bm-icon><span>Abholung <b>und</b> Lieferung liegen im <a href="#region">Startgebiet</a>.</span></li>
-            <li><bm-icon name="camera" size="20"></bm-icon><span>Ob ein Gegenstand ins Auto passt, entscheidet der Fahrer anhand deiner Angaben und Fotos. Hinweise wie „2. OG, kein Aufzug“ helfen.</span></li>
+            <li><bm-icon name="camera" size="20"></bm-icon><span>Ob ein Gegenstand ins Auto passt, entscheidet der Fahrer anhand deiner Angaben und Fotos.</span></li>
             <li class="no"><bm-icon name="ban" size="20"></bm-icon><span><b>Nicht erlaubt:</b> {{prohibitedList}}.</span></li>
           </ul>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TRAGEHILFE ============ -->
+  <section class="section" id="tragehilfe" aria-labelledby="trage-title">
+    <div class="container carry">
+      <div class="carry-copy reveal">
+        <p class="kicker">Neu in der App</p>
+        <h2 id="trage-title" class="h2">Schwer, sperrig, dritter Stock? Sag es gleich dazu.</h2>
+        <p class="sub">In der Anfrage gibst du für Abholung und Lieferung das Stockwerk an und ob es einen Aufzug gibt. Für schwere Stücke wählst du bis zu zwei Helfer zum Tragen. So weiß der Fahrer vorher, was ihn erwartet – und sein Festpreis passt.</p>
+        <ul class="checks">
+          <li><bm-icon name="stairs" size="20"></bm-icon><span><b>Stockwerk &amp; Aufzug</b> für beide Adressen – vom Keller bis zum 10. OG.</span></li>
+          <li><bm-icon name="users" size="20"></bm-icon><span><b>Keine, ein oder zwei Helfer</b> – das Angebot wird dadurch meist etwas teurer.</span></li>
+          <li><bm-icon name="checkCircle" size="20"></bm-icon><span>Fahrer sehen die Angaben schon im Auftrag und planen danach.</span></li>
+        </ul>
+      </div>
+      <div class="carry-visual reveal">
+        <img class="carry-photo" src="/assets/img/photos/treppe-kommode-760.webp" srcset="/assets/img/photos/treppe-kommode-760.webp 760w, /assets/img/photos/treppe-kommode-1400.webp 1122w" sizes="(min-width: 900px) 520px, 100vw" width="1122" height="1402" loading="lazy" decoding="async" alt="Zwei Personen tragen eine Holzkommode ein Altbau-Treppenhaus hinauf">
+      <figure class="carry-card" aria-label="Beispiel aus der App: Angaben zur Tragehilfe">
+        <figcaption>Tragehilfe</figcaption>
+        <div class="cc-seg" role="presentation"><span>Keine</span><span>1 Helfer</span><span class="on">2 Helfer</span></div>
+        <div class="cc-rows">
+          <div class="cc-row"><span class="cc-ic"><bm-icon name="pin" size="18"></bm-icon></span><div><small>Abholung</small><b>3. OG ohne Aufzug</b></div></div>
+          <div class="cc-line" aria-hidden="true"></div>
+          <div class="cc-row"><span class="cc-ic cc-ic--home"><bm-icon name="home" size="18"></bm-icon></span><div><small>Lieferung</small><b>1. OG mit Aufzug</b></div></div>
+        </div>
+        <p class="cc-note">Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit.</p>
+      </figure>
       </div>
     </div>
   </section>
@@ -164,20 +203,27 @@
     <div class="container">
       <header class="section-head reveal">
         <p class="kicker">Warum BringMove</p>
-        <h2 id="vorteile-title" class="h2">Einfacher als jeder Freundschaftsdienst.</h2>
+        <h2 id="vorteile-title" class="h2">Einfacher als jeder <span class="hl-blue">Freundschaftsdienst.</span></h2>
+        <p class="sub">Du brauchst kein eigenes Auto – BringMove bringt dich mit Fahrern aus deiner Region zusammen.</p>
       </header>
-      <div class="bento">
-        <article class="tile tile--hero reveal">
-          <bm-icon name="car" size="280" class="deco"></bm-icon>
-          <bm-icon name="car" size="34"></bm-icon>
-          <h3>Kein eigenes Auto nötig</h3>
-          <p>Du musst nichts leihen, niemanden fragen und nichts schleppen. Ein Fahrer aus deiner Nähe übernimmt Abholung und Lieferung.</p>
+      <div class="perks">
+        <article class="perk-hero reveal">
+          <img class="perk-photo" src="/assets/img/photos/kundin-handy-440.webp" width="440" height="520" loading="lazy" decoding="async" alt="Eine Kundin schaut lächelnd auf ihr Smartphone">
+          <svg class="perk-route" viewBox="0 0 300 120" aria-hidden="true" focusable="false"><path class="pr-path" pathLength="1" d="M70 96 C 120 96, 140 54, 190 70 S 250 70, 262 40"/><path class="pr-pin" d="M262 44 c -3 -7 -12 -12 -12 -21 a 12 12 0 1 1 24 0 c 0 9 -9 14 -12 21 z"/><circle class="pr-dot" cx="262" cy="22" r="4.5"/></svg>
+          <div class="perk-copy">
+            <span class="perk-badge"><bm-icon name="car" size="30"></bm-icon></span>
+            <h3>Kein eigenes <span>Auto nötig</span></h3>
+            <p>Sofa, Waschmaschine oder Fahrrad: Ein Fahrer aus deiner Nähe übernimmt Abholung und Lieferung. Du musst nichts leihen, niemanden fragen und nichts schleppen.</p>
+            <a class="btn btn--primary" href="#app" data-track="cta_click" data-cta="perks">App-Start nicht verpassen <bm-icon name="arrowRight" size="18"></bm-icon></a>
+          </div>
         </article>
-        <article class="tile reveal"><bm-icon name="compare" size="28"></bm-icon><h3>Du wählst den Fahrer</h3><p>Vergleiche Festpreise, Bewertungen und Fahrzeuge. Kein Angebot passt? Dann nimmst du keins an.</p></article>
-        <article class="tile reveal"><bm-icon name="calendar" size="28"></bm-icon><h3>Zeitfenster, die passen</h3><p>Zwei-Stunden-Fenster von {{slotRange}}, bis zu 14 Tage im Voraus.</p></article>
-        <article class="tile reveal"><bm-icon name="live" size="28"></bm-icon><h3>Live verfolgen</h3><p>Sieh in der App, wo dein Fahrer gerade ist und wann er ankommt.</p></article>
-        <article class="tile reveal"><bm-icon name="chat" size="28"></bm-icon><h3>Direkt abstimmen</h3><p>Nach der Bestätigung schreibst du deinem Fahrer im Chat – etwa „Bitte bei Schneider klingeln“.</p></article>
-        <article class="tile tile--pink reveal"><bm-icon name="checkCircle" size="28"></bm-icon><h3>Bestätigte Übergabe</h3><p>Erst wenn du deinen Artikel geprüft hast, zeigst du deinen Code. Damit ist die Lieferung abgeschlossen.</p></article>
+        <ul class="perk-list">
+          <li class="reveal"><span class="perk-ic"><bm-icon name="users" size="24"></bm-icon></span><div><h3>Du wählst den Fahrer</h3><p>Vergleiche Festpreise, Bewertungen und Fahrzeuge. Kein Angebot passt? Dann nimmst du keins an.</p></div></li>
+          <li class="reveal"><span class="perk-ic"><bm-icon name="calendar" size="24"></bm-icon></span><div><h3>Zeitfenster, die passen</h3><p>Zwei-Stunden-Fenster von {{slotRange}}, bis zu 14 Tage im Voraus.</p></div></li>
+          <li class="reveal"><span class="perk-ic"><bm-icon name="live" size="24"></bm-icon></span><div><h3>Live verfolgen</h3><p>Sieh in der App, wo dein Fahrer gerade ist und wann er ankommt.</p></div></li>
+          <li class="reveal"><span class="perk-ic"><bm-icon name="chat" size="24"></bm-icon></span><div><h3>Direkt abstimmen</h3><p>Nach der Bestätigung schreibst du deinem Fahrer im Chat – etwa „Bitte bei Schneider klingeln“.</p></div></li>
+          <li class="reveal"><span class="perk-ic"><bm-icon name="checkCircle" size="24"></bm-icon></span><div><h3>Bestätigte Übergabe</h3><p>Erst wenn du deinen Artikel geprüft hast, zeigst du deinen Code. Damit ist die Lieferung abgeschlossen.</p></div></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -192,8 +238,12 @@
         </div>
         <p class="sub">Bei BringMove fahren Privatpersonen und Transportunternehmen. Deshalb gibt es in jedem Schritt klare Regeln und Nachweise – für dich, den Verkäufer und den Fahrer.</p>
       </header>
-      <ul class="trust">
-        <li class="reveal"><span class="trust-ic"><bm-icon name="idCard" size="26"></bm-icon></span><h3>Fahrer werden geprüft</h3><p>Bevor jemand Aufträge annehmen kann, prüfen wir Ausweis, Live-Selfie und Fahrzeugdaten – bei Unternehmen zusätzlich die Firmendaten. Regelmäßige Selfie-Checks zeigen, dass der richtige Fahrer unterwegs ist.</p></li>
+      <figure class="trust-photo reveal">
+        <img src="/assets/img/photos/uebergabe-code-760.webp" srcset="/assets/img/photos/uebergabe-code-760.webp 760w, /assets/img/photos/uebergabe-code-1400.webp 1400w" sizes="(min-width: 1240px) 1160px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Übergabe vor der Haustür: Die Kundin zeigt dem Fahrer ihren 6-stelligen Übergabecode in der BringMove-App, der Fahrer tippt ihn ein">
+        <figcaption><span class="tp-ic"><bm-icon name="hash" size="20"></bm-icon></span><span><b>Erst prüfen, dann Code zeigen.</b> Mit deinem Code ist die Übergabe abgeschlossen – vorher nicht.</span></figcaption>
+      </figure>
+      <ul class="trust m-scroll" data-spotlight data-carousel>
+        <li class="reveal"><span class="trust-ic"><bm-icon name="idCard" size="26"></bm-icon></span><h3>Fahrer werden geprüft</h3><p>Bevor jemand Aufträge annehmen kann, prüfen wir Ausweis, Führerschein, Live-Selfie und Fahrzeugdaten – bei Unternehmen zusätzlich die Firmendaten. Regelmäßige Selfie-Checks zeigen, dass der richtige Fahrer unterwegs ist.</p></li>
         <li class="reveal"><span class="trust-ic"><bm-icon name="key" size="26"></bm-icon></span><h3>Abholcode für den Verkäufer</h3><p>Der Verkäufer bekommt per SMS einen 6-stelligen Code. Nur damit kann der Fahrer die Abholung bestätigen.</p></li>
         <li class="reveal"><span class="trust-ic"><bm-icon name="hash" size="26"></bm-icon></span><h3>Übergabecode nach Prüfung</h3><p>Dein Code erscheint erst nach einer kurzen Prüf-Checkliste. Drei Fehlversuche sperren die Eingabe.</p></li>
         <li class="reveal"><span class="trust-ic"><bm-icon name="camera" size="26"></bm-icon></span><h3>Fotos bei Abholung &amp; Übergabe</h3><p>Der Fahrer macht an beiden Stationen je zwei Pflichtfotos vom Gegenstand. Sie helfen, falls etwas zu klären ist.</p></li>
@@ -220,9 +270,13 @@
           </div>
           <p class="zipcheck-result" id="zip-result" role="status" aria-live="polite"></p>
         </form>
-        <ul class="districts" aria-label="Postleitzahlen im Startgebiet">{{districtList}}</ul>
+        <ul class="districts m-chips" aria-label="Postleitzahlen im Startgebiet">{{districtList}}</ul>
       </div>
-      <div class="region-map reveal">{{areaMap}}</div>
+      <div class="region-map reveal">
+        {{areaMap}}
+        <span class="map-chip"><bm-icon name="pin" size="18"></bm-icon>Unser Startgebiet</span>
+        <div class="map-card"><span class="map-card-ic"><bm-icon name="check" size="18"></bm-icon></span><div><b>Darmstadt &amp; Umgebung</b><small>{{districtCount}} Postleitzahlen · Abholung und Lieferung</small></div></div>
+      </div>
     </div>
   </section>
 
@@ -230,7 +284,7 @@
   <section class="section section--tight" id="fahrer" aria-labelledby="fahrer-title">
     <div class="container">
       <div class="driver-teaser reveal">
-        <div class="driver-teaser-visual"><img class="app-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" loading="lazy" decoding="async" alt="Fahrer-Startseite der BringMove-App mit Verfügbar-Schalter und Aufträgen in der Nähe"></div>
+        <div class="driver-teaser-visual driver-teaser-visual--photo"><img src="/assets/img/photos/fahrer-navigation-760.webp" srcset="/assets/img/photos/fahrer-navigation-760.webp 760w, /assets/img/photos/fahrer-navigation-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Ein Fahrer im geparkten Auto tippt auf die BringMove-App in der Handyhalterung – sie zeigt die Navigation zur Lieferadresse"></div>
         <div class="driver-teaser-copy">
           <p class="kicker kicker--light">Für Fahrer &amp; Unternehmen</p>
           <h2 id="fahrer-title" class="h2">Du hast ein Auto und ab und zu Zeit?</h2>
@@ -258,10 +312,11 @@
       <div class="faq" data-faq>
         <details class="faq-item"><summary>Was ist BringMove?</summary><div class="faq-a"><p>BringMove ist eine App, die Menschen, die etwas gekauft haben, mit geprüften Fahrern aus der Region verbindet – Privatleuten mit eigenem Auto und Transportunternehmen. Die Fahrer holen den Gegenstand beim Verkäufer ab und bringen ihn zu dir. BringMove selbst fährt nicht, sondern vermittelt.</p></div></details>
         <details class="faq-item"><summary>Wie funktioniert BringMove?</summary><div class="faq-a"><p>Du beschreibst in der App deinen Gegenstand, gibst Abholadresse, Lieferadresse und ein Zeitfenster an. Fahrer aus der Region machen dir Angebote. Du nimmst eins an, der Fahrer holt ab und liefert, und du bestätigst die Übergabe mit deinem Code.</p></div></details>
-        <details class="faq-item"><summary>Wie kann ich etwas abholen lassen?</summary><div class="faq-a"><p>Erstelle in der App eine Anfrage: Bezeichnung, Kategorie, Größe und Warenwert, Fotos (optional), die Abholadresse mit Name und Handynummer des Verkäufers, deine Lieferadresse und ein Zeitfenster. Die Anfrage ist unverbindlich – verbindlich wird es erst, wenn du ein Angebot annimmst.</p></div></details>
+        <details class="faq-item"><summary>Wie kann ich etwas abholen lassen?</summary><div class="faq-a"><p>Erstelle in der App eine Anfrage: Bezeichnung, Kategorie und Größe, optional Warenwert und Fotos, die Abholadresse mit Name und Handynummer des Verkäufers, Stockwerk und Aufzug, bei Bedarf Helfer zum Tragen und ein Zeitfenster. Deine Lieferadresse hinterlegst du einmal in deinem Profil. Die Anfrage ist unverbindlich – verbindlich wird es erst, wenn du ein Angebot annimmst.</p></div></details>
         <details class="faq-item"><summary>Muss ich ein eigenes Auto haben?</summary><div class="faq-a"><p>Nein. Genau dafür gibt es BringMove: Der Fahrer kommt mit seinem eigenen Auto.</p></div></details>
         <details class="faq-item"><summary>Muss ich bei der Abholung dabei sein?</summary><div class="faq-a"><p>Nein. Der Verkäufer übergibt den Gegenstand und nennt dem Fahrer seinen Abholcode, den er per SMS bekommen hat. Du musst nur bei der Lieferung da sein, um den Artikel zu prüfen und die Übergabe mit deinem Code zu bestätigen.</p></div></details>
-        <details class="faq-item"><summary>Wie werden Fahrer ausgewählt?</summary><div class="faq-a"><p>Du wählst selbst: Zu jedem Angebot siehst du Preis, Bewertungen und Fahrzeug. Bevor Fahrer überhaupt Angebote abgeben können, prüfen wir Ausweis, Live-Selfie und Fahrzeugdaten, bei Transportunternehmen auch die Firmendaten. Im Angebot siehst du, ob ein Privatfahrer oder ein Unternehmen fährt.</p></div></details>
+        <details class="faq-item"><summary>Hilft mir jemand beim Tragen?</summary><div class="faq-a"><p>Ja, wenn du es angibst: In der Anfrage wählst du keine, einen oder zwei Helfer und nennst für Abholung und Lieferung Stockwerk und Aufzug. Der Fahrer bringt die Helfer mit und berücksichtigt das in seinem Festpreis – meist wird das Angebot dadurch etwas teurer.</p></div></details>
+        <details class="faq-item"><summary>Wie werden Fahrer ausgewählt?</summary><div class="faq-a"><p>Du wählst selbst: Zu jedem Angebot siehst du Preis, Bewertungen und Fahrzeug. Bevor Fahrer überhaupt Angebote abgeben können, prüfen wir Ausweis, Führerschein, Live-Selfie und Fahrzeugdaten, bei Transportunternehmen auch die Firmendaten. Im Angebot siehst du, ob ein Privatfahrer oder ein Unternehmen fährt.</p></div></details>
         <details class="faq-item"><summary>Was kostet BringMove?</summary><div class="faq-a"><p>Den Preis legt der Fahrer in seinem Angebot fest. Du siehst ihn vorher als Festpreis inklusive Abholung und Lieferung und entscheidest, ob du annimmst. Eine zusätzliche Servicegebühr für Kunden gibt es nicht – du zahlst genau den Preis, den du angenommen hast.</p></div></details>
         <details class="faq-item"><summary>Wie funktioniert die Zahlung?</summary><div class="faq-a"><p>Die Bezahlung wird gerade in die App integriert. Wie und wann genau bezahlt wird, erfährst du vor dem Start hier und in der App. <bm-todo>Zahlungsablauf und Zahlungsmethoden ergänzen, sobald sie feststehen.</bm-todo></p></div></details>
         <details class="faq-item"><summary>Wie kann ich meine Lieferung verfolgen?</summary><div class="faq-a"><p>In der App siehst du jederzeit den Stand deines Auftrags – von der Bestätigung über die Abholung bis zur Lieferung. Während der Fahrt siehst du den Live-Standort deines Fahrers. Wichtige Schritte meldet dir die App per Benachrichtigung, und im Chat kannst du dich direkt abstimmen.</p></div></details>
@@ -291,5 +346,8 @@
     </div>
   </section>
 </main>
+<div class="sticky-cta" data-sticky-cta data-target="#app" hidden>
+  <a class="btn btn--primary btn--block" href="#app" data-track="cta_click" data-cta="sticky_mobile_home">App-Start nicht verpassen</a>
+</div>
 {{> footer}}
 </body>
