@@ -17,6 +17,7 @@ import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChange
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
+import { recordPosition, liveTrack } from './tracking.ts';
 import { existsSync } from 'node:fs';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
@@ -258,7 +259,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/track', async req => {
     const a = requireAuth(req); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return O.trackInfo(o);
+    return liveTrack(o);
   });
 
   /* ================= Fahrer ================= */
@@ -280,7 +281,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.post('/api/driver/location', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
-    run('UPDATE drivers SET lat = ?, lng = ?, location_at = ? WHERE user_id = ?', num(b, 'lat', -90, 90), num(b, 'lng', -180, 180), now(), a.userId); return { ok: true };
+    return recordPosition(a.userId, b);
   });
   app.post('/api/driver/onboarding', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);

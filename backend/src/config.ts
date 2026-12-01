@@ -53,6 +53,8 @@ export const config = {
     /** Logo im Kopf der Mails (öffentliche https-Adresse, quadratisch). Standard: Icon der Website */
     logoUrl: env.EMAIL_LOGO_URL ?? '',
   },
+  /** Optional: OpenRouteService-Schlüssel für Fahrzeit über echte Straßen und genaue Adress-Koordinaten. Leer = Schätzung */
+  orsKey: env.ORS_API_KEY ?? '',
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),

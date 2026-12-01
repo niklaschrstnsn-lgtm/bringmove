@@ -367,6 +367,15 @@ export function openDb(path = config.dbPath) {
       kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','license_front','license_back','selfie','trade_license')), created_at INTEGER NOT NULL);
     INSERT INTO driver_documents SELECT * FROM driver_documents_old; DROP TABLE driver_documents_old; COMMIT;`);
   db.exec(STAFF_SCHEMA);
+  // Live-Verfolgung: Straße/Richtung des Fahrers, Wegpunkte nur während einer Fahrt (werden danach gelöscht)
+  const tcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
+  if (!tcols.includes('street')) db.exec('ALTER TABLE drivers ADD COLUMN street TEXT');
+  if (!tcols.includes('heading')) db.exec('ALTER TABLE drivers ADD COLUMN heading REAL');
+  if (!tcols.includes('speed')) db.exec('ALTER TABLE drivers ADD COLUMN speed REAL');
+  db.exec(`CREATE TABLE IF NOT EXISTS ride_track (order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, lat REAL NOT NULL, lng REAL NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ride_track_order ON ride_track(order_id, at);`);
+  const ocols = (db.prepare('PRAGMA table_info(orders)').all() as Row[]).map(c => c.name);
+  for (const c of ['pickup_lat', 'pickup_lng', 'drop_lat', 'drop_lng']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} REAL`);
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
   const rcols = (db.prepare('PRAGMA table_info(ratings)').all() as Row[]).map(c => c.name);
