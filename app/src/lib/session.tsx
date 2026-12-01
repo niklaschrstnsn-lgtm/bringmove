@@ -23,6 +23,7 @@ type Ctx = {
   draft: Draft | null; saveDraft: (d: Draft | null) => Promise<void>;
 };
 const SessionCtx = createContext<Ctx>(null as any);
+// „ready“ wartet beim Start auch auf das eigene Konto, damit Seiten mit useMe() nach einem Neuladen nicht leer abstürzen
 export const useSession = () => useContext(SessionCtx);
 export const useMe = () => useContext(SessionCtx).me!;
 const DRAFT_KEY = 'bringmove.draft';
@@ -94,7 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); if (d) await storage.set(DRAFT_KEY, JSON.stringify(d)); else await storage.del(DRAFT_KEY); }, []);
 
   return (
-    <SessionCtx.Provider value={{ ready, token, me: meQ.data, login, register, logout, toast, showToast, hideToast: () => setToast(null), draft, saveDraft }}>
+    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, logout, toast, showToast, hideToast: () => setToast(null), draft, saveDraft }}>
       {children}
     </SessionCtx.Provider>
   );

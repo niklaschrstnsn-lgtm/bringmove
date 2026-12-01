@@ -26,7 +26,7 @@ export default function Verify() {
   return (
     <Screen header={<HeaderSub title="Identität bestätigen" />}>
       <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>Damit nur echte Personen Transporte anfragen.</T>
-      <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, 'Handynummer bestätigt', me.phone ?? 'Noch nicht hinterlegt')}{item(me.identityStatus === 'verified', 'Identität bestätigt', me.identityStatus === 'pending' ? 'Wird geprüft …' : 'Ausweis oder Reisepass')}</Card>
+      <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, me.phoneVerified ? 'Handynummer bestätigt' : 'Handynummer noch nicht bestätigt', me.phone ?? 'Noch nicht hinterlegt')}{item(me.identityStatus === 'verified', me.identityStatus === 'verified' ? 'Identität bestätigt' : 'Identität noch nicht bestätigt', me.identityStatus === 'pending' ? 'Wird geprüft …' : 'Ausweis oder Reisepass')}</Card>
       <EmailVerifyHint me={me} />
       {!me.phoneVerified ? <Soft style={{ gap: 12 }}>
         <T w="bold" size={18} color={C.navy}>Handynummer bestätigen</T>

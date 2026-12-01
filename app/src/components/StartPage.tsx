@@ -14,7 +14,7 @@ import { BookButton, DriverPromo, HelpCard, Hero, LoginBlock, MenuSheet, Registe
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
-import { DISTRICTS, firstName, theItem } from '@/lib/format';
+import { DISTRICTS, firstName } from '@/lib/format';
 import type { Order } from '@/lib/api';
 
 const BG = '#F5F8FE';
@@ -31,13 +31,13 @@ function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
   );
   const reopened = active.find(o => o.status === 'open' && o.reopened);
   if (reopened) return (
-    <Task title={'Fahrer hat storniert –\ndeine Anfrage ist wieder offen'} text={reopened.offerCount ? `Für deinen ${theItem(reopened.title)} ist noch ${reopened.offerCount} gültiges Angebot verfügbar.` : 'Fahrer in deiner Nähe wurden erneut informiert.'}>
+    <Task title={'Fahrer hat storniert –\ndeine Anfrage ist wieder offen'} text={reopened.offerCount ? `Für „${reopened.title}“ ${reopened.offerCount === 1 ? 'ist noch 1 gültiges Angebot' : `sind noch ${reopened.offerCount} gültige Angebote`} verfügbar.` : 'Fahrer in deiner Nähe wurden erneut informiert.'}>
       {reopened.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${reopened.id}`)} style={{ marginTop: 8 }} />}
     </Task>
   );
   const offers = active.find(o => o.status === 'open' && o.offerCount > 0);
   if (offers) return (
-    <Task icon="alert" title={'Vergleiche deine\nFahrerangebote'} text={`Für deinen ${theItem(offers.title)} ${offers.offerCount === 1 ? 'ist 1 Angebot' : `sind ${offers.offerCount} Angebote`} eingegangen.`}>
+    <Task icon="alert" title={'Vergleiche deine\nFahrerangebote'} text={`Für „${offers.title}“ ${offers.offerCount === 1 ? 'ist 1 Angebot' : `sind ${offers.offerCount} Angebote`} eingegangen.`}>
       <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${offers.id}`)} style={{ marginTop: 8 }} />
     </Task>
   );
