@@ -81,14 +81,14 @@
   const views = {
     async ''() {
       const o = await api('GET', '/staff/overview');
-      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending };
+      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending };
       const tile = (n, l, href, warn) => el('a', { class: 'tile' + (warn && n ? ' warn' : ''), href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
       return [el('h1', {}, `Hallo ${me.name.split(' ')[0]}`),
         el('h3', {}, 'Support'),
         el('div', { class: 'grid' }, tile(o.tickets.open, 'Offene Tickets', '#/tickets'), tile(o.tickets.new, 'Neu, noch nicht angesehen', '#/tickets', true), tile(o.tickets.answered, 'Kunde hat geantwortet', '#/tickets', true),
           tile(o.tickets.urgent, 'Hoch / dringend', '#/tickets', true), tile(o.tickets.unassigned, 'Ohne Bearbeiter', '#/tickets'), tile(o.tickets.mine, 'Mir zugewiesen', '#/tickets'), tile(o.chats.unanswered, 'Chats warten auf Antwort', '#/chats', true)),
         el('h3', {}, 'Betrieb'),
-        el('div', { class: 'grid' }, tile(o.drivers.pending, 'Fahrer warten auf Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Fahrer', '#/verify'),
+        el('div', { class: 'grid' }, tile(o.drivers.pending, 'Fahrer warten auf Prüfung', '#/verify', true), tile(o.selfies.pending, 'Selfies in Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Fahrer', '#/verify'),
           tile(o.drivers.online, 'Fahrer online', '#/users'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
@@ -135,6 +135,14 @@
       const V = { pending: ['wartet', 'orange'], suspended: ['gesperrt', 'red'], rejected: ['abgelehnt', ''] };
       const driverAct = (d, action, body, ok) => act(() => api('POST', `/staff/drivers/${d.id}/${action}`, body), ok);
       return [el('h1', {}, 'Prüfungen'),
+        el('div', { class: 'card' }, el('h2', {}, 'Selfie in Prüfung'),
+          el('p', { class: 'muted small' }, 'Neues Live-Selfie mit dem Ausweisfoto vergleichen. Erst nach der Bestätigung kann der Fahrer wieder online gehen.'),
+          v.selfies.length ? v.selfies.map(x => el('div', { class: 'selfie-item' },
+            el('div', { class: 'row between' }, el('div', {}, el('a', { href: '#/users/' + x.id }, x.company || x.name), x.company ? el('span', { class: 'small muted' }, ' · ' + x.name) : null,
+              el('div', { class: 'muted small' }, `eingereicht ${fmt(x.submittedAt)}${x.lastOkAt ? ` · zuletzt bestätigt ${fmt(x.lastOkAt)}` : ''}`)),
+              can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'selfie-ok', {}, 'Selfie bestätigt') }, 'Bestätigen'),
+                el('button', { class: 'danger', onclick: () => { const r = prompt('Warum passt das Selfie nicht? (sieht der Fahrer)'); if (r) driverAct(x, 'selfie-reject', { reason: r }, 'Selfie abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration')),
+            can('documents.read') ? selfieCompare(x.id) : null)) : empty('Keine Selfies in Prüfung.')),
         el('div', { class: 'card' }, el('h2', {}, 'Fahrerprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`)),
             el('td', {}, d.vehicle.type || '–', el('div', { class: 'muted small' }, [d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, d.identity), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
@@ -423,6 +431,23 @@
     return el('div', { class: 'card' }, el('h2', {}, title), el('div', { class: 'chart-wrap' }, root, tip),
       el('details', {}, el('summary', { class: 'small' }, 'Als Tabelle anzeigen'), el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Tag'), el('th', {}, 'Wert'))),
         el('tbody', {}, series.slice().reverse().map(d => el('tr', {}, el('td', {}, d.date.split('-').reverse().join('.')), el('td', {}, d[key]))))))));
+  }
+
+  /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
+  function selfieCompare(uid) {
+    const box = el('div', { class: 'photos docs' }, el('span', { class: 'muted small' }, 'Fotos werden geladen …'));
+    api('GET', `/staff/users/${encodeURIComponent(uid)}/documents`).then(async docs => {
+      const selfies = docs.filter(d => d.kind === 'selfie'), id = docs.find(d => d.kind === 'id_front');
+      const pick = [[selfies[0], 'Neues Selfie'], [id, 'Ausweis Vorderseite'], [selfies[1], 'Vorheriges Selfie']].filter(([d]) => d);
+      const figs = await Promise.all(pick.map(async ([d, label]) => {
+        try {
+          const res = await fetch(d.file, { headers: { authorization: 'Bearer ' + token } }); if (!res.ok) throw new Error();
+          return el('figure', { style: 'margin:0' }, el('img', { src: URL.createObjectURL(await res.blob()), alt: label }), el('figcaption', { class: 'small muted' }, `${label} · ${fmt(d.uploadedAt)}`));
+        } catch { return el('span', { class: 'error small' }, `${label}: nicht verfügbar`); }
+      }));
+      box.replaceChildren(...(figs.length ? figs : [el('span', { class: 'muted small' }, 'Keine Fotos vorhanden.')]));
+    }).catch(e => box.replaceChildren(el('span', { class: 'error small' }, e.message)));
+    return box;
   }
 
   function orderTable(list) {

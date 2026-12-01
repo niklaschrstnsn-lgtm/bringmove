@@ -171,3 +171,28 @@ test('Admin-Endpunkte sind ohne Anmeldung zu, sobald nicht ausdrücklich geöffn
     assert.equal((await call('GET', '/admin/sms', 'KEY')).status, 200);
   } finally { config.devOpenAdmin = open; }
 });
+
+test('Selfie-Prüfung: Warteschlange, Ablehnen mit Grund, Freigeben, nur ab Administration', async () => {
+  createStaff({ email: 'admin3@bringmove.de', password: PW, firstName: 'Ad', lastName: 'Min', role: 'admin' });
+  createStaff({ email: 'sup3@bringmove.de', password: PW, firstName: 'Su', lastName: 'P', role: 'support' });
+  const adm = await login('admin3@bringmove.de'), sup = await login('sup3@bringmove.de');
+  let r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'selfie@test.de', password: PW, acceptTerms: true, firstName: 'Sel', lastName: 'Fie', phone: '0151 3334445' });
+  const t = r.body.token, uid = r.body.user.id;
+  r = await call('POST', '/driver/selfie', t, { photoId: (await upload(t)).id });
+  assert.equal(r.body.driver.selfieStatus, 'checking');
+  assert.equal((await call('GET', '/staff/overview', adm)).body.selfies.pending, 1);
+  r = await call('GET', '/staff/verifications', adm);
+  assert.equal(r.body.selfies[0].id, uid); assert.ok(r.body.selfies[0].submittedAt);
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-ok`, sup)).status, 403);
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-reject`, adm, { reason: 'zu' })).status, 400);
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-reject`, adm, { reason: 'Gesicht nicht erkennbar.' })).status, 200);
+  assert.equal(one('SELECT selfie_status FROM drivers WHERE user_id = ?', uid)!.selfie_status, 'due');
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-ok`, adm)).status, 409, 'nichts mehr zu prüfen');
+  await call('POST', '/driver/selfie', t, { photoId: (await upload(t)).id });
+  assert.equal((await call('POST', `/staff/drivers/${uid}/selfie-ok`, adm)).status, 200);
+  assert.equal(one('SELECT selfie_status FROM drivers WHERE user_id = ?', uid)!.selfie_status, 'ok');
+  assert.equal((await call('GET', '/staff/verifications', adm)).body.selfies.length, 0);
+  const audit = (await call('GET', '/staff/audit', adm)).body;
+  assert.ok(audit.some((a: any) => a.action === 'Fahrer: selfie-reject' && a.detail === 'Gesicht nicht erkennbar.'));
+  assert.ok(audit.some((a: any) => a.action === 'Fahrer: selfie-ok' && a.target === uid));
+});
