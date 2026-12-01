@@ -124,6 +124,15 @@ export type Order = {
   myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
+  direct?: { listingId: string; listingTitle: string; price: number; driver: DriverPublic | null; waiting: boolean } | null;
+};
+/** Fahrer-Angebot zum Festpreis */
+export type Listing = {
+  id: string; title: string; description: string | null; price: number; maxSize: 'S' | 'M' | 'L'; helpers: number;
+  area: 'all' | { zip: string; name: string }[]; active: boolean; createdAt: number; updatedAt: number;
+  driver: DriverPublic | null; mine: boolean; bookable: boolean;
+  /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
+  driverPhoto: string | null; vehiclePhoto: string | null;
 };
 export type Offer = { id: string; price: number; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };

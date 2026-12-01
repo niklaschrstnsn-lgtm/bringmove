@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Soft, T, Card } from '@/components/ui';
+import { Button, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -25,6 +25,7 @@ function JobBody({ o }: { o: Order }) {
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
   const p = price;
+  if (o.direct?.waiting && !taken) return <DirectBooking o={o} />;
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>
@@ -59,6 +60,33 @@ function JobBody({ o }: { o: Order }) {
           <Info>Dein Preis gilt für Abholung und Lieferung. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.</Info>
         </>}
       </>}
+    </Screen>
+  );
+}
+/** Direktbuchung über eines deiner Angebote: zum Festpreis bestätigen oder ablehnen */
+function DirectBooking({ o }: { o: Order }) {
+  const { run, busy } = useAction();
+  const [decline, setDecline] = useState(false), [reason, setReason] = useState('');
+  return (
+    <Screen header={<HeaderSub title="Direktbuchung" />}
+      footer={<><Button label={`Zum Festpreis ${money(o.direct!.price)} bestätigen`} loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/accept`), { title: 'Buchung bestätigt', text: 'Der Kunde wird informiert. Die genaue Adresse ist jetzt freigegeben.' })) router.replace('/driver/ride'); }} />
+        <LinkBtn label="Kann ich nicht übernehmen" color={C.red} onPress={() => setDecline(true)} /></>}>
+      <Soft style={{ gap: 6 }}><Chip label="Direkt bei dir gebucht" tone="blue" dot /><T>Ein Kunde hat dein Angebot <T w="bold">„{o.direct!.listingTitle}“</T> zum Festpreis von <T w="bold">{money(o.direct!.price)}</T> gebucht.</T></Soft>
+      {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
+      <T w="extrabold" size={26} color={C.navy}>{o.title}</T>
+      <T color={C.muted}>{o.category} · Größe {o.size} · {ago(o.createdAt)} gebucht</T>
+      <List>
+        <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end' }}><T w="medium">{o.pickup.district}</T><T size={12} color={C.muted}>Genaue Adresse nach Bestätigung</T></View>} />
+        <Row icon="flag" label="Lieferung" value={o.drop.district} />
+        <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
+        <Row icon="euro" label="Warenwert" value={money(o.value)} />
+        <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
+      </List>
+      <Info>Lehnst du ab, wird die Anfrage für alle Fahrer in der Nähe sichtbar. Der Kunde wird informiert.</Info>
+      <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Fahrer sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
+        <Field icon="doc" label="Grund für den Kunden (optional)" value={reason} onChangeText={setReason} placeholder="z. B. Kein Termin frei" />
+      </Sheet>
     </Screen>
   );
 }

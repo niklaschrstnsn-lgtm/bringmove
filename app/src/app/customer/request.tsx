@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
-import { ApiError, type Order } from '@/lib/api';
+import { ApiError, type Listing, type Order } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, availableSlots, isoDate, money, carryLong } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
@@ -47,13 +47,16 @@ return (
 }
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string }>();
   const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
-  if (params.from && !from.data) return <Screen header={<HeaderSub title="Transport anfragen" />}><View /></Screen>;
-  return <Wizard step0={Number(params.step ?? 1)} from={from.data} />;
+  // Direktbuchung über ein Fahrer-Angebot (Festpreis)
+  const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
+  if ((params.from && !from.data) || (params.listing && !listing.data)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
+  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} />;
 }
 
-function Wizard({ step0, from }: { step0: number; from?: Order }) {
+const RANK: Record<string, number> = { S: 1, M: 2, L: 3 };
+function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing?: Listing }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
   const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
@@ -64,7 +67,10 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
       sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}) };
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
     const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
-    return (draft as Req) ?? withHome;
+    const start = (draft as Req) ?? withHome;
+    if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
+    // Direktbuchung: Größe und Helfer an das Angebot anpassen
+    return { ...start, listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
@@ -100,10 +106,15 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
     if (me && me.registration.done < 3) { await saveDraft(r); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
     try {
-      await publishDraft(r);
+      const o = await publishDraft(r);
       await saveDraft(null); await refreshAll();
-      showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
-      router.dismissTo('/customer');
+      if (listing) {
+        showToast({ title: 'Buchung gesendet', text: `${listing.driver?.company ?? listing.driver?.name ?? 'Der Fahrer'} bestätigt sie in Kürze.` });
+        router.dismissTo('/customer'); router.push(`/customer/order/${o.id}`);
+      } else {
+        showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
+        router.dismissTo('/customer');
+      }
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) setNetErr(e.message);
       else { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; showToast({ title: msg }); }
@@ -122,16 +133,18 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
     </View>
   );
 
-  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? 'Anmelden und veröffentlichen' : 'Anfrage veröffentlichen';
+  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? `Zum Festpreis ${money(listing.price)} buchen` : 'Anfrage veröffentlichen';
+  const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganz Darmstadt' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
     <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} />}>
       {Stepper}
+      {directBanner}
       {step === 1 && <>
         <Title t="Gegenstand" s="Was sollen wir für dich transportieren?" />
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Grauer Sessel" error={errs.title} />
         <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
-        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).map(([k, l]) => ({ value: k, label: l }))} />
+        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
         <Field icon="euro" label="Warenwert (bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -142,8 +155,8 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
           {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
         </View>
         <T w="bold" size={16} color={C.navy}>Tragehilfe</T>
-        <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={r.helpers ?? 0} onChange={set('helpers')} />
-        <T size={13} color={C.muted}>Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).</T>
+        <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={r.helpers ?? 0} onChange={set('helpers')} disabled={listing ? (v => v > listing.helpers) : undefined} />
+        <T size={13} color={C.muted}>{listing ? (listing.helpers ? `Bei diesem Angebot sind bis zu ${listing.helpers} Helfer im Festpreis enthalten.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.') : 'Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).'}</T>
         <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.'}</Info>
       </>}
       {step === 2 && <>
@@ -184,7 +197,7 @@ function Wizard({ step0, from }: { step0: number; from?: Order }) {
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
-          : <Info>Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.</Info>}
+          : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Fahrer nicht, wird deine Anfrage für alle Fahrer sichtbar.` : 'Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
       </>}
       <Sheet visible={discard} onClose={() => setDiscard(false)} title="Anfrage verwerfen?" actions={<><Button label="Verwerfen" kind="danger" onPress={async () => { await saveDraft(null); setDiscard(false); router.dismissTo('/customer'); }} /><Button label="Weiter bearbeiten" kind="outline" onPress={() => setDiscard(false)} /></>}>
         <T>Deine Eingaben gehen verloren.</T>

@@ -296,6 +296,24 @@ CREATE TABLE IF NOT EXISTS driver_documents (
   created_at INTEGER NOT NULL
 );
 
+/* Fahrer-Angebote zum Festpreis (siehe listings.ts) */
+CREATE TABLE IF NOT EXISTS listings (
+  id TEXT PRIMARY KEY,
+  driver_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  description TEXT,
+  price_cents INTEGER NOT NULL,
+  max_size TEXT NOT NULL CHECK (max_size IN ('S','M','L')),
+  zips TEXT,
+  helpers INTEGER NOT NULL DEFAULT 0,
+  driver_photo TEXT REFERENCES uploads(id),
+  vehicle_photo TEXT REFERENCES uploads(id),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS sms_outbox (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   to_phone TEXT NOT NULL,
@@ -387,6 +405,9 @@ export function openDb(path = config.dbPath) {
   // Tragehilfe: Anzahl Helfer, Stockwerk und Aufzug je Adresse
   if (!ocols.includes('helpers')) db.exec('ALTER TABLE orders ADD COLUMN helpers INTEGER NOT NULL DEFAULT 0');
   for (const c of ['pickup_floor', 'pickup_elevator', 'drop_floor', 'drop_elevator']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} INTEGER`);
+  // Direktbuchung über ein Fahrer-Angebot (listings.ts)
+  if (!ocols.includes('listing_id')) db.exec('ALTER TABLE orders ADD COLUMN listing_id TEXT');
+  if (!ocols.includes('direct_driver_id')) db.exec('ALTER TABLE orders ADD COLUMN direct_driver_id TEXT');
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);
   const rcols = (db.prepare('PRAGMA table_info(ratings)').all() as Row[]).map(c => c.name);

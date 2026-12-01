@@ -21,11 +21,14 @@ export default function Chat() {
   const scroll = useRef<any>(null);
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length]);
   const send = async (body = text) => { if (!body.trim()) return; setText(''); await post(`/threads/${encodeURIComponent(key)}/messages`, { body }); refreshAll(); };
-  const quick = me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte klingeln.', 'Danke!'];
+  const aboutListing = key.startsWith('listing:'); // Fragen zu einem Festpreis-Angebot, vor der Buchung
+  const quick = aboutListing
+    ? (me?.role === 'driver' ? ['Ja, das passt.', 'Buch mich gern direkt.', 'Welcher Tag passt dir?'] : ['Ist morgen noch frei?', 'Passt mein Gegenstand?', 'Danke!'])
+    : me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte klingeln.', 'Danke!'];
   const canWrite = t?.canWrite ?? true;
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top }}><HeaderSub title={t?.title ?? 'Chat'} sub={t?.subtitle || undefined} /></View>
+      <View style={{ paddingTop: insets.top }}><HeaderSub title={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')} sub={t?.subtitle || undefined} /></View>
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8 }}>
         {(msgs.data ?? []).map(m => m.system
           ? <View key={m.id} style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 }}><T size={12.5} color={C.muted} center>{m.body}</T></View>

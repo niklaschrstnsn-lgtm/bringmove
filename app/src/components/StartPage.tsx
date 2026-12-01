@@ -74,6 +74,11 @@ export function StartPage() {
         <Section>
           <View style={{ height: 6 }} />
           <FadeIn delay={250}><BookButton onPress={book} /></FadeIn>
+          <FadeIn delay={290}><Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+            <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Fahrer mit Festpreis</T><T size={13.5} color={C.muted}>Direkt buchen oder vorher anschreiben</T></View>
+            <Icon name="right" size={20} />
+          </Card></FadeIn>
 
           {/* Gast: gespeicherter Entwurf aus dem Buchungsablauf */}
           {!loggedIn && draft && (
