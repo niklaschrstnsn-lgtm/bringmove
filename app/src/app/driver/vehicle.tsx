@@ -1,21 +1,25 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Button, Field, HeaderSub, Info, Screen, Select } from '@/components/ui';
+import { Button, Field, HeaderSub, Info, Screen } from '@/components/ui';
+import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
 import { useMe } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { patch } from '@/lib/api';
 
 export default function Vehicle() {
   const me = useMe(); const v = me.driver!.vehicle;
-  const [type, setType] = useState(v.type ?? 'Kombi'), [plate, setPlate] = useState(v.plate ?? ''), [area, setArea] = useState(v.area ?? '');
+  // Bisher ohne Katalogmodell gespeichert → als „Anderes Fahrzeug“ vorbelegen
+  const [veh, setVeh] = useState<VehicleValue>(() => v.model && v.model !== 'other'
+    ? { model: v.model, custom: '', type: v.type ?? 'Kombi', area: '' }
+    : { model: v.model === 'other' || v.type ? 'other' : '', custom: v.custom ?? '', type: v.type ?? 'Kombi', area: v.area ?? '' });
+  const [plate, setPlate] = useState(v.plate ?? '');
   const { run, busy } = useAction();
   return (
-    <Screen header={<HeaderSub title="Fahrzeug bearbeiten" />}>
-      <Select icon="car" label="Fahrzeugtyp" value={type} onChange={setType} options={['Kleinwagen', 'Kombi', 'Van', 'Transporter'].map(x => ({ value: x, label: x }))} />
-      <Field icon="expand" label="Ladefläche" value={area} onChangeText={setArea} />
+    <Screen header={<HeaderSub title="Fahrzeug bearbeiten" />}
+      footer={<Button label="Speichern" loading={busy} disabled={!vehicleValid(veh) || plate.trim().length < 4} onPress={async () => { const r = await run(() => patch('/driver/vehicle', { ...vehicleBody(veh, 'patch'), plate })); if (r) router.back(); }} />}>
+      <VehiclePicker value={veh} onChange={setVeh} />
       <Field icon="id" label="Kennzeichen" value={plate} onChangeText={setPlate} autoCapitalize="none" />
-      <Info>Änderungen an Fahrzeugtyp oder Kennzeichen lösen eine kurze Neuprüfung aus. Währenddessen kannst du nicht online gehen.</Info>
-      <Button label="Speichern" loading={busy} onPress={async () => { const r = await run(() => patch('/driver/vehicle', { type, plate, area })); if (r) router.back(); }} />
+      <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus. Währenddessen kannst du nicht online gehen.</Info>
     </Screen>
   );
 }

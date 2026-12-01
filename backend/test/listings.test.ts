@@ -144,3 +144,26 @@ test('Höchstens 5 aktive Angebote', async () => {
   for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/driver/listings', d.token, { ...listing, title: `Angebot Nummer ${i}` })).status, 200);
   assert.equal((await call('POST', '/driver/listings', d.token, listing)).body.error, 'too_many');
 });
+
+test('Fahrzeugkatalog: Modell wählen, Klasse und Ladefläche ergeben sich daraus', async () => {
+  const cat = (await call('GET', '/vehicles')).body;
+  const vw = cat.brands.find((b: any) => b.brand === 'VW');
+  assert.ok(vw.models.some((m: any) => m.id === 'vw-caddy-maxi'));
+  const d = await register('driver', 'caddy@fahrer.de', 'Carla');
+  const t = d.token;
+  const docs = async () => ({ firstName: 'Carla', lastName: 'Test', birthDate: '12.03.1994', vehiclePlate: 'DA-CA 1', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  assert.equal((await call('POST', '/driver/onboarding', t, { ...(await docs()), vehicleModel: 'gibt-es-nicht' })).status, 400);
+  assert.equal((await call('POST', '/driver/onboarding', t, { ...(await docs()), vehicleModel: 'other', vehicleType: 'Van' })).status, 400, 'anderes Fahrzeug braucht einen Namen');
+  let r = await call('POST', '/driver/onboarding', t, { ...(await docs()), vehicleModel: 'vw-caddy-maxi' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.driver.vehicle.name, 'VW Caddy Maxi'); assert.equal(r.body.driver.vehicle.type, 'Van'); assert.equal(r.body.driver.vehicle.fits, 'L');
+  assert.match(r.body.driver.vehicle.cargo, /^ca\. 2,3 × 1,3 × 1,3 m$/);
+  await call('POST', `/admin/drivers/${d.id}/verify`);
+  // Kunden sehen das Modell im Angebot
+  r = await call('POST', '/driver/listings', t, { ...listingBase, ...(await photos(t)) });
+  assert.equal(r.body.driver.vehicle, 'VW Caddy Maxi'); assert.match(r.body.driver.cargo, /2,3/);
+  // Wechsel auf ein anderes Fahrzeug → Neuprüfung
+  r = await call('PATCH', '/driver/vehicle', t, { model: 'other', custom: 'Tesla Model Y', type: 'Kombi', plate: 'DA-CA 1', area: 'ca. 1,9 × 1,2 m' });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.recheck, true);
+  assert.equal(r.body.user.driver.vehicle.name, 'Tesla Model Y'); assert.equal(r.body.user.driver.vehicle.model, 'other');
+});

@@ -407,6 +407,10 @@ export function openDb(path = config.dbPath) {
   for (const c of ['pickup_floor', 'pickup_elevator', 'drop_floor', 'drop_elevator']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} INTEGER`);
   // Direktbuchung über ein Fahrer-Angebot (listings.ts)
   if (!ocols.includes('listing_id')) db.exec('ALTER TABLE orders ADD COLUMN listing_id TEXT');
+  // Fahrzeugkatalog (vehicles.ts): Modell-ID oder frei eingegebenes Fahrzeug
+  const dcols2 = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
+  if (!dcols2.includes('vehicle_model')) db.exec('ALTER TABLE drivers ADD COLUMN vehicle_model TEXT');
+  if (!dcols2.includes('vehicle_custom')) db.exec('ALTER TABLE drivers ADD COLUMN vehicle_custom TEXT');
   if (!ocols.includes('direct_driver_id')) db.exec('ALTER TABLE orders ADD COLUMN direct_driver_id TEXT');
   const ccols = (db.prepare('PRAGMA table_info(cases)').all() as Row[]).map(c => c.name);
   if (!ccols.includes('priority')) db.exec(`ALTER TABLE cases ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'`);

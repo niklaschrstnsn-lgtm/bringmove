@@ -20,6 +20,7 @@ import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { existsSync } from 'node:fs';
+import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
@@ -47,6 +48,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
+  app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100 }));
 
   /* ================= Konto ================= */
@@ -69,7 +71,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       const pub = O.driverPublic(uid)!;
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
-        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, workArea: areaOf(d),
+        online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, workArea: areaOf(d),
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type,
       };
@@ -323,11 +325,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
     if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
     for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+    const veh = vehicleFromBody(b); // Katalogmodell oder „Anderes Fahrzeug“ (alte Felder vehicleType/vehicleArea gehen weiter)
+    const plate0 = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
     tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
-    run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
-      status, now(), str(b, 'vehicleType', { max: 40 }), str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase(), str(b, 'vehicleArea', { optional: true, max: 40 }), a.userId);
+    run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
+      status, now(), veh.type, veh.model, veh.custom, plate0, veh.area, a.userId);
     return me(a.userId);
   });
   app.post('/api/driver/selfie', async req => {
@@ -345,10 +349,11 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.patch('/api/driver/vehicle', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
-    const type = str(b, 'type', { max: 40 }), plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase(), area = str(b, 'area', { optional: true, max: 40 });
-    const recheck = type !== d.vehicle_type || plate !== d.vehicle_plate;
+    const veh = vehicleFromBody(b, { model: 'model', custom: 'custom', type: 'type', area: 'area' });
+    const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
+    const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
     if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du Fahrzeugdaten nicht ändern.');
-    run(`UPDATE drivers SET vehicle_type = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, type, plate, area, a.userId);
+    run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
     return { recheck, user: me(a.userId) };
   });
   app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });

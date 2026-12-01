@@ -12,17 +12,18 @@ import { bookEarning } from './payouts.ts';
 import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
+import { vehicleInfo } from './vehicles.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
 const userName = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : 'Unbekannt'; };
 
 export function driverPublic(uid: string) {
-  const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
+  const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate, d.vehicle_model, d.vehicle_custom, d.vehicle_area FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
   if (!u) return null;
   const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid)!;
   const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, uid)!.n;
-  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(u.id), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: u.vehicle_type, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
+  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(u.id), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type, vehicleType: u.vehicle_type, cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
 }
 
 /** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */
