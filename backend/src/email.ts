@@ -15,6 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { config } from './config.ts';
 import { one, run, all, id, now } from './db.ts';
+import { orderCustomerCents } from './pricing.ts';
 import { fail, str, isEmail, strongPassword } from './domain.ts';
 import { hashCode, hashPassword, requireAuth, requireAdmin } from './auth.ts';
 
@@ -174,11 +175,13 @@ const EVENT_MAIL: Record<string, { preheader?: (b: string) => string; warn?: boo
 const euro = (c: number | null | undefined) => c == null ? '–' : (c / 100).toFixed(2).replace('.', ',') + ' €';
 const isoToDe = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
-export function eventMail(type: string, title: string, body: string, orderId?: string | null): Mail | null {
+export function eventMail(type: string, title: string, body: string, orderId?: string | null, forUserId?: string): Mail | null {
   const cfg = EVENT_MAIL[type];
   if (!cfg) return null;
-  const o = orderId ? one('SELECT title, pickup_district, drop_district, win_date, win_slot, price_cents FROM orders WHERE id = ?', orderId) : null;
-  const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`], ...(o.price_cents != null ? [['Preis', euro(o.price_cents)] as [string, string]] : [])] : [];
+  const o = orderId ? one('SELECT title, pickup_district, drop_district, win_date, win_slot, price_cents, service_cents, customer_id FROM orders WHERE id = ?', orderId) : null;
+  // Kunde sieht den Endpreis inkl. Servicepauschale (pricing.ts), Anbieter seinen Preis
+  const shown = o && o.price_cents != null ? (forUserId && forUserId === o.customer_id ? orderCustomerCents(o) : o.price_cents) : null;
+  const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`], ...(shown != null ? [['Preis', euro(shown)] as [string, string]] : [])] : [];
   return {
     subject: title, heading: title, preheader: body, lines: cfg.warn ? [] : [body],
     ...(cfg.warn ? { note: { tone: 'warn' as const, text: body } } : {}),
@@ -193,7 +196,7 @@ export function notifyEmail(userId: string, n: { type: string; title: string; bo
   if (!u || u.deleted_at) return;
   const s = JSON.parse(u.settings || '{}');
   if (!n.important && (s.updates === false || s.emails === false)) return;
-  const mail = eventMail(n.type, n.title, n.body, n.orderId);
+  const mail = eventMail(n.type, n.title, n.body, n.orderId, userId);
   if (mail) void sendSafe(u.email, 'event', mail);
 }
 

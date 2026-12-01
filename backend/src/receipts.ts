@@ -7,6 +7,7 @@ import { fail } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { companyOut } from './company.ts';
+import { orderCustomerCents } from './pricing.ts';
 
 const name = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? `${u.first_name} ${u.last_name}` : '–'; };
 
@@ -15,7 +16,8 @@ export function receipt(orderId: string, userId: string) {
   if (!o || (o.customer_id !== userId && o.driver_id !== userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   if (o!.status !== 'delivered') fail(409, 'not_delivered', 'Einen Beleg gibt es erst nach der Zustellung.');
   const role = o!.customer_id === userId ? 'customer' : 'provider';
-  const price = o!.price_cents / 100;
+  const price = o!.price_cents / 100; // Fahrerpreis
+  const service = (o!.service_cents ?? 0) / 100;
   const fee = (o!.fee_cents ?? Math.round(o!.price_cents * config.platformFeePercent / 100)) / 100;
   const company = companyOut(o!.driver_id);
   const year = new Date(o!.delivered_at).getFullYear();
@@ -25,7 +27,9 @@ export function receipt(orderId: string, userId: string) {
     service: { title: o!.title, category: o!.category, size: o!.size, helpers: o!.helpers ?? 0, date: o!.win_date, slot: o!.win_slot, from: o!.pickup_district, to: o!.drop_district },
     customer: { name: name(o!.customer_id) },
     provider: { name: company?.name ?? name(o!.driver_id), company: company ? { legalForm: company.legalForm, address: [company.street, [company.zip, company.city].filter(Boolean).join(' ')].filter(Boolean).join(', '), vatId: company.vatId } : null },
-    price,
+    // Kunde: Endpreis inkl. Servicepauschale; Anbieter: sein Preis
+    price: role === 'customer' ? orderCustomerCents(o!)! / 100 : price,
+    ...(role === 'customer' && service > 0 ? { serviceFee: service } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
     ...(role === 'provider' ? { fee, feePercent: config.platformFeePercent, net: Math.round((price - fee) * 100) / 100 } : {}),
     note: role === 'customer'

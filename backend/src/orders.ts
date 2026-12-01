@@ -13,6 +13,7 @@ import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
+import { customerCents, orderCustomerCents, serviceCents } from './pricing.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
@@ -57,11 +58,12 @@ export function orderView(o: Row, auth: Auth) {
     pickup: { district: o.pickup_district, zip: o.pickup_zip },
     drop: { district: o.drop_district, zip: o.drop_zip },
     notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o),
-    price: o.price_cents != null ? o.price_cents / 100 : null,
+    // Kunde (und Admin): Endpreis inkl. Servicepauschale; Fahrer: sein eigener Preis
+    price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
     times: { confirmed: o.confirmed_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
     delay: delay ? { time: delay.new_time, reason: delay.reason, status: delay.status, at: delay.created_at } : null,
     cancelledBy: o.cancelled_by,
-    direct: directOut(o),
+    direct: directOut(o, !!isOwner || auth.role === 'admin'),
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
@@ -94,11 +96,11 @@ export function orderView(o: Row, auth: Auth) {
   return base;
 }
 /** Direktbuchung über ein Fahrer-Angebot: Angebot, Festpreis und ob der Anbieter noch bestätigen muss */
-function directOut(o: Row) {
+function directOut(o: Row, forCustomer: boolean) {
   if (!o.listing_id) return null;
   const l = one('SELECT id, title, price_cents, driver_id FROM listings WHERE id = ?', o.listing_id);
   if (!l) return null;
-  return { listingId: l.id, listingTitle: l.title, price: l.price_cents / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
+  return { listingId: l.id, listingTitle: l.title, price: (forCustomer ? customerCents(l.price_cents) : l.price_cents) / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
 }
 const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at } : null;
 export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
@@ -146,7 +148,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ? WHERE id = ?', listing.id, listing.driver_id, oid);
-      event(oid, `Direkt gebucht: „${listing.title}“ zum Festpreis ${money(listing.price_cents)}`);
+      event(oid, `Direkt gebucht: „${listing.title}“ zum Festpreis ${money(customerCents(listing.price_cents))}`);
     } else event(oid, 'Anfrage veröffentlicht');
   });
   if (listing) notifyDirectBooking(listing, oid, title, slot);
@@ -171,7 +173,7 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
-    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, now(), o.id);
+    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCents(), now(), o.id);
     event(o.id, eventText);
     postMessage(`order:${o.id}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
   });
@@ -194,8 +196,8 @@ export function acceptDirect(auth: Auth, orderId: string) {
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
   const fid = id('f');
   run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, now(), now());
-  confirmWithOffer(o, one('SELECT * FROM offers WHERE id = ?', fid)!, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${money(l.price_cents)})`);
-  notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Buchung bestätigt', body: `${userName(auth.userId)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Festpreis ${money(l.price_cents)}.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
+  confirmWithOffer(o, one('SELECT * FROM offers WHERE id = ?', fid)!, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${money(customerCents(l.price_cents))})`);
+  notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Buchung bestätigt', body: `${userName(auth.userId)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Festpreis ${money(customerCents(l.price_cents))}.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   return getOrder(orderId);
 }
 /** Anbieter lehnt ab: Die Anfrage wird für alle Fahrer im Umkreis veröffentlicht */
@@ -289,9 +291,9 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   if (existing) run(`UPDATE offers SET price_cents = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, now(), existing.id);
   else run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?, ?)`, id('f'), orderId, auth.userId, cents, now(), now());
   const name = userName(auth.userId);
-  event(orderId, `Angebot von ${name}: ${money(cents)}`);
+  event(orderId, `Angebot von ${name}: ${money(customerCents(cents))}`); // Verlauf sieht der Kunde → Endpreis
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
-  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(cents)} an.`, link: { screen: 'customer/offers', params: { id: orderId } }, image: uploadUrl(o.image) ?? undefined });
+  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(customerCents(cents))} an.`, link: { screen: 'customer/offers', params: { id: orderId } }, image: uploadUrl(o.image) ?? undefined });
   return { offerCount: n, order: orderView(getOrder(orderId), auth) };
 }
 export function withdrawOffer(auth: Auth, orderId: string) {
@@ -380,7 +382,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
     // zuvor abgelehnte Angebote werden wieder gültig
     run(`UPDATE offers SET status = 'pending', updated_at = ? WHERE order_id = ? AND status = 'rejected'`, now(), orderId);
-    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
+    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
   });
