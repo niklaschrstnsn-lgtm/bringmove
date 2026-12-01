@@ -96,3 +96,20 @@ test('Privater Fahrer bleibt unverändert', async () => {
   assert.equal(r.body.user.accountType, 'driver'); assert.equal(r.body.user.company, undefined);
   assert.equal((await call('GET', '/company', r.body.token)).status, 404);
 });
+
+test('Live-Selfie wird vom Team geprüft, nicht sofort bestätigt', async () => {
+  const r0 = await call('POST', '/auth/register', undefined, { ...base, email: 'selfie@fahrer.de', role: 'driver', acceptTerms: true });
+  const t = r0.body.token as string, uid = r0.body.user.id as string;
+  let r = await call('POST', '/driver/selfie', t, { photoId: await upload(t) });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.driver.selfieStatus, 'checking');
+  assert.equal(r.body.driver.online, false);
+  // Ablehnen braucht einen Grund, danach muss ein neues Selfie her
+  assert.equal((await call('POST', `/admin/drivers/${uid}/selfie-reject`, undefined, {})).status, 400);
+  r = await call('POST', `/admin/drivers/${uid}/selfie-reject`, undefined, { reason: 'Gesicht nicht erkennbar.' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await call('GET', '/me', t)).body.driver.selfieStatus, 'due');
+  assert.equal((await call('POST', `/admin/drivers/${uid}/selfie-ok`)).status, 409, 'nichts zu prüfen');
+  await call('POST', '/driver/selfie', t, { photoId: await upload(t) });
+  assert.equal((await call('POST', `/admin/drivers/${uid}/selfie-ok`)).status, 200);
+  assert.equal((await call('GET', '/me', t)).body.driver.selfieStatus, 'ok');
+});
