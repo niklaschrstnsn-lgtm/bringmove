@@ -13,6 +13,7 @@ import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
+import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents } from './pricing.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
@@ -57,6 +58,8 @@ export function orderView(o: Row, auth: Auth) {
     window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
     pickup: { district: o.pickup_district, zip: o.pickup_zip },
     drop: { district: o.drop_district, zip: o.drop_zip },
+    // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
+    weight: o.weight ?? null, ad: o.ad_url ? { url: o.ad_url, site: adSite(new URL(o.ad_url).hostname) } : null,
     notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o),
     // Kunde (und Admin): Endpreis inkl. Servicepauschale; Fahrer: sein eigener Preis
     price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
@@ -135,6 +138,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const date = str(b, 'date'), slot = str(b, 'slot');
   if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
+  const weight = weightFrom(b.weight), ad = adUrl(b.adUrl);
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
   const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers }) : null;
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
@@ -144,7 +148,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
       oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
-    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, oid);
+    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ? WHERE id = ?', listing.id, listing.driver_id, oid);

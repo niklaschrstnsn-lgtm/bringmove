@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { del, post, type Order } from '@/lib/api';
-import { ago, money, PRICE_HINT, carryLong } from '@/lib/format';
+import { ago, money, PRICE_HINT, carryLong, weightLabel } from '@/lib/format';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -41,8 +41,10 @@ function JobBody({ o }: { o: Order }) {
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         <Row icon="euro" label="Warenwert" value={money(o.value)} />
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
+      <AdButton o={o} />
       {taken ? <>
         <Info tone="grey">{o.driver === undefined && o.customer ? 'Du hast diesen Auftrag erhalten.' : mine?.status === 'rejected' ? 'Der Kunde hat sich für ein anderes Angebot entschieden.' : 'Dieser Auftrag ist nicht mehr verfügbar.'}</Info>
         {o.customer && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
@@ -63,6 +65,11 @@ function JobBody({ o }: { o: Order }) {
     </Screen>
   );
 }
+/** Link zur Verkaufsanzeige: Fotos, Maße, Beschreibung selbst ansehen */
+export function AdButton({ o }: { o: Order }) {
+  if (!o.ad) return null;
+  return <Button kind="outline" label={`Anzeige ansehen${o.ad.site ? ` (${o.ad.site})` : ''}`} onPress={() => { void Linking.openURL(o.ad!.url); }} />;
+}
 /** Direktbuchung über eines deiner Angebote: zum Festpreis bestätigen oder ablehnen */
 function DirectBooking({ o }: { o: Order }) {
   const { run, busy } = useAction();
@@ -81,8 +88,10 @@ function DirectBooking({ o }: { o: Order }) {
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         <Row icon="euro" label="Warenwert" value={money(o.value)} />
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
+      <AdButton o={o} />
       <Info>Lehnst du ab, wird die Anfrage für alle Fahrer in der Nähe sichtbar. Der Kunde wird informiert.</Info>
       <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Fahrer sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
         <Field icon="doc" label="Grund für den Kunden (optional)" value={reason} onChangeText={setReason} placeholder="z. B. Kein Termin frei" />

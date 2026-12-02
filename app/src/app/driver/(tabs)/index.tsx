@@ -24,6 +24,7 @@ export function JobCard({ o }: { o: Order }) {
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="pin" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={15} /><T size={13.5}>{o.window.label.replace(' Uhr', '')}</T></View>
         {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
+        {(o.weight === 'heavy' || !!o.ad) && <T w="semibold" size={13} color={C.navy}>{[o.weight === 'heavy' ? 'Schwer' : null, o.ad ? `Anzeige: ${o.ad.site ?? 'Link'}` : null].filter(Boolean).join(' · ')}</T>}
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="users" size={15} /><T size={13.5}>{o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · ' : ''}</T>{o.myOffer?.status === 'pending' && <T w="bold" size={13.5} color={C.green}>Dein Angebot: {money(o.myOffer.price)}</T>}</View>
       </View>
       <View style={{ justifyContent: 'center' }}><Icon name="right" size={20} /></View>

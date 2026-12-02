@@ -168,3 +168,24 @@ test('Fahrzeugkatalog: Modell wählen, Klasse und Ladefläche ergeben sich darau
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.recheck, true);
   assert.equal(r.body.user.driver.vehicle.name, 'Tesla Model Y'); assert.equal(r.body.user.driver.vehicle.model, 'other');
 });
+
+test('Gewichtseinschätzung und Link zur Anzeige', async () => {
+  const c = await verifiedCustomer('ad@kunde.de');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, weight: 'tonnen' })).status, 400);
+  assert.equal((await call('POST', '/orders', c.token, { ...order, adUrl: 'https://boese-seite.example/kleinanzeigen.de' })).body.error, 'ad_url', 'nur bekannte Marktplätze');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, adUrl: 'javascript:alert(1)' })).body.error, 'ad_url');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, adUrl: 'https://kleinanzeigen.de.evil.example/x' })).body.error, 'ad_url', 'kein Trick mit Subdomain');
+  let r = await call('POST', '/orders', c.token, { ...order, weight: 'heavy', adUrl: 'www.kleinanzeigen.de/s-anzeige/sessel/123-88-4977' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.weight, 'heavy');
+  assert.equal(r.body.ad.url, 'https://www.kleinanzeigen.de/s-anzeige/sessel/123-88-4977'); assert.equal(r.body.ad.site, 'Kleinanzeigen');
+  // Fahrer sieht beides schon vor dem Angebot
+  const d = await verifiedDriver('ad@fahrer.de', 'Adam');
+  r = await call('GET', `/orders/${r.body.id}`, d.token);
+  assert.equal(r.body.weight, 'heavy'); assert.equal(r.body.ad.site, 'Kleinanzeigen');
+  // ohne Angaben: null
+  r = await call('POST', '/orders', c.token, order);
+  assert.equal(r.body.weight, null); assert.equal(r.body.ad, null);
+  r = await call('POST', '/orders', c.token, { ...order, adUrl: 'https://m.facebook.com/marketplace/item/42' });
+  assert.equal(r.body.ad.site, 'Facebook Marketplace');
+});
