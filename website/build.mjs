@@ -33,11 +33,12 @@ export function readDomain() {
   const cfg = readFileSync(join(ROOT, '../backend/src/config.ts'), 'utf8');
   const feePercent = Number(cfg.match(/PLATFORM_FEE_PERCENT \?\? (\d+)/)[1]);
   const minPayout = Number(cfg.match(/MIN_PAYOUT_EUR \?\? (\d+)/)[1]);
+  const serviceFee = Number(cfg.match(/SERVICE_FEE_CENTS \?\? (\d+)/)?.[1] ?? 0) / 100;
   // Einsatzgebiet der Fahrer (Umkreis-Stufen in km) – optional, falls area.ts (noch) fehlt
   let radius = [];
   try { radius = JSON.parse(readFileSync(join(ROOT, '../backend/src/area.ts'), 'utf8').match(/RADIUS_OPTIONS = (\[[^\]]+\])/)[1]); } catch { /* ohne Einsatzgebiet */ }
   if (districts.length < 3 || !categories.length || !maxValue || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
-  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius };
+  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius, serviceFee };
 }
 const D = readDomain();
 
@@ -148,8 +149,9 @@ const social = Object.entries(config.social).filter(([, u]) => u);
 const vars = {
   year,
   maxValue: `${D.maxValue} €`,
-  feePercent: `${D.feePercent} %`,
+  feePercent: `${D.feePercent}&nbsp;%`,
   minPayout: `${D.minPayout} €`,
+  serviceFee: `${D.serviceFee.toFixed(2).replace('.', ',')}&nbsp;€`,
   categoryList: D.categories.join(', '),
   prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',
   districtNames: D.districts.map(d => d.name.replace('Darmstadt-', '')).join(', '),
@@ -193,7 +195,7 @@ function render(html, page) {
 
 function faqSchema(html) {
   const items = [...html.matchAll(/<details class="faq-item"[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>\s*<div class="faq-a">([\s\S]*?)<\/div>\s*<\/details>/g)]
-    .map(m => ({ q: m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), a: m[2].replace(/<span class="todo"[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }));
+    .map(m => ({ q: m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), a: m[2].replace(/<span class="todo"[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&').replace(/[ \t\n\r]+/g, ' ').trim() }));
   if (!items.length) return null;
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(i => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) };
 }
