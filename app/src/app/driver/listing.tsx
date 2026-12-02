@@ -42,7 +42,14 @@ function Editor({ l }: { l?: Listing }) {
   const pick = async (front: boolean, setPic: (p: Pic) => void) => { const up = await run(() => pickAndUpload('camera', front)); if (up) setPic({ id: up.id, uri: up.local }); };
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF(x => ({ ...x, [k]: v }));
   const price = Number(f.price.replace(',', '.'));
-  const valid = f.title.trim().length >= 5 && price >= 5 && price <= 500 && (f.all || f.zips.length > 0) && !!driverPic && !!vehiclePic;
+  const missing = [
+    !driverPic && 'Foto von dir',
+    !vehiclePic && 'Foto von deinem Fahrzeug',
+    f.title.trim().length < 5 && 'Titel (mind. 5 Zeichen)',
+    !(price >= 5 && price <= 500) && 'Festpreis zwischen 5 und 500 €',
+    !(f.all || f.zips.length > 0) && 'mindestens ein Stadtteil',
+  ].filter(Boolean) as string[];
+  const valid = missing.length === 0;
   const toggleZip = (z: string) => set('zips')(f.zips.includes(z) ? f.zips.filter(x => x !== z) : [...f.zips, z]);
   async function save() {
     const body = { title: f.title, description: f.description, price, maxSize: f.maxSize, helpers: f.helpers, zips: f.all ? 'all' : f.zips, ...(l ? { active: f.active } : {}),
@@ -52,7 +59,7 @@ function Editor({ l }: { l?: Listing }) {
     if (r) { await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); await queryClient.invalidateQueries({ queryKey: ['listings'] }); router.back(); }
   }
   return (
-    <Screen header={<HeaderSub title={l ? 'Angebot bearbeiten' : 'Neues Angebot'} />} footer={<Button label={l ? 'Speichern' : 'Veröffentlichen'} disabled={!valid} loading={busy} onPress={save} />}>
+    <Screen header={<HeaderSub title={l ? 'Angebot bearbeiten' : 'Neues Angebot'} />} footer={<View style={{ gap: 8 }}>{!valid && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={l ? 'Speichern' : 'Veröffentlichen'} disabled={!valid} loading={busy} onPress={save} /></View>}>
       {l && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><View><T w="bold" size={16} color={C.navy}>{f.active ? 'Aktiv' : 'Pausiert'}</T><T size={13} color={C.muted}>{f.active ? 'Kunden sehen und buchen dieses Angebot.' : 'Für Kunden unsichtbar.'}</T></View><Toggle value={f.active} onChange={set('active')} /></View>}
       <T w="bold" size={16} color={C.navy}>Fotos</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>

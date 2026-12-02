@@ -41,5 +41,5 @@ Dritter Chat „Futures-Chat-Verbindung“ (Feature-Chat) baut neue Features auf
 
 ## Offene Punkte
 1. Erledigt (Feature-Chat): „Passwort vergessen?“ im Login und unter Passwort ändern (`app/src/app/forgot.tsx`), Hinweis „E-Mail noch nicht bestätigt – erneut senden“ (`components/EmailVerify.tsx`) in Profil und Identitätsprüfung. Offen: Fahrer einladen / mehrere Fahrer pro Unternehmen.
-2. Entschieden: 10 % Vermittlungsprovision vom Fahrerpreis, keine Kundengebühr, Mindestauszahlung 10 €, Domain bringmove.de (bringmove.com leitet weiter), Kontakt bringmove@gmail.com. Noch vom Nutzer zu entscheiden: Zahlungsanbieter für die Kundenzahlung, Hosting, App-Store-Konten.
+2. Entschieden: 10 % Vermittlungsprovision vom Fahrerpreis, Servicepauschale 2 € im Kundenpreis (in der FAQ erwähnt, siehe oben), Mindestauszahlung 10 €, Domain bringmove.de (bringmove.com leitet weiter), Kontakt bringmove@gmail.com. Noch vom Nutzer zu entscheiden: Zahlungsanbieter für die Kundenzahlung, Hosting, App-Store-Konten.
 3. Noch nie auf einem echten Gerät getestet (nur Web). Bilder in `app/assets/images/brand/` stammen aus dem Design-Entwurf → vor dem Store-Start durch lizenzierte Fotos ersetzen.
