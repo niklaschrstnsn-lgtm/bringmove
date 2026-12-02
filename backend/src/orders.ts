@@ -70,7 +70,7 @@ export function orderView(o: Row, auth: Auth) {
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name, sellerPhone: o.seller_phone },
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
       drop: { street: o.drop_street, zip: o.drop_zip, district: o.drop_district },
       driver: o.driver_id ? driverPublic(o.driver_id) : null,
       pickupCode: ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
@@ -83,7 +83,7 @@ export function orderView(o: Row, auth: Auth) {
     });
   } else if (isDriver) {
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name, sellerPhone: o.seller_phone },
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
       drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
       customer: { name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
@@ -134,7 +134,11 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   if (value > MAX_VALUE_CENTS) fail(400, 'value_too_high', 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.');
   const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
   const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
-  const seller = str(b, 'sellerName', { min: 2, max: 80 }), sellerPhone = normPhone(str(b, 'sellerPhone'));
+  // Verkäufer: Name (für die Klingel) und Handynummer sind freiwillig. Ohne Nummer geht keine SMS raus –
+  // der Kunde gibt den Abholcode dann selbst weiter (z. B. im Kleinanzeigen-Chat), siehe confirmWithOffer.
+  const seller = str(b, 'sellerName', { optional: true, max: 80 });
+  const sellerPhoneRaw = str(b, 'sellerPhone', { optional: true, max: 40 });
+  const sellerPhone = sellerPhoneRaw ? normPhone(sellerPhoneRaw) : '';
   const date = str(b, 'date'), slot = str(b, 'slot');
   if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
@@ -182,7 +186,8 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
     postMessage(`order:${o.id}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
   });
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
-  void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+  if (o.seller_phone) void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+  else notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
 }
 
 /* ---------- Direktbuchung über ein Fahrer-Angebot ---------- */
