@@ -54,17 +54,52 @@
         <li class="reveal"><span class="flow-n">4</span><bm-icon name="key" size="26"></bm-icon><h3>Abholen</h3><p>Beim Verkäufer bestätigst du die Abholung mit seinem Code und machst zwei Fotos vom Gegenstand.</p></li>
         <li class="reveal"><span class="flow-n">5</span><bm-icon name="home" size="26"></bm-icon><h3>Liefern</h3><p>Beim Kunden: zwei Fotos, Übergabecode eingeben, fertig. Danach bewertet ihr euch gegenseitig.</p></li>
       </ol>
-      <div class="pay-note reveal">
-        <bm-icon name="wallet" size="28"></bm-icon>
-        <div>
+      <div class="pay reveal">
+        <figure class="pay-photo">
+          <img src="/assets/img/photos/fahrer-verdienst-760.webp" srcset="/assets/img/photos/fahrer-verdienst-760.webp 760w, /assets/img/photos/fahrer-verdienst-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="1050" loading="lazy" decoding="async" alt="Ein Fahrer zeigt lächelnd sein Handy mit dem Abschluss-Bildschirm der BringMove-App: Fahrt abgeschlossen, Verdienst plus 21,60 Euro nach 10 Prozent Provision">
+          <figcaption>App-Ansicht mit Beispieldaten</figcaption>
+        </figure>
+        <div class="pay-copy">
+          <span class="pay-ic"><bm-icon name="wallet" size="26"></bm-icon></span>
           <h3>Deine Vergütung</h3>
-          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Nach der Übergabe wird er deinem Guthaben gutgeschrieben – abzüglich {{feePercent}} Vermittlungsprovision für BringMove. Ab {{minPayout}} Guthaben beantragst du in der App eine Auszahlung auf dein Konto; die Überweisung dauert meist 1–2 Werktage. Für Kunden gibt es keine zusätzliche Gebühr, dein Angebot bleibt also der Endpreis.</p>
+          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Nach der Übergabe wird er deinem Guthaben gutgeschrieben – abzüglich {{feePercent}} Vermittlungsprovision für BringMove.</p>
+          <ul class="checks">
+            <li><bm-icon name="check" size="20"></bm-icon><span>Den Betrag siehst du direkt nach der Übergabe in der App.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Auszahlung ab <b>{{minPayout}}</b> Guthaben, meist in 1–2 Werktagen auf deinem Konto.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Kunden sehen vorher einen festen Endpreis – es wird nicht nachverhandelt.</span></li>
+          </ul>
         </div>
+      </div>
       </div>
     </div>
   </section>
 
   <!-- ============ FLEXIBILITÄT ============ -->
+  <section class="section section--tight" id="festpreis" aria-labelledby="fp-title">
+    <div class="container">
+      <div class="listing-promo reveal">
+        <div class="lp-copy">
+          <p class="kicker">Neu: Dein eigenes Angebot</p>
+          <h2 id="fp-title" class="h2">Biete dich mit Festpreis an.</h2>
+          <p class="sub">Neben Angeboten auf Anfragen kannst du dich selbst anbieten: Kunden finden dich unter „Fahrer mit Festpreis“, schreiben dich an und buchen direkt.</p>
+          <ul class="checks">
+            <li><bm-icon name="check" size="20"></bm-icon><span>Bis zu <b>5 aktive Angebote</b> mit Titel, Beschreibung und Festpreis</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Du legst fest: maximale Größe, Stadtteile und wie viele Helfer du mitbringst</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Pflicht: ein Foto von dir und von deinem Fahrzeug – das schafft Vertrauen</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Jede Buchung bestätigst oder lehnst du ab. Es gelten die üblichen {{feePercent}} Vermittlungsprovision.</span></li>
+          </ul>
+        </div>
+        <div class="lp-card" aria-hidden="true">
+          <div class="lp-head"><span class="lp-av">JM</span><div><b>Kombi-Transporte Darmstadt</b><small>Jonas M. · Kombi</small></div></div>
+          <div class="lp-price"><b>29,00 €</b><small>Festpreis</small></div>
+          <div class="lp-tags"><span>bis Größe M</span><span>1 Helfer</span><span>Bessungen, Mitte, Ost</span></div>
+          <div class="lp-btns"><span class="lp-btn lp-btn--ghost">Anschreiben</span><span class="lp-btn">Buchen</span></div>
+          <p class="lp-note">Beispiel</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="section section--tint" id="flexibel" aria-labelledby="flex-title">
     <div class="container">
       <header class="section-head reveal">
@@ -180,6 +215,7 @@
       <div class="faq" data-faq>
         <details class="faq-item"><summary>Wie kann ich Fahrer werden?</summary><div class="faq-a"><p>Trag dich jetzt auf dieser Seite ein. Sobald die App verfügbar ist, schicken wir dir eine E-Mail. Dann registrierst du dich in der App, lädst deine Unterlagen hoch und kannst nach der Prüfung loslegen.</p></div></details>
         <details class="faq-item"><summary>Muss ich ein eigenes Auto besitzen?</summary><div class="faq-a"><p>Du brauchst ein Auto, mit dem du die Aufträge fährst – BringMove stellt keine Fahrzeuge. In der App hinterlegst du Fahrzeugtyp, Kennzeichen und Ladefläche. Ändern sich Fahrzeugtyp oder Kennzeichen, gibt es eine kurze Neuprüfung. <bm-todo>Regel zu Fahrzeugen, die nicht auf den Fahrer zugelassen sind, ergänzen.</bm-todo></p></div></details>
+        <details class="faq-item"><summary>Kann ich mich selbst mit Festpreis anbieten?</summary><div class="faq-a"><p>Ja. Nach der Prüfung legst du in der App bis zu 5 aktive Angebote an: Titel, Beschreibung, Festpreis, maximale Größe, die Stadtteile, in denen du fährst, und wie viele Helfer du mitbringst – dazu ein Foto von dir und von deinem Fahrzeug. Kunden können dich anschreiben und direkt buchen. Du bestätigst jede Buchung oder lehnst sie ab; dann wird die Anfrage für andere Fahrer sichtbar. Es gilt dieselbe Vermittlungsprovision von {{feePercent}}.</p></div></details>
         <details class="faq-item"><summary>Wie verdiene ich Geld?</summary><div class="faq-a"><p>Du gibst für einen Auftrag ein Angebot mit deinem Preis ab. Nimmt der Kunde es an und lieferst du den Gegenstand, erhältst du die vereinbarte Vergütung. Wie viel du verdienst, hängt davon ab, wie oft du fährst und welche Preise du anbietest – feste Einnahmen versprechen wir nicht.</p></div></details>
         <details class="faq-item"><summary>Kann ich selbst entscheiden, welche Aufträge ich annehme?</summary><div class="faq-a"><p>Ja. Du entscheidest, wann du online gehst und für welche Aufträge du ein Angebot abgibst. Musst du einen angenommenen Auftrag doch absagen, wird die Anfrage für andere Fahrer wieder geöffnet – für Kunden ist Verlässlichkeit aber wichtig.</p></div></details>
         <details class="faq-item"><summary>Welche Aufträge sehe ich?</summary><div class="faq-a"><p>Aufträge in deinem Einsatzgebiet: Du legst in der App deinen Standort und einen Umkreis von {{radiusRange}} fest. Neue und wieder freie Aufträge darin meldet dir die App. Zu jedem Auftrag siehst du die Entfernung, Größe, Fotos, Zeitfenster, Stockwerke mit oder ohne Aufzug und ob der Kunde Helfer zum Tragen wünscht. Wenn du willst, kannst du dir auch alle Aufträge im Startgebiet anzeigen lassen.</p></div></details>
@@ -188,7 +224,7 @@
         <details class="faq-item"><summary>Welche Voraussetzungen gelten?</summary><div class="faq-a"><p>Du bist mindestens 18 Jahre alt, hast einen gültigen Führerschein und Ausweis, ein Auto für die Fahrten und ein Smartphone mit Kamera und Standortfreigabe. Die Aufträge liegen in Darmstadt und Umgebung.</p></div></details>
         <details class="faq-item"><summary>Wie werde ich freigeschaltet?</summary><div class="faq-a"><p>Wir prüfen deinen Ausweis, deinen Führerschein, dein Live-Selfie und deine Fahrzeugdaten. Das dauert meist 1–2 Werktage. Danach kannst du online gehen. Wird die Prüfung nicht bestätigt, kannst du deine Unterlagen erneut einreichen. Von Zeit zu Zeit bittet dich die App um ein neues Live-Selfie.</p></div></details>
         <details class="faq-item"><summary>Wie funktioniert die Vergütung?</summary><div class="faq-a"><p>Vereinbart wird der Preis aus deinem angenommenen Angebot. Nach der Übergabe schreibt die App dir den Betrag abzüglich {{feePercent}} Vermittlungsprovision gut. Du hinterlegst einmal dein Konto (IBAN) und beantragst ab {{minPayout}} Guthaben eine Auszahlung – meist ist das Geld nach 1–2 Werktagen da. Ist zu einem Auftrag noch ein Problem offen, wird dieser Betrag erst nach der Klärung freigegeben.</p></div></details>
-        <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du fährst mit deinem eigenen Auto – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. BringMove behält von jedem abgeschlossenen Auftrag {{feePercent}} als Vermittlungsprovision ein. Eine Anmelde- oder Monatsgebühr gibt es nicht.</p></div></details>
+        <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du fährst mit deinem eigenen Auto – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. BringMove behält von jedem abgeschlossenen Auftrag {{feePercent}} als Vermittlungsprovision ein. Eine Anmelde- oder Monatsgebühr gibt es nicht. Kunden zahlen deinen Preis plus eine Servicepauschale von {{serviceFee}} an BringMove – das geht nicht von deinem Verdienst ab.</p></div></details>
         <details class="faq-item"><summary>Was passiert bei Problemen mit einem Auftrag?</summary><div class="faq-a"><p>Du meldest das Problem direkt in der App – etwa wenn der Verkäufer nicht erreichbar ist, der Gegenstand nicht ins Auto passt oder von der Beschreibung abweicht. Bei Verspätung schlägst du eine neue Zeit vor; bis der Kunde sie bestätigt, gilt das alte Zeitfenster. Der Support ist per Chat erreichbar.</p></div></details>
         <details class="faq-item"><summary>Kann ich als Unternehmen mitmachen?</summary><div class="faq-a"><p>Ja. Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister registrieren sich in der App „Als Transportunternehmen“. Wir prüfen die Firmendaten, einen Nachweis wie Gewerbeanmeldung oder Handelsregisterauszug und die Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung, bei Fahrzeugen über 3,5 t zusätzlich die Güterkraftverkehrserlaubnis. Die Vergütung geht auf das Firmenkonto.</p></div></details>
         <details class="faq-item"><summary>Wie kann ich mich anmelden?</summary><div class="faq-a"><p>Im Moment über das Formular auf dieser Seite. Sobald die App in den Stores ist, meldest du dich direkt in der App an.</p></div></details>
