@@ -98,7 +98,7 @@ export default function Profile() {
         </>}
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
         <Card onPress={() => router.push('/driver/area')}>
-          <Row icon="pin" label={d.workArea?.baseDistrict ?? 'Kein fester Standort'} value={`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`} right={<Icon name="right" size={18} />} />
+          <Row icon="pin" label={<View style={{ gap: 2 }}><T size={15.5}>{d.workArea?.baseDistrict ?? 'Kein fester Standort'}</T><T size={13.5} color={C.muted}>{`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`}</T></View>} right={<Icon name="right" size={18} />} />
         </Card>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>

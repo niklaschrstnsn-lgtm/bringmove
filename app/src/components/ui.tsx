@@ -177,8 +177,8 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 export function Row({ icon, label, value, onPress, right, top }: { icon?: IconName; label: ReactNode; value?: ReactNode; onPress?: () => void; right?: ReactNode; top?: boolean }) {
   const body = <>
     {icon && <Icon name={icon} size={22} />}
-    <View style={{ flex: 1 }}>{typeof label === 'string' ? <T size={15.5}>{label}</T> : label}</View>
-    {value != null && (typeof value === 'string' ? <T w="medium" size={15} style={{ textAlign: 'right' }}>{value}</T> : value)}
+    <View style={{ flex: 1, minWidth: 96 }}>{typeof label === 'string' ? <T size={15.5}>{label}</T> : label}</View>
+    {value != null && (typeof value === 'string' ? <T w="medium" size={15} style={{ textAlign: 'right', flexShrink: 1, maxWidth: '55%' }}>{value}</T> : value)}
     {right}{onPress && !right && <Icon name="right" size={20} />}
   </>;
   const s = [st.listRow, top && { alignItems: 'flex-start' as const }];
