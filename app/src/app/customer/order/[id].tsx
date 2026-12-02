@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
 import { post } from '@/lib/api';
 import { ago, dmy, firstName, hm, money, rating, carryLong } from '@/lib/format';
 
@@ -13,11 +14,21 @@ export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
   const { run, busy } = useAction();
+  const { showToast } = useSession();
   const [cancel, setCancel] = useState(false);
   if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
   const o = q.data, d = o.driver;
   const ride = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'].includes(o.status);
   const chat = () => router.push(`/chat/${encodeURIComponent(o.thread!)}`);
+  // Verkäufer ohne Handynummer: Kunde schickt den Abholcode selbst (Teilen-Menü, im Browser notfalls Zwischenablage)
+  const shareCode = async () => {
+    const msg = `Hallo! ${d ? firstName(d.name) : 'Der Fahrer'} von BringMove holt „${o.title}“ ab (${o.window.label}). Bitte nenne ihm bei der Übergabe diesen Abholcode: ${o.pickupCode}`;
+    try { await Share.share({ message: msg }); }
+    catch {
+      try { await (globalThis as any).navigator?.clipboard?.writeText(msg); showToast({ title: 'Nachricht kopiert', text: 'Füge sie im Chat mit dem Verkäufer ein.' }); }
+      catch { showToast({ title: 'Teilen nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` }); }
+    }
+  };
   return (
     <Screen header={<HeaderSub title="Auftrag" />}>
       {o.delay?.status === 'pending' && d && <Task icon="clock" title={`${d.name} verspätet sich`} text={`Neue Ankunftszeit: ${o.delay.time} Uhr statt ${o.window.slot} Uhr`}><Button label="Antworten" onPress={() => router.push(`/customer/delay/${o.id}`)} style={{ marginTop: 8 }} /></Task>}
@@ -42,7 +53,9 @@ export default function OrderDetail() {
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
-      {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} /><T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName} gesendet. {firstName(d.name)} braucht ihn bei der Abholung.</T></Card>}
+      {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} />{o.pickup.codeVia === 'customer'
+        ? <><T size={13.5}>Schick diesen Code dem Verkäufer, z. B. im Kleinanzeigen-Chat. Er nennt ihn {firstName(d.name)} bei der Übergabe.</T><Button label="Code an Verkäufer schicken" kind="outline" onPress={shareCode} /></>
+        : <T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName || 'den Verkäufer'} gesendet. {firstName(d.name)} braucht ihn bei der Abholung.</T>}</Card>}
       {ride && d && (o.status === 'at_dropoff'
         ? <Card padded style={{ gap: 8 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${o.id}`)} /></Card>
         : <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="lock" size={22} color={C.muted} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><T size={13} color={C.muted}>Wird freigegeben, sobald {firstName(d.name)} am Lieferort ist.</T></View></Card>)}

@@ -25,8 +25,7 @@ function errorsFor(r: Req, step: number) {
   if (step === 2) {
     if (r.pickupStreet.trim().length < 5 || !/\d/.test(r.pickupStreet)) e.pickupStreet = 'Bitte Straße und Hausnummer angeben.';
     if (!DISTRICTS[r.pickupZip]) e.pickupZip = /^\d{5}$/.test(r.pickupZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
-    if (r.sellerName.trim().length < 2) e.sellerName = 'Bitte gib den Namen des Verkäufers an.';
-    if (r.sellerPhone.replace(/\D/g, '').length < 9) e.sellerPhone = 'Bitte gültige Handynummer angeben.';
+    if (!r.noSellerPhone && r.sellerPhone.replace(/\D/g, '').length < 9) e.sellerPhone = r.sellerPhone.trim() ? 'Bitte gültige Handynummer angeben.' : 'Bitte gib die Handynummer an – oder wähle unten, dass der Verkäufer keine angeben möchte.';
   }
   if (step === 3) {
     if (r.dropStreet.trim().length < 5 || !/\d/.test(r.dropStreet)) e.dropStreet = 'Bitte Straße und Hausnummer angeben.';
@@ -64,7 +63,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
-      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}) };
+      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}) };
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
     const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
     const start = (draft as Req) ?? withHome;
@@ -162,14 +161,17 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       {step === 2 && <>
         <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
         <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="z. B. Heidelberger Straße 12" error={errs.pickupStreet} />
-        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="64285" error={errs.pickupZip} />
+        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="z. B. 64285" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
         <Select icon="stairs" label="Stockwerk" value={String(r.pickupFloor ?? 0)} onChange={(v: string) => set('pickupFloor')(Number(v))} options={FLOORS} />
         {(r.pickupFloor ?? 0) > 0 && <Check on={!!r.pickupElevator} onPress={() => set('pickupElevator')(!r.pickupElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <T w="bold" size={16} color={C.navy}>Verkäufer</T>
-        <Field icon="user" label="Name des Verkäufers" value={r.sellerName} onChangeText={set('sellerName')} error={errs.sellerName} />
-        <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />
-        <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Fahrer die Abholung bestätigen.</Info>
+        <Field icon="user" label="Name an der Klingel (optional)" value={r.sellerName} onChangeText={set('sellerName')} placeholder="z. B. Schneider" />
+        {!r.noSellerPhone && <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />}
+        <Check on={!!r.noSellerPhone} onPress={() => setR(x => ({ ...x, noSellerPhone: !x.noSellerPhone }))} label="Der Verkäufer möchte keine Handynummer angeben" />
+        <Info>{r.noSellerPhone
+          ? 'Kein Problem: Nach der Bestätigung siehst du den 6-stelligen Abholcode in der App und schickst ihn dem Verkäufer selbst – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.'
+          : 'Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Fahrer die Abholung bestätigen. Die Nummer nutzen wir nur für diesen Auftrag.'}</Info>
       </>}
       {step === 3 && <>
         <Title t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />

@@ -111,7 +111,7 @@ export type Order = {
   id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number; image: string | null; photos: string[];
   status: OrderStatus; reopened: boolean; createdAt: number;
   window: { date: string; slot: string; originalSlot: string | null; label: string };
-  pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };
+  pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry; distanceKm?: number | null;
