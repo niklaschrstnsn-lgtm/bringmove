@@ -13,6 +13,7 @@ import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
+import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents } from './pricing.ts';
 
 export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
@@ -57,6 +58,8 @@ export function orderView(o: Row, auth: Auth) {
     window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
     pickup: { district: o.pickup_district, zip: o.pickup_zip },
     drop: { district: o.drop_district, zip: o.drop_zip },
+    // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
+    weight: o.weight ?? null, ad: o.ad_url ? { url: o.ad_url, site: adSite(new URL(o.ad_url).hostname) } : null,
     notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o),
     // Kunde (und Admin): Endpreis inkl. Servicepauschale; Fahrer: sein eigener Preis
     price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
@@ -67,7 +70,7 @@ export function orderView(o: Row, auth: Auth) {
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name, sellerPhone: o.seller_phone },
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
       drop: { street: o.drop_street, zip: o.drop_zip, district: o.drop_district },
       driver: o.driver_id ? driverPublic(o.driver_id) : null,
       pickupCode: ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
@@ -80,7 +83,7 @@ export function orderView(o: Row, auth: Auth) {
     });
   } else if (isDriver) {
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name, sellerPhone: o.seller_phone },
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
       drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
       customer: { name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
@@ -131,10 +134,15 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   if (value > MAX_VALUE_CENTS) fail(400, 'value_too_high', 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.');
   const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
   const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
-  const seller = str(b, 'sellerName', { min: 2, max: 80 }), sellerPhone = normPhone(str(b, 'sellerPhone'));
+  // Verkäufer: Name (für die Klingel) und Handynummer sind freiwillig. Ohne Nummer geht keine SMS raus –
+  // der Kunde gibt den Abholcode dann selbst weiter (z. B. im Kleinanzeigen-Chat), siehe confirmWithOffer.
+  const seller = str(b, 'sellerName', { optional: true, max: 80 });
+  const sellerPhoneRaw = str(b, 'sellerPhone', { optional: true, max: 40 });
+  const sellerPhone = sellerPhoneRaw ? normPhone(sellerPhoneRaw) : '';
   const date = str(b, 'date'), slot = str(b, 'slot');
   if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
+  const weight = weightFrom(b.weight), ad = adUrl(b.adUrl);
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
   const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers }) : null;
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
@@ -144,7 +152,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
       oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
-    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, oid);
+    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ? WHERE id = ?', listing.id, listing.driver_id, oid);
@@ -178,7 +186,8 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
     postMessage(`order:${o.id}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
   });
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
-  void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+  if (o.seller_phone) void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
+  else notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
 }
 
 /* ---------- Direktbuchung über ein Fahrer-Angebot ---------- */

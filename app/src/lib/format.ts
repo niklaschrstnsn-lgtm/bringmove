@@ -52,3 +52,18 @@ export function carryLong(c?: { helpers: number; pickupFloor: number; pickupElev
   if (!c) return 'Keine Angaben';
   return `${c.helpers ? `${c.helpers} Helfer zum Tragen` : 'Keine Helfer nötig'}\nAbholung: ${place(c.pickupFloor, c.pickupElevator)}\nLieferung: ${place(c.dropFloor, c.dropElevator)}`;
 }
+
+/* Gewicht ohne Waage */
+export const WEIGHTS: Record<string, { label: string; hint: string }> = {
+  light: { label: 'Leicht', hint: 'Eine Person trägt es locker (z. B. Karton, Stuhl)' },
+  medium: { label: 'Mittel', hint: 'Eine Person schafft es, aber anstrengend (z. B. Sessel, kleine Kommode)' },
+  heavy: { label: 'Schwer', hint: 'Braucht zwei Personen (z. B. Waschmaschine, Sofa)' },
+  unknown: { label: 'Weiß ich nicht', hint: 'Der Fahrer schätzt selbst, am besten anhand der Anzeige' },
+};
+export const weightLabel = (w?: string | null) => (w && WEIGHTS[w] ? WEIGHTS[w].label : null);
+/** Erlaubte Marktplätze für den Anzeigen-Link (gleiche Liste wie backend/src/adlink.ts) */
+const AD_DOMAINS = ['kleinanzeigen.de', 'ebay-kleinanzeigen.de', 'ebay.de', 'ebay.com', 'facebook.com', 'fb.com', 'vinted.de', 'markt.de'];
+export function adLinkOk(raw: string) {
+  const s = raw.trim(); if (!s) return true;
+  try { const h = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`).hostname.toLowerCase(); return AD_DOMAINS.some(d => h === d || h.endsWith(`.${d}`)); } catch { return false; }
+}

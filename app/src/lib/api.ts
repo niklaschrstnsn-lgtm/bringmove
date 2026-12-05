@@ -111,7 +111,7 @@ export type Order = {
   id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number; image: string | null; photos: string[];
   status: OrderStatus; reopened: boolean; createdAt: number;
   window: { date: string; slot: string; originalSlot: string | null; label: string };
-  pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };
+  pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry; distanceKm?: number | null;
@@ -124,6 +124,7 @@ export type Order = {
   myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
+  weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;
   direct?: { listingId: string; listingTitle: string; price: number; driver: DriverPublic | null; waiting: boolean } | null;
 };
 /** Fahrer-Angebot zum Festpreis */

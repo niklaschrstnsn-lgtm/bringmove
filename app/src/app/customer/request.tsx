@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Radio, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type Order } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, availableSlots, isoDate, money, carryLong } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, availableSlots, isoDate, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
@@ -21,12 +21,12 @@ function errorsFor(r: Req, step: number) {
     else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
     const v = Number(r.value.replace(',', '.'));
     if (!r.value || !(v > 0)) e.value = 'Bitte gib den Warenwert an.'; else if (v > 100) e.value = 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.';
+    if (r.adUrl && !adLinkOk(r.adUrl)) e.adUrl = 'Erlaubt sind Links zu Kleinanzeigen, eBay, Facebook Marketplace, Vinted und markt.de.';
   }
   if (step === 2) {
     if (r.pickupStreet.trim().length < 5 || !/\d/.test(r.pickupStreet)) e.pickupStreet = 'Bitte Straße und Hausnummer angeben.';
     if (!DISTRICTS[r.pickupZip]) e.pickupZip = /^\d{5}$/.test(r.pickupZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
-    if (r.sellerName.trim().length < 2) e.sellerName = 'Bitte gib den Namen des Verkäufers an.';
-    if (r.sellerPhone.replace(/\D/g, '').length < 9) e.sellerPhone = 'Bitte gültige Handynummer angeben.';
+    if (!r.noSellerPhone && r.sellerPhone.replace(/\D/g, '').length < 9) e.sellerPhone = r.sellerPhone.trim() ? 'Bitte gültige Handynummer angeben.' : 'Bitte gib die Handynummer an – oder wähle unten, dass der Verkäufer keine angeben möchte.';
   }
   if (step === 3) {
     if (r.dropStreet.trim().length < 5 || !/\d/.test(r.dropStreet)) e.dropStreet = 'Bitte Straße und Hausnummer angeben.';
@@ -64,7 +64,8 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
-      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}) };
+      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}),
+      weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '' };
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
     const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
     const start = (draft as Req) ?? withHome;
@@ -146,6 +147,15 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
         <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
         <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
         <Field icon="euro" label="Warenwert (bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
+        <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
+        <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {
+          // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
+          const maxHelpers = listing ? listing.helpers : 2;
+          return { ...x, weight: k, helpers: k === 'heavy' && !(x.helpers ?? 0) && maxHelpers > 0 ? 1 : x.helpers };
+        })} />)}</View>
+        {r.weight === 'heavy' && (listing ? listing.helpers > 0 : true) && <T size={13} color={C.muted}>Wir haben 1 Helfer vorgeschlagen – unten bei „Tragehilfe“ änderbar.</T>}
+        <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={set('adUrl')} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />
+        <T size={13} color={C.muted}>Der Fahrer sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen. Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de.</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 12, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
@@ -162,14 +172,17 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       {step === 2 && <>
         <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
         <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="z. B. Heidelberger Straße 12" error={errs.pickupStreet} />
-        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="64285" error={errs.pickupZip} />
+        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="z. B. 64285" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
         <Select icon="stairs" label="Stockwerk" value={String(r.pickupFloor ?? 0)} onChange={(v: string) => set('pickupFloor')(Number(v))} options={FLOORS} />
         {(r.pickupFloor ?? 0) > 0 && <Check on={!!r.pickupElevator} onPress={() => set('pickupElevator')(!r.pickupElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <T w="bold" size={16} color={C.navy}>Verkäufer</T>
-        <Field icon="user" label="Name des Verkäufers" value={r.sellerName} onChangeText={set('sellerName')} error={errs.sellerName} />
-        <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />
-        <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Fahrer die Abholung bestätigen.</Info>
+        <Field icon="user" label="Name an der Klingel (optional)" value={r.sellerName} onChangeText={set('sellerName')} placeholder="z. B. Schneider" />
+        {!r.noSellerPhone && <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />}
+        <Check on={!!r.noSellerPhone} onPress={() => setR(x => ({ ...x, noSellerPhone: !x.noSellerPhone }))} label="Der Verkäufer möchte keine Handynummer angeben" />
+        <Info>{r.noSellerPhone
+          ? 'Kein Problem: Nach der Bestätigung siehst du den 6-stelligen Abholcode in der App und schickst ihn dem Verkäufer selbst – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.'
+          : 'Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Fahrer die Abholung bestätigen. Die Nummer nutzen wir nur für diesen Auftrag.'}</Info>
       </>}
       {step === 3 && <>
         <Title t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />
@@ -191,7 +204,8 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
         <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={() => setStep(1)} />
-        <Sum icon="expand" label="Größe" value={`${r.size} · Warenwert ${money(Number(r.value.replace(',', '.')))}`} onPress={() => setStep(1)} />
+        <Sum icon="expand" label="Größe & Gewicht" value={`${r.size} · ${weightLabel(r.weight ?? 'unknown')} · Warenwert ${money(Number(r.value.replace(',', '.')))}`} onPress={() => setStep(1)} />
+        {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={() => setStep(2)} />
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
