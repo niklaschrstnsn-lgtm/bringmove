@@ -43,8 +43,8 @@ function PriceEstimate({ r }: { r: Req }) {
   if (!q.data) return null;
   return (
     <Soft style={{ gap: 4 }}>
-      <T w="bold" color={C.navy}>Übliche Preise: {q.data.min}–{q.data.max} €</T>
-      <T size={14}>Für einen Transport dieser Art. Fahrer schicken dir eigene Angebote – du wählst und zahlst nur den Endpreis.</T>
+      <T w="bold" color={C.navy}>Übliche Preise: ca. {q.data.min}–{q.data.max} €</T>
+      <T size={14}>Nur eine Schätzung für einen Transport dieser Art (Endpreis). Fahrer nennen ihren eigenen Preis – du wählst das passende Angebot.</T>
     </Soft>
   );
 }
