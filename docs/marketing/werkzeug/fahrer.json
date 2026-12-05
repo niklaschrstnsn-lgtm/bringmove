@@ -1,0 +1,14 @@
+{"shots": "/tmp/claude-0/tv/shots",
+ "segments": [
+  {"type":"film","file":"/tmp/claude-0/grok2/f01.mp4","dur":2.70},
+  {"type":"film","file":"/tmp/claude-0/grok2/f02.mp4","dur":1.70},
+  {"type":"film","file":"/tmp/claude-0/grok2/f03.mp4","dur":5.75},
+  {"type":"app","dur":4.95,"shots":[["03-job",0,420,560],["03b-job-price",2.9,466,466]],"texts":[["Nur, was in dein Auto passt",0.15,"h"],["Dein Preis. Deine Entscheidung.",3.05,"s"]],"taps":[[4.2,585,2411]]},
+  {"type":"app","dur":4.70,"shots":[["04-my-listings",0,120,300],["08-listing-public",2.85,0,160]],"texts":[["Dein Festpreis-Angebot",0.15,"h"],["Kunden buchen dich direkt",3.2,"s"]]},
+  {"type":"film","file":"/tmp/claude-0/grok2/f05.mp4","dur":1.90},
+  {"type":"app","dur":3.05,"shots":[["05-earnings",0,0,200]],"texts":[["Verdienst einfach aufs Konto",0.15,"h"]],"taps":[[1.6,585,600]]},
+  {"type":"film","file":"/tmp/claude-0/grok2/f07.mp4","dur":2.45},
+  {"type":"end","dur":3.20,"pill":1.4,"texts":[["BringMove",0.15,"xb",120,[255,255,255]],["Jetzt Fahrer werden",0.55,"xb",76,[255,214,102]],["Darmstadt und Umgebung",1.1,"sb",54,[255,255,255]]]}
+ ],
+ "captions": [["Du hast ein Auto und ab und zu Zeit?",0.0,2.6],["Dann verdien dir was dazu.",2.85,4.35],["Bei BringMove bringst du Möbel, Kartons",4.55,7.2],["und Kleinanzeigen-Käufe von A nach B.",7.2,10.0],["Geh online, wann es dir passt.",19.9,21.6],["Ob privat oder als Transportunternehmen:",24.85,27.1]]
+}

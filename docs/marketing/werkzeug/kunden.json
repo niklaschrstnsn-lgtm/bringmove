@@ -1,0 +1,14 @@
+{"shots": "/tmp/claude-0/tv/shots",
+ "segments": [
+  {"type":"film","file":"/tmp/claude-0/grok2/k01.mp4","dur":3.00},
+  {"type":"film","file":"/tmp/claude-0/grok2/k02.mp4","dur":1.95},
+  {"type":"film","file":"/tmp/claude-0/grok2/k03.mp4","dur":4.80},
+  {"type":"app","dur":6.50,"shots":[["03-book-step1",0,0,300],["03b-book-step1-scrolled",3.85,0,160]],"texts":[["In 1 Minute gebucht",0.15,"h"],["Link zur Anzeige einfach reinkopieren",4.0,"s"]]},
+  {"type":"app","dur":3.35,"shots":[["06-offers",0,0,400]],"texts":[["Fahrer schicken Angebote",0.15,"h"],["Endpreis vorher sichtbar",2.35,"s"]],"taps":[[2.6,587,1279]]},
+  {"type":"film","file":"/tmp/claude-0/grok2/k06.mp4","dur":3.35},
+  {"type":"app","dur":3.05,"shots":[["07b-order-code",0,120,260]],"texts":[["Sicher mit Code",0.15,"h"]]},
+  {"type":"film","file":"/tmp/claude-0/grok2/k08.mp4","dur":2.65},
+  {"type":"end","dur":5.05,"pill":3.95,"texts":[["BringMove",0.2,"xb",120,[255,255,255]],["Du kaufst etwas –\nwir bringen es zu dir.",1.1,"sb",62,[255,255,255]],["Jetzt in Darmstadt",3.65,"xb",70,[255,214,102]]]}
+ ],
+ "captions": [["Du hast was Tolles auf Kleinanzeigen gefunden …",0.0,2.6],["… aber wie kommt das Teil zu dir?",2.9,4.85],["Mit BringMove bringen geprüfte Fahrer",5.25,7.4],["aus Darmstadt es zu dir nach Hause.",7.4,9.65],["Du siehst Bewertung, Fahrzeug und Endpreis – und wählst selbst.",19.65,22.85],["So bekommt nur der Richtige deinen Gegenstand.",26.0,28.5]]
+}

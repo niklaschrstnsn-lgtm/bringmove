@@ -51,3 +51,9 @@ Werkzeuge in `docs/marketing/werkzeug/` (aus den ersten Spots, als Vorlage):
 - `mix.sh` / `mix_driver.sh` – Ton: Stimme vorne, Musik per `sidechaincompress` darunter (ca. 13 dB leiser), Effekte ca. 10 dB unter der Stimme (**Eigentümer fand laute Effekte schlecht**), `loudnorm -14 LUFS`.
 - Für die TV-Spots: Higgsfield-Clips in Satz-Reihenfolge schneiden (ffmpeg `xfade` kurze Überblendungen), Clip-Ton stumm, Stimme + Musik + dezente Effekte, Endkarte mit Logo/Slogan/bringmove.de (Endkarte-Code in `render.py`, Zweig `t >= END['t0']`).
 - Achtung: unterschiedliche ElevenLabs-Stimmen haben unterschiedliche Lautstärke – vorher messen (`volumedetect`) und angleichen.
+
+## Stand 05.12.2026 abends – TV-Fassung
+- Szenen kamen von **Grok** (Eigentümer erzeugt sie selbst und lädt sie hoch); Transporter-Szenen bewusst weggelassen (Eigentümer will Privat-Kombi).
+- `werkzeug/render_tv.py` + `kunden.json` / `fahrer.json`: Filmszenen mit Zoom und Film-Look, schwebende App-Einblendungen über der unscharfen Szene mit Finger-Tipp, Untertitel, Zoom-Überblendungen, Endkarte. Aufruf: `python render_tv.py kunden.json bild.mp4` (braucht opencv-python-headless, numpy, pillow), danach `mix_k.sh` / `mix_f.sh` für den Ton.
+- `werkzeug/screen.py`: setzt einen echten App-Screenshot auf einen schwarzen Handy-Bildschirm im Grok-Clip (Finger bleiben davor).
+- Offen: Grok-Clips mit silbernem Kombi (Fahrt, Einladen) und neue Sprechertexte im TV-Stil.
