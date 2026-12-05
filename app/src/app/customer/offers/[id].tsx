@@ -35,7 +35,8 @@ export default function Offers() {
                 <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
                   <Pressable onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
-                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="car" size={15} color={C.muted} /><T size={13} color={C.muted}>{f.driver.vehicle}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
+                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="car" size={15} color={C.muted} /><T size={13} color={C.muted} style={{ flexShrink: 1 }} numberOfLines={1}>{f.driver.vehicle}</T></View>
+                  {i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}>Günstigstes Angebot</T>}</View>
                 <T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
               </View>
               <Button label="Angebot annehmen" onPress={() => setPick(f)} />

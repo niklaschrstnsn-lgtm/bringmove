@@ -44,7 +44,7 @@ export default function OrderDetail() {
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
         <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size} · Warenwert {money(o.value)}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}</View></Card>
       {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
-        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={d.rating ?? 0} size={14} /><T size={14}>{rating(d.rating)}</T></View><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
+        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={d.rating ?? 0} size={14} /><T size={14}>{d.rating ? rating(d.rating) : 'Neu'}</T></View><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
         {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}
       <List>
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
