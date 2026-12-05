@@ -36,6 +36,19 @@ function errorsFor(r: Req, step: number) {
   return e;
 }
 
+/** Preis-Orientierung vor dem Veröffentlichen (Endpreis inkl. Servicepauschale, vom Server) */
+function PriceEstimate({ r }: { r: Req }) {
+  const qs = `size=${r.size}&helpers=${r.helpers ?? 0}&pickupFloor=${r.pickupFloor ?? 0}&pickupElevator=${r.pickupElevator ? 1 : ''}&dropFloor=${r.dropFloor ?? 0}&dropElevator=${r.dropElevator ? 1 : ''}&weight=${r.weight ?? 'unknown'}`;
+  const q = useQuery({ queryKey: ['price-estimate', qs], queryFn: () => get<{ min: number; max: number }>(`/price-estimate?${qs}`) });
+  if (!q.data) return null;
+  return (
+    <Soft style={{ gap: 4 }}>
+      <T w="bold" color={C.navy}>Übliche Preise: {q.data.min}–{q.data.max} €</T>
+      <T size={14}>Für einen Transport dieser Art. Fahrer schicken dir eigene Angebote – du wählst und zahlst nur den Endpreis.</T>
+    </Soft>
+  );
+}
+
 function Title({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 34 }}>{t}</T><T size={17}>{s}</T></View>; }
 function ZipHint({ zip }: { zip: string }) { return DISTRICTS[zip] ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{DISTRICTS[zip]} – im Servicegebiet</T></View> : null; }
 function Sum({ icon, label, value, onPress }: { icon: any; label: string; value: string; onPress: () => void }) {
@@ -210,6 +223,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
+        {!listing && <PriceEstimate r={r} />}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Fahrer nicht, wird deine Anfrage für alle Fahrer sichtbar.` : 'Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
       </>}

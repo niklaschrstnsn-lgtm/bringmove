@@ -189,3 +189,36 @@ test('Gewichtseinschätzung und Link zur Anzeige', async () => {
   r = await call('POST', '/orders', c.token, { ...order, adUrl: 'https://m.facebook.com/marketplace/item/42' });
   assert.equal(r.body.ad.site, 'Facebook Marketplace');
 });
+
+test('Markt zeigt nur Aufträge, die ins Fahrzeug passen; Preis-Orientierung; Wieder buchen', async () => {
+  // Fahrer mit Kleinwagen
+  const s = await register('driver', 'polo@fahrer.de', 'Paula');
+  const t = s.token;
+  let r = await call('POST', '/driver/onboarding', t, { firstName: 'Paula', lastName: 'Test', birthDate: '12.03.1994', vehiclePlate: 'DA-PO 1', vehicleModel: 'vw-polo', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await call('POST', `/admin/drivers/${s.id}/verify`);
+  await call('POST', '/driver/online', t, { online: true });
+  const c = await verifiedCustomer('fit@kunde.de');
+  const big = (await call('POST', '/orders', c.token, { ...order, title: 'Waschmaschine', size: 'L' })).body.id;
+  const small = (await call('POST', '/orders', c.token, { ...order, title: 'Karton Bücher', size: 'S' })).body.id;
+  const ids = (await call('GET', '/driver/market?everywhere=1', t)).body.map((o: any) => o.id);
+  assert.ok(ids.includes(small), 'kleiner Auftrag sichtbar'); assert.ok(!ids.includes(big), 'großer Auftrag passt nicht in den Polo');
+
+  // Preis-Orientierung (Endpreis inkl. 2 € Servicepauschale)
+  r = await call('GET', '/price-estimate?size=M');
+  assert.deepEqual(r.body, { min: 20, max: 28 });
+  r = await call('GET', '/price-estimate?size=L&helpers=1&weight=heavy');
+  assert.deepEqual(r.body, { min: 28 + 15 + 5 + 2, max: 40 + 15 + 5 + 2 });
+
+  // Wieder buchen: nach Zustellung zeigt der Auftrag das Festpreis-Angebot des Fahrers
+  const d = await verifiedDriver('rebook@fahrer.de', 'Rebecca');
+  const lid = (await call('POST', '/driver/listings', d.token, { ...listingBase, ...(await photos(d.token)) })).body.id;
+  const oid = (await call('POST', '/orders', c.token, { ...order, listingId: lid })).body.id;
+  await call('POST', `/orders/${oid}/direct/accept`, d.token);
+  r = await call('GET', `/orders/${oid}`, c.token);
+  assert.equal(r.body.rebook, null, 'erst nach der Zustellung');
+  const { run } = await import('../src/db.ts');
+  run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, Date.now(), oid); // Abkürzung: Ablauf bis zur Übergabe testet flow.test.ts
+  r = await call('GET', `/orders/${oid}`, c.token);
+  assert.deepEqual(r.body.rebook, { id: lid, title: listingBase.title, price: 31 });
+});

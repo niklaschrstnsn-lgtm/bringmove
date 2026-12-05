@@ -38,7 +38,8 @@ test('In Produktion werden keine Testkonten angelegt', async () => {
 test('Tragehilfe: Helfer, Stockwerk und Aufzug landen im Auftrag und in der Preisspanne', async () => {
   ensureOwnerAccounts();
   const login = async (email: string) => (await call('POST', '/auth/login', undefined, { email, password: OWNER_PASSWORD })).body.token as string;
-  const k = await login(OWNER_ACCOUNTS[0].email), f = await login(OWNER_ACCOUNTS[1].email);
+  // Größe L: Firmenkonto mit Transporter (der Kombi des Fahrer-Testkontos sieht große Aufträge nicht)
+  const k = await login(OWNER_ACCOUNTS[0].email), f = await login(OWNER_ACCOUNTS[2].email);
   const meta = (await call('GET', '/meta')).body;
   const day = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const base = { title: 'Kleiderschrank', category: 'Möbel', size: 'L', value: 90, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day, slot: meta.slots[3] };

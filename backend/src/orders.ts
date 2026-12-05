@@ -12,7 +12,7 @@ import { bookEarning } from './payouts.ts';
 import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
-import { vehicleInfo } from './vehicles.ts';
+import { vehicleInfo, orderFitsVehicle } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents } from './pricing.ts';
 
@@ -80,6 +80,7 @@ export function orderView(o: Row, auth: Auth) {
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id DESC', o.id),
       pickupPhotos: photos(o.id, 'pickup'), deliveryPhotos: photos(o.id, 'delivery'),
       thread: o.driver_id ? `order:${o.id}` : null,
+      rebook: o.status === 'delivered' ? rebookListing(o.driver_id) : null,
     });
   } else if (isDriver) {
     Object.assign(base, {
@@ -104,6 +105,20 @@ function directOut(o: Row, forCustomer: boolean) {
   const l = one('SELECT id, title, price_cents, driver_id FROM listings WHERE id = ?', o.listing_id);
   if (!l) return null;
   return { listingId: l.id, listingTitle: l.title, price: (forCustomer ? customerCents(l.price_cents) : l.price_cents) / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
+}
+/** Preis-Orientierung für Kunden vor dem Veröffentlichen (Endpreis inkl. Servicepauschale, gerundet) */
+export function priceEstimate(q: Record<string, any>) {
+  const size = SIZES.includes(q.size) ? q.size : 'M';
+  const c = carryFrom(q);
+  const [lo, hi] = priceHintFor({ size, helpers: c.helpers, pickup_floor: c.pickupFloor, pickup_elevator: c.pickupElevator, drop_floor: c.dropFloor, drop_elevator: c.dropElevator });
+  const heavy = q.weight === 'heavy' ? 5 : 0; // schwere Stücke etwas teurer
+  return { min: Math.round(customerCents((lo + heavy) * 100) / 100), max: Math.round(customerCents((hi + heavy) * 100) / 100) };
+}
+/** Aktives Festpreis-Angebot des Fahrers (für „Wieder buchen“), Preis als Endpreis */
+function rebookListing(driverId: string | null) {
+  if (!driverId) return null;
+  const l = one(`SELECT id, title, price_cents FROM listings WHERE driver_id = ? AND active = 1 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1`, driverId);
+  return l ? { id: l.id, title: l.title, price: customerCents(l.price_cents) / 100 } : null;
 }
 const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at } : null;
 export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
@@ -283,6 +298,8 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
   const list = all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND (direct_driver_id IS NULL OR direct_driver_id = ?) ORDER BY ${order}`, auth.userId, auth.userId)
     .filter(o => offerStatus(o.id, auth.userId) !== 'withdrawn')
     .filter(o => everywhere || o.direct_driver_id === auth.userId || inRadius(d, o) || !!offerStatus(o.id, auth.userId))
+    // Nur Aufträge, die ins eigene Fahrzeug passen (Direktbuchungen und eigene Angebote immer)
+    .filter(o => o.direct_driver_id === auth.userId || !!offerStatus(o.id, auth.userId) || orderFitsVehicle(d, o.size))
     .map(o => ({ ...orderView(o, auth), distanceKm: distanceKm(d, o) }));
   return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999)) : list;
 }

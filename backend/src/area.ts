@@ -5,6 +5,7 @@
 import { all, one, run, now, type Row } from './db.ts';
 import { DISTRICTS, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
+import { orderFitsVehicle } from './vehicles.ts';
 
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25];
 const FRESH_GPS = 30 * 60_000;
@@ -34,6 +35,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
   const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
   for (const d of drivers) {
     if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o)) continue;
+    if (!orderFitsVehicle(d, o.size)) continue; // Kleinwagen bekommen keine Waschmaschinen-Anfragen
     const dist = distanceKm(d, o);
     notify(d.user_id, {
       type: 'new_request',

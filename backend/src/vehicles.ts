@@ -213,6 +213,13 @@ export function vehicleFromBody(b: Record<string, any>, keys = { model: 'vehicle
   return { model: null, custom, type, area: str(b, keys.area, { optional: true, max: 40 }) || null };
 }
 
+/** Passt ein Auftrag dieser Größe in das Fahrzeug des Fahrers? (ohne Fahrzeugangabe: ja) */
+const RANK: Record<string, number> = { S: 1, M: 2, L: 3 };
+export function orderFitsVehicle(d: Parameters<typeof vehicleInfo>[0], size: string) {
+  const fits = vehicleInfo(d).fits;
+  return !fits || (RANK[size] ?? 1) <= RANK[fits];
+}
+
 /** Katalog für die App: nach Marke gruppiert */
 export function catalog() {
   const brands = [...new Set(VEHICLES.map(v => v.brand))].sort((a, b) => a.localeCompare(b, 'de'));

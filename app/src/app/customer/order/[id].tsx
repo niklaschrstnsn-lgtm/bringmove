@@ -64,6 +64,7 @@ export default function OrderDetail() {
       {o.status === 'in_transit' && <Button label="Live-Standort anzeigen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
+      {o.status === 'delivered' && o.rebook && d && <Button label={`Wieder mit ${firstName(d.name)} buchen · ${money(o.rebook.price)}`} kind="outline" onPress={() => router.push(`/listings/${o.rebook!.id}`)} />}
       {o.status === 'delivered' && !o.myRating && <Button label="Fahrer bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />

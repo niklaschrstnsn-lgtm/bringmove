@@ -193,6 +193,7 @@ export default function DriverHome() {
     <Screen header={header} onRefresh={refreshAll}>{greet}{segment}
       {listingCard}
       <SectionHeader title="Neue Aufträge" />
+      {!!d.vehicle.fits && d.vehicle.fits !== 'L' && <T size={13} color={C.muted} style={{ marginTop: -8 }}>{`Nur Aufträge, die in deinen ${d.vehicle.name ?? d.vehicle.type ?? 'Wagen'} passen (bis Größe ${d.vehicle.fits}).`}</T>}
       {jobs.length ? <>{jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>
         : <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Aktuell keine neuen Anfragen</T><T color={C.muted} center>Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.</T><Button label="Aufträge aktualisieren" onPress={() => refreshAll()} style={{ alignSelf: 'stretch', marginTop: 6 }} /></Card>}
       <Overview count={d.completedRides} />
