@@ -57,3 +57,11 @@ Werkzeuge in `docs/marketing/werkzeug/` (aus den ersten Spots, als Vorlage):
 - `werkzeug/render_tv.py` + `kunden.json` / `fahrer.json`: Filmszenen mit Zoom und Film-Look, schwebende App-Einblendungen über der unscharfen Szene mit Finger-Tipp, Untertitel, Zoom-Überblendungen, Endkarte. Aufruf: `python render_tv.py kunden.json bild.mp4` (braucht opencv-python-headless, numpy, pillow), danach `mix_k.sh` / `mix_f.sh` für den Ton.
 - `werkzeug/screen.py`: setzt einen echten App-Screenshot auf einen schwarzen Handy-Bildschirm im Grok-Clip (Finger bleiben davor).
 - Offen: Grok-Clips mit silbernem Kombi (Fahrt, Einladen) und neue Sprechertexte im TV-Stil.
+
+## Material für die nächste Sitzung (`docs/marketing/material/`)
+- `grok/` – Grok-Szenen (9:16, 720×1280): `kunden-30s.mp4` (6 Szenen à ~5 s: Frau mit Handy · Fenster/roter Fiat · Transporter fährt **(nicht nutzen)** · Übergabe Sessel draußen · Sessel ins Treppenhaus · Frau im Sessel), `fahrer-30s.mp4` (Auto waschen **(Transporter, nicht nutzen)** · Nahaufnahme Handy · Kommode in Transporter **(nicht nutzen)** · Transporter fährt **(nicht nutzen)** · Übergabe Kommode · Biergarten), `clip1–5.mp4` (je 5 s: Biergarten mit Handy · hält Handy mit schwarzem Bildschirm in die Kamera · Transporter waschen **(nicht nutzen)** · Frau am Fenster mit Handy · Frau auf Sofa freut sich), `clip2-mit-app.mp4` (clip2 mit echter App auf dem Bildschirm, per `werkzeug/screen.py`).
+- `stimmen/` – `kunden-chris.mp3` (33,6 s), `fahrer-helmut.mp3` (30,4 s, lauter aufgenommen → vor dem Mischen angleichen). Satztexte: siehe Skripte in der ersten Fassung (App-orientiert).
+- `app-bilder/` – echte App-Screenshots 1170×2532.
+- `audio/` – Effekte (Whoosh, Pop, Ding); Musik mit `werkzeug/music.py` neu erzeugen.
+- Bisherige beste Fassung (Feature-Chat): Renderer `werkzeug/render_tv.py` mit `kunden.json`/`fahrer.json` – Pfade darin zeigen noch auf `/tmp/...` und müssen angepasst werden.
+- Feedback des Eigentümers: TV-Werbung mit echten Menschen statt App-Diashow, Effekte leise, **kein Transporter** (Privat-Kombi), realistisch, Deutschland.
