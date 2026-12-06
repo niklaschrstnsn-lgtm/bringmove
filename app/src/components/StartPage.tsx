@@ -14,7 +14,7 @@ import { BookButton, DriverPromo, HelpCard, Hero, LoginBlock, MenuSheet, Registe
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
-import { DISTRICTS, firstName } from '@/lib/format';
+import { DISTRICTS, firstName, greeting } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { ListingCard } from './ListingCard';
@@ -94,7 +94,7 @@ export function StartPage() {
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 28 + (loggedIn ? 0 : insets.bottom) }} showsVerticalScrollIndicator={false}>
-        <Hero onMenu={menu.show} greeting={loggedIn ? `Hallo, ${me!.firstName}!` : undefined} />
+        <Hero onMenu={menu.show} greeting={loggedIn ? greeting(now, me!.firstName) : undefined} />
         <Steps />
         <Section>
           <View style={{ height: 6 }} />

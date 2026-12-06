@@ -67,3 +67,10 @@ export function adLinkOk(raw: string) {
   const s = raw.trim(); if (!s) return true;
   try { const h = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`).hostname.toLowerCase(); return AD_DOMAINS.some(d => h === d || h.endsWith(`.${d}`)); } catch { return false; }
 }
+
+/** Begrüßung nach Uhrzeit in Darmstadt: Guten Morgen (5–11), Guten Tag (11–18), Guten Abend (18–23), nachts „Hallo“ */
+export function greeting(ts: number, name?: string | null) {
+  const h = Number(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).formatToParts(ts).find(x => x.type === 'hour')?.value ?? 12);
+  const g = h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : h >= 18 && h < 23 ? 'Guten Abend' : 'Hallo';
+  return name ? `${g}, ${name}!` : `${g}!`;
+}
