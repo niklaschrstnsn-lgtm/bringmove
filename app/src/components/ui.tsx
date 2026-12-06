@@ -182,7 +182,7 @@ export function Row({ icon, label, value, onPress, right, top }: { icon?: IconNa
     {right}{onPress && !right && <Icon name="right" size={20} />}
   </>;
   const s = [st.listRow, top && { alignItems: 'flex-start' as const }];
-  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable> : <View style={s}>{body}</View>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={typeof label === 'string' ? label : undefined} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable> : <View style={s}>{body}</View>;
 }
 export const List = ({ children }: { children: ReactNode }) => {
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);

@@ -108,7 +108,7 @@
           tile(o.drivers.online, 'Fahrer online', '#/users'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         o.market ? el('h3', {}, 'Marktplatz') : null,
-        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
+        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
     },
 
@@ -201,6 +201,7 @@
       const st = views.market.st || 'review';
       if (st === 'disputes' || st === 'purchases') return marketPurchases(st);
       if (st === 'users') return marketUserReports();
+      if (st === 'business') return marketBusinesses();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
       const mod = can('market.moderate');
@@ -523,7 +524,7 @@
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('business', 'Händler'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -544,6 +545,9 @@
         el('div', { class: 'small' }, 'Käufer: ', who(p.buyer), ' · Verkäufer: ', who(p.seller)),
         el('div', { class: 'small muted' }, `Bestätigt – Verkäufer: ${p.sellerConfirmedAt ? fmt(p.sellerConfirmedAt) : 'nein'} · Käufer: ${p.buyerConfirmedAt ? fmt(p.buyerConfirmedAt) : 'nein'}${p.reservedUntil && p.status === 'accepted' ? ' · reserviert bis ' + fmt(p.reservedUntil) : ''}`),
         p.dispute ? el('p', {}, pill(`Problem (${p.dispute.by}, ${fmt(p.dispute.at)})`, 'red'), ' ', p.dispute.reason) : null,
+        p.payment ? el('div', { class: 'small' }, p.payment.test ? pill('Testzahlung', 'orange') : null, ' ',
+          p.payment.status ? `${p.payment.status === 'refunded' ? 'erstattet' : 'bezahlt'} ${fmt(p.payment.paidAt)} · ${p.payment.lines.map(l => `${l.label} ${euro(Math.round(l.amount * 100))}`).join(' + ')}${p.payment.payout ? ' · Auszahlung: ' + p.payment.payout.label : ''}` : 'noch nicht bezahlt',
+          p.status === 'disputed' && p.payment.status === 'captured' ? el('div', { class: 'muted' }, '„Abschließen“ gibt die Auszahlung an den Verkäufer frei, „Stornieren“ erstattet dem Käufer alles.') : null) : null,
         el('details', {}, el('summary', { class: 'small' }, 'Verlauf'), el('ul', { class: 'small' }, p.history.map(h => el('li', {}, `${fmt(h.at)} – ${h.text}`)))),
         mod && p.status === 'disputed' ? el('div', { class: 'row', style: 'margin-top:10px' },
           el('button', { onclick: () => resolve(p, 'complete') }, 'Als verkauft abschließen'),
@@ -563,6 +567,27 @@
           el('button', { onclick: () => act(() => api('POST', `/staff/market/user-reports/${x.user.id}/close`, { status: 'dismissed' }), 'Meldungen geschlossen') }, 'Kein Verstoß'),
           el('button', { class: 'danger', onclick: () => { const n = prompt('Welche Maßnahme? (intern, z. B. „Konto gesperrt“)'); if (n !== null) act(() => api('POST', `/staff/market/user-reports/${x.user.id}/close`, { status: 'actioned', note: n }), 'Meldungen geschlossen'); } }, 'Maßnahme ergriffen')) : null))
         : empty('Keine gemeldeten Nutzer.')];
+  }
+  async function marketBusinesses() {
+    const list = await api('GET', '/staff/market/businesses?status=' + (views.market.bst || 'pending'));
+    const ok = can('market.business');
+    const sub = (val, label) => el('button', { class: (views.market.bst || 'pending') === val ? 'on' : null, onclick: () => { views.market.bst = val; render(); } }, label);
+    const BST = { pending: ['in Prüfung', 'blue'], approved: ['freigegeben', 'green'], rejected: ['abgelehnt', 'red'] };
+    const line = (k, v) => v ? el('div', { class: 'small' }, el('b', {}, k + ': '), v) : null;
+    return [el('h1', {}, 'Marktplatz'), marketTabs('business'),
+      el('p', { class: 'muted small' }, 'Händlerprofile mit Pflichtangaben. Prüfen: Firma, Rechtsform, Register/USt-IdNr. plausibel, Widerrufsbelehrung vollständig. Freigeben/Ablehnen ab Administration.'),
+      el('div', { class: 'tabs' }, sub('pending', 'In Prüfung'), sub('approved', 'Freigegeben'), sub('rejected', 'Abgelehnt'), sub('all', 'Alle')),
+      list.length ? list.map(x => { const p = x.profile; return el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, `${p.name} (${p.legalForm})`), el('div', { class: 'muted small' }, `${x.account} · eingereicht ${fmt(x.submittedAt)} · ${x.items} Inserat(e)`)), pill(...BST[x.status])),
+        line('Anschrift', `${p.street}, ${p.zip} ${p.city}`), line('Vertreten durch', p.representative), line('Kontakt', `${p.email} · ${p.phone}`),
+        line('Register', p.registerNo ? `${p.registerCourt || ''} ${p.registerNo}` : 'ohne Registereintrag'), line('USt', p.vatId || 'Kleinunternehmer (§ 19 UStG)'),
+        el('details', {}, el('summary', { class: 'small' }, 'Widerrufsbelehrung' + (p.terms ? ' und AGB' : '')), el('p', { class: 'small', style: 'white-space:pre-wrap' }, p.withdrawal), p.terms ? el('p', { class: 'small', style: 'white-space:pre-wrap' }, p.terms) : null),
+        x.rejectReason ? el('p', { class: 'small error' }, 'Abgelehnt: ' + x.rejectReason) : null,
+        x.reviewedBy ? el('p', { class: 'muted small' }, `Entschieden von ${x.reviewedBy}, ${fmt(x.reviewedAt)}`) : null,
+        ok && x.status === 'pending' ? el('div', { class: 'row' },
+          el('button', { onclick: () => act(() => api('POST', `/staff/market/businesses/${x.userId}/approve`), 'Händlerprofil freigegeben') }, 'Freigeben'),
+          el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Händler, mind. 5 Zeichen):'); if (r && r.trim().length >= 5) act(() => api('POST', `/staff/market/businesses/${x.userId}/reject`, { reason: r.trim() }), 'Abgelehnt'); else if (r) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.'); } }, 'Ablehnen')) : null); })
+        : empty('Keine Händlerprofile in dieser Liste.')];
   }
   /** Inseratsfotos (über fetch geladen, damit die strenge CSP greift und Uploads mit Anmeldung funktionieren) */
   function itemPhotos(urls) {

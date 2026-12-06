@@ -367,3 +367,105 @@ test('Fundament: Suche in SQL mit Seiten und Sortierung, Chat-Liste aus item_thr
   run('DELETE FROM rate_hits');
   assert.ok((await call('POST', '/auth/login', undefined, { email: mail, password: TEST_PASSWORD })).body.token);
 });
+
+test('Händler: Pflichtangaben, Prüfung durch das Team, Kennzeichnung der Inserate, Filter', async () => {
+  const h = await newUser(true);
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, h.id, `${u}.jpg`, 'image/jpeg', now()); return u; };
+  const before = (await call('POST', '/market/items', h.token, item({ title: 'Vintage-Sessel aufgearbeitet', imageIds: [up()] }))).body;
+  assert.equal(before.business, false); assert.equal(before.businessInfo, null);
+  assert.equal((await call('GET', '/market/business', h.token)).body.status, null);
+  const profile = { name: 'Möbelwerk Test', legalForm: 'GmbH', street: 'Teststraße 9', zip: '64283', city: 'Darmstadt', email: 'shop@test.de', phone: '06151 123456',
+    representative: 'Neu Test (Geschäftsführung)', registerCourt: 'Amtsgericht Darmstadt', registerNo: 'HRB 0000', vatId: 'DE123456789', withdrawal: 'Widerrufsbelehrung: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.', confirm: true };
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, registerNo: '' })).body.error, 'validation', 'GmbH braucht Register');
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, vatId: '' })).body.error, 'validation', 'USt-IdNr. oder Kleinunternehmer');
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, withdrawal: 'kurz' })).body.error, 'validation');
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, confirm: false })).body.error, 'confirm');
+  const sent = (await call('PUT', '/market/business', h.token, profile)).body;
+  assert.equal(sent.status, 'pending'); assert.equal(sent.profile.vatId, 'DE123456789');
+  assert.equal((await call('POST', '/market/items', h.token, item({ title: 'Ohrensessel Samt', imageIds: [up()] }))).body.business, false, 'erst nach Freigabe gewerblich');
+
+  // Team: Support sieht, nur Administration entscheidet
+  const mod = await staff('mod@test.de');
+  assert.ok((await call('GET', '/staff/market/businesses', mod)).body.some((x: any) => x.userId === h.id));
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/approve`, mod)).status, 403);
+  createStaff({ email: 'admin-h@test.de', password: TEST_PASSWORD, firstName: 'Ad', lastName: 'Min', role: 'admin' });
+  const adm = await staff('admin-h@test.de');
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/approve`, adm)).body.status, 'approved');
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/approve`, adm)).status, 409);
+  assert.ok((await call('GET', '/notifications', h.token)).body.some((n: any) => n.title === 'Händlerprofil freigegeben'));
+
+  // Kennzeichnung: bestehende und neue Inserate, Impressum im Inserat und im Profil, Filter
+  const det = (await call('GET', `/market/items/${before.id}`, seller)).body;
+  assert.equal(det.business, true); assert.equal(det.businessInfo.name, 'Möbelwerk Test'); assert.match(det.businessInfo.withdrawal, /vierzehn Tagen/);
+  assert.equal(det.seller.business, 'Möbelwerk Test');
+  assert.equal((await call('POST', '/market/items', h.token, item({ title: 'Sideboard Nussbaum', imageIds: [up()] }))).body.business, true);
+  const biz = (await call('GET', '/market/items?sellerType=business')).body;
+  assert.ok(biz.total >= 3 && biz.items.every((c: any) => c.business));
+  assert.ok((await call('GET', '/market/items?sellerType=private')).body.items.every((c: any) => !c.business));
+  assert.equal((await call('GET', `/market/sellers/${h.id}`)).body.businessInfo.registerNo, 'HRB 0000');
+
+  // Änderung → erneute Prüfung; Ablehnung mit Begründung
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, phone: '06151 654321' })).body.status, 'pending');
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/reject`, adm, { reason: 'x' })).body.error, 'validation');
+  const rej = (await call('POST', `/staff/market/businesses/${h.id}/reject`, adm, { reason: 'Registernummer passt nicht zur Firma.' })).body;
+  assert.equal(rej.status, 'rejected');
+  assert.equal((await call('GET', '/market/business', h.token)).body.rejectReason, 'Registernummer passt nicht zur Firma.');
+  assert.ok((await call('GET', '/me/export', h.token)).body.haendlerprofil);
+});
+
+test('Plattformzahlung (Testmodus): 5 % Gebühr mind. 0,50 €, Geld bis zum Erhalt zurückgehalten, Erstattung bei Storno und Streitfall', async () => {
+  const { marketFeeCents } = await import('../src/pricing.ts');
+  assert.equal(marketFeeCents(500), 50, 'Mindestgebühr'); assert.equal(marketFeeCents(4000), 200); assert.equal(marketFeeCents(0), 0);
+  const s = await newUser(true), k = await newUser(true);
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; };
+  const mk = async (title: string, price: number, extra: Record<string, any> = {}) => (await call('POST', '/market/items', s.token, item({ title, price, size: 'M', imageIds: [up()], ...extra }))).body;
+
+  // Kauf mit Plattformzahlung: keine Privat-Bestätigung nötig
+  const a = await mk('Plattenspieler Dual', 40);
+  const p = (await call('POST', `/market/items/${a.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body;
+  assert.equal(p.paymentMode, 'platform'); assert.equal(p.payment.lines[1].amount, 2); assert.equal(p.payment.itemTotal, 42);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, k.token, { confirm: true })).body.error, 'state', 'erst nach Annahme');
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  let v = (await call('GET', `/market/purchases/${p.id}`, k.token)).body;
+  assert.equal(v.mustPay, true); assert.equal(v.canConfirm, false, 'Erhalt erst nach Zahlung');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/complete`, s.token)).body.error, 'not_paid', 'Verkäufer übergibt erst nach Zahlung');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, s.token, { confirm: true })).status, 403);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, k.token, {})).body.error, 'confirm');
+  v = (await call('POST', `/market/purchases/${p.id}/pay`, k.token, { confirm: true })).body;
+  assert.equal(v.paid, true); assert.equal(v.payment.status, 'captured'); assert.equal(v.payment.test, true);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, k.token, { confirm: true })).body.error, 'paid');
+  const sv = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(sv.payment.payout.status, 'held'); assert.equal(sv.payment.payout.amount, 40); assert.equal(sv.payment.lines.length, 1, 'Verkäufer sieht keine Käufergebühr');
+  assert.ok((await call('GET', '/notifications', s.token)).body.some((n: any) => n.title === 'Kauf bezahlt'));
+  // Übergabe + Erhalt → Auszahlung freigegeben
+  await call('POST', `/market/purchases/${p.id}/complete`, s.token);
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'held', 'nur Verkäufer bestätigt → weiter zurückgehalten');
+  const done = (await call('POST', `/market/purchases/${p.id}/received`, k.token)).body;
+  assert.equal(done.status, 'completed');
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'released');
+  assert.ok(done.history.some((h: any) => /Auszahlung an den Verkäufer freigegeben/.test(h.text)));
+
+  // Storno nach Zahlung → komplette Erstattung, Artikel wieder frei
+  const b = await mk('Stehpult Eiche', 120);
+  const p2 = (await call('POST', `/market/items/${b.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body;
+  await call('POST', `/market/purchases/${p2.id}/accept`, s.token);
+  await call('POST', `/market/purchases/${p2.id}/pay`, k.token, { confirm: true });
+  const c2 = (await call('POST', `/market/purchases/${p2.id}/cancel`, s.token, { reason: 'Doch verkauft' })).body;
+  assert.equal(c2.status, 'cancelled'); assert.equal(c2.payment.payout.status, 'refunded');
+  assert.equal((await call('GET', `/market/purchases/${p2.id}`, k.token)).body.payment.status, 'refunded');
+
+  // Streitfall: Team storniert → Erstattung; Verschenktes nur privat
+  const c = await mk('Bilderrahmen Set', 10);
+  const p3 = (await call('POST', `/market/items/${c.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body;
+  await call('POST', `/market/purchases/${p3.id}/accept`, s.token);
+  await call('POST', `/market/purchases/${p3.id}/pay`, k.token, { confirm: true });
+  assert.equal((await call('GET', `/market/purchases/${p3.id}`, k.token)).body.payment.lines[1].amount, 0.5);
+  await call('POST', `/market/purchases/${p3.id}/problem`, k.token, { reason: 'Rahmen ist zerbrochen angekommen' });
+  const mod = await staff('mod@test.de');
+  const listed = (await call('GET', '/staff/market/purchases?status=disputed', mod)).body.find((x: any) => x.id === p3.id);
+  assert.equal(listed.payment.status, 'captured'); assert.equal(listed.payment.payout.status, 'held');
+  await call('POST', `/staff/market/purchases/${p3.id}/resolve`, mod, { outcome: 'cancel', note: 'Ware beschädigt, Geld zurück.' });
+  assert.equal((await call('GET', `/market/purchases/${p3.id}`, k.token)).body.payment.status, 'refunded');
+  const free = await mk('Blumentöpfe', 0, { priceType: 'free' });
+  assert.equal((await call('POST', `/market/items/${free.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body.error, 'validation');
+});

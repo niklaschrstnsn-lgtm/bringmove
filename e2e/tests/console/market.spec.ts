@@ -89,3 +89,30 @@ test('Marktplatz-Streitfall: Käufer meldet Problem, Team storniert mit Begründ
   expect(after.status).toBe('cancelled');
   expect(errors).toEqual([]);
 });
+
+test('Händlerprofil: Team prüft Pflichtangaben und gibt frei – Inserate erscheinen als „Händler“', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const h = await account(request, 'Hanna');
+  const up = await (await request.post('/api/uploads', { headers: h, multipart: { file: { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: PHOTO } } })).json();
+  const it = await (await request.post('/api/market/items', { headers: h, data: { title: 'Teakbank aufgearbeitet', category: 'garten', condition: 'good', priceType: 'fixed', price: 190, zip: '64289', size: 'L', pickup: true, bringmove: true, imageIds: [up.id] } })).json();
+  const r = await request.put('/api/market/business', { headers: h, data: { name: 'Holzwerkstatt E2E', legalForm: 'Einzelunternehmen', street: 'Werkstraße 3', zip: '64289', city: 'Darmstadt', email: 'werkstatt@e2e.test', phone: '06151 999999',
+    representative: 'Hanna Test (Inhaberin)', smallBusiness: true, withdrawal: 'Widerrufsrecht: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage.', confirm: true } });
+  expect(r.ok()).toBeTruthy();
+
+  await page.goto('/console/');
+  await page.getByLabel('E-Mail').fill(OWNER.email);
+  await page.getByLabel('Passwort').fill(OWNER.password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByText('Händler in Prüfung', { exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
+  await page.getByRole('button', { name: 'Händler', exact: true }).click();
+  const card = page.locator('.card', { hasText: 'Holzwerkstatt E2E' });
+  await expect(card.getByText('Kleinunternehmer (§ 19 UStG)')).toBeVisible();
+  await card.getByRole('button', { name: 'Freigeben' }).click();
+  await expect(page.getByText('Keine Händlerprofile in dieser Liste.')).toBeVisible();
+  const item = await (await request.get(`/api/market/items/${it.id}`)).json();
+  expect(item.business).toBe(true);
+  expect(item.businessInfo.name).toBe('Holzwerkstatt E2E');
+  expect(errors).toEqual([]);
+});

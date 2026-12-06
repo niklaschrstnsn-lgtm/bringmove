@@ -25,6 +25,8 @@ import { notify, postMessage } from './messaging.ts';
 import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
+import { isApprovedBusiness, businessPublic } from './business.ts';
+import { payPurchase, releasePayout, refundPurchase, marketPaymentOut, feeFor } from './marketpay.ts';
 
 export const MARKET_CATEGORIES = [
   { id: 'moebel', name: 'Möbel & Wohnen' }, { id: 'haushalt', name: 'Haushaltsgeräte' }, { id: 'elektronik', name: 'Elektronik' },
@@ -128,6 +130,7 @@ export function sellerOut(uid: string) {
     phoneVerified: !!u.phone_verified, identityVerified: u.identity_status === 'verified',
     rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n,
     sales: one(`SELECT COUNT(*) n FROM purchases WHERE seller_id = ? AND status = 'completed'`, uid)!.n,
+    business: isApprovedBusiness(uid) ? businessPublic(uid)!.name as string : null,
   };
 }
 /** erstes Bild eines Inserats als Unterabfrage (vermeidet eine Abfrage pro Karte); erwartet Alias `i` */
@@ -142,7 +145,7 @@ export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
   const d = DISTRICTS[i.zip];
   return {
     id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
-    category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
+    business: !!i.is_business, category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
     status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
     km: from && DISTRICTS[from] && d ? Math.round(km(DISTRICTS[from], d) * 10) / 10 : null,
     favorite: i.is_favorite !== undefined ? !!i.is_favorite : viewer ? !!one('SELECT 1 FROM favorites WHERE user_id = ? AND item_id = ?', viewer, i.id) : false,
@@ -162,6 +165,8 @@ export function itemDetail(i: Row, viewer?: string | null) {
     imageIds: mine ? all('SELECT upload_id FROM item_images WHERE item_id = ? ORDER BY position', i.id).map(r => r.upload_id as string) : undefined, categoryName: MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? i.category,
     expiresAt: i.expires_at, reviewReason: mine ? i.review_reason : null, removedReason: mine ? i.removed_reason : null,
     seller: sellerOut(i.seller_id), transport: transportHint(i.size),
+    // Händler: Impressum und Widerrufsbelehrung; Privatverkauf: Hinweis ohne Widerrufsrecht
+    businessInfo: i.is_business ? businessPublic(i.seller_id) : null,
     myPurchase: myPurchase ? { id: myPurchase.id, status: myPurchase.status } : null,
     myOffer: myOffer ? offerOut(myOffer) : null,
     offers: mine ? all(`SELECT * FROM price_offers WHERE item_id = ? AND status IN ('pending','accepted') ORDER BY created_at DESC`, i.id).map(offerOut) : undefined,
@@ -187,13 +192,16 @@ function purchaseOut(p: Row, viewer: string) {
     iConfirmed: !!(isSeller ? p.seller_confirmed_at : p.buyer_confirmed_at), otherConfirmed: !!(isSeller ? p.buyer_confirmed_at : p.seller_confirmed_at),
     autoCompleteAt: p.status === 'accepted' && (p.seller_confirmed_at || p.buyer_confirmed_at) ? (p.seller_confirmed_at ?? p.buyer_confirmed_at) + CONFIRM_DAYS * DAY : null,
     canCancel: p.status === 'requested' || (p.status === 'accepted' && !p.seller_confirmed_at && !p.buyer_confirmed_at),
-    canConfirm: p.status === 'accepted' && !(isSeller ? p.seller_confirmed_at : p.buyer_confirmed_at),
+    canConfirm: p.status === 'accepted' && !(isSeller ? p.seller_confirmed_at : p.buyer_confirmed_at) && (p.payment_mode !== 'platform' || !!p.paid_at),
+    // Plattformzahlung (Testmodus): Positionen, Status, Auszahlung an den Verkäufer
+    payment: marketPaymentOut(p, isSeller ? 'seller' : 'buyer'), paid: !!p.paid_at,
+    mustPay: !isSeller && p.payment_mode === 'platform' && p.status === 'accepted' && !p.paid_at,
     canDispute: p.status === 'accepted',
     dispute: p.disputed_at ? { at: p.disputed_at, byMe: p.disputed_by === viewer, reason: p.disputed_by === viewer ? p.dispute_reason : null, resolvedAt: p.resolved_at, resolution: p.resolution } : null,
     completedBy: p.completed_by,
     pickup: p.handover === 'bringmove' && p.pickup_street ? { street: p.pickup_street, floor: p.pickup_floor ?? 0, elevator: !!p.pickup_elevator, sharedAt: p.pickup_shared_at } : null,
     transportOrder: transportOut(p),
-    canBookTransport: !isSeller && p.handover === 'bringmove' && ['accepted', 'paid'].includes(p.status) && !!p.pickup_street && !activeTransport(p),
+    canBookTransport: !isSeller && p.handover === 'bringmove' && ['accepted', 'paid'].includes(p.status) && !!p.pickup_street && !activeTransport(p) && (p.payment_mode !== 'platform' || !!p.paid_at),
     canSharePickup: isSeller && p.handover === 'bringmove' && ['accepted', 'paid'].includes(p.status) && !activeTransport(p, true),
   };
 }
@@ -222,6 +230,7 @@ export function transportFor(pid: string, uid: string) {
   if (p.buyer_id !== uid) fail(404, 'not_found', 'Kauf nicht gefunden.');
   if (p.handover !== 'bringmove') fail(409, 'state', 'Für diesen Kauf ist Abholung vereinbart.');
   if (!['accepted', 'paid'].includes(p.status)) fail(409, 'state', 'Den Transport kannst du buchen, sobald der Verkäufer die Kaufanfrage angenommen hat.');
+  if (p.payment_mode === 'platform' && !p.paid_at) fail(409, 'not_paid', 'Bitte bezahle den Artikel zuerst – danach buchst du den Transport.');
   if (!p.pickup_street) fail(409, 'pickup_missing', 'Der Verkäufer hat die Abholadresse noch nicht freigegeben. Wir sagen dir Bescheid.');
   if (activeTransport(p)) fail(409, 'exists', 'Für diesen Kauf ist schon ein Transport gebucht.');
   const i = one('SELECT * FROM items WHERE id = ?', p.item_id)!;
@@ -314,6 +323,7 @@ export function onAccountDeleted(uid: string) {
 }
 function cancelPurchase(p: Row, by: string, reason: string) {
   run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id);
+  refundIfPaid(p.id);
   if (p.status !== 'requested') run(`UPDATE items SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'`, now(), p.item_id);
   event(p.id, `Storniert von ${by === p.seller_id ? 'Verkäufer' : 'Käufer'}${reason ? `: ${reason}` : ''}`);
   const other = by === p.seller_id ? p.buyer_id : p.seller_id;
@@ -326,7 +336,10 @@ function completePurchase(pid: string, how: 'both' | 'auto' | 'staff') {
   run(`UPDATE purchases SET status = 'completed', completed_at = ?, completed_by = ? WHERE id = ?`, now(), how, p.id);
   run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), p.item_id);
   event(p.id, how === 'both' ? 'Beide haben bestätigt – verkauft' : how === 'auto' ? `Ohne Einspruch nach ${CONFIRM_DAYS} Tagen abgeschlossen – verkauft` : 'Vom BringMove-Team abgeschlossen – verkauft');
+  if (releasePayout(p.id)) event(p.id, `Auszahlung an den Verkäufer freigegeben: ${money(p.price_cents)}`);
 }
+/** Plattformzahlung bei Storno erstatten (Ereignis im Verlauf) */
+function refundIfPaid(pid: string) { const c = refundPurchase(pid); if (c) event(pid, `Zahlung erstattet: ${money(c)}`); return c; }
 
 /** Fristen im Marktplatz (läuft bei Anfragen und alle paar Minuten auf dem Server):
  *  - Reservierung ohne Bestätigung: Erinnerung 2 Tage vor Ablauf, danach automatisch storniert
@@ -343,6 +356,7 @@ export function marketTick(force = false) {
       run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, t, 'Reservierung abgelaufen', p.id);
       run(`UPDATE items SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'`, t, p.item_id);
       event(p.id, `Reservierung nach ${RESERVE_DAYS} Tagen ohne Bestätigung abgelaufen`);
+      refundIfPaid(p.id);
     });
     for (const u of [p.buyer_id, p.seller_id]) notify(u, { type: 'market', title: 'Reservierung abgelaufen', body: `Die Reservierung für „${title}“ ist abgelaufen${u === p.seller_id ? ' – dein Inserat ist wieder sichtbar.' : '.'}`, link: { screen: 'market/purchase', params: { id: p.id } } });
   }
@@ -392,6 +406,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (q.max) { where.push('i.price_cents <= ?'); p.push(Math.round(Number(q.max) * 100) || 0); }
     if (q.free === '1') where.push(`i.price_type = 'free'`);
     if (q.bringmove === '1') where.push('i.bringmove = 1');
+    if (q.sellerType === 'business') where.push('i.is_business = 1'); else if (q.sellerType === 'private') where.push('i.is_business = 0');
     if (q.seller) { where.push('i.seller_id = ?'); p.push(q.seller); }
     // Suche in SQL über den vorbereiteten Suchtext (klein geschrieben); jedes Wort muss vorkommen
     const words = (q.q ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
@@ -433,7 +448,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     const items = all(`SELECT * FROM items WHERE seller_id = ? AND status = 'active' AND expires_at > ? AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 60`, P(req).uid, now()).map(i => itemCard(i, a?.userId));
     const reviews = all('SELECT r.stars, r.comment, r.created_at, r.from_id, r.role FROM purchase_ratings r WHERE r.to_id = ? ORDER BY r.created_at DESC LIMIT 30', P(req).uid)
       .map(r => ({ stars: r.stars, comment: r.comment, at: r.created_at, name: userName(r.from_id), as: r.role === 'buyer' ? 'Käufer' : 'Verkäufer' }));
-    return { seller: s, items, reviews };
+    return { seller: s, items, reviews, businessInfo: s.business ? businessPublic(uid) : null };
   });
 
   /* Eigene Inserate */
@@ -459,6 +474,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
       run(`INSERT INTO items (id, seller_id, category, title, description, condition, price_cents, price_type, zip, size, pickup, bringmove, status, review_reason, views, created_at, updated_at, published_at, expires_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)`, iid, a.userId, f.category, f.title, f.description, f.condition, f.price_cents, f.price_type, f.zip, f.size, f.pickup, f.bringmove,
         review ? 'review' : 'active', review, t, t, t, t + ITEM_DAYS * 86400_000);
+      if (isApprovedBusiness(a.userId)) run('UPDATE items SET is_business = 1 WHERE id = ?', iid);
       (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
       run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category), iid);
     });
@@ -585,17 +601,22 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (handover !== 'pickup' && handover !== 'bringmove') fail(400, 'validation', 'Bitte wähle die Übergabe.');
     if (handover === 'pickup' && !i.pickup) fail(400, 'validation', 'Der Verkäufer bietet keine Abholung an. Wähle Lieferung mit BringMove.');
     if (handover === 'bringmove' && !i.bringmove) fail(400, 'validation', 'Der Verkäufer bietet für diesen Artikel keine Lieferung mit BringMove an.');
-    if (b.acceptPrivate !== true) fail(400, 'confirm_private', 'Bitte bestätige, dass du privat und ohne Käuferschutz von BringMove bezahlst.');
+    // Zahlung: privat (ohne Käuferschutz, gebührenfrei) oder über BringMove (Testmodus, 5 % Servicegebühr)
+    const mode = String(b.paymentMode ?? 'private');
+    if (mode !== 'private' && mode !== 'platform') fail(400, 'validation', 'Bitte wähle, wie du bezahlst.');
+    if (mode === 'platform' && i.price_type === 'free') fail(400, 'validation', 'Verschenktes geht ohne Zahlung.');
+    if (mode === 'private' && b.acceptPrivate !== true) fail(400, 'confirm_private', 'Bitte bestätige, dass du privat und ohne Käuferschutz von BringMove bezahlst.');
     if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('requested','accepted','paid','disputed')`, i.id, a.userId)) fail(409, 'exists', 'Du hast für diesen Artikel schon eine Kaufanfrage gesendet.');
     let price = i.price_cents, offerId: string | null = null;
     const accepted = one(`SELECT * FROM price_offers WHERE item_id = ? AND buyer_id = ? AND status = 'accepted' ORDER BY decided_at DESC LIMIT 1`, i.id, a.userId);
     if (accepted && accepted.decided_at > now() - OFFER_HOURS * 3600_000) { price = accepted.amount_cents; offerId = accepted.id; }
     const pid = id('pu');
     tx(() => {
-      run(`INSERT INTO purchases (id, item_id, buyer_id, seller_id, price_cents, price_offer_id, payment_mode, handover, status, created_at) VALUES (?,?,?,?,?,?,'private',?,'requested',?)`,
-        pid, i.id, a.userId, i.seller_id, price, offerId, handover, now());
-      event(pid, `Kaufanfrage gesendet: ${money(price)}, ${handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung beim Verkäufer'}, private Zahlung`);
-      postMessage(itemThread(i.id, a.userId), null, `Kaufanfrage gesendet: ${money(price)} · ${handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · Zahlung privat`, true);
+      run(`INSERT INTO purchases (id, item_id, buyer_id, seller_id, price_cents, price_offer_id, payment_mode, handover, status, created_at, fee_cents) VALUES (?,?,?,?,?,?,?,?,'requested',?,?)`,
+        pid, i.id, a.userId, i.seller_id, price, offerId, mode, handover, now(), mode === 'platform' ? feeFor(price) : 0);
+      const payText = mode === 'platform' ? 'Zahlung über BringMove (Testmodus)' : 'private Zahlung';
+      event(pid, `Kaufanfrage gesendet: ${money(price)}, ${handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung beim Verkäufer'}, ${payText}`);
+      postMessage(itemThread(i.id, a.userId), null, `Kaufanfrage gesendet: ${money(price)} · ${handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · ${mode === 'platform' ? 'Zahlung über BringMove' : 'Zahlung privat'}`, true);
     });
     notify(i.seller_id, { type: 'market', title: 'Neue Kaufanfrage', body: `${userName(a.userId)} möchte „${i.title}“ für ${money(price)} kaufen.`, link: { screen: 'market/purchase', params: { id: pid } }, important: true });
     return purchaseOut(getPurchase(pid)!, a.userId);
@@ -628,7 +649,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
           event(p.id, `Verkäufer hat angenommen – Artikel ist ${RESERVE_DAYS} Tage reserviert`);
           declineOthers(i.id, p.id, 'Der Artikel ist an jemand anderen reserviert.');
         });
-        notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage angenommen', body: `„${i.title}“ ist ${RESERVE_DAYS} Tage für dich reserviert. ${p.handover === 'bringmove' ? 'Buche jetzt den Transport.' : 'Vereinbare die Abholung im Chat.'}`, link, important: true });
+        notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage angenommen', body: `„${i.title}“ ist ${RESERVE_DAYS} Tage für dich reserviert. ${p.payment_mode === 'platform' ? 'Bezahle jetzt über BringMove.' : p.handover === 'bringmove' ? 'Buche jetzt den Transport.' : 'Vereinbare die Abholung im Chat.'}`, link, important: true });
       } else {
         const reason = str(b, 'reason', { optional: true, max: 200 }) || 'Der Verkäufer hat abgelehnt.';
         run(`UPDATE purchases SET status = 'declined', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id); event(p.id, `Abgelehnt: ${reason}`);
@@ -638,7 +659,16 @@ export function registerMarketRoutes(app: FastifyInstance) {
       if (p.status === 'accepted' && (p.seller_confirmed_at || p.buyer_confirmed_at)) fail(409, 'confirmed', 'Die Übergabe wurde schon bestätigt. Wenn etwas nicht stimmt, melde ein Problem.');
       if (!['requested', 'accepted'].includes(p.status)) fail(409, 'state', 'Dieser Kauf kann nicht mehr storniert werden.');
       tx(() => cancelPurchase(p, a.userId, str(b, 'reason', { optional: true, max: 200 })));
+    } else if (action === 'pay') {
+      if (isSeller) fail(403, 'forbidden', 'Bezahlen kann nur der Käufer.');
+      if (p.payment_mode !== 'platform') fail(409, 'state', 'Für diesen Kauf ist private Zahlung vereinbart.');
+      if (p.status !== 'accepted') fail(409, 'state', p.status === 'requested' ? 'Bezahlen kannst du, sobald der Verkäufer angenommen hat.' : 'Dieser Kauf kann nicht mehr bezahlt werden.');
+      if (b.confirm !== true) fail(400, 'confirm', 'Bitte bestätige die Zahlung.');
+      let paid = { total: 0, fee: 0, test: true };
+      tx(() => { paid = payPurchase(p); event(p.id, `Käufer hat ${money(paid.total)} über BringMove bezahlt${paid.test ? ' (Testzahlung – es fließt kein Geld)' : ''}. Das Geld wird bis zum Erhalt zurückgehalten.`); });
+      notify(p.seller_id, { type: 'market', important: true, link, title: 'Kauf bezahlt', body: `„${i.title}“ ist bezahlt${paid.test ? ' (Testzahlung)' : ''}. Übergib den Artikel – du erhältst ${money(p.price_cents)}, sobald der Käufer den Erhalt bestätigt.` });
     } else if (action === 'complete' || action === 'received') {
+      if (p.payment_mode === 'platform' && !p.paid_at && p.status === 'accepted') fail(409, 'not_paid', 'Der Käufer hat noch nicht bezahlt. Übergib den Artikel erst nach der Zahlung.');
       // Verkäufer: „übergeben und bezahlt“ · Käufer: „erhalten“
       if (action === 'complete' && !isSeller) fail(403, 'forbidden', 'Die Übergabe bestätigt der Verkäufer. Als Käufer bestätigst du den Erhalt.');
       if (action === 'received' && isSeller) fail(403, 'forbidden', 'Den Erhalt bestätigt der Käufer.');
@@ -782,7 +812,7 @@ export function staffPurchases(status: string) {
       buyer: { id: p.buyer_id, name: userName(p.buyer_id) }, seller: { id: p.seller_id, name: userName(p.seller_id) },
       sellerConfirmedAt: p.seller_confirmed_at, buyerConfirmedAt: p.buyer_confirmed_at,
       dispute: p.disputed_at ? { at: p.disputed_at, by: p.disputed_by === p.buyer_id ? 'Käufer' : 'Verkäufer', reason: p.dispute_reason } : null,
-      resolution: p.resolution, resolvedAt: p.resolved_at, thread: itemThread(p.item_id, p.buyer_id),
+      resolution: p.resolution, resolvedAt: p.resolved_at, thread: itemThread(p.item_id, p.buyer_id), payment: marketPaymentOut(p, 'staff'),
       history: all('SELECT text, created_at at FROM purchase_events WHERE purchase_id = ? ORDER BY id', p.id),
     };
   });
@@ -799,6 +829,7 @@ export function resolvePurchase(pid: string, outcome: string, note: string, staf
       run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), `Vom BringMove-Team storniert: ${note}`, p.id);
       run(`UPDATE items SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'`, now(), p.item_id);
       event(p.id, 'Vom BringMove-Team storniert');
+      refundIfPaid(p.id);
     }
   });
   const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';

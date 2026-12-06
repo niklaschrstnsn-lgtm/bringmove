@@ -30,6 +30,7 @@ export function ItemCard({ i, onPress, showStatus }: { i: MarketCard; onPress: (
         <T w="extrabold" size={16} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i)}</T>
         <T size={14} numberOfLines={2} style={{ minHeight: 36 }}>{i.title}</T>
         <T size={12.5} color={C.muted} numberOfLines={1}>{short(i.district)}{i.km != null ? ` · ${String(i.km).replace('.', ',')} km` : ''}</T>
+        {i.business && <T w="semibold" size={12} color={C.orange}>Händler</T>}
         {i.bringmove && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="truck" size={14} color={C.blue} /><T w="semibold" size={12} color={C.blue}>Lieferung möglich</T></View>}
       </View>
     </Pressable>

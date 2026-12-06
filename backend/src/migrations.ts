@@ -91,6 +91,20 @@ export const MIGRATIONS: Migration[] = [
       addCols(db, 'items', ['is_business INTEGER NOT NULL DEFAULT 0']);
     },
   },
+  {
+    // Plattformzahlung im Marktplatz (Testmodus): Zahlung je Kauf mit Positionen, Auszahlung an Verkäufer zurückgehalten
+    id: '2026-12-06-06-market-payments',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS market_payments (id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases(id), buyer_id TEXT NOT NULL, seller_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL, status TEXT NOT NULL CHECK (status IN ('captured','refunded')), payout_status TEXT NOT NULL CHECK (payout_status IN ('held','released','refunded')),
+        provider TEXT NOT NULL, provider_ref TEXT, test INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+        captured_at INTEGER, refunded_at INTEGER, payout_released_at INTEGER)`);
+      db.exec('CREATE INDEX IF NOT EXISTS market_payments_purchase ON market_payments(purchase_id, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS market_payments_seller ON market_payments(seller_id, payout_status)');
+      db.exec(`CREATE TABLE IF NOT EXISTS payment_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, payment_id TEXT NOT NULL REFERENCES market_payments(id), kind TEXT NOT NULL, label TEXT NOT NULL, amount_cents INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS payment_lines_payment ON payment_lines(payment_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

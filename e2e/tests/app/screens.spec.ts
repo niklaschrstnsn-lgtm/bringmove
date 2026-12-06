@@ -23,7 +23,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   expect(JSON.stringify(data)).not.toMatch(/scrypt\$|password/i);
   await back(page);
 
-  await tap(page, 'Benachrichtigungen');
+  await tap(page, 'Benachrichtigungen einstellen');
   await heading(page, 'Immer aktiv');
   await back(page);
   await tap(page, 'Sicherheit & Sitzungen');

@@ -24,7 +24,7 @@ export default function PurchaseScreen() {
   const { me } = useSession();
   const { run, busy, error, setError } = useAction();
   const q = useQuery({ queryKey: ['market-purchase', id], queryFn: () => get<Purchase>(`/market/purchases/${id}`), refetchInterval: 15_000 });
-  const [sheet, setSheet] = useState<'decline' | 'cancel' | 'complete' | 'received' | 'problem' | null>(null);
+  const [sheet, setSheet] = useState<'decline' | 'cancel' | 'complete' | 'received' | 'problem' | 'pay' | null>(null);
   const [problem, setProblem] = useState('');
   const [reason, setReason] = useState('');
   const [stars, setStars] = useState(0);
@@ -35,18 +35,20 @@ export default function PurchaseScreen() {
   if (!q.data) return <Screen header={<HeaderSub title="Kaufanfrage" />}><Loading /></Screen>;
   const p = q.data, seller = p.role === 'seller';
   const act = async (action: string, body: object, title: string) => { if (await run(() => post(`/market/purchases/${p.id}/${action}`, body), { title })) { setSheet(null); setReason(''); setProblem(''); void q.refetch(); } };
-  const openSheet = (k: 'decline' | 'cancel' | 'complete' | 'received' | 'problem') => { setError(null); setSheet(k); };
+  const openSheet = (k: 'decline' | 'cancel' | 'complete' | 'received' | 'problem' | 'pay') => { setError(null); setSheet(k); };
   const chat = () => router.push(`/chat/${encodeURIComponent(p.thread)}`);
   const bookTransport = () => router.push({ pathname: '/customer/request', params: { purchase: p.id } });
   const sharePickup = async () => { if (addr && await run(() => post(`/market/purchases/${p.id}/pickup`, addr), { title: p.pickup ? 'Abholadresse geändert' : 'Abholadresse freigegeben' })) { setAddr(null); void q.refetch(); } };
   const t = p.transportOrder, activeT = t && !['cancelled', 'expired'].includes(t.status);
   const open = ['requested', 'accepted'].includes(p.status);
   const until = (ts: number | null) => ts ? `${dmy(ts)}, ${hm(ts)} Uhr` : '';
-  const confirmLabel = seller ? 'Übergeben und bezahlt' : 'Artikel erhalten';
+  const platform = p.paymentMode === 'platform', pay = p.payment;
+  const confirmLabel = seller ? (platform ? 'Artikel übergeben' : 'Übergeben und bezahlt') : 'Artikel erhalten';
   const transportBtn = !seller && p.canBookTransport && me?.role === 'customer' && !p.iConfirmed;
 
   const footer = seller && p.status === 'requested'
     ? <View style={{ gap: 4 }}><Button label="Kaufanfrage annehmen" loading={busy} onPress={() => act('accept', {}, 'Angenommen – Artikel ist reserviert')} /><LinkBtn label="Ablehnen" color={C.red} onPress={() => openSheet('decline')} /></View>
+    : p.mustPay ? <Button label={`Jetzt bezahlen · ${money(pay?.itemTotal)}${pay?.test ? ' (Test)' : ''}`} onPress={() => openSheet('pay')} />
     : p.canConfirm ? <View style={{ gap: 6 }}>{transportBtn && <Button label="Transport buchen" kind="outline" onPress={bookTransport} />}<Button label={confirmLabel} onPress={() => openSheet(seller ? 'complete' : 'received')} /></View>
       : transportBtn ? <Button label="Transport buchen" onPress={bookTransport} /> : undefined;
 
@@ -64,7 +66,7 @@ export default function PurchaseScreen() {
       {p.status === 'accepted' && (p.iConfirmed || p.otherConfirmed)
         ? <Info>{p.iConfirmed
           ? `Du hast bestätigt. Wir warten auf ${seller ? 'den Käufer' : 'den Verkäufer'}. Ohne Einspruch gilt der Kauf am ${until(p.autoCompleteAt)} als abgeschlossen.`
-          : `${seller ? 'Der Käufer hat den Erhalt' : 'Der Verkäufer hat Übergabe und Bezahlung'} bestätigt. Bitte bestätige auch – oder melde ein Problem. Ohne Rückmeldung gilt der Kauf am ${until(p.autoCompleteAt)} als abgeschlossen.`}</Info>
+          : `${seller ? 'Der Käufer hat den Erhalt' : platform ? 'Der Verkäufer hat die Übergabe' : 'Der Verkäufer hat Übergabe und Bezahlung'} bestätigt. Bitte bestätige auch – oder melde ein Problem. Ohne Rückmeldung gilt der Kauf am ${until(p.autoCompleteAt)} als abgeschlossen.`}</Info>
         : p.status === 'accepted' && p.reservedUntil ? <T size={13.5} color={C.muted}>Reserviert bis {until(p.reservedUntil)}. Bestätigt ihr die Übergabe bis dahin nicht, wird die Reservierung aufgehoben.</T> : null}
       {p.status === 'completed' && p.completedBy === 'auto' && <T size={13.5} color={C.muted}>Automatisch abgeschlossen – es gab keinen Einspruch.</T>}
       {p.status === 'completed' && p.completedBy === 'staff' && <T size={13.5} color={C.muted}>Vom BringMove-Team abgeschlossen.</T>}
@@ -72,11 +74,21 @@ export default function PurchaseScreen() {
       <Card padded style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>Preis</T><T w="extrabold" size={18} color={C.navy}>{money(p.price)}</T></View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>Übergabe</T><T w="semibold">{p.handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'}</T></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>Zahlung</T><Badge label="Privat – nicht über BringMove" tone="orange" /></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>Zahlung</T>{platform ? <Badge label={pay?.test ? 'Über BringMove · Testzahlung' : 'Über BringMove'} tone="blue" /> : <Badge label="Privat – nicht über BringMove" tone="orange" />}</View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T>{seller ? 'Käufer' : 'Verkäufer'}</T><T w="semibold">{p.other?.name ?? '–'}</T></View>
       </Card>
 
-      {open && <Info icon="alert">{seller
+      {pay && <Card padded style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={16} color={C.navy}>{seller ? 'Auszahlung' : 'Zahlungsübersicht'}</T>
+          {pay.test && <Badge label="Testzahlung" tone="orange" />}</View>
+        {pay.lines.map((l, n) => <View key={n} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T size={14} style={{ flex: 1 }}>{l.label}{l.status ? ` (${l.status})` : ''}</T><T size={14} w="semibold">{money(l.amount)}</T></View>)}
+        {!seller && pay.total != null && <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6 }}><T w="bold">Gesamt</T><T w="extrabold" color={C.navy}>{money(pay.total)}</T></View>}
+        <T size={13.5} color={pay.status === 'refunded' ? C.green : C.muted}>{seller
+          ? `${pay.payout?.label ?? ''}${pay.payout?.status === 'held' ? ' – du erhältst den vollen Preis, sobald der Käufer den Erhalt bestätigt (oder 3 Tage nach der Übergabe ohne Einspruch).' : ''}`
+          : pay.status === 'refunded' ? `Erstattet am ${dmy(pay.refundedAt ?? 0)}.` : pay.status === 'captured' ? `Bezahlt am ${dmy(pay.paidAt ?? 0)}. BringMove hält das Geld zurück, bis du den Erhalt bestätigst.` : 'Du bezahlst, sobald der Verkäufer zugesagt hat.'}</T>
+        {pay.test && <T size={12.5} color={C.muted}>Testmodus: Es fließt noch kein echtes Geld.</T>}
+      </Card>}
+      {open && !platform && <Info icon="alert">{seller
         ? 'Der Käufer bezahlt dich direkt, z. B. bar bei der Übergabe. Übergib den Artikel erst, wenn du das Geld hast. Bestätige danach „Übergeben und bezahlt“.'
         : 'Du bezahlst privat beim Verkäufer, z. B. bar bei der Übergabe. Kein Käuferschutz von BringMove – zahle nie im Voraus an Unbekannte und schau dir den Artikel vorher an. Bestätige danach „Artikel erhalten“.'}</Info>}
       {t && <Card padded onPress={!seller ? () => router.push(`/customer/order/${t.id}`) : undefined} style={{ gap: 6 }}>
@@ -131,9 +143,16 @@ export default function PurchaseScreen() {
         <T>{p.status === 'accepted' ? 'Die Reservierung wird aufgehoben und der Artikel ist wieder für alle verfügbar.' : 'Die Kaufanfrage wird zurückgezogen.'}</T>
         <Field label="Grund (optional)" value={reason} onChangeText={setReason} />
       </Sheet>
-      <Sheet visible={sheet === 'complete'} onClose={() => setSheet(null)} title="Übergeben und bezahlt?"
+      <Sheet visible={sheet === 'complete'} onClose={() => setSheet(null)} title={platform ? 'Artikel übergeben?' : 'Übergeben und bezahlt?'}
         actions={<><Button label="Ja, bestätigen" loading={busy} onPress={() => act('complete', {}, 'Bestätigt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
-        <T>Bestätige nur, wenn der Käufer den Artikel hat und du das Geld erhalten hast. Sobald auch der Käufer bestätigt (oder nach 3 Tagen ohne Einspruch), ist der Artikel verkauft.</T>
+        <T>{platform ? 'Bestätige, wenn der Käufer den Artikel hat. Sobald er den Erhalt bestätigt (oder nach 3 Tagen ohne Einspruch), ist der Artikel verkauft und deine Auszahlung wird freigegeben.' : 'Bestätige nur, wenn der Käufer den Artikel hat und du das Geld erhalten hast. Sobald auch der Käufer bestätigt (oder nach 3 Tagen ohne Einspruch), ist der Artikel verkauft.'}</T>
+        <ErrorText>{error}</ErrorText>
+      </Sheet>
+      <Sheet visible={sheet === 'pay'} onClose={() => setSheet(null)} title="Über BringMove bezahlen"
+        actions={<><Button label={`Bezahlen · ${money(pay?.itemTotal)}`} loading={busy} onPress={() => act('pay', { confirm: true }, pay?.test ? 'Testzahlung erfolgreich' : 'Bezahlt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        {pay?.lines.filter(l => l.kind !== 'transport').map((l, n) => <View key={n} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>{l.label}</T><T w="semibold">{money(l.amount)}</T></View>)}
+        <T>Wir halten das Geld zurück, bis du den Erhalt bestätigst. Storniert der Verkäufer oder entscheidet unser Team für dich, bekommst du alles zurück.</T>
+        {pay?.test && <Info>Testmodus: Es wird nichts abgebucht.</Info>}
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'received'} onClose={() => setSheet(null)} title="Artikel erhalten?"

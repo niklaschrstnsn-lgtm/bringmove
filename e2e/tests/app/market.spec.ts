@@ -74,6 +74,7 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await btn(page, 'Gemerkt').click();
   await press(page, /Eichenkommode/);
   await btn(page, 'Kaufen für 70,00 €').click();
+  await page.getByRole('radio', { name: /Privat beim Verkäufer bezahlen/ }).filter({ visible: true }).click();
   await expect(btn(page, 'Kaufanfrage senden · 70,00 €')).toBeDisabled();
   await page.getByRole('checkbox', { name: /Ich zahle privat/ }).filter({ visible: true }).click();
   await btn(page, 'Kaufanfrage senden · 70,00 €').click();
@@ -146,6 +147,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await press(page, /Bücherregal/);
   await btn(page, /^Kaufen/).click();
   await page.getByRole('radio', { name: /Lieferung mit BringMove/ }).filter({ visible: true }).click();
+  await page.getByRole('radio', { name: /Privat beim Verkäufer bezahlen/ }).filter({ visible: true }).click();
   await page.getByRole('checkbox', { name: /Ich zahle privat/ }).filter({ visible: true }).click();
   await btn(page, /Kaufanfrage senden/).click();
   await expect(page.getByText('Privat – nicht über BringMove').filter({ visible: true })).toBeVisible();
@@ -192,5 +194,116 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await expect(page.getByText('BringMove-Transport').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Fahrer werden gesucht').filter({ visible: true })).toBeVisible();
   await expect(btn(page, 'Transport buchen')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Marktplatz: Händlerprofil anlegen – Pflichtangaben, Status „In Prüfung“', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await register(page, 'customer', { first: 'Hugo', last: 'Handel', email: email('handel') });
+  await verifyCustomer(page, '0151 88889999');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await press(page, 'Gewerblich verkaufen? Händlerprofil');
+  await fill(page, 'Firma', 'Hugos Trödel');
+  await press(page, /Rechtsform/);
+  await page.getByText('Einzelunternehmen', { exact: true }).filter({ visible: true }).last().click();
+  await fill(page, 'Straße und Hausnummer', 'Marktplatz 1');
+  await fill(page, 'PLZ', '64283');
+  await fill(page, 'E-Mail für Kundenanfragen', 'troedel@e2e.test');
+  await fill(page, 'Telefon', '06151 112233');
+  await fill(page, 'Vertretungsberechtigte Person', 'Hugo Handel (Inhaber)');
+  await page.getByRole('checkbox', { name: /Kleinunternehmer/ }).filter({ visible: true }).click();
+  await fill(page, 'Widerrufsbelehrung', 'Widerrufsrecht: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.');
+  await expect(btn(page, 'Zur Prüfung senden')).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Ich verkaufe gewerblich/ }).filter({ visible: true }).click();
+  await btn(page, 'Zur Prüfung senden').click();
+  await expect(page.getByText('In Prüfung', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Impressum des Händlers').filter({ visible: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, Erhalt gibt Auszahlung frei', async ({ page }) => {
+  const errors = watchErrors(page);
+  const verkaeufer = email('pverkauf'), kaeufer = email('pkauf');
+  await open(page);
+  await register(page, 'customer', { first: 'Pia', last: 'Platte', email: verkaeufer });
+  await verifyCustomer(page, '0151 12121212');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Artikel verkaufen').click();
+  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await fill(page, 'Titel', 'Schallplattenregal Nussbaum');
+  await press(page, /Kategorie/);
+  await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await fill(page, 'Preis', '40');
+  await press(page, /Stadtteil/);
+  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await btn(page, 'Veröffentlichen').click();
+  await expect(page.getByText('40,00 €').filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Käufer: über BringMove bezahlen – 40 € + 2 € Servicegebühr
+  await register(page, 'customer', { first: 'Paul', last: 'Preis', email: kaeufer });
+  await verifyCustomer(page, '0151 34343434');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await press(page, /Schallplattenregal/);
+  await btn(page, /^Kaufen/).click();
+  await expect(page.getByRole('radio', { name: /Über BringMove bezahlen \(\+ 2,00 € Servicegebühr\)/ }).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Kaufanfrage senden · 42,00 €').click();
+  await expect(page.getByText('Über BringMove · Testzahlung').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  await login(page, verkaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await btn(page, 'Verkäufe').click();
+  await press(page, /Schallplattenregal.*angefragt/i);
+  await btn(page, 'Kaufanfrage annehmen').click();
+  await expect(page.getByText('Wartet auf Zahlung des Käufers').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  await login(page, kaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await page.getByRole('button', { name: 'Käufe', exact: true }).filter({ visible: true }).click();
+  await press(page, /Schallplattenregal/);
+  await btn(page, 'Jetzt bezahlen · 42,00 € (Test)').click();
+  await btn(page, 'Bezahlen · 42,00 €').click();
+  await expect(page.getByText(/BringMove hält das Geld zurück/).filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  await login(page, verkaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await btn(page, 'Verkäufe').click();
+  await press(page, /Schallplattenregal/);
+  await expect(page.getByText(/Zurückgehalten bis zum Erhalt/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Artikel übergeben').click();
+  await btn(page, 'Ja, bestätigen').click();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  await login(page, kaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await page.getByRole('button', { name: 'Käufe', exact: true }).filter({ visible: true }).click();
+  await press(page, /Schallplattenregal/);
+  await btn(page, 'Artikel erhalten').click();
+  await btn(page, 'Ja, erhalten').click();
+  await expect(page.getByText('Wie war der Verkäufer?').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Auszahlung an den Verkäufer freigegeben/).filter({ visible: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

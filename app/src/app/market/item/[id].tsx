@@ -11,8 +11,9 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { del, get, post, put, type MarketItem, type MarketOffer } from '@/lib/api';
-import { dmy, money, rating } from '@/lib/format';
+import { dmy, marketFee, money, rating } from '@/lib/format';
 import { useMarketMeta } from '@/lib/market';
+import { Impressum, SellerTypeNote } from '@/components/BusinessInfo';
 
 type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | null;
 
@@ -36,7 +37,7 @@ function SellerCard({ i }: { i: MarketItem }) {
     <Card onPress={() => router.push(`/market/seller/${s.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
       <Avatar initials={s.initials} size={46} />
       <View style={{ flex: 1, gap: 2 }}>
-        <T w="bold" size={16} color={C.navy}>{s.name}</T>
+        <T w="bold" size={16} color={C.navy}>{s.business ?? s.name}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{s.rating != null ? <><Stars value={s.rating} size={14} /><T size={13} color={C.muted}>{rating(s.rating)} ({s.ratingCount})</T></> : <T size={13} color={C.muted}>Noch keine Bewertungen</T>}</View>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
           {s.phoneVerified && <Badge label="Telefon bestätigt" tone="green" />}{s.identityVerified && <Badge label="Identität geprüft" tone="green" />}
@@ -66,6 +67,7 @@ export default function ItemScreen() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [handover, setHandover] = useState<'pickup' | 'bringmove'>('pickup');
   const [privateOk, setPrivateOk] = useState(false);
+  const [payMode, setPayMode] = useState<'platform' | 'private'>('platform');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
@@ -76,7 +78,10 @@ export default function ItemScreen() {
   const needLogin = () => { if (!token) { router.push('/login'); return true; } return false; };
   const contact = async () => { if (needLogin()) return; const r = await run(() => post<{ thread: string }>(`/market/items/${i.id}/contact`)); if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`); };
   const toggleFav = () => { if (needLogin()) return; void run(() => i.favorite ? del(`/market/favorites/${i.id}`) : put(`/market/favorites/${i.id}`), { title: i.favorite ? 'Von der Merkliste entfernt' : 'Gemerkt' }).then(() => q.refetch()); };
-  const buy = async () => { const p = await run(() => post<{ id: string }>(`/market/items/${i.id}/buy`, { handover, acceptPrivate: privateOk }), { title: 'Kaufanfrage gesendet', text: 'Der Verkäufer wird benachrichtigt.' }); if (p) { setSheet(null); router.push(`/market/purchase/${p.id}`); } };
+  const buyPrice = i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price;
+  const platform = i.priceType !== 'free' && payMode === 'platform';
+  const buyTotal = platform ? Math.round((buyPrice + marketFee(buyPrice)) * 100) / 100 : buyPrice;
+  const buy = async () => { const p = await run(() => post<{ id: string }>(`/market/items/${i.id}/buy`, { handover, paymentMode: i.priceType === 'free' ? 'private' : payMode, acceptPrivate: privateOk }), { title: 'Kaufanfrage gesendet', text: 'Der Verkäufer wird benachrichtigt.' }); if (p) { setSheet(null); router.push(`/market/purchase/${p.id}`); } };
   const offer = async () => { if (await run(() => post(`/market/items/${i.id}/offers`, { amount }), { title: 'Preisvorschlag gesendet' })) { setSheet(null); setAmount(''); void q.refetch(); } };
   const report = async () => { if (await run(() => post('/market/reports', { targetType: 'item', targetId: i.id, reason, details }), { title: 'Danke für deine Meldung', text: 'Unser Team prüft das Inserat.' })) { setSheet(null); setReason(''); setDetails(''); } };
   const decide = (f: MarketOffer, a: 'accept' | 'decline') => { void run(() => post(`/market/offers/${f.id}/${a}`), { title: a === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt' }).then(() => q.refetch()); };
@@ -107,7 +112,7 @@ export default function ItemScreen() {
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {i.status !== 'active' && <Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} />}
-          <Badge label="Privatverkauf" tone="grey" />
+          {i.business ? <Badge label="Händler" tone="orange" /> : <Badge label="Privatverkauf" tone="grey" />}
           {i.bringmove && <Badge label="Lieferung mit BringMove" />}
         </View>
         <T w="extrabold" size={24} color={C.navy}>{i.title}</T>
@@ -125,6 +130,8 @@ export default function ItemScreen() {
       {!!i.description && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Beschreibung</T><T size={16}>{i.description}</T></View>}
       {i.bringmove && !i.mine && <Info>Lieferung mit BringMove: ein geprüfter Fahrer holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Fahrer. Den Transport buchst du, sobald der Verkäufer zugesagt hat.</Info>}
       {!i.mine && <SellerCard i={i} />}
+      {!i.mine && <SellerTypeNote business={i.business} />}
+      {i.businessInfo && <Impressum b={i.businessInfo} />}
 
       {i.mine && !!i.requests?.length && <Card padded style={{ gap: 6 }}><T w="bold" size={17} color={C.navy}>Kaufanfragen</T>
         {i.requests.map(r => <Pressable key={r.id} onPress={() => router.push(`/market/purchase/${r.id}`)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
@@ -136,12 +143,19 @@ export default function ItemScreen() {
       {!i.mine && <LinkBtn label="Inserat melden" icon="flag" color={C.muted} size={14} onPress={() => open('report')} />}
 
       <Sheet visible={sheet === 'buy'} onClose={() => setSheet(null)} title={i.priceType === 'free' ? 'Artikel anfragen' : 'Kaufanfrage senden'}
-        actions={<><Button label={`Kaufanfrage senden · ${money(i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price)}`} disabled={!privateOk} loading={busy} onPress={buy} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label={`Kaufanfrage senden · ${money(buyTotal)}`} disabled={!platform && !privateOk} loading={busy} onPress={buy} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T w="bold" color={C.navy}>Übergabe</T>
         {i.pickup && <Radio label={`Ich hole ab (${i.district})`} on={handover === 'pickup'} onPress={() => setHandover('pickup')} />}
         {i.bringmove && <Radio label={`Lieferung mit BringMove (ca. ${money(i.transport.from)}–${money(i.transport.to)})`} on={handover === 'bringmove'} onPress={() => setHandover('bringmove')} />}
-        <Info icon="alert">Zahlung privat: Du bezahlst den Artikel direkt beim Verkäufer, z. B. bar bei der Übergabe. Die Zahlung läuft nicht über BringMove – es gibt keinen Käuferschutz von BringMove. Zahle nie im Voraus an Unbekannte.</Info>
-        <Check label="Verstanden: Ich zahle privat, ohne Käuferschutz von BringMove." on={privateOk} onPress={() => setPrivateOk(!privateOk)} />
+        {i.priceType !== 'free' && <>
+          <T w="bold" color={C.navy}>Bezahlung</T>
+          <Radio label={`Über BringMove bezahlen (+ ${money(marketFee(buyPrice))} Servicegebühr)`} on={payMode === 'platform'} onPress={() => setPayMode('platform')} />
+          <Radio label="Privat beim Verkäufer bezahlen (ohne Gebühr)" on={payMode === 'private'} onPress={() => setPayMode('private')} />
+        </>}
+        {platform
+          ? <Info>Du bezahlst nach der Zusage des Verkäufers über BringMove. Wir halten das Geld zurück, bis du den Erhalt bestätigst – geht etwas schief, bekommst du es zurück. <T w="semibold">Testmodus: Es fließt noch kein echtes Geld.</T></Info>
+          : <><Info icon="alert">Zahlung privat: Du bezahlst den Artikel direkt beim Verkäufer, z. B. bar bei der Übergabe. Die Zahlung läuft nicht über BringMove – es gibt keinen Käuferschutz von BringMove. Zahle nie im Voraus an Unbekannte.</Info>
+            <Check label="Verstanden: Ich zahle privat, ohne Käuferschutz von BringMove." on={privateOk} onPress={() => setPrivateOk(!privateOk)} /></>}
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'offer'} onClose={() => setSheet(null)} title="Preis vorschlagen"

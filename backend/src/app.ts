@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { hitsFor, recordHit, clearHits } from './ratelimit.ts';
+import { registerBusinessRoutes } from './business.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
@@ -544,6 +545,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerCompanyRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
+  registerBusinessRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
