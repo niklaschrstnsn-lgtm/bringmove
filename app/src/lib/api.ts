@@ -161,7 +161,7 @@ export type Earnings = {
 };
 export type Receipt = {
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
-  service: { title: string; category: string; size: string; date: string; slot: string; from: string; to: string };
+  service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
   price: number; serviceFee?: number; payment?: Payment | null; fee?: number; feePercent?: number; net?: number; note: string;
 };

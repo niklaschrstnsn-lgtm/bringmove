@@ -16,7 +16,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 
 function asText(r: Receipt) {
   const lines = [`BringMove – Beleg ${r.number}`, `Zugestellt am ${dmy(r.deliveredAt)}`, '',
-    `${r.service.title} (${r.service.category}, Größe ${r.service.size})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
+    `${r.service.title} (${r.service.category}, Größe ${r.service.size}${r.service.helpers ? `, inkl. ${r.service.helpers} Helfer` : ''})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
     `Anbieter: ${r.provider.name}${r.provider.company?.address ? `, ${r.provider.company.address}` : ''}`, `Kunde: ${r.customer.name}`, '',
     `Auftragspreis: ${money(r.price)}${r.serviceFee ? ` (inkl. ${money(r.serviceFee)} Servicepauschale)` : ''}`];
   if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
@@ -39,7 +39,7 @@ export default function ReceiptScreen() {
         <T size={13} color={C.muted}>Beleg {r.number} · zugestellt am {dmy(r.deliveredAt)}</T>
         <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
         <T w="bold" size={17} color={C.navy}>{s.title}</T>
-        <T size={14} color={C.muted}>{s.category} · Größe {s.size}</T>
+        <T size={14} color={C.muted}>{s.category} · Größe {s.size}{s.helpers ? ` · inkl. ${s.helpers} Helfer` : ''}</T>
         <T size={14} color={C.muted}>{s.from} → {s.to}</T>
         <T size={14} color={C.muted}>Termin: {isoToDmy(s.date)}, {s.slot} Uhr</T>
         <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />

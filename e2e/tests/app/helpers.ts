@@ -1,0 +1,131 @@
+/* Hilfen für die App-Klicktests gegen die Browser-Demo.
+ * Die Demo hat ihr Backend im Browser (localStorage) – jeder Test bekommt einen frischen Browser-Kontext und damit eine leere Datenbank.
+ * Mehrere Rollen in einem Test: abmelden und mit einem anderen Konto anmelden (gleicher Kontext = gleiche Daten). */
+import { expect, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+export const PHOTO = fileURLToPath(new URL('../../fixtures/foto.jpg', import.meta.url));
+export const PASSWORD = 'Sicher!Passwort1';
+let n = 0;
+export const email = (role: string) => `${role}${Date.now()}${n++}@e2e.test`;
+
+/** Sammelt Seitenfehler; am Ende des Tests prüfen */
+export function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  return errors;
+}
+
+export async function open(page: Page) {
+  await page.goto('/');
+  await expect(page.getByText('Du hast bereits ein Konto?').last()).toBeVisible({ timeout: 30_000 });
+}
+export const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).last();
+/** Zurück-Pfeil im Kopf (exakt, sonst trifft es z. B. „Buchung zurückziehen“) */
+export async function back(page: Page) {
+  // Während der Übergangsanimation kann der gefundene Pfeil gerade verschwinden → kurz neu suchen
+  for (let i = 0; ; i++) {
+    try { await page.getByRole('button', { name: 'Zurück', exact: true }).filter({ visible: true }).last().click({ timeout: 3000 }); return; }
+    catch (e) { if (i >= 4) throw e; }
+  }
+}
+/** Klick auf den sichtbaren Text (z. B. Kacheln ohne Button-Rolle) */
+export const tap = (page: Page, text: string | RegExp) => page.getByText(text, { exact: typeof text === 'string' }).filter({ visible: true }).last().click();
+export const fill = (page: Page, label: string, value: string) => page.getByLabel(label, { exact: true }).filter({ visible: true }).last().fill(value);
+
+/** Wählt bei einem Klick, der den Datei-Dialog öffnet, das Testfoto */
+export async function withPhoto(page: Page, click: () => Promise<unknown>) {
+  const chooser = page.waitForEvent('filechooser');
+  await click();
+  await (await chooser).setFiles(PHOTO);
+}
+
+export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
+  if (kind === 'company') await page.getByRole('link', { name: /Hier registrieren/ }).filter({ visible: true }).last().click();
+  else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Fahrer registrieren');
+  await expect(page.getByText('Konto erstellen').first()).toBeVisible();
+  if (kind === 'company') await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
+  await fill(page, 'Vorname', p.first);
+  await fill(page, 'Nachname', p.last);
+  await fill(page, kind === 'company' ? 'Geschäftliche E-Mail' : 'E-Mail', p.email);
+  if (p.phone) await fill(page, kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)', p.phone);
+  await fill(page, 'Passwort', PASSWORD);
+  await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB/ }).click();
+  await btn(page, 'Konto erstellen').click();
+}
+
+/** Kunde: Handynummer per Code (Demo zeigt den Code an) und Ausweisfotos → geprüft (Demo prüft automatisch) */
+export async function verifyCustomer(page: Page, phone = '0151 23456789') {
+  await expect(page.getByText('Registrierung abschließen')).toBeVisible();
+  await fill(page, 'Handynummer', phone);
+  await btn(page, 'Code per SMS senden').click();
+  const hint = page.getByText(/Entwicklungsmodus: Dein Code ist \d{6}/);
+  await expect(hint).toBeVisible();
+  const code = (await hint.innerText()).match(/\d{6}/)![0];
+  await page.getByLabel('6-stelliger Code').fill(code);
+  await btn(page, 'Bestätigen').click();
+  await withPhoto(page, () => btn(page, 'Vorderseite fotografieren').click());
+  await withPhoto(page, () => btn(page, 'Rückseite fotografieren').click());
+  await btn(page, 'Zur Prüfung senden').click();
+}
+
+export async function login(page: Page, mail: string) {
+  await tap(page, 'Anmelden');
+  await fill(page, 'E-Mail', mail);
+  await fill(page, 'Passwort', PASSWORD);
+  await btn(page, 'Anmelden').click();
+}
+
+/** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
+export async function onboardDriver(page: Page) {
+  await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
+  await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
+  await btn(page, /^Weiter/).click();
+  for (const doc of ['Ausweis', 'Führerschein']) {
+    await withPhoto(page, () => page.getByRole('button', { name: `${doc} Vorderseite fotografieren` }).click());
+    await withPhoto(page, () => page.getByRole('button', { name: `${doc} Rückseite fotografieren` }).click());
+    await btn(page, /^Weiter/).click();
+  }
+  await withPhoto(page, () => btn(page, 'Selfie aufnehmen').click());
+  await btn(page, /^Weiter/).click();
+  await page.getByRole('button', { name: /Marke/ }).first().click();
+  await page.getByText('Anderes Fahrzeug', { exact: true }).last().click();
+  await fill(page, 'Marke und Modell', 'Testwagen Kombi');
+  await fill(page, 'Kennzeichen', 'DA-E 2026');
+  await btn(page, 'Zur Prüfung einreichen').click();
+}
+export const dump = async (page: Page, tag = '') => console.log(`--- ${tag}\n`, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900), '\nBUTTONS:', (await page.getByRole('button').allInnerTexts()).join(' | '));
+
+/** Abmelden über die Oberfläche: Tab „Profil“ → „Abmelden“ → bestätigen */
+export async function logout(page: Page) {
+  await tap(page, 'Profil');
+  await tap(page, 'Abmelden');
+  await btn(page, 'Abmelden').click();
+  await expect(page.getByText('Du hast bereits ein Konto?').last()).toBeVisible();
+}
+
+/** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
+export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string } = {}) {
+  await page.getByText('Jetzt Lieferung buchen', { exact: true }).first().click();
+  await fillRequest(page, title, opts);
+}
+/** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
+export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string } = {}) {
+  await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
+  await fill(page, 'Bezeichnung', title);
+  if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
+  if (opts.helpers) await tap(page, `${opts.helpers} Helfer`);
+  await btn(page, /Weiter/).click();
+  await expect(page.getByText('Schritt 2 von 4').filter({ visible: true })).toBeVisible();
+  await fill(page, 'Straße und Hausnummer', 'Heidelberger Straße 12');
+  await fill(page, 'PLZ', '64285');
+  await page.getByRole('checkbox', { name: 'Der Verkäufer möchte keine Handynummer angeben' }).filter({ visible: true }).click();
+  await btn(page, /Weiter/).click();
+  await expect(page.getByText('Schritt 3 von 4').filter({ visible: true })).toBeVisible();
+  await fill(page, 'Straße und Hausnummer', 'Rheinstraße 5');
+  await fill(page, 'PLZ', '64283');
+  await tap(page, 'Morgen');
+  await btn(page, /Weiter/).click();
+  await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
+}
+

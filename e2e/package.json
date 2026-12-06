@@ -1,0 +1,14 @@
+{
+  "name": "bringmove-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Klicktests aller Rollen (Playwright) gegen die Browser-Demo und die Support-Konsole",
+  "scripts": {
+    "build-demo": "cd .. && node demo/build.mjs",
+    "e2e": "playwright test --trace off",
+    "e2e:no-build": "E2E_SKIP_BUILD=1 playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

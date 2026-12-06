@@ -24,7 +24,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
     if (r) router.replace(isPick ? '/driver/ride' : `/driver/complete/${o.id}`); else setCode('');
   };
   const tile = (i: number, label: string) => (
-    <Pressable onPress={() => take(i)} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' }}>
+    <Pressable onPress={() => take(i)} accessibilityRole="button" accessibilityLabel={`Foto ${label.replace('\n', ' ')}`} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' }}>
       {photos[i] ? <><Image source={{ uri: photos[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></>
         : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}
       <T w="medium" center>{label}</T>

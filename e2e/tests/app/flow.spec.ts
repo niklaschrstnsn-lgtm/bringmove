@@ -1,0 +1,111 @@
+import { test, expect, type Page } from '@playwright/test';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto } from './helpers';
+
+test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
+  const errors = watchErrors(page);
+  const kunde = email('kunde'), fahrer = email('fahrer');
+  await open(page);
+  await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: kunde });
+  await verifyCustomer(page);
+  await createRequest(page, 'Kommode', { helpers: 2 });
+  await btn(page, 'Anfrage veröffentlichen').click();
+  await expect(page.getByText('Kommode').first()).toBeVisible();
+  await logout(page);
+
+  await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: fahrer, phone: '0151 11112222' });
+  await onboardDriver(page);
+  await btn(page, 'Online gehen').click();
+  await page.getByText('Kommode', { exact: true }).last().click();
+  await expect(page.getByText('Dein Angebot')).toBeVisible();
+  await page.getByRole('button', { name: '1 Helfer' }).click();
+  await expect(page.getByText('Der Kunde wünscht 2 Helfer. Er sieht, dass du weniger mitbringst.')).toBeVisible();
+  await btn(page, 'Angebot abgeben').click();
+  await expect(page.getByText(/inkl\. 1 Helfer/).first()).toBeVisible();
+  await back(page);
+  await logout(page);
+
+  await login(page, kunde);
+  await expect(page.getByText('Angebote vergleichen').first()).toBeVisible();
+  await page.getByText('Angebote vergleichen', { exact: true }).first().click();
+  await expect(page.getByText('inkl. 1 Helfer').first()).toBeVisible();
+  await expect(page.getByText('Nur 1 statt 2 gewünschter Helfer.')).toBeVisible();
+  await btn(page, 'Angebot annehmen').click();
+  await expect(page.getByText('Angebot annehmen?')).toBeVisible();
+  await btn(page, 'Angebot annehmen').click();
+  await expect(page.getByText('Bestätigt').first()).toBeVisible();
+
+  // Kunde: Abholcode für den Verkäufer (ohne Verkäufer-Handynummer zeigt die App den Code)
+  await page.getByText('Kommode', { exact: true }).last().click();
+  await expect(page.getByText('1 Helfer zum Tragen', { exact: false }).first()).toBeVisible();
+  const pickupCode = await readCode(page, 'Abholcode für den Verkäufer');
+  await back(page);
+  await logout(page);
+
+  // Fahrer: Abholung mit Code und Pflichtfotos
+  await login(page, fahrer);
+  await page.getByText('Meine Fahrt', { exact: false }).last().click();
+  await btn(page, 'Ich bin am Abholort').click();
+  await handover(page, pickupCode, 'Abholung bestätigen');
+  await expect(page.getByText(/Abholung bestätigt/).filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Ich bin am Lieferort').click();
+  await expect(page.getByText('Übergabe-Code des Kunden eingeben')).toBeVisible();
+  await back(page);
+  await logout(page);
+
+  // Kunde: Übergabe-Code freigeben
+  await login(page, kunde);
+  await page.getByText('Kommode', { exact: true }).last().click();
+  await page.getByRole('checkbox', { name: 'Der Gegenstand ist vollständig.' }).last().click({ timeout: 5000 });
+  await page.getByRole('checkbox', { name: 'Ich habe keine Schäden festgestellt.' }).last().click();
+  await btn(page, 'Code anzeigen').click();
+  const deliveryCode = await readCode(page, /diesen Code:/);
+  await back(page);
+  await logout(page);
+
+  // Fahrer: Übergabe bestätigen
+  await login(page, fahrer);
+  await page.getByText('Meine Fahrt', { exact: false }).last().click();
+  await btn(page, 'Übergabe bestätigen').click();
+  await handover(page, deliveryCode, 'Übergabe bestätigen');
+  await expect(page.getByText('Fahrt abgeschlossen!').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('+46,80 €').filter({ visible: true })).toBeVisible(); // 52 € − 10 % Provision
+  await page.getByRole('button', { name: '5 Sterne' }).last().click();
+  await btn(page, 'Nächsten Auftrag finden').click();
+  await logout(page);
+
+  // Kunde: Übergabe bestätigt → bewerten → Beleg mit Endpreis (Fahrerpreis + 2 € Servicepauschale)
+  await login(page, kunde);
+  await page.getByText('Aufträge', { exact: true }).last().click();
+  await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText(/Zugestellt|Übergabe bestätigt/).filter({ visible: true }).first()).toBeVisible();
+  const rate = page.getByRole('button', { name: /bewerten/ }).filter({ visible: true });
+  if (await rate.count()) {
+    await rate.first().click();
+    await page.getByRole('button', { name: '5 Sterne' }).last().click();
+    await btn(page, 'Bewertung abgeben').click();
+    await page.getByText('Aufträge', { exact: true }).last().click();
+    await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
+  }
+  await page.getByText('Beleg ansehen', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('54,00 €').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('inkl. 2,00 € Servicepauschale').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/inkl\. 1 Helfer/).filter({ visible: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+/** Liest einen 6-stelligen Code aus der Anzeige (Ziffern stehen in Einzelkästchen) */
+async function readCode(page: Page, near: string | RegExp) {
+  await expect(page.getByText(near).filter({ visible: true }).first()).toBeVisible();
+  const text = await page.locator('body').innerText();
+  const from = typeof near === 'string' ? text.indexOf(near) : text.search(near);
+  const m = text.slice(from).match(/(?:\d\s*){6}/);
+  expect(m, 'Code gefunden').toBeTruthy();
+  return m![0].replace(/\s/g, '');
+}
+/** Fahrer: Code eingeben, zwei Pflichtfotos, bestätigen */
+async function handover(page: Page, code: string, button: string) {
+  await page.getByLabel('6-stelliger Code').last().fill(code);
+  await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());
+  await withPhoto(page, () => page.getByRole('button', { name: /^Foto Zustand/ }).last().click());
+  await btn(page, button).click();
+}

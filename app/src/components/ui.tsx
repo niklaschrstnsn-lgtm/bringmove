@@ -50,12 +50,12 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   );
 }
 export function Bell({ count }: { count: number }) {
-  return <Pressable onPress={() => router.push('/notifications')} hitSlop={8} accessibilityLabel="Benachrichtigungen"><Icon name="bell" size={26} />{count > 0 && <View style={st.bellDot} />}</Pressable>;
+  return <Pressable onPress={() => router.push('/notifications')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Benachrichtigungen"><Icon name="bell" size={26} />{count > 0 && <View style={st.bellDot} />}</Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
   return (
     <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }]}>
-      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityLabel="Zurück" style={{ padding: 6 }}><Icon name="back" size={24} /></Pressable>
+      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ padding: 6 }}><Icon name="back" size={24} /></Pressable>
       <View style={{ flex: 1 }}><T w="bold" size={19} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>
       {right}
     </View>
@@ -81,7 +81,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   );
 }
 export function LinkBtn({ label, onPress, color = C.blue, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
-  return <Pressable onPress={onPress} hitSlop={6} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
 }
 
 /* ---------- Karten & Hinweise ---------- */
