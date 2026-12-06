@@ -61,6 +61,36 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS orders_purchase ON orders(purchase_id)');
     },
   },
+  {
+    // Fundament: Drosselung in der DB, eigene Tabelle für Marktplatz-Chats (statt LIKE über alle Nachrichten), Suchtext für Inserate
+    id: '2026-12-06-04-foundation',
+    up: db => {
+      db.exec('CREATE TABLE IF NOT EXISTS rate_hits (key TEXT NOT NULL, at INTEGER NOT NULL)');
+      db.exec('CREATE INDEX IF NOT EXISTS rate_hits_key ON rate_hits(key, at)');
+      db.exec(`CREATE TABLE IF NOT EXISTS item_threads (thread TEXT PRIMARY KEY, item_id TEXT NOT NULL, buyer_id TEXT NOT NULL, seller_id TEXT NOT NULL, created_at INTEGER NOT NULL, last_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS item_threads_buyer ON item_threads(buyer_id, last_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS item_threads_seller ON item_threads(seller_id, last_at)');
+      db.exec(`INSERT OR IGNORE INTO item_threads (thread, item_id, buyer_id, seller_id, created_at, last_at)
+        SELECT m.thread, i.id, substr(m.thread, length('item:' || i.id || ':') + 1), i.seller_id, MIN(m.created_at), MAX(m.created_at)
+        FROM messages m JOIN items i ON m.thread LIKE 'item:' || i.id || ':%' GROUP BY m.thread`);
+      addCols(db, 'items', ['search_text TEXT']);
+      db.exec('CREATE INDEX IF NOT EXISTS items_live ON items(status, expires_at, published_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS item_images_item ON item_images(item_id, position)');
+      db.exec('CREATE INDEX IF NOT EXISTS favorites_user ON favorites(user_id, item_id)');
+    },
+  },
+  {
+    // Gewerbliche Verkäufer: Händlerprofil mit Pflichtangaben, Prüfung durch das Team, Kennzeichnung der Inserate
+    id: '2026-12-06-05-business-sellers',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS business_sellers (user_id TEXT PRIMARY KEY REFERENCES users(id), company_name TEXT NOT NULL, legal_form TEXT NOT NULL,
+        street TEXT NOT NULL, zip TEXT NOT NULL, city TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, representative TEXT NOT NULL,
+        register_no TEXT, register_court TEXT, vat_id TEXT, small_business INTEGER NOT NULL DEFAULT 0, withdrawal TEXT NOT NULL, terms TEXT,
+        status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')), reject_reason TEXT, submitted_at INTEGER, reviewed_at INTEGER, reviewed_by TEXT, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS business_status ON business_sellers(status, submitted_at)');
+      addCols(db, 'items', ['is_business INTEGER NOT NULL DEFAULT 0']);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

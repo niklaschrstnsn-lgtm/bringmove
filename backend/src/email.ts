@@ -12,7 +12,8 @@
  * Tokens werden nur als HMAC gespeichert, sind zweckgebunden, laufen ab und gelten genau einmal.
  */
 import type { FastifyInstance } from 'fastify';
-import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
+import { throttle as rlThrottle, clearAllHits } from './ratelimit.ts';
 import { config } from './config.ts';
 import { one, run, all, id, now } from './db.ts';
 import { orderCustomerCents } from './pricing.ts';
@@ -227,16 +228,9 @@ export async function sendEmail(to: string, template: keyof typeof templates | '
 /** Versand, der eine Anfrage nie scheitern lässt (Fehler stehen im Postausgang) */
 export const sendSafe = (to: string, template: keyof typeof templates | 'event', mail: Mail) => sendEmail(to, template, mail).catch(() => 'error');
 
-/* ---------------- Drosselung (pro Client und Adresse, nur im Speicher) ---------------- */
-const hits = new Map<string, number[]>();
-function throttle(key: string, limit: number, windowMs: number) {
-  const k = createHash('sha256').update(key).digest('base64url').slice(0, 20), t = now();
-  const list = (hits.get(k) ?? []).filter(x => t - x < windowMs);
-  if (list.length >= limit) fail(429, 'rate_limited', 'Zu viele Versuche. Bitte warte ein paar Minuten.');
-  list.push(t); hits.set(k, list);
-  if (hits.size > 5000) for (const [kk, v] of hits) if (!v.some(x => t - x < windowMs)) hits.delete(kk);
-}
-export const resetEmailThrottle = () => hits.clear();
+/* ---------------- Drosselung (pro Client und Adresse, in der DB: ratelimit.ts) ---------------- */
+const throttle = (key: string, limit: number, windowMs: number) => rlThrottle('mail:' + key, limit, windowMs);
+export const resetEmailThrottle = () => clearAllHits();
 
 /* ---------------- Hooks für bestehende Abläufe ---------------- */
 export function sendVerification(userId: string) {

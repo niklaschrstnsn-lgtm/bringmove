@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { hitsFor, recordHit, clearHits } from './ratelimit.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
@@ -27,7 +28,7 @@ import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, transportFor, linkTransport } from './market.ts';
+import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -114,9 +115,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   app.post('/api/auth/login', async req => {
-    const b = B(req);
-    const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', String(b.email ?? '').trim().toLowerCase());
-    if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.');
+    const b = B(req); const email = String(b.email ?? '').trim().toLowerCase();
+    // Schutz vor Passwort-Raten: 10 Fehlversuche je Adresse oder 50 je Client in 15 Minuten
+    const lockMsg = 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut oder setze dein Passwort zurück.';
+    if (hitsFor('login:' + email, 15 * 60_000) >= 10 || hitsFor('loginip:' + req.ip, 15 * 60_000) >= 50) fail(429, 'locked', lockMsg);
+    const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', email);
+    if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) { recordHit('login:' + email); recordHit('loginip:' + req.ip); fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.'); }
+    clearHits('login:' + email);
     if (u!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
     const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(u!.id) };
@@ -461,7 +466,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const lt = listingThreadAccess(a.userId, thread);
     if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const it = itemThreadAccess(a.userId, thread);
-    if (it) { assertItemMessage(a.userId, it); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
+    if (it) { assertItemMessage(a.userId, it); touchItemThread(thread, it.item); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
     const m = thread.match(/^order:(.+)$/);
     if (m) {
       const o = O.getOrder(m[1])!;

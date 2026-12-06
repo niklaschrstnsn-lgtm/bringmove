@@ -329,3 +329,41 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   const done = (await call('POST', `/market/purchases/${p.id}/complete`, s.token)).body;
   assert.equal(done.status, 'completed'); assert.equal(done.completedBy, 'both');
 });
+
+test('Fundament: Suche in SQL mit Seiten und Sortierung, Chat-Liste aus item_threads, Login-Sperre in der DB', async () => {
+  const s = await newUser(true);
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; };
+  for (const [n, price] of [[1, 30], [2, 10], [3, 20]]) await call('POST', '/market/items', s.token, item({ title: `Teakhocker Größe ${n}`, description: 'Wetterfest, 100% Teak', category: 'garten', size: 'M', price, imageIds: [up()] }));
+  const r = (await call('GET', '/market/items?q=TEAKHOCKER&sort=price_asc&limit=2')).body;
+  assert.equal(r.total, 3); assert.deepEqual(r.items.map((x: any) => x.price), [10, 20]); assert.ok(r.items[0].image);
+  assert.deepEqual((await call('GET', '/market/items?q=teakhocker&sort=price_asc&limit=2&offset=2')).body.items.map((x: any) => x.price), [30]);
+  assert.equal((await call('GET', '/market/items?q=GRÖSSE')).body.total, 0); assert.equal((await call('GET', '/market/items?q=Größe teakhocker')).body.total, 3, 'Umlaute, Groß/Klein, mehrere Wörter');
+  assert.equal((await call('GET', '/market/items?q=größe sofa')).body.total, 0, 'alle Wörter müssen vorkommen');
+  assert.equal((await call('GET', '/market/items?q=100%')).body.total, 3, '% wird wörtlich gesucht');
+  assert.equal((await call('GET', '/market/items?q=_x')).body.total, 0);
+  assert.equal((await call('GET', '/market/items?q=teakhocker&zip=64283&radius=2')).body.items.every((c: any) => c.km <= 2), true);
+  // Änderung aktualisiert den Suchtext
+  const first = (await call('GET', '/market/items?q=teakhocker&sort=price_asc')).body.items[0];
+  await call('PATCH', `/market/items/${first.id}`, s.token, { title: 'Liegestuhl' });
+  assert.equal((await call('GET', '/market/items?q=liegestuhl')).body.total, 1);
+  // Merkliste in der Trefferliste
+  await call('PUT', `/market/favorites/${first.id}`, seller);
+  assert.equal((await call('GET', '/market/items?q=liegestuhl', seller)).body.items[0].favorite, true);
+
+  // Chat-Liste: Kontakt legt die Unterhaltung an, beide Seiten sehen sie
+  const { thread } = (await call('POST', `/market/items/${first.id}/contact`, seller)).body;
+  await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, seller, { body: 'Noch da?' });
+  assert.ok(one('SELECT 1 FROM item_threads WHERE thread = ?', thread));
+  const st = (await call('GET', '/threads', s.token)).body.find((t: any) => t.thread === thread);
+  assert.equal(st.subtitle, 'Marktplatz: Liegestuhl'); assert.match(st.title, /Interessent/); assert.ok(st.image);
+  assert.ok((await call('GET', '/threads', seller)).body.some((t: any) => t.thread === thread));
+  assert.ok(!(await call('GET', '/threads', buyer2)).body.some((t: any) => t.thread === thread));
+
+  // Login: 10 Fehlversuche je Adresse → gesperrt (auch mit richtigem Passwort), Zähler liegt in der DB
+  const mail = `neu${nUser}@test.de`;
+  for (let k = 0; k < 10; k++) assert.equal((await call('POST', '/auth/login', undefined, { email: mail, password: 'falsch' })).body.error, 'invalid_login');
+  assert.equal((await call('POST', '/auth/login', undefined, { email: mail, password: TEST_PASSWORD })).body.error, 'locked');
+  assert.ok(one('SELECT COUNT(*) n FROM rate_hits')!.n >= 10);
+  run('DELETE FROM rate_hits');
+  assert.ok((await call('POST', '/auth/login', undefined, { email: mail, password: TEST_PASSWORD })).body.token);
+});

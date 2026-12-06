@@ -130,6 +130,10 @@ export function sellerOut(uid: string) {
     sales: one(`SELECT COUNT(*) n FROM purchases WHERE seller_id = ? AND status = 'completed'`, uid)!.n,
   };
 }
+/** erstes Bild eines Inserats als Unterabfrage (vermeidet eine Abfrage pro Karte); erwartet Alias `i` */
+const FIRST_IMAGE = 'SELECT u.file FROM item_images ii JOIN uploads u ON u.id = ii.upload_id WHERE ii.item_id = i.id ORDER BY ii.position LIMIT 1';
+/** Suchtext eines Inserats: Titel, Beschreibung und Kategoriename, klein geschrieben (Umlaute in JS, SQLite kann das nicht) */
+const searchText = (title: string, description: string | null, category: string) => `${title} ${description ?? ''} ${MARKET_CATEGORIES.find(c => c.id === category)?.name ?? ''}`.toLowerCase();
 const images = (iid: string) => all('SELECT u.file FROM item_images i JOIN uploads u ON u.id = i.upload_id WHERE i.item_id = ? ORDER BY i.position', iid).map(r => uploadUrl(r.file)!);
 /** geschätzter Transportpreis für Kunden (Preisspanne nach Größe + Servicepauschale) */
 const transportHint = (size: string) => { const [a, b] = PRICE_HINT[size] ?? PRICE_HINT.M; const s = serviceCents() / 100; return { from: a + s, to: b + s }; };
@@ -138,10 +142,10 @@ export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
   const d = DISTRICTS[i.zip];
   return {
     id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
-    category: i.category, image: images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
+    category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
     status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
     km: from && DISTRICTS[from] && d ? Math.round(km(DISTRICTS[from], d) * 10) / 10 : null,
-    favorite: viewer ? !!one('SELECT 1 FROM favorites WHERE user_id = ? AND item_id = ?', viewer, i.id) : false,
+    favorite: i.is_favorite !== undefined ? !!i.is_favorite : viewer ? !!one('SELECT 1 FROM favorites WHERE user_id = ? AND item_id = ?', viewer, i.id) : false,
     mine: viewer === i.seller_id,
   };
 }
@@ -267,20 +271,23 @@ export function itemThreadAccess(uid: string, thread: string): { other: string; 
   if (uid === i!.seller_id && m[2] !== uid) return { other: m[2], item: i! };
   return fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
 }
+/** Unterhaltung in `item_threads` eintragen bzw. Zeitpunkt der letzten Nachricht setzen */
+export function touchItemThread(thread: string, item: Row) {
+  const m = thread.match(THREAD); if (!m) return;
+  run(`INSERT INTO item_threads (thread, item_id, buyer_id, seller_id, created_at, last_at) VALUES (?,?,?,?,?,?)
+    ON CONFLICT(thread) DO UPDATE SET last_at = excluded.last_at`, thread, item.id, m[2], item.seller_id, now(), now());
+}
+/** Alle Marktplatz-Unterhaltungen eines Kontos – eine Abfrage über `item_threads` (Indizes auf Käufer/Verkäufer) */
 export function itemThreadsOf(uid: string) {
-  const rows = [
-    ...all(`SELECT DISTINCT thread FROM messages WHERE thread LIKE 'item:%' AND thread LIKE ?`, `%:${uid}`),
-    ...all(`SELECT DISTINCT m.thread FROM messages m JOIN items i ON m.thread LIKE 'item:' || i.id || ':%' WHERE i.seller_id = ?`, uid),
-  ];
-  const seen = new Set<string>(); const out: { thread: string; orderId: null; title: string; subtitle: string; image: string | null; canWrite: boolean }[] = [];
-  for (const { thread } of rows) {
-    if (seen.has(thread)) continue; seen.add(thread);
-    const m = thread.match(THREAD); if (!m) continue;
-    const i = one('SELECT id, title, seller_id, status FROM items WHERE id = ?', m[1]); if (!i) continue;
-    const isSeller = i.seller_id === uid; if (!isSeller && m[2] !== uid) continue;
-    out.push({ thread, orderId: null, title: isSeller ? `${userName(m[2])} (Interessent)` : userName(i.seller_id), subtitle: `Marktplatz: ${i.title}`, image: images(i.id)[0] ?? null, canWrite: i.status !== 'removed' });
-  }
-  return out;
+  const rows = all(`SELECT t.thread, t.buyer_id, t.seller_id, i.id item_id, i.title, i.status,
+      b.first_name bf, b.last_name bl, s.first_name sf, s.last_name sl, (${FIRST_IMAGE}) image
+    FROM item_threads t JOIN items i ON i.id = t.item_id JOIN users b ON b.id = t.buyer_id JOIN users s ON s.id = t.seller_id
+    WHERE t.buyer_id = ? OR t.seller_id = ? ORDER BY t.last_at DESC LIMIT 200`, uid, uid);
+  return rows.map(r => {
+    const isSeller = r.seller_id === uid;
+    return { thread: r.thread as string, orderId: null, title: isSeller ? `${shortName(r.bf, r.bl)} (Interessent)` : shortName(r.sf, r.sl), subtitle: `Marktplatz: ${r.title}`,
+      image: r.image ? uploadUrl(r.image) : null, canWrite: r.status !== 'removed' };
+  });
 }
 
 /* ---------- Kaufablauf ---------- */
@@ -370,6 +377,8 @@ export function assertItemMessage(uid: string, it: { other: string; item: Row })
 /* ---------- Routen ---------- */
 
 export function registerMarketRoutes(app: FastifyInstance) {
+  // Suchtext für ältere Inserate nachtragen (einmalig, danach bei jeder Änderung)
+  for (const i of all('SELECT id, title, description, category FROM items WHERE search_text IS NULL')) run('UPDATE items SET search_text = ? WHERE id = ?', searchText(i.title, i.description, i.category), i.id);
   registerMarketStaffRoutes(app);
   app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
 
@@ -384,18 +393,27 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (q.free === '1') where.push(`i.price_type = 'free'`);
     if (q.bringmove === '1') where.push('i.bringmove = 1');
     if (q.seller) { where.push('i.seller_id = ?'); p.push(q.seller); }
-    let rows = all(`SELECT i.* FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')} ORDER BY i.published_at DESC LIMIT 1000`, ...p);
-    // Volltext in JS (Umlaute, Groß/Klein); später FTS5 (Masterplan Phase 2/Leistung)
+    // Suche in SQL über den vorbereiteten Suchtext (klein geschrieben); jedes Wort muss vorkommen
     const words = (q.q ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
-    if (words.length) rows = rows.filter(i => { const t = `${i.title} ${i.description ?? ''} ${MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? ''}`.toLowerCase(); return words.every(w => t.includes(w)); });
+    for (const w of words) { where.push(`i.search_text LIKE ? ESCAPE '\\'`); p.push(`%${w.replace(/[\\%_]/g, c => '\\' + c)}%`); }
     const from = q.zip && DISTRICTS[q.zip] ? q.zip : null;
-    let cards = rows.map(i => itemCard(i, a?.userId, from));
-    if (from && q.radius) { const r = Number(q.radius); cards = cards.filter(c => c.km == null || c.km <= r); }
-    if (q.sort === 'price_asc') cards.sort((x, y) => x.price - y.price);
-    else if (q.sort === 'price_desc') cards.sort((x, y) => y.price - x.price);
-    else if (q.sort === 'near' && from) cards.sort((x, y) => (x.km ?? 99) - (y.km ?? 99));
-    const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Number(q.limit) || 40);
-    return { total: cards.length, items: cards.slice(offset, offset + limit) };
+    const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Math.max(1, Number(q.limit) || 40));
+    const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
+      FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`;
+    const sp = a ? [a.userId, ...p] : p;
+    // Entfernung: Stadtteile sind wenige feste Punkte → Umkreis/Nähe nach dem Laden der Treffer (max. 1000)
+    if (from && (q.radius || q.sort === 'near')) {
+      let cards = all(`${select} ORDER BY i.published_at DESC LIMIT 1000`, ...sp).map(i => itemCard(i, a?.userId, from));
+      if (q.radius) { const r = Number(q.radius); cards = cards.filter(c => c.km == null || c.km <= r); }
+      if (q.sort === 'near') cards.sort((x, y) => (x.km ?? 99) - (y.km ?? 99));
+      else if (q.sort === 'price_asc') cards.sort((x, y) => x.price - y.price);
+      else if (q.sort === 'price_desc') cards.sort((x, y) => y.price - x.price);
+      return { total: cards.length, items: cards.slice(offset, offset + limit) };
+    }
+    const order = q.sort === 'price_asc' ? 'i.price_cents ASC, i.published_at DESC' : q.sort === 'price_desc' ? 'i.price_cents DESC, i.published_at DESC' : 'i.published_at DESC';
+    const total = one(`SELECT COUNT(*) n FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`, ...p)!.n;
+    const items = all(`${select} ORDER BY ${order} LIMIT ? OFFSET ?`, ...sp, limit, offset).map(i => itemCard(i, a?.userId, from));
+    return { total, items };
   });
 
   app.get('/api/market/items/:iid', async req => {
@@ -442,6 +460,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)`, iid, a.userId, f.category, f.title, f.description, f.condition, f.price_cents, f.price_type, f.zip, f.size, f.pickup, f.bringmove,
         review ? 'review' : 'active', review, t, t, t, t + ITEM_DAYS * 86400_000);
       (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
+      run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category), iid);
     });
     return itemDetail(getItem(iid)!, a.userId);
   });
@@ -458,6 +477,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     tx(() => {
       const keys = Object.keys(f);
       if (keys.length) run(`UPDATE items SET ${keys.map(k => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map(k => f[k]), now(), i.id);
+      run('UPDATE items SET search_text = ? WHERE id = ?', searchText(title, description, f.category ?? i.category), i.id);
       if (imageIds) { run('DELETE FROM item_images WHERE item_id = ?', i.id); imageIds.forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', i.id, u, n)); }
       if (review && i.status === 'active') run(`UPDATE items SET status = 'review', review_reason = ? WHERE id = ?`, review, i.id);
       else if (!review && i.status === 'review' && i.review_reason && !i.review_reason.startsWith('Meldungen')) run(`UPDATE items SET status = 'active', review_reason = NULL WHERE id = ?`, i.id);
@@ -509,7 +529,9 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
     requirePhone(a.userId, 'Verkäufern zu schreiben');
     if ((!isLive(i) && i.status !== 'reserved') || !sellerActive(i.seller_id)) fail(409, 'unavailable', 'Dieses Inserat ist nicht mehr verfügbar.');
-    return { thread: itemThread(i.id, a.userId) };
+    const thread = itemThread(i.id, a.userId);
+    touchItemThread(thread, i);
+    return { thread };
   });
 
   /* Preisvorschläge */
