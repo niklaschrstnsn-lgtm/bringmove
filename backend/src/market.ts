@@ -19,10 +19,10 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
-import { fail, str, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName } from './domain.ts';
+import { fail, str, street, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
-import { uploadUrl } from './orders.ts';
+import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 
@@ -187,8 +187,74 @@ function purchaseOut(p: Row, viewer: string) {
     canDispute: p.status === 'accepted',
     dispute: p.disputed_at ? { at: p.disputed_at, byMe: p.disputed_by === viewer, reason: p.disputed_by === viewer ? p.dispute_reason : null, resolvedAt: p.resolved_at, resolution: p.resolution } : null,
     completedBy: p.completed_by,
+    pickup: p.handover === 'bringmove' && p.pickup_street ? { street: p.pickup_street, floor: p.pickup_floor ?? 0, elevator: !!p.pickup_elevator, sharedAt: p.pickup_shared_at } : null,
+    transportOrder: transportOut(p),
+    canBookTransport: !isSeller && p.handover === 'bringmove' && ['accepted', 'paid'].includes(p.status) && !!p.pickup_street && !activeTransport(p),
+    canSharePickup: isSeller && p.handover === 'bringmove' && ['accepted', 'paid'].includes(p.status) && !activeTransport(p, true),
   };
 }
+
+/* ---------- Transport aus Kauf ---------- */
+const ACTIVE_ORDER = ['open', 'confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
+const ORDER_LABEL: Record<string, string> = { open: 'Fahrer werden gesucht', confirmed: 'Fahrer bestätigt', at_pickup: 'Fahrer ist bei dir', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
+/** laufender (bzw. mit afterPickup: schon abgeholter) Transport zu einem Kauf */
+function activeTransport(p: Row, beforePickupOnly = false) {
+  if (!p.transport_order_id) return null;
+  const o = one('SELECT status FROM orders WHERE id = ?', p.transport_order_id);
+  if (!o) return null;
+  return beforePickupOnly ? (['at_pickup', 'in_transit', 'at_dropoff', 'delivered'].includes(o.status) ? o : null) : (ACTIVE_ORDER.includes(o.status) || o.status === 'delivered' ? o : null);
+}
+function transportOut(p: Row) {
+  if (!p.transport_order_id) return null;
+  const o = one('SELECT id, status, win_date, win_slot, driver_id FROM orders WHERE id = ?', p.transport_order_id);
+  if (!o) return null;
+  return { id: o.id, status: o.status, statusLabel: ORDER_LABEL[o.status] ?? o.status, date: o.win_date, slot: o.win_slot, driver: o.driver_id ? userName(o.driver_id) : null };
+}
+/** Marktplatz-Kategorie → Transport-Kategorie (domain.ts CATEGORIES) */
+const TRANSPORT_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektrogeräte', elektronik: 'Elektrogeräte', fahrrad: 'Fahrrad & Sport', sport: 'Fahrrad & Sport' };
+/** Käufer bucht den Transport: Angaben kommen aus Kauf und Inserat, Abholadresse und Telefon vom Verkäufer (nicht vom Käufer) */
+export function transportFor(pid: string, uid: string) {
+  const p = getPurchase(pid)!;
+  if (p.buyer_id !== uid) fail(404, 'not_found', 'Kauf nicht gefunden.');
+  if (p.handover !== 'bringmove') fail(409, 'state', 'Für diesen Kauf ist Abholung vereinbart.');
+  if (!['accepted', 'paid'].includes(p.status)) fail(409, 'state', 'Den Transport kannst du buchen, sobald der Verkäufer die Kaufanfrage angenommen hat.');
+  if (!p.pickup_street) fail(409, 'pickup_missing', 'Der Verkäufer hat die Abholadresse noch nicht freigegeben. Wir sagen dir Bescheid.');
+  if (activeTransport(p)) fail(409, 'exists', 'Für diesen Kauf ist schon ein Transport gebucht.');
+  const i = one('SELECT * FROM items WHERE id = ?', p.item_id)!;
+  const s = one('SELECT first_name, last_name, phone FROM users WHERE id = ?', p.seller_id)!;
+  return {
+    title: i.title.slice(0, 80), category: TRANSPORT_CAT[i.category] ?? 'Sonstiges', size: i.size, value: String(p.price_cents / 100),
+    pickupStreet: p.pickup_street, pickupZip: i.zip, pickupFloor: p.pickup_floor ?? 0, pickupElevator: !!p.pickup_elevator,
+    sellerName: s.last_name, sellerPhone: s.phone ? normPhone(s.phone) : '',
+  };
+}
+export function linkTransport(pid: string, orderId: string, slotEnd: number) {
+  const p = getPurchase(pid)!;
+  run('UPDATE orders SET purchase_id = ? WHERE id = ?', pid, orderId);
+  // Reservierung hält mindestens bis einen Tag nach dem Abholfenster
+  run('UPDATE purchases SET transport_order_id = ?, reserved_until = MAX(COALESCE(reserved_until, 0), ?) WHERE id = ?', orderId, slotEnd + DAY, pid);
+  const o = one('SELECT win_date, win_slot FROM orders WHERE id = ?', orderId)!;
+  event(pid, `Transport gebucht: Abholung ${o.win_date.split('-').reverse().join('.')}, ${o.win_slot} Uhr`);
+  notify(p.seller_id, { type: 'market', important: true, link: { screen: 'market/purchase', params: { id: pid } }, title: 'Transport gebucht',
+    body: `Ein BringMove-Fahrer holt den Artikel am ${o.win_date.split('-').reverse().join('.')} zwischen ${o.win_slot} Uhr bei dir ab. Den Abholcode bekommst du per SMS, sobald ein Fahrer bestätigt ist.` });
+}
+/* Statuswechsel des Transports im Kauf sichtbar machen; Zustellung = Käufer hat erhalten */
+orderListeners.push((o, what) => {
+  if (!o.purchase_id) return;
+  const p = one('SELECT * FROM purchases WHERE id = ?', o.purchase_id); if (!p) return;
+  const link = { screen: 'market/purchase', params: { id: p.id } };
+  if (what === 'confirmed') { event(p.id, 'Fahrer für den Transport bestätigt'); notify(p.seller_id, { type: 'market', link, title: 'Fahrer bestätigt', body: `${userName(o.driver_id)} holt „${o.title}“ ab. Den Abholcode bekommst du per SMS – gib ihn erst bei der Übergabe weiter.` }); }
+  else if (what === 'picked_up') { event(p.id, 'Fahrer hat den Artikel abgeholt'); notify(p.seller_id, { type: 'market', link, title: 'Artikel abgeholt', body: `„${o.title}“ ist unterwegs zum Käufer. Bestätige „übergeben und bezahlt“, sobald du das Geld hast.` }); }
+  else if (what === 'delivered') {
+    if (p.status !== 'accepted' || p.buyer_confirmed_at) return;
+    tx(() => { run('UPDATE purchases SET buyer_confirmed_at = ? WHERE id = ?', now(), p.id); event(p.id, 'Transport zugestellt – Erhalt bestätigt'); if (p.seller_confirmed_at) completePurchase(p.id, 'both'); });
+    notify(p.seller_id, { type: 'market', important: true, link, title: 'Artikel zugestellt', body: p.seller_confirmed_at ? `„${o.title}“ ist verkauft.` : `„${o.title}“ wurde dem Käufer zugestellt. Bestätige „übergeben und bezahlt“, sobald du das Geld hast – sonst gilt der Kauf in ${CONFIRM_DAYS} Tagen automatisch als abgeschlossen.` });
+  } else if (what === 'cancelled' || what === 'expired') {
+    event(p.id, what === 'cancelled' ? 'Transport storniert' : 'Transport ohne Fahrer abgelaufen');
+    notify(p.seller_id, { type: 'market', link, title: what === 'cancelled' ? 'Transport storniert' : 'Kein Fahrer gefunden', body: `Der Transport für „${o.title}“ findet nicht statt. Der Käufer kann einen neuen buchen.` });
+    if (what === 'expired') notify(p.buyer_id, { type: 'market', link, title: 'Kein Fahrer gefunden', body: `Für „${o.title}“ hat sich kein Fahrer gemeldet. Buche einen neuen Transport oder sprich mit dem Verkäufer.` });
+  }
+});
 
 /* ---------- Chat zum Inserat ---------- */
 const THREAD = /^item:([A-Za-z0-9_-]+):([A-Za-z0-9_-]+)$/;
@@ -264,6 +330,7 @@ export function marketTick(force = false) {
   const t = now();
   if (!force && t - lastTick < 30_000) return; lastTick = t;
   for (const p of all(`SELECT * FROM purchases WHERE status = 'accepted' AND seller_confirmed_at IS NULL AND buyer_confirmed_at IS NULL AND reserved_until IS NOT NULL AND reserved_until < ?`, t)) {
+    if (p.transport_order_id && one(`SELECT 1 FROM orders WHERE id = ? AND status IN ('open','confirmed','at_pickup','in_transit','at_dropoff')`, p.transport_order_id)) continue;
     const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
     tx(() => {
       run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, t, 'Reservierung abgelaufen', p.id);
@@ -567,6 +634,20 @@ export function registerMarketRoutes(app: FastifyInstance) {
         title: isSeller ? 'Hast du den Artikel erhalten?' : 'Käufer hat den Erhalt bestätigt',
         body: isSeller ? `${userName(a.userId)} hat die Übergabe von „${i.title}“ bestätigt. Bitte bestätige den Erhalt – oder melde ein Problem. Ohne Rückmeldung gilt der Kauf nach ${CONFIRM_DAYS} Tagen als abgeschlossen.`
           : `${userName(a.userId)} hat „${i.title}“ erhalten. Bitte bestätige Übergabe und Bezahlung – oder melde ein Problem. Ohne Rückmeldung gilt der Kauf nach ${CONFIRM_DAYS} Tagen als abgeschlossen.` });
+    } else if (action === 'pickup') {
+      // Verkäufer gibt die Abholadresse für den Transport frei (sehen Käufer und Fahrer)
+      if (!isSeller) fail(403, 'forbidden', 'Die Abholadresse gibt der Verkäufer an.');
+      if (p.handover !== 'bringmove') fail(409, 'state', 'Für diesen Kauf ist Abholung durch den Käufer vereinbart.');
+      if (!['accepted', 'paid'].includes(p.status)) fail(409, 'state', 'Die Abholadresse gibst du nach dem Annehmen an.');
+      if (activeTransport(p, true)) fail(409, 'state', 'Der Artikel wurde schon abgeholt.');
+      const st = street(b, 'street', 'Abholung'), floor = Math.max(0, Math.min(20, Number(b.floor) || 0));
+      tx(() => {
+        run('UPDATE purchases SET pickup_street = ?, pickup_floor = ?, pickup_elevator = ?, pickup_shared_at = ? WHERE id = ?', st, floor, b.elevator ? 1 : 0, now(), p.id);
+        event(p.id, p.pickup_street ? 'Verkäufer hat die Abholadresse geändert' : 'Verkäufer hat die Abholadresse freigegeben');
+        // läuft schon ein Transport (noch nicht abgeholt): Adresse im Auftrag mitziehen
+        if (p.transport_order_id) run(`UPDATE orders SET pickup_street = ?, pickup_floor = ?, pickup_elevator = ? WHERE id = ? AND status IN ('open','confirmed')`, st, floor, b.elevator ? 1 : 0, p.transport_order_id);
+      });
+      if (!p.transport_order_id) notify(p.buyer_id, { type: 'market', important: true, link, title: 'Abholadresse freigegeben', body: `Du kannst jetzt den Transport für „${i.title}“ buchen.` });
     } else if (action === 'problem') {
       if (p.status !== 'accepted') fail(409, 'state', 'Ein Problem kannst du melden, solange der Kauf läuft.');
       const reason = str(b, 'reason', { min: 5, max: 1000 });

@@ -270,3 +270,62 @@ test('Handynummer: pro bestätigter Nummer nur ein Konto', async () => {
   const r = await call('POST', '/me/phone/send-code', y.token, { phone });
   assert.equal(r.status, 409); assert.equal(r.body.error, 'phone_taken');
 });
+
+test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne Abtippen, Zustellung bestätigt den Erhalt', async () => {
+  const { marketTick } = await import('../src/market.ts');
+  const { berlinDate, addDays } = await import('../src/domain.ts');
+  const s = await newUser(true);
+  const it = (await call('POST', '/market/items', s.token, item({ title: 'Kleiderschrank Buche', size: 'L', price: 120, imageIds: [(() => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; })()] }))).body;
+  assert.equal(it.status, 'active');
+  const p = (await call('POST', `/market/items/${it.id}/buy`, seller, { handover: 'bringmove', acceptPrivate: true })).body;
+  const trip = { purchaseId: p.id, dropStreet: 'Frankfurter Landstraße 88', dropZip: '64291', date: addDays(berlinDate(), 1), slot: '10:00–12:00', pickupStreet: 'Falsche Straße 1', title: 'Anders' };
+  assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'state', 'erst nach Annahme');
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'pickup_missing');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pickup`, seller, { street: 'Heinrichstraße 5' })).status, 403, 'nur der Verkäufer');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pickup`, s.token, { street: 'ohne Nummer' })).body.error, 'validation');
+  const shared = (await call('POST', `/market/purchases/${p.id}/pickup`, s.token, { street: 'Heinrichstraße 5', floor: 2, elevator: false })).body;
+  assert.equal(shared.pickup.street, 'Heinrichstraße 5'); assert.equal(shared.canSharePickup, true);
+  const mine = (await call('GET', `/market/purchases/${p.id}`, seller)).body;
+  assert.equal(mine.canBookTransport, true); assert.equal(mine.pickup.floor, 2);
+  assert.ok((await call('GET', '/notifications', seller)).body.some((n: any) => n.title === 'Abholadresse freigegeben'));
+  assert.equal((await call('POST', '/orders', buyer, trip)).status, 403, 'nur Kundenkonten buchen Transporte');
+
+  // Buchung: Gegenstand, Abholung und Verkäufer kommen aus dem Kauf – Eingaben des Käufers dafür werden ignoriert
+  const o = (await call('POST', '/orders', seller, trip)).body;
+  assert.equal(o.status, 'open', JSON.stringify(o));
+  const row = one('SELECT * FROM orders WHERE id = ?', o.id)!;
+  assert.equal(row.title, 'Kleiderschrank Buche'); assert.equal(row.category, 'Möbel'); assert.equal(row.size, 'L');
+  assert.equal(row.pickup_street, 'Heinrichstraße 5'); assert.equal(row.pickup_floor, 2); assert.equal(row.purchase_id, p.id);
+  assert.equal(row.seller_phone, one('SELECT phone FROM users WHERE id = ?', s.id)!.phone, 'Code-SMS geht an den Verkäufer');
+  let view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(view.transportOrder.id, o.id); assert.equal(view.transportOrder.statusLabel, 'Fahrer werden gesucht');
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, seller)).body.canBookTransport, false);
+  assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'exists', 'nur ein Transport');
+  assert.ok((await call('GET', '/notifications', s.token)).body.some((n: any) => n.title === 'Transport gebucht'));
+
+  // Reservierung läuft während eines Transports nicht ab
+  run('UPDATE purchases SET reserved_until = ? WHERE id = ?', now() - 1000, p.id); marketTick(true);
+  assert.equal(one('SELECT status FROM purchases WHERE id = ?', p.id)!.status, 'accepted');
+
+  // Fahrer fährt; Zustellung zählt als „Artikel erhalten“
+  await call('POST', '/driver/online', buyer, { online: true });
+  await call('POST', `/orders/${o.id}/offer`, buyer, { price: 30 });
+  const offers = (await call('GET', `/orders/${o.id}/offers`, seller)).body;
+  const acc = (await call('POST', `/orders/${o.id}/offers/${offers[0].id}/accept`, seller)).body;
+  assert.equal(acc.status, 'confirmed', JSON.stringify(acc));
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.transportOrder.driver, 'Fahrer T.');
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, testAccountId(1), `${u}.jpg`, 'image/jpeg', now()); return u; };
+  await call('POST', `/orders/${o.id}/arrive-pickup`, buyer);
+  assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, buyer, { code: acc.pickupCode, photoIds: [up(), up()] })).body.status, 'in_transit');
+  view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(view.canSharePickup, false, 'nach Abholung keine Adressänderung');
+  assert.ok(view.history.some((h: any) => h.text === 'Fahrer hat den Artikel abgeholt'));
+  await call('POST', `/orders/${o.id}/arrive-dropoff`, buyer);
+  const code = (await call('POST', `/orders/${o.id}/reveal-code`, seller)).body.deliveryCode;
+  assert.equal((await call('POST', `/orders/${o.id}/confirm-delivery`, buyer, { code, photoIds: [up(), up()] })).body.status, 'delivered');
+  view = (await call('GET', `/market/purchases/${p.id}`, seller)).body;
+  assert.equal(view.status, 'accepted'); assert.equal(view.iConfirmed, true, 'Erhalt durch Zustellung bestätigt');
+  const done = (await call('POST', `/market/purchases/${p.id}/complete`, s.token)).body;
+  assert.equal(done.status, 'completed'); assert.equal(done.completedBy, 'both');
+});

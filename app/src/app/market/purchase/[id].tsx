@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, StatusSteps, T } from '@/components/ui';
+import { Avatar, Button, Card, Check, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Select, Sheet, StatusSteps, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Badge, PURCHASE_LABEL, priceLabel } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { get, post, type Purchase } from '@/lib/api';
-import { dmy, hm, money } from '@/lib/format';
+import { DISTRICTS, FLOORS, dmy, hm, money } from '@/lib/format';
 
 const STEP: Record<string, number> = { requested: 0, accepted: 1, paid: 1, disputed: 1, completed: 2 };
 
@@ -29,17 +29,21 @@ export default function PurchaseScreen() {
   const [reason, setReason] = useState('');
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
+  // Abholadresse für den BringMove-Transport (Verkäufer)
+  const [addr, setAddr] = useState<{ street: string; floor: number; elevator: boolean } | null>(null);
   if (q.isError) return <Screen header={<HeaderSub title="Kaufanfrage" />}><Empty icon="alert" title="Nicht verfügbar" text={q.error instanceof Error ? q.error.message : 'Diese Kaufanfrage gibt es nicht (mehr).'}><Button label="Erneut versuchen" kind="outline" onPress={() => q.refetch()} /></Empty></Screen>;
   if (!q.data) return <Screen header={<HeaderSub title="Kaufanfrage" />}><Loading /></Screen>;
   const p = q.data, seller = p.role === 'seller';
   const act = async (action: string, body: object, title: string) => { if (await run(() => post(`/market/purchases/${p.id}/${action}`, body), { title })) { setSheet(null); setReason(''); setProblem(''); void q.refetch(); } };
   const openSheet = (k: 'decline' | 'cancel' | 'complete' | 'received' | 'problem') => { setError(null); setSheet(k); };
   const chat = () => router.push(`/chat/${encodeURIComponent(p.thread)}`);
-  const bookTransport = () => router.push({ pathname: '/customer/request', params: { item: p.item.id } });
+  const bookTransport = () => router.push({ pathname: '/customer/request', params: { purchase: p.id } });
+  const sharePickup = async () => { if (addr && await run(() => post(`/market/purchases/${p.id}/pickup`, addr), { title: p.pickup ? 'Abholadresse geändert' : 'Abholadresse freigegeben' })) { setAddr(null); void q.refetch(); } };
+  const t = p.transportOrder, activeT = t && !['cancelled', 'expired'].includes(t.status);
   const open = ['requested', 'accepted'].includes(p.status);
   const until = (ts: number | null) => ts ? `${dmy(ts)}, ${hm(ts)} Uhr` : '';
   const confirmLabel = seller ? 'Übergeben und bezahlt' : 'Artikel erhalten';
-  const transportBtn = !seller && p.status === 'accepted' && p.handover === 'bringmove' && me?.role === 'customer' && !p.iConfirmed;
+  const transportBtn = !seller && p.canBookTransport && me?.role === 'customer' && !p.iConfirmed;
 
   const footer = seller && p.status === 'requested'
     ? <View style={{ gap: 4 }}><Button label="Kaufanfrage annehmen" loading={busy} onPress={() => act('accept', {}, 'Angenommen – Artikel ist reserviert')} /><LinkBtn label="Ablehnen" color={C.red} onPress={() => openSheet('decline')} /></View>
@@ -75,9 +79,31 @@ export default function PurchaseScreen() {
       {open && <Info icon="alert">{seller
         ? 'Der Käufer bezahlt dich direkt, z. B. bar bei der Übergabe. Übergib den Artikel erst, wenn du das Geld hast. Bestätige danach „Übergeben und bezahlt“.'
         : 'Du bezahlst privat beim Verkäufer, z. B. bar bei der Übergabe. Kein Käuferschutz von BringMove – zahle nie im Voraus an Unbekannte und schau dir den Artikel vorher an. Bestätige danach „Artikel erhalten“.'}</Info>}
-      {!seller && p.status === 'accepted' && p.handover === 'bringmove' && <Info>{me?.role === 'customer'
-        ? `Der Artikel ist für dich reserviert. Buche jetzt den Transport (ca. ${money(p.transport?.from)}–${money(p.transport?.to)}). Die genaue Abholadresse und wie du bezahlst, klärst du mit dem Verkäufer im Chat. Der Fahrer sammelt kein Geld für den Verkäufer ein.`
-        : 'Der Artikel ist für dich reserviert. Einen Transport kannst du mit einem Kundenkonto buchen.'}</Info>}
+      {t && <Card padded onPress={!seller ? () => router.push(`/customer/order/${t.id}`) : undefined} style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={16} color={C.navy}>BringMove-Transport</T><Badge label={t.statusLabel} tone={t.status === 'delivered' ? 'green' : activeT ? 'blue' : 'grey'} /></View>
+        <T size={14}>Abholung {t.date.split('-').reverse().join('.')}, {t.slot} Uhr{t.driver ? ` · Fahrer ${t.driver}` : ''}</T>
+        {seller && activeT && t.status !== 'delivered' && <T size={13.5} color={C.muted}>Den Abholcode bekommst du per SMS, sobald ein Fahrer bestätigt ist. Gib ihn erst bei der Übergabe weiter.</T>}
+        {!seller && <T size={13.5} color={C.blue} w="semibold">Auftrag ansehen</T>}
+      </Card>}
+      {seller && p.handover === 'bringmove' && p.canSharePickup && (addr ? <Card padded style={{ gap: 10 }}>
+        <T w="bold" size={16} color={C.navy}>Abholadresse für den Fahrer</T>
+        <Field icon="pin" label="Straße und Hausnummer" value={addr.street} onChangeText={v => setAddr({ ...addr, street: v })} placeholder="Straße und Hausnummer" />
+        <T size={13.5} color={C.muted}>PLZ {p.item.zip} ({DISTRICTS[p.item.zip] ?? p.item.district}) wie im Inserat.</T>
+        <Select icon="stairs" label="Stockwerk" value={String(addr.floor)} onChange={(v: string) => setAddr({ ...addr, floor: Number(v) })} options={FLOORS} />
+        {addr.floor > 0 && <Check on={addr.elevator} onPress={() => setAddr({ ...addr, elevator: !addr.elevator })} label="Es gibt einen Aufzug, in den der Artikel passt" />}
+        <T size={13.5} color={C.muted}>Sehen nur der Käufer und der Fahrer, der den Transport übernimmt. Deine Handynummer bekommt nur der Fahrer, für den Abholcode per SMS.</T>
+        <ErrorText>{error}</ErrorText>
+        <Button label={p.pickup ? 'Adresse speichern' : 'Abholadresse freigeben'} disabled={addr.street.trim().length < 5 || !/\d/.test(addr.street)} loading={busy} onPress={sharePickup} />
+        <LinkBtn label="Abbrechen" color={C.muted} size={14} onPress={() => setAddr(null)} />
+      </Card> : p.pickup
+        ? <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholadresse freigegeben</T><T>{p.pickup.street}, {p.item.district}{p.pickup.floor ? ` · ${p.pickup.floor}. Stock${p.pickup.elevator ? ' mit Aufzug' : ''}` : ''}</T>
+            <LinkBtn label="Adresse ändern" icon="pencil" size={14} onPress={() => { setError(null); setAddr({ street: p.pickup!.street, floor: p.pickup!.floor, elevator: p.pickup!.elevator }); }} /></Card>
+        : <><Info>Der Käufer möchte den Artikel mit BringMove liefern lassen. Gib die Abholadresse frei – dann bucht er den Transport, ohne dass ihr Adresse und Telefonnummer austauschen müsst.</Info>
+          <Button label="Abholadresse angeben" kind="outline" onPress={() => { setError(null); setAddr({ street: '', floor: 0, elevator: false }); }} /></>)}
+      {!seller && p.status === 'accepted' && p.handover === 'bringmove' && !activeT && <Info>{me?.role !== 'customer'
+        ? 'Der Artikel ist für dich reserviert. Einen Transport kannst du mit einem Kundenkonto buchen.'
+        : p.pickup ? `Der Verkäufer hat die Abholadresse freigegeben. Buche jetzt den Transport (ca. ${money(p.transport?.from)}–${money(p.transport?.to)}) – Abholadresse und Telefonnummer übernehmen wir. Der Fahrer sammelt kein Geld für den Verkäufer ein.`
+        : 'Der Artikel ist für dich reserviert. Sobald der Verkäufer die Abholadresse freigibt, kannst du hier den Transport buchen – wir sagen dir Bescheid.'}</Info>}
       {!seller && p.status === 'accepted' && p.handover === 'pickup' && <Info>Der Artikel ist für dich reserviert. Vereinbare im Chat, wann du ihn abholst.</Info>}
 
       <Button label="Nachricht schreiben" kind="outline" onPress={chat} />

@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable } from './domain.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import * as O from './orders.ts';
@@ -27,7 +27,7 @@ import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage } from './market.ts';
+import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, transportFor, linkTransport } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -270,7 +270,15 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   /* ================= Aufträge (Kunde) ================= */
-  app.post('/api/orders', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.createOrder(a, B(req)), a); });
+  app.post('/api/orders', async req => {
+    const a = requireAuth(req, 'customer'); const b = B(req);
+    // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
+    const pid = b.purchaseId ? String(b.purchaseId) : null;
+    if (pid) { Object.assign(b, transportFor(pid, a.userId)); delete b.listingId; }
+    const o = O.createOrder(a, b);
+    if (pid) linkTransport(pid, o.id, slotEnd(o.win_date, o.win_slot));
+    return O.orderView(O.getOrder(o.id)!, a);
+  });
   app.get('/api/orders', async req => {
     const a = requireAuth(req, 'customer'); O.expireOrders();
     const q = req.query as any;

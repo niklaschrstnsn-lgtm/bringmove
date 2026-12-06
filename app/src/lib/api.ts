@@ -194,5 +194,9 @@ export type Purchase = {
   reservedUntil: number | null; sellerConfirmedAt: number | null; buyerConfirmedAt: number | null; iConfirmed: boolean; otherConfirmed: boolean; autoCompleteAt: number | null;
   canCancel: boolean; canConfirm: boolean; canDispute: boolean; completedBy: 'both' | 'auto' | 'staff' | 'seller' | null;
   dispute: { at: number; byMe: boolean; reason: string | null; resolvedAt: number | null; resolution: 'complete' | 'cancel' | null } | null;
+  /** Abholadresse, die der Verkäufer für den BringMove-Transport freigegeben hat */
+  pickup: { street: string; floor: number; elevator: boolean; sharedAt: number } | null;
+  transportOrder: { id: string; status: string; statusLabel: string; date: string; slot: string; driver: string | null } | null;
+  canBookTransport: boolean; canSharePickup: boolean;
 };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number };

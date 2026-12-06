@@ -9,7 +9,9 @@ export type Req = { title: string; category: string; size: string; value: string
   /** Gewichtseinschätzung (light/medium/heavy/unknown) und Link zur Verkaufsanzeige */
   weight?: string; adUrl?: string;
   /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
-  listingId?: string };
+  listingId?: string;
+  /** Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen vom Server aus dem Kauf */
+  purchaseId?: string };
 export const DAYS = ['Heute', 'Morgen', 'Übermorgen'];
 export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
 

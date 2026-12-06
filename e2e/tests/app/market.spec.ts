@@ -116,3 +116,81 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await expect(page.getByText('Du hast bewertet. Danke!').filter({ visible: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, Käufer bucht ohne Abtippen', async ({ page }) => {
+  const errors = watchErrors(page);
+  const verkaeufer = email('tverkauf'), kaeufer = email('tkauf');
+  await open(page);
+
+  await register(page, 'customer', { first: 'Tina', last: 'Teller', email: verkaeufer });
+  await verifyCustomer(page, '0151 44445555');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Artikel verkaufen').click();
+  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await fill(page, 'Titel', 'Bücherregal aus Kiefer');
+  await press(page, /Kategorie/);
+  await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await fill(page, 'Preis', '40');
+  await press(page, /Stadtteil/);
+  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await btn(page, 'Veröffentlichen').click();
+  await expect(page.getByText('40,00 €').filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Käufer: Kaufanfrage mit Lieferung durch BringMove
+  await register(page, 'customer', { first: 'Ben', last: 'Bote', email: kaeufer });
+  await verifyCustomer(page, '0151 66667777');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await press(page, /Bücherregal/);
+  await btn(page, /^Kaufen/).click();
+  await page.getByRole('radio', { name: /Lieferung mit BringMove/ }).filter({ visible: true }).click();
+  await page.getByRole('checkbox', { name: /Ich zahle privat/ }).filter({ visible: true }).click();
+  await btn(page, /Kaufanfrage senden/).click();
+  await expect(page.getByText('Privat – nicht über BringMove').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Verkäufer: annehmen und Abholadresse freigeben
+  await login(page, verkaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await btn(page, 'Verkäufe').click();
+  await press(page, /Bücherregal.*angefragt/i);
+  await btn(page, 'Kaufanfrage annehmen').click();
+  await btn(page, 'Abholadresse angeben').click();
+  await fill(page, 'Straße und Hausnummer', 'Heinrichstraße 5');
+  await btn(page, 'Abholadresse freigeben').click();
+  await expect(page.getByText('Heinrichstraße 5', { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Käufer bucht den Transport: Gegenstand und Abholung stehen schon fest
+  await login(page, kaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await page.getByRole('button', { name: 'Käufe', exact: true }).filter({ visible: true }).click();
+  await press(page, /Bücherregal/);
+  await expect(page.getByText(/Der Verkäufer hat die Abholadresse freigegeben/).filter({ visible: true })).toBeVisible();
+  await press(page, 'Transport buchen');
+  await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Bücherregal aus Kiefer · Möbel/).filter({ visible: true })).toBeVisible();
+  await btn(page, /Weiter/).click();
+  await expect(page.getByText(/Heinrichstraße 5, Darmstadt-Bessungen/).filter({ visible: true })).toBeVisible();
+  await btn(page, /Weiter/).click();
+  await fill(page, 'Straße und Hausnummer', 'Rheinstraße 5');
+  await fill(page, 'PLZ', '64283');
+  await tap(page, 'Morgen');
+  await btn(page, /Weiter/).click();
+  await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Anfrage veröffentlichen').click();
+  await expect(page.getByText('BringMove-Transport').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Fahrer werden gesucht').filter({ visible: true })).toBeVisible();
+  await expect(btn(page, 'Transport buchen')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -52,6 +52,15 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_phone_verified ON users(phone) WHERE phone_verified = 1 AND deleted_at IS NULL');
     },
   },
+  {
+    // Transport aus Kauf: Verkäufer gibt die Abholadresse frei, Auftrag kennt seinen Kauf
+    id: '2026-12-06-03-transport-from-purchase',
+    up: db => {
+      addCols(db, 'purchases', ['pickup_street TEXT', 'pickup_floor INTEGER', 'pickup_elevator INTEGER', 'pickup_shared_at INTEGER']);
+      addCols(db, 'orders', ['purchase_id TEXT']);
+      db.exec('CREATE INDEX IF NOT EXISTS orders_purchase ON orders(purchase_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
