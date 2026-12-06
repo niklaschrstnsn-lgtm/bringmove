@@ -8,6 +8,7 @@ process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, TEST_ACCOUNTS, TEST_PASSWORD } = await import('./fixtures.ts');
+const { all } = await import('../src/db.ts');
 const app = await buildApp();
 createTestAccounts();
 const call = async (method: string, url: string, token?: string, payload?: any) => { const r = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} }); return { status: r.statusCode, body: r.json() }; };
@@ -34,4 +35,19 @@ test('Angebot nennt die mitgebrachten Helfer; angenommen gilt die Helferzahl des
   assert.equal(done.status, 'confirmed'); assert.equal(done.carry.helpers, 1, 'vereinbart: 1 Helfer');
   const firmOffer = (await call('GET', '/driver/offers', firm)).body[0];
   assert.equal(firmOffer.status, 'rejected'); assert.equal(firmOffer.helpers, 2);
+});
+
+test('Datenauskunft: eigene Daten ohne Geheimnisse, gedrosselt', async () => {
+  const r = await call('GET', '/me/export', k);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.konto.email, TEST_ACCOUNTS[0].email);
+  assert.ok(r.body.auftraegeAlsKunde.length >= 1);
+  const text = JSON.stringify(r.body);
+  assert.ok(!text.includes('scrypt$'), 'kein Passwort-Hash');
+  for (const o of all('SELECT pickup_code, delivery_code FROM orders WHERE customer_id = ?', r.body.konto.id)) assert.ok(!text.includes(`"${o.pickup_code}"`) && !text.includes(`"${o.delivery_code}"`), 'keine Abhol-/Übergabecodes');
+  assert.ok(!text.includes('iban_enc'), 'keine verschlüsselte IBAN');
+  assert.equal((await call('GET', '/me/export', k)).status, 429, 'zweiter Abruf sofort danach gesperrt');
+  const fx = (await call('GET', '/me/export', f)).body;
+  assert.equal(fx.fahrer.pruefung, 'verified'); assert.equal(fx.auftraegeAlsFahrer[0].kunde, 'Kunde T.', 'Kunde nur mit Initial');
+  assert.equal((await call('GET', '/me/export')).status, 401);
 });

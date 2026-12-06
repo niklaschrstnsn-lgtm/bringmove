@@ -25,6 +25,7 @@ import { customerCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie } from './documents.ts';
+import { registerPrivacyRoutes } from './privacy.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -525,6 +526,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
   registerReceiptRoutes(app);
+  registerPrivacyRoutes(app);
   // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;
