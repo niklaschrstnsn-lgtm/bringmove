@@ -2,7 +2,7 @@
 
 > **Langfristig (06.12.2026):** Ausbau zur Kauf-/Verkaufs-/Transportplattform nach `docs/MASTERPLAN.md` – Reihenfolge: Transport-Start abschließen → Fundament → Marktplatz mit privater Zahlung → Transport aus Kauf → Plattformzahlung → Händler → Monetarisierung.
 >
-> **Stand 06.12.2026:** Marktplatz-MVP mit privater Zahlung (Phase 2) ist gebaut (Details `docs/PROJECT_STATUS.md`). Nächste Marktplatz-Schritte ohne Anbindungen: Suchaufträge/Benachrichtigung bei neuen Treffern, Fotos beim Bearbeiten einzeln behalten, FTS5-Suche, Umkreis-Suche in der App, Mehrfachrollen (Fahrer kann auch verkaufen).
+> **Stand 06.12.2026:** Marktplatz-MVP mit privater Zahlung (Phase 2) ist gebaut (Details `docs/PROJECT_STATUS.md`). Erledigt 06.12.2026: Suchaufträge, Fotos einzeln behalten, Umkreis-/Preis-/Zustandsfilter in der App, Kontaktdaten-Hinweis, Jobs, Servicegebiete, Foto-Metadaten. Offen ohne Anbindungen: FTS5 (sql.js in der Demo kann es nicht), Mehrfachrollen (bewusst später), Maße/Aufbau-Service, Verfügbarkeit der Fahrer.
 
 > **Reihenfolge (Eigentümer, 01.12.2026):** Zuerst die App vollständig bauen. Alle Drittanbieter-Anbindungen und alles Rechtliche (bisher „P0 – Pilot-Voraussetzungen“) kommen erst ganz am Ende.
 
@@ -22,7 +22,7 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 1. ✅ Support-Konsole mit Rollen, Tickets, Audit (30.11.2026)
 2. Passwort vergessen / E-Mail bestätigen in der App → liegt beim Feature-Chat; nach Merge auf main prüfen.
 3. ✅ Belegansicht für Kunden und Fahrer (30.11.2026) (Auftragsbeleg ohne Zahlungsfunktion: Preis, Provision, Leistung, Datum) – Grundlage für spätere Rechnungen.
-4. KI-freie Support-Hilfe: FAQ-Antwortvorschläge in der Konsole (Textbausteine), automatische Kategorisierung nach Fall-Typ.
+4. ✅ KI-freie Support-Hilfe: Textbausteine (06.12.2026) und automatische Einordnung nach Fall-Typ und Text (`triage.ts`, 06.12.2026).
 5. ✅ Konsole: Statistik-Seite (Aufträge/Tag, Umsatz, Provision, Stornoquote, Ø Bewertung) aus vorhandenen Daten.
 6. ✅ Moderation: Bewertung ausblenden (mit Begründung, Audit), Nutzer sperren/entsperren.
 
@@ -42,13 +42,13 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 ### Matching & Preise
 - Fahrerprofil: Einsatzgebiet (Stadtteile), Fahrzeugklasse (Kombi, Kleintransporter, Transporter), max. Größe S/M/L.
 - Markt filtert automatisch nach Fahrzeug passend zur Größe und nach Einsatzgebiet; Benachrichtigung nur an passende Fahrer.
-- Preisempfehlung (keine Garantie): Grundpreis nach Größe + Entfernung zwischen Stadtteilen + Helferzuschlag; Fahrer bleiben frei im Preis, Untergrenze verhindert Dumping.
+- ✅ Preisempfehlung (keine Garantie): Größe + Strecke (ab 4 km) + Helfer + Stockwerke; Mindestpreis 60 % des unteren Richtwerts + 8 € je Helfer (06.12.2026).
 - Wirtschaftlichkeit: bei 10 % Provision und z. B. 35 € Ø-Auftrag bleiben 3,50 € je Auftrag – Zahlungsgebühren (~1,5–3 %) davon abziehen. Kostendeckung erst bei hohem Volumen → Preis-/Provisionsmodell nach dem Pilot neu bewerten (Entscheidung Eigentümer).
 
 ### Weitere Produktpunkte
 - Gewicht/Maße als optionale Angaben, Zusatzleistungen (Stockwerk, Aufbau).
 - Rechnungen (nach Zahlungsanbieter und Rechtsform; Vermittlungsprovision als Rechnung an Fahrer).
-- Benachrichtigungen per E-Mail als Fallback zu Push.
+- ✅ Benachrichtigungen per E-Mail als Fallback zu Push: Sammel-E-Mail für Konten ohne Push (06.12.2026).
 
 ## P3 – Später
 - KI-Support für Nutzer (FAQ, Bedienhilfe, Fall vorbereiten; **keine** Entscheidungen zu Geld/Recht/Sperren, Eskalation an Menschen, nur eigene Daten des Nutzers). Braucht Kostenfreigabe (Claude API) → H-10.

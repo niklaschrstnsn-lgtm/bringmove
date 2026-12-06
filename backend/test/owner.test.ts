@@ -43,7 +43,11 @@ test('Tragehilfe: Helfer, Stockwerk und Aufzug landen im Auftrag und in der Prei
   await call('POST', '/driver/online', f, { online: true });
   const job = (await call('GET', '/driver/market', f)).body.find((o: any) => o.id === r.body.id);
   assert.equal(job.carry.helpers, 2);
-  assert.deepEqual(job.priceHint, { min: 28 + 30 + 6, max: 40 + 30 + 6 }, 'Größe L + 2 Helfer + 3 Stockwerke ohne Aufzug');
+  // Entfernung zwischen den Stadtteilen zählt erst ab 4 km (1 €/km) – hier je nach Strecke 0 oder mehr
+  const dist = Math.min(15, Math.round(Math.max(0, (job.priceHint.km ?? 0) - 4)));
+  assert.equal(job.priceHint.min, 28 + 30 + 6 + dist, 'Größe L + 2 Helfer + 3 Stockwerke ohne Aufzug (+ Entfernung)');
+  assert.equal(job.priceHint.max, 40 + 30 + 6 + dist);
+  assert.equal(job.priceHint.floor, 17, 'Mindestpreis ohne Helfer: 60 % von 28 €');
   // Ohne Angaben: keine Helfer, Erdgeschoss
   const r2 = await call('POST', '/orders', k, { ...base, title: 'Lampe', size: 'S' });
   assert.deepEqual(r2.body.carry, { helpers: 0, pickupFloor: 0, pickupElevator: false, dropFloor: 0, dropElevator: false });

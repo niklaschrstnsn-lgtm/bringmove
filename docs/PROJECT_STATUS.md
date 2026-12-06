@@ -30,7 +30,7 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Telefon per SMS-Code, Identitätsprüfung | 🟡 | SMS ohne Twilio nur im Postausgang; Identität manuell durch Support (Konsole) |
 | E-Mail bestätigen, Passwort vergessen | ✅ | App-Teil aus PR #2 |
 | Auftrag erstellen (Artikel, Foto, Kategorie, Größe S/M/L, Warenwert ≤ 100 €, Adressen, Zeitfenster, Hinweise) | ✅ | Servicegebiet Darmstadt (642xx, Griesheim, Pfungstadt) |
-| Gewicht/Maße, Zusatzleistungen, Helferbedarf | ❌ | siehe Roadmap P2 |
+| Gewicht (Einschätzung), Helferbedarf, Stockwerk/Aufzug, Anzeigen-Link | ✅ | 01.12./06.12.2026; Maße und Aufbau-Service fehlen noch |
 | Angebote erhalten, vergleichen, annehmen | ✅ | Fahrer setzen den Preis (5–500 €), Preisspanne als Hinweis |
 | Chat mit Fahrer (auftragsbezogen), Support-Chat | ✅ | |
 | Status, Live-Standort des Fahrers | ✅ | Standort nur während aktiver Fahrt |
@@ -50,7 +50,8 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Markt (Stadtteile vor Annahme), Angebote abgeben/zurückziehen | ✅ | |
 | Abholung/Übergabe mit Codes und Fotos, Navigation, Verspätung, Storno | ✅ | |
 | Verdienst, Provision 10 %, Auszahlungskonto (IBAN verschlüsselt), Auszahlung per SEPA-Datei | ✅ | |
-| Einsatzgebiet/Verfügbarkeit als Profilangabe, Fähigkeiten | ❌ | Roadmap P2 (Matching) |
+| Einsatzgebiet (Stadtteil + Umkreis), Markt nach Umkreis | ✅ | 01.12.2026; Verfügbarkeit/Fähigkeiten fehlen noch |
+| Preisempfehlung (Größe, Strecke, Helfer, Stockwerke) und Mindestpreis gegen Dumping | ✅ | 06.12.2026 (`priceHintFor`/`minPriceFor` in `orders.ts`) |
 
 ### Datenschutz
 | Funktion | Stand | Anmerkung |
@@ -68,7 +69,10 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Verkäuferprofil (Vorname + Initial, Abzeichen, Verkäufe, Bewertungen) | ✅ | `market/seller/[id].tsx` |
 | Moderation: verbotene Artikel abgelehnt, Kontaktdaten/Links → „In Prüfung“, 3 Meldungen → Prüfung; Konsole `#/market` (Freigeben/Entfernen mit Grund an Verkäufer, Audit) | ✅ | Rechte `market.read` (ab Nur lesen), `market.moderate` (ab Support) |
 | Datenauskunft und Konto-Löschung berücksichtigen den Marktplatz | ✅ | `marketExport`, `onAccountDeleted` |
-| Zahlung über BringMove (5 % Käufergebühr), Artikel + Transport in einer Zahlung, Suchaufträge, Händler | ❌ | Phase 3+ (Masterplan), braucht Zahlungsanbieter |
+| Filter in der App: Preis von/bis, Zustand, Stadtteil + Umkreis, Sortierung „Nähe“ | ✅ | 06.12.2026 |
+| Suchaufträge: Suche speichern, Benachrichtigung bei neuen Treffern (max. 1×/Std.), „Meine Suchaufträge“ mit Zähler „neu“ | ✅ | 06.12.2026, `saved_searches` in `market.ts`, App `market/searches.tsx` |
+| Hinweis bei Kontaktdaten im Marktplatz-Chat (Telefon, E-Mail, IBAN, Messenger) | ✅ | 06.12.2026, nur Hinweis (`contact.ts`) |
+| Plattformzahlung (Testmodus), Händler | 🟡 | gebaut, echtes Geld erst mit Stripe Connect; gemeinsame Abbuchung Artikel + Transport fehlt |
 
 ### Unternehmen, Helfer
 | Funktion | Stand | Anmerkung |
@@ -89,6 +93,9 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Textbausteine für Support-Chat und Ticket-Rückfragen (Kategorien, `{vorname}`, Verwaltung ab Administration, Audit) | ✅ | 06.12.2026 (`backend/src/snippets.ts`) |
 | Selfie-Warteschlange („Selfie in Prüfung“, Vergleich mit Ausweisfoto) | ✅ | 01.12.2026, Klicktest 06.12.2026 |
 | Moderation: Bewertungstext ausblenden (Sterne zählen weiter), Konto sperren/entsperren (nicht bei laufender Fahrt, beendet Sitzungen, zieht offene Angebote zurück) | ✅ | 30.11.2026, Audit-Protokoll |
+| Automatische Ticket-Einordnung (Kategorie → passende Textbausteine zuerst, Start-Priorität; Gefahr/Betrug = dringend) | ✅ | 06.12.2026, `triage.ts` |
+| Hintergrundaufgaben mit Protokoll (Fristen, Marktplatz, Suchaufträge, Sammel-E-Mail) und Ansicht unter Statistik → Betrieb | ✅ | 06.12.2026, `jobs.ts` |
+| Servicegebiete als Tabelle (Darmstadt = Gebiet 1), Pausieren durch den Inhaber | ✅ | 06.12.2026, `serviceareas.ts` |
 | Gutscheine, Konfiguration im Admin | ❌ | Roadmap P3 |
 | KI-Support | ❌ | Roadmap P3 – Konzept vorhanden, braucht Freigabe (Kosten) |
 | Warteliste (Website-Chat) – in der Konsole ansehen, filtern, CSV-Export, Löschen (DSGVO), Start-Mail mit Vorab-Zählung | ✅ | Konsole ab Administration |
@@ -97,15 +104,16 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Thema | Stand |
 |---|---|
 | Hosting, Domain-Anbindung, HTTPS | ❌ – `HUMAN_TASKS.md` H-02 |
-| SMS (Twilio), E-Mail (Brevo), Push (EAS) | 🟡 Code fertig, Konten/Schlüssel fehlen – H-03, H-04, H-05 |
+| SMS (Twilio), E-Mail (Brevo), Push (EAS) | 🟡 Code fertig, Konten/Schlüssel fehlen – H-03, H-04, H-05. Sammel-E-Mail für Konten ohne Push ist fertig |
+| Foto-Metadaten (GPS, Gerät) werden beim Hochladen entfernt (JPEG/PNG/WebP, Drehung bleibt) | ✅ 06.12.2026, `images.ts`; Größenvarianten und Objektspeicher fehlen (H-15) |
 | Browser-Demo (Artifact) | ✅ |
 | Test auf echtem Gerät | ❌ – H-06 |
 
 ## Tests (letzter Lauf: 06.12.2026)
 | Prüfung | Ergebnis |
 |---|---|
-| `cd backend && npm test` | 69/69 bestanden (u. a. Marktplatz inkl. Transport aus Kauf `test/market.test.ts`, kompletter Auftrag, Storno, Zahlung, Belege, Konsole inkl. Rechte, Helfer im Angebot, Datenauskunft, Textbausteine – `test/phase0.test.ts`) |
-| **Klicktests `cd e2e && npm run e2e`** (Playwright, baut die Demo; Konsole gegen echtes Backend mit frischer DB) | **17/17** in ~2,5 min: Marktplatz-Zahlung über BringMove (Testmodus: bezahlen → übergeben → Erhalt gibt Auszahlung frei), Händlerprofil anlegen (App) und freigeben (Konsole), Marktplatz-Transport aus Kauf (Verkäufer gibt Abholadresse frei → Käufer bucht ohne Abtippen), Marktplatz-Streitfall in der Konsole, Marktplatz (verkaufen → suchen → merken → Preis vorschlagen → annehmen → Kaufanfrage privat → reservieren → verkauft → beidseitig bewerten), Konsole Marktplatz-Moderation, Kunde, Fahrer, Transportunternehmen, Gesamtablauf (Anfrage mit Helfern → Angebot „inkl. 1 Helfer“ → Abholung/Übergabe mit Code und Fotos → Bewertung → Beleg 54,00 € inkl. 2,00 € Servicepauschale), Festpreis-Angebot (anlegen → anschreiben → direkt buchen → bestätigen), Bildschirm-Durchlauf Kunde/Fahrer (Datenauskunft-Download, Hilfe, Benachrichtigungen, Support-Chat, Anfrage zurückziehen, Verdienst, Auszahlungskonto, Fahrzeug, Einsatzgebiet), Konsole (Selfie-Warteschlange, Textbausteine, Team, Support-Rechte, Handy-Breite) |
+| `cd backend && npm test` | 77/77 bestanden (neu: `test/extras.test.ts` – Suchaufträge, Hintergrundaufgaben, Sammel-E-Mail, Kontaktdaten-Hinweis, Foto-Metadaten, Servicegebiete, Mindestpreis, Ticket-Einordnung); davor 69/69 (u. a. Marktplatz inkl. Transport aus Kauf `test/market.test.ts`, kompletter Auftrag, Storno, Zahlung, Belege, Konsole inkl. Rechte, Helfer im Angebot, Datenauskunft, Textbausteine – `test/phase0.test.ts`) |
+| **Klicktests `cd e2e && npm run e2e`** (Playwright, baut die Demo; Konsole gegen echtes Backend mit frischer DB) | **19/19** in ~2,5 min: Suchauftrag mit Filtern speichern → neuer Treffer per Benachrichtigung → Chat-Hinweis bei Telefonnummer, Konsole Hintergrundaufgaben + Servicegebiet pausieren, Marktplatz-Zahlung über BringMove (Testmodus: bezahlen → übergeben → Erhalt gibt Auszahlung frei), Händlerprofil anlegen (App) und freigeben (Konsole), Marktplatz-Transport aus Kauf (Verkäufer gibt Abholadresse frei → Käufer bucht ohne Abtippen), Marktplatz-Streitfall in der Konsole, Marktplatz (verkaufen → suchen → merken → Preis vorschlagen → annehmen → Kaufanfrage privat → reservieren → verkauft → beidseitig bewerten), Konsole Marktplatz-Moderation, Kunde, Fahrer, Transportunternehmen, Gesamtablauf (Anfrage mit Helfern → Angebot „inkl. 1 Helfer“ → Abholung/Übergabe mit Code und Fotos → Bewertung → Beleg 54,00 € inkl. 2,00 € Servicepauschale), Festpreis-Angebot (anlegen → anschreiben → direkt buchen → bestätigen), Bildschirm-Durchlauf Kunde/Fahrer (Datenauskunft-Download, Hilfe, Benachrichtigungen, Support-Chat, Anfrage zurückziehen, Verdienst, Auszahlungskonto, Fahrzeug, Einsatzgebiet), Konsole (Selfie-Warteschlange, Textbausteine, Team, Support-Rechte, Handy-Breite) |
 | `cd backend && npx tsc --noEmit` | ohne Fehler |
 | Demo-Bundle `node demo/build.mjs` | baut |
 | Support-Konsole Klicktest (Playwright, Desktop 1360 px + Handy 390 px) | Anmeldung (falsch/richtig), Ticket prüfen/Priorität/Notiz/Rückfrage, Chat-Antwort, XSS-Text wird wörtlich angezeigt, Prüfungen, Nutzer, Aufträge, Auszahlungen, Mitarbeiter anlegen, Audit, Support-Rolle sieht keine Admin-Bereiche, kein horizontales Scrollen am Handy |
@@ -118,11 +126,12 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | # | Beschreibung | Priorität | Status |
 |---|---|---|---|
 | B-1 | Im Entwicklungsmodus ohne `ADMIN_KEY` waren `/api/admin/*` offen – gefährlich, falls `NODE_ENV=production` auf dem Server vergessen wird (Hinweis Feature-Chat). | hoch | **Erledigt 30.11.2026:** nur noch mit `DEV_OPEN_ADMIN=true`; Server startet nicht mit https-`PUBLIC_URL` im Entwicklungsmodus; Test |
-| B-2 | Badge-Zahlen in der Konsolen-Navigation aktualisieren sich erst beim nächsten Öffnen der Übersicht. | niedrig | offen |
+| B-2 | Badge-Zahlen in der Konsolen-Navigation aktualisieren sich erst beim nächsten Öffnen der Übersicht. | niedrig | **Erledigt 06.12.2026:** bei jedem Seitenwechsel und jede Minute im Hintergrund |
 | B-3 | App wurde nie auf einem echten Gerät getestet. | hoch vor Store-Start | H-06 |
 | B-4 | Ausweis-, Selfie- und Gewerbenachweis-Fotos waren nicht gespeichert bzw. öffentlich abrufbar → Prüfung war blind. | hoch | **Erledigt 30.11.2026:** Zuordnung (PR #2), Kunden-Ausweisfotos ebenfalls gespeichert, öffentlicher Abruf gesperrt (404), Anzeige nur ab Administration über `/api/staff/files/:id`, Abruf im Audit; getestet |
 
 ## Verlauf
+- **06.12.2026 (8, CEO-Chat)** – Alles umgesetzt, was ohne Anbindungen ging: Suchaufträge mit Benachrichtigung, Marktplatz-Filter in der App (Preis, Zustand, Umkreis, Nähe), Kontaktdaten-Hinweis im Marktplatz-Chat, Hintergrundaufgaben (`jobs.ts`, Server jede Minute, sonst bei Anfragen höchstens alle 30 s; Protokoll in `job_runs`), Servicegebiete als Tabelle, Foto-Metadaten entfernen, Preisempfehlung mit Strecke + Mindestpreis, Sammel-E-Mail für Konten ohne Push, automatische Ticket-Einordnung, Konsolen-Zahlen aktualisieren sich selbst (B-2). Glocke auf der Kunden-Startseite hat jetzt Button-Rolle. Migration `2026-12-06-07`. Backend 77/77, Klicktests 19/19.
 - **06.12.2026 (7, CEO-Chat)** – Plattformzahlung im Marktplatz, **nur Testmodus** (Audit Schritt 8): Käufer wählt „Über BringMove bezahlen“ (Standard) oder „Privat“. Gebühr 5 %, mind. 0,50 € (`marketFeeCents` in `pricing.ts`, beim Kauf festgeschrieben), Verkäufer erhält den vollen Preis. `backend/src/marketpay.ts` (Tabellen `market_payments`, `payment_lines`): Zahlung nach der Zusage, Geld wird zurückgehalten, Abschluss (Erhalt, Zustellung, 3 Tage ohne Einspruch, Team) gibt die Auszahlung frei; Storno, abgelaufene Reservierung oder Team-Storno erstatten alles. Transport hat weiter seine eigene Zahlung und erscheint als Position in der Zahlungsübersicht des Kaufs. Überall „Testzahlung“, kein echtes Geld. Konsole zeigt Zahlung/Auszahlung bei Käufen. Auszahlung an Verkäufer und eine gemeinsame Abbuchung Artikel+Transport erst mit Stripe Connect. Backend 69/69, Klicktests 17/17.
 - **06.12.2026 (6, CEO-Chat)** – Rollen & gewerbliche Verkäufer (Audit Schritte 6+7): Jedes Konto (auch Fahrer/Unternehmen) erreicht den Marktplatz über das Profil; Mehrfachrollen bewusst später (`docs/DECISIONS.md`). Händlerprofil `backend/src/business.ts` (Tabelle `business_sellers`, Pflichtangaben, Prüfung in der Konsole → Marktplatz → „Händler“, Recht `market.business` ab Administration, jede Änderung neu geprüft). Freigegebene Händler: Inserate mit „Händler“, Impressum und Widerrufsbelehrung (`items.is_business`), Filter „Privat/Händler“ (`sellerType`), Privatinserate mit Hinweis „kein Widerrufsrecht“ [RECHT R-13]. App: `market/business.tsx`, `components/BusinessInfo.tsx`. Listenzeilen (`Row`) haben jetzt Button-Rolle. Backend 68/68, Klicktests 16/16.
 - **06.12.2026 (5, CEO-Chat)** – Fundament (Audit Schritt 5): Drosselungen in der Datenbank statt im Speicher (`backend/src/ratelimit.ts`, Tabelle `rate_hits`, Schlüssel gehasht) für E-Mail-Abläufe, Datenauskunft und Konsolen-Anmeldung. **Neu: Schutz vor Passwort-Raten beim App-Login** (10 Fehlversuche je Adresse bzw. 50 je Client in 15 Min. → `locked`). Marktplatz-Chats in eigener Tabelle `item_threads` (eine Abfrage statt LIKE über alle Nachrichten), Suche komplett in SQL über `items.search_text` mit Seiten (`limit`/`offset`), Sortierung in SQL, erstes Bild und Merkliste per Unterabfrage (kein N+1). Umkreis/Nähe weiter nach dem Laden (max. 1000 Treffer). FTS5 bewusst nicht: sql.js in der Demo hat es nicht. Backend 67/67.

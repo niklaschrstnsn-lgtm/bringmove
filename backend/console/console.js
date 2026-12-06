@@ -39,10 +39,12 @@
   }
   /** Führt eine Aktion aus, zeigt Erfolg oder Fehler und lädt die Ansicht neu */
   /** Auswahlfeld „Textbaustein einfügen“: setzt den Text (mit Vornamen) an der Cursorposition ein */
-  async function snippetPicker(target, firstName) {
+  async function snippetPicker(target, firstName, prefer) {
     let data; try { data = await api('GET', '/staff/snippets'); } catch { return null; }
     if (!data.items.length) return null;
-    const groups = data.categories.map(c => [c, data.items.filter(x => x.category === c)]).filter(([, l]) => l.length);
+    // Passende Kategorie (automatische Einordnung des Falls, triage.ts) zuerst
+    const cats = prefer && data.categories.includes(prefer) ? [prefer, ...data.categories.filter(c => c !== prefer)] : data.categories;
+    const groups = cats.map(c => [c === prefer ? `Passend: ${c}` : c, data.items.filter(x => x.category === c)]).filter(([, l]) => l.length);
     const sel = el('select', { 'aria-label': 'Textbaustein einfügen', style: 'max-width:260px', onchange: e => {
       const sn = data.items.find(x => x.id === e.target.value); e.target.value = '';
       if (!sn) return;
@@ -53,6 +55,26 @@
       target.focus();
     } }, el('option', { value: '' }, 'Textbaustein einfügen …'), groups.map(([c, l]) => el('optgroup', { label: c }, l.map(x => el('option', { value: x.id }, x.title)))));
     return sel;
+  }
+  /** Betrieb: Hintergrundaufgaben (jobs.ts) und Servicegebiete (serviceareas.ts) – unter Statistik */
+  async function systemCards() {
+    const [jobs, areas] = await Promise.all([api('GET', '/staff/jobs'), api('GET', '/staff/service-areas')]);
+    const sys = can('system.manage');
+    return [el('h3', {}, 'Betrieb'),
+      el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Hintergrundaufgaben'),
+        sys ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', '/staff/jobs/run', {}), 'Alle Aufgaben ausgeführt') }, 'Jetzt ausführen') : null),
+        el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Aufgabe', 'Takt', 'Zuletzt', 'Status'].map(h => el('th', {}, h)))),
+          el('tbody', {}, jobs.map(j => el('tr', {}, el('td', {}, j.label, el('div', { class: 'muted small mono' }, j.name)), el('td', { class: 'small' }, `alle ${j.everyMinutes} Min.`),
+            el('td', { class: 'small' }, fmt(j.lastRunAt), j.lastMs != null ? el('div', { class: 'muted small' }, `${j.lastMs} ms · ${j.runs}× gelaufen`) : null),
+            el('td', {}, j.lastError ? [pill('Fehler', 'red'), el('div', { class: 'small' }, j.lastError)] : j.overdue ? pill('überfällig', 'orange') : pill('ok', 'green')))))))),
+      el('div', { class: 'card' }, el('h2', {}, 'Servicegebiete'),
+        areas.map(a => el('div', { class: 'row between', style: 'padding:6px 0' },
+          el('div', {}, el('strong', {}, a.name), ' ', a.active ? pill('aktiv', 'green') : pill('pausiert', 'orange'), el('div', { class: 'muted small' }, a.districts.map(d => d.name).join(', '))),
+          sys ? el('button', { class: a.active ? 'danger' : 'secondary', onclick: () => {
+            if (a.active && !confirm(`„${a.name}“ pausieren? Dort sind dann keine neuen Aufträge und Inserate möglich. Laufendes bleibt unberührt.`)) return;
+            act(() => api('POST', `/staff/service-areas/${a.id}/active`, { active: !a.active }), a.active ? 'Gebiet pausiert' : 'Gebiet aktiviert');
+          } }, a.active ? 'Pausieren' : 'Aktivieren') : null)),
+        el('p', { class: 'muted small' }, 'Pausieren und Aktivieren nur durch den Inhaber, steht im Audit-Protokoll.'))];
   }
   async function act(fn, ok) { try { await fn(); if (ok) toast(ok); render(); } catch (e) { toast(e.message); } }
 
@@ -92,12 +114,27 @@
     $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, menu, content)));
   }
   let lastCounts = null;
+  /** Zahlen an den Menüpunkten aus der Übersicht */
+  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) } : {}) });
+  /** Menü-Zahlen im Hintergrund aktualisieren (bei jedem Seitenwechsel und jede Minute) – ohne die Seite neu zu zeichnen */
+  async function refreshCounts() {
+    if (!token || !me || !can('tickets.read')) return;
+    try { lastCounts = countsFrom(await api('GET', '/staff/overview')); } catch { return; }
+    document.querySelectorAll('nav.side a[href]').forEach(a => {
+      const n = lastCounts[a.getAttribute('href')];
+      let b = a.querySelector('.badge-n');
+      if (!n) { if (b) b.remove(); return; }
+      if (!b) { b = el('span', { class: 'badge-n' }); a.append(b); }
+      b.textContent = n;
+    });
+  }
+  setInterval(refreshCounts, 60_000);
 
   /* ---------- Ansichten ---------- */
   const views = {
     async ''() {
       const o = await api('GET', '/staff/overview');
-      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) } : {}) };
+      lastCounts = countsFrom(o);
       const tile = (n, l, href, warn) => el('a', { class: 'tile' + (warn && n ? ' warn' : ''), href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
       return [el('h1', {}, `Hallo ${me.name.split(' ')[0]}`),
         el('h3', {}, 'Support'),
@@ -125,7 +162,7 @@
         el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fall', 'Anliegen', 'Von', 'Status', 'Priorität', 'Bearbeiter', 'Aktualisiert'].map(h => el('th', { class: ['Bearbeiter', 'Aktualisiert'].includes(h) ? 'hide-sm' : null }, h)))),
           el('tbody', {}, list.map(t => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/tickets/' + t.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/tickets/' + t.id; } },
-            el('td', { class: 'mono' }, t.id), el('td', {}, el('strong', {}, t.type), el('div', { class: 'muted small' }, t.preview)), el('td', {}, t.user.name, el('div', { class: 'muted small' }, ROLE[t.user.role] || '')),
+            el('td', { class: 'mono' }, t.id), el('td', {}, el('strong', {}, t.type), t.category ? el('span', { class: 'muted small' }, ` · ${t.category}`) : null, el('div', { class: 'muted small' }, t.preview)), el('td', {}, t.user.name, el('div', { class: 'muted small' }, ROLE[t.user.role] || '')),
             el('td', {}, pill(t.status, STEP_COLOR[t.step])), el('td', {}, pill(...PRIO[t.priority])), el('td', { class: 'hide-sm' }, t.assignee ? t.assignee.name : el('span', { class: 'muted' }, '–')), el('td', { class: 'hide-sm small' }, fmt(t.updatedAt)))))))
           : empty('Keine Tickets in dieser Ansicht. 🎉')];
     },
@@ -275,7 +312,8 @@
         el('h3', {}, 'Nutzer & Qualität'),
         el('div', { class: 'grid' }, tile(t.newCustomers, 'Neue Kunden'), tile(t.newDrivers, 'Neue Fahrer'), tile(t.activeDrivers, 'Fahrer mit Fahrten'),
           tile(t.avgRating == null ? '–' : `${String(t.avgRating).replace('.', ',')} ★`, `Ø Kundenbewertung (${t.ratings})`), tile(t.tickets, 'Support-Fälle')),
-        el('p', { class: 'muted small' }, 'Umsatz = angenommene Fahrerpreise zugestellter Aufträge. Es fließt noch kein Geld über BringMove (Zahlungsanbieter fehlt) – die Provision ist ein Rechenwert.')];
+        el('p', { class: 'muted small' }, 'Umsatz = angenommene Fahrerpreise zugestellter Aufträge. Es fließt noch kein Geld über BringMove (Zahlungsanbieter fehlt) – die Provision ist ein Rechenwert.'),
+        ...(await systemCards())];
     },
 
     async reviews() {
@@ -393,12 +431,12 @@
     const team = await api('GET', '/staff/team');
     const write = can('tickets.write'), closed = t.step === 4;
     const q = el('textarea', { id: 'q', placeholder: 'Rückfrage an ' + t.user.name.split(' ')[0] + ' (sieht der Nutzer in der App)', maxlength: 500 });
-    const qPicker = write ? await snippetPicker(q, t.user.name.split(' ')[0]) : null;
+    const qPicker = write ? await snippetPicker(q, t.user.name.split(' ')[0], t.category) : null;
     const note = el('textarea', { id: 'note', placeholder: 'Nur intern sichtbar', maxlength: 2000 });
     const closeMsg = el('input', { id: 'cm', placeholder: 'Abschlussnachricht (optional)', maxlength: 300 });
     const post = (action, body, ok) => act(() => api('POST', `/staff/tickets/${t.id}/${action}`, body), ok);
     return [el('a', { href: '#/tickets', class: 'small' }, '← Alle Tickets'),
-      el('div', { class: 'row between', style: 'margin:8px 0 16px' }, el('h1', { style: 'margin:0' }, `${t.id} · ${t.type}`), el('div', { class: 'row' }, pill(t.status, STEP_COLOR[t.step]), pill(...PRIO[t.priority]))),
+      el('div', { class: 'row between', style: 'margin:8px 0 16px' }, el('h1', { style: 'margin:0' }, `${t.id} · ${t.type}`), el('div', { class: 'row' }, pill(t.status, STEP_COLOR[t.step]), pill(...PRIO[t.priority]), t.category ? pill(t.category) : null)),
       el('div', { class: 'cols' },
         el('div', {},
           el('div', { class: 'card' }, el('h2', {}, 'Beschreibung'), el('p', { style: 'white-space:pre-wrap' }, t.description), t.photos.length ? el('div', { class: 'photos' }, t.photos.map(src => el('a', { href: src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: 'Foto zum Fall' })))) : null,
@@ -649,6 +687,7 @@
       const content = view ? await view(arg) : [el('h1', {}, 'Seite nicht gefunden'), el('a', { href: '#/' }, 'Zur Übersicht')];
       if (my !== seq) return;
       shell(content, lastCounts);
+      if (name) void refreshCounts(); // Übersicht hat die Zahlen gerade selbst geladen
       const h = document.querySelector('main h1'); if (h) document.title = `${h.textContent} – BringMove Support`;
     } catch (e) {
       if (my !== seq || !token) return;

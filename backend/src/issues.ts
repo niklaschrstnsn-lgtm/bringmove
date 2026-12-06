@@ -38,8 +38,8 @@ export function reportIssue(auth: Auth, orderId: string, b: Record<string, any>)
   const cid = nextCaseId();
   tx(() => {
     run('UPDATE orders SET issue_stage = ?, issue_reason = ?, issue_note = ?, issue_at = ?, issue_resolved_at = NULL, issue_case_id = ? WHERE id = ?', stage, reason, note || null, now(), cid, orderId);
-    run('INSERT INTO cases (id, user_id, order_id, type, description, created_at, updated_at, priority) VALUES (?,?,?,?,?,?,?,?)', cid, auth.userId, orderId,
-      stage === 'pickup' ? 'Abholung nicht möglich' : 'Übergabe nicht möglich', `${label}${note ? ` – ${note}` : ''}`, now(), now(), stage === 'delivery' ? 'high' : 'normal');
+    run('INSERT INTO cases (id, user_id, order_id, type, description, created_at, updated_at, priority, category) VALUES (?,?,?,?,?,?,?,?,?)', cid, auth.userId, orderId,
+      stage === 'pickup' ? 'Abholung nicht möglich' : 'Übergabe nicht möglich', `${label}${note ? ` – ${note}` : ''}`, now(), now(), stage === 'delivery' ? 'high' : 'normal', 'Auftrag');
     photoIds.forEach(pid => run('INSERT INTO case_photos (case_id, upload_id) VALUES (?,?)', cid, pid));
     run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Vom Fahrer gemeldet', now());
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `${stage === 'pickup' ? 'Abholung' : 'Übergabe'} nicht möglich: ${label} (Fall ${cid})`, now());

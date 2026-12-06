@@ -40,6 +40,7 @@ export default function Mine() {
       footer={tab === 'items' ? <Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /> : undefined}>
       <Segmented options={[{ value: 'items' as const, label: 'Inserate' }, { value: 'buying' as const, label: 'Käufe' }, { value: 'selling' as const, label: 'Verkäufe' }, { value: 'favorites' as const, label: 'Gemerkt' }]} value={tab} onChange={setTab} />
       {tab === 'items' && <LinkBtn label="Gewerblich verkaufen? Händlerprofil" icon="doc" size={14} onPress={() => router.push('/market/business')} />}
+      {tab === 'favorites' && <LinkBtn label="Meine Suchaufträge" icon="bell" size={14} onPress={() => router.push('/market/searches')} />}
       {tab === 'items' && (!items.data ? <Loading /> : items.data.length
         ? <><ItemGrid items={items.data} onOpen={open} showStatus />{items.data.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
         : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkauf, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}

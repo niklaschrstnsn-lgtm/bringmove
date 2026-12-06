@@ -4,6 +4,7 @@
  * nie einen bestehenden Eintrag ändern. Jede Migration läuft genau einmal (Tabelle `schema_migrations`)
  * und in einer Transaktion. Die älteren Ad-hoc-Anpassungen in `openDb()` bleiben, wie sie sind.
  * Läuft auch im Browser (sql.js): keine node:*-Module, nur db.exec / db.prepare. */
+import { DISTRICTS } from './domain.ts';
 type Db = { exec(sql: string): void; prepare(sql: string): { get(...p: unknown[]): unknown; all(...p: unknown[]): unknown[]; run(...p: unknown[]): unknown } };
 type Migration = { id: string; up: (db: Db) => void };
 
@@ -103,6 +104,25 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS market_payments_seller ON market_payments(seller_id, payout_status)');
       db.exec(`CREATE TABLE IF NOT EXISTS payment_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, payment_id TEXT NOT NULL REFERENCES market_payments(id), kind TEXT NOT NULL, label TEXT NOT NULL, amount_cents INTEGER NOT NULL)`);
       db.exec('CREATE INDEX IF NOT EXISTS payment_lines_payment ON payment_lines(payment_id)');
+    },
+  },
+  {
+    // Suchaufträge, Hintergrundaufgaben, Servicegebiete, E-Mail-Zusammenfassung, Ticket-Kategorie
+    id: '2026-12-06-07-searches-jobs-areas',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS saved_searches (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL,
+        query TEXT NOT NULL, notify INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, seen_at INTEGER NOT NULL, last_notified_at INTEGER)`);
+      db.exec('CREATE INDEX IF NOT EXISTS saved_searches_user ON saved_searches(user_id, created_at)');
+      db.exec(`CREATE TABLE IF NOT EXISTS saved_search_hits (search_id TEXT NOT NULL REFERENCES saved_searches(id) ON DELETE CASCADE, item_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (search_id, item_id))`);
+      db.exec(`CREATE TABLE IF NOT EXISTS job_runs (name TEXT PRIMARY KEY, last_run_at INTEGER, last_ok_at INTEGER, last_error TEXT, last_ms INTEGER, runs INTEGER NOT NULL DEFAULT 0, errors INTEGER NOT NULL DEFAULT 0)`);
+      // Servicegebiete: Darmstadt ist Gebiet 1 (PLZ aus DISTRICTS in domain.ts; die Koordinaten bleiben dort)
+      db.exec(`CREATE TABLE IF NOT EXISTS service_areas (id TEXT PRIMARY KEY, name TEXT NOT NULL, zips TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL)`);
+      db.prepare('INSERT OR IGNORE INTO service_areas (id, name, zips, active, created_at) VALUES (?,?,?,1,?)').run('darmstadt', 'Darmstadt und Umgebung', JSON.stringify(Object.keys(DISTRICTS)), Date.now());
+      addCols(db, 'notifications', ['emailed_at INTEGER']);
+      // Alles, was es schon gibt, gilt als erledigt – sonst bekäme jeder beim ersten Lauf eine Sammel-E-Mail
+      db.exec(`UPDATE notifications SET emailed_at = ${Date.now()} WHERE emailed_at IS NULL`);
+      db.exec('CREATE INDEX IF NOT EXISTS notifications_mail ON notifications(emailed_at, read, created_at)');
+      addCols(db, 'cases', ['category TEXT']);
     },
   },
 ];

@@ -56,6 +56,17 @@ export function normPhone(s: string): string {
   return n;
 }
 export const maskPhone = (p?: string | null) => !p ? null : p.startsWith('+49') ? `+49 ${p.slice(3, 6)} •••• ${p.slice(-4)}` : `${p.slice(0, 6)} •••• ${p.slice(-4)}`;
+/* Ob eine PLZ gerade bedient wird, entscheidet serviceareas.ts (Tabelle service_areas) – hier nur der Einstieg,
+ * damit domain.ts ohne Datenbank auskommt. */
+let zipCheck: (zip: string) => boolean = zip => !!DISTRICTS[zip];
+export const setZipCheck = (fn: (zip: string) => boolean) => { zipCheck = fn; };
+export const zipServiced = (zip: string) => zipCheck(zip);
+/** Wie district(), aber für neue Aufträge: das Gebiet muss gerade aktiv sein */
+export function servicedDistrict(zip: string, field: string) {
+  const d = district(zip, field);
+  if (!zipCheck(zip)) fail(400, 'service_area', `${field}: In ${d.name} nehmen wir gerade keine neuen Aufträge an.`);
+  return d;
+}
 export function district(zip: string, field: string) {
   const d = DISTRICTS[zip];
   if (!d) fail(400, 'service_area', /^\d{5}$/.test(zip) ? `${field}: Diese PLZ liegt außerhalb des Servicegebiets.` : `${field}: Bitte gib eine gültige PLZ an.`);

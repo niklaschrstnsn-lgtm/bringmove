@@ -79,3 +79,22 @@ export function greeting(ts: number, name?: string | null) {
 
 /** Marktplatz mit BringMove-Zahlung: Käufer-Servicegebühr 5 %, mindestens 0,50 € (gleiche Regel wie backend/src/pricing.ts) */
 export const marketFee = (price: number) => (price <= 0 ? 0 : Math.max(50, Math.round(price * 100 * 0.05)) / 100);
+
+/* Kontaktdaten in Chat-Nachrichten (gleiche Muster wie backend/src/contact.ts – bei Änderungen beide anpassen).
+ * Nur ein Hinweis vor Kauf/Buchung, nichts wird blockiert. */
+const CONTACT_PATTERNS: [RegExp, string][] = [
+  [/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b/i, 'IBAN'],
+  [/(\+|00)\d[\d\s/-]{7,}\d|\b0\d{2,4}[\s/-]?\d{3,}[\s/-]?\d{2,}\b/, 'Telefonnummer'],
+  [/[^\s@]+@[^\s@]+\.[a-z]{2,}/i, 'E-Mail-Adresse'],
+  [/(whats ?app|telegram|signal|paypal ?(freunde|friends)|western union)/i, 'Kontakt oder Zahlung außerhalb von BringMove'],
+];
+export function contactHint(text: string): string[] {
+  const found: string[] = []; let rest = text;
+  for (const [re, label] of CONTACT_PATTERNS) {
+    if (!re.test(rest)) continue;
+    found.push(label);
+    if (label === 'IBAN') rest = rest.replace(new RegExp(re.source, 'gi'), ' ');
+  }
+  return found;
+}
+export const CONTACT_WARNING = 'Bleib für deinen Schutz in BringMove: Wer dich aus der App lockt (Telefon, Messenger, Vorkasse per Überweisung oder PayPal Freunde), will oft betrügen. Bezahl am besten über BringMove oder bar bei Übergabe.';
