@@ -27,6 +27,8 @@ import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 import { isApprovedBusiness, businessPublic } from './business.ts';
 import { payPurchase, releasePayout, refundPurchase, marketPaymentOut, feeFor } from './marketpay.ts';
+import { WEIGHTS } from './adlink.ts';
+import { provider } from './payments.ts';
 
 export const MARKET_CATEGORIES = [
   { id: 'moebel', name: 'Möbel & Wohnen' }, { id: 'haushalt', name: 'Haushaltsgeräte' }, { id: 'elektronik', name: 'Elektronik' },
@@ -41,6 +43,43 @@ export const REPORT_REASONS: Record<string, string> = {
   prohibited: 'Verbotener Artikel', fraud: 'Betrug oder Fälschung', wrong: 'Falsche Angaben', contact: 'Kontaktdaten oder Links',
   offensive: 'Beleidigend oder anstößig', duplicate: 'Doppeltes Inserat / Spam', other: 'Sonstiges',
 };
+/* Anzeigenart: Angebot („Biete“) oder Gesuch („Suche“). Gesuche: Foto und Preis optional (Preis = Budget), kein Kauf, nur Nachricht. */
+export const ITEM_KINDS: Record<string, string> = { offer: 'Biete', wanted: 'Suche' };
+/* Angaben je Kategorie (wie bei großen Kleinanzeigen-Portalen). Maße in cm helfen auch dem Fahrer („passt ins Auto“).
+ * Gespeichert als JSON in items.attrs; nur die Felder der gewählten Kategorie werden übernommen. */
+export type AttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
+const A = {
+  dims: [{ key: 'width', label: 'Breite', type: 'number', unit: 'cm' }, { key: 'height', label: 'Höhe', type: 'number', unit: 'cm' }, { key: 'depth', label: 'Tiefe', type: 'number', unit: 'cm' }] as AttrDef[],
+  brand: { key: 'brand', label: 'Marke', type: 'text' } as AttrDef,
+  model: { key: 'model', label: 'Modell', type: 'text' } as AttrDef,
+  material: { key: 'material', label: 'Material', type: 'text' } as AttrDef,
+  color: { key: 'color', label: 'Farbe', type: 'text' } as AttrDef,
+  works: { key: 'works', label: 'Funktioniert', type: 'select', options: ['Ja', 'Teilweise', 'Nein'] } as AttrDef,
+};
+export const CATEGORY_ATTRS: Record<string, AttrDef[]> = {
+  moebel: [...A.dims, A.material, A.color, A.brand],
+  haushalt: [A.brand, A.model, A.works, ...A.dims],
+  elektronik: [A.brand, A.model, A.works],
+  garten: [A.brand, A.works, ...A.dims],
+  fahrrad: [A.brand, { key: 'frame', label: 'Rahmengröße', type: 'text' }, { key: 'wheel', label: 'Reifengröße', type: 'select', options: ['12"', '16"', '20"', '24"', '26"', '27,5"', '28"', '29"'] }, A.color],
+  sport: [A.brand, ...A.dims],
+  kinder: [A.brand, { key: 'age', label: 'Alter', type: 'text' }, ...A.dims],
+  mode: [A.brand, { key: 'clothSize', label: 'Größe', type: 'text' }, A.color],
+  medien: [],
+  spiele: [A.brand, { key: 'age', label: 'Alter', type: 'text' }],
+  deko: [...A.dims, A.material, A.color],
+  buero: [A.brand, ...A.dims],
+  instrumente: [A.brand, A.model, A.works],
+  auto: [A.brand, { key: 'fits', label: 'Passend für', type: 'text' }],
+  sonstiges: [...A.dims],
+};
+/* Werbung für Inserate (Entscheidung Eigentümer 06.12.2026). Bezahlt über den Zahlungsanbieter (vorerst Testzahlung). */
+export const PROMOTIONS: Record<string, { label: string; cents: number; days: number; text: string }> = {
+  bump: { label: 'Hochschieben', cents: 199, days: 0, text: 'Deine Anzeige springt wieder ganz nach oben, als wäre sie neu.' },
+  highlight: { label: 'Hervorheben', cents: 299, days: 7, text: '7 Tage farbig hervorgehoben in Liste und Suche.' },
+  top: { label: 'Top-Anzeige', cents: 499, days: 7, text: '7 Tage oben in der Liste und in der Suche, als „Anzeige“ gekennzeichnet.' },
+};
+const BUMP_GAP = 86400_000; // Hochschieben höchstens einmal am Tag
 export const ITEM_DAYS = 60;
 export const OFFER_HOURS = 48;
 export const MAX_ACTIVE_ITEMS = 30;
@@ -91,8 +130,30 @@ export function riskCheck(title: string, description: string | null): string | n
   return null;
 }
 
-function parseItem(uid: string, b: Body, partial = false) {
+function parseAttrs(category: string, raw: unknown) {
+  const defs = CATEGORY_ATTRS[category] ?? [], src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, out: Record<string, string | number> = {};
+  for (const d of defs) {
+    const v = src[d.key]; if (v == null || String(v).trim() === '') continue;
+    if (d.type === 'number') { const n = Math.round(Number(String(v).replace(',', '.'))); if (!(n >= 1 && n <= 1000)) fail(400, 'validation', `${d.label}: bitte eine Zahl zwischen 1 und 1000 ${d.unit ?? ''}`.trim() + '.'); out[d.key] = n; }
+    else if (d.type === 'select') { if (!d.options!.includes(String(v))) fail(400, 'validation', `Bitte wähle bei „${d.label}“ einen der Werte.`); out[d.key] = String(v); }
+    else out[d.key] = String(v).trim().slice(0, 40);
+  }
+  return out;
+}
+/** Angaben lesbar: [{label, value}], Maße zusammengefasst („120 × 80 × 45 cm (B × H × T)“) */
+export function attrList(category: string, json: string | null) {
+  const v = json ? JSON.parse(json) as Record<string, string | number> : {}, out: { label: string; value: string }[] = [];
+  const dims = ['width', 'height', 'depth'].filter(k => v[k] != null);
+  if (dims.length) out.push({ label: 'Maße', value: `${dims.map(k => v[k]).join(' × ')} cm (${dims.map(k => ({ width: 'B', height: 'H', depth: 'T' } as Record<string, string>)[k]).join(' × ')})` });
+  for (const d of CATEGORY_ATTRS[category] ?? []) if (!['width', 'height', 'depth'].includes(d.key) && v[d.key] != null) out.push({ label: d.label, value: String(v[d.key]) });
+  return out;
+}
+const attrText = (json: string | null) => json ? Object.values(JSON.parse(json) as Record<string, unknown>).filter(x => typeof x === 'string').join(' ') : '';
+
+function parseItem(uid: string, b: Body, partial = false, current?: Row) {
   const out: Record<string, any> = {};
+  if (!partial || 'kind' in b) { const k = String(b.kind ?? 'offer'); if (!ITEM_KINDS[k]) fail(400, 'validation', 'Bitte wähle „Biete“ oder „Suche“.'); out.kind = k; }
+  const kind = out.kind ?? current?.kind ?? 'offer';
   if (!partial || 'title' in b) out.title = str(b, 'title', { min: 3, max: 70 });
   if (!partial || 'description' in b) out.description = str(b, 'description', { optional: true, max: 2000 }) || null;
   if (!partial || 'category' in b) { const c = str(b, 'category'); if (!MARKET_CATEGORIES.some(x => x.id === c)) fail(400, 'validation', 'Bitte wähle eine Kategorie.'); out.category = c; }
@@ -102,6 +163,7 @@ function parseItem(uid: string, b: Body, partial = false) {
     if (!(PRICE_TYPES as readonly string[]).includes(t)) fail(400, 'validation', 'Bitte wähle die Preisart.');
     out.price_type = t;
     if (t === 'free') out.price_cents = 0;
+    else if (kind === 'wanted' && String(b.price ?? '').trim() === '') { out.price_type = 'negotiable'; out.price_cents = 0; } // Gesuch ohne Budget
     else { const v = Number(String(b.price ?? '').replace(',', '.')); if (!Number.isFinite(v) || v < 1 || v > 50_000) fail(400, 'validation', 'Bitte gib einen Preis zwischen 1 und 50.000 € an.'); out.price_cents = Math.round(v * 100); }
   }
   if (!partial || 'zip' in b) { const z = str(b, 'zip'); if (!DISTRICTS[z]) fail(400, 'service_area', 'Der Marktplatz ist zum Start nur für Darmstadt und Umgebung verfügbar. Bitte wähle deinen Stadtteil.'); if (!zipServiced(z)) fail(400, 'service_area', `In ${DISTRICTS[z].name} nehmen wir gerade keine neuen Inserate an.`); out.zip = z; }
@@ -110,9 +172,17 @@ function parseItem(uid: string, b: Body, partial = false) {
     out.pickup = b.pickup === false ? 0 : 1; out.bringmove = b.bringmove === false ? 0 : 1;
     if (!out.pickup && !out.bringmove) fail(400, 'validation', 'Bitte wähle mindestens eine Übergabe-Möglichkeit.');
   }
+  if (!partial || 'quantity' in b) { const n = b.quantity == null || b.quantity === '' ? 1 : Number(b.quantity); if (!Number.isInteger(n) || n < 1 || n > 99) fail(400, 'validation', 'Bitte gib eine Anzahl zwischen 1 und 99 an.'); out.quantity = n; }
+  if (!partial || 'trade' in b) out.trade = b.trade === true ? 1 : 0;
+  if (!partial || 'weight' in b) { const w = b.weight == null || b.weight === '' ? null : String(b.weight); if (w && !(WEIGHTS as readonly string[]).includes(w)) fail(400, 'validation', 'Bitte schätze das Gewicht ein.'); out.weight = w; }
+  if (!partial || 'attrs' in b || 'category' in b) {
+    const cat = out.category ?? current?.category;
+    const raw = 'attrs' in b ? b.attrs : current?.attrs ? JSON.parse(current.attrs) : {};
+    const a = parseAttrs(cat, raw); out.attrs = Object.keys(a).length ? JSON.stringify(a) : null;
+  }
   if (!partial || 'imageIds' in b) {
-    const ids = b.imageIds;
-    if (!Array.isArray(ids) || ids.length < 1) fail(400, 'photos', 'Bitte lade mindestens ein Foto hoch.');
+    const ids = b.imageIds ?? [];
+    if (!Array.isArray(ids) || (ids.length < 1 && kind !== 'wanted')) fail(400, 'photos', 'Bitte lade mindestens ein Foto hoch.');
     if (ids.length > MAX_IMAGES) fail(400, 'photos', `Höchstens ${MAX_IMAGES} Fotos.`);
     for (const pid of ids) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, uid) ?? fail(400, 'photos', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
     out.imageIds = [...new Set(ids as string[])];
@@ -136,7 +206,7 @@ export function sellerOut(uid: string) {
 /** erstes Bild eines Inserats als Unterabfrage (vermeidet eine Abfrage pro Karte); erwartet Alias `i` */
 const FIRST_IMAGE = 'SELECT u.file FROM item_images ii JOIN uploads u ON u.id = ii.upload_id WHERE ii.item_id = i.id ORDER BY ii.position LIMIT 1';
 /** Suchtext eines Inserats: Titel, Beschreibung und Kategoriename, klein geschrieben (Umlaute in JS, SQLite kann das nicht) */
-const searchText = (title: string, description: string | null, category: string) => `${title} ${description ?? ''} ${MARKET_CATEGORIES.find(c => c.id === category)?.name ?? ''}`.toLowerCase();
+const searchText = (title: string, description: string | null, category: string, attrs: string | null = null) => `${title} ${description ?? ''} ${MARKET_CATEGORIES.find(c => c.id === category)?.name ?? ''} ${attrText(attrs)}`.toLowerCase();
 const images = (iid: string) => all('SELECT u.file FROM item_images i JOIN uploads u ON u.id = i.upload_id WHERE i.item_id = ? ORDER BY i.position', iid).map(r => uploadUrl(r.file)!);
 /** geschätzter Transportpreis für Kunden (Preisspanne nach Größe + Servicepauschale) */
 const transportHint = (size: string) => { const [a, b] = PRICE_HINT[size] ?? PRICE_HINT.M; const s = serviceCents() / 100; return { from: a + s, to: b + s }; };
@@ -147,9 +217,52 @@ export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
     id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
     business: !!i.is_business, category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
     status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
+    kind: i.kind ?? 'offer', quantity: i.quantity ?? 1, trade: !!i.trade, weight: i.weight ?? null,
+    highlighted: (i.highlight_until ?? 0) > now(), top: (i.top_until ?? 0) > now(),
     km: from && DISTRICTS[from] && d ? Math.round(km(DISTRICTS[from], d) * 10) / 10 : null,
     favorite: i.is_favorite !== undefined ? !!i.is_favorite : viewer ? !!one('SELECT 1 FROM favorites WHERE user_id = ? AND item_id = ?', viewer, i.id) : false,
     mine: viewer === i.seller_id,
+  };
+}
+/* ---------- Werbung (Hochschieben, Hervorheben, Top-Anzeige) ---------- */
+export function promotionOut(i: Row) {
+  const t = now();
+  return {
+    highlightUntil: (i.highlight_until ?? 0) > t ? i.highlight_until : null, topUntil: (i.top_until ?? 0) > t ? i.top_until : null,
+    bumpedAt: i.bumped_at ?? null, nextBumpAt: i.bumped_at && i.bumped_at + BUMP_GAP > t ? i.bumped_at + BUMP_GAP : null,
+    canPromote: isLive(i),
+    history: all('SELECT kind, amount_cents, test, created_at, ends_at FROM item_promotions WHERE item_id = ? ORDER BY created_at DESC LIMIT 20', i.id)
+      .map(r => ({ kind: r.kind, label: PROMOTIONS[r.kind]?.label ?? r.kind, amount: r.amount_cents / 100, test: !!r.test, at: r.created_at, until: r.ends_at })),
+  };
+}
+/** Werbung kaufen: Zahlung über den Zahlungsanbieter (Testmodus: kein Geld), dann sofort wirksam */
+export function promoteItem(uid: string, iid: string, kind: string, confirm: unknown) {
+  const i = getItem(iid)!;
+  if (i.seller_id !== uid) fail(404, 'not_found', 'Inserat nicht gefunden.');
+  const pr = PROMOTIONS[kind] ?? fail(400, 'validation', 'Unbekanntes Werbepaket.');
+  if (!isLive(i)) fail(409, 'not_active', 'Werbung gibt es nur für aktive, sichtbare Inserate.');
+  if (confirm !== true) fail(400, 'confirm', 'Bitte bestätige den Kauf.');
+  const t = now();
+  if (kind === 'bump' && i.bumped_at && i.bumped_at + BUMP_GAP > t) fail(429, 'too_soon', 'Hochschieben geht höchstens einmal am Tag.');
+  const prov = provider();
+  const { ref } = prov.authorize(iid, pr!.cents);
+  prov.capture(ref);
+  const col = kind === 'top' ? 'top_until' : 'highlight_until';
+  const ends = kind === 'bump' ? null : Math.max(t, i[col] ?? 0) + pr!.days * DAY;
+  tx(() => {
+    run(`INSERT INTO item_promotions (id, item_id, user_id, kind, amount_cents, status, provider, provider_ref, test, created_at, ends_at) VALUES (?,?,?,?,?, 'captured', ?,?,?,?,?)`,
+      id('pr'), iid, uid, kind, pr!.cents, prov.name, ref, prov.test ? 1 : 0, t, ends);
+    if (kind === 'bump') run('UPDATE items SET published_at = ?, bumped_at = ?, updated_at = ? WHERE id = ?', t, t, t, iid);
+    else run(`UPDATE items SET ${col} = ?, updated_at = ? WHERE id = ?`, ends, t, iid);
+  });
+  return { ok: true, test: prov.test, amount: pr!.cents / 100, until: ends };
+}
+function staffPromotions() {
+  const rows = all(`SELECT p.*, i.title, u.first_name, u.last_name FROM item_promotions p JOIN items i ON i.id = p.item_id JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 300`);
+  const since = now() - 30 * DAY;
+  return {
+    sum30: rows.filter(r => r.created_at > since).reduce((s, r) => s + r.amount_cents, 0) / 100, count30: rows.filter(r => r.created_at > since).length,
+    items: rows.map(r => ({ itemId: r.item_id, title: r.title, user: `${r.first_name} ${r.last_name}`, kind: r.kind, label: PROMOTIONS[r.kind]?.label ?? r.kind, amount: r.amount_cents / 100, test: !!r.test, at: r.created_at, until: r.ends_at })),
   };
 }
 function offerOut(f: Row) {
@@ -165,6 +278,8 @@ export function itemDetail(i: Row, viewer?: string | null) {
     imageIds: mine ? all('SELECT upload_id FROM item_images WHERE item_id = ? ORDER BY position', i.id).map(r => r.upload_id as string) : undefined, categoryName: MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? i.category,
     expiresAt: i.expires_at, reviewReason: mine ? i.review_reason : null, removedReason: mine ? i.removed_reason : null,
     seller: sellerOut(i.seller_id), transport: transportHint(i.size),
+    attributes: attrList(i.category, i.attrs), attrs: i.attrs ? JSON.parse(i.attrs) : {},
+    promotion: mine ? promotionOut(i) : undefined,
     // Händler: Impressum und Widerrufsbelehrung; Privatverkauf: Hinweis ohne Widerrufsrecht
     businessInfo: i.is_business ? businessPublic(i.seller_id) : null,
     myPurchase: myPurchase ? { id: myPurchase.id, status: myPurchase.status } : null,
@@ -173,7 +288,7 @@ export function itemDetail(i: Row, viewer?: string | null) {
     requests: mine ? all(`SELECT id, buyer_id, status, price_cents, handover, created_at FROM purchases WHERE item_id = ? AND status IN ('requested','accepted','paid','disputed') ORDER BY created_at`, i.id)
       .map(p => ({ id: p.id, buyer: userName(p.buyer_id), status: p.status, price: p.price_cents / 100, handover: p.handover, at: p.created_at })) : undefined,
     views: mine ? i.views : undefined,
-    canBuy: !mine && isLive(i) && (!myPurchase || ['declined', 'cancelled'].includes(myPurchase.status)),
+    canBuy: !mine && i.kind !== 'wanted' && isLive(i) && (!myPurchase || ['declined', 'cancelled'].includes(myPurchase.status)),
   };
 }
 function purchaseOut(p: Row, viewer: string) {
@@ -227,6 +342,7 @@ function transportOut(p: Row) {
 export function searchWhere(q: Record<string, any>) {
   const where = [`i.status = 'active'`, 'i.expires_at > ?', 'i.deleted_at IS NULL', 'u.deleted_at IS NULL', 'u.blocked_at IS NULL']; const p: any[] = [now()];
   if (q.cat) { where.push('i.category = ?'); p.push(q.cat); }
+  if (q.kind && ITEM_KINDS[q.kind]) { where.push('i.kind = ?'); p.push(q.kind); }
   if (q.cond) { const c = String(q.cond).split(',').filter(x => CONDITIONS[x]); if (c.length) { where.push(`i.condition IN (${c.map(() => '?').join(',')})`); p.push(...c); } }
   if (q.min) { where.push('i.price_cents >= ?'); p.push(Math.round(Number(q.min) * 100) || 0); }
   if (q.max) { where.push('i.price_cents <= ?'); p.push(Math.round(Number(q.max) * 100) || 0); }
@@ -244,13 +360,14 @@ export function searchWhere(q: Record<string, any>) {
  * zusätzlich direkt nach dem Einstellen/Freigeben eines Inserats). Höchstens eine Benachrichtigung je
  * Suchauftrag und Stunde; Treffer stehen in saved_search_hits (jeder Artikel nur einmal je Suchauftrag). */
 export const MAX_SAVED_SEARCHES = 20;
-const SEARCH_KEYS = ['q', 'cat', 'cond', 'min', 'max', 'free', 'bringmove', 'sellerType', 'zip', 'radius'] as const;
+const SEARCH_KEYS = ['q', 'kind', 'cat', 'cond', 'min', 'max', 'free', 'bringmove', 'sellerType', 'zip', 'radius'] as const;
 const SEARCH_NOTIFY_GAP = 3600_000;
 /** Nur bekannte, gültige Felder einer Suche übernehmen (leere weglassen) */
 export function cleanQuery(b: Record<string, any>) {
   const q: Record<string, string> = {};
   for (const k of SEARCH_KEYS) { const v = b?.[k]; if (v !== undefined && v !== null && String(v).trim() !== '') q[k] = String(v).trim().slice(0, 80); }
   if (q.cat && !MARKET_CATEGORIES.some(c => c.id === q.cat)) delete q.cat;
+  if (q.kind && !ITEM_KINDS[q.kind]) delete q.kind;
   if (q.cond) { q.cond = q.cond.split(',').filter(c => CONDITIONS[c]).join(','); if (!q.cond) delete q.cond; }
   for (const k of ['min', 'max'] as const) if (q[k] && !(Number(q[k]) >= 0)) delete q[k];
   if (q.free && q.free !== '1') delete q.free; if (q.bringmove && q.bringmove !== '1') delete q.bringmove;
@@ -263,6 +380,7 @@ export function cleanQuery(b: Record<string, any>) {
 export function describeQuery(q: Record<string, string>) {
   const parts: string[] = [];
   if (q.q) parts.push(`„${q.q}“`);
+  if (q.kind) parts.push(q.kind === 'wanted' ? 'Gesuche' : 'Angebote');
   if (q.cat) parts.push(MARKET_CATEGORIES.find(c => c.id === q.cat)?.name ?? q.cat);
   if (q.min && q.max) parts.push(`${q.min}–${q.max} €`); else if (q.max) parts.push(`bis ${q.max} €`); else if (q.min) parts.push(`ab ${q.min} €`);
   if (q.cond) parts.push(q.cond.split(',').map(c => CONDITIONS[c]).join('/'));
@@ -504,7 +622,8 @@ export function registerMarketRoutes(app: FastifyInstance) {
   for (const i of all('SELECT id, title, description, category FROM items WHERE search_text IS NULL')) run('UPDATE items SET search_text = ? WHERE id = ?', searchText(i.title, i.description, i.category), i.id);
   registerMarketStaffRoutes(app);
   registerSavedSearchRoutes(app);
-  app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
+  app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, kinds: ITEM_KINDS, attributes: CATEGORY_ATTRS,
+    promotions: Object.entries(PROMOTIONS).map(([id, x]) => ({ id, label: x.label, price: x.cents / 100, days: x.days, text: x.text })), districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
 
   /* Suche (auch ohne Anmeldung) */
   app.get('/api/market/items', async req => {
@@ -524,7 +643,8 @@ export function registerMarketRoutes(app: FastifyInstance) {
       else if (q.sort === 'price_desc') cards.sort((x, y) => y.price - x.price);
       return { total: cards.length, items: cards.slice(offset, offset + limit) };
     }
-    const order = q.sort === 'price_asc' ? 'i.price_cents ASC, i.published_at DESC' : q.sort === 'price_desc' ? 'i.price_cents DESC, i.published_at DESC' : 'i.published_at DESC';
+    // Top-Anzeigen stehen bei „Neueste“ oben (gekennzeichnet); bei Preis-Sortierung zählt nur der Preis
+    const order = q.sort === 'price_asc' ? 'i.price_cents ASC, i.published_at DESC' : q.sort === 'price_desc' ? 'i.price_cents DESC, i.published_at DESC' : `(COALESCE(i.top_until, 0) > ${now()}) DESC, i.published_at DESC`;
     const total = one(`SELECT COUNT(*) n FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`, ...p)!.n;
     const items = all(`${select} ORDER BY ${order} LIMIT ? OFFSET ?`, ...sp, limit, offset).map(i => itemCard(i, a?.userId, from));
     return { total, items };
@@ -567,15 +687,15 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (active >= MAX_ACTIVE_ITEMS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_ITEMS} Inserate gleichzeitig haben.`);
     const today = one('SELECT COUNT(*) n FROM items WHERE seller_id = ? AND created_at > ?', a.userId, now() - 86400_000)!.n;
     if (today >= MAX_NEW_ITEMS_PER_DAY) fail(429, 'rate_limited', `Du kannst höchstens ${MAX_NEW_ITEMS_PER_DAY} Inserate pro Tag einstellen. Bitte versuche es morgen erneut.`);
-    const review = riskCheck(f.title, f.description);
+    const review = riskCheck(f.title, `${f.description ?? ''}\n${attrText(f.attrs)}`);
     const iid = id('it'), t = now();
     tx(() => {
-      run(`INSERT INTO items (id, seller_id, category, title, description, condition, price_cents, price_type, zip, size, pickup, bringmove, status, review_reason, views, created_at, updated_at, published_at, expires_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)`, iid, a.userId, f.category, f.title, f.description, f.condition, f.price_cents, f.price_type, f.zip, f.size, f.pickup, f.bringmove,
-        review ? 'review' : 'active', review, t, t, t, t + ITEM_DAYS * 86400_000);
+      run(`INSERT INTO items (id, seller_id, category, title, description, condition, price_cents, price_type, zip, size, pickup, bringmove, status, review_reason, views, created_at, updated_at, published_at, expires_at, kind, quantity, trade, weight, attrs)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,?,?)`, iid, a.userId, f.category, f.title, f.description, f.condition, f.price_cents, f.price_type, f.zip, f.size, f.pickup, f.bringmove,
+        review ? 'review' : 'active', review, t, t, t, t + ITEM_DAYS * 86400_000, f.kind, f.quantity, f.trade, f.weight, f.attrs);
       if (isApprovedBusiness(a.userId)) run('UPDATE items SET is_business = 1 WHERE id = ?', iid);
       (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
-      run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category), iid);
+      run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category, f.attrs), iid);
     });
     if (!review) { try { checkSavedSearches(); } catch { /* Suchaufträge dürfen das Einstellen nie scheitern lassen */ } }
     return itemDetail(getItem(iid)!, a.userId);
@@ -586,14 +706,15 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
     if (['sold', 'removed'].includes(i.status)) fail(409, 'locked', i.status === 'sold' ? 'Verkaufte Inserate können nicht mehr geändert werden.' : 'Dieses Inserat wurde vom Team entfernt.');
     if (i.status === 'reserved' || one(`SELECT 1 FROM purchases WHERE item_id = ? AND status IN ('accepted','paid','disputed')`, i.id)) fail(409, 'reserved', 'Während einer Reservierung kannst du das Inserat nicht ändern.');
-    const f = parseItem(a.userId, B(req), true);
+    const f = parseItem(a.userId, B(req), true, i);
     const imageIds = f.imageIds as string[] | undefined; delete f.imageIds;
     const title = f.title ?? i.title, description = 'description' in f ? f.description : i.description;
-    const review = riskCheck(title, description);
+    const attrs = 'attrs' in f ? f.attrs : i.attrs;
+    const review = riskCheck(title, `${description ?? ''}\n${attrText(attrs)}`);
     tx(() => {
       const keys = Object.keys(f);
       if (keys.length) run(`UPDATE items SET ${keys.map(k => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map(k => f[k]), now(), i.id);
-      run('UPDATE items SET search_text = ? WHERE id = ?', searchText(title, description, f.category ?? i.category), i.id);
+      run('UPDATE items SET search_text = ? WHERE id = ?', searchText(title, description, f.category ?? i.category, attrs), i.id);
       if (imageIds) { run('DELETE FROM item_images WHERE item_id = ?', i.id); imageIds.forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', i.id, u, n)); }
       if (review && i.status === 'active') run(`UPDATE items SET status = 'review', review_reason = ? WHERE id = ?`, review, i.id);
       else if (!review && i.status === 'review' && i.review_reason && !i.review_reason.startsWith('Meldungen')) run(`UPDATE items SET status = 'active', review_reason = NULL WHERE id = ?`, i.id);
@@ -606,9 +727,13 @@ export function registerMarketRoutes(app: FastifyInstance) {
     const a = requireAuth(req); const i = getItem(P(req).iid)!;
     if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
     if (i.status !== 'active') fail(409, 'not_active', 'Nur aktive Inserate können verlängert werden.');
+    // Kostenlos verlängern erst kurz vor oder nach Ablauf – sonst wäre es ein kostenloses Hochschieben
+    if (i.expires_at - now() > 7 * DAY) fail(409, 'too_early', 'Verlängern geht ab 7 Tage vor Ablauf. Nach oben bringst du dein Inserat mit „Hochschieben“.');
     run('UPDATE items SET expires_at = ?, published_at = ?, updated_at = ? WHERE id = ?', now() + ITEM_DAYS * 86400_000, now(), now(), i.id);
     return itemDetail(getItem(i.id)!, a.userId);
   });
+  /* Werbung kaufen */
+  app.post('/api/market/items/:iid/promote', async req => { const a = requireAuth(req); const b = B(req); const r = promoteItem(a.userId, P(req).iid, String(b.kind ?? ''), b.confirm); return { ...r, item: itemDetail(getItem(P(req).iid)!, a.userId) }; });
   /* Anderweitig verkauft */
   app.post('/api/market/items/:iid/sold', async req => {
     const a = requireAuth(req); const i = getItem(P(req).iid)!;
@@ -656,6 +781,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     const i = getItem(P(req).iid)!;
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
     if (!isLive(i)) fail(409, 'unavailable', 'Dieses Inserat ist gerade nicht verfügbar.');
+    if (i.kind === 'wanted') fail(400, 'wanted', 'Das ist ein Gesuch – schreib eine Nachricht, wenn du den Artikel hast.');
     if (i.price_type === 'free') fail(400, 'free', 'Dieser Artikel wird verschenkt.');
     const v = Number(String(B(req).amount ?? '').replace(',', '.'));
     if (!Number.isFinite(v) || v < 1) fail(400, 'validation', 'Bitte gib einen Betrag ab 1 € an.');
@@ -696,6 +822,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     const a = requireAuth(req); requirePhone(a.userId, 'Kaufanfragen zu senden');
     const i = getItem(P(req).iid)!, b = B(req);
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
+    if (i.kind === 'wanted') fail(400, 'wanted', 'Das ist ein Gesuch – schreib eine Nachricht, wenn du den Artikel hast.');
     if (!isLive(i)) fail(409, 'unavailable', i.status === 'reserved' ? 'Dieser Artikel ist gerade reserviert.' : 'Dieser Artikel ist nicht mehr verfügbar.');
     const handover = String(b.handover ?? 'pickup');
     if (handover !== 'pickup' && handover !== 'bringmove') fail(400, 'validation', 'Bitte wähle die Übergabe.');
@@ -893,7 +1020,9 @@ function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: st
 export function marketExport(uid: string) {
   return {
     suchauftraege: all('SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at', uid).map(s => ({ name: s.name, suche: describeQuery(JSON.parse(s.query)), benachrichtigung: !!s.notify, angelegt: new Date(s.created_at).toISOString() })),
-    inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: DISTRICTS[i.zip]?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id) })),
+    inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: DISTRICTS[i.zip]?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id), art: ITEM_KINDS[i.kind ?? 'offer'], anzahl: i.quantity ?? 1, tausch: !!i.trade, gewicht: i.weight, angaben: attrList(i.category, i.attrs) })),
+    werbung: all('SELECT p.kind, p.amount_cents, p.test, p.created_at, p.ends_at, i.title FROM item_promotions p JOIN items i ON i.id = p.item_id WHERE p.user_id = ? ORDER BY p.created_at', uid)
+      .map(r => ({ inserat: r.title, paket: PROMOTIONS[r.kind]?.label ?? r.kind, betrag: r.amount_cents / 100, testzahlung: !!r.test, gekauft: new Date(r.created_at).toISOString(), bis: r.ends_at ? new Date(r.ends_at).toISOString() : null })),
     kaeufeUndVerkaeufe: all('SELECT * FROM purchases WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at', uid, uid).map(p => ({ id: p.id, rolle: p.seller_id === uid ? 'Verkäufer' : 'Käufer', artikel: one('SELECT title FROM items WHERE id = ?', p.item_id)?.title, gegenseite: userName(p.seller_id === uid ? p.buyer_id : p.seller_id), preis: p.price_cents / 100, zahlung: p.payment_mode, uebergabe: p.handover, status: p.status, am: new Date(p.created_at).toISOString() })),
     preisvorschlaege: all('SELECT * FROM price_offers WHERE buyer_id = ? ORDER BY created_at', uid).map(f => ({ artikel: one('SELECT title FROM items WHERE id = ?', f.item_id)?.title, betrag: f.amount_cents / 100, status: f.status, am: new Date(f.created_at).toISOString() })),
     merkliste: all('SELECT item_id, created_at FROM favorites WHERE user_id = ?', uid).map(f => ({ inserat: f.item_id, am: new Date(f.created_at).toISOString() })),
@@ -969,6 +1098,7 @@ export function registerMarketStaffRoutes(app: FastifyInstance) {
     const note = str(b, 'note', { optional: true, max: 300 }) || (st === 'actioned' ? 'Maßnahme ergriffen' : 'Kein Verstoß');
     closeUserReports(P(req).uid, st, note); audit(s, st === 'actioned' ? 'Nutzer-Meldungen: Maßnahme' : 'Nutzer-Meldungen: kein Verstoß', P(req).uid, note); return { ok: true };
   });
+  app.get('/api/staff/market/promotions', async req => { requireStaff(req, 'market.read'); return staffPromotions(); });
   app.get('/api/staff/market/items', async req => { requireStaff(req, 'market.read'); return staffItems(Q(req).status || 'review'); });
   app.post('/api/staff/market/items/:iid/approve', async req => {
     const s = requireStaff(req, 'market.moderate'); approveItem(P(req).iid, s.label); audit(s, 'Inserat freigegeben', P(req).iid);

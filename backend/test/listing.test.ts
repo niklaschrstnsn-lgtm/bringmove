@@ -1,0 +1,104 @@
+/* Anzeigen-Ausbau 06.12.2026: Angaben je Kategorie, Biete/Suche, Anzahl, Tausch, Gewicht,
+ * Werbung (Hochschieben, Hervorheben, Top-Anzeige) mit Testzahlung, kostenloses Verlängern erst kurz vor Ablauf */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+process.env.DB_PATH = ':memory:';
+process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
+const { buildApp } = await import('../src/app.ts');
+const { createTestAccounts, TEST_ACCOUNTS, TEST_PASSWORD, testAccountId } = await import('./fixtures.ts');
+const { run, one, id, now } = await import('../src/db.ts');
+const { createStaff } = await import('../src/staff.ts');
+const app = await buildApp();
+createTestAccounts();
+const call = async (method: string, url: string, token?: string, payload?: any) => { const r = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} }); return { status: r.statusCode, body: r.json() }; };
+const login = async (i: number) => (await call('POST', '/auth/login', undefined, { email: TEST_ACCOUNTS[i].email, password: TEST_PASSWORD })).body.token as string;
+const k = await login(0), f = await login(1);
+const photo = (i: number) => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, testAccountId(i), `${u}.jpg`, 'image/jpeg', now()); return u; };
+const item = (i: number, over: Record<string, any> = {}) => ({ title: 'Sofa, grau, 3-Sitzer', description: 'Gut erhalten.', category: 'moebel', condition: 'good', priceType: 'fixed', price: 90, zip: '64285', size: 'L', pickup: true, bringmove: true, imageIds: [photo(i)], ...over });
+
+test('Angaben je Kategorie, Anzahl, Tausch, Gewicht: prüfen, anzeigen, durchsuchen', async () => {
+  const meta = (await call('GET', '/market/meta')).body;
+  assert.ok(meta.attributes.moebel.some((a: any) => a.key === 'width'));
+  assert.deepEqual(meta.promotions.map((p: any) => [p.id, p.price]), [['bump', 1.99], ['highlight', 2.99], ['top', 4.99]]);
+  assert.equal((await call('POST', '/market/items', k, item(0, { attrs: { width: 5000 } }))).status, 400, 'Maß zu groß');
+  assert.equal((await call('POST', '/market/items', k, item(0, { quantity: 0 }))).status, 400);
+  assert.equal((await call('POST', '/market/items', k, item(0, { weight: 'tonnen' }))).status, 400);
+  const it = (await call('POST', '/market/items', k, item(0, { title: 'Ecksofa Wohnlandschaft', quantity: 2, trade: true, weight: 'heavy',
+    attrs: { width: '240', height: 85, depth: '160', material: 'Stoff', color: 'Anthrazit', brand: '', unbekannt: 'x', works: 'Ja' } }))).body;
+  assert.equal(it.kind, 'offer'); assert.equal(it.quantity, 2); assert.equal(it.trade, true); assert.equal(it.weight, 'heavy');
+  assert.deepEqual(it.attrs, { width: 240, height: 85, depth: 160, material: 'Stoff', color: 'Anthrazit' }, 'nur Felder der Kategorie, leere weg');
+  assert.deepEqual(it.attributes[0], { label: 'Maße', value: '240 × 85 × 160 cm (B × H × T)' });
+  // Suche findet Angaben (Farbe)
+  const hit = (await call('GET', '/market/items?q=anthrazit')).body;
+  assert.ok(hit.items.some((x: any) => x.id === it.id));
+  // Kategorie wechseln → Angaben der neuen Kategorie (Material gibt es bei Elektronik nicht)
+  const ch = (await call('PATCH', `/market/items/${it.id}`, k, { category: 'elektronik' })).body;
+  assert.deepEqual(ch.attrs, {});
+  // Kontaktdaten in Angaben → Prüfung
+  const rv = (await call('POST', '/market/items', k, item(0, { attrs: { brand: 'Ruf an 0151 2345678' } }))).body;
+  assert.equal(rv.status, 'review');
+});
+
+test('Gesuch: ohne Foto und Preis, kein Kauf/Preisvorschlag, nur Nachricht; Filter Biete/Suche', async () => {
+  const g = (await call('POST', '/market/items', k, item(0, { kind: 'wanted', title: 'Suche Kinderbett', category: 'kinder', price: '', imageIds: [] }))).body;
+  assert.equal(g.kind, 'wanted'); assert.equal(g.price, 0); assert.equal(g.priceType, 'negotiable'); assert.equal(g.image, null);
+  assert.equal(g.canBuy, false);
+  const other = (await call('GET', `/market/items/${g.id}`, f)).body;
+  assert.equal(other.canBuy, false);
+  assert.equal((await call('POST', `/market/items/${g.id}/buy`, f, { handover: 'pickup' })).body.error, 'wanted');
+  assert.equal((await call('POST', `/market/items/${g.id}/offers`, f, { amount: 5 })).body.error, 'wanted');
+  assert.ok((await call('POST', `/market/items/${g.id}/contact`, f)).body.thread);
+  const b = (await call('POST', '/market/items', k, item(0, { kind: 'wanted', title: 'Suche Kommode', price: 50, imageIds: [] }))).body;
+  assert.equal(b.price, 50, 'Budget');
+  const wanted = (await call('GET', '/market/items?kind=wanted')).body.items.map((x: any) => x.id);
+  assert.ok(wanted.includes(g.id)); assert.ok(wanted.every((x: string) => one('SELECT kind FROM items WHERE id = ?', x)!.kind === 'wanted'));
+  assert.ok((await call('GET', '/market/items?kind=offer')).body.items.every((x: any) => x.kind === 'offer'));
+  // Angebot ohne Foto weiterhin nicht erlaubt
+  assert.equal((await call('POST', '/market/items', k, item(0, { imageIds: [] }))).status, 400);
+});
+
+test('Werbung: Hochschieben, Hervorheben, Top-Anzeige (Testzahlung), Reihenfolge, Konsole, Datenauskunft', async () => {
+  const a = (await call('POST', '/market/items', k, item(0, { title: 'Schrank Eiche massiv' }))).body;
+  const b = (await call('POST', '/market/items', k, item(0, { title: 'Stuhl Buche' }))).body;
+  assert.equal((await call('POST', `/market/items/${a.id}/promote`, f, { kind: 'top', confirm: true })).status, 404, 'nur eigene');
+  assert.equal((await call('POST', `/market/items/${a.id}/promote`, k, { kind: 'gold', confirm: true })).status, 400);
+  assert.equal((await call('POST', `/market/items/${a.id}/promote`, k, { kind: 'top' })).body.error, 'confirm');
+  const top = (await call('POST', `/market/items/${a.id}/promote`, k, { kind: 'top', confirm: true })).body;
+  assert.equal(top.test, true); assert.equal(top.amount, 4.99);
+  assert.ok(top.item.top); assert.ok(top.item.promotion.topUntil > now() + 6 * 86400_000);
+  // Top-Anzeige steht bei „Neueste“ oben, obwohl b neuer ist
+  const list = (await call('GET', '/market/items')).body.items;
+  assert.equal(list[0].id, a.id); assert.equal(list[0].top, true);
+  // Hervorheben zweimal → verlängert
+  await call('POST', `/market/items/${b.id}/promote`, k, { kind: 'highlight', confirm: true });
+  const h2 = (await call('POST', `/market/items/${b.id}/promote`, k, { kind: 'highlight', confirm: true })).body;
+  assert.ok(h2.item.promotion.highlightUntil > now() + 13 * 86400_000); assert.equal(h2.item.highlighted, true);
+  // Hochschieben: einmal am Tag
+  run('UPDATE items SET published_at = ? WHERE id = ?', now() - 5 * 86400_000, b.id);
+  const bump = (await call('POST', `/market/items/${b.id}/promote`, k, { kind: 'bump', confirm: true })).body;
+  assert.ok(bump.item.publishedAt > now() - 5000);
+  assert.equal((await call('POST', `/market/items/${b.id}/promote`, k, { kind: 'bump', confirm: true })).body.error, 'too_soon');
+  assert.equal(h2.item.promotion.history.length, 2);
+  // Nicht für Inserate in Prüfung
+  const rv = (await call('POST', '/market/items', k, item(0, { description: 'www.example.de' }))).body;
+  assert.equal((await call('POST', `/market/items/${rv.id}/promote`, k, { kind: 'bump', confirm: true })).body.error, 'not_active');
+  // Konsole
+  createStaff({ email: 'owner@test.de', password: TEST_PASSWORD, firstName: 'O', lastName: 'W', role: 'owner' });
+  const st = (await call('POST', '/staff/login', undefined, { email: 'owner@test.de', password: TEST_PASSWORD })).body.token;
+  const pr = (await call('GET', '/staff/market/promotions', st)).body;
+  assert.equal(pr.count30, 4); assert.equal(pr.sum30, 4.99 + 2.99 + 2.99 + 1.99);
+  // Datenauskunft
+  const ex = (await call('GET', '/me/export', k)).body;
+  assert.equal(ex.marktplatz?.werbung?.length ?? ex.werbung?.length, 4);
+});
+
+test('Verlängern kostenlos erst ab 7 Tage vor Ablauf', async () => {
+  const a = (await call('POST', '/market/items', k, item(0, { title: 'Regal weiß' }))).body;
+  assert.equal((await call('POST', `/market/items/${a.id}/renew`, k)).body.error, 'too_early');
+  run('UPDATE items SET expires_at = ? WHERE id = ?', now() + 3 * 86400_000, a.id);
+  assert.equal((await call('POST', `/market/items/${a.id}/renew`, k)).status, 200);
+});

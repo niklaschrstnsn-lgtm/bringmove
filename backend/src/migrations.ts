@@ -125,6 +125,18 @@ export const MIGRATIONS: Migration[] = [
       addCols(db, 'cases', ['category TEXT']);
     },
   },
+  {
+    // Anzeigen: Biete/Suche, Anzahl, Tausch, Gewicht, Angaben je Kategorie; Werbung (Hochschieben, Hervorheben, Top-Anzeige)
+    id: '2026-12-06-08-item-details-promotions',
+    up: db => {
+      addCols(db, 'items', [`kind TEXT NOT NULL DEFAULT 'offer'`, 'quantity INTEGER NOT NULL DEFAULT 1', 'trade INTEGER NOT NULL DEFAULT 0', 'weight TEXT', 'attrs TEXT',
+        'bumped_at INTEGER', 'highlight_until INTEGER', 'top_until INTEGER']);
+      db.exec(`CREATE TABLE IF NOT EXISTS item_promotions (id TEXT PRIMARY KEY, item_id TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, amount_cents INTEGER NOT NULL,
+        status TEXT NOT NULL, provider TEXT NOT NULL, provider_ref TEXT, test INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, ends_at INTEGER)`);
+      db.exec('CREATE INDEX IF NOT EXISTS item_promotions_item ON item_promotions(item_id, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS item_promotions_user ON item_promotions(user_id, created_at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

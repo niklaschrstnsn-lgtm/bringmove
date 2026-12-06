@@ -1,0 +1,97 @@
+/* Anzeigen-Ausbau: mehrere Fotos auf einmal, Foto bearbeiten (drehen, zuschneiden, Titelbild), Angaben je Kategorie,
+ * Anzahl, Gewicht, Werbung (Top-Anzeige, Testzahlung), Gesuch aufgeben und beantworten */
+import { test, expect, type Page } from '@playwright/test';
+import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO } from './helpers';
+
+async function press(page: Page, name: string | RegExp) {
+  for (let i = 0; ; i++) {
+    try { await page.getByRole('button', { name }).filter({ visible: true }).last().click({ timeout: 3000 }); return; }
+    catch (e) { if (i >= 5) throw e; }
+  }
+}
+const marketplace = (page: Page) => page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).last().click();
+const visible = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();
+
+test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch aufgeben und beantworten', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await register(page, 'customer', { first: 'Vera', last: 'Verkauf', email: email('anz') });
+  await verifyCustomer(page, '0151 44445555');
+  await marketplace(page);
+  await btn(page, 'Artikel verkaufen').click();
+
+  // Zwei Fotos auf einmal auswählen
+  const chooser = page.waitForEvent('filechooser');
+  await btn(page, 'Fotos hinzufügen').click();
+  const fc = await chooser;
+  expect(fc.isMultiple()).toBe(true);
+  await fc.setFiles([PHOTO, PHOTO]);
+  await expect(page.getByRole('button', { name: 'Foto 2 bearbeiten' }).filter({ visible: true })).toBeVisible();
+  await visible(page, 'Fotos (2/10)');
+
+  // Foto 2: drehen, quadratisch zuschneiden, übernehmen; danach zum Titelbild machen
+  await press(page, 'Foto 2 bearbeiten');
+  await visible(page, 'Foto 2 von 2');
+  await press(page, 'Drehen ↻');
+  await press(page, 'Quadrat');
+  await press(page, 'Übernehmen');
+  await expect(page.getByText('Foto 2 von 2').filter({ visible: true })).toHaveCount(0);
+  await press(page, 'Foto 2 bearbeiten');
+  await press(page, 'Als Titelbild');
+  await visible(page, 'Foto 1 von 2');
+  await press(page, 'Fertig');
+
+  // Angaben
+  await fill(page, 'Titel', 'Kleiderschrank Eiche, zwei Türen');
+  await press(page, /Kategorie/);
+  await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await fill(page, 'Breite', '120');
+  await fill(page, 'Höhe', '190');
+  await fill(page, 'Tiefe', '60');
+  await fill(page, 'Material', 'Eiche');
+  await fill(page, 'Anzahl', '1');
+  await fill(page, 'Preis', '150');
+  await press(page, /Stadtteil/);
+  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await press(page, 'Schwer');
+  await btn(page, 'Veröffentlichen').click();
+  await visible(page, '150,00 €');
+  await visible(page, '120 × 190 × 60 cm (B × H × T)');
+  await visible(page, 'Eiche');
+  await visible(page, 'Schwer');
+
+  // Werbung: Top-Anzeige (Testzahlung)
+  await press(page, /Top-Anzeige für 4,99 €/);
+  await visible(page, /Testzahlung/);
+  await press(page, 'Jetzt bezahlen · 4,99 €');
+  await visible(page, 'Top-Anzeige gebucht');
+  await visible(page, /Top-Anzeige bis/);
+  await back(page);
+
+  // Gesuch aufgeben (ohne Foto, ohne Budget)
+  await page.getByRole('button', { name: /Gesuch aufgeben/ }).filter({ visible: true }).last().click();
+  await visible(page, 'Ich suche');
+  await fill(page, 'Titel', 'Suche Kinderbett 70 × 140');
+  await press(page, /Kategorie/);
+  await page.getByText('Kinder & Baby', { exact: true }).filter({ visible: true }).last().click();
+  await press(page, /Stadtteil/);
+  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await btn(page, 'Veröffentlichen').click();
+  await visible(page, 'Gesuch veröffentlicht');
+  await visible(page, 'Preis offen');
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Andere Person: Gesuche filtern, Gesuch öffnen, Nachricht schreiben; Top-Anzeige steht als „Anzeige“ oben
+  await register(page, 'customer', { first: 'Karl', last: 'Kauf', email: email('anz2') });
+  await verifyCustomer(page, '0151 66667777');
+  await marketplace(page);
+  await visible(page, 'Anzeige');
+  await press(page, 'Gesuche');
+  await visible(page, '1 Inserat');
+  await press(page, /Suche Kinderbett/);
+  await press(page, 'Ich habe das – Nachricht schreiben');
+  await expect(page.getByLabel('Nachricht schreiben').filter({ visible: true }).last()).toBeVisible();
+  expect(errors).toEqual([]);
+});

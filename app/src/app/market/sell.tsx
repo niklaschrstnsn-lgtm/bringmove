@@ -1,116 +1,183 @@
-/* Marktplatz: Artikel einstellen oder bearbeiten (Fotos → Angaben → Preis → Standort und Übergabe) */
+/* Marktplatz: Artikel einstellen oder bearbeiten (Biete/Suche → Fotos → Angaben → Preis → Standort und Übergabe).
+ * Fotos: mehrere auf einmal wählen, einzeln drehen/zuschneiden/verschieben (components/PhotoEditor.tsx, lib/photos.ts). */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Select, T } from '@/components/ui';
+import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Segmented, Select, T } from '@/components/ui';
+import { PhotoEditor, type EditablePhoto } from '@/components/PhotoEditor';
 import { Icon } from '@/components/Icon';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { pickAndUpload, useAction } from '@/lib/hooks';
-import { ApiError, get, patch, post, type MarketItem, type MarketPriceType } from '@/lib/api';
-import { DISTRICTS } from '@/lib/format';
+import { useAction } from '@/lib/hooks';
+import { NO_EDIT, pickPhotos, preparePhoto, takePhoto, type Edit } from '@/lib/photos';
+import { ApiError, get, patch, post, type MarketAttrDef, type MarketItem, type MarketPriceType } from '@/lib/api';
+import { DISTRICTS, WEIGHTS } from '@/lib/format';
 import { useMarketMeta } from '@/lib/market';
 
-type Photo = { id?: string; uri: string };
-type Form = { title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L'; pickup: boolean; bringmove: boolean };
+type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L';
+  pickup: boolean; bringmove: boolean; quantity: string; trade: boolean; weight: string; attrs: Record<string, string> };
 const MAX_PHOTOS = 10;
+const TITLE_MAX = 70;
 
-function PhotoTile({ p, n, onRemove }: { p: Photo; n: number; onRemove: () => void }) {
+function PhotoTile({ p, n, onPress }: { p: EditablePhoto; n: number; onPress: () => void }) {
   return (
-    <View style={{ width: 96, height: 96, borderRadius: 14, overflow: 'hidden', backgroundColor: C.soft2 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Foto ${n + 1} bearbeiten`} style={{ width: 96, height: 96, borderRadius: 14, overflow: 'hidden', backgroundColor: C.soft2 }}>
       <Image source={{ uri: p.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       {n === 0 && <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: C.blue, borderRadius: 6, paddingHorizontal: 5 }}><T w="semibold" size={11} color="#fff">Titelbild</T></View>}
-      <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Foto ${n + 1} entfernen`} hitSlop={6} style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#fff', borderRadius: 12, padding: 3 }}><Icon name="x" size={14} /></Pressable>
-    </View>
+      <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#fff', borderRadius: 12, padding: 4 }}><Icon name="pencil" size={13} /></View>
+    </Pressable>
   );
 }
 
 export default function Sell() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const existing = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`), enabled: !!id });
   if (id && !existing.data) return <Screen header={<HeaderSub title="Inserat bearbeiten" />}><Loading /></Screen>;
-  return <SellForm item={existing.data} />;
+  return <SellForm item={existing.data} startKind={kind === 'wanted' ? 'wanted' : 'offer'} />;
 }
 
-function SellForm({ item }: { item?: MarketItem }) {
+function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' | 'wanted' }) {
   const { me, showToast } = useSession();
   const meta = useMarketMeta();
   const { run, busy, error } = useAction();
   const home = me?.homeAddress?.zip;
   const [f, setF] = useState<Form>(() => item
-    ? { title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType, price: item.priceType === 'free' ? '' : String(item.price).replace('.', ','), zip: item.zip, size: item.size, pickup: item.pickup, bringmove: item.bringmove }
-    : { title: '', description: '', category: '', condition: 'good', priceType: 'fixed', price: '', zip: home && DISTRICTS[home] ? home : '', size: 'M', pickup: true, bringmove: true });
-  const [photos, setPhotos] = useState<Photo[]>(() => item ? item.images.map((uri, n) => ({ uri, id: item.imageIds?.[n] })) : []);
+    ? { kind: item.kind, title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType,
+      price: item.priceType === 'free' || (item.kind === 'wanted' && !item.price) ? '' : String(item.price).replace('.', ','), zip: item.zip, size: item.size, pickup: item.pickup, bringmove: item.bringmove,
+      quantity: String(item.quantity ?? 1), trade: !!item.trade, weight: item.weight ?? '', attrs: Object.fromEntries(Object.entries(item.attrs ?? {}).map(([k, v]) => [k, String(v)])) }
+    : { kind: startKind, title: '', description: '', category: '', condition: 'good', priceType: 'fixed', price: '', zip: home && DISTRICTS[home] ? home : '', size: 'M', pickup: true, bringmove: true,
+      quantity: '1', trade: false, weight: '', attrs: {} });
+  const [photos, setPhotos] = useState<EditablePhoto[]>(() => item ? item.images.map((uri, n) => ({ uri, src: uri, id: item.imageIds?.[n], edit: NO_EDIT })) : []);
   const [photosChanged, setPhotosChanged] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(0);
+  const [editing, setEditing] = useState<number | null>(null);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF(x => ({ ...x, [k]: v }));
+  const setAttr = (k: string) => (v: string) => setF(x => ({ ...x, attrs: { ...x.attrs, [k]: v } }));
+  const wanted = f.kind === 'wanted';
+  const attrDefs = meta.data?.attributes?.[f.category] ?? [];
+  const dims = attrDefs.filter(d => ['width', 'height', 'depth'].includes(d.key));
+  const otherAttrs = attrDefs.filter(d => !['width', 'height', 'depth'].includes(d.key));
+  const changePhotos = (fn: (ps: EditablePhoto[]) => EditablePhoto[]) => { setPhotos(fn); setPhotosChanged(true); };
 
-  async function addPhoto() {
-    setUploading(true);
-    try {
-      const up = await pickAndUpload('library');
-      if (up) { setPhotos(ps => [...ps, { id: up.id, uri: up.local ?? up.url }]); setPhotosChanged(true); }
-    } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Foto konnte nicht hochgeladen werden.' }); }
-    finally { setUploading(false); }
+  async function addPhotos(source: 'library' | 'camera') {
+    const free = MAX_PHOTOS - photos.length;
+    let picked: { uri: string; file?: Blob; mime?: string }[] = [];
+    try { picked = source === 'camera' ? [await takePhoto()].filter(Boolean) as typeof picked : await pickPhotos(free); }
+    catch { showToast({ title: 'Fotos konnten nicht geöffnet werden.' }); return; }
+    if (!picked.length) return;
+    setUploading(picked.length);
+    let failed = 0;
+    // nacheinander hochladen, damit die Reihenfolge der Auswahl erhalten bleibt
+    for (const p of picked.slice(0, free)) {
+      try { const up = await preparePhoto(p); changePhotos(ps => [...ps, { id: up.id, uri: up.uri, src: p.uri, edit: NO_EDIT }]); }
+      catch { failed++; }
+      setUploading(n => Math.max(0, n - 1));
+    }
+    if (failed) showToast({ title: failed === 1 ? 'Ein Foto konnte nicht hochgeladen werden.' : `${failed} Fotos konnten nicht hochgeladen werden.` });
   }
-  const removePhoto = (n: number) => { setPhotos(ps => ps.filter((_, i) => i !== n)); setPhotosChanged(true); };
+  async function applyEdit(n: number, edit: Edit) {
+    const p = photos[n];
+    try {
+      const up = await preparePhoto({ uri: p.src }, edit);
+      changePhotos(ps => ps.map((x, i) => i === n ? { ...x, id: up.id, uri: up.uri, edit } : x));
+    } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Foto konnte nicht gespeichert werden.' }); throw e; }
+  }
+  const move = (n: number, dir: -1 | 1) => { const to = n + dir; if (to < 0 || to >= photos.length) return; changePhotos(ps => { const a = [...ps]; [a[n], a[to]] = [a[to], a[n]]; return a; }); setEditing(to); };
+  const cover = (n: number) => { changePhotos(ps => [ps[n], ...ps.filter((_, i) => i !== n)]); setEditing(0); };
+  const remove = (n: number) => { changePhotos(ps => ps.filter((_, i) => i !== n)); setEditing(null); };
 
   const price = Number(f.price.replace(',', '.'));
+  const qty = Number(f.quantity);
   const missing = [
-    !photos.length && 'mindestens ein Foto',
+    !wanted && !photos.length && 'mindestens ein Foto',
     f.title.trim().length < 3 && 'Titel',
     !f.category && 'Kategorie',
-    f.priceType !== 'free' && !(price >= 1) && 'Preis',
+    f.priceType !== 'free' && !(price >= 1) && !(wanted && !f.price.trim()) && (wanted ? 'Budget' : 'Preis'),
+    !(Number.isInteger(qty) && qty >= 1 && qty <= 99) && 'Anzahl',
     !f.zip && 'Stadtteil',
     !f.pickup && !f.bringmove && 'Übergabe',
   ].filter(Boolean) as string[];
 
   async function save() {
-    const body: Record<string, any> = { title: f.title, description: f.description, category: f.category, condition: f.condition, priceType: f.priceType, price: f.priceType === 'free' ? 0 : price, zip: f.zip, size: f.size, pickup: f.pickup, bringmove: f.bringmove };
+    const attrs = Object.fromEntries(attrDefs.map(d => [d.key, f.attrs[d.key] ?? '']).filter(([, v]) => String(v).trim() !== ''));
+    const body: Record<string, any> = { kind: f.kind, title: f.title, description: f.description, category: f.category, condition: f.condition, priceType: f.priceType,
+      price: f.priceType === 'free' ? 0 : wanted && !f.price.trim() ? '' : price, zip: f.zip, size: f.size, pickup: f.pickup, bringmove: f.bringmove,
+      quantity: qty, trade: f.trade, weight: f.weight || null, attrs };
     if (!item || photosChanged) body.imageIds = photos.map(p => p.id).filter(Boolean);
     const r = await run(() => item ? patch<MarketItem>(`/market/items/${item.id}`, body) : post<MarketItem>('/market/items', body));
     if (!r) return;
     showToast(r.status === 'review'
       ? { title: 'Inserat wird geprüft', text: 'Wir sehen es uns kurz an, bevor es sichtbar wird.' }
-      : { title: item ? 'Inserat gespeichert' : 'Inserat veröffentlicht', text: item ? undefined : 'Käufer in Darmstadt können es jetzt finden.' });
+      : { title: item ? 'Inserat gespeichert' : wanted ? 'Gesuch veröffentlicht' : 'Inserat veröffentlicht', text: item ? undefined : wanted ? 'Wer den Artikel hat, kann dir jetzt schreiben.' : 'Käufer in Darmstadt können es jetzt finden.' });
     if (item) router.back(); else router.replace(`/market/item/${r.id}`);
   }
 
+  const attrField = (d: MarketAttrDef) => d.type === 'select'
+    ? <View key={d.key} style={{ gap: 6 }}><T w="semibold" size={14}>{d.label}</T><ChoiceChips options={[{ value: '', label: 'Keine Angabe' }, ...d.options!.map(o => ({ value: o, label: o }))]} value={f.attrs[d.key] ?? ''} onChange={setAttr(d.key)} /></View>
+    : <Field key={d.key} label={d.label} value={f.attrs[d.key] ?? ''} onChangeText={setAttr(d.key)} keyboardType={d.type === 'number' ? 'number-pad' : 'default'} suffix={d.unit} />;
+
   return (
-    <Screen header={<HeaderSub title={item ? 'Inserat bearbeiten' : 'Artikel verkaufen'} />}
-      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading} loading={busy} onPress={save} /></View>}>
-      <T w="bold" size={17} color={C.navy}>Fotos ({photos.length}/{MAX_PHOTOS})</T>
+    <Screen header={<HeaderSub title={item ? 'Inserat bearbeiten' : wanted ? 'Gesuch aufgeben' : 'Artikel verkaufen'} />}
+      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} onPress={save} /></View>}>
+      <Segmented options={[{ value: 'offer' as const, label: 'Ich biete' }, { value: 'wanted' as const, label: 'Ich suche' }]} value={f.kind} onChange={v => setF(x => ({ ...x, kind: v, priceType: v === 'wanted' && x.priceType === 'free' ? 'negotiable' : x.priceType }))} />
+      {wanted && <T size={13} color={C.muted}>Ein Gesuch zeigt anderen, was du suchst. Wer den Artikel hat, schreibt dir eine Nachricht. Foto und Budget sind freiwillig.</T>}
+
+      <T w="bold" size={17} color={C.navy}>Fotos ({photos.length}/{MAX_PHOTOS}){wanted ? ' – optional' : ''}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {photos.map((p, n) => <PhotoTile key={p.uri + n} p={p} n={n} onRemove={() => removePhoto(n)} />)}
-        {photos.length < MAX_PHOTOS && <Pressable onPress={addPhoto} disabled={uploading} accessibilityRole="button" accessibilityLabel="Foto hinzufügen"
+        {photos.map((p, n) => <PhotoTile key={(p.id ?? p.uri) + n} p={p} n={n} onPress={() => setEditing(n)} />)}
+        {uploading > 0 && <View style={{ width: 96, height: 96, borderRadius: 14, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Loading /></View>}
+        {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('library')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen"
           style={{ width: 96, height: 96, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-          {uploading ? <Loading /> : <><Icon name="camera" size={26} color={C.blue} /><T w="semibold" size={12.5} color={C.blue}>Foto</T></>}
+          <Icon name="plus" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue} center>Fotos{'\n'}auswählen</T>
+        </Pressable>}
+        {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('camera')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Foto aufnehmen"
+          style={{ width: 96, height: 96, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          <Icon name="camera" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue}>Kamera</T>
         </Pressable>}
       </View>
-      <T size={13} color={C.muted}>Nur den Artikel fotografieren – keine Personen, Hausnummern oder Kennzeichen.</T>
+      <T size={13} color={C.muted}>Du kannst mehrere Fotos auf einmal auswählen. Tippe ein Foto an, um es zu drehen, zuzuschneiden, zum Titelbild zu machen oder zu verschieben. Nur den Artikel fotografieren – keine Personen, Hausnummern oder Kennzeichen.</T>
 
-      <Field label="Titel" value={f.title} onChangeText={set('title')} placeholder="Was verkaufst du?" />
+      <Field label="Titel" value={f.title} onChangeText={v => set('title')(v.slice(0, TITLE_MAX))} placeholder={wanted ? 'z. B. Suche Kinderbett 70 × 140' : 'z. B. Marke + Gegenstand + Zustand'} />
+      <T size={12.5} color={f.title.length >= TITLE_MAX ? C.orange : C.muted} style={{ marginTop: -8, alignSelf: 'flex-end' }}>{f.title.length}/{TITLE_MAX}</T>
       <Select label="Kategorie" value={f.category} options={(meta.data?.categories ?? []).map(c => ({ value: c.id, label: c.name }))} onChange={set('category')} />
-      <T w="bold" size={16} color={C.navy}>Zustand</T>
-      <ChoiceChips options={Object.entries(meta.data?.conditions ?? {}).map(([value, label]) => ({ value, label }))} value={f.condition} onChange={set('condition')} />
-      <Field label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder="Maße, Marke, Mängel, Zubehör …" />
+      {!wanted && <>
+        <T w="bold" size={16} color={C.navy}>Zustand</T>
+        <ChoiceChips options={Object.entries(meta.data?.conditions ?? {}).map(([value, label]) => ({ value, label }))} value={f.condition} onChange={set('condition')} />
+      </>}
 
-      <T w="bold" size={16} color={C.navy}>Preis</T>
-      <ChoiceChips options={[{ value: 'fixed' as const, label: 'Festpreis' }, { value: 'negotiable' as const, label: 'Verhandelbar (VB)' }, { value: 'free' as const, label: 'Zu verschenken' }]} value={f.priceType} onChange={set('priceType')} />
-      {f.priceType !== 'free' && <Field label="Preis" value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />}
-      <T size={13} color={C.muted}>Verkaufen ist kostenlos. Käufer bezahlen dich zum Start privat, z. B. bar bei der Übergabe.</T>
+      {attrDefs.length > 0 && <>
+        <T w="bold" size={16} color={C.navy}>Angaben (optional)</T>
+        {dims.length > 0 && <>
+          <T size={13} color={C.muted}>Maße in cm – Käufer und Fahrer sehen so sofort, ob es passt.</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{dims.map(d => <View key={d.key} style={{ flex: 1 }}>{attrField(d)}</View>)}</View>
+        </>}
+        {otherAttrs.map(attrField)}
+      </>}
+      <Field label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder={wanted ? 'Was genau suchst du? Maße, Farbe, Zustand …' : 'Maße, Marke, Mängel, Zubehör …'} />
+      <Field label="Anzahl" value={f.quantity} onChangeText={v => set('quantity')(v.replace(/[^0-9]/g, '').slice(0, 2))} keyboardType="number-pad" suffix="Stück" />
 
-      <T w="bold" size={16} color={C.navy}>Wo steht der Artikel?</T>
+      <T w="bold" size={16} color={C.navy}>{wanted ? 'Budget' : 'Preis'}</T>
+      {!wanted && <ChoiceChips options={[{ value: 'fixed' as const, label: 'Festpreis' }, { value: 'negotiable' as const, label: 'Verhandelbar (VB)' }, { value: 'free' as const, label: 'Zu verschenken' }]} value={f.priceType} onChange={set('priceType')} />}
+      {f.priceType !== 'free' && <Field label={wanted ? 'Budget bis (optional)' : 'Preis'} value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />}
+      <Check label={wanted ? 'Tausch möglich – ich biete auch etwas zum Tausch' : 'Tausch möglich'} on={f.trade} onPress={() => set('trade')(!f.trade)} />
+      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos. Käufer bezahlen dich zum Start privat, z. B. bar bei der Übergabe.</T>}
+
+      <T w="bold" size={16} color={C.navy}>{wanted ? 'Wo bist du?' : 'Wo steht der Artikel?'}</T>
       <Select label="Stadtteil" value={f.zip} options={Object.entries(DISTRICTS).map(([zip, name]) => ({ value: zip, label: `${name} (${zip})` }))} onChange={set('zip')} />
-      <T size={13} color={C.muted}>Käufer sehen nur den Stadtteil. Die genaue Adresse gibst du erst im Chat weiter.</T>
+      <T size={13} color={C.muted}>Andere sehen nur den Stadtteil. Die genaue Adresse gibst du erst im Chat weiter.</T>
       <T w="bold" size={16} color={C.navy}>Größe (für den Transport)</T>
       <ChoiceChips options={[{ value: 'S' as const, label: 'Klein' }, { value: 'M' as const, label: 'Mittel' }, { value: 'L' as const, label: 'Groß' }]} value={f.size} onChange={set('size')} />
+      <T w="bold" size={16} color={C.navy}>Gewicht (optional)</T>
+      <ChoiceChips options={[{ value: '', label: 'Keine Angabe' }, ...Object.entries(WEIGHTS).filter(([k]) => k !== 'unknown').map(([value, w]) => ({ value, label: w.label }))]} value={f.weight} onChange={set('weight')} />
+      {f.weight && WEIGHTS[f.weight] ? <T size={13} color={C.muted}>{WEIGHTS[f.weight].hint}</T> : null}
       <T w="bold" size={16} color={C.navy}>Übergabe</T>
-      <Check label="Abholung bei mir" on={f.pickup} onPress={() => set('pickup')(!f.pickup)} />
-      <Check label="Lieferung mit BringMove (Käufer bucht und bezahlt den Transport)" on={f.bringmove} onPress={() => set('bringmove')(!f.bringmove)} />
+      <Check label={wanted ? 'Ich hole ab' : 'Abholung bei mir'} on={f.pickup} onPress={() => set('pickup')(!f.pickup)} />
+      <Check label={wanted ? 'Lieferung mit BringMove (ich buche und bezahle den Transport)' : 'Lieferung mit BringMove (Käufer bucht und bezahlt den Transport)'} on={f.bringmove} onPress={() => set('bringmove')(!f.bringmove)} />
       <ErrorText>{error}</ErrorText>
       <Info tone="grey">Nicht erlaubt: Waffen, Drogen, Medikamente, Tabak und Alkohol, lebende Tiere, Fälschungen, Ausweise. Inserate mit Telefonnummern oder Links prüft unser Team vor der Veröffentlichung.</Info>
+      {editing !== null && photos[editing] && <PhotoEditor key={`${editing}-${photos[editing].id}`} photo={photos[editing]} index={editing} count={photos.length} onClose={() => setEditing(null)}
+        onApply={edit => applyEdit(editing, edit)} onCover={() => cover(editing)} onMove={d => move(editing, d)} onRemove={() => remove(editing)} />}
     </Screen>
   );
 }

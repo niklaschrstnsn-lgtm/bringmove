@@ -21,7 +21,7 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await expect(page.getByText('Noch keine Inserate').filter({ visible: true })).toBeVisible();
   await btn(page, 'Artikel verkaufen').click();
-  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await expect(page.getByText('Titelbild').filter({ visible: true })).toBeVisible();
   await fill(page, 'Titel', 'Eichenkommode mit drei Schubladen');
   await press(page, /Kategorie/);
@@ -127,7 +127,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await verifyCustomer(page, '0151 44445555');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await btn(page, 'Artikel verkaufen').click();
-  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await fill(page, 'Titel', 'Bücherregal aus Kiefer');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
@@ -231,7 +231,7 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await verifyCustomer(page, '0151 12121212');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await btn(page, 'Artikel verkaufen').click();
-  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await fill(page, 'Titel', 'Schallplattenregal Nussbaum');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();

@@ -66,6 +66,9 @@ const RANK: Record<string, number> = { S: 1, M: 2, L: 3 };
 // Marktplatz-Kategorie → Transport-Kategorie
 const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektrogeräte', elektronik: 'Elektrogeräte', fahrrad: 'Fahrrad & Sport', sport: 'Fahrrad & Sport' };
 
+/** Gewicht aus der Anzeige übernehmen; „Schwer“ schlägt wie im Formular 1 Helfer vor */
+const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
+
 function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
@@ -82,10 +85,10 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     if (purchase) { const it = purchase.item, pk = purchase.pickup!;
       return { ...withHome, purchaseId: purchase.id, title: it.title.slice(0, 80), category: MARKET_CAT[it.category] ?? 'Sonstiges', size: it.size, value: String(purchase.price).replace('.', ','),
         pickupStreet: pk.street, pickupZip: it.zip, pickupFloor: pk.floor, pickupElevator: pk.elevator, sellerName: purchase.other?.name ?? '', sellerPhone: '', noSellerPhone: false,
-        notes: `Marktplatz-Kauf „${it.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.` }; }
+        notes: `Marktplatz-Kauf „${it.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.`, ...weightFromItem(it.weight, withHome.helpers) }; }
     // Marktplatz-Kauf: Artikel und Stadtteil des Verkäufers übernehmen
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
-      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.` };
+      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.`, ...weightFromItem(item.weight, withHome.helpers) };
     const start = (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
