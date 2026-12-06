@@ -28,7 +28,7 @@ export default function Profile() {
       <Row label="Benachrichtigungen" onPress={() => router.push('/settings')} />
       <Row label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
       <Row label="Hilfe" onPress={() => router.push('/help')} />
-      <Row label="Datenschutz" onPress={() => router.push('/privacy')} />
+      <Row label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />
       <Row label="Abmelden" onPress={() => setSheet('logout')} />
       <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
     </List>
