@@ -143,7 +143,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       {directBanner}
       {step === 1 && <>
         <Title t="Gegenstand" s="Was sollen wir für dich transportieren?" />
-        <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Grauer Sessel" error={errs.title} />
+        <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
         <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
         <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
         <Field icon="euro" label="Warenwert (optional, bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
@@ -171,13 +171,13 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       </>}
       {step === 2 && <>
         <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
-        <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="z. B. Heidelberger Straße 12" error={errs.pickupStreet} />
-        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="z. B. 64285" error={errs.pickupZip} />
+        <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="Straße und Hausnummer" error={errs.pickupStreet} />
+        <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="PLZ" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
         <Select icon="stairs" label="Stockwerk" value={String(r.pickupFloor ?? 0)} onChange={(v: string) => set('pickupFloor')(Number(v))} options={FLOORS} />
         {(r.pickupFloor ?? 0) > 0 && <Check on={!!r.pickupElevator} onPress={() => set('pickupElevator')(!r.pickupElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <T w="bold" size={16} color={C.navy}>Verkäufer</T>
-        <Field icon="user" label="Name an der Klingel (optional)" value={r.sellerName} onChangeText={set('sellerName')} placeholder="z. B. Schneider" />
+        <Field icon="user" label="Name an der Klingel (optional)" value={r.sellerName} onChangeText={set('sellerName')} placeholder="Nachname" />
         {!r.noSellerPhone && <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />}
         <Check on={!!r.noSellerPhone} onPress={() => setR(x => ({ ...x, noSellerPhone: !x.noSellerPhone }))} label="Der Verkäufer möchte keine Handynummer angeben" />
         <Info>{r.noSellerPhone
@@ -190,12 +190,12 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
           ? <T size={13} color={C.muted}>Deine hinterlegte Lieferadresse – für diesen Auftrag änderbar.</T>
           : <Pressable onPress={() => setR(x => ({ ...x, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator }))} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 }}>
               <Icon name="pin" size={16} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Meine Lieferadresse einsetzen</T></Pressable>)}
-        <Field icon="flag" label="Straße und Hausnummer" value={r.dropStreet} onChangeText={set('dropStreet')} placeholder="z. B. Frankfurter Landstraße 88" error={errs.dropStreet} />
-        <Field label="PLZ" value={r.dropZip} onChangeText={set('dropZip')} keyboardType="number-pad" placeholder="64291" error={errs.dropZip} />
+        <Field icon="flag" label="Straße und Hausnummer" value={r.dropStreet} onChangeText={set('dropStreet')} placeholder="Straße und Hausnummer" error={errs.dropStreet} />
+        <Field label="PLZ" value={r.dropZip} onChangeText={set('dropZip')} keyboardType="number-pad" placeholder="PLZ" error={errs.dropZip} />
         <ZipHint zip={r.dropZip} />
         <Select icon="stairs" label="Stockwerk" value={String(r.dropFloor ?? 0)} onChange={(v: string) => set('dropFloor')(Number(v))} options={FLOORS} />
         {(r.dropFloor ?? 0) > 0 && <Check on={!!r.dropElevator} onPress={() => set('dropElevator')(!r.dropElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
-        <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, bitte klingeln bei Müller" />
+        <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, 2. Stock" />
         <T w="bold" size={16} color={C.navy}>Abholzeitfenster</T>
         <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: availableSlots(dayToDate(d)).includes(x.slot) ? x.slot : availableSlots(dayToDate(d))[0] ?? '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} />

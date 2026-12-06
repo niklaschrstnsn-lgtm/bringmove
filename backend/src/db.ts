@@ -407,6 +407,8 @@ export function openDb(path = config.dbPath) {
   const acols = (db.prepare('PRAGMA table_info(addresses)').all() as Row[]).map(c => c.name);
   if (!acols.includes('floor')) db.exec('ALTER TABLE addresses ADD COLUMN floor INTEGER NOT NULL DEFAULT 0');
   if (!acols.includes('elevator')) db.exec('ALTER TABLE addresses ADD COLUMN elevator INTEGER NOT NULL DEFAULT 0');
+  // Abholung/Übergabe nicht möglich (issues.ts)
+  for (const c of ['issue_stage TEXT', 'issue_reason TEXT', 'issue_note TEXT', 'issue_at INTEGER', 'issue_resolved_at INTEGER', 'issue_case_id TEXT']) if (!ocols.includes(c.split(' ')[0])) db.exec(`ALTER TABLE orders ADD COLUMN ${c}`);
   // Tragehilfe: Anzahl Helfer, Stockwerk und Aufzug je Adresse
   if (!ocols.includes('helpers')) db.exec('ALTER TABLE orders ADD COLUMN helpers INTEGER NOT NULL DEFAULT 0');
   for (const c of ['pickup_floor', 'pickup_elevator', 'drop_floor', 'drop_elevator']) if (!ocols.includes(c)) db.exec(`ALTER TABLE orders ADD COLUMN ${c} INTEGER`);

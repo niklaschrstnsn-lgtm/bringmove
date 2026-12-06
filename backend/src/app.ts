@@ -19,6 +19,7 @@ import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
+import { reportIssue, reschedule, ISSUE_REASONS } from './issues.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { customerCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
@@ -292,6 +293,9 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Fahrer ================= */
   app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
+  app.post('/api/orders/:oid/issue', async req => reportIssue(requireAuth(req, 'driver'), (req.params as any).oid, B(req)));
+  app.post('/api/orders/:oid/reschedule', async req => reschedule(requireAuth(req), (req.params as any).oid, B(req)));
+  app.get('/api/issue-reasons', async () => ISSUE_REASONS);
   app.patch('/api/driver/area', async req => setArea(requireAuth(req, 'driver').userId, B(req)));
   app.get('/api/driver/area', async req => ({ ...areaOf(O.driverRow(requireAuth(req, 'driver').userId)!), radiusOptions: RADIUS_OPTIONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })) }));
   app.get('/api/driver/offers', async req => {

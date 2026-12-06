@@ -31,7 +31,7 @@ export function VehiclePicker({ value, onChange }: { value: VehicleValue; onChan
         <T size={12} color={C.muted}>Richtwerte nach Herstellerangaben, bei Pkw mit umgeklappter Rückbank.</T>
       </Soft>}
       {brand === OTHER && <>
-        <Field icon="car" label="Marke und Modell" value={value.custom} onChangeText={(t: string) => set({ custom: t })} placeholder="z. B. Tesla Model Y" />
+        <Field icon="car" label="Marke und Modell" value={value.custom} onChangeText={(t: string) => set({ custom: t })} placeholder="Marke und Modell" />
         <Select icon="car" label="Fahrzeugklasse" value={value.type || 'Kombi'} onChange={(t: string) => set({ type: t })} options={cat.types.map(t => ({ value: t, label: t }))} />
         <Field icon="expand" label="Ladefläche (optional)" value={value.area} onChangeText={(t: string) => set({ area: t })} placeholder="ca. 1,7 m × 1,0 m" />
       </>}

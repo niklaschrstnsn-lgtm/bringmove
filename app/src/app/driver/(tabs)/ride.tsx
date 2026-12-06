@@ -48,6 +48,7 @@ export default function Ride() {
         <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={r.image} size={108} h={96} />
           <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.slot} Uhr</T><View style={{ flexDirection: 'row', gap: 6 }}><Icon name="users" size={16} /><T size={14}>{r.totalOffers} Angebot{r.totalOffers === 1 ? '' : 'e'}</T></View><T w="bold" size={19} color={C.navy}>{money(r.price)}</T></View></Card>
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}
+        {r.issue && !r.issue.resolved && <Info icon="alert">{`Problem gemeldet: ${r.issue.label}. Der Kunde wählt einen neuen Termin${r.issue.stage === 'pickup' ? ' oder storniert' : ''} – du wirst benachrichtigt.`}</Info>}
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}><IconFill name="pin" size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Abholung</T><T>{r.pickup.street},{'\n'}{r.pickup.zip} {r.pickup.district}</T>{(r.pickup.sellerName || r.pickup.sellerPhone) && <T size={13} color={C.muted}>Verkäufer: {[r.pickup.sellerName && `Klingel: ${r.pickup.sellerName}`, r.pickup.sellerPhone].filter(Boolean).join(' · ')}</T>}{r.pickup.codeVia === 'customer' && <T size={13} color={C.muted}>Den Abholcode hat der Verkäufer vom Kunden bekommen. Fragen klärst du mit dem Kunden im Chat.</T>}</View></View>
           {!!carryShort(r.carry) && <Info icon="alert">{carryLong(r.carry)}</Info>}

@@ -16,7 +16,7 @@ export default function HomeAddressEdit() {
   const save = async () => { if (await run(() => api('PUT', '/me/home-address', { street, zip, floor: Number(floor), elevator }), { title: 'Lieferadresse gespeichert', text: 'Sie wird bei neuen Anfragen automatisch eingetragen.' })) router.back(); };
   return <Screen header={<HeaderSub title={h ? 'Lieferadresse ändern' : 'Lieferadresse hinterlegen'} />} footer={<Button label="Speichern" loading={busy} onPress={save} disabled={street.trim().length < 3 || !DISTRICTS[zip]} />}>
     <T size={16}>Hierhin bringen wir deine Einkäufe. Bei jeder Anfrage ist sie schon eingetragen – für einzelne Aufträge kannst du sie dort ändern.</T>
-    <Field icon="pin" label="Straße und Hausnummer" value={street} onChangeText={setStreet} placeholder="z. B. Rheinstraße 5" />
+    <Field icon="pin" label="Straße und Hausnummer" value={street} onChangeText={setStreet} placeholder="Straße und Hausnummer" />
     <Field label="PLZ" value={zip} onChangeText={setZip} keyboardType="number-pad" error={zip.length === 5 && !DISTRICTS[zip] ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : null} />
     <Select icon="stairs" label="Stockwerk" value={floor} onChange={setFloor} options={FLOORS} />
     {Number(floor) > 0 && <Check on={elevator} onPress={() => setElevator(!elevator)} label="Es gibt einen Aufzug" />}

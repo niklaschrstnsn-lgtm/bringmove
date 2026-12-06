@@ -10,6 +10,7 @@ import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { authorizeOrder, captureOrder, releaseOrder, paymentOut } from './payments.ts';
+import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
@@ -61,7 +62,7 @@ export function orderView(o: Row, auth: Auth) {
     drop: { district: o.drop_district, zip: o.drop_zip },
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
     weight: o.weight ?? null, ad: o.ad_url ? { url: o.ad_url, site: adSite(new URL(o.ad_url).hostname) } : null,
-    notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o),
+    notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o), issue: issueOut(o),
     // Kunde (und Admin): Endpreis inkl. Servicepauschale; Fahrer: sein eigener Preis
     price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
     times: { confirmed: o.confirmed_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
@@ -228,13 +229,14 @@ export function declineDirect(auth: Auth, orderId: string, b: Record<string, any
 export function cancelByCustomer(auth: Auth, orderId: string) {
   const o = getOrder(orderId);
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-  if (!['open', 'confirmed'].includes(o.status)) fail(409, 'state', 'Nach der Abholung ist keine Stornierung mehr möglich.');
+  if (!['open', 'confirmed'].includes(o.status) && !(o.status === 'at_pickup' && pickupIssueOpen(o))) fail(409, 'state', 'Nach der Abholung ist keine Stornierung mehr möglich.');
   tx(() => {
     run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE id = ?`, now(), orderId);
     run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), orderId);
     event(orderId, o.status === 'open' ? 'Anfrage zurückgezogen' : 'Vom Kunden storniert');
   });
-  if (o.status === 'confirmed') releaseOrder(orderId);
+  if (o.status === 'confirmed' || o.status === 'at_pickup') releaseOrder(orderId);
+  if (pickupIssueOpen(o)) run('UPDATE orders SET issue_resolved_at = ? WHERE id = ?', now(), orderId);
   if (o.driver_id) notify(o.driver_id, { orderId, type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
   return getOrder(orderId);
 }

@@ -8,7 +8,7 @@ process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.ADMIN_KEY = 'k';
 const { buildApp } = await import('../src/app.ts');
-const { ensureOwnerAccounts, OWNER_ACCOUNTS, OWNER_PASSWORD } = await import('../src/owner-accounts.ts');
+const { createTestAccounts: ensureOwnerAccounts, TEST_ACCOUNTS: OWNER_ACCOUNTS, TEST_PASSWORD: OWNER_PASSWORD } = await import('./fixtures.ts');
 const { one } = await import('../src/db.ts');
 const app = await buildApp();
 ensureOwnerAccounts();

@@ -32,6 +32,10 @@ export default function OrderDetail() {
   return (
     <Screen header={<HeaderSub title="Auftrag" />}>
       {o.delay?.status === 'pending' && d && <Task icon="clock" title={`${d.name} verspätet sich`} text={`Neue Ankunftszeit: ${o.delay.time} Uhr statt ${o.window.slot} Uhr`}><Button label="Antworten" onPress={() => router.push(`/customer/delay/${o.id}`)} style={{ marginTop: 8 }} /></Task>}
+      {o.issue && !o.issue.resolved && <Task icon="alert" kicker="Wichtig" title={o.issue.stage === 'pickup' ? 'Abholung war nicht möglich' : 'Übergabe war nicht möglich'}
+        text={`${o.issue.label}${o.issue.note ? ` – ${o.issue.note}` : ''}. ${o.issue.stage === 'pickup' ? 'Wähle einen neuen Termin oder storniere kostenlos.' : 'Wähle einen neuen Liefertermin.'}`}>
+        <Button label="Neuen Termin wählen" onPress={() => router.push(`/customer/reschedule/${o.id}`)} style={{ marginTop: 8 }} />
+        {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
       {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung zum Festpreis von <T w="bold">{money(o.direct.price)}</T> („{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
@@ -68,7 +72,7 @@ export default function OrderDetail() {
       {o.status === 'delivered' && !o.myRating && <Button label="Fahrer bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
-      {o.status === 'confirmed' && <LinkBtn label="Auftrag stornieren" color={C.red} onPress={() => setCancel(true)} />}
+      {(o.status === 'confirmed' || (o.issue?.stage === 'pickup' && !o.issue.resolved && o.status === 'at_pickup')) && <LinkBtn label="Auftrag stornieren" color={C.red} onPress={() => setCancel(true)} />}
       {['delivered', 'cancelled', 'expired'].includes(o.status) && <Button label="Ähnlichen Transport erneut anfragen" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { from: o.id } })} />}
       <Sheet visible={cancel} onClose={() => setCancel(false)} title={o.status === 'open' ? 'Buchung zurückziehen?' : 'Auftrag stornieren?'} actions={<><Button label="Stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Auftrag storniert' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>{o.status === 'open' ? 'Die Buchung wird zurückgezogen. Es entstehen keine Kosten.' : `Bis zur Abholung ist die Stornierung kostenlos. ${d?.name ?? 'Der Fahrer'} wird informiert.`}</T>

@@ -57,14 +57,14 @@ export default function Register() {
       </View>
       {company && <>
         <T w="bold" size={18} color={C.navy}>Unternehmen</T>
-        <Field icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" placeholder="Muster Transporte GmbH" />
+        <Field icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" placeholder="Name deiner Firma" />
         <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
         <T w="bold" size={18} color={C.navy}>Ansprechpartner</T>
       </>}
       <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" />
       <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" />
       <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" />
-      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 151 12345678" />
+      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" />
       <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" />
       <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
       <Check on={terms} onPress={() => setTerms(!terms)} label="Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen." />

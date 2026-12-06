@@ -10,6 +10,6 @@ export const resolve = (...p: string[]) => p.filter(Boolean).join('/').replace(/
 export const dirname = (p: string) => p.split('/').slice(0, -1).join('/') || '.';
 export const extname = (p: string) => { const m = /\.[^./]+$/.exec(p); return m ? m[0] : ''; };
 export const join = resolve;
-export const fileURLToPath = () => '/demo/src/seed.ts';
+export const fileURLToPath = () => '/demo/src/app.ts';
 export async function pipeline(src: { dataUrl: string }, dst: { path: string }) { g.__BM_FILES[dst.path.split('/').pop()!] = src.dataUrl; }
 export default { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, createWriteStream };

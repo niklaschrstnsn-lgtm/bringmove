@@ -26,7 +26,7 @@ Auf dem Handy erreicht die App das Backend automatisch über die IP des Rechners
 
 Die Datenbank startet leer: Kunde und Fahrer registrieren sich wie im Echtbetrieb. Am besten zwei Geräte bzw. ein Gerät und einen Browser nehmen: eins als Kunde, eins als Fahrer. Solange kein SMS-Anbieter und kein Prüfdienst angebunden sind, zeigt die App den SMS-Code an und `AUTO_APPROVE_IDENTITY` / `AUTO_APPROVE_DRIVERS` geben Ausweis- und Fahrerprüfung frei. Beides wird mit dem Server-Start abgeschaltet.
 
-`npm run seed` legt optional Beispieldaten für Entwicklung und Screenshots an – nicht für den Echtbetrieb.
+Es gibt keine Beispieldaten: App, Demo und Server starten leer. Die automatischen Tests legen ihre Konten selbst an (`backend/test/fixtures.ts`).
 
 ## Startseite
 
