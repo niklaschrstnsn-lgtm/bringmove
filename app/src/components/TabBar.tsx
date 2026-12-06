@@ -1,4 +1,5 @@
-/* Tab-Leiste wie in den Screens: Start · Aufträge · großer Mittelknopf · Nachrichten · Profil */
+/* Tab-Leiste: Start · Aufträge · großer Mittelknopf · Markt · Nachrichten · Profil
+ * „Markt“ ist kein eigener Tab, sondern öffnet den Marktplatz (/market) über den Tabs – wie „Transport anfragen“. */
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -18,12 +19,14 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     { name: 'index', label: 'Start', icon: 'home', fill: 'home' },
     { name: 'orders', label: 'Aufträge', icon: 'box' },
     { name: role === 'customer' ? 'new' : 'ride', label: role === 'customer' ? 'Transport\nanfragen' : 'Meine\nFahrt', icon: role === 'customer' ? 'plus' : 'wheel' },
+    { name: 'market', label: 'Markt', icon: 'tag' },
     { name: 'messages', label: 'Nachrichten', icon: 'msg' },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
   ];
   const go = (name: string) => {
     if (disabled.includes(name)) { showToast({ title: 'Aktuell nicht verfügbar', text: 'Erst nach erfolgreicher Prüfung möglich.' }); return; }
     if (name === 'new') { router.push('/customer/request'); return; }
+    if (name === 'market') { router.push('/market'); return; }
     const route = state.routes.find(r => r.name === name);
     if (route) navigateToTab(route.key);
   };
@@ -46,7 +49,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
         }
         const badge = it.name === 'messages' ? me?.unreadMessages ?? 0 : 0;
         return (
-          <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: off }}>
+          <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : it.name === 'messages' ? 'Nachrichten' : it.label} accessibilityState={{ selected: on, disabled: off }}>
             <View style={{ height: 28, justifyContent: 'center' }}>
               {on && it.fill ? <IconFill name={it.fill} size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} />}
               {badge > 0 && <View style={{ position: 'absolute', top: -6, right: -12, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{badge}</T></View>}

@@ -9,7 +9,8 @@ async function press(page: Page, name: string | RegExp) {
     catch (e) { if (i >= 5) throw e; }
   }
 }
-const marketplace = (page: Page) => page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+// Über den Tab „Markt“ in der unteren Leiste
+const marketplace = (page: Page) => page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).last().click();
 
 test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warnt bei Telefonnummer', async ({ page }) => {
   const errors = watchErrors(page);
