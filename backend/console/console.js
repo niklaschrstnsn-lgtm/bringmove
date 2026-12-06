@@ -77,7 +77,7 @@
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
     ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
-    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
+    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
@@ -97,7 +97,7 @@
   const views = {
     async ''() {
       const o = await api('GET', '/staff/overview');
-      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending };
+      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports } : {}) };
       const tile = (n, l, href, warn) => el('a', { class: 'tile' + (warn && n ? ' warn' : ''), href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
       return [el('h1', {}, `Hallo ${me.name.split(' ')[0]}`),
         el('h3', {}, 'Support'),
@@ -107,6 +107,8 @@
         el('div', { class: 'grid' }, tile(o.drivers.pending, 'Fahrer warten auf Prüfung', '#/verify', true), tile(o.selfies.pending, 'Selfies in Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Fahrer', '#/verify'),
           tile(o.drivers.online, 'Fahrer online', '#/users'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
+        o.market ? el('h3', {}, 'Marktplatz') : null,
+        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
     },
 
@@ -193,6 +195,31 @@
       const tab = (val, label) => el('button', { class: st === val ? 'on' : null, onclick: () => { views.orders.st = val; render(); } }, label);
       return [el('h1', {}, 'Aufträge'), el('div', { class: 'tabs' }, tab('active', 'Laufend'), tab('open', 'Offen'), tab('delivered', 'Zugestellt'), tab('cancelled', 'Storniert'), tab('all', 'Alle')),
         list.length ? orderTable(list) : empty('Keine Aufträge in dieser Ansicht.')];
+    },
+
+    async market() {
+      const st = views.market.st || 'review';
+      const list = await api('GET', '/staff/market/items?status=' + st);
+      const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
+      const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
+      const mod = can('market.moderate');
+      return [el('h1', {}, 'Marktplatz'),
+        el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle')),
+        el('p', { class: 'muted small' }, 'Inserate mit Kontaktdaten oder Links und Inserate mit mehreren Meldungen landen hier. Beim Entfernen bekommt der Verkäufer deinen Grund mitgeteilt – formuliere ihn sachlich.'),
+        list.length ? list.map(i => el('div', { class: 'card market-item' },
+          el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, i.title), el('div', { class: 'muted small' }, `${i.categoryName} · ${i.district} · ${i.priceType === 'free' ? 'zu verschenken' : euro(Math.round(i.price * 100))}${i.priceType === 'negotiable' ? ' VB' : ''} · eingestellt ${fmt(i.createdAt)} · ${i.views} Aufrufe`)),
+            pill(...(S[i.status] || [i.status]))),
+          itemPhotos(i.images),
+          i.description ? el('p', { style: 'white-space:pre-wrap' }, i.description) : null,
+          el('div', { class: 'small' }, 'Verkäufer: ', can('users.read') ? el('a', { href: '#/users/' + i.seller.id }, i.seller.name) : i.seller.name, ` · ${i.seller.email || ''} · ${i.seller.sales} Verkäufe`),
+          i.reviewReason ? el('p', { class: 'small' }, pill('Prüfgrund', 'orange'), ' ', i.reviewReason) : null,
+          i.removedReason ? el('p', { class: 'small' }, pill('Entfernt', 'red'), ' ', i.removedReason) : null,
+          i.reports.length ? el('div', { class: 'small' }, el('strong', {}, `${i.reports.length} offene Meldung${i.reports.length === 1 ? '' : 'en'}`),
+            el('ul', {}, i.reports.map(r => el('li', {}, `${r.reason}${r.details ? ' – „' + r.details + '“' : ''} (${r.by}, ${fmt(r.at)})`)))) : null,
+          mod && i.status !== 'removed' ? el('div', { class: 'row', style: 'margin-top:10px' },
+            ['review', 'active'].includes(i.status) ? el('button', { onclick: () => act(() => api('POST', `/staff/market/items/${i.id}/approve`), i.status === 'review' ? 'Inserat freigegeben' : 'Meldungen geschlossen') }, i.status === 'review' ? 'Freigeben' : 'Kein Verstoß') : null,
+            el('button', { class: 'danger', onclick: () => { const r = prompt('Warum wird das Inserat entfernt? (sieht der Verkäufer, mind. 5 Zeichen)'); if (r && r.trim().length >= 5) act(() => api('POST', `/staff/market/items/${i.id}/remove`, { reason: r.trim() }), 'Inserat entfernt'); else if (r) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.'); } }, 'Entfernen')) : null))
+          : empty(st === 'review' ? 'Keine Inserate in Prüfung. 🎉' : st === 'reported' ? 'Keine offenen Meldungen.' : 'Keine Inserate in dieser Ansicht.')];
     },
 
     async payments() {
@@ -491,6 +518,15 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
+  /** Inseratsfotos (über fetch geladen, damit die strenge CSP greift und Uploads mit Anmeldung funktionieren) */
+  function itemPhotos(urls) {
+    const box = el('div', { class: 'photos' });
+    (urls || []).slice(0, 6).forEach(async (u, n) => {
+      try { const res = await fetch(u, { headers: { authorization: 'Bearer ' + token } }); if (!res.ok) throw new Error(); box.append(el('img', { src: URL.createObjectURL(await res.blob()), alt: `Foto ${n + 1}` })); }
+      catch { box.append(el('span', { class: 'error small' }, `Foto ${n + 1} nicht verfügbar`)); }
+    });
+    return box;
+  }
   function selfieCompare(uid) {
     const box = el('div', { class: 'photos docs' }, el('span', { class: 'muted small' }, 'Fotos werden geladen …'));
     api('GET', `/staff/users/${encodeURIComponent(uid)}/documents`).then(async docs => {

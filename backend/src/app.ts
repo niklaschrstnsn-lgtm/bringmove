@@ -27,6 +27,7 @@ import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
+import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -232,6 +233,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
+      onAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
@@ -415,12 +417,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     const orders = all(`SELECT id, title, image, customer_id, driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ?) AND driver_id IS NOT NULL`, uid, uid);
     const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
     list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true });
-    return [...list, ...listingThreadsOf(uid, userNameSafe)];
+    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid)];
   }
   const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
   function canAccess(uid: string, thread: string) {
     if (thread === `support:${uid}`) return;
     if (thread.startsWith('listing:')) { listingThreadAccess(uid, thread); return; }
+    if (thread.startsWith('item:')) { itemThreadAccess(uid, thread); return; }
     const m = thread.match(/^order:(.+)$/);
     const o = m && one('SELECT customer_id, driver_id FROM orders WHERE id = ?', m[1]);
     if (!o || (o.customer_id !== uid && o.driver_id !== uid)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
@@ -447,6 +450,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     const body = str(B(req), 'body', { max: 1000 });
     const lt = listingThreadAccess(a.userId, thread);
     if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
+    const it = itemThreadAccess(a.userId, thread);
+    if (it) { if (it.item.status === 'removed') fail(409, 'closed', 'Dieses Inserat wurde entfernt.'); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
     const m = thread.match(/^order:(.+)$/);
     if (m) {
       const o = O.getOrder(m[1])!;
@@ -523,6 +528,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerEmailRoutes(app);
   registerCompanyRoutes(app);
   registerListingRoutes(app, O.driverPublic);
+  registerMarketRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);

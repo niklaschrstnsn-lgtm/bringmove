@@ -1,0 +1,41 @@
+/* Marktplatz: Karte eines Inserats (Raster mit zwei Spalten) und kleine Hilfen */
+import { Image, Pressable, View } from 'react-native';
+import { T } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { C } from '@/lib/theme';
+import { money, short } from '@/lib/format';
+import type { MarketCard, MarketStatus, PurchaseStatus } from '@/lib/api';
+
+export const priceLabel = (i: { price: number; priceType: string }) => i.priceType === 'free' ? 'Zu verschenken' : `${money(i.price)}${i.priceType === 'negotiable' ? ' VB' : ''}`;
+export const STATUS_LABEL: Record<MarketStatus, string> = { active: 'Aktiv', review: 'In Prüfung', reserved: 'Reserviert', sold: 'Verkauft', removed: 'Entfernt', expired: 'Abgelaufen' };
+export const PURCHASE_LABEL: Record<PurchaseStatus, string> = { requested: 'Angefragt', accepted: 'Reserviert', completed: 'Abgeschlossen', declined: 'Abgelehnt', cancelled: 'Storniert' };
+export const SIZE_LABEL: Record<string, string> = { S: 'Klein', M: 'Mittel', L: 'Groß' };
+
+export function Badge({ label, tone = 'blue' }: { label: string; tone?: 'blue' | 'green' | 'orange' | 'grey' }) {
+  const bg = { blue: C.soft, green: C.greenBg, orange: C.orangeBg, grey: C.greyBg }[tone];
+  const fg = { blue: C.blue, green: C.green, orange: C.orange, grey: C.greyText }[tone];
+  return <View style={{ alignSelf: 'flex-start', backgroundColor: bg, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 }}><T w="semibold" size={12} color={fg}>{label}</T></View>;
+}
+
+export function ItemCard({ i, onPress, showStatus }: { i: MarketCard; onPress: () => void; showStatus?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${i.title}, ${priceLabel(i)}`}
+      style={{ flexBasis: '47%', flexGrow: 1, maxWidth: '50%', borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', overflow: 'hidden' }}>
+      <View style={{ aspectRatio: 1, backgroundColor: C.soft2 }}>
+        {i.image ? <Image source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={32} color={C.grey} /></View>}
+        {i.favorite && <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: '#fff', borderRadius: 14, padding: 4 }}><Icon name="heart" size={16} color={C.red} /></View>}
+        {(showStatus || i.status !== 'active') && i.status !== 'active' && <View style={{ position: 'absolute', left: 8, top: 8 }}><Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} /></View>}
+      </View>
+      <View style={{ padding: 10, gap: 3 }}>
+        <T w="extrabold" size={16} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i)}</T>
+        <T size={14} numberOfLines={2} style={{ minHeight: 36 }}>{i.title}</T>
+        <T size={12.5} color={C.muted} numberOfLines={1}>{short(i.district)}{i.km != null ? ` · ${String(i.km).replace('.', ',')} km` : ''}</T>
+        {i.bringmove && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="truck" size={14} color={C.blue} /><T w="semibold" size={12} color={C.blue}>Lieferung möglich</T></View>}
+      </View>
+    </Pressable>
+  );
+}
+
+export function ItemGrid({ items, onOpen, showStatus }: { items: MarketCard[]; onOpen: (i: MarketCard) => void; showStatus?: boolean }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{items.map(i => <ItemCard key={i.id} i={i} onPress={() => onOpen(i)} showStatus={showStatus} />)}</View>;
+}

@@ -57,6 +57,19 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 |---|---|---|
 | Datenauskunft (Art. 15/20 DSGVO) als JSON: Profil → „Datenschutz & meine Daten“ → „Meine Daten herunterladen“ | ✅ | 06.12.2026, `GET /api/me/export` (`backend/src/privacy.ts`), ohne Passwort-Hash/Codes/IBAN, Dritte nur mit Vorname + Initial, 1× pro 5 Min. |
 
+### Marktplatz (Phase 2, MVP mit privater Zahlung – 06.12.2026)
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Inserate einstellen/bearbeiten/verlängern/löschen, „Anderweitig verkauft“ (1–10 Fotos, 15 Kategorien, Zustand, Festpreis/VB/zu verschenken, Stadtteil, Größe, Abholung und/oder Lieferung mit BringMove) | ✅ | `backend/src/market.ts`, Tabellen `items`, `item_images`; App `app/src/app/market/sell.tsx`; nur mit bestätigter Handynummer; max. 30 aktive, 10 neue pro Tag; Laufzeit 60 Tage |
+| Suchen & Stöbern (auch ohne Anmeldung): Text, Kategorie, Sortierung, „Lieferung möglich“, „Zu verschenken“ | ✅ | `GET /api/market/items`; Volltext vorerst in JS (später FTS5) |
+| Merkliste, Nachricht an Verkäufer (Thread `item:<id>:<käufer>`), Preisvorschlag (48 h, max. 3/Tag) | ✅ | |
+| Kaufanfrage mit **privater Zahlung** (Pflicht-Bestätigung „ohne Käuferschutz“), Verkäufer nimmt an (Artikel reserviert, andere Anfragen abgelehnt) → „Übergeben und bezahlt“ → verkauft; Storno beidseitig; Bewertung beidseitig | ✅ | `purchases`, `purchase_events`, `purchase_ratings`; App `market/purchase/[id].tsx`, `market/mine.tsx` |
+| Transport zum Kauf: „Transport buchen“ füllt den Buchungsassistenten (Titel, Kategorie, Größe, Stadtteil, Wert) | ✅ | `customer/request.tsx?item=<id>`; Fahrer kassiert kein Geld für den Verkäufer |
+| Verkäuferprofil (Vorname + Initial, Abzeichen, Verkäufe, Bewertungen) | ✅ | `market/seller/[id].tsx` |
+| Moderation: verbotene Artikel abgelehnt, Kontaktdaten/Links → „In Prüfung“, 3 Meldungen → Prüfung; Konsole `#/market` (Freigeben/Entfernen mit Grund an Verkäufer, Audit) | ✅ | Rechte `market.read` (ab Nur lesen), `market.moderate` (ab Support) |
+| Datenauskunft und Konto-Löschung berücksichtigen den Marktplatz | ✅ | `marketExport`, `onAccountDeleted` |
+| Zahlung über BringMove (5 % Käufergebühr), Artikel + Transport in einer Zahlung, Suchaufträge, Händler | ❌ | Phase 3+ (Masterplan), braucht Zahlungsanbieter |
+
 ### Unternehmen, Helfer
 | Funktion | Stand | Anmerkung |
 |---|---|---|
@@ -91,8 +104,8 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 ## Tests (letzter Lauf: 06.12.2026)
 | Prüfung | Ergebnis |
 |---|---|
-| `cd backend && npm test` | 58/58 bestanden (u. a. kompletter Auftrag, Storno, Zahlung, Belege, Konsole inkl. Rechte, Helfer im Angebot, Datenauskunft, Textbausteine – `test/phase0.test.ts`) |
-| **Klicktests `cd e2e && npm run e2e`** (Playwright, baut die Demo; Konsole gegen echtes Backend mit frischer DB) | **10/10** in ~50 s: Kunde, Fahrer, Transportunternehmen, Gesamtablauf (Anfrage mit Helfern → Angebot „inkl. 1 Helfer“ → Abholung/Übergabe mit Code und Fotos → Bewertung → Beleg 54,00 € inkl. 2,00 € Servicepauschale), Festpreis-Angebot (anlegen → anschreiben → direkt buchen → bestätigen), Bildschirm-Durchlauf Kunde/Fahrer (Datenauskunft-Download, Hilfe, Benachrichtigungen, Support-Chat, Anfrage zurückziehen, Verdienst, Auszahlungskonto, Fahrzeug, Einsatzgebiet), Konsole (Selfie-Warteschlange, Textbausteine, Team, Support-Rechte, Handy-Breite) |
+| `cd backend && npm test` | 63/63 bestanden (u. a. Marktplatz `test/market.test.ts`, kompletter Auftrag, Storno, Zahlung, Belege, Konsole inkl. Rechte, Helfer im Angebot, Datenauskunft, Textbausteine – `test/phase0.test.ts`) |
+| **Klicktests `cd e2e && npm run e2e`** (Playwright, baut die Demo; Konsole gegen echtes Backend mit frischer DB) | **12/12** in ~1,5 min: Marktplatz (verkaufen → suchen → merken → Preis vorschlagen → annehmen → Kaufanfrage privat → reservieren → verkauft → beidseitig bewerten), Konsole Marktplatz-Moderation, Kunde, Fahrer, Transportunternehmen, Gesamtablauf (Anfrage mit Helfern → Angebot „inkl. 1 Helfer“ → Abholung/Übergabe mit Code und Fotos → Bewertung → Beleg 54,00 € inkl. 2,00 € Servicepauschale), Festpreis-Angebot (anlegen → anschreiben → direkt buchen → bestätigen), Bildschirm-Durchlauf Kunde/Fahrer (Datenauskunft-Download, Hilfe, Benachrichtigungen, Support-Chat, Anfrage zurückziehen, Verdienst, Auszahlungskonto, Fahrzeug, Einsatzgebiet), Konsole (Selfie-Warteschlange, Textbausteine, Team, Support-Rechte, Handy-Breite) |
 | `cd backend && npx tsc --noEmit` | ohne Fehler |
 | Demo-Bundle `node demo/build.mjs` | baut |
 | Support-Konsole Klicktest (Playwright, Desktop 1360 px + Handy 390 px) | Anmeldung (falsch/richtig), Ticket prüfen/Priorität/Notiz/Rückfrage, Chat-Antwort, XSS-Text wird wörtlich angezeigt, Prüfungen, Nutzer, Aufträge, Auszahlungen, Mitarbeiter anlegen, Audit, Support-Rolle sieht keine Admin-Bereiche, kein horizontales Scrollen am Handy |
@@ -110,6 +123,7 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | B-4 | Ausweis-, Selfie- und Gewerbenachweis-Fotos waren nicht gespeichert bzw. öffentlich abrufbar → Prüfung war blind. | hoch | **Erledigt 30.11.2026:** Zuordnung (PR #2), Kunden-Ausweisfotos ebenfalls gespeichert, öffentlicher Abruf gesperrt (404), Anzeige nur ab Administration über `/api/staff/files/:id`, Abruf im Audit; getestet |
 
 ## Verlauf
+- **06.12.2026 (2, CEO-Chat)** – **Marktplatz-MVP (Masterplan Phase 2) mit privater Zahlung**: Inserate, Suche, Merkliste, Chat, Preisvorschläge, Kaufanfragen mit Reservierung, Bewertungen, Verkäuferprofil, Meldungen und Moderation (Konsole `#/market`), Transport zum Kauf vorausgefüllt. Einstiege: Startseite (Gäste + Kunden), Menü, Profil → „Mein Marktplatz“. Karten (`Card` mit `onPress`) und Auswahllisten haben jetzt Button-Rolle. Backend 63/63, Klicktests 12/12. Keine echten Anbindungen.
 - **06.12.2026 (CEO-Chat)** – Masterplan Kauf/Verkauf/Transport (`docs/MASTERPLAN.md`) erstellt und freigegeben; Entscheidungen in `docs/DECISIONS.md` (Reihenfolge: erst Transport-Start, Provision 10 %, Marktplatz-Käufergebühr 5 % mind. 0,50 €, eine gemeinsame Zahlung, **keine Warenwert-Obergrenze** – `MAX_VALUE_CENTS = 0`, App/Website/FAQ angepasst). Neu: Helfer im Angebot, Datenauskunft, Textbausteine in der Konsole, Klicktest-Ordner `e2e/`. Bildschirm-Durchlauf – behoben: offene Anfrage ohne Angebote ließ sich nicht zurückziehen; Datenauskunft war unter „Benachrichtigungen“ versteckt (jetzt „Datenschutz & meine Daten“), dort führte „Konto löschen“ Fahrer ins Kundenprofil; Datenschutztext zu Prüfunterlagen veraltet; Support-Chat bot „Bitte klingeln“ an; Hilfe sagte „Zahlungen in Kürze“; Zurück-Pfeil, Glocke, Link-Buttons, Fotokacheln und Sterne ohne Button-Rolle (Screenreader). Backend 58/58, Klicktests 10/10.
 - **01.12.2026 (5)** – Tragehilfe (0–2 Helfer, Stockwerk/Aufzug je Adresse, Preisspanne) und Einsatzgebiet für Fahrer/Firmen (Stadtteil + Umkreis 2–25 km, Markt nach Umkreis mit Entfernung, Benachrichtigung bei neuen und wieder frei gewordenen Aufträgen nur im Umkreis, optional auch offline). Fahrer-Navigation mit Live-Karte. Testkonten des Eigentümers in der Demo. Backend 42/42.
 - **01.12.2026 (4)** – Live-Verfolgung: echte Karte (OpenStreetMap-Kacheln, ohne Schlüssel, Handy + Web), Fahrer mit Richtung, gefahrene Strecke, Restzeit und -km, Straßenname vom Handy-Geocoder, Standort alle 5 s. Optional `ORS_API_KEY` für Fahrzeit über echte Straßen. Demo simuliert die Fahrt (deutlich markiert).

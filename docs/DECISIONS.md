@@ -21,3 +21,4 @@
 | 06.12.2026 | Marktplatz mit BringMove-Zahlung: Käufer zahlt 5 % Servicegebühr, mind. 0,50 €; Verkäufer erhält vollen Preis; private Zahlung gebührenfrei | Angebot (Verkäufer) anziehen, marktüblich | CEO (vom Eigentümer übertragen) |
 | 06.12.2026 | Artikel + Transport in einer gemeinsamen Zahlung (zwei Positionen) | Einfacher Checkout | Eigentümer |
 | 06.12.2026 | Keine Warenwert-Obergrenze mehr (`MAX_VALUE_CENTS = 0`), Nutzer selbst verantwortlich; Hinweis in App und FAQ | Marktplatzkäufe haben höhere Werte | Eigentümer – Haftung in AGB mit Anwalt klären (H-08) |
+| 06.12.2026 | Marktplatz-MVP startet mit **privater Zahlung** (Käufer bestätigt „ohne Käuferschutz“), Verkaufen kostenlos; Verkäufer brauchen bestätigte Handynummer; Kontaktdaten/Links im Inserat → manuelle Prüfung; Entfernen nur durch Menschen mit Begründung (DSA Art. 17) | Ohne Zahlungsanbieter startbar, Betrugsrisiko begrenzen | CEO (Masterplan Phase 2, „Ja mach“ des Eigentümers) |

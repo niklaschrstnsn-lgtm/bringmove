@@ -1,0 +1,578 @@
+/* Marktplatz (Masterplan Phase 2, erste Ausbaustufe): Privatleute verkaufen Gebrauchtes in Darmstadt.
+ *
+ * - Inserate (`items`) mit 1–10 Fotos, Kategorie, Zustand, Preis (Festpreis, VB, zu verschenken),
+ *   Stadtteil (nie die genaue Adresse), Größe für den Transport und Übergabe (Abholung / BringMove-Transport).
+ * - Status: active → reserved → sold; review (Prüfung durch das Team), removed (vom Team entfernt), deleted.
+ *   Laufzeit 60 Tage, verlängerbar.
+ * - Käufer schreiben den Verkäufer an (Thread `item:<itemId>:<käuferId>`), machen Preisvorschläge
+ *   (`price_offers`, 48 h gültig) und senden eine Kaufanfrage (`purchases`).
+ * - Zahlung in dieser Stufe nur PRIVAT (bar bei Übergabe o. Ä.): BringMove bewegt kein Geld, nimmt keine
+ *   Gebühr und gibt keinen Käuferschutz – das steht deutlich an jeder Kaufanfrage. Plattformzahlung folgt in Phase 3.
+ * - Kaufanfrage: requested → accepted (Inserat reserviert) → completed (verkauft); declined, cancelled.
+ *   Nach Abschluss bewerten sich beide (`purchase_ratings`).
+ * - Sicherheit: Verkaufen und Kaufanfragen nur mit bestätigter Handynummer; verbotene Artikel werden abgelehnt;
+ *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
+ *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { all, one, run, tx, id, now, type Row } from './db.ts';
+import { fail, str, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName } from './domain.ts';
+import { requireAuth, type Auth } from './auth.ts';
+import { notify, postMessage } from './messaging.ts';
+import { uploadUrl } from './orders.ts';
+import { serviceCents } from './pricing.ts';
+import { requireStaff, audit } from './staff.ts';
+
+export const MARKET_CATEGORIES = [
+  { id: 'moebel', name: 'Möbel & Wohnen' }, { id: 'haushalt', name: 'Haushaltsgeräte' }, { id: 'elektronik', name: 'Elektronik' },
+  { id: 'garten', name: 'Garten & Heimwerken' }, { id: 'fahrrad', name: 'Fahrräder & Zubehör' }, { id: 'sport', name: 'Sport & Freizeit' },
+  { id: 'kinder', name: 'Kinder & Baby' }, { id: 'mode', name: 'Mode & Accessoires' }, { id: 'medien', name: 'Bücher, Filme & Musik' },
+  { id: 'spiele', name: 'Spielzeug & Spiele' }, { id: 'deko', name: 'Deko & Kunst' }, { id: 'buero', name: 'Büro & Arbeit' },
+  { id: 'instrumente', name: 'Musikinstrumente' }, { id: 'auto', name: 'Auto- & Fahrradzubehör' }, { id: 'sonstiges', name: 'Sonstiges' },
+];
+export const CONDITIONS: Record<string, string> = { new: 'Neu', like_new: 'Wie neu', good: 'Gut', ok: 'Akzeptabel', defect: 'Defekt' };
+export const PRICE_TYPES = ['fixed', 'negotiable', 'free'] as const;
+export const REPORT_REASONS: Record<string, string> = {
+  prohibited: 'Verbotener Artikel', fraud: 'Betrug oder Fälschung', wrong: 'Falsche Angaben', contact: 'Kontaktdaten oder Links',
+  offensive: 'Beleidigend oder anstößig', duplicate: 'Doppeltes Inserat / Spam', other: 'Sonstiges',
+};
+export const ITEM_DAYS = 60;
+export const OFFER_HOURS = 48;
+export const MAX_ACTIVE_ITEMS = 30;
+export const MAX_NEW_ITEMS_PER_DAY = 10;
+export const MAX_IMAGES = 10;
+const REPORTS_FOR_REVIEW = 3;
+
+/* Verbotene Artikel im Marktplatz (Startliste, Freigabe durch den Eigentümer: H-17). Keine Nicht-ASCII-Zeichen im Regex (Browser-Demo). */
+const MARKET_PROHIBITED = /(waffe|munition|schreckschuss|messer.?set.?kampf|drogen|cannabis|betäubungsmittel|medikament|rezeptpflichtig|feuerwerk|böller|pyrotechnik|zigarette|tabak|alkohol|schnaps|lebende?s? tier|welpe|kätzchen|gefälscht|fälschung|replika|ausweis|führerschein|gutschein.?code|account|konto zu verkaufen)/i;
+/* Kontaktdaten/Links im Text → Prüfung (Schutz vor Betrug außerhalb der Plattform) */
+const CONTACT_PATTERNS: [RegExp, string][] = [
+  [/(\+|00)\d[\d\s/-]{7,}\d|\b0\d{2,4}[\s/-]?\d{3,}[\s/-]?\d{2,}\b/, 'Telefonnummer im Text'],
+  [/[^\s@]+@[^\s@]+\.[a-z]{2,}/i, 'E-Mail-Adresse im Text'],
+  [/(https?:\/\/|www\.)/i, 'Link im Text'],
+  [/(whats ?app|telegram|paypal ?freunde|western union|nur versand)/i, 'Hinweis auf Zahlung oder Kontakt außerhalb von BringMove'],
+];
+
+type Body = Record<string, any>;
+const B = (req: any) => (req.body ?? {}) as Body;
+const P = (req: any) => (req.params ?? {}) as Record<string, string>;
+const Q = (req: any) => (req.query ?? {}) as Record<string, string>;
+
+/* ---------- Hilfen ---------- */
+const userName = (uid?: string | null) => { if (!uid) return '–'; const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
+export const getItem = (iid: string) => one('SELECT * FROM items WHERE id = ? AND deleted_at IS NULL', iid) ?? fail(404, 'not_found', 'Inserat nicht gefunden.');
+const getPurchase = (pid: string) => one('SELECT * FROM purchases WHERE id = ?', pid) ?? fail(404, 'not_found', 'Kaufanfrage nicht gefunden.');
+const isLive = (i: Row) => i.status === 'active' && i.expires_at > now();
+const optAuth = (req: FastifyRequest): Auth | null => { if (!req.headers.authorization) return null; try { return requireAuth(req); } catch { return null; } };
+function requirePhone(uid: string, what: string) {
+  const u = one('SELECT phone_verified, blocked_at FROM users WHERE id = ?', uid);
+  if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
+  if (!u!.phone_verified) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer, um ${what}.`);
+}
+function event(pid: string, text: string) { run('INSERT INTO purchase_events (purchase_id, text, created_at) VALUES (?,?,?)', pid, text, now()); }
+
+/** Verbotene Artikel → abgelehnt; Kontaktdaten/Links → Prüfung durch das Team (Grund wird gespeichert) */
+export function riskCheck(title: string, description: string | null): string | null {
+  const text = `${title}\n${description ?? ''}`;
+  if (MARKET_PROHIBITED.test(text)) fail(400, 'prohibited', 'Dieser Artikel darf auf BringMove nicht angeboten werden. Bitte sieh dir die erlaubten Artikel in der Hilfe an.');
+  for (const [re, reason] of CONTACT_PATTERNS) if (re.test(text)) return reason;
+  return null;
+}
+
+function parseItem(uid: string, b: Body, partial = false) {
+  const out: Record<string, any> = {};
+  if (!partial || 'title' in b) out.title = str(b, 'title', { min: 3, max: 70 });
+  if (!partial || 'description' in b) out.description = str(b, 'description', { optional: true, max: 2000 }) || null;
+  if (!partial || 'category' in b) { const c = str(b, 'category'); if (!MARKET_CATEGORIES.some(x => x.id === c)) fail(400, 'validation', 'Bitte wähle eine Kategorie.'); out.category = c; }
+  if (!partial || 'condition' in b) { const c = str(b, 'condition'); if (!CONDITIONS[c]) fail(400, 'validation', 'Bitte wähle den Zustand.'); out.condition = c; }
+  if (!partial || 'priceType' in b || 'price' in b) {
+    const t = String(b.priceType ?? 'fixed');
+    if (!(PRICE_TYPES as readonly string[]).includes(t)) fail(400, 'validation', 'Bitte wähle die Preisart.');
+    out.price_type = t;
+    if (t === 'free') out.price_cents = 0;
+    else { const v = Number(String(b.price ?? '').replace(',', '.')); if (!Number.isFinite(v) || v < 1 || v > 50_000) fail(400, 'validation', 'Bitte gib einen Preis zwischen 1 und 50.000 € an.'); out.price_cents = Math.round(v * 100); }
+  }
+  if (!partial || 'zip' in b) { const z = str(b, 'zip'); if (!DISTRICTS[z]) fail(400, 'service_area', 'Der Marktplatz ist zum Start nur für Darmstadt und Umgebung verfügbar. Bitte wähle deinen Stadtteil.'); out.zip = z; }
+  if (!partial || 'size' in b) { const s = str(b, 'size'); if (!(SIZES as readonly string[]).includes(s)) fail(400, 'validation', 'Bitte gib die Größe an.'); out.size = s; }
+  if (!partial || 'pickup' in b || 'bringmove' in b) {
+    out.pickup = b.pickup === false ? 0 : 1; out.bringmove = b.bringmove === false ? 0 : 1;
+    if (!out.pickup && !out.bringmove) fail(400, 'validation', 'Bitte wähle mindestens eine Übergabe-Möglichkeit.');
+  }
+  if (!partial || 'imageIds' in b) {
+    const ids = b.imageIds;
+    if (!Array.isArray(ids) || ids.length < 1) fail(400, 'photos', 'Bitte lade mindestens ein Foto hoch.');
+    if (ids.length > MAX_IMAGES) fail(400, 'photos', `Höchstens ${MAX_IMAGES} Fotos.`);
+    for (const pid of ids) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, uid) ?? fail(400, 'photos', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
+    out.imageIds = [...new Set(ids as string[])];
+  }
+  return out;
+}
+
+/* ---------- Ansichten ---------- */
+export function sellerOut(uid: string) {
+  const u = one('SELECT id, first_name, last_name, created_at, phone_verified, identity_status, deleted_at FROM users WHERE id = ?', uid);
+  if (!u) return null;
+  const r = one('SELECT COUNT(*) n, AVG(stars) avg FROM purchase_ratings WHERE to_id = ?', uid)!;
+  return {
+    id: u.id, name: u.deleted_at ? 'Gelöschtes Konto' : shortName(u.first_name, u.last_name), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), memberSince: u.created_at,
+    phoneVerified: !!u.phone_verified, identityVerified: u.identity_status === 'verified',
+    rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n,
+    sales: one(`SELECT COUNT(*) n FROM purchases WHERE seller_id = ? AND status = 'completed'`, uid)!.n,
+  };
+}
+const images = (iid: string) => all('SELECT u.file FROM item_images i JOIN uploads u ON u.id = i.upload_id WHERE i.item_id = ? ORDER BY i.position', iid).map(r => uploadUrl(r.file)!);
+/** geschätzter Transportpreis für Kunden (Preisspanne nach Größe + Servicepauschale) */
+const transportHint = (size: string) => { const [a, b] = PRICE_HINT[size] ?? PRICE_HINT.M; const s = serviceCents() / 100; return { from: a + s, to: b + s }; };
+
+export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
+  const d = DISTRICTS[i.zip];
+  return {
+    id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
+    category: i.category, image: images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
+    status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
+    km: from && DISTRICTS[from] && d ? Math.round(km(DISTRICTS[from], d) * 10) / 10 : null,
+    favorite: viewer ? !!one('SELECT 1 FROM favorites WHERE user_id = ? AND item_id = ?', viewer, i.id) : false,
+    mine: viewer === i.seller_id,
+  };
+}
+function offerOut(f: Row) {
+  const expired = f.status === 'pending' && f.created_at < now() - OFFER_HOURS * 3600_000;
+  return { id: f.id, itemId: f.item_id, amount: f.amount_cents / 100, status: expired ? 'expired' : f.status, buyer: userName(f.buyer_id), buyerId: f.buyer_id, at: f.created_at, expiresAt: f.created_at + OFFER_HOURS * 3600_000 };
+}
+export function itemDetail(i: Row, viewer?: string | null) {
+  const mine = viewer === i.seller_id;
+  const myPurchase = viewer && !mine ? one(`SELECT id, status FROM purchases WHERE item_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`, i.id, viewer) : null;
+  const myOffer = viewer && !mine ? one(`SELECT * FROM price_offers WHERE item_id = ? AND buyer_id = ? ORDER BY created_at DESC LIMIT 1`, i.id, viewer) : null;
+  return {
+    ...itemCard(i, viewer), description: i.description, images: images(i.id), categoryName: MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? i.category,
+    expiresAt: i.expires_at, reviewReason: mine ? i.review_reason : null, removedReason: mine ? i.removed_reason : null,
+    seller: sellerOut(i.seller_id), transport: transportHint(i.size),
+    myPurchase: myPurchase ? { id: myPurchase.id, status: myPurchase.status } : null,
+    myOffer: myOffer ? offerOut(myOffer) : null,
+    offers: mine ? all(`SELECT * FROM price_offers WHERE item_id = ? AND status IN ('pending','accepted') ORDER BY created_at DESC`, i.id).map(offerOut) : undefined,
+    requests: mine ? all(`SELECT id, buyer_id, status, price_cents, handover, created_at FROM purchases WHERE item_id = ? AND status IN ('requested','accepted') ORDER BY created_at`, i.id)
+      .map(p => ({ id: p.id, buyer: userName(p.buyer_id), status: p.status, price: p.price_cents / 100, handover: p.handover, at: p.created_at })) : undefined,
+    views: mine ? i.views : undefined,
+    canBuy: !mine && isLive(i) && (!myPurchase || ['declined', 'cancelled'].includes(myPurchase.status)),
+  };
+}
+function purchaseOut(p: Row, viewer: string) {
+  const i = one('SELECT * FROM items WHERE id = ?', p.item_id)!;
+  const isSeller = viewer === p.seller_id;
+  const rated = !!one('SELECT 1 FROM purchase_ratings WHERE purchase_id = ? AND from_id = ?', p.id, viewer);
+  return {
+    id: p.id, status: p.status, role: isSeller ? 'seller' : 'buyer', price: p.price_cents / 100, handover: p.handover, paymentMode: p.payment_mode,
+    item: itemCard(i, viewer), other: sellerOut(isSeller ? p.buyer_id : p.seller_id), thread: itemThread(p.item_id, p.buyer_id),
+    createdAt: p.created_at, acceptedAt: p.accepted_at, completedAt: p.completed_at, cancelledAt: p.cancelled_at, cancelReason: p.cancel_reason,
+    history: all('SELECT text, created_at at FROM purchase_events WHERE purchase_id = ? ORDER BY id', p.id),
+    canRate: p.status === 'completed' && !rated, rated,
+    transport: p.handover === 'bringmove' ? transportHint(i.size) : null,
+  };
+}
+
+/* ---------- Chat zum Inserat ---------- */
+const THREAD = /^item:([A-Za-z0-9_-]+):([A-Za-z0-9_-]+)$/;
+export const itemThread = (iid: string, buyerId: string) => `item:${iid}:${buyerId}`;
+/** Zugriff prüfen (Käufer oder Verkäufer); liefert die Gegenseite */
+export function itemThreadAccess(uid: string, thread: string): { other: string; item: Row } | null {
+  const m = thread.match(THREAD); if (!m) return null;
+  const i = one('SELECT * FROM items WHERE id = ?', m[1]) ?? fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
+  if (uid === m[2] && uid !== i!.seller_id) return { other: i!.seller_id, item: i! };
+  if (uid === i!.seller_id && m[2] !== uid) return { other: m[2], item: i! };
+  return fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
+}
+export function itemThreadsOf(uid: string) {
+  const rows = [
+    ...all(`SELECT DISTINCT thread FROM messages WHERE thread LIKE 'item:%' AND thread LIKE ?`, `%:${uid}`),
+    ...all(`SELECT DISTINCT m.thread FROM messages m JOIN items i ON m.thread LIKE 'item:' || i.id || ':%' WHERE i.seller_id = ?`, uid),
+  ];
+  const seen = new Set<string>(); const out: { thread: string; orderId: null; title: string; subtitle: string; image: string | null; canWrite: boolean }[] = [];
+  for (const { thread } of rows) {
+    if (seen.has(thread)) continue; seen.add(thread);
+    const m = thread.match(THREAD); if (!m) continue;
+    const i = one('SELECT id, title, seller_id, status FROM items WHERE id = ?', m[1]); if (!i) continue;
+    const isSeller = i.seller_id === uid; if (!isSeller && m[2] !== uid) continue;
+    out.push({ thread, orderId: null, title: isSeller ? `${userName(m[2])} (Interessent)` : userName(i.seller_id), subtitle: `Marktplatz: ${i.title}`, image: images(i.id)[0] ?? null, canWrite: i.status !== 'removed' });
+  }
+  return out;
+}
+
+/* ---------- Kaufablauf ---------- */
+function declineOthers(itemId: string, except: string | null, reason: string) {
+  for (const p of all(`SELECT id, buyer_id FROM purchases WHERE item_id = ? AND status = 'requested' AND id != ?`, itemId, except ?? '')) {
+    run(`UPDATE purchases SET status = 'declined', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id); event(p.id, `Abgelehnt: ${reason}`);
+    notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage abgelehnt', body: reason, link: { screen: 'market/purchase', params: { id: p.id } } });
+  }
+}
+/** Offene Kaufanfragen und Preisvorschläge beenden (Inserat entfernt, gelöscht oder Konto gelöscht) */
+export function closeItem(itemId: string, reason: string) {
+  for (const p of all(`SELECT id, buyer_id, seller_id, status FROM purchases WHERE item_id = ? AND status IN ('requested','accepted')`, itemId)) {
+    run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id); event(p.id, `Storniert: ${reason}`);
+    notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage storniert', body: reason, link: { screen: 'market/purchase', params: { id: p.id } }, important: p.status === 'accepted' });
+  }
+  run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE item_id = ? AND status = 'pending'`, now(), itemId);
+}
+/** Konto wird gelöscht: Inserate entfernen, offene Käufe beenden */
+export function onAccountDeleted(uid: string) {
+  for (const i of all('SELECT id FROM items WHERE seller_id = ? AND deleted_at IS NULL', uid)) { closeItem(i.id, 'Der Verkäufer hat sein Konto gelöscht.'); run('UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?', now(), now(), i.id); }
+  for (const p of all(`SELECT * FROM purchases WHERE buyer_id = ? AND status IN ('requested','accepted')`, uid)) cancelPurchase(p, uid, 'Der Käufer hat sein Konto gelöscht.');
+  run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE buyer_id = ? AND status = 'pending'`, now(), uid);
+  run('DELETE FROM favorites WHERE user_id = ?', uid);
+}
+function cancelPurchase(p: Row, by: string, reason: string) {
+  run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id);
+  if (p.status === 'accepted') run(`UPDATE items SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'`, now(), p.item_id);
+  event(p.id, `Storniert von ${by === p.seller_id ? 'Verkäufer' : 'Käufer'}${reason ? `: ${reason}` : ''}`);
+  const other = by === p.seller_id ? p.buyer_id : p.seller_id;
+  notify(other, { type: 'market', title: 'Kauf storniert', body: `${userName(by)} hat den Kauf storniert${reason ? `: ${reason}` : '.'}`, link: { screen: 'market/purchase', params: { id: p.id } }, important: true });
+}
+
+/* ---------- Routen ---------- */
+const lastReports = new Map<string, number[]>();
+
+export function registerMarketRoutes(app: FastifyInstance) {
+  registerMarketStaffRoutes(app);
+  app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
+
+  /* Suche (auch ohne Anmeldung) */
+  app.get('/api/market/items', async req => {
+    const a = optAuth(req), q = Q(req);
+    const where = [`i.status = 'active'`, 'i.expires_at > ?', 'i.deleted_at IS NULL', 'u.deleted_at IS NULL', 'u.blocked_at IS NULL']; const p: any[] = [now()];
+    if (q.cat) { where.push('i.category = ?'); p.push(q.cat); }
+    if (q.cond) { const c = q.cond.split(',').filter(x => CONDITIONS[x]); if (c.length) { where.push(`i.condition IN (${c.map(() => '?').join(',')})`); p.push(...c); } }
+    if (q.min) { where.push('i.price_cents >= ?'); p.push(Math.round(Number(q.min) * 100) || 0); }
+    if (q.max) { where.push('i.price_cents <= ?'); p.push(Math.round(Number(q.max) * 100) || 0); }
+    if (q.free === '1') where.push(`i.price_type = 'free'`);
+    if (q.bringmove === '1') where.push('i.bringmove = 1');
+    if (q.seller) { where.push('i.seller_id = ?'); p.push(q.seller); }
+    let rows = all(`SELECT i.* FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')} ORDER BY i.published_at DESC LIMIT 1000`, ...p);
+    // Volltext in JS (Umlaute, Groß/Klein); später FTS5 (Masterplan Phase 2/Leistung)
+    const words = (q.q ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
+    if (words.length) rows = rows.filter(i => { const t = `${i.title} ${i.description ?? ''} ${MARKET_CATEGORIES.find(c => c.id === i.category)?.name ?? ''}`.toLowerCase(); return words.every(w => t.includes(w)); });
+    const from = q.zip && DISTRICTS[q.zip] ? q.zip : null;
+    let cards = rows.map(i => itemCard(i, a?.userId, from));
+    if (from && q.radius) { const r = Number(q.radius); cards = cards.filter(c => c.km == null || c.km <= r); }
+    if (q.sort === 'price_asc') cards.sort((x, y) => x.price - y.price);
+    else if (q.sort === 'price_desc') cards.sort((x, y) => y.price - x.price);
+    else if (q.sort === 'near' && from) cards.sort((x, y) => (x.km ?? 99) - (y.km ?? 99));
+    const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Number(q.limit) || 40);
+    return { total: cards.length, items: cards.slice(offset, offset + limit) };
+  });
+
+  app.get('/api/market/items/:iid', async req => {
+    const a = optAuth(req); const i = getItem(P(req).iid)!;
+    const mine = a?.userId === i.seller_id;
+    if (!mine && !['active', 'reserved', 'sold'].includes(i.status)) fail(404, 'not_found', 'Dieses Inserat ist nicht mehr verfügbar.');
+    if (!mine) run('UPDATE items SET views = views + 1 WHERE id = ?', i.id);
+    return itemDetail(i, a?.userId);
+  });
+
+  app.get('/api/market/sellers/:uid', async req => {
+    const a = optAuth(req); const s = sellerOut(P(req).uid) ?? fail(404, 'not_found', 'Verkäufer nicht gefunden.');
+    const items = all(`SELECT * FROM items WHERE seller_id = ? AND status = 'active' AND expires_at > ? AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 60`, P(req).uid, now()).map(i => itemCard(i, a?.userId));
+    const reviews = all('SELECT r.stars, r.comment, r.created_at, r.from_id, r.role FROM purchase_ratings r WHERE r.to_id = ? ORDER BY r.created_at DESC LIMIT 30', P(req).uid)
+      .map(r => ({ stars: r.stars, comment: r.comment, at: r.created_at, name: userName(r.from_id), as: r.role === 'buyer' ? 'Käufer' : 'Verkäufer' }));
+    return { seller: s, items, reviews };
+  });
+
+  /* Eigene Inserate */
+  app.get('/api/market/my/items', async req => {
+    const a = requireAuth(req);
+    return all('SELECT * FROM items WHERE seller_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC', a.userId).map(i => ({
+      ...itemCard(i, a.userId), views: i.views, reviewReason: i.review_reason, removedReason: i.removed_reason,
+      openOffers: one(`SELECT COUNT(*) n FROM price_offers WHERE item_id = ? AND status = 'pending' AND created_at > ?`, i.id, now() - OFFER_HOURS * 3600_000)!.n,
+      openRequests: one(`SELECT COUNT(*) n FROM purchases WHERE item_id = ? AND status = 'requested'`, i.id)!.n,
+    }));
+  });
+
+  app.post('/api/market/items', async req => {
+    const a = requireAuth(req); requirePhone(a.userId, 'Artikel zu verkaufen');
+    const f = parseItem(a.userId, B(req));
+    const active = one(`SELECT COUNT(*) n FROM items WHERE seller_id = ? AND status IN ('active','review','reserved') AND deleted_at IS NULL`, a.userId)!.n;
+    if (active >= MAX_ACTIVE_ITEMS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_ITEMS} Inserate gleichzeitig haben.`);
+    const today = one('SELECT COUNT(*) n FROM items WHERE seller_id = ? AND created_at > ?', a.userId, now() - 86400_000)!.n;
+    if (today >= MAX_NEW_ITEMS_PER_DAY) fail(429, 'rate_limited', `Du kannst höchstens ${MAX_NEW_ITEMS_PER_DAY} Inserate pro Tag einstellen. Bitte versuche es morgen erneut.`);
+    const review = riskCheck(f.title, f.description);
+    const iid = id('it'), t = now();
+    tx(() => {
+      run(`INSERT INTO items (id, seller_id, category, title, description, condition, price_cents, price_type, zip, size, pickup, bringmove, status, review_reason, views, created_at, updated_at, published_at, expires_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)`, iid, a.userId, f.category, f.title, f.description, f.condition, f.price_cents, f.price_type, f.zip, f.size, f.pickup, f.bringmove,
+        review ? 'review' : 'active', review, t, t, t, t + ITEM_DAYS * 86400_000);
+      (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
+    });
+    return itemDetail(getItem(iid)!, a.userId);
+  });
+
+  app.patch('/api/market/items/:iid', async req => {
+    const a = requireAuth(req); const i = getItem(P(req).iid)!;
+    if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
+    if (['sold', 'removed'].includes(i.status)) fail(409, 'locked', i.status === 'sold' ? 'Verkaufte Inserate können nicht mehr geändert werden.' : 'Dieses Inserat wurde vom Team entfernt.');
+    const f = parseItem(a.userId, B(req), true);
+    const imageIds = f.imageIds as string[] | undefined; delete f.imageIds;
+    const title = f.title ?? i.title, description = 'description' in f ? f.description : i.description;
+    const review = riskCheck(title, description);
+    tx(() => {
+      const keys = Object.keys(f);
+      if (keys.length) run(`UPDATE items SET ${keys.map(k => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...keys.map(k => f[k]), now(), i.id);
+      if (imageIds) { run('DELETE FROM item_images WHERE item_id = ?', i.id); imageIds.forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', i.id, u, n)); }
+      if (review && i.status === 'active') run(`UPDATE items SET status = 'review', review_reason = ? WHERE id = ?`, review, i.id);
+      else if (!review && i.status === 'review' && i.review_reason && !i.review_reason.startsWith('Meldungen')) run(`UPDATE items SET status = 'active', review_reason = NULL WHERE id = ?`, i.id);
+    });
+    return itemDetail(getItem(i.id)!, a.userId);
+  });
+
+  /* Verlängern (nach Ablauf oder kurz davor) */
+  app.post('/api/market/items/:iid/renew', async req => {
+    const a = requireAuth(req); const i = getItem(P(req).iid)!;
+    if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
+    if (i.status !== 'active') fail(409, 'not_active', 'Nur aktive Inserate können verlängert werden.');
+    run('UPDATE items SET expires_at = ?, published_at = ?, updated_at = ? WHERE id = ?', now() + ITEM_DAYS * 86400_000, now(), now(), i.id);
+    return itemDetail(getItem(i.id)!, a.userId);
+  });
+  /* Anderweitig verkauft */
+  app.post('/api/market/items/:iid/sold', async req => {
+    const a = requireAuth(req); const i = getItem(P(req).iid)!;
+    if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
+    if (!['active', 'reserved'].includes(i.status)) fail(409, 'not_active', 'Dieses Inserat ist nicht aktiv.');
+    if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND status = 'accepted'`, i.id)) fail(409, 'reserved', 'Für dieses Inserat läuft ein Kauf. Schließe ihn in der Kaufanfrage ab.');
+    tx(() => { closeItem(i.id, 'Der Artikel wurde bereits verkauft.'); run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), i.id); });
+    return itemDetail(getItem(i.id)!, a.userId);
+  });
+  app.delete('/api/market/items/:iid', async req => {
+    const a = requireAuth(req); const i = getItem(P(req).iid)!;
+    if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
+    if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND status = 'accepted'`, i.id)) fail(409, 'reserved', 'Für dieses Inserat läuft ein Kauf. Storniere ihn zuerst.');
+    tx(() => { closeItem(i.id, 'Der Verkäufer hat das Inserat gelöscht.'); run('UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?', now(), now(), i.id); });
+    return { ok: true };
+  });
+
+  /* Merkliste */
+  app.get('/api/market/favorites', async req => {
+    const a = requireAuth(req);
+    return all(`SELECT i.* FROM favorites f JOIN items i ON i.id = f.item_id WHERE f.user_id = ? AND i.deleted_at IS NULL AND i.status IN ('active','reserved','sold') ORDER BY f.created_at DESC`, a.userId).map(i => itemCard(i, a.userId));
+  });
+  app.put('/api/market/favorites/:iid', async req => {
+    const a = requireAuth(req); const i = getItem(P(req).iid)!;
+    if (i.seller_id === a.userId) fail(400, 'own_item', 'Eigene Inserate kannst du nicht merken.');
+    run('INSERT OR IGNORE INTO favorites (user_id, item_id, created_at) VALUES (?,?,?)', a.userId, i.id, now());
+    return { ok: true };
+  });
+  app.delete('/api/market/favorites/:iid', async req => { run('DELETE FROM favorites WHERE user_id = ? AND item_id = ?', requireAuth(req).userId, P(req).iid); return { ok: true }; });
+
+  /* Verkäufer anschreiben */
+  app.post('/api/market/items/:iid/contact', async req => {
+    const a = requireAuth(req); const i = getItem(P(req).iid)!;
+    if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
+    if (!isLive(i) && i.status !== 'reserved') fail(409, 'unavailable', 'Dieses Inserat ist nicht mehr verfügbar.');
+    return { thread: itemThread(i.id, a.userId) };
+  });
+
+  /* Preisvorschläge */
+  app.post('/api/market/items/:iid/offers', async req => {
+    const a = requireAuth(req); requirePhone(a.userId, 'Preisvorschläge zu machen');
+    const i = getItem(P(req).iid)!;
+    if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
+    if (!isLive(i)) fail(409, 'unavailable', 'Dieses Inserat ist gerade nicht verfügbar.');
+    if (i.price_type === 'free') fail(400, 'free', 'Dieser Artikel wird verschenkt.');
+    const v = Number(String(B(req).amount ?? '').replace(',', '.'));
+    if (!Number.isFinite(v) || v < 1) fail(400, 'validation', 'Bitte gib einen Betrag ab 1 € an.');
+    const cents = Math.round(v * 100);
+    if (cents >= i.price_cents) fail(400, 'validation', `Dein Vorschlag muss unter dem Preis von ${money(i.price_cents)} liegen – zum vollen Preis kannst du direkt kaufen.`);
+    const recent = one(`SELECT COUNT(*) n FROM price_offers WHERE item_id = ? AND buyer_id = ? AND created_at > ?`, i.id, a.userId, now() - 86400_000)!.n;
+    if (recent >= 3) fail(429, 'rate_limited', 'Du hast für diesen Artikel heute schon 3 Vorschläge gemacht.');
+    const oid = id('po');
+    tx(() => {
+      run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE item_id = ? AND buyer_id = ? AND status = 'pending'`, now(), i.id, a.userId);
+      run('INSERT INTO price_offers (id, item_id, buyer_id, amount_cents, status, created_at) VALUES (?,?,?,?,?,?)', oid, i.id, a.userId, cents, 'pending', now());
+      postMessage(itemThread(i.id, a.userId), null, `Preisvorschlag: ${money(cents)} (statt ${money(i.price_cents)})`, true);
+    });
+    notify(i.seller_id, { type: 'market', title: 'Neuer Preisvorschlag', body: `${userName(a.userId)} bietet ${money(cents)} für „${i.title}“.`, link: { screen: 'market/item', params: { id: i.id } } });
+    return offerOut(one('SELECT * FROM price_offers WHERE id = ?', oid)!);
+  });
+  app.post('/api/market/offers/:oid/:action', async req => {
+    const a = requireAuth(req); const { oid, action } = P(req);
+    const f = one('SELECT * FROM price_offers WHERE id = ?', oid) ?? fail(404, 'not_found', 'Preisvorschlag nicht gefunden.');
+    const i = getItem(f!.item_id)!;
+    const o = offerOut(f!);
+    if (o.status !== 'pending') fail(409, 'closed', o.status === 'expired' ? 'Dieser Preisvorschlag ist abgelaufen.' : 'Über diesen Preisvorschlag wurde schon entschieden.');
+    if (action === 'withdraw') {
+      if (f!.buyer_id !== a.userId) fail(404, 'not_found', 'Preisvorschlag nicht gefunden.');
+      run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE id = ?`, now(), oid);
+    } else if (action === 'accept' || action === 'decline') {
+      if (i.seller_id !== a.userId) fail(404, 'not_found', 'Preisvorschlag nicht gefunden.');
+      if (action === 'accept' && !isLive(i)) fail(409, 'unavailable', 'Das Inserat ist nicht mehr verfügbar.');
+      run(`UPDATE price_offers SET status = ?, decided_at = ? WHERE id = ?`, action === 'accept' ? 'accepted' : 'declined', now(), oid);
+      postMessage(itemThread(i.id, f!.buyer_id), null, action === 'accept' ? `Preisvorschlag ${money(f!.amount_cents)} angenommen. Du kannst jetzt zu diesem Preis kaufen.` : `Preisvorschlag ${money(f!.amount_cents)} abgelehnt.`, true);
+      notify(f!.buyer_id, { type: 'market', title: action === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt', body: `„${i.title}“ – ${money(f!.amount_cents)}${action === 'accept' ? '. Sende jetzt deine Kaufanfrage.' : ''}`, link: { screen: 'market/item', params: { id: i.id } } });
+    } else fail(404, 'not_found', 'Unbekannte Aktion.');
+    return offerOut(one('SELECT * FROM price_offers WHERE id = ?', oid)!);
+  });
+
+  /* Kaufanfrage (private Zahlung) */
+  app.post('/api/market/items/:iid/buy', async req => {
+    const a = requireAuth(req); requirePhone(a.userId, 'Kaufanfragen zu senden');
+    const i = getItem(P(req).iid)!, b = B(req);
+    if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
+    if (!isLive(i)) fail(409, 'unavailable', i.status === 'reserved' ? 'Dieser Artikel ist gerade reserviert.' : 'Dieser Artikel ist nicht mehr verfügbar.');
+    const handover = String(b.handover ?? 'pickup');
+    if (handover !== 'pickup' && handover !== 'bringmove') fail(400, 'validation', 'Bitte wähle die Übergabe.');
+    if (handover === 'pickup' && !i.pickup) fail(400, 'validation', 'Der Verkäufer bietet keine Abholung an. Wähle Lieferung mit BringMove.');
+    if (handover === 'bringmove' && !i.bringmove) fail(400, 'validation', 'Der Verkäufer bietet für diesen Artikel keine Lieferung mit BringMove an.');
+    if (b.acceptPrivate !== true) fail(400, 'confirm_private', 'Bitte bestätige, dass du privat und ohne Käuferschutz von BringMove bezahlst.');
+    if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('requested','accepted')`, i.id, a.userId)) fail(409, 'exists', 'Du hast für diesen Artikel schon eine Kaufanfrage gesendet.');
+    let price = i.price_cents, offerId: string | null = null;
+    const accepted = one(`SELECT * FROM price_offers WHERE item_id = ? AND buyer_id = ? AND status = 'accepted' ORDER BY decided_at DESC LIMIT 1`, i.id, a.userId);
+    if (accepted && accepted.decided_at > now() - OFFER_HOURS * 3600_000) { price = accepted.amount_cents; offerId = accepted.id; }
+    const pid = id('pu');
+    tx(() => {
+      run(`INSERT INTO purchases (id, item_id, buyer_id, seller_id, price_cents, price_offer_id, payment_mode, handover, status, created_at) VALUES (?,?,?,?,?,?,'private',?,'requested',?)`,
+        pid, i.id, a.userId, i.seller_id, price, offerId, handover, now());
+      event(pid, `Kaufanfrage gesendet: ${money(price)}, ${handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung beim Verkäufer'}, private Zahlung`);
+      postMessage(itemThread(i.id, a.userId), null, `Kaufanfrage gesendet: ${money(price)} · ${handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · Zahlung privat`, true);
+    });
+    notify(i.seller_id, { type: 'market', title: 'Neue Kaufanfrage', body: `${userName(a.userId)} möchte „${i.title}“ für ${money(price)} kaufen.`, link: { screen: 'market/purchase', params: { id: pid } }, important: true });
+    return purchaseOut(getPurchase(pid)!, a.userId);
+  });
+
+  app.get('/api/market/purchases', async req => {
+    const a = requireAuth(req); const role = Q(req).role === 'seller' ? 'seller_id' : 'buyer_id';
+    return all(`SELECT * FROM purchases WHERE ${role} = ? ORDER BY created_at DESC LIMIT 200`, a.userId).map(p => purchaseOut(p, a.userId));
+  });
+  app.get('/api/market/purchases/:pid', async req => {
+    const a = requireAuth(req); const p = getPurchase(P(req).pid)!;
+    if (p.buyer_id !== a.userId && p.seller_id !== a.userId) fail(404, 'not_found', 'Kaufanfrage nicht gefunden.');
+    return purchaseOut(p, a.userId);
+  });
+  app.post('/api/market/purchases/:pid/:action', async req => {
+    const a = requireAuth(req); const { pid, action } = P(req); const p = getPurchase(pid)!, b = B(req);
+    if (p.buyer_id !== a.userId && p.seller_id !== a.userId) fail(404, 'not_found', 'Kaufanfrage nicht gefunden.');
+    const isSeller = p.seller_id === a.userId; const i = one('SELECT * FROM items WHERE id = ?', p.item_id)!;
+    const link = { screen: 'market/purchase', params: { id: p.id } };
+    if (action === 'accept' || action === 'decline') {
+      if (!isSeller) fail(403, 'forbidden', 'Nur der Verkäufer kann die Anfrage annehmen oder ablehnen.');
+      if (p.status !== 'requested') fail(409, 'state', 'Über diese Kaufanfrage wurde schon entschieden.');
+      if (action === 'accept') {
+        if (!isLive(i)) fail(409, 'unavailable', 'Das Inserat ist nicht mehr aktiv.');
+        tx(() => {
+          run(`UPDATE purchases SET status = 'accepted', accepted_at = ? WHERE id = ?`, now(), p.id);
+          run(`UPDATE items SET status = 'reserved', updated_at = ? WHERE id = ?`, now(), i.id);
+          event(p.id, 'Verkäufer hat angenommen – Artikel ist für dich reserviert');
+          declineOthers(i.id, p.id, 'Der Artikel ist an jemand anderen reserviert.');
+        });
+        notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage angenommen', body: `„${i.title}“ ist für dich reserviert. ${p.handover === 'bringmove' ? 'Buche jetzt den Transport.' : 'Vereinbare die Abholung im Chat.'}`, link, important: true });
+      } else {
+        const reason = str(b, 'reason', { optional: true, max: 200 }) || 'Der Verkäufer hat abgelehnt.';
+        run(`UPDATE purchases SET status = 'declined', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id); event(p.id, `Abgelehnt: ${reason}`);
+        notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage abgelehnt', body: `„${i.title}“: ${reason}`, link });
+      }
+    } else if (action === 'cancel') {
+      if (!['requested', 'accepted'].includes(p.status)) fail(409, 'state', 'Dieser Kauf kann nicht mehr storniert werden.');
+      tx(() => cancelPurchase(p, a.userId, str(b, 'reason', { optional: true, max: 200 })));
+    } else if (action === 'complete') {
+      if (!isSeller) fail(403, 'forbidden', 'Die Übergabe bestätigt der Verkäufer.');
+      if (p.status !== 'accepted') fail(409, 'state', 'Bitte nimm die Kaufanfrage zuerst an.');
+      tx(() => {
+        run(`UPDATE purchases SET status = 'completed', completed_at = ? WHERE id = ?`, now(), p.id);
+        run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), i.id);
+        event(p.id, 'Übergabe und Bezahlung bestätigt – verkauft');
+      });
+      notify(p.buyer_id, { type: 'market', title: 'Kauf abgeschlossen', body: `„${i.title}“ ist als verkauft markiert. Bewerte jetzt ${userName(p.seller_id)}.`, link });
+    } else if (action === 'rating') {
+      if (p.status !== 'completed') fail(409, 'state', 'Bewerten kannst du nach dem Abschluss.');
+      if (one('SELECT 1 FROM purchase_ratings WHERE purchase_id = ? AND from_id = ?', p.id, a.userId)) fail(409, 'rated', 'Du hast schon bewertet.');
+      const stars = Number(b.stars); if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail(400, 'validation', 'Bitte vergib 1 bis 5 Sterne.');
+      run('INSERT INTO purchase_ratings (purchase_id, from_id, to_id, role, stars, comment, created_at) VALUES (?,?,?,?,?,?,?)', p.id, a.userId, isSeller ? p.buyer_id : p.seller_id, isSeller ? 'seller' : 'buyer', stars, str(b, 'comment', { optional: true, max: 500 }) || null, now());
+      event(p.id, `${isSeller ? 'Verkäufer' : 'Käufer'} hat bewertet`);
+    } else fail(404, 'not_found', 'Unbekannte Aktion.');
+    return purchaseOut(getPurchase(p.id)!, a.userId);
+  });
+
+  /* Meldungen (DSA Art. 16) – auch ohne Konto, gedrosselt */
+  app.post('/api/market/reports', async req => {
+    const a = optAuth(req), b = B(req);
+    const key = a?.userId ?? `ip:${req.ip}`; const t = now();
+    const recent = (lastReports.get(key) ?? []).filter(x => x > t - 3600_000);
+    if (recent.length >= 10) fail(429, 'rate_limited', 'Zu viele Meldungen. Bitte versuche es später erneut.');
+    lastReports.set(key, [...recent, t]);
+    const type = String(b.targetType ?? 'item'); if (type !== 'item' && type !== 'user') fail(400, 'validation', 'Unbekanntes Ziel.');
+    const reason = str(b, 'reason'); if (!REPORT_REASONS[reason]) fail(400, 'validation', 'Bitte wähle einen Grund.');
+    const targetId = str(b, 'targetId', { max: 40 });
+    if (type === 'item') getItem(targetId); else one('SELECT 1 FROM users WHERE id = ?', targetId) ?? fail(404, 'not_found', 'Nutzer nicht gefunden.');
+    if (a && one(`SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND status = 'open'`, a.userId, type, targetId)) return { ok: true, duplicate: true };
+    const details = str(b, 'details', { optional: true, max: 1000 }) || null;
+    const contact = a ? null : (str(b, 'email', { optional: true, max: 200 }) || null);
+    const rid = id('rp');
+    run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reporter_email, reason, details, status, created_at) VALUES (?,?,?,?,?,?,?,'open',?)`, rid, type, targetId, a?.userId ?? null, contact, reason, details, t);
+    if (type === 'item') {
+      const n = one(`SELECT COUNT(DISTINCT COALESCE(reporter_id, id)) n FROM reports WHERE target_type = 'item' AND target_id = ? AND status = 'open'`, targetId)!.n;
+      if (n >= REPORTS_FOR_REVIEW) run(`UPDATE items SET status = 'review', review_reason = ? WHERE id = ? AND status = 'active'`, `Meldungen (${n}) – bis zur Prüfung ausgeblendet`, targetId);
+    }
+    if (a) notify(a.userId, { type: 'market', title: 'Meldung eingegangen', body: `Danke! Wir prüfen deine Meldung (${REPORT_REASONS[reason]}) und melden uns mit dem Ergebnis.` });
+    return { ok: true, id: rid };
+  });
+}
+
+/* ---------- Konsole: Moderation ---------- */
+export function staffItems(status: string) {
+  const where = status === 'reported'
+    ? `i.id IN (SELECT target_id FROM reports WHERE target_type = 'item' AND status = 'open')`
+    : status === 'all' ? '1=1' : 'i.status = ?';
+  const rows = all(`SELECT i.* FROM items i WHERE ${where} AND i.deleted_at IS NULL ORDER BY i.updated_at DESC LIMIT 300`, ...(status === 'reported' || status === 'all' ? [] : [status]));
+  return rows.map(i => ({
+    ...itemCard(i), description: i.description, images: images(i.id), seller: { ...sellerOut(i.seller_id), email: one('SELECT email FROM users WHERE id = ?', i.seller_id)?.email },
+    reviewReason: i.review_reason, removedReason: i.removed_reason, createdAt: i.created_at, views: i.views,
+    reports: all(`SELECT id, reason, details, created_at, reporter_id FROM reports WHERE target_type = 'item' AND target_id = ? AND status = 'open' ORDER BY created_at`, i.id)
+      .map(r => ({ id: r.id, reason: REPORT_REASONS[r.reason] ?? r.reason, details: r.details, at: r.created_at, by: r.reporter_id ? userName(r.reporter_id) : 'ohne Konto' })),
+  }));
+}
+/** Team gibt frei: Inserat wird sichtbar, offene Meldungen werden als unbegründet geschlossen */
+export function approveItem(iid: string, staffLabel: string) {
+  const i = getItem(iid)!;
+  if (!['review', 'active'].includes(i.status)) fail(409, 'state', 'Dieses Inserat kann nicht freigegeben werden.');
+  tx(() => {
+    run(`UPDATE items SET status = 'active', review_reason = NULL, updated_at = ? WHERE id = ?`, now(), i.id);
+    closeReports(i.id, 'dismissed', `Geprüft von ${staffLabel}: kein Verstoß`);
+  });
+  if (i.status === 'review') notify(i.seller_id, { type: 'market', title: 'Inserat freigegeben', body: `„${i.title}“ ist jetzt sichtbar.`, link: { screen: 'market/item', params: { id: i.id } } });
+}
+/** Team entfernt: Begründung an den Verkäufer (DSA Art. 17: Grund, kein automatisiertes Verfahren, Widerspruch über den Support) */
+export function removeItem(iid: string, reason: string, staffLabel: string) {
+  const i = getItem(iid)!;
+  if (i.status === 'removed') fail(409, 'state', 'Dieses Inserat ist schon entfernt.');
+  tx(() => {
+    closeItem(i.id, 'Das Inserat wurde vom BringMove-Team entfernt.');
+    run(`UPDATE items SET status = 'removed', removed_reason = ?, updated_at = ? WHERE id = ?`, reason, now(), i.id);
+    closeReports(i.id, 'actioned', `Inserat entfernt von ${staffLabel}: ${reason}`);
+  });
+  notify(i.seller_id, { type: 'market', title: 'Inserat entfernt', important: true, link: { screen: 'market/item', params: { id: i.id } },
+    body: `„${i.title}“ wurde von unserem Team entfernt. Grund: ${reason}. Die Entscheidung hat ein Mensch getroffen. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` });
+}
+function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: string) {
+  for (const r of all(`SELECT id, reporter_id FROM reports WHERE target_type = 'item' AND target_id = ? AND status = 'open'`, itemId)) {
+    run('UPDATE reports SET status = ?, resolved_at = ?, note = ? WHERE id = ?', status, now(), note, r.id);
+    if (r.reporter_id) notify(r.reporter_id, { type: 'market', title: 'Deine Meldung wurde geprüft', body: status === 'actioned' ? 'Danke! Das gemeldete Inserat wurde entfernt.' : 'Danke! Wir haben das Inserat geprüft und keinen Verstoß festgestellt.' });
+  }
+}
+
+/* ---------- Datenauskunft ---------- */
+export function marketExport(uid: string) {
+  return {
+    inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: DISTRICTS[i.zip]?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id) })),
+    kaeufeUndVerkaeufe: all('SELECT * FROM purchases WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at', uid, uid).map(p => ({ id: p.id, rolle: p.seller_id === uid ? 'Verkäufer' : 'Käufer', artikel: one('SELECT title FROM items WHERE id = ?', p.item_id)?.title, gegenseite: userName(p.seller_id === uid ? p.buyer_id : p.seller_id), preis: p.price_cents / 100, zahlung: p.payment_mode, uebergabe: p.handover, status: p.status, am: new Date(p.created_at).toISOString() })),
+    preisvorschlaege: all('SELECT * FROM price_offers WHERE buyer_id = ? ORDER BY created_at', uid).map(f => ({ artikel: one('SELECT title FROM items WHERE id = ?', f.item_id)?.title, betrag: f.amount_cents / 100, status: f.status, am: new Date(f.created_at).toISOString() })),
+    merkliste: all('SELECT item_id, created_at FROM favorites WHERE user_id = ?', uid).map(f => ({ inserat: f.item_id, am: new Date(f.created_at).toISOString() })),
+    meineMeldungen: all('SELECT target_type, target_id, reason, status, created_at FROM reports WHERE reporter_id = ?', uid).map(r => ({ ziel: `${r.target_type}:${r.target_id}`, grund: REPORT_REASONS[r.reason] ?? r.reason, status: r.status, am: new Date(r.created_at).toISOString() })),
+    bewertungenAbgegeben: all('SELECT stars, comment, created_at FROM purchase_ratings WHERE from_id = ?', uid).map(r => ({ sterne: r.stars, text: r.comment, am: new Date(r.created_at).toISOString() })),
+  };
+}
+
+export function registerMarketStaffRoutes(app: FastifyInstance) {
+  app.get('/api/staff/market/items', async req => { requireStaff(req, 'market.read'); return staffItems(Q(req).status || 'review'); });
+  app.post('/api/staff/market/items/:iid/approve', async req => {
+    const s = requireStaff(req, 'market.moderate'); approveItem(P(req).iid, s.label); audit(s, 'Inserat freigegeben', P(req).iid); return { ok: true };
+  });
+  app.post('/api/staff/market/items/:iid/remove', async req => {
+    const s = requireStaff(req, 'market.moderate'); const reason = str(B(req), 'reason', { min: 5, max: 300 });
+    removeItem(P(req).iid, reason, s.label); audit(s, 'Inserat entfernt', P(req).iid, reason); return { ok: true };
+  });
+}

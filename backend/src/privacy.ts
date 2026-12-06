@@ -13,6 +13,7 @@ import { fail, shortName } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { uploadUrl } from './orders.ts';
 import { orderCustomerCents } from './pricing.ts';
+import { marketExport } from './market.ts';
 
 const iso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null);
 const euro = (cents?: number | null) => (cents == null ? null : cents / 100);
@@ -92,6 +93,7 @@ export function exportUserData(uid: string) {
       .map(p => ({ betrag: euro(p.amount_cents), status: p.status, iban: p.iban_masked, verwendungszweck: p.reference, beantragt: iso(p.created_at), bezahlt: iso(p.paid_at) })),
     warteliste: all('SELECT role, zip, consent_version, consent_at, created_at, confirmed_at FROM waitlist WHERE email = ?', u.email)
       .map(w => ({ rolle: w.role, plz: w.zip, einwilligung: w.consent_version, einwilligungAm: iso(w.consent_at), eingetragen: iso(w.created_at), bestaetigt: iso(w.confirmed_at) })),
+    marktplatz: marketExport(uid),
     hochgeladeneDateien: all('SELECT id, mime, created_at FROM uploads WHERE user_id = ? ORDER BY created_at', uid).map(f => ({ id: f.id, typ: f.mime, am: iso(f.created_at) })),
   };
 }
