@@ -21,7 +21,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 
 const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read'],
   support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate'],
-  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block'],
+  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage'],
   owner: ['staff.manage'],
 };
 export function permissionsOf(role: StaffRole) {

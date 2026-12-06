@@ -51,3 +51,22 @@ test('Datenauskunft: eigene Daten ohne Geheimnisse, gedrosselt', async () => {
   assert.equal(fx.fahrer.pruefung, 'verified'); assert.equal(fx.auftraegeAlsFahrer[0].kunde, 'Kunde T.', 'Kunde nur mit Initial');
   assert.equal((await call('GET', '/me/export')).status, 401);
 });
+
+test('Textbausteine: Startvorlagen, nur Administration darf ändern, Audit', async () => {
+  const { createStaff } = await import('../src/staff.ts');
+  createStaff({ email: 'support@test.de', password: 'Sicher!Passwort1', firstName: 'Sup', lastName: 'Port', role: 'support' });
+  createStaff({ email: 'admin@test.de', password: 'Sicher!Passwort1', firstName: 'Ad', lastName: 'Min', role: 'admin' });
+  const st = async (email: string) => (await call('POST', '/staff/login', undefined, { email, password: 'Sicher!Passwort1' })).body.token as string;
+  const sup = await st('support@test.de'), adm = await st('admin@test.de');
+  const list = (await call('GET', '/staff/snippets', sup)).body;
+  assert.ok(list.items.length >= 5); assert.ok(list.items.some((x: any) => x.body.includes('{vorname}')));
+  assert.equal((await call('POST', '/staff/snippets', sup, { title: 'Test', category: 'Allgemein', body: 'Hallo {vorname}!' })).status, 403, 'Support darf nicht anlegen');
+  assert.equal((await call('POST', '/staff/snippets', adm, { title: 'Test', category: 'Quatsch', body: 'Hallo {vorname}!' })).status, 400);
+  const c = (await call('POST', '/staff/snippets', adm, { title: 'Abholung verschoben', category: 'Auftrag', body: 'Hallo {vorname}, neuer Termin steht.' })).body;
+  assert.equal((await call('PATCH', `/staff/snippets/${c.id}`, adm, { title: 'Termin verschoben', category: 'Auftrag', body: 'Hallo {vorname}, der neue Termin steht.' })).body.title, 'Termin verschoben');
+  assert.equal((await call('DELETE', `/staff/snippets/${c.id}`, adm)).status, 200);
+  assert.equal((await call('GET', '/staff/snippets', k)).status, 403, 'Kunden haben keinen Zugriff');
+  const audit = (await call('GET', '/staff/audit', adm)).body;
+  const actions = (audit.items ?? audit).map((x: any) => x.action);
+  assert.ok(actions.includes('Textbaustein angelegt') && actions.includes('Textbaustein gelöscht'));
+});

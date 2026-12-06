@@ -38,6 +38,22 @@
     return data;
   }
   /** Führt eine Aktion aus, zeigt Erfolg oder Fehler und lädt die Ansicht neu */
+  /** Auswahlfeld „Textbaustein einfügen“: setzt den Text (mit Vornamen) an der Cursorposition ein */
+  async function snippetPicker(target, firstName) {
+    let data; try { data = await api('GET', '/staff/snippets'); } catch { return null; }
+    if (!data.items.length) return null;
+    const groups = data.categories.map(c => [c, data.items.filter(x => x.category === c)]).filter(([, l]) => l.length);
+    const sel = el('select', { 'aria-label': 'Textbaustein einfügen', style: 'max-width:260px', onchange: e => {
+      const sn = data.items.find(x => x.id === e.target.value); e.target.value = '';
+      if (!sn) return;
+      const text = sn.body.replace(/\{vorname\}/g, firstName || '').replace(/Hallo ,/g, 'Hallo,');
+      const max = Number(target.getAttribute('maxlength')) || 1000;
+      const a = target.selectionStart ?? target.value.length, b = target.selectionEnd ?? target.value.length;
+      target.value = (target.value.slice(0, a) + text + target.value.slice(b)).slice(0, max);
+      target.focus();
+    } }, el('option', { value: '' }, 'Textbaustein einfügen …'), groups.map(([c, l]) => el('optgroup', { label: c }, l.map(x => el('option', { value: x.id }, x.title)))));
+    return sel;
+  }
   async function act(fn, ok) { try { await fn(); if (ok) toast(ok); render(); } catch (e) { toast(e.message); } }
 
   function logout(expired) { if (!expired && token) api('POST', '/staff/logout').catch(() => {}); token = null; me = null; store.set('bm-staff', null); location.hash = ''; renderLogin(expired ? 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' : ''); }
@@ -60,7 +76,7 @@
 
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
-    ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
+    ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
@@ -121,9 +137,11 @@
       const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
       const box = el('div', { class: 'chat' }, t.messages.map(m => el('div', { class: 'msg ' + (m.fromUser ? 'user' : 'support') }, m.body, el('span', { class: 't' }, fmt(m.at)))));
       const input = el('textarea', { placeholder: 'Antwort an ' + t.user.name, 'aria-label': 'Antwort', maxlength: 1000 });
+      const picker = can('chats.write') ? await snippetPicker(input, t.user.name.split(' ')[0]) : null;
       const view = [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' },
         el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', {}, t.user.name), can('users.read') ? el('a', { href: '#/users/' + uid }, 'Profil öffnen') : null), box,
           can('chats.write') ? el('form', { style: 'margin-top:12px', onsubmit: e => { e.preventDefault(); if (input.value.trim()) act(() => api('POST', '/staff/chats/' + encodeURIComponent(uid), { body: input.value.trim() }), 'Nachricht gesendet'); } },
+            picker ? el('div', { style: 'margin-bottom:8px' }, picker) : null,
             input, el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { type: 'submit' }, 'Senden'), el('span', { class: 'muted small' }, 'Der Nutzer bekommt eine Benachrichtigung.'))) : null),
         side)];
       setTimeout(() => { box.scrollTop = box.scrollHeight; });
@@ -285,6 +303,30 @@
             el('td', {}, el('button', { class: 'ghost', 'aria-label': 'Eintrag löschen', onclick: () => { if (confirm(`Eintrag ${i.email} endgültig löschen (z. B. Löschanfrage nach DSGVO)?`)) act(() => api('DELETE', '/admin/waitlist', { id: i.id }), 'Eintrag gelöscht'); } }, 'Löschen'))))))) : empty('Noch keine Einträge.')];
     },
 
+    async snippets() {
+      const data = await api('GET', '/staff/snippets');
+      const manage = can('snippets.manage');
+      const form = (sn) => {
+        const f = { title: el('input', { value: sn ? sn.title : '', maxlength: 60, required: true, 'aria-label': 'Titel' }),
+          category: el('select', { 'aria-label': 'Kategorie' }, data.categories.map(c => el('option', { value: c, selected: sn ? sn.category === c : c === 'Allgemein' }, c))),
+          body: el('textarea', { maxlength: 1000, required: true, 'aria-label': 'Text', rows: 4 }) };
+        f.body.value = sn ? sn.body : 'Hallo {vorname},\n';
+        const payload = () => ({ title: f.title.value, category: f.category.value, body: f.body.value });
+        return el('form', { class: 'card', style: 'margin-top:12px', onsubmit: e => { e.preventDefault(); act(() => sn ? api('PATCH', '/staff/snippets/' + sn.id, payload()) : api('POST', '/staff/snippets', payload()), sn ? 'Textbaustein gespeichert' : 'Textbaustein angelegt'); } },
+          el('h2', {}, sn ? 'Textbaustein bearbeiten' : 'Neuer Textbaustein'),
+          el('label', {}, 'Titel'), f.title, el('label', {}, 'Kategorie'), f.category, el('label', {}, 'Text ({vorname} wird beim Einfügen ersetzt)'), f.body,
+          el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { type: 'submit' }, sn ? 'Speichern' : 'Anlegen'),
+            sn ? el('button', { type: 'button', class: 'secondary', onclick: () => render() }, 'Abbrechen') : null));
+      };
+      const host = el('div', {});
+      const cards = data.items.length ? data.items.map(sn => el('div', { class: 'card', style: 'margin-bottom:10px' },
+        el('div', { class: 'row between' }, el('div', {}, el('b', {}, sn.title), ' ', pill(sn.category, 'blue')),
+          manage ? el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: () => host.replaceChildren(form(sn)) }, 'Bearbeiten'),
+            el('button', { class: 'danger', onclick: () => { if (confirm(`Textbaustein „${sn.title}“ löschen?`)) act(() => api('DELETE', '/staff/snippets/' + sn.id), 'Textbaustein gelöscht'); } }, 'Löschen')) : null),
+        el('p', { style: 'white-space:pre-wrap;margin:8px 0 0' }, sn.body))) : [empty('Noch keine Textbausteine.')];
+      if (manage) host.replaceChildren(form(null));
+      return [el('h1', {}, 'Textbausteine'), el('p', { class: 'muted' }, 'Vorlagen für Antworten im Support-Chat und für Rückfragen in Tickets. Einfügen über „Textbaustein einfügen …“ über dem Eingabefeld.' + (manage ? '' : ' Ändern dürfen nur Administration und Inhaber.')), cards, host];
+    },
     async team() {
       const list = await api('GET', '/staff/team');
       const ROLES = [['owner', 'Inhaber'], ['admin', 'Administration'], ['support', 'Support'], ['viewer', 'Nur lesen']];
@@ -322,6 +364,7 @@
     const team = await api('GET', '/staff/team');
     const write = can('tickets.write'), closed = t.step === 4;
     const q = el('textarea', { id: 'q', placeholder: 'Rückfrage an ' + t.user.name.split(' ')[0] + ' (sieht der Nutzer in der App)', maxlength: 500 });
+    const qPicker = write ? await snippetPicker(q, t.user.name.split(' ')[0]) : null;
     const note = el('textarea', { id: 'note', placeholder: 'Nur intern sichtbar', maxlength: 2000 });
     const closeMsg = el('input', { id: 'cm', placeholder: 'Abschlussnachricht (optional)', maxlength: 300 });
     const post = (action, body, ok) => act(() => api('POST', `/staff/tickets/${t.id}/${action}`, body), ok);
@@ -334,7 +377,7 @@
           write ? el('div', { class: 'card' }, el('h2', {}, 'Bearbeiten'),
             closed ? el('button', { class: 'secondary', onclick: () => post('reopen', {}, 'Fall wieder geöffnet') }, 'Fall wieder öffnen') : [
               t.step === 0 ? el('button', { onclick: () => post('review', {}, 'Prüfung gestartet') }, 'Prüfung starten') : null,
-              el('label', { for: 'q' }, 'Rückfrage stellen'), q, el('div', { style: 'margin-top:8px' }, el('button', { class: 'secondary', onclick: () => q.value.trim().length >= 5 ? post('question', { question: q.value.trim() }, 'Rückfrage gesendet') : toast('Bitte eine Rückfrage eingeben.') }, 'Rückfrage senden')),
+              el('label', { for: 'q' }, 'Rückfrage stellen'), qPicker ? el('div', { style: 'margin-bottom:8px' }, qPicker) : null, q, el('div', { style: 'margin-top:8px' }, el('button', { class: 'secondary', onclick: () => q.value.trim().length >= 5 ? post('question', { question: q.value.trim() }, 'Rückfrage gesendet') : toast('Bitte eine Rückfrage eingeben.') }, 'Rückfrage senden')),
               el('label', { for: 'cm' }, 'Fall abschließen'), closeMsg, el('div', { style: 'margin-top:8px' }, el('button', { onclick: () => post('close', { message: closeMsg.value.trim() || undefined }, 'Fall abgeschlossen') }, 'Abschließen'))]) : null,
           el('div', { class: 'card' }, el('h2', {}, 'Interne Notizen'), t.notes.length ? t.notes.map(n => el('div', { class: 'note' }, el('strong', {}, n.author), ` · ${fmt(n.at)}`, el('div', { style: 'white-space:pre-wrap;margin-top:4px' }, n.body))) : el('p', { class: 'muted small' }, 'Noch keine Notizen.'),
             can('notes.write') ? [note, el('div', { style: 'margin-top:8px' }, el('button', { class: 'secondary', onclick: () => note.value.trim() ? act(() => api('POST', `/staff/tickets/${t.id}/notes`, { body: note.value.trim() }), 'Notiz gespeichert') : null }, 'Notiz speichern'))] : null)),
