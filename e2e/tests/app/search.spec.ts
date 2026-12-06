@@ -24,7 +24,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await page.getByLabel('Marktplatz durchsuchen').filter({ visible: true }).fill('sofa');
   await btn(page, 'Suchen').click();
   await expect(page.getByText('Nichts gefunden').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Weitere Filter').click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'bis', '100');
   await press(page, /Von Stadtteil aus/);
   await page.getByText(/Darmstadt-Mitte \(64283\)/).filter({ visible: true }).last().click();
@@ -64,7 +64,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await page.getByRole('button', { name: 'Benachrichtigungen', exact: true }).filter({ visible: true }).last().click();
   await tap(page, 'Neuer Treffer für „sofa“');
   await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('Weitere Filter (2): Preis, Zustand, Umkreis').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Filter (2): Lieferung, Gesuche, Preis, Umkreis …').filter({ visible: true })).toBeVisible();
   await press(page, /Sofa grau/);
   await btn(page, 'Nachricht').click();
   const box = page.getByLabel('Nachricht schreiben').filter({ visible: true }).last();

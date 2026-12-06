@@ -59,7 +59,10 @@ test('Marktplatz-Moderation: Inserate in Prüfung freigeben und entfernen', asyn
 
   // öffentlich sichtbar ist nur das freigegebene Inserat
   const pub = await (await request.get('/api/market/items')).json();
-  expect(pub.items.map((i: { title: string }) => i.title)).toEqual(['Stehlampe Messing']);
+  // (andere Konsolen-Tests laufen parallel in derselben Datenbank → nur die eigenen Inserate prüfen)
+  const titles = pub.items.map((i: { title: string }) => i.title);
+  expect(titles).toContain('Stehlampe Messing');
+  expect(titles).not.toContain('Wandspiegel rund');
   expect(errors).toEqual([]);
 });
 

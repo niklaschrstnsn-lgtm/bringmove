@@ -53,7 +53,7 @@ export default function Market() {
     const v = s.query;
     setText(v.q ?? ''); setQ(v.q ?? ''); setCat(v.cat ?? ''); setDelivery(v.bringmove === '1'); setFree(v.free === '1'); setSellerType((v.sellerType as '' | 'private' | 'business') ?? ''); setKind((v.kind as '' | 'offer' | 'wanted') ?? '');
     setMin(v.min ?? ''); setMax(v.max ?? ''); setCond(v.cond ? v.cond.split(',') : []); setZip(v.zip ?? ''); setRadius(v.radius ?? '');
-    setMore(!!(v.min || v.max || v.cond || v.zip)); setSort(v.zip ? 'near' : 'new');
+    setMore(!!(v.min || v.max || v.cond || v.zip || v.kind || v.sellerType || v.bringmove || v.free)); setSort(v.zip ? 'near' : 'new');
     void post(`/market/searches/${s.id}/seen`, {}).catch(() => undefined);
   }, [saved.data, search]);
 
@@ -66,7 +66,7 @@ export default function Market() {
   const params = new URLSearchParams({ ...query, sort: effSort, limit: '60' } as Record<string, string>).toString();
   const list = useQuery({ queryKey: ['market', params], queryFn: () => get<{ total: number; items: MarketCard[] }>(`/market/items?${params}`) });
   const filtered = Object.keys(query).length > 0;
-  const extra = [min || max, cond.length, zip].filter(Boolean).length;
+  const extra = [delivery, free, kind, sellerType, min || max, cond.length, zip].filter(Boolean).length;
   const sell = (k?: 'wanted') => router.push(token ? (k ? { pathname: '/market/sell', params: { kind: k } } : '/market/sell') : '/login');
   const save = () => {
     if (!token) { router.push('/login'); return; }
@@ -97,17 +97,18 @@ export default function Market() {
         <View style={{ width: 12 }} />
       </ScrollView>
       <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zip ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
-      <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={delivery} onChange={setDelivery} label="Lieferung möglich" /><T size={14.5}>Lieferung möglich</T></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={free} onChange={setFree} label="Zu verschenken" /><T size={14.5}>Zu verschenken</T></View>
-      </View>
-      <Segmented options={[{ value: '' as const, label: 'Alles' }, { value: 'offer' as const, label: 'Angebote' }, { value: 'wanted' as const, label: 'Gesuche' }]} value={kind} onChange={setKind} />
-      <Segmented options={[{ value: '' as const, label: 'Alle Anbieter' }, { value: 'private' as const, label: 'Privat' }, { value: 'business' as const, label: 'Händler' }]} value={sellerType} onChange={setSellerType} />
-      <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Weitere Filter"
+      <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-        <Icon name="menu" size={20} color={C.blue} /><T w="semibold" color={C.blue} style={{ flex: 1 }}>Weitere Filter{extra ? ` (${extra})` : ''}: Preis, Zustand, Umkreis</T><Icon name={more ? 'up' : 'down'} size={20} color={C.blue} />
+        <Icon name="menu" size={20} color={C.blue} /><T w="semibold" color={C.blue} style={{ flex: 1 }}>Filter{extra ? ` (${extra})` : ''}: Lieferung, Gesuche, Preis, Umkreis …</T><Icon name={more ? 'up' : 'down'} size={20} color={C.blue} />
       </Pressable>
       {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
+        <T w="bold" size={15} color={C.navy}>Anzeigen</T>
+        <Segmented options={[{ value: '' as const, label: 'Alles' }, { value: 'offer' as const, label: 'Angebote' }, { value: 'wanted' as const, label: 'Gesuche' }]} value={kind} onChange={setKind} />
+        <Segmented options={[{ value: '' as const, label: 'Alle Anbieter' }, { value: 'private' as const, label: 'Privat' }, { value: 'business' as const, label: 'Händler' }]} value={sellerType} onChange={setSellerType} />
+        <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={delivery} onChange={setDelivery} label="Lieferung möglich" /><T size={14.5}>Lieferung möglich</T></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={free} onChange={setFree} label="Zu verschenken" /><T size={14.5}>Zu verschenken</T></View>
+        </View>
         <T w="bold" size={15} color={C.navy}>Preis</T>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Field label="von" value={min} onChangeText={v => setMin(priceInput(v))} keyboardType="numeric" suffix="€" /></View>
