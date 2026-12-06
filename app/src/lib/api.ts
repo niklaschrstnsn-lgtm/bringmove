@@ -117,7 +117,8 @@ export type Order = {
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
-  payment?: Payment | null; distanceKm?: number | null;
+  payment?: Payment | null;
+  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null;
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
