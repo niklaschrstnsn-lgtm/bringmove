@@ -85,6 +85,27 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Bilder in `app/assets/images/brand/` durch lizenzierte oder eigene Fotos ersetzen (Darmstadt-Motiv, Auto). Dateien einfach in den Chat geben, ich baue sie ein.
 - **Status:** Offen
 
+### H-13 · Plattformbetreiber-Meldung (DAC7) beim BZSt
+- **Priorität:** später (vor dem ersten meldepflichtigen Jahr mit Marktplatz-Verkäufen, siehe `docs/MASTERPLAN.md`)
+- **Schritte:** Mit Steuerberater klären, ob/ab wann BringMove meldepflichtig ist; Registrierung im BZSt-Portal.
+- **Status:** Offen
+
+### H-14 · Produktsicherheit (GPSR) für Händler-Marktplatz
+- **Priorität:** später (vor Händlerstart, Phase 5 im Masterplan)
+- **Schritte:** Kontaktstelle festlegen, Registrierung im Safety-Gate-Portal für Online-Marktplätze.
+- **Status:** Offen
+
+### H-15 · Objektspeicher, Monitoring, AV-Verträge
+- **Priorität:** mittel (Masterplan Phase 1)
+- **Schritte:** EU-Anbieter für Fotospeicher und Fehlerüberwachung wählen; Auftragsverarbeitungsverträge mit allen Dienstleistern (Render, Twilio, Stripe, Brevo …) abschließen. Keine Schlüssel in den Chat – in Render als Umgebungsvariablen eintragen.
+- **Status:** Offen
+
+### H-17 · Marktplatz-Kategorien und Verbotsliste freigeben
+- **Priorität:** später (vor Masterplan Phase 2)
+- **Schritte:** Vorschlag in `docs/MASTERPLAN.md` prüfen und freigeben (Anwalt bei Grenzfällen).
+- **Status:** Offen
+
 ---
 ### Erledigt
+- 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).
 - Provision, Kundengebühr, Mindestauszahlung, Domain, Kontakt-E-Mail festgelegt (siehe `docs/DECISIONS.md`).
