@@ -24,6 +24,8 @@ for (const [src, dest] of Object.entries(pages)) {
     .replace(/("apiBase":"[^"]*")/, '$1,"preview":true')
     .replace(/(src|href|srcset)="\/assets\//g, '$1="assets/')
     .replace(/, \/assets\//g, ', assets/')
+    // Web-App gibt es in der Vorschau nicht: App-Buttons öffnen stattdessen die App-Demo
+    .replace(/href="\/app\/[^"]*"/g, `href="${process.env.PREVIEW_APP_URL || 'https://claude.ai/artifact/TMfwT4khtKC7PKxGpbZVfr'}" target="_blank" rel="noopener"`)
     .replace(/href="\/#/g, 'href="index.html#')
     .replace(/href="\/"/g, 'href="index.html"')
     .replace(/href="\/(\w+)\/([?#][^"]*)?"/g, (_, p, rest = '') => `href="${p}.html${rest}"`);
