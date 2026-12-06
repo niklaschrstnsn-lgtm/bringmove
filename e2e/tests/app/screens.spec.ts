@@ -37,7 +37,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await back(page);
   await back(page);
 
-  await btn(page, 'Benachrichtigungen').click();
+  await page.getByRole('button', { name: 'Benachrichtigungen', exact: true }).filter({ visible: true }).last().click();
   await heading(page, 'Keine Benachrichtigungen');
   await back(page);
 
