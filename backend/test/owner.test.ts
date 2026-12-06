@@ -99,7 +99,7 @@ test('Kunde: genau eine feste Lieferadresse, änderbar (Umzug), mit Stockwerk un
   assert.equal((await call('GET', '/me', k)).body.homeAddress, null);
 });
 
-test('Warenwert ist optional; wenn angegeben, höchstens 100 €', async () => {
+test('Warenwert ist optional und ohne Obergrenze', async () => {
   ensureOwnerAccounts();
   const k = (await call('POST', '/auth/login', undefined, { email: OWNER_ACCOUNTS[0].email, password: OWNER_PASSWORD })).body.token;
   const meta = (await call('GET', '/meta')).body;
@@ -109,5 +109,6 @@ test('Warenwert ist optional; wenn angegeben, höchstens 100 €', async () => {
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.value, null);
   r = await call('POST', '/orders', k, { ...base, value: '' }); assert.equal(r.body.value, null);
   r = await call('POST', '/orders', k, { ...base, value: '45,50' }); assert.equal(r.body.value, 45.5);
-  assert.equal((await call('POST', '/orders', k, { ...base, value: 150 })).body.error, 'value_too_high');
+  r = await call('POST', '/orders', k, { ...base, value: 850 }); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.value, 850);
+  assert.equal((await call('POST', '/orders', k, { ...base, value: 'viel' })).body.error, 'validation');
 });

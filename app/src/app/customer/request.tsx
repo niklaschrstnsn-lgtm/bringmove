@@ -20,7 +20,7 @@ function errorsFor(r: Req, step: number) {
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
     else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
     const v = Number(r.value.replace(',', '.'));
-    if (r.value.trim() && !(v >= 0)) e.value = 'Bitte prüfe den Warenwert.'; else if (v > 100) e.value = 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.';
+    if (r.value.trim() && !(v >= 0)) e.value = 'Bitte prüfe den Warenwert.';
     if (r.adUrl && !adLinkOk(r.adUrl)) e.adUrl = 'Erlaubt sind Links zu Kleinanzeigen, eBay, Facebook Marketplace, Vinted und markt.de.';
   }
   if (step === 2) {
@@ -146,7 +146,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
         <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
         <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
-        <Field icon="euro" label="Warenwert (optional, bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
+        <Field icon="euro" label="Warenwert (optional)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
         <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
         <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {
           // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
@@ -167,7 +167,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
         <T w="bold" size={16} color={C.navy}>Tragehilfe</T>
         <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={r.helpers ?? 0} onChange={set('helpers')} disabled={listing ? (v => v > listing.helpers) : undefined} />
         <T size={13} color={C.muted}>{listing ? (listing.helpers ? `Bei diesem Angebot sind bis zu ${listing.helpers} Helfer im Festpreis enthalten.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.') : 'Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).'}</T>
-        <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.'}</Info>
+        <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.\nBringMove vermittelt nur – für den Gegenstand und seinen Wert bist du selbst verantwortlich.'}</Info>
       </>}
       {step === 2 && <>
         <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />

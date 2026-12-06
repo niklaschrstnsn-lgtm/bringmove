@@ -23,7 +23,8 @@ export const DISTRICTS: Record<string, { name: string; lat: number; lng: number 
 export const CATEGORIES = ['Möbel', 'Elektrogeräte', 'Kartons & Kisten', 'Fahrrad & Sport', 'Sonstiges'];
 export const SIZES = ['S', 'M', 'L'] as const;
 export const SLOTS = ['08:00–10:00', '10:00–12:00', '12:00–14:00', '14:00–16:00', '16:00–18:00', '18:00–20:00'];
-export const MAX_VALUE_CENTS = 100_00;
+/** Obergrenze Warenwert in Cent; 0 = keine Grenze (Entscheidung Eigentümer 06.12.2026: Nutzer sind selbst verantwortlich) */
+export const MAX_VALUE_CENTS = 0;
 export const MAX_CODE_ATTEMPTS = 3;
 export const PRICE_HINT: Record<string, [number, number]> = { S: [12, 18], M: [18, 26], L: [28, 40] };
 const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;

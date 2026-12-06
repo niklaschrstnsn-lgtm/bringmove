@@ -56,7 +56,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
 
   // Validierung
   const base = { title: 'Grauer Sessel', category: 'Möbel', size: 'M', value: 65, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Frankfurter Landstraße 88', dropZip: '64291', date: addDays(berlinDate(), 1), slot: '10:00–12:00' };
-  assert.equal((await call('POST', '/orders', c, { ...base, value: 150 })).body.error, 'value_too_high');
+  assert.equal((await call('POST', '/orders', c, { ...base, value: -5 })).body.error, 'validation');
   assert.equal((await call('POST', '/orders', c, { ...base, title: 'Katze' })).body.error, 'prohibited');
   assert.equal((await call('POST', '/orders', c, { ...base, dropZip: '60311' })).body.error, 'service_area');
   r = await call('POST', '/orders', c, { ...base, photoIds: [await upload(c)] });

@@ -132,11 +132,11 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const title = str(b, 'title', { max: 80 }); checkTitle(title);
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
   const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
-  // Warenwert ist optional (0 = keine Angabe); wenn angegeben, gilt die Obergrenze
+  // Warenwert ist optional (0 = keine Angabe); eine Obergrenze gilt nur, wenn MAX_VALUE_CENTS > 0
   const raw = b.value === undefined || b.value === null ? '' : String(b.value).trim().replace(',', '.');
   const value = raw === '' ? 0 : Math.round(Number(raw) * 100);
-  if (!Number.isFinite(value) || value < 0) fail(400, 'validation', 'Bitte prüfe den Warenwert.');
-  if (value > MAX_VALUE_CENTS) fail(400, 'value_too_high', 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.');
+  if (!Number.isFinite(value) || value < 0 || value > 1_000_000_00) fail(400, 'validation', 'Bitte prüfe den Warenwert.');
+  if (MAX_VALUE_CENTS && value > MAX_VALUE_CENTS) fail(400, 'value_too_high', `Aktuell sind nur Gegenstände bis ${MAX_VALUE_CENTS / 100} € Warenwert möglich.`);
   const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
   const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
   // Verkäufer: Name (für die Klingel) und Handynummer sind freiwillig. Ohne Nummer geht keine SMS raus –

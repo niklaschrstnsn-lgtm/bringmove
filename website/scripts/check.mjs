@@ -83,7 +83,7 @@ for (const f of htmlFiles) {
 const home = readFileSync(join(DIST, 'index.html'), 'utf8');
 const dom = readFileSync(join(ROOT, '../backend/src/domain.ts'), 'utf8');
 const maxValue = Number(dom.match(/MAX_VALUE_CENTS = ([\d_]+)/)[1].replace(/_/g, '')) / 100;
-if (!home.includes(`${maxValue} €`)) errors.push(`index.html: Warenwert-Grenze ${maxValue} € aus dem Backend nicht gefunden`);
+if (maxValue && !home.includes(`${maxValue} €`)) errors.push(`index.html: Warenwert-Grenze ${maxValue} € aus dem Backend nicht gefunden`);
 for (const m of dom.matchAll(/'(\d{5})': \{ name: '([^']+)'/g)) if (!home.includes(m[1])) errors.push(`index.html: PLZ ${m[1]} (${m[2]}) fehlt im Startgebiet`);
 if (!existsSync(join(DIST, 'robots.txt'))) errors.push('robots.txt fehlt');
 
