@@ -1175,3 +1175,5 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .lp-note { position: absolute; top: 12px; right: 14px; font-size: .72rem; color: var(--muted); }
 @media (min-width: 900px) { .listing-promo { grid-template-columns: 1.2fr 1fr; gap: 56px; } }
 .lp-note { position: static; order: 9; text-align: right; margin-top: -6px; }
+.app-cta-web { margin-top: 22px; }
+.app-cta .app-cta-note { margin-top: 26px; font-size: .98rem; }

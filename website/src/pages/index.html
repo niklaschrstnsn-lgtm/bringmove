@@ -20,10 +20,10 @@
         <p class="tagline">Einfach. Sicher. Bequem.</p>
         <p class="lead">Sofa, Regal oder Waschmaschine gekauft – aber kein Auto, keine Zeit oder es passt einfach nicht rein? Mit der BringMove-App holen <strong>Fahrer aus deiner Region</strong> – Privatleute und Transportunternehmen – deinen Einkauf beim Verkäufer ab und bringen ihn zu dir.</p>
         <div class="cta-row">
-          <a class="btn btn--primary btn--lg" href="#app" data-track="cta_click" data-cta="hero_app">App-Start nicht verpassen <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="hero_app">Jetzt Lieferung buchen <bm-icon name="arrowRight" size="20"></bm-icon></a>
           <a class="btn btn--ghost-light btn--lg" href="#ablauf">So funktioniert’s</a>
         </div>
-        <p class="app-note"><bm-icon name="phone" size="18"></bm-icon><span>Buchung, Angebote und Lieferung laufen komplett über die App. <a href="#app">Die App startet bald.</a></span></p>
+        <p class="app-note"><bm-icon name="phone" size="18"></bm-icon><span>Buchung, Angebote und Lieferung laufen komplett über die App – direkt im Browser, ohne Download. Apps für iPhone und Android folgen.</span></p>
       </div>
       <div class="hero-visual" data-tilt>
         <img class="app-shot hero-shot" src="/assets/img/app/app-start.webp" width="458" height="972" alt="Startseite der BringMove-App mit „Jetzt buchen“, laufenden Aufträgen und Hilfe" fetchpriority="high">
@@ -241,7 +241,7 @@
             <span class="perk-badge"><bm-icon name="car" size="30"></bm-icon></span>
             <h3>Kein eigenes <span>Auto nötig</span></h3>
             <p>Sofa, Waschmaschine oder Fahrrad: Ein Fahrer aus deiner Nähe übernimmt Abholung und Lieferung. Du musst nichts leihen, niemanden fragen und nichts schleppen.</p>
-            <a class="btn btn--primary" href="#app" data-track="cta_click" data-cta="perks">App-Start nicht verpassen <bm-icon name="arrowRight" size="18"></bm-icon></a>
+            <a class="btn btn--primary" href="{{webApp}}" data-track="cta_click" data-cta="perks">Jetzt Lieferung buchen <bm-icon name="arrowRight" size="18"></bm-icon></a>
           </div>
         </article>
         <ul class="perk-list">
@@ -349,7 +349,7 @@
         <details class="faq-item"><summary>Wie funktioniert die Zahlung?</summary><div class="faq-a"><p>Du bezahlst in der App. Nimmst du ein Angebot an, wird der Endpreis nur vorgemerkt – abgebucht wird er erst, wenn du die Übergabe mit deinem Code bestätigt hast. Stornierst du vor der Abholung, wird nichts berechnet. Welche Zahlungsarten es gibt, nennen wir hier, sobald sie feststehen.</p></div></details>
         <details class="faq-item"><summary>Wie kann ich meine Lieferung verfolgen?</summary><div class="faq-a"><p>In der App siehst du jederzeit den Stand deines Auftrags – von der Bestätigung über die Abholung bis zur Lieferung. Während der Fahrt siehst du den Live-Standort deines Fahrers. Wichtige Schritte meldet dir die App per Benachrichtigung, und im Chat kannst du dich direkt abstimmen.</p></div></details>
         <details class="faq-item"><summary>Wo ist BringMove verfügbar?</summary><div class="faq-a"><p>Wir starten in Darmstadt und Umgebung: {{districtNames}}. Abholadresse und Lieferadresse müssen beide im Startgebiet liegen. Weitere Städte sollen folgen.</p></div></details>
-        <details class="faq-item"><summary>Kann ich BringMove ohne App nutzen?</summary><div class="faq-a"><p>Nein. Anfragen, Angebote, Codes und die Abwicklung laufen ausschließlich über die App. Auf dieser Website kannst du dich vormerken lassen, damit wir dir zum Start Bescheid geben.</p></div></details>
+        <details class="faq-item"><summary>Kann ich BringMove ohne App nutzen?</summary><div class="faq-a"><p>Du brauchst keinen Download: BringMove läuft direkt im Browser, auf dem Handy und am Computer – du kannst es auch auf deinen Startbildschirm legen. Anfragen, Angebote, Codes und die Abwicklung laufen ausschließlich dort. Apps für iPhone und Android folgen.</p></div></details>
         <details class="faq-item"><summary>Muss ich Maße und Gewicht genau kennen?</summary><div class="faq-a"><p>Nein. Beim Gewicht reicht eine grobe Einschätzung ohne Waage: leicht (eine Person trägt es locker), mittel (eine Person schafft es, aber anstrengend), schwer (braucht zwei Personen) – oder „weiß ich nicht“. Noch einfacher: Füge den Link zur Anzeige ein, etwa von Kleinanzeigen, eBay, Facebook Marketplace, Vinted oder markt.de. Der Fahrer öffnet die Anzeige dann selbst und sieht Fotos, Beschreibung und Maße.</p></div></details>
         <details class="faq-item"><summary>Welche Gegenstände können geliefert werden?</summary><div class="faq-a"><p>Möbel, Elektrogeräte, Kartons und Kisten, Fahrräder und Sportgeräte sowie Sonstiges – mit einem Warenwert bis {{maxValue}}. Nicht erlaubt sind {{prohibitedList}}. Ob ein Gegenstand ins Auto passt, entscheidet der Fahrer anhand deiner Angaben und Fotos.</p></div></details>
         <details class="faq-item"><summary>Was passiert, wenn es Probleme bei einer Lieferung gibt?</summary><div class="faq-a"><p>Melde das Problem direkt in der App und füge Fotos hinzu – bei einer Beschädigung sind Fotos Pflicht. Du kannst den Stand deines Falls verfolgen und mit dem Support chatten. Erscheint ein Fahrer nicht, wird deine Anfrage wieder geöffnet und du kannst ein anderes Angebot wählen. Bis zur Abholung kannst du kostenlos stornieren.</p></div></details>
@@ -364,7 +364,9 @@
         <div class="app-cta-copy">
           <p class="kicker kicker--light">Die App</p>
           <h2 id="app-title" class="h2">Dein nächster Fund kommt zu dir.</h2>
-          <p class="app-cta-soon">BringMove ist bald für dein Smartphone verfügbar. Trag dich ein – als Kunde, privater Fahrer oder Unternehmen. Wir sagen dir Bescheid, sobald es für dich losgeht.</p>
+          <p class="app-cta-soon">BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.</p>
+          <div class="cta-row app-cta-web"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="app_section">BringMove im Browser öffnen <bm-icon name="arrowRight" size="20"></bm-icon></a></div>
+          <p class="app-cta-soon app-cta-note">Apps für iPhone und Android folgen. Trag dich ein, dann sagen wir dir Bescheid.</p>
           <p class="app-cta-live">Lade dir die App, erstelle deine erste Anfrage und vergleiche die Angebote von Fahrern aus der Region.</p>
           {{storeBadgesLight}}
           <form class="waitlist" data-waitlist data-default-role="customer" novalidate>
@@ -376,7 +378,7 @@
   </section>
 </main>
 <div class="sticky-cta" data-sticky-cta data-target="#app" hidden>
-  <a class="btn btn--primary btn--block" href="#app" data-track="cta_click" data-cta="sticky_mobile_home">App-Start nicht verpassen</a>
+  <a class="btn btn--primary btn--block" href="{{webApp}}" data-track="cta_click" data-cta="sticky_mobile_home">Jetzt Lieferung buchen</a>
 </div>
 {{> footer}}
 </body>
