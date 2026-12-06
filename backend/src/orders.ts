@@ -22,6 +22,11 @@ export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/u
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
 const userName = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : 'Unbekannt'; };
 
+/** Andere Module (Marktplatz) hören auf Statuswechsel eines Auftrags – ohne Kreis-Import */
+export type OrderEvent = 'picked_up' | 'delivered' | 'cancelled' | 'expired' | 'confirmed';
+export const orderListeners: ((o: Row, what: OrderEvent) => void)[] = [];
+export function emitOrder(orderId: string, what: OrderEvent) { const o = one('SELECT * FROM orders WHERE id = ?', orderId); if (o) for (const l of orderListeners) { try { l(o, what); } catch (e) { console.error('orderListener:', (e as Error).message); } } }
+
 export function driverPublic(uid: string) {
   const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate, d.vehicle_model, d.vehicle_custom, d.vehicle_area FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
   if (!u) return null;
@@ -36,6 +41,7 @@ export function expireOrders() {
   for (const o of open) if (slotEnd(o.win_date, o.win_slot) < now()) {
     run(`UPDATE orders SET status = 'expired' WHERE id = ?`, o.id);
     run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), o.id);
+    emitOrder(o.id, 'expired');
   }
 }
 
@@ -197,7 +203,8 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   });
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
   if (o.seller_phone) void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
-  else notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
+  emitOrder(o.id, 'confirmed');
+  if (!o.seller_phone) notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
 }
 
 /* ---------- Direktbuchung über ein Fahrer-Angebot ---------- */
@@ -242,6 +249,7 @@ export function cancelByCustomer(auth: Auth, orderId: string) {
   if (o.status === 'confirmed' || o.status === 'at_pickup') releaseOrder(orderId);
   if (pickupIssueOpen(o)) run('UPDATE orders SET issue_resolved_at = ? WHERE id = ?', now(), orderId);
   if (o.driver_id) notify(o.driver_id, { orderId, type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
+  emitOrder(orderId, 'cancelled');
   return getOrder(orderId);
 }
 
@@ -367,6 +375,7 @@ export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     event(orderId, 'Abholung bestätigt');
   });
+  emitOrder(orderId, 'picked_up');
   notify(o.customer_id, { type: 'in_transit', title: 'Dein Gegenstand ist unterwegs', body: `Ankunft voraussichtlich ${hm(trackInfo(getOrder(orderId)).eta!)} Uhr.`, link: { screen: 'customer/track', params: { id: orderId } } });
   return getOrder(orderId);
 }
@@ -386,6 +395,7 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
   });
   captureOrder(orderId); // Zahlung einziehen
   const earning = bookEarning(orderId);
+  emitOrder(orderId, 'delivered');
   notify(o.customer_id, { orderId, type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
   notify(auth.userId, { orderId, type: 'delivered', title: 'Fahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });
   return getOrder(orderId);

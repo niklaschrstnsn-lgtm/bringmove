@@ -15,3 +15,9 @@ export const customerCents = (driverCents: number) => driverCents + serviceCents
 /** Endpreis eines bestätigten Auftrags (festgeschriebene Pauschale) */
 export const orderCustomerCents = (o: { price_cents?: number | null; service_cents?: number | null }) =>
   o.price_cents == null ? null : o.price_cents + (o.service_cents ?? 0);
+
+/* Marktplatz mit BringMove-Zahlung (Entscheidung 06.12.2026): Käufer zahlt 5 % Servicegebühr, mindestens 0,50 €,
+ * der Verkäufer erhält den vollen Preis. Private Zahlung: keine Gebühr. Die Gebühr wird beim Kauf festgeschrieben. */
+export const MARKET_FEE_PERCENT = 5;
+export const MARKET_FEE_MIN_CENTS = 50;
+export const marketFeeCents = (priceCents: number) => (priceCents <= 0 ? 0 : Math.max(MARKET_FEE_MIN_CENTS, Math.round((priceCents * MARKET_FEE_PERCENT) / 100)));

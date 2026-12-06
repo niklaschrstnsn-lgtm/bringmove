@@ -1,6 +1,7 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import { hitsFor, recordHit, clearHits } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
@@ -21,7 +22,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 
 const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read', 'market.read'],
   support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate', 'market.moderate'],
-  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage'],
+  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage', 'market.business'],
   owner: ['staff.manage'],
 };
 export function permissionsOf(role: StaffRole) {
@@ -76,16 +77,11 @@ export function createStaff(p: { email: string; password: string; firstName: str
 }
 
 /* ---------- Schutz vor Passwort-Raten: 5 Fehlversuche → 15 Minuten gesperrt ---------- */
-const attempts = new Map<string, { n: number; until: number }>();
+// (in der DB, siehe ratelimit.ts – gilt auch nach einem Neustart)
 function checkLock(key: string) {
-  const a = attempts.get(key);
-  if (a && a.until > now()) fail(429, 'locked', 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut.');
+  if (hitsFor('stafflogin:' + key, 15 * 60_000) >= 5) fail(429, 'locked', 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut.');
 }
-function failedAttempt(key: string) {
-  const a = attempts.get(key) ?? { n: 0, until: 0 };
-  a.n += 1; if (a.n >= 5) { a.until = now() + 15 * 60_000; a.n = 0; }
-  attempts.set(key, a);
-}
+const failedAttempt = (key: string) => recordHit('stafflogin:' + key);
 
 export const CASE_STEPS = ['Neu', 'In Prüfung', 'Rückfrage offen', 'Antwort erhalten', 'Abgeschlossen'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
@@ -120,7 +116,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const u = one(`SELECT * FROM users WHERE email = ? AND deleted_at IS NULL`, email);
     if (!u || u.role !== 'admin' || !verifyPassword(String(b.password ?? ''), u.password_hash)) { failedAttempt(email); fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.'); }
     const role = staffRoleOf(u!.id) ?? fail(403, 'staff_inactive', 'Dein Mitarbeiterzugang ist deaktiviert.');
-    attempts.delete(email);
+    clearHits('stafflogin:' + email);
     const s = createSession(u!.id, 'admin', 'Support-Konsole');
     audit({ userId: u!.id, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Anmeldung', null, null);
     return { token: s.token, staff: { ...staffOut(u!.id), permissions: permissionsOf(role as StaffRole) } };
@@ -156,7 +152,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       },
       payouts: perms.includes('payouts.manage') ? { requested: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`) } : null,
       market: { review: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), reports: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open' AND target_type = 'item'`),
-        userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
+        userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), businesses: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
       users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
     };
   });

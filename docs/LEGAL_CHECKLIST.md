@@ -16,3 +16,4 @@
 | R-10 | Bewertungen | Hinweis, wie Bewertungen geprüft werden (Pflicht nach UWG/Omnibus-Richtlinie), Umgang mit Beschwerden (Digital Services Act: Meldeverfahren) | Plattformpflichten |
 | R-11 | Impressum | Anbieterkennzeichnung auf Website und in der App | Pflicht |
 | R-12 | Bilder | Fotos in `app/assets/images/brand/` aus dem Design-Entwurf → Lizenz klären oder ersetzen | Urheberrecht |
+| R-13 | Marktplatz Privat/Händler | Hinweistext Privatverkauf („kein Widerrufsrecht, Gewährleistung kann ausgeschlossen sein“) in `app/src/components/BusinessInfo.tsx`, Pflichtangaben im Händlerprofil (`backend/src/business.ts`), Prüfmaßstab der Freigabe, Händler-Inserate gekennzeichnet (DSA Art. 30, UWG) | Kennzeichnungspflicht, Verbraucherrecht |

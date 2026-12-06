@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { hitsFor, recordHit, clearHits } from './ratelimit.ts';
+import { registerBusinessRoutes } from './business.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
@@ -8,7 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable } from './domain.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import * as O from './orders.ts';
@@ -27,7 +29,7 @@ import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage } from './market.ts';
+import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -114,9 +116,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   app.post('/api/auth/login', async req => {
-    const b = B(req);
-    const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', String(b.email ?? '').trim().toLowerCase());
-    if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.');
+    const b = B(req); const email = String(b.email ?? '').trim().toLowerCase();
+    // Schutz vor Passwort-Raten: 10 Fehlversuche je Adresse oder 50 je Client in 15 Minuten
+    const lockMsg = 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut oder setze dein Passwort zurück.';
+    if (hitsFor('login:' + email, 15 * 60_000) >= 10 || hitsFor('loginip:' + req.ip, 15 * 60_000) >= 50) fail(429, 'locked', lockMsg);
+    const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', email);
+    if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) { recordHit('login:' + email); recordHit('loginip:' + req.ip); fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.'); }
+    clearHits('login:' + email);
     if (u!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
     const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(u!.id) };
@@ -270,7 +276,15 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   /* ================= Aufträge (Kunde) ================= */
-  app.post('/api/orders', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.createOrder(a, B(req)), a); });
+  app.post('/api/orders', async req => {
+    const a = requireAuth(req, 'customer'); const b = B(req);
+    // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
+    const pid = b.purchaseId ? String(b.purchaseId) : null;
+    if (pid) { Object.assign(b, transportFor(pid, a.userId)); delete b.listingId; }
+    const o = O.createOrder(a, b);
+    if (pid) linkTransport(pid, o.id, slotEnd(o.win_date, o.win_slot));
+    return O.orderView(O.getOrder(o.id)!, a);
+  });
   app.get('/api/orders', async req => {
     const a = requireAuth(req, 'customer'); O.expireOrders();
     const q = req.query as any;
@@ -453,7 +467,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const lt = listingThreadAccess(a.userId, thread);
     if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const it = itemThreadAccess(a.userId, thread);
-    if (it) { assertItemMessage(a.userId, it); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
+    if (it) { assertItemMessage(a.userId, it); touchItemThread(thread, it.item); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
     const m = thread.match(/^order:(.+)$/);
     if (m) {
       const o = O.getOrder(m[1])!;
@@ -531,6 +545,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerCompanyRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
+  registerBusinessRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);

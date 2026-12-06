@@ -23,7 +23,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   expect(JSON.stringify(data)).not.toMatch(/scrypt\$|password/i);
   await back(page);
 
-  await tap(page, 'Benachrichtigungen');
+  await tap(page, 'Benachrichtigungen einstellen');
   await heading(page, 'Immer aktiv');
   await back(page);
   await tap(page, 'Sicherheit & Sitzungen');
@@ -37,7 +37,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await back(page);
   await back(page);
 
-  await btn(page, 'Benachrichtigungen').click();
+  await page.getByRole('button', { name: 'Benachrichtigungen', exact: true }).filter({ visible: true }).last().click();
   await heading(page, 'Keine Benachrichtigungen');
   await back(page);
 

@@ -76,3 +76,6 @@ export function greeting(ts: number, name?: string | null) {
   const g = h >= 5 && h < 11 ? 'Guten Morgen' : h >= 11 && h < 18 ? 'Guten Tag' : h >= 18 && h < 23 ? 'Guten Abend' : 'Hallo';
   return name ? `${g}, ${name}!` : `${g}!`;
 }
+
+/** Marktplatz mit BringMove-Zahlung: Käufer-Servicegebühr 5 %, mindestens 0,50 € (gleiche Regel wie backend/src/pricing.ts) */
+export const marketFee = (price: number) => (price <= 0 ? 0 : Math.max(50, Math.round(price * 100 * 0.05)) / 100);

@@ -27,7 +27,8 @@ export default function Market() {
   const [sort, setSort] = useState<Sort>('new');
   const [delivery, setDelivery] = useState(false);
   const [free, setFree] = useState(false);
-  const params = new URLSearchParams({ ...(q ? { q } : {}), ...(cat ? { cat } : {}), sort, ...(delivery ? { bringmove: '1' } : {}), ...(free ? { free: '1' } : {}), limit: '60' }).toString();
+  const [sellerType, setSellerType] = useState<'' | 'private' | 'business'>('');
+  const params = new URLSearchParams({ ...(q ? { q } : {}), ...(cat ? { cat } : {}), sort, ...(delivery ? { bringmove: '1' } : {}), ...(free ? { free: '1' } : {}), ...(sellerType ? { sellerType } : {}), limit: '60' }).toString();
   const list = useQuery({ queryKey: ['market', params], queryFn: () => get<{ total: number; items: MarketCard[] }>(`/market/items?${params}`) });
   const sell = () => router.push(token ? '/market/sell' : '/login');
   return (
@@ -53,10 +54,11 @@ export default function Market() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={delivery} onChange={setDelivery} label="Lieferung möglich" /><T size={14.5}>Lieferung möglich</T></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={free} onChange={setFree} label="Zu verschenken" /><T size={14.5}>Zu verschenken</T></View>
       </View>
+      <Segmented options={[{ value: '' as const, label: 'Alle Anbieter' }, { value: 'private' as const, label: 'Privat' }, { value: 'business' as const, label: 'Händler' }]} value={sellerType} onChange={setSellerType} />
       {!list.data ? <Loading /> : list.data.items.length === 0
-        ? <Empty icon="search" title={q || cat || delivery || free ? 'Nichts gefunden' : 'Noch keine Inserate'} text={q || cat || delivery || free ? 'Versuch es mit anderen Suchbegriffen oder weniger Filtern.' : 'Sei die oder der Erste: Stell deinen ersten Artikel ein – kostenlos.'} />
+        ? <Empty icon="search" title={q || cat || delivery || free || sellerType ? 'Nichts gefunden' : 'Noch keine Inserate'} text={q || cat || delivery || free || sellerType ? 'Versuch es mit anderen Suchbegriffen oder weniger Filtern.' : 'Sei die oder der Erste: Stell deinen ersten Artikel ein – kostenlos.'} />
         : <><T size={13.5} color={C.muted}>{list.data.total} {list.data.total === 1 ? 'Inserat' : 'Inserate'}</T><ItemGrid items={list.data.items} onOpen={i => router.push(`/market/item/${i.id}`)} /></>}
-      <Info tone="grey">Kauf und Bezahlung laufen zum Start privat zwischen Käufer und Verkäufer. BringMove vermittelt den Kontakt und auf Wunsch den Transport.</Info>
+      <Info tone="grey">Bezahlen kannst du privat beim Verkäufer oder über BringMove (Geld wird bis zum Erhalt zurückgehalten, aktuell im Testmodus). Auf Wunsch liefert ein BringMove-Fahrer.</Info>
     </Screen>
   );
 }

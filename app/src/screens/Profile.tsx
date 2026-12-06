@@ -24,9 +24,10 @@ export default function Profile() {
   const d = me.driver;
   const menu = (
     <List>
+      <Row label="Marktplatz" onPress={() => router.push('/market')} />
       <Row label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
       <Row label="Passwort" onPress={() => router.push('/password')} />
-      <Row label="Benachrichtigungen" onPress={() => router.push('/settings')} />
+      <Row label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />
       <Row label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
       <Row label="Hilfe" onPress={() => router.push('/help')} />
       <Row label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />

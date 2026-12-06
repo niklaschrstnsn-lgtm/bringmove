@@ -7,6 +7,7 @@
  * - Prüfunterlagen (Ausweis, Führerschein, Selfie) werden nur aufgezählt; die Bilder selbst gibt das Team auf Anfrage heraus.
  * - Interne Notizen des Supports gehören nicht in den Export (Art. 15 Abs. 4 / Schutz Dritter – mit Anwalt prüfen).
  */
+import { throttle } from './ratelimit.ts';
 import type { FastifyInstance } from 'fastify';
 import { all, one } from './db.ts';
 import { fail, shortName } from './domain.ts';
@@ -14,13 +15,12 @@ import { requireAuth } from './auth.ts';
 import { uploadUrl } from './orders.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { marketExport } from './market.ts';
+import { businessExport } from './business.ts';
 
 const iso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null);
 const euro = (cents?: number | null) => (cents == null ? null : cents / 100);
 const person = (uid?: string | null) => { if (!uid) return null; const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : null; };
 
-/** Höchstens ein Export pro Konto alle 5 Minuten (Schutz vor Last) */
-const lastExport = new Map<string, number>();
 
 export function exportUserData(uid: string) {
   const u = one('SELECT * FROM users WHERE id = ?', uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
@@ -94,6 +94,7 @@ export function exportUserData(uid: string) {
     warteliste: all('SELECT role, zip, consent_version, consent_at, created_at, confirmed_at FROM waitlist WHERE email = ?', u.email)
       .map(w => ({ rolle: w.role, plz: w.zip, einwilligung: w.consent_version, einwilligungAm: iso(w.consent_at), eingetragen: iso(w.created_at), bestaetigt: iso(w.confirmed_at) })),
     marktplatz: marketExport(uid),
+    haendlerprofil: businessExport(uid),
     hochgeladeneDateien: all('SELECT id, mime, created_at FROM uploads WHERE user_id = ? ORDER BY created_at', uid).map(f => ({ id: f.id, typ: f.mime, am: iso(f.created_at) })),
   };
 }
@@ -101,9 +102,8 @@ export function exportUserData(uid: string) {
 export function registerPrivacyRoutes(app: FastifyInstance) {
   app.get('/api/me/export', async (req, reply) => {
     const a = requireAuth(req);
-    const t = Date.now(), last = lastExport.get(a.userId) ?? 0;
-    if (t - last < 5 * 60_000) fail(429, 'rate_limited', 'Du hast deine Daten gerade erst heruntergeladen. Bitte versuche es in ein paar Minuten erneut.');
-    lastExport.set(a.userId, t);
+    // Höchstens ein Export pro Konto alle 5 Minuten (Schutz vor Last)
+    throttle('export:' + a.userId, 1, 5 * 60_000, 'Du hast deine Daten gerade erst heruntergeladen. Bitte versuche es in ein paar Minuten erneut.');
     reply.header('Cache-Control', 'no-store');
     return exportUserData(a.userId);
   });

@@ -176,14 +176,19 @@ export type MarketPriceType = 'fixed' | 'negotiable' | 'free';
 export type MarketStatus = 'active' | 'review' | 'reserved' | 'sold' | 'removed' | 'expired';
 export type MarketCard = {
   id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null;
-  district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
+  district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; business: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
   views?: number; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
 };
-export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number };
+export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number; business: string | null };
+/** Pflichtangaben eines Händlers (Impressum, Widerrufsbelehrung) */
+export type BusinessInfo = { name: string; legalForm: string; street: string; zip: string; city: string; email: string; phone: string; representative: string;
+  registerCourt: string | null; registerNo: string | null; vatId: string | null; smallBusiness: boolean; withdrawal: string; terms: string | null };
+export type BusinessOwn = { status: null | 'pending' | 'approved' | 'rejected'; statusLabel?: string; rejectReason?: string | null; submittedAt?: number; profile?: BusinessInfo;
+  draft?: { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string | null; registerNo: string | null; registerCourt: string | null } | null };
 export type MarketOffer = { id: string; itemId: string; amount: number; status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired'; buyer: string; buyerId: string; at: number; expiresAt: number };
 export type MarketItem = MarketCard & {
   description: string | null; images: string[]; imageIds?: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
-  myPurchase: { id: string; status: PurchaseStatus } | null; myOffer: MarketOffer | null; canBuy: boolean;
+  myPurchase: { id: string; status: PurchaseStatus } | null; myOffer: MarketOffer | null; canBuy: boolean; businessInfo: BusinessInfo | null;
   offers?: MarketOffer[]; requests?: { id: string; buyer: string; status: PurchaseStatus; price: number; handover: 'pickup' | 'bringmove'; at: number }[];
 };
 export type PurchaseStatus = 'requested' | 'accepted' | 'paid' | 'disputed' | 'completed' | 'declined' | 'cancelled';
@@ -194,5 +199,14 @@ export type Purchase = {
   reservedUntil: number | null; sellerConfirmedAt: number | null; buyerConfirmedAt: number | null; iConfirmed: boolean; otherConfirmed: boolean; autoCompleteAt: number | null;
   canCancel: boolean; canConfirm: boolean; canDispute: boolean; completedBy: 'both' | 'auto' | 'staff' | 'seller' | null;
   dispute: { at: number; byMe: boolean; reason: string | null; resolvedAt: number | null; resolution: 'complete' | 'cancel' | null } | null;
+  /** Abholadresse, die der Verkäufer für den BringMove-Transport freigegeben hat */
+  pickup: { street: string; floor: number; elevator: boolean; sharedAt: number } | null;
+  transportOrder: { id: string; status: string; statusLabel: string; date: string; slot: string; driver: string | null } | null;
+  canBookTransport: boolean; canSharePickup: boolean;
+  /** Zahlung über BringMove (Testmodus) – null bei privater Zahlung */
+  payment: MarketPayment | null; paid: boolean; mustPay: boolean;
 };
+export type MarketPayment = { test: boolean; status: 'captured' | 'refunded' | null; paidAt: number | null; refundedAt: number | null;
+  lines: { kind: 'item' | 'buyer_fee' | 'transport'; label: string; amount: number; status?: string }[]; total?: number; itemTotal?: number;
+  payout?: { amount?: number; status: 'held' | 'released' | 'refunded' | null; label: string; releasedAt?: number | null } };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number };

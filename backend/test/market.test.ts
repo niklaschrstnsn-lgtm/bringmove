@@ -270,3 +270,202 @@ test('Handynummer: pro bestätigter Nummer nur ein Konto', async () => {
   const r = await call('POST', '/me/phone/send-code', y.token, { phone });
   assert.equal(r.status, 409); assert.equal(r.body.error, 'phone_taken');
 });
+
+test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne Abtippen, Zustellung bestätigt den Erhalt', async () => {
+  const { marketTick } = await import('../src/market.ts');
+  const { berlinDate, addDays } = await import('../src/domain.ts');
+  const s = await newUser(true);
+  const it = (await call('POST', '/market/items', s.token, item({ title: 'Kleiderschrank Buche', size: 'L', price: 120, imageIds: [(() => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; })()] }))).body;
+  assert.equal(it.status, 'active');
+  const p = (await call('POST', `/market/items/${it.id}/buy`, seller, { handover: 'bringmove', acceptPrivate: true })).body;
+  const trip = { purchaseId: p.id, dropStreet: 'Frankfurter Landstraße 88', dropZip: '64291', date: addDays(berlinDate(), 1), slot: '10:00–12:00', pickupStreet: 'Falsche Straße 1', title: 'Anders' };
+  assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'state', 'erst nach Annahme');
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'pickup_missing');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pickup`, seller, { street: 'Heinrichstraße 5' })).status, 403, 'nur der Verkäufer');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pickup`, s.token, { street: 'ohne Nummer' })).body.error, 'validation');
+  const shared = (await call('POST', `/market/purchases/${p.id}/pickup`, s.token, { street: 'Heinrichstraße 5', floor: 2, elevator: false })).body;
+  assert.equal(shared.pickup.street, 'Heinrichstraße 5'); assert.equal(shared.canSharePickup, true);
+  const mine = (await call('GET', `/market/purchases/${p.id}`, seller)).body;
+  assert.equal(mine.canBookTransport, true); assert.equal(mine.pickup.floor, 2);
+  assert.ok((await call('GET', '/notifications', seller)).body.some((n: any) => n.title === 'Abholadresse freigegeben'));
+  assert.equal((await call('POST', '/orders', buyer, trip)).status, 403, 'nur Kundenkonten buchen Transporte');
+
+  // Buchung: Gegenstand, Abholung und Verkäufer kommen aus dem Kauf – Eingaben des Käufers dafür werden ignoriert
+  const o = (await call('POST', '/orders', seller, trip)).body;
+  assert.equal(o.status, 'open', JSON.stringify(o));
+  const row = one('SELECT * FROM orders WHERE id = ?', o.id)!;
+  assert.equal(row.title, 'Kleiderschrank Buche'); assert.equal(row.category, 'Möbel'); assert.equal(row.size, 'L');
+  assert.equal(row.pickup_street, 'Heinrichstraße 5'); assert.equal(row.pickup_floor, 2); assert.equal(row.purchase_id, p.id);
+  assert.equal(row.seller_phone, one('SELECT phone FROM users WHERE id = ?', s.id)!.phone, 'Code-SMS geht an den Verkäufer');
+  let view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(view.transportOrder.id, o.id); assert.equal(view.transportOrder.statusLabel, 'Fahrer werden gesucht');
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, seller)).body.canBookTransport, false);
+  assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'exists', 'nur ein Transport');
+  assert.ok((await call('GET', '/notifications', s.token)).body.some((n: any) => n.title === 'Transport gebucht'));
+
+  // Reservierung läuft während eines Transports nicht ab
+  run('UPDATE purchases SET reserved_until = ? WHERE id = ?', now() - 1000, p.id); marketTick(true);
+  assert.equal(one('SELECT status FROM purchases WHERE id = ?', p.id)!.status, 'accepted');
+
+  // Fahrer fährt; Zustellung zählt als „Artikel erhalten“
+  await call('POST', '/driver/online', buyer, { online: true });
+  await call('POST', `/orders/${o.id}/offer`, buyer, { price: 30 });
+  const offers = (await call('GET', `/orders/${o.id}/offers`, seller)).body;
+  const acc = (await call('POST', `/orders/${o.id}/offers/${offers[0].id}/accept`, seller)).body;
+  assert.equal(acc.status, 'confirmed', JSON.stringify(acc));
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.transportOrder.driver, 'Fahrer T.');
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, testAccountId(1), `${u}.jpg`, 'image/jpeg', now()); return u; };
+  await call('POST', `/orders/${o.id}/arrive-pickup`, buyer);
+  assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, buyer, { code: acc.pickupCode, photoIds: [up(), up()] })).body.status, 'in_transit');
+  view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(view.canSharePickup, false, 'nach Abholung keine Adressänderung');
+  assert.ok(view.history.some((h: any) => h.text === 'Fahrer hat den Artikel abgeholt'));
+  await call('POST', `/orders/${o.id}/arrive-dropoff`, buyer);
+  const code = (await call('POST', `/orders/${o.id}/reveal-code`, seller)).body.deliveryCode;
+  assert.equal((await call('POST', `/orders/${o.id}/confirm-delivery`, buyer, { code, photoIds: [up(), up()] })).body.status, 'delivered');
+  view = (await call('GET', `/market/purchases/${p.id}`, seller)).body;
+  assert.equal(view.status, 'accepted'); assert.equal(view.iConfirmed, true, 'Erhalt durch Zustellung bestätigt');
+  const done = (await call('POST', `/market/purchases/${p.id}/complete`, s.token)).body;
+  assert.equal(done.status, 'completed'); assert.equal(done.completedBy, 'both');
+});
+
+test('Fundament: Suche in SQL mit Seiten und Sortierung, Chat-Liste aus item_threads, Login-Sperre in der DB', async () => {
+  const s = await newUser(true);
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; };
+  for (const [n, price] of [[1, 30], [2, 10], [3, 20]]) await call('POST', '/market/items', s.token, item({ title: `Teakhocker Größe ${n}`, description: 'Wetterfest, 100% Teak', category: 'garten', size: 'M', price, imageIds: [up()] }));
+  const r = (await call('GET', '/market/items?q=TEAKHOCKER&sort=price_asc&limit=2')).body;
+  assert.equal(r.total, 3); assert.deepEqual(r.items.map((x: any) => x.price), [10, 20]); assert.ok(r.items[0].image);
+  assert.deepEqual((await call('GET', '/market/items?q=teakhocker&sort=price_asc&limit=2&offset=2')).body.items.map((x: any) => x.price), [30]);
+  assert.equal((await call('GET', '/market/items?q=GRÖSSE')).body.total, 0); assert.equal((await call('GET', '/market/items?q=Größe teakhocker')).body.total, 3, 'Umlaute, Groß/Klein, mehrere Wörter');
+  assert.equal((await call('GET', '/market/items?q=größe sofa')).body.total, 0, 'alle Wörter müssen vorkommen');
+  assert.equal((await call('GET', '/market/items?q=100%')).body.total, 3, '% wird wörtlich gesucht');
+  assert.equal((await call('GET', '/market/items?q=_x')).body.total, 0);
+  assert.equal((await call('GET', '/market/items?q=teakhocker&zip=64283&radius=2')).body.items.every((c: any) => c.km <= 2), true);
+  // Änderung aktualisiert den Suchtext
+  const first = (await call('GET', '/market/items?q=teakhocker&sort=price_asc')).body.items[0];
+  await call('PATCH', `/market/items/${first.id}`, s.token, { title: 'Liegestuhl' });
+  assert.equal((await call('GET', '/market/items?q=liegestuhl')).body.total, 1);
+  // Merkliste in der Trefferliste
+  await call('PUT', `/market/favorites/${first.id}`, seller);
+  assert.equal((await call('GET', '/market/items?q=liegestuhl', seller)).body.items[0].favorite, true);
+
+  // Chat-Liste: Kontakt legt die Unterhaltung an, beide Seiten sehen sie
+  const { thread } = (await call('POST', `/market/items/${first.id}/contact`, seller)).body;
+  await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, seller, { body: 'Noch da?' });
+  assert.ok(one('SELECT 1 FROM item_threads WHERE thread = ?', thread));
+  const st = (await call('GET', '/threads', s.token)).body.find((t: any) => t.thread === thread);
+  assert.equal(st.subtitle, 'Marktplatz: Liegestuhl'); assert.match(st.title, /Interessent/); assert.ok(st.image);
+  assert.ok((await call('GET', '/threads', seller)).body.some((t: any) => t.thread === thread));
+  assert.ok(!(await call('GET', '/threads', buyer2)).body.some((t: any) => t.thread === thread));
+
+  // Login: 10 Fehlversuche je Adresse → gesperrt (auch mit richtigem Passwort), Zähler liegt in der DB
+  const mail = `neu${nUser}@test.de`;
+  for (let k = 0; k < 10; k++) assert.equal((await call('POST', '/auth/login', undefined, { email: mail, password: 'falsch' })).body.error, 'invalid_login');
+  assert.equal((await call('POST', '/auth/login', undefined, { email: mail, password: TEST_PASSWORD })).body.error, 'locked');
+  assert.ok(one('SELECT COUNT(*) n FROM rate_hits')!.n >= 10);
+  run('DELETE FROM rate_hits');
+  assert.ok((await call('POST', '/auth/login', undefined, { email: mail, password: TEST_PASSWORD })).body.token);
+});
+
+test('Händler: Pflichtangaben, Prüfung durch das Team, Kennzeichnung der Inserate, Filter', async () => {
+  const h = await newUser(true);
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, h.id, `${u}.jpg`, 'image/jpeg', now()); return u; };
+  const before = (await call('POST', '/market/items', h.token, item({ title: 'Vintage-Sessel aufgearbeitet', imageIds: [up()] }))).body;
+  assert.equal(before.business, false); assert.equal(before.businessInfo, null);
+  assert.equal((await call('GET', '/market/business', h.token)).body.status, null);
+  const profile = { name: 'Möbelwerk Test', legalForm: 'GmbH', street: 'Teststraße 9', zip: '64283', city: 'Darmstadt', email: 'shop@test.de', phone: '06151 123456',
+    representative: 'Neu Test (Geschäftsführung)', registerCourt: 'Amtsgericht Darmstadt', registerNo: 'HRB 0000', vatId: 'DE123456789', withdrawal: 'Widerrufsbelehrung: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.', confirm: true };
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, registerNo: '' })).body.error, 'validation', 'GmbH braucht Register');
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, vatId: '' })).body.error, 'validation', 'USt-IdNr. oder Kleinunternehmer');
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, withdrawal: 'kurz' })).body.error, 'validation');
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, confirm: false })).body.error, 'confirm');
+  const sent = (await call('PUT', '/market/business', h.token, profile)).body;
+  assert.equal(sent.status, 'pending'); assert.equal(sent.profile.vatId, 'DE123456789');
+  assert.equal((await call('POST', '/market/items', h.token, item({ title: 'Ohrensessel Samt', imageIds: [up()] }))).body.business, false, 'erst nach Freigabe gewerblich');
+
+  // Team: Support sieht, nur Administration entscheidet
+  const mod = await staff('mod@test.de');
+  assert.ok((await call('GET', '/staff/market/businesses', mod)).body.some((x: any) => x.userId === h.id));
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/approve`, mod)).status, 403);
+  createStaff({ email: 'admin-h@test.de', password: TEST_PASSWORD, firstName: 'Ad', lastName: 'Min', role: 'admin' });
+  const adm = await staff('admin-h@test.de');
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/approve`, adm)).body.status, 'approved');
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/approve`, adm)).status, 409);
+  assert.ok((await call('GET', '/notifications', h.token)).body.some((n: any) => n.title === 'Händlerprofil freigegeben'));
+
+  // Kennzeichnung: bestehende und neue Inserate, Impressum im Inserat und im Profil, Filter
+  const det = (await call('GET', `/market/items/${before.id}`, seller)).body;
+  assert.equal(det.business, true); assert.equal(det.businessInfo.name, 'Möbelwerk Test'); assert.match(det.businessInfo.withdrawal, /vierzehn Tagen/);
+  assert.equal(det.seller.business, 'Möbelwerk Test');
+  assert.equal((await call('POST', '/market/items', h.token, item({ title: 'Sideboard Nussbaum', imageIds: [up()] }))).body.business, true);
+  const biz = (await call('GET', '/market/items?sellerType=business')).body;
+  assert.ok(biz.total >= 3 && biz.items.every((c: any) => c.business));
+  assert.ok((await call('GET', '/market/items?sellerType=private')).body.items.every((c: any) => !c.business));
+  assert.equal((await call('GET', `/market/sellers/${h.id}`)).body.businessInfo.registerNo, 'HRB 0000');
+
+  // Änderung → erneute Prüfung; Ablehnung mit Begründung
+  assert.equal((await call('PUT', '/market/business', h.token, { ...profile, phone: '06151 654321' })).body.status, 'pending');
+  assert.equal((await call('POST', `/staff/market/businesses/${h.id}/reject`, adm, { reason: 'x' })).body.error, 'validation');
+  const rej = (await call('POST', `/staff/market/businesses/${h.id}/reject`, adm, { reason: 'Registernummer passt nicht zur Firma.' })).body;
+  assert.equal(rej.status, 'rejected');
+  assert.equal((await call('GET', '/market/business', h.token)).body.rejectReason, 'Registernummer passt nicht zur Firma.');
+  assert.ok((await call('GET', '/me/export', h.token)).body.haendlerprofil);
+});
+
+test('Plattformzahlung (Testmodus): 5 % Gebühr mind. 0,50 €, Geld bis zum Erhalt zurückgehalten, Erstattung bei Storno und Streitfall', async () => {
+  const { marketFeeCents } = await import('../src/pricing.ts');
+  assert.equal(marketFeeCents(500), 50, 'Mindestgebühr'); assert.equal(marketFeeCents(4000), 200); assert.equal(marketFeeCents(0), 0);
+  const s = await newUser(true), k = await newUser(true);
+  const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; };
+  const mk = async (title: string, price: number, extra: Record<string, any> = {}) => (await call('POST', '/market/items', s.token, item({ title, price, size: 'M', imageIds: [up()], ...extra }))).body;
+
+  // Kauf mit Plattformzahlung: keine Privat-Bestätigung nötig
+  const a = await mk('Plattenspieler Dual', 40);
+  const p = (await call('POST', `/market/items/${a.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body;
+  assert.equal(p.paymentMode, 'platform'); assert.equal(p.payment.lines[1].amount, 2); assert.equal(p.payment.itemTotal, 42);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, k.token, { confirm: true })).body.error, 'state', 'erst nach Annahme');
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  let v = (await call('GET', `/market/purchases/${p.id}`, k.token)).body;
+  assert.equal(v.mustPay, true); assert.equal(v.canConfirm, false, 'Erhalt erst nach Zahlung');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/complete`, s.token)).body.error, 'not_paid', 'Verkäufer übergibt erst nach Zahlung');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, s.token, { confirm: true })).status, 403);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, k.token, {})).body.error, 'confirm');
+  v = (await call('POST', `/market/purchases/${p.id}/pay`, k.token, { confirm: true })).body;
+  assert.equal(v.paid, true); assert.equal(v.payment.status, 'captured'); assert.equal(v.payment.test, true);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/pay`, k.token, { confirm: true })).body.error, 'paid');
+  const sv = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(sv.payment.payout.status, 'held'); assert.equal(sv.payment.payout.amount, 40); assert.equal(sv.payment.lines.length, 1, 'Verkäufer sieht keine Käufergebühr');
+  assert.ok((await call('GET', '/notifications', s.token)).body.some((n: any) => n.title === 'Kauf bezahlt'));
+  // Übergabe + Erhalt → Auszahlung freigegeben
+  await call('POST', `/market/purchases/${p.id}/complete`, s.token);
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'held', 'nur Verkäufer bestätigt → weiter zurückgehalten');
+  const done = (await call('POST', `/market/purchases/${p.id}/received`, k.token)).body;
+  assert.equal(done.status, 'completed');
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'released');
+  assert.ok(done.history.some((h: any) => /Auszahlung an den Verkäufer freigegeben/.test(h.text)));
+
+  // Storno nach Zahlung → komplette Erstattung, Artikel wieder frei
+  const b = await mk('Stehpult Eiche', 120);
+  const p2 = (await call('POST', `/market/items/${b.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body;
+  await call('POST', `/market/purchases/${p2.id}/accept`, s.token);
+  await call('POST', `/market/purchases/${p2.id}/pay`, k.token, { confirm: true });
+  const c2 = (await call('POST', `/market/purchases/${p2.id}/cancel`, s.token, { reason: 'Doch verkauft' })).body;
+  assert.equal(c2.status, 'cancelled'); assert.equal(c2.payment.payout.status, 'refunded');
+  assert.equal((await call('GET', `/market/purchases/${p2.id}`, k.token)).body.payment.status, 'refunded');
+
+  // Streitfall: Team storniert → Erstattung; Verschenktes nur privat
+  const c = await mk('Bilderrahmen Set', 10);
+  const p3 = (await call('POST', `/market/items/${c.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body;
+  await call('POST', `/market/purchases/${p3.id}/accept`, s.token);
+  await call('POST', `/market/purchases/${p3.id}/pay`, k.token, { confirm: true });
+  assert.equal((await call('GET', `/market/purchases/${p3.id}`, k.token)).body.payment.lines[1].amount, 0.5);
+  await call('POST', `/market/purchases/${p3.id}/problem`, k.token, { reason: 'Rahmen ist zerbrochen angekommen' });
+  const mod = await staff('mod@test.de');
+  const listed = (await call('GET', '/staff/market/purchases?status=disputed', mod)).body.find((x: any) => x.id === p3.id);
+  assert.equal(listed.payment.status, 'captured'); assert.equal(listed.payment.payout.status, 'held');
+  await call('POST', `/staff/market/purchases/${p3.id}/resolve`, mod, { outcome: 'cancel', note: 'Ware beschädigt, Geld zurück.' });
+  assert.equal((await call('GET', `/market/purchases/${p3.id}`, k.token)).body.payment.status, 'refunded');
+  const free = await mk('Blumentöpfe', 0, { priceType: 'free' });
+  assert.equal((await call('POST', `/market/items/${free.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body.error, 'validation');
+});

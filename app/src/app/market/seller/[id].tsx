@@ -9,10 +9,11 @@ import { useAction } from '@/lib/hooks';
 import { useMarketMeta } from '@/lib/market';
 import { Badge, ItemGrid } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
-import { get, post, type MarketCard, type MarketSeller } from '@/lib/api';
+import { get, post, type BusinessInfo, type MarketCard, type MarketSeller } from '@/lib/api';
+import { Impressum } from '@/components/BusinessInfo';
 import { dmy, rating } from '@/lib/format';
 
-type Profile = { seller: MarketSeller; items: MarketCard[]; reviews: { stars: number; comment: string | null; at: number; name: string; as: string }[] };
+type Profile = { seller: MarketSeller; businessInfo: BusinessInfo | null; items: MarketCard[]; reviews: { stars: number; comment: string | null; at: number; name: string; as: string }[] };
 
 export default function SellerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,13 +32,14 @@ export default function SellerScreen() {
     <Screen header={<HeaderSub title="Verkäufer" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ alignItems: 'center', gap: 6 }}>
         <Avatar initials={s.initials} size={72} />
-        <T w="extrabold" size={24} color={C.navy}>{s.name}</T>
+        <T w="extrabold" size={24} color={C.navy}>{s.business ?? s.name}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{s.rating != null ? <><Stars value={s.rating} /><T color={C.muted}>{rating(s.rating)} · {s.ratingCount} Bewertung{s.ratingCount === 1 ? '' : 'en'}</T></> : <T color={C.muted}>Noch keine Bewertungen</T>}</View>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {s.phoneVerified && <Badge label="Telefon bestätigt" tone="green" />}{s.identityVerified && <Badge label="Identität geprüft" tone="green" />}
+          {s.business && <Badge label="Händler" tone="orange" />}{s.phoneVerified && <Badge label="Telefon bestätigt" tone="green" />}{s.identityVerified && <Badge label="Identität geprüft" tone="green" />}
           <Badge label={`${s.sales} Verkauf${s.sales === 1 ? '' : 'e'}`} tone="grey" /><Badge label={`Dabei seit ${dmy(s.memberSince)}`} tone="grey" />
         </View>
       </View>
+      {q.data.businessInfo && <Impressum b={q.data.businessInfo} />}
       <T w="bold" size={18} color={C.navy}>Aktive Inserate ({items.length})</T>
       {items.length ? <ItemGrid items={items} onOpen={i => router.push(`/market/item/${i.id}`)} /> : <Empty icon="tag" title="Keine aktiven Inserate" text="Gerade bietet diese Person nichts an." />}
       {reviews.length > 0 && <T w="bold" size={18} color={C.navy}>Bewertungen</T>}
