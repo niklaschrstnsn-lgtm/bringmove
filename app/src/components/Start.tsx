@@ -104,7 +104,7 @@ export function RegisterCards() {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
-        {card('user', 'Als Kunde registrieren', 'Für deine Lieferungen', 'customer', false)}
+        {card('user', 'Als Kunde registrieren', 'Kaufen, verkaufen, liefern lassen', 'customer', false)}
         {card('car', 'Als Fahrer registrieren', 'Verdiene Geld mit deinem Auto', 'driver', true)}
       </View>
       <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>

@@ -9,9 +9,9 @@ import { LEGAL_FORMS } from '@/lib/company';
 
 type Kind = 'customer' | 'driver' | 'company';
 const KINDS: { kind: Kind; title: string; sub: string }[] = [
-  { kind: 'customer', title: 'Als Kunde', sub: 'Transporte buchen' },
-  { kind: 'driver', title: 'Als Fahrer', sub: 'Mit deinem Auto Geld verdienen' },
-  { kind: 'company', title: 'Als Transportunternehmen', sub: 'Spedition, Kurierdienst, Umzugsfirma oder andere Transport-Dienstleister' },
+  { kind: 'customer', title: 'Als Kunde', sub: 'Kaufen, verkaufen und Transporte buchen' },
+  { kind: 'driver', title: 'Als Fahrer', sub: 'Mit deinem Auto Geld verdienen – kaufen und verkaufen geht auch' },
+  { kind: 'company', title: 'Als Transportunternehmen', sub: 'Spedition, Kurierdienst, Umzugsfirma oder andere Transport-Dienstleister – auch mit Marktplatz' },
 ];
 
 function KindIcon({ kind, on }: { kind: Kind; on: boolean }) {
