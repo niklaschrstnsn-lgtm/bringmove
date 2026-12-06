@@ -10,6 +10,16 @@ if (config.dev && /^https:\/\//.test(config.publicUrl) && process.env.ALLOW_DEV_
 if (config.devOpenAdmin && !config.adminKey) console.warn('Achtung: DEV_OPEN_ADMIN=true – /api/admin/* ist ohne Anmeldung erreichbar. Nur lokal verwenden!');
 
 const app = await buildApp();
+
+// Erstes Inhaber-Konto der Support-Konsole aus OWNER_EMAIL/OWNER_PASSWORD (nur wenn es noch keinen Inhaber gibt)
+if (process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD) {
+  const { one } = await import('./db.ts');
+  const { createStaff } = await import('./staff.ts');
+  if (!one(`SELECT 1 FROM staff WHERE staff_role = 'owner'`)) {
+    try { createStaff({ email: process.env.OWNER_EMAIL, password: process.env.OWNER_PASSWORD, firstName: 'BringMove', lastName: 'Inhaber', role: 'owner' }); console.log(`Inhaber-Konto angelegt: ${process.env.OWNER_EMAIL} – OWNER_PASSWORD jetzt aus den Einstellungen entfernen.`); }
+    catch (e) { console.error('Inhaber-Konto konnte nicht angelegt werden:', (e as Error).message); }
+  }
+}
 await app.listen({ port: config.port, host: config.host });
 console.log(`BringMove API läuft auf ${config.publicUrl}/api`);
 if (!config.twilio.sid) console.log('SMS: Entwicklungsmodus – Nachrichten erscheinen in der Konsole und unter /api/admin/sms');
