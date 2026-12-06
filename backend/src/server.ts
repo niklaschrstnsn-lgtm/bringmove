@@ -21,8 +21,8 @@ if (process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD) {
   }
 }
 await app.listen({ port: config.port, host: config.host });
-// Fristen im Marktplatz (Reservierungen, automatischer Abschluss, Erinnerungen) auch ohne Anfragen prüfen
-{ const { marketTick } = await import('./market.ts'); setInterval(() => { try { marketTick(true); } catch (e) { console.error('marketTick:', (e as Error).message); } }, 5 * 60_000).unref(); }
+// Hintergrundaufgaben (jobs.ts): Fristen, Marktplatz, Suchaufträge, Sammel-E-Mails – jede Minute prüfen, was fällig ist
+{ const { runDueJobs } = await import('./jobs.ts'); setInterval(() => { try { runDueJobs(); } catch (e) { console.error('Hintergrundaufgaben:', (e as Error).message); } }, 60_000).unref(); }
 console.log(`BringMove API läuft auf ${config.publicUrl}/api`);
 if (!config.twilio.sid) {
   if (config.dev) console.log('SMS: Entwicklungsmodus – Nachrichten erscheinen in der Konsole und unter /api/admin/sms');

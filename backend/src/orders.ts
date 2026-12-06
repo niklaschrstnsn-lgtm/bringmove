@@ -3,7 +3,7 @@ import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
 import {
   ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, DISTRICTS, PRICE_HINT,
-  fail, str, num, street, district, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
+  fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
   money, code6, shortName, hm, km, etaMinutes,
 } from './domain.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
@@ -103,7 +103,7 @@ export function orderView(o: Row, auth: Auth) {
     });
   } else {
     const [lo, hi] = priceHintFor(o);
-    Object.assign(base, { myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: { min: lo, max: hi } });
+    Object.assign(base, { myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: { min: lo, max: hi, floor: minPriceFor(o, 0), floorPerHelper: 8, km: tripKm(o) } });
   }
   return base;
 }
@@ -126,12 +126,24 @@ export function carryFrom(b: Record<string, any>) {
   return { helpers: int(b.helpers, 0, 2, 0), pickupFloor: int(b.pickupFloor, -1, 20, 0), pickupElevator: !!b.pickupElevator, dropFloor: int(b.dropFloor, -1, 20, 0), dropElevator: !!b.dropElevator };
 }
 export const carryOut = (o: Row) => ({ helpers: o.helpers ?? 0, pickupFloor: o.pickup_floor ?? 0, pickupElevator: !!o.pickup_elevator, dropFloor: o.drop_floor ?? 0, dropElevator: !!o.drop_elevator });
-/** Preisspanne: Größe + 15 € je Helfer + 2 € je Stockwerk ohne Aufzug (nur Orientierung, Fahrer entscheiden frei) */
-export function priceHintFor(o: Row): [number, number] {
+/** Entfernung Abholung → Lieferung (Stadtteil-Mittelpunkte, Luftlinie in km) */
+export function tripKm(o: Row): number | null {
+  const a = DISTRICTS[o.pickup_zip], b = DISTRICTS[o.drop_zip];
+  return a && b ? Math.round(km(a, b) * 10) / 10 : null;
+}
+const FREE_KM = 4, EURO_PER_KM = 1, MAX_KM_EXTRA = 15;
+/** Preisempfehlung (keine Garantie, Fahrer entscheiden frei): Größe + Entfernung über 4 km (1 €/km, max. 15 €)
+ *  + 15 € je Helfer + 2 € je Stockwerk ohne Aufzug */
+export function priceHintFor(o: Row, helpers = o.helpers ?? 0): [number, number] {
   const [lo, hi] = PRICE_HINT[o.size];
   const stairs = (o.pickup_elevator ? 0 : Math.max(0, o.pickup_floor ?? 0)) + (o.drop_elevator ? 0 : Math.max(0, o.drop_floor ?? 0));
-  const extra = (o.helpers ?? 0) * 15 + stairs * 2;
+  const dist = Math.min(MAX_KM_EXTRA, Math.round(Math.max(0, (tripKm(o) ?? 0) - FREE_KM) * EURO_PER_KM));
+  const extra = helpers * 15 + stairs * 2 + dist;
   return [lo + extra, hi + extra];
+}
+/** Untergrenze gegen Preisdumping: 60 % des unteren Richtwerts (ohne Entfernung/Stockwerke) + 8 € je Helfer, mind. 5 € */
+export function minPriceFor(o: Row, helpers = o.helpers ?? 0): number {
+  return Math.max(5, Math.round(PRICE_HINT[o.size][0] * 0.6) + helpers * 8);
 }
 
 export function createOrder(auth: Auth, b: Record<string, any>) {
@@ -145,8 +157,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const value = raw === '' ? 0 : Math.round(Number(raw) * 100);
   if (!Number.isFinite(value) || value < 0 || value > 1_000_000_00) fail(400, 'validation', 'Bitte prüfe den Warenwert.');
   if (MAX_VALUE_CENTS && value > MAX_VALUE_CENTS) fail(400, 'value_too_high', `Aktuell sind nur Gegenstände bis ${MAX_VALUE_CENTS / 100} € Warenwert möglich.`);
-  const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
-  const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
+  const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = servicedDistrict(pZip, 'Abholung');
+  const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = servicedDistrict(dZip, 'Lieferung');
   // Verkäufer: Name (für die Klingel) und Handynummer sind freiwillig. Ohne Nummer geht keine SMS raus –
   // der Kunde gibt den Abholcode dann selbst weiter (z. B. im Kleinanzeigen-Chat), siehe confirmWithOffer.
   const seller = str(b, 'sellerName', { optional: true, max: 80 });
@@ -318,6 +330,8 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   // Helfer, die der Fahrer mitbringt (im Preis enthalten); ohne Angabe wie in der Anfrage
   const helpers = b.helpers === undefined || b.helpers === null || b.helpers === '' ? (o.helpers ?? 0) : Number(b.helpers);
   if (!Number.isInteger(helpers) || helpers < 0 || helpers > 2) fail(400, 'validation', 'Bitte gib an, wie viele Helfer du mitbringst (0–2).');
+  const floor = minPriceFor(o, helpers);
+  if (cents < floor * 100) fail(400, 'price_too_low', `Der Mindestpreis für diesen Auftrag liegt bei ${money(floor * 100)}${helpers ? ` (inkl. ${helpers} Helfer)` : ''}. So bleibt die Arbeit fair bezahlt.`);
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
   if (existing) run(`UPDATE offers SET price_cents = ?, helpers = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, helpers, now(), existing.id);

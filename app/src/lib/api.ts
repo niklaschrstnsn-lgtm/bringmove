@@ -98,7 +98,7 @@ export type Me = {
   avatarUrl?: string | null;
   company?: Company | null;
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
-  settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
+  settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
   driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; rating: number | null; ratingCount: number; completedRides: number };
 };
@@ -126,7 +126,7 @@ export type Order = {
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; helpers: number | null; status: string; at: number } | null; priceHint?: { min: number; max: number };
+  myOffer?: { id: string; price: number; helpers: number | null; status: string; at: number } | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;
@@ -209,4 +209,7 @@ export type Purchase = {
 export type MarketPayment = { test: boolean; status: 'captured' | 'refunded' | null; paidAt: number | null; refundedAt: number | null;
   lines: { kind: 'item' | 'buyer_fee' | 'transport'; label: string; amount: number; status?: string }[]; total?: number; itemTotal?: number;
   payout?: { amount?: number; status: 'held' | 'released' | 'refunded' | null; label: string; releasedAt?: number | null } };
+/** Suchauftrag: gespeicherte Marktplatz-Suche mit Benachrichtigung bei neuen Treffern */
+export type MarketQuery = Partial<Record<'q' | 'cat' | 'cond' | 'min' | 'max' | 'free' | 'bringmove' | 'sellerType' | 'zip' | 'radius', string>>;
+export type SavedSearch = { id: string; name: string; query: MarketQuery; summary: string; notify: boolean; createdAt: number; newCount: number };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number };

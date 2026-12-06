@@ -23,6 +23,8 @@ function JobBody({ o }: { o: Order }) {
   const wanted = o.carry?.helpers ?? 0;
   const [helpers, setHelpers] = useState<number>(() => o.myOffer?.helpers ?? wanted);
   const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
+  // Mindestpreis gegen Dumping (Backend: minPriceFor) – steigt je mitgebrachtem Helfer
+  const floor = (o.priceHint?.floor ?? 5) + helpers * (o.priceHint?.floorPerHelper ?? 0);
   const mine = o.myOffer, pending = mine?.status === 'pending';
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
@@ -31,7 +33,7 @@ function JobBody({ o }: { o: Order }) {
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>
-        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
+        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
       <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}>{o.image && <Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />}</View>
@@ -55,10 +57,12 @@ function JobBody({ o }: { o: Order }) {
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
         {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{pending ? 'Angebot ändern' : 'Dein Angebot'}</T><T size={13} color={C.muted}>Empfohlen: {lo}–{hi} €</T></View>
+          <T size={13} color={C.muted}>{`${o.priceHint?.km != null ? `Strecke ca. ${String(o.priceHint.km).replace('.', ',')} km (Luftlinie) · ` : ''}Mindestpreis ${money(floor)}${helpers ? ` inkl. ${helpers} Helfer` : ''}`}</T>
+          {p < floor && <Info tone="grey" icon="alert">{`Unter ${money(floor)} kannst du für diesen Auftrag nicht anbieten – so bleibt die Arbeit fair bezahlt.`}</Info>}
           <Card padded style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Pressable onPress={() => setPrice(Math.max(5, p - 0.5))} style={stepBtn} accessibilityLabel="Weniger"><T w="bold" size={24} color={C.blue}>−</T></Pressable>
+            <Pressable onPress={() => setPrice(Math.max(floor, p - 0.5))} style={stepBtn} accessibilityLabel="Weniger" accessibilityRole="button"><T w="bold" size={24} color={C.blue}>−</T></Pressable>
             <T w="extrabold" size={34} color={C.navy}>{money(p)}</T>
-            <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr"><Icon name="plus" size={20} color={C.blue} /></Pressable>
+            <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr" accessibilityRole="button"><Icon name="plus" size={20} color={C.blue} /></Pressable>
           </Card>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>
           <T w="bold" size={16} color={C.navy}>Helfer, die du mitbringst</T>

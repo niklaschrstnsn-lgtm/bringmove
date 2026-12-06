@@ -7,12 +7,12 @@ import { HeaderSub, Icon, T, ToastView } from '@/components/ui';
 import { C, F } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
 import { get, post, type Message, type Thread } from '@/lib/api';
-import { hm } from '@/lib/format';
+import { hm, contactHint, CONTACT_WARNING } from '@/lib/format';
 
 export default function Chat() {
   const { thread, draft } = useLocalSearchParams<{ thread: string; draft?: string }>();
   const key = decodeURIComponent(thread);
-  const { me } = useSession();
+  const { me, showToast } = useSession();
   const insets = useSafeAreaInsets();
   const msgs = useQuery({ queryKey: ['messages', key], queryFn: () => get<Message[]>(`/threads/${encodeURIComponent(key)}/messages`), refetchInterval: 3000 });
   const threads = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads') });
@@ -20,7 +20,15 @@ export default function Chat() {
   const [text, setText] = useState(draft ?? '');
   const scroll = useRef<any>(null);
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length]);
-  const send = async (body = text) => { if (!body.trim()) return; setText(''); await post(`/threads/${encodeURIComponent(key)}/messages`, { body }); refreshAll(); };
+  const send = async (body = text) => {
+    if (!body.trim()) return; setText('');
+    const r = await post<{ ok: boolean; warning?: { found: string[]; text: string } }>(`/threads/${encodeURIComponent(key)}/messages`, { body });
+    if (r?.warning) showToast({ title: `${r.warning.found.join(', ')} erkannt`, text: r.warning.text });
+    refreshAll();
+  };
+  // Vor Kauf/Buchung: Hinweis, sobald Telefonnummer, E-Mail, IBAN o. Ä. im Entwurf steht (backend/src/contact.ts)
+  const warns = key.startsWith('item:') || key.startsWith('listing:');
+  const hint = warns ? contactHint(text) : [];
   const aboutListing = key.startsWith('listing:'); // Fragen zu einem Festpreis-Angebot, vor der Buchung
   const isSupport = key.startsWith('support:');
   const quick = isSupport ? [] : aboutListing
@@ -40,8 +48,10 @@ export default function Chat() {
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
         {canWrite ? <>
           {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
+          {hint.length > 0 && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 12, padding: 10 }}>
+            <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}><T w="bold" size={13}>{hint.join(', ')} erkannt. </T>{CONTACT_WARNING}</T></View>}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <TextInput value={text} onChangeText={setText} placeholder="Nachricht schreiben …" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()} returnKeyType="send"
+            <TextInput value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()} returnKeyType="send"
               style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             <Pressable onPress={() => send()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Senden"><Icon name="send" size={20} color="#fff" /></Pressable>
           </View>

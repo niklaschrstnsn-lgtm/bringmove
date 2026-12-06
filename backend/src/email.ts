@@ -201,8 +201,48 @@ export function notifyEmail(userId: string, n: { type: string; title: string; bo
   if (mail) void sendSafe(u.email, 'event', mail);
 }
 
+/* ---------------- Sammel-E-Mail statt Push (Roadmap P2: E-Mail als Fallback) ----------------
+ * Wer keine Push-Mitteilungen bekommt (Web-App, Push nicht erlaubt), verpasst sonst alles, was nur in der App
+ * steht (neue Angebote, Nachrichten, Treffer für Suchaufträge …). Job „email.digest“ (alle 10 Min.):
+ * ungelesene Benachrichtigungen, die älter als 15 Minuten sind und noch keine eigene E-Mail hatten, gehen als
+ * eine Sammel-E-Mail raus – höchstens alle 3 Stunden je Konto. Abschaltbar unter Benachrichtigungen → „E-Mails“
+ * (wichtige Meldungen kommen weiter einzeln, siehe EVENT_MAIL). Wer Push hat, bekommt keine Sammel-E-Mail. */
+export const DIGEST_DELAY = 15 * 60_000, DIGEST_GAP = 3 * 3600_000, DIGEST_MAX_AGE = 2 * 86400_000;
+const DIGEST_MAX_LINES = 8;
+export function sendDigests() {
+  const t = now();
+  const pending = all(`SELECT * FROM notifications WHERE emailed_at IS NULL AND created_at < ? ORDER BY created_at`, t - DIGEST_DELAY);
+  const byUser = new Map<string, typeof pending>();
+  for (const n of pending) { const l = byUser.get(n.user_id) ?? []; l.push(n); byUser.set(n.user_id, l); }
+  let sent = 0;
+  for (const [uid, list] of byUser) {
+    const done = (rows: typeof list) => { for (const n of rows) run('UPDATE notifications SET emailed_at = ? WHERE id = ?', t, n.id); };
+    const u = one('SELECT email, settings, deleted_at, blocked_at FROM users WHERE id = ?', uid);
+    const s = JSON.parse(u?.settings || '{}');
+    const hasPush = !!one('SELECT 1 FROM push_tokens WHERE user_id = ?', uid);
+    // Schon gelesen, zu alt, schon einzeln verschickt (EVENT_MAIL) oder nicht erwünscht → nur abhaken
+    const wanted = list.filter(n => !n.read && t - n.created_at < DIGEST_MAX_AGE && !(EVENT_MAIL[n.type] && (n.important || (s.updates !== false && s.emails !== false)))
+      && (n.important || s.updates !== false));
+    if (!u || u.deleted_at || u.blocked_at || hasPush || s.emails === false || !wanted.length) { done(list); continue; }
+    if (one('SELECT 1 FROM email_outbox WHERE to_email = ? AND template = ? AND created_at > ?', u.email, 'digest', t - DIGEST_GAP)) continue; // später gebündelt
+    const shown = wanted.slice(-DIGEST_MAX_LINES).reverse();
+    const more = wanted.length - shown.length;
+    void sendSafe(u.email, 'digest', {
+      subject: wanted.length === 1 ? wanted[0].title : `${wanted.length} neue Benachrichtigungen bei BringMove`,
+      heading: wanted.length === 1 ? 'Neu bei BringMove' : `${wanted.length} neue Benachrichtigungen`,
+      preheader: wanted[wanted.length - 1].title,
+      lines: ['Das ist passiert, seit du zuletzt in der App warst:'],
+      details: shown.map(n => [n.title, n.body] as [string, string]),
+      button: { label: 'BringMove öffnen', url: `${config.publicUrl}/app/notifications` },
+      after: [...(more > 0 ? [`… und ${more} weitere in der App.`] : []), 'Du bekommst diese Zusammenfassung, weil auf deinem Gerät keine Push-Mitteilungen aktiv sind. Abbestellen: Profil → Benachrichtigungen → „Zusammenfassung per E-Mail“.'],
+    });
+    done(list); sent++;
+  }
+  return sent;
+}
+
 /* ---------------- Versand ---------------- */
-export async function sendEmail(to: string, template: keyof typeof templates | 'event', mail: Mail) {
+export async function sendEmail(to: string, template: keyof typeof templates | 'event' | 'digest', mail: Mail) {
   const { subject, html, text } = render(mail);
   const useBrevo = config.email.provider === 'brevo' && config.email.brevoKey && config.email.fromAddress;
   let status = useBrevo ? 'queued' : 'dev-outbox';
@@ -226,7 +266,7 @@ export async function sendEmail(to: string, template: keyof typeof templates | '
   return status;
 }
 /** Versand, der eine Anfrage nie scheitern lässt (Fehler stehen im Postausgang) */
-export const sendSafe = (to: string, template: keyof typeof templates | 'event', mail: Mail) => sendEmail(to, template, mail).catch(() => 'error');
+export const sendSafe = (to: string, template: keyof typeof templates | 'event' | 'digest', mail: Mail) => sendEmail(to, template, mail).catch(() => 'error');
 
 /* ---------------- Drosselung (pro Client und Adresse, in der DB: ratelimit.ts) ---------------- */
 const throttle = (key: string, limit: number, windowMs: number) => rlThrottle('mail:' + key, limit, windowMs);

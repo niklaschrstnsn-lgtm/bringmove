@@ -9,10 +9,12 @@ function R({ label, on, onChange, locked }: { label: string; on: boolean; onChan
 }
 export default function Settings() {
   const me = useMe(); const { run } = useAction();
-  const set = (k: 'updates' | 'reminders', v: boolean) => run(() => patch('/me', { settings: { [k]: v } }));
+  const set = (k: 'updates' | 'reminders' | 'emails', v: boolean) => run(() => patch('/me', { settings: { [k]: v } }));
   return <Screen header={<HeaderSub title="Benachrichtigungen" />}>
     <T w="bold" size={18} color={C.navy}>Optional</T>
     <R label="Auftrags- und Angebotsupdates" on={me.settings.updates} onChange={v => set('updates', v)} /><R label="Zeitkritische Erinnerungen" on={me.settings.reminders} onChange={v => set('reminders', v)} />
+    <R label="Zusammenfassung per E-Mail" on={me.settings.emails !== false} onChange={v => set('emails', v)} />
+    <T size={13.5} color={C.muted}>Ohne Push-Mitteilungen (z. B. im Browser) schicken wir ungelesene Meldungen gesammelt per E-Mail – höchstens alle 3 Stunden.</T>
     <T w="bold" size={18} color={C.navy}>Immer aktiv</T>
     <R label="Probleme und Stornierungen" on locked /><R label="Sicherheitsrelevante Schritte" on locked />
     <Info>Diese Meldungen kannst du nicht abschalten. In der App bleiben alle Meldungen sichtbar.</Info>

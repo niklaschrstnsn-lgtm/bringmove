@@ -99,7 +99,7 @@ function Header() {
       <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 }}>
         <Logo height={30} />
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel="Benachrichtigungen">
+        <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Benachrichtigungen">
           <Icon name="bell" size={26} />
           {!!me?.unreadNotifications && <View style={{ position: 'absolute', top: -1, right: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#E5322D', borderWidth: 2, borderColor: '#fff' }} />}
         </Pressable>

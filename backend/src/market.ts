@@ -19,7 +19,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
-import { fail, str, street, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
+import { fail, str, street, zipServiced, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
 import { uploadUrl, orderListeners } from './orders.ts';
@@ -104,7 +104,7 @@ function parseItem(uid: string, b: Body, partial = false) {
     if (t === 'free') out.price_cents = 0;
     else { const v = Number(String(b.price ?? '').replace(',', '.')); if (!Number.isFinite(v) || v < 1 || v > 50_000) fail(400, 'validation', 'Bitte gib einen Preis zwischen 1 und 50.000 € an.'); out.price_cents = Math.round(v * 100); }
   }
-  if (!partial || 'zip' in b) { const z = str(b, 'zip'); if (!DISTRICTS[z]) fail(400, 'service_area', 'Der Marktplatz ist zum Start nur für Darmstadt und Umgebung verfügbar. Bitte wähle deinen Stadtteil.'); out.zip = z; }
+  if (!partial || 'zip' in b) { const z = str(b, 'zip'); if (!DISTRICTS[z]) fail(400, 'service_area', 'Der Marktplatz ist zum Start nur für Darmstadt und Umgebung verfügbar. Bitte wähle deinen Stadtteil.'); if (!zipServiced(z)) fail(400, 'service_area', `In ${DISTRICTS[z].name} nehmen wir gerade keine neuen Inserate an.`); out.zip = z; }
   if (!partial || 'size' in b) { const s = str(b, 'size'); if (!(SIZES as readonly string[]).includes(s)) fail(400, 'validation', 'Bitte gib die Größe an.'); out.size = s; }
   if (!partial || 'pickup' in b || 'bringmove' in b) {
     out.pickup = b.pickup === false ? 0 : 1; out.bringmove = b.bringmove === false ? 0 : 1;
@@ -222,6 +222,113 @@ function transportOut(p: Row) {
   if (!o) return null;
   return { id: o.id, status: o.status, statusLabel: ORDER_LABEL[o.status] ?? o.status, date: o.win_date, slot: o.win_slot, driver: o.driver_id ? userName(o.driver_id) : null };
 }
+/* ---------- Suche (gemeinsam für Suchanfragen und Suchaufträge) ---------- */
+/** WHERE-Bedingungen einer Marktplatz-Suche (nur sichtbare Inserate aktiver Verkäufer) */
+export function searchWhere(q: Record<string, any>) {
+  const where = [`i.status = 'active'`, 'i.expires_at > ?', 'i.deleted_at IS NULL', 'u.deleted_at IS NULL', 'u.blocked_at IS NULL']; const p: any[] = [now()];
+  if (q.cat) { where.push('i.category = ?'); p.push(q.cat); }
+  if (q.cond) { const c = String(q.cond).split(',').filter(x => CONDITIONS[x]); if (c.length) { where.push(`i.condition IN (${c.map(() => '?').join(',')})`); p.push(...c); } }
+  if (q.min) { where.push('i.price_cents >= ?'); p.push(Math.round(Number(q.min) * 100) || 0); }
+  if (q.max) { where.push('i.price_cents <= ?'); p.push(Math.round(Number(q.max) * 100) || 0); }
+  if (q.free === '1') where.push(`i.price_type = 'free'`);
+  if (q.bringmove === '1') where.push('i.bringmove = 1');
+  if (q.sellerType === 'business') where.push('i.is_business = 1'); else if (q.sellerType === 'private') where.push('i.is_business = 0');
+  if (q.seller) { where.push('i.seller_id = ?'); p.push(q.seller); }
+  // Suche in SQL über den vorbereiteten Suchtext (klein geschrieben); jedes Wort muss vorkommen
+  const words = String(q.q ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
+  for (const w of words) { where.push(`i.search_text LIKE ? ESCAPE '\\'`); p.push(`%${w.replace(/[\\%_]/g, c => '\\' + c)}%`); }
+  return { where, p };
+}
+
+/* Suchaufträge: gespeicherte Suche + Benachrichtigung bei neuen Treffern (Job „market.searches“, alle 5 Min.,
+ * zusätzlich direkt nach dem Einstellen/Freigeben eines Inserats). Höchstens eine Benachrichtigung je
+ * Suchauftrag und Stunde; Treffer stehen in saved_search_hits (jeder Artikel nur einmal je Suchauftrag). */
+export const MAX_SAVED_SEARCHES = 20;
+const SEARCH_KEYS = ['q', 'cat', 'cond', 'min', 'max', 'free', 'bringmove', 'sellerType', 'zip', 'radius'] as const;
+const SEARCH_NOTIFY_GAP = 3600_000;
+/** Nur bekannte, gültige Felder einer Suche übernehmen (leere weglassen) */
+export function cleanQuery(b: Record<string, any>) {
+  const q: Record<string, string> = {};
+  for (const k of SEARCH_KEYS) { const v = b?.[k]; if (v !== undefined && v !== null && String(v).trim() !== '') q[k] = String(v).trim().slice(0, 80); }
+  if (q.cat && !MARKET_CATEGORIES.some(c => c.id === q.cat)) delete q.cat;
+  if (q.cond) { q.cond = q.cond.split(',').filter(c => CONDITIONS[c]).join(','); if (!q.cond) delete q.cond; }
+  for (const k of ['min', 'max'] as const) if (q[k] && !(Number(q[k]) >= 0)) delete q[k];
+  if (q.free && q.free !== '1') delete q.free; if (q.bringmove && q.bringmove !== '1') delete q.bringmove;
+  if (q.sellerType && !['private', 'business'].includes(q.sellerType)) delete q.sellerType;
+  if (q.zip && !DISTRICTS[q.zip]) { delete q.zip; delete q.radius; }
+  if (q.radius && (!q.zip || !(Number(q.radius) > 0))) delete q.radius;
+  return q;
+}
+/** Kurze Beschreibung für Liste und Benachrichtigung, z. B. „Sofa · Möbel & Wohnen · bis 100 € · 5 km um Bessungen“ */
+export function describeQuery(q: Record<string, string>) {
+  const parts: string[] = [];
+  if (q.q) parts.push(`„${q.q}“`);
+  if (q.cat) parts.push(MARKET_CATEGORIES.find(c => c.id === q.cat)?.name ?? q.cat);
+  if (q.min && q.max) parts.push(`${q.min}–${q.max} €`); else if (q.max) parts.push(`bis ${q.max} €`); else if (q.min) parts.push(`ab ${q.min} €`);
+  if (q.cond) parts.push(q.cond.split(',').map(c => CONDITIONS[c]).join('/'));
+  if (q.free) parts.push('zu verschenken'); if (q.bringmove) parts.push('Lieferung möglich');
+  if (q.sellerType) parts.push(q.sellerType === 'business' ? 'Händler' : 'Privat');
+  if (q.zip) parts.push(q.radius ? `${q.radius} km um ${DISTRICTS[q.zip].name}` : `nahe ${DISTRICTS[q.zip].name}`);
+  return parts.join(' · ') || 'Alle Inserate';
+}
+/** Treffer eines Suchauftrags unter den Inseraten, die seit `since` veröffentlicht wurden */
+function newMatches(userId: string, q: Record<string, string>, since: number) {
+  const { where, p } = searchWhere(q);
+  where.push('i.published_at > ?', 'i.seller_id != ?'); p.push(since, userId);
+  let rows = all(`SELECT i.* FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')} ORDER BY i.published_at DESC LIMIT 200`, ...p);
+  if (q.zip && q.radius) { const from = DISTRICTS[q.zip], r = Number(q.radius); rows = rows.filter(i => { const d = DISTRICTS[i.zip]; return !d || km(from, d) <= r; }); }
+  return rows;
+}
+/** Alle Suchaufträge prüfen, neue Treffer merken und (gebündelt) benachrichtigen */
+export function checkSavedSearches() {
+  const t = now();
+  for (const s of all(`SELECT s.* FROM saved_searches s JOIN users u ON u.id = s.user_id WHERE u.deleted_at IS NULL AND u.blocked_at IS NULL`)) {
+    const q = JSON.parse(s.query);
+    const fresh = newMatches(s.user_id, q, Math.max(s.created_at, t - 14 * DAY))
+      .filter(i => !one('SELECT 1 FROM saved_search_hits WHERE search_id = ? AND item_id = ?', s.id, i.id));
+    if (!fresh.length) continue;
+    tx(() => { for (const i of fresh) run('INSERT OR IGNORE INTO saved_search_hits (search_id, item_id, created_at) VALUES (?,?,?)', s.id, i.id, t); });
+    if (!s.notify || (s.last_notified_at && t - s.last_notified_at < SEARCH_NOTIFY_GAP)) continue;
+    const unseen = one('SELECT COUNT(*) n FROM saved_search_hits WHERE search_id = ? AND created_at > ?', s.id, s.seen_at)!.n;
+    const first = fresh[0];
+    notify(s.user_id, {
+      type: 'saved_search', title: unseen === 1 ? `Neuer Treffer für ${s.name}` : `${unseen} neue Treffer für ${s.name}`,
+      body: `Zum Beispiel „${first.title}“ ${first.price_type === 'free' ? '(zu verschenken)' : `für ${money(first.price_cents)}`} in ${DISTRICTS[first.zip]?.name ?? 'Darmstadt'}.`,
+      link: { screen: 'market/search', params: { id: s.id } },
+    });
+    run('UPDATE saved_searches SET last_notified_at = ? WHERE id = ?', t, s.id);
+  }
+}
+const searchOut = (s: Row) => {
+  const q = JSON.parse(s.query);
+  return { id: s.id, name: s.name, query: q, summary: describeQuery(q), notify: !!s.notify, createdAt: s.created_at,
+    newCount: one('SELECT COUNT(*) n FROM saved_search_hits h JOIN items i ON i.id = h.item_id WHERE h.search_id = ? AND h.created_at > ? AND i.status = \'active\' AND i.expires_at > ?', s.id, s.seen_at, now())!.n };
+};
+function registerSavedSearchRoutes(app: FastifyInstance) {
+  const mine = (uid: string, sid: string) => one('SELECT * FROM saved_searches WHERE id = ? AND user_id = ?', sid, uid) ?? fail(404, 'not_found', 'Suchauftrag nicht gefunden.');
+  app.get('/api/market/searches', async req => { const a = requireAuth(req); return all('SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at DESC', a.userId).map(searchOut); });
+  app.post('/api/market/searches', async req => {
+    const a = requireAuth(req), b = B(req);
+    const q = cleanQuery(b.query ?? {});
+    const json = JSON.stringify(Object.fromEntries(Object.entries(q).sort()));
+    const dup = all('SELECT * FROM saved_searches WHERE user_id = ?', a.userId).find(s => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(s.query)).sort())) === json);
+    if (dup) fail(409, 'duplicate', 'Diese Suche hast du schon gespeichert.');
+    if (one('SELECT COUNT(*) n FROM saved_searches WHERE user_id = ?', a.userId)!.n >= MAX_SAVED_SEARCHES) fail(409, 'too_many', `Du kannst höchstens ${MAX_SAVED_SEARCHES} Suchaufträge speichern. Lösche einen alten.`);
+    const name = (str(b, 'name', { optional: true, max: 60 }) || (q.q ? `„${q.q}“` : describeQuery(q))).slice(0, 60);
+    const sid = id('ss'), t = now();
+    run('INSERT INTO saved_searches (id, user_id, name, query, notify, created_at, seen_at) VALUES (?,?,?,?,?,?,?)', sid, a.userId, name, JSON.stringify(q), b.notify === false ? 0 : 1, t, t);
+    return searchOut(mine(a.userId, sid)!);
+  });
+  app.patch('/api/market/searches/:sid', async req => {
+    const a = requireAuth(req), b = B(req); const s = mine(a.userId, P(req).sid)!;
+    if (typeof b.notify === 'boolean') run('UPDATE saved_searches SET notify = ? WHERE id = ?', b.notify ? 1 : 0, s.id);
+    if ('name' in b) run('UPDATE saved_searches SET name = ? WHERE id = ?', str(b, 'name', { max: 60 }), s.id);
+    return searchOut(mine(a.userId, s.id)!);
+  });
+  app.post('/api/market/searches/:sid/seen', async req => { const a = requireAuth(req); const s = mine(a.userId, P(req).sid)!; run('UPDATE saved_searches SET seen_at = ? WHERE id = ?', now(), s.id); return searchOut(mine(a.userId, s.id)!); });
+  app.delete('/api/market/searches/:sid', async req => { const a = requireAuth(req); const s = mine(a.userId, P(req).sid)!; tx(() => { run('DELETE FROM saved_search_hits WHERE search_id = ?', s.id); run('DELETE FROM saved_searches WHERE id = ?', s.id); }); return { ok: true }; });
+}
+
 /** Marktplatz-Kategorie → Transport-Kategorie (domain.ts CATEGORIES) */
 const TRANSPORT_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektrogeräte', elektronik: 'Elektrogeräte', fahrrad: 'Fahrrad & Sport', sport: 'Fahrrad & Sport' };
 /** Käufer bucht den Transport: Angaben kommen aus Kauf und Inserat, Abholadresse und Telefon vom Verkäufer (nicht vom Käufer) */
@@ -320,6 +427,8 @@ export function onAccountDeleted(uid: string) {
   for (const p of all(`SELECT * FROM purchases WHERE buyer_id = ? AND status IN ('requested','accepted','paid','disputed')`, uid)) cancelPurchase(p, uid, 'Der Käufer hat sein Konto gelöscht.');
   run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE buyer_id = ? AND status = 'pending'`, now(), uid);
   run('DELETE FROM favorites WHERE user_id = ?', uid);
+  run('DELETE FROM saved_search_hits WHERE search_id IN (SELECT id FROM saved_searches WHERE user_id = ?)', uid);
+  run('DELETE FROM saved_searches WHERE user_id = ?', uid);
 }
 function cancelPurchase(p: Row, by: string, reason: string) {
   run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id);
@@ -394,23 +503,13 @@ export function registerMarketRoutes(app: FastifyInstance) {
   // Suchtext für ältere Inserate nachtragen (einmalig, danach bei jeder Änderung)
   for (const i of all('SELECT id, title, description, category FROM items WHERE search_text IS NULL')) run('UPDATE items SET search_text = ? WHERE id = ?', searchText(i.title, i.description, i.category), i.id);
   registerMarketStaffRoutes(app);
+  registerSavedSearchRoutes(app);
   app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
 
   /* Suche (auch ohne Anmeldung) */
   app.get('/api/market/items', async req => {
     const a = optAuth(req), q = Q(req);
-    const where = [`i.status = 'active'`, 'i.expires_at > ?', 'i.deleted_at IS NULL', 'u.deleted_at IS NULL', 'u.blocked_at IS NULL']; const p: any[] = [now()];
-    if (q.cat) { where.push('i.category = ?'); p.push(q.cat); }
-    if (q.cond) { const c = q.cond.split(',').filter(x => CONDITIONS[x]); if (c.length) { where.push(`i.condition IN (${c.map(() => '?').join(',')})`); p.push(...c); } }
-    if (q.min) { where.push('i.price_cents >= ?'); p.push(Math.round(Number(q.min) * 100) || 0); }
-    if (q.max) { where.push('i.price_cents <= ?'); p.push(Math.round(Number(q.max) * 100) || 0); }
-    if (q.free === '1') where.push(`i.price_type = 'free'`);
-    if (q.bringmove === '1') where.push('i.bringmove = 1');
-    if (q.sellerType === 'business') where.push('i.is_business = 1'); else if (q.sellerType === 'private') where.push('i.is_business = 0');
-    if (q.seller) { where.push('i.seller_id = ?'); p.push(q.seller); }
-    // Suche in SQL über den vorbereiteten Suchtext (klein geschrieben); jedes Wort muss vorkommen
-    const words = (q.q ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
-    for (const w of words) { where.push(`i.search_text LIKE ? ESCAPE '\\'`); p.push(`%${w.replace(/[\\%_]/g, c => '\\' + c)}%`); }
+    const { where, p } = searchWhere(q);
     const from = q.zip && DISTRICTS[q.zip] ? q.zip : null;
     const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Math.max(1, Number(q.limit) || 40));
     const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
@@ -478,6 +577,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
       (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
       run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category), iid);
     });
+    if (!review) { try { checkSavedSearches(); } catch { /* Suchaufträge dürfen das Einstellen nie scheitern lassen */ } }
     return itemDetail(getItem(iid)!, a.userId);
   });
 
@@ -792,6 +892,7 @@ function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: st
 /* ---------- Datenauskunft ---------- */
 export function marketExport(uid: string) {
   return {
+    suchauftraege: all('SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at', uid).map(s => ({ name: s.name, suche: describeQuery(JSON.parse(s.query)), benachrichtigung: !!s.notify, angelegt: new Date(s.created_at).toISOString() })),
     inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: DISTRICTS[i.zip]?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id) })),
     kaeufeUndVerkaeufe: all('SELECT * FROM purchases WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at', uid, uid).map(p => ({ id: p.id, rolle: p.seller_id === uid ? 'Verkäufer' : 'Käufer', artikel: one('SELECT title FROM items WHERE id = ?', p.item_id)?.title, gegenseite: userName(p.seller_id === uid ? p.buyer_id : p.seller_id), preis: p.price_cents / 100, zahlung: p.payment_mode, uebergabe: p.handover, status: p.status, am: new Date(p.created_at).toISOString() })),
     preisvorschlaege: all('SELECT * FROM price_offers WHERE buyer_id = ? ORDER BY created_at', uid).map(f => ({ artikel: one('SELECT title FROM items WHERE id = ?', f.item_id)?.title, betrag: f.amount_cents / 100, status: f.status, am: new Date(f.created_at).toISOString() })),
@@ -870,7 +971,9 @@ export function registerMarketStaffRoutes(app: FastifyInstance) {
   });
   app.get('/api/staff/market/items', async req => { requireStaff(req, 'market.read'); return staffItems(Q(req).status || 'review'); });
   app.post('/api/staff/market/items/:iid/approve', async req => {
-    const s = requireStaff(req, 'market.moderate'); approveItem(P(req).iid, s.label); audit(s, 'Inserat freigegeben', P(req).iid); return { ok: true };
+    const s = requireStaff(req, 'market.moderate'); approveItem(P(req).iid, s.label); audit(s, 'Inserat freigegeben', P(req).iid);
+    try { checkSavedSearches(); } catch { /* nie die Freigabe scheitern lassen */ }
+    return { ok: true };
   });
   app.post('/api/staff/market/items/:iid/remove', async req => {
     const s = requireStaff(req, 'market.moderate'); const reason = str(B(req), 'reason', { min: 5, max: 300 });

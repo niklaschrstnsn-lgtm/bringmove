@@ -23,7 +23,7 @@ const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read', 'market.read'],
   support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate', 'market.moderate'],
   admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage', 'market.business'],
-  owner: ['staff.manage'],
+  owner: ['staff.manage', 'system.manage'],
 };
 export function permissionsOf(role: StaffRole) {
   const order = STAFF_ROLES.slice().reverse(); // viewer → owner
@@ -159,7 +159,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
 
   /* ===== Tickets (Support-Fälle aus der App) ===== */
   const ticketRow = (c: any) => ({
-    id: c.id, type: c.type, step: c.step, status: CASE_STEPS[c.step] ?? '–', priority: c.priority, createdAt: c.created_at, updatedAt: c.updated_at,
+    id: c.id, type: c.type, category: c.category ?? 'Allgemein', step: c.step, status: CASE_STEPS[c.step] ?? '–', priority: c.priority, createdAt: c.created_at, updatedAt: c.updated_at,
     user: { id: c.user_id, name: name(c.user_id), role: one('SELECT role FROM users WHERE id = ?', c.user_id)?.role },
     orderId: c.order_id, assignee: c.assignee_id ? { id: c.assignee_id, name: name(c.assignee_id) } : null,
     preview: String(c.description).slice(0, 140),

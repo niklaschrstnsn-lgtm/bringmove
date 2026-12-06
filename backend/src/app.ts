@@ -22,14 +22,20 @@ import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { reportIssue, reschedule, ISSUE_REASONS } from './issues.ts';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { stripMetadata } from './images.ts';
+import { classifyCase } from './triage.ts';
+import { registerServiceAreaRoutes } from './serviceareas.ts';
+import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
+import { sendDigests } from './email.ts';
+import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
 import { customerCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport } from './market.ts';
+import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -143,7 +149,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ('phone' in b) run('UPDATE users SET phone = ?, phone_verified = 0 WHERE id = ?', normPhone(str(b, 'phone')), a.userId);
     if (b.settings) {
       const cur = JSON.parse(one('SELECT settings FROM users WHERE id = ?', a.userId)!.settings);
-      for (const k of ['updates', 'reminders']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
+      for (const k of ['updates', 'reminders', 'emails']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
       run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(cur), a.userId);
     }
     return me(a.userId);
@@ -271,6 +277,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const name = `${randomBytes(16).toString('hex')}${extname(file!.filename || '') || '.jpg'}`;
     await pipeline(file!.file, createWriteStream(resolve(config.uploadDir, name)));
     if (file!.file.truncated) fail(413, 'too_large', 'Das Foto ist zu groß (max. 8 MB).');
+    // Standort, Gerät und Aufnahmezeit aus dem Foto entfernen (images.ts) – in der Browser-Demo gibt es keine Datei
+    { const path = resolve(config.uploadDir, name), raw = readFileSync(path) as unknown;
+      if (raw instanceof Uint8Array && raw.length) { const clean = stripMetadata(raw); if (clean !== raw) writeFileSync(path, clean); } }
     const uid = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', uid, a.userId, name, file!.mimetype, now());
     return { id: uid, url: O.uploadUrl(name) };
   });
@@ -477,7 +486,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
     postMessage(thread, a.userId, body);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
-    return { ok: true };
+    // Kontaktdaten vor Kauf/Auftrag: Nachricht geht raus, der Absender bekommt einen Hinweis (contact.ts)
+    const found = warnsInThread(thread) ? contactFindings(body) : [];
+    return found.length ? { ok: true, warning: { found, text: CONTACT_WARNING } } : { ok: true };
   });
 
   /* ================= Support-Fälle ================= */
@@ -494,7 +505,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     const n = one('SELECT COUNT(*) n FROM cases')!.n;
     const cid = `BM-${2051 + n}`;
     tx(() => {
-      run('INSERT INTO cases (id, user_id, order_id, type, description, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', cid, a.userId, orderId, type, desc, now(), now());
+      const tri = classifyCase(type, desc); // Kategorie + Start-Priorität (triage.ts), änderbar in der Konsole
+      run('INSERT INTO cases (id, user_id, order_id, type, description, created_at, updated_at, priority, category) VALUES (?,?,?,?,?,?,?,?,?)', cid, a.userId, orderId, type, desc, now(), now(), tri.priority, tri.category);
       photoIds.forEach(pid => { one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'); run('INSERT INTO case_photos (case_id, upload_id) VALUES (?,?)', cid, pid); });
       run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Meldung eingegangen', now());
       if (orderId) run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `Problem gemeldet (Fall ${cid})`, now());
@@ -552,6 +564,18 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerReceiptRoutes(app);
   registerPrivacyRoutes(app);
   registerSnippetRoutes(app);
+  registerServiceAreaRoutes(app);
+
+  /* ================= Hintergrundaufgaben (jobs.ts) ================= */
+  registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
+  registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
+  registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
+  registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());
+  registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
+  // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf
+  if (!process.env.NODE_TEST_CONTEXT) app.addHook('onResponse', async () => { pokeJobs(); });
+  app.get('/api/staff/jobs', async req => { requireStaff(req, 'stats.read'); return jobStatus(); });
+  app.post('/api/staff/jobs/run', async req => { const s = requireStaff(req, 'system.manage'); const ran = runDueJobs(true); audit(s, 'Hintergrundaufgaben manuell gestartet', null, ran.join(', ')); return jobStatus(); });
   // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;
