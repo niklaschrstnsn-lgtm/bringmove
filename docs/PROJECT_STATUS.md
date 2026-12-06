@@ -1,12 +1,12 @@
 # BringMove – Projektstand & Bestandsaufnahme
 
-Stand: 30.11.2026 · Pflege: CEO-Sitzung (Claude Code). Diese Datei ist der Einstieg für jede neue Sitzung – zusammen mit `CLAUDE.md`, `HUMAN_TASKS.md` und `docs/ROADMAP.md`.
+Stand: 06.12.2026 · Pflege: CEO-Sitzung (Claude Code). Diese Datei ist der Einstieg für jede neue Sitzung – zusammen mit `CLAUDE.md`, `HUMAN_TASKS.md`, `docs/ROADMAP.md` und dem langfristigen Plan `docs/MASTERPLAN.md` (Kauf-/Verkaufs-/Transportplattform, freigegeben 06.12.2026).
 
 ## Wiederaufnahme in einer neuen Sitzung
 1. `CLAUDE.md` (Arbeitsregeln, Zusammenarbeit mit den anderen Chats) und diese Datei lesen.
 2. `HUMAN_TASKS.md` prüfen: Hat der Eigentümer etwas erledigt? → Status anpassen, freigegebene Arbeit fortsetzen.
 3. `docs/ROADMAP.md`: nächsten offenen Punkt der höchsten Priorität nehmen.
-4. Vor jedem Abschluss: Prüfkette aus `CLAUDE.md` (Backend-Tests, App-Lint/Typecheck, Demo-Bundle, Klicktest im Browser).
+4. Vor jedem Abschluss: Prüfkette aus `CLAUDE.md` (Backend-Tests, App-Lint/Typecheck, Demo-Bundle, Klicktests `cd e2e && npm run e2e`).
 5. Ergebnis hier unter „Verlauf“ eintragen, `docs/DECISIONS.md` bei Grundsatzentscheidungen ergänzen.
 
 ## Architektur (kurz)
@@ -52,13 +52,19 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Verdienst, Provision 10 %, Auszahlungskonto (IBAN verschlüsselt), Auszahlung per SEPA-Datei | ✅ | |
 | Einsatzgebiet/Verfügbarkeit als Profilangabe, Fähigkeiten | ❌ | Roadmap P2 (Matching) |
 
+### Datenschutz
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Datenauskunft (Art. 15/20 DSGVO) als JSON: Profil → „Datenschutz & meine Daten“ → „Meine Daten herunterladen“ | ✅ | 06.12.2026, `GET /api/me/export` (`backend/src/privacy.ts`), ohne Passwort-Hash/Codes/IBAN, Dritte nur mit Vorname + Initial, 1× pro 5 Min. |
+
 ### Unternehmen, Helfer
 | Funktion | Stand | Anmerkung |
 |---|---|---|
 | Registrierung Transportunternehmen (Firmenprofil, Nachweise, Angebote unter Firmennamen, Auszahlung an Firma) | ✅ | PR #2 (Feature-Chat), im Branch der Support-Konsole enthalten. Modell: Fahrerkonto mit `drivers.account_type = 'company'` + Tabelle `companies` |
 | Mitarbeiter, Fahrzeuge, Teamzuordnung, Unternehmens-Dashboard | ❌ | vom Eigentümer zurückgestellt („noch nicht“) |
 | Firmenprüfung in der Support-Konsole (Firmendaten, Gewerbenachweis, Freigabe) | ✅ | 30.11.2026 |
-| Helfer (Rolle, Profil, Zuordnung, Vergütung) | ❌ | Roadmap P2 – Konzept in `docs/ROADMAP.md` |
+| Helfer im Angebot: Fahrer gibt an, wie viele Helfer er mitbringt („inkl. X Helfer“), Kunde sieht Abweichung zum Wunsch, Beleg nennt Helfer | ✅ | 06.12.2026 (`offers.helpers`) |
+| Helfer als eigene Rolle (Profil, Zuordnung, Vergütung) | ❌ | Roadmap P2 – Konzept in `docs/ROADMAP.md` |
 
 ### Betrieb / Support / Admin
 | Funktion | Stand | Anmerkung |
@@ -67,6 +73,8 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Tickets: Liste, Filter, Priorität, Zuweisung, Rückfrage, Abschluss, Wiedereröffnen, interne Notizen | ✅ | neu |
 | Support-Chat beantworten, Fahrer- und Identitätsprüfung, Nutzer- und Auftragsansicht, Auszahlungen, Team, Audit-Protokoll | ✅ | neu |
 | Statistik (Umsatz, Provision, Aufträge, Stornoquote, Angebote je Anfrage, Bewertungen; 7/30/90 Tage, Diagramm + Tabelle) | ✅ | 30.11.2026, ab Administration |
+| Textbausteine für Support-Chat und Ticket-Rückfragen (Kategorien, `{vorname}`, Verwaltung ab Administration, Audit) | ✅ | 06.12.2026 (`backend/src/snippets.ts`) |
+| Selfie-Warteschlange („Selfie in Prüfung“, Vergleich mit Ausweisfoto) | ✅ | 01.12.2026, Klicktest 06.12.2026 |
 | Moderation: Bewertungstext ausblenden (Sterne zählen weiter), Konto sperren/entsperren (nicht bei laufender Fahrt, beendet Sitzungen, zieht offene Angebote zurück) | ✅ | 30.11.2026, Audit-Protokoll |
 | Gutscheine, Konfiguration im Admin | ❌ | Roadmap P3 |
 | KI-Support | ❌ | Roadmap P3 – Konzept vorhanden, braucht Freigabe (Kosten) |
@@ -80,10 +88,11 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Browser-Demo (Artifact) | ✅ |
 | Test auf echtem Gerät | ❌ – H-06 |
 
-## Tests (letzter Lauf: 30.11.2026)
+## Tests (letzter Lauf: 06.12.2026)
 | Prüfung | Ergebnis |
 |---|---|
-| `cd backend && npm test` | 30/30 bestanden (inkl. Belege, Moderation, Kontosperre, Statistik) (inkl. Unternehmen aus PR #2 und Prüfunterlagen-Schutz) (u. a. kompletter Auftrag, Storno, Sitzungen, Auszahlung, E-Mail, Warteliste, Support-Konsole inkl. Rechte und Sperre) |
+| `cd backend && npm test` | 58/58 bestanden (u. a. kompletter Auftrag, Storno, Zahlung, Belege, Konsole inkl. Rechte, Helfer im Angebot, Datenauskunft, Textbausteine – `test/phase0.test.ts`) |
+| **Klicktests `cd e2e && npm run e2e`** (Playwright, baut die Demo; Konsole gegen echtes Backend mit frischer DB) | **10/10** in ~50 s: Kunde, Fahrer, Transportunternehmen, Gesamtablauf (Anfrage mit Helfern → Angebot „inkl. 1 Helfer“ → Abholung/Übergabe mit Code und Fotos → Bewertung → Beleg 54,00 € inkl. 2,00 € Servicepauschale), Festpreis-Angebot (anlegen → anschreiben → direkt buchen → bestätigen), Bildschirm-Durchlauf Kunde/Fahrer (Datenauskunft-Download, Hilfe, Benachrichtigungen, Support-Chat, Anfrage zurückziehen, Verdienst, Auszahlungskonto, Fahrzeug, Einsatzgebiet), Konsole (Selfie-Warteschlange, Textbausteine, Team, Support-Rechte, Handy-Breite) |
 | `cd backend && npx tsc --noEmit` | ohne Fehler |
 | Demo-Bundle `node demo/build.mjs` | baut |
 | Support-Konsole Klicktest (Playwright, Desktop 1360 px + Handy 390 px) | Anmeldung (falsch/richtig), Ticket prüfen/Priorität/Notiz/Rückfrage, Chat-Antwort, XSS-Text wird wörtlich angezeigt, Prüfungen, Nutzer, Aufträge, Auszahlungen, Mitarbeiter anlegen, Audit, Support-Rolle sieht keine Admin-Bereiche, kein horizontales Scrollen am Handy |
@@ -101,6 +110,7 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | B-4 | Ausweis-, Selfie- und Gewerbenachweis-Fotos waren nicht gespeichert bzw. öffentlich abrufbar → Prüfung war blind. | hoch | **Erledigt 30.11.2026:** Zuordnung (PR #2), Kunden-Ausweisfotos ebenfalls gespeichert, öffentlicher Abruf gesperrt (404), Anzeige nur ab Administration über `/api/staff/files/:id`, Abruf im Audit; getestet |
 
 ## Verlauf
+- **06.12.2026 (CEO-Chat)** – Masterplan Kauf/Verkauf/Transport (`docs/MASTERPLAN.md`) erstellt und freigegeben; Entscheidungen in `docs/DECISIONS.md` (Reihenfolge: erst Transport-Start, Provision 10 %, Marktplatz-Käufergebühr 5 % mind. 0,50 €, eine gemeinsame Zahlung, **keine Warenwert-Obergrenze** – `MAX_VALUE_CENTS = 0`, App/Website/FAQ angepasst). Neu: Helfer im Angebot, Datenauskunft, Textbausteine in der Konsole, Klicktest-Ordner `e2e/`. Bildschirm-Durchlauf – behoben: offene Anfrage ohne Angebote ließ sich nicht zurückziehen; Datenauskunft war unter „Benachrichtigungen“ versteckt (jetzt „Datenschutz & meine Daten“), dort führte „Konto löschen“ Fahrer ins Kundenprofil; Datenschutztext zu Prüfunterlagen veraltet; Support-Chat bot „Bitte klingeln“ an; Hilfe sagte „Zahlungen in Kürze“; Zurück-Pfeil, Glocke, Link-Buttons, Fotokacheln und Sterne ohne Button-Rolle (Screenreader). Backend 58/58, Klicktests 10/10.
 - **01.12.2026 (5)** – Tragehilfe (0–2 Helfer, Stockwerk/Aufzug je Adresse, Preisspanne) und Einsatzgebiet für Fahrer/Firmen (Stadtteil + Umkreis 2–25 km, Markt nach Umkreis mit Entfernung, Benachrichtigung bei neuen und wieder frei gewordenen Aufträgen nur im Umkreis, optional auch offline). Fahrer-Navigation mit Live-Karte. Testkonten des Eigentümers in der Demo. Backend 42/42.
 - **01.12.2026 (4)** – Live-Verfolgung: echte Karte (OpenStreetMap-Kacheln, ohne Schlüssel, Handy + Web), Fahrer mit Richtung, gefahrene Strecke, Restzeit und -km, Straßenname vom Handy-Geocoder, Standort alle 5 s. Optional `ORS_API_KEY` für Fahrzeit über echte Straßen. Demo simuliert die Fahrt (deutlich markiert).
 - **01.12.2026 (3)** – Kompletter Klick-Durchlauf Fahrer und Transportunternehmen gegen das echte Backend (Registrierung → Prüfung → online → Angebot → Abholung mit Code und Fotos → Übergabe → Bewertung → Bankkonto → Auszahlung → Beleg; Unternehmen bis online). Behoben: Führerschein fehlte im Onboarding (jetzt Pflicht: Vorder-/Rückseite, Prüfunterlage, in der Konsole sichtbar, DB-Migration), Eingabefelder ohne Screenreader-Beschriftung, falsche Meldung „1–2 Werktage“ bei sofortiger Freigabe. Backend 38/38.

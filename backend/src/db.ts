@@ -352,6 +352,16 @@ CREATE INDEX IF NOT EXISTS audit_log_time ON audit_log(created_at);
 
 export type Row = Record<string, any>;
 
+/** Startvorlagen für Textbausteine (Titel, Kategorie, Text) – {vorname} ersetzt die Konsole */
+const SNIPPET_DEFAULTS: [string, string, string][] = [
+  ['Begrüßung', 'Allgemein', 'Hallo {vorname},\ndanke für deine Nachricht. Ich schaue mir das sofort an und melde mich gleich bei dir.'],
+  ['Mehr Infos nötig', 'Allgemein', 'Hallo {vorname},\ndamit ich dir helfen kann, brauche ich noch ein paar Angaben: Um welchen Auftrag geht es, und was genau ist passiert? Fotos helfen uns sehr.'],
+  ['Storno kostenlos', 'Auftrag', 'Hallo {vorname},\nbis zur Abholung kannst du deinen Auftrag in der App kostenlos stornieren: Auftrag öffnen → „Auftrag stornieren“. Die vorgemerkte Zahlung wird dann freigegeben.'],
+  ['Erstattung veranlasst', 'Zahlung', 'Hallo {vorname},\nwir haben die Erstattung veranlasst. Je nach Bank dauert es ein paar Werktage, bis der Betrag wieder auf deinem Konto ist.'],
+  ['Prüfung läuft', 'Fahrer', 'Hallo {vorname},\ndeine Unterlagen sind bei uns eingegangen und werden gerade geprüft. Du bekommst eine Nachricht, sobald die Prüfung abgeschlossen ist.'],
+  ['Abschluss', 'Abschluss', 'Hallo {vorname},\nich schließe den Fall jetzt ab. Wenn noch etwas offen ist, schreib uns einfach hier im Chat. Viele Grüße, dein BringMove-Team'],
+];
+
 export function openDb(path = config.dbPath) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -432,6 +442,14 @@ export function openDb(path = config.dbPath) {
   if (!ucols2.includes('blocked_at')) db.exec('ALTER TABLE users ADD COLUMN blocked_at INTEGER');
   if (!ucols2.includes('blocked_reason')) db.exec('ALTER TABLE users ADD COLUMN blocked_reason TEXT');
   if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
+  // Helfer im Angebot („inkl. X Helfer“); NULL = wie in der Anfrage
+  if (!(db.prepare('PRAGMA table_info(offers)').all() as Row[]).some(c => c.name === 'helpers')) db.exec('ALTER TABLE offers ADD COLUMN helpers INTEGER');
+  // Textbausteine der Support-Konsole (snippets.ts) – beim ersten Anlegen mit Startvorlagen
+  if (!(db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'canned_responses'`).get())) {
+    db.exec(`CREATE TABLE canned_responses (id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, body TEXT NOT NULL, created_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+    const ins = db.prepare('INSERT INTO canned_responses (id, title, category, body, created_at, updated_at) VALUES (?,?,?,?,?,?)');
+    for (const [t, c, b] of SNIPPET_DEFAULTS) ins.run(`cr_${randomBytes(9).toString('base64url')}`, t, c, b, Date.now(), Date.now()); // id() ist hier noch nicht initialisiert
+  }
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;
 }

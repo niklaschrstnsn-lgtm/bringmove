@@ -108,7 +108,9 @@ function directOut(o: Row, forCustomer: boolean) {
   if (!l) return null;
   return { listingId: l.id, listingTitle: l.title, price: (forCustomer ? customerCents(l.price_cents) : l.price_cents) / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
 }
-const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at } : null;
+const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, helpers: f.helpers ?? null, status: f.status, at: f.updated_at } : null;
+/** „inkl. 1 Helfer“ / „inkl. 2 Helfer“ – leer ohne Helfer */
+export const helpersLabel = (n?: number | null) => n ? ` inkl. ${n} Helfer` : '';
 export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
 
 /* ---------- Kunde ---------- */
@@ -132,11 +134,11 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const title = str(b, 'title', { max: 80 }); checkTitle(title);
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
   const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
-  // Warenwert ist optional (0 = keine Angabe); wenn angegeben, gilt die Obergrenze
+  // Warenwert ist optional (0 = keine Angabe); eine Obergrenze gilt nur, wenn MAX_VALUE_CENTS > 0
   const raw = b.value === undefined || b.value === null ? '' : String(b.value).trim().replace(',', '.');
   const value = raw === '' ? 0 : Math.round(Number(raw) * 100);
-  if (!Number.isFinite(value) || value < 0) fail(400, 'validation', 'Bitte prüfe den Warenwert.');
-  if (value > MAX_VALUE_CENTS) fail(400, 'value_too_high', 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.');
+  if (!Number.isFinite(value) || value < 0 || value > 1_000_000_00) fail(400, 'validation', 'Bitte prüfe den Warenwert.');
+  if (MAX_VALUE_CENTS && value > MAX_VALUE_CENTS) fail(400, 'value_too_high', `Aktuell sind nur Gegenstände bis ${MAX_VALUE_CENTS / 100} € Warenwert möglich.`);
   const pStreet = street(b, 'pickupStreet', 'Abholung'), pZip = str(b, 'pickupZip'), pD = district(pZip, 'Abholung');
   const dStreet = street(b, 'dropStreet', 'Lieferung'), dZip = str(b, 'dropZip'), dD = district(dZip, 'Lieferung');
   // Verkäufer: Name (für die Klingel) und Handynummer sind freiwillig. Ohne Nummer geht keine SMS raus –
@@ -188,6 +190,8 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
     run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCents(), now(), o.id);
+    // Vereinbart ist die Helferzahl aus dem Angebot
+    if (f.helpers != null) run('UPDATE orders SET helpers = ? WHERE id = ?', f.helpers, o.id);
     event(o.id, eventText);
     postMessage(`order:${o.id}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
   });
@@ -210,7 +214,7 @@ export function acceptDirect(auth: Auth, orderId: string) {
   if (activeRide(auth.userId)) fail(409, 'active_ride', 'Schließe zuerst deine laufende Fahrt ab.');
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
   const fid = id('f');
-  run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, now(), now());
+  run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, status, created_at, updated_at) VALUES (?,?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, o.helpers ?? 0, now(), now());
   confirmWithOffer(o, one('SELECT * FROM offers WHERE id = ?', fid)!, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${money(customerCents(l.price_cents))})`);
   notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Buchung bestätigt', body: `${userName(auth.userId)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Festpreis ${money(customerCents(l.price_cents))}.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   return getOrder(orderId);
@@ -303,14 +307,17 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');
   if (o.direct_driver_id) fail(409, 'direct', o.direct_driver_id === auth.userId ? 'Das ist eine Direktbuchung zu deinem Festpreis. Bitte bestätige oder lehne sie ab.' : 'Dieser Auftrag ist nicht mehr verfügbar.');
   const cents = Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
+  // Helfer, die der Fahrer mitbringt (im Preis enthalten); ohne Angabe wie in der Anfrage
+  const helpers = b.helpers === undefined || b.helpers === null || b.helpers === '' ? (o.helpers ?? 0) : Number(b.helpers);
+  if (!Number.isInteger(helpers) || helpers < 0 || helpers > 2) fail(400, 'validation', 'Bitte gib an, wie viele Helfer du mitbringst (0–2).');
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
-  if (existing) run(`UPDATE offers SET price_cents = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, now(), existing.id);
-  else run(`INSERT INTO offers (id, order_id, driver_id, price_cents, status, created_at, updated_at) VALUES (?,?,?,?, 'pending', ?, ?)`, id('f'), orderId, auth.userId, cents, now(), now());
+  if (existing) run(`UPDATE offers SET price_cents = ?, helpers = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, helpers, now(), existing.id);
+  else run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, status, created_at, updated_at) VALUES (?,?,?,?,?, 'pending', ?, ?)`, id('f'), orderId, auth.userId, cents, helpers, now(), now());
   const name = userName(auth.userId);
-  event(orderId, `Angebot von ${name}: ${money(customerCents(cents))}`); // Verlauf sieht der Kunde → Endpreis
+  event(orderId, `Angebot von ${name}: ${money(customerCents(cents))}${helpersLabel(helpers)}`); // Verlauf sieht der Kunde → Endpreis
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
-  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(customerCents(cents))} an.`, link: { screen: 'customer/offers', params: { id: orderId } }, image: uploadUrl(o.image) ?? undefined });
+  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(customerCents(cents))}${helpersLabel(helpers)} an.`, link: { screen: 'customer/offers', params: { id: orderId } }, image: uploadUrl(o.image) ?? undefined });
   return { offerCount: n, order: orderView(getOrder(orderId), auth) };
 }
 export function withdrawOffer(auth: Auth, orderId: string) {

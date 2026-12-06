@@ -53,7 +53,7 @@ export default function RideComplete() {
         </FadeIn>}
         <FadeIn delay={1250} style={{ alignItems: 'center', gap: 6, marginTop: 10 }}>
           <T w="semibold" color={C.navy}>{rated ? 'Danke für deine Bewertung!' : `Wie war es mit ${o.customer?.name ?? 'dem Kunden'}?`}</T>
-          <View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} disabled={rated} onPress={() => rate(n)} accessibilityLabel={`${n} Sterne`}><IconFill name="star" size={34} color={n <= (stars || o.myRating?.stars || 0) ? C.star : C.starOff} /></Pressable>)}</View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} disabled={rated} onPress={() => rate(n)} accessibilityRole="button" accessibilityLabel={n === 1 ? "1 Stern" : `${n} Sterne`}><IconFill name="star" size={34} color={n <= (stars || o.myRating?.stars || 0) ? C.star : C.starOff} /></Pressable>)}</View>
         </FadeIn>
       </ScrollView>
       <FadeIn delay={1400} style={{ paddingHorizontal: 20, gap: 4 }}>

@@ -1,9 +1,35 @@
-import { Card, HeaderSub, Screen, T } from '@/components/ui';
+import { Platform, Share } from 'react-native';
+import { Card, HeaderSub, List, Row, Screen, T } from '@/components/ui';
 import { C } from '@/lib/theme';
+import { useAction } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
+import { get } from '@/lib/api';
 const S = [['Was Fahrer sehen', 'Vor der Bestätigung nur Stadtteil, Größe, Zeitfenster und Fotos. Die genaue Abholadresse nach deiner Bestätigung, die Lieferadresse erst nach bestätigter Abholung.'],
   ['Pflichtfotos', 'Fotos zeigen nur den Gegenstand – keine Personen, Hausnummern oder Kennzeichen. Sie dienen ausschließlich der Klärung von Schäden.'],
   ['Standort', 'Der Standort von Fahrern wird nur während einer aktiven Fahrt übertragen, damit Kunden die Ankunftszeit sehen.'],
-  ['Speicherdauer', 'Gelesene Benachrichtigungen bleiben 90 Tage sichtbar. Ausweisdaten werden nach der Prüfung nur als Prüfergebnis gespeichert.']];
+  ['Prüfunterlagen', 'Ausweisfotos, Führerschein und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung.'],
+  ['Speicherdauer', 'Gelesene Benachrichtigungen bleiben 90 Tage sichtbar.']];
+
+/** Datenauskunft (DSGVO Art. 15/20): JSON vom Server holen und als Datei speichern bzw. teilen */
+async function downloadMyData() {
+  const data = await get<Record<string, unknown>>('/me/export');
+  const text = JSON.stringify(data, null, 2), name = `bringmove-daten-${new Date().toISOString().slice(0, 10)}.json`;
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } else await Share.share({ title: name, message: text });
+  return true;
+}
+
 export default function Privacy() {
-  return <Screen header={<HeaderSub title="Datenschutz" />}><Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card></Screen>;
+  const { token } = useSession(); const { run } = useAction();
+  return <Screen header={<HeaderSub title="Datenschutz" />}>
+    <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card>
+    {token && <>
+      <T w="bold" size={18} color={C.navy}>Meine Daten</T>
+      <List><Row label="Meine Daten herunterladen" onPress={() => run(downloadMyData, { title: 'Deine Daten', text: Platform.OS === 'web' ? 'Die Datei wurde heruntergeladen.' : 'Wähle, wo du die Datei speichern möchtest.' })} /></List>
+      <T size={13} color={C.muted}>Datenauskunft nach DSGVO: alle Daten, die BringMove zu deinem Konto gespeichert hat, als Datei (JSON). Konto löschen kannst du im Profil.</T>
+    </>}
+  </Screen>;
 }

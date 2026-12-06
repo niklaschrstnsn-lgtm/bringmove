@@ -125,7 +125,7 @@ export type Order = {
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
+  myOffer?: { id: string; price: number; helpers: number | null; status: string; at: number } | null; priceHint?: { min: number; max: number };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;
@@ -139,7 +139,7 @@ export type Listing = {
   /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };
-export type Offer = { id: string; price: number; at: number; driver: DriverPublic };
+export type Offer = { id: string; price: number; helpers: number; requestedHelpers: number; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
@@ -161,7 +161,7 @@ export type Earnings = {
 };
 export type Receipt = {
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
-  service: { title: string; category: string; size: string; date: string; slot: string; from: string; to: string };
+  service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
   price: number; serviceFee?: number; payment?: Payment | null; fee?: number; feePercent?: number; net?: number; note: string;
 };

@@ -37,7 +37,7 @@ export function readDomain() {
   // Einsatzgebiet der Fahrer (Umkreis-Stufen in km) – optional, falls area.ts (noch) fehlt
   let radius = [];
   try { radius = JSON.parse(readFileSync(join(ROOT, '../backend/src/area.ts'), 'utf8').match(/RADIUS_OPTIONS = (\[[^\]]+\])/)[1]); } catch { /* ohne Einsatzgebiet */ }
-  if (districts.length < 3 || !categories.length || !maxValue || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
+  if (districts.length < 3 || !categories.length || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
   return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius, serviceFee };
 }
 const D = readDomain();

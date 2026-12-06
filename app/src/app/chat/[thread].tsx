@@ -22,7 +22,8 @@ export default function Chat() {
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length]);
   const send = async (body = text) => { if (!body.trim()) return; setText(''); await post(`/threads/${encodeURIComponent(key)}/messages`, { body }); refreshAll(); };
   const aboutListing = key.startsWith('listing:'); // Fragen zu einem Festpreis-Angebot, vor der Buchung
-  const quick = aboutListing
+  const isSupport = key.startsWith('support:');
+  const quick = isSupport ? [] : aboutListing
     ? (me?.role === 'driver' ? ['Ja, das passt.', 'Buch mich gern direkt.', 'Welcher Tag passt dir?'] : ['Ist morgen noch frei?', 'Passt mein Gegenstand?', 'Danke!'])
     : me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte klingeln.', 'Danke!'];
   const canWrite = t?.canWrite ?? true;
@@ -38,7 +39,7 @@ export default function Chat() {
       </ScrollView>
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
         {canWrite ? <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>
+          {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput value={text} onChangeText={setText} placeholder="Nachricht schreiben …" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()} returnKeyType="send"
               style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />

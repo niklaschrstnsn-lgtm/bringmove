@@ -25,6 +25,8 @@ import { customerCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie } from './documents.ts';
+import { registerPrivacyRoutes } from './privacy.ts';
+import { registerSnippetRoutes } from './snippets.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -278,7 +280,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/offers', async req => {
     const a = requireAuth(req, 'customer'); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: customerCents(f.price_cents) / 100, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
+    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: customerCents(f.price_cents) / 100, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
   app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
@@ -301,7 +303,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/driver/offers', async req => {
     const a = requireAuth(req, 'driver');
     return all(`SELECT f.*, o.id oid FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? AND NOT (o.driver_id = ? AND o.status != 'open') ORDER BY f.updated_at DESC`, a.userId, a.userId)
-      .map(f => { const o = O.getOrder(f.oid)!; return { id: f.id, price: f.price_cents / 100, status: f.status, at: f.updated_at, order: { id: o.id, title: o.title, image: O.uploadUrl(o.image), size: o.size } }; });
+      .map(f => { const o = O.getOrder(f.oid)!; return { id: f.id, price: f.price_cents / 100, helpers: f.helpers ?? o.helpers ?? 0, status: f.status, at: f.updated_at, order: { id: o.id, title: o.title, image: O.uploadUrl(o.image), size: o.size } }; });
   });
   app.get('/api/driver/rides', async req => {
     const a = requireAuth(req, 'driver');
@@ -525,6 +527,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
   registerReceiptRoutes(app);
+  registerPrivacyRoutes(app);
+  registerSnippetRoutes(app);
   // Audit: auch Änderungen über die älteren /api/admin-Endpunkte protokollieren
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || !req.url.startsWith('/api/admin/') || reply.statusCode >= 400) return;
