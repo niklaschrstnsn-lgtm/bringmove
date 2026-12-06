@@ -104,3 +104,16 @@ test('Kunde: genau eine feste Lieferadresse, änderbar (Umzug), mit Stockwerk un
   await call('DELETE', '/me/home-address', k);
   assert.equal((await call('GET', '/me', k)).body.homeAddress, null);
 });
+
+test('Warenwert ist optional; wenn angegeben, höchstens 100 €', async () => {
+  ensureOwnerAccounts();
+  const k = (await call('POST', '/auth/login', undefined, { email: OWNER_ACCOUNTS[0].email, password: OWNER_PASSWORD })).body.token;
+  const meta = (await call('GET', '/meta')).body;
+  const day = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const base = { title: 'Regal ohne Wert', category: 'Möbel', size: 'M', pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day, slot: meta.slots[2] };
+  let r = await call('POST', '/orders', k, base);
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.value, null);
+  r = await call('POST', '/orders', k, { ...base, value: '' }); assert.equal(r.body.value, null);
+  r = await call('POST', '/orders', k, { ...base, value: '45,50' }); assert.equal(r.body.value, 45.5);
+  assert.equal((await call('POST', '/orders', k, { ...base, value: 150 })).body.error, 'value_too_high');
+});

@@ -10,7 +10,7 @@ import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
-import { ago, dmy, money, carryShort } from '@/lib/format';
+import { ago, dmy, money, carryShort, greeting } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
   const now = useNow();
@@ -95,6 +95,7 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
 
 export default function DriverHome() {
   const { token, me } = useSession();
+  const now = useNow(60_000);
   const d = me?.driver;
   const ok = d?.verification === 'verified' && d.selfieStatus === 'ok';
   const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), enabled: !!ok, refetchInterval: 5000 });
@@ -109,7 +110,7 @@ export default function DriverHome() {
   const loc = useRideLocation(!!ride.data?.ride);
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
-  const greet = <View style={{ gap: 4, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 36 }}>Hallo, {me?.firstName}!</T><T w="bold" size={19} color={C.navy}>Bereit für deine nächste Fahrt?</T><T size={16} color={C.muted}>Neue Transportanfragen in deiner Nähe.</T></View>;
+  const greet = <View style={{ gap: 4, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 36 }}>{greeting(now, me?.firstName)}</T><T w="bold" size={19} color={C.navy}>Bereit für deine nächste Fahrt?</T><T size={16} color={C.muted}>Neue Transportanfragen in deiner Nähe.</T></View>;
   const lockCard = (t: string) => <Soft style={{ alignItems: 'center', gap: 6 }}><Icon name="lock" size={30} /><T w="bold" size={22} color={C.navy}>Offline</T><T color={C.muted} center>{t}</T></Soft>;
   const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : 'Du erhältst keine neuen Anfragen.' });
 

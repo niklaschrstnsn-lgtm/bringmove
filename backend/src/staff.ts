@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { companyReviewData, listCompanyIds } from './company.ts';
 import { reviewSelfie } from './documents.ts';
+import { listPayments, refundOrder } from './payments.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -452,6 +453,19 @@ export function registerStaffRoutes(app: FastifyInstance) {
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id', o!.id),
       offers: all('SELECT driver_id, price_cents, status, created_at FROM offers WHERE order_id = ? ORDER BY created_at', o!.id).map(f => ({ driver: name(f.driver_id), priceCents: f.price_cents, status: f.status, at: f.created_at })),
       tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };
+  });
+
+  /* ===== Kundenzahlungen (payments.ts) ===== */
+  app.get('/api/staff/payments', async req => { requireStaff(req, 'payouts.manage'); return listPayments(Q(req).status || undefined); });
+  app.post('/api/staff/payments/:oid/refund', async req => {
+    const s = requireStaff(req, 'payouts.manage'); const oid = P(req).oid;
+    const reason = str(B(req), 'reason', { min: 5, max: 200 });
+    const cents = refundOrder(oid);
+    const o = one('SELECT customer_id, title FROM orders WHERE id = ?', oid)!;
+    notify(o.customer_id, { orderId: oid, type: 'refund', title: 'Zahlung erstattet', body: `Für „${o.title}“ wurden ${(cents / 100).toFixed(2).replace('.', ',')} € erstattet.`, important: true });
+    run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', oid, 'Zahlung erstattet (Support)', now());
+    audit(s, 'Zahlung erstattet', oid, reason);
+    return { ok: true };
   });
 
   /* ===== Audit-Protokoll ===== */

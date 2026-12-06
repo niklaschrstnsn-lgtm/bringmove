@@ -39,7 +39,7 @@ function JobBody({ o }: { o: Order }) {
         <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end' }}><T w="medium">{o.pickup.street ?? o.pickup.district}</T>{!o.pickup.street && <T size={12} color={C.muted}>Genaue Adresse nach Bestätigung</T>}</View>} />
         <Row icon="flag" label="Lieferung" value={o.drop.street ? `${o.drop.street}\n${o.drop.district}` : o.drop.district} />
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
-        <Row icon="euro" label="Warenwert" value={money(o.value)} />
+        {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
@@ -86,7 +86,7 @@ function DirectBooking({ o }: { o: Order }) {
         <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end' }}><T w="medium">{o.pickup.district}</T><T size={12} color={C.muted}>Genaue Adresse nach Bestätigung</T></View>} />
         <Row icon="flag" label="Lieferung" value={o.drop.district} />
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
-        <Row icon="euro" label="Warenwert" value={money(o.value)} />
+        {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}

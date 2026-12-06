@@ -19,6 +19,7 @@ function asText(r: Receipt) {
     `${r.service.title} (${r.service.category}, Größe ${r.service.size})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
     `Anbieter: ${r.provider.name}${r.provider.company?.address ? `, ${r.provider.company.address}` : ''}`, `Kunde: ${r.customer.name}`, '',
     `Auftragspreis: ${money(r.price)}${r.serviceFee ? ` (inkl. ${money(r.serviceFee)} Servicepauschale)` : ''}`];
+  if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
   if (r.role === 'provider') lines.push(`Vermittlungsprovision (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
   lines.push('', r.note);
   return lines.join('\n');
@@ -49,6 +50,7 @@ export default function ReceiptScreen() {
         <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
         <Line label="Auftragspreis" value={money(r.price)} strong={r.role === 'customer'} />
         {!!r.serviceFee && <T size={13} color={C.muted}>inkl. {money(r.serviceFee)} Servicepauschale</T>}
+        {r.payment && <Line label={r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'} value={r.payment.label} />}
         {r.role === 'provider' && <>
           <Line label={`Vermittlungsprovision (${r.feePercent} %)`} value={`−${money(r.fee)}`} />
           <Line label="Dein Verdienst" value={money(r.net)} strong />

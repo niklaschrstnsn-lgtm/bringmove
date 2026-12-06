@@ -5,6 +5,8 @@ import * as SecureStore from 'expo-secure-store';
 
 function defaultUrl() {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  // Web-App auf derselben Domain wie die API (bringmove.de/app → bringmove.de/api)
+  if (fromEnv === 'same-origin' && Platform.OS === 'web' && typeof location !== 'undefined') return location.origin;
   if (fromEnv) return fromEnv;
   const fromConfig = (Constants.expoConfig?.extra as any)?.apiUrl as string | undefined;
   // Im Expo-Dev-Server: gleicher Rechner wie der Metro-Bundler
@@ -108,13 +110,14 @@ export type Address = { id: string; label: string; street: string; zip: string; 
 export type DriverPublic = { id: string; name: string; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
-  id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number; image: string | null; photos: string[];
+  id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
   status: OrderStatus; reopened: boolean; createdAt: number;
   window: { date: string; slot: string; originalSlot: string | null; label: string };
   pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
-  carry?: Carry; distanceKm?: number | null;
+  carry?: Carry;
+  payment?: Payment | null; distanceKm?: number | null;
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
@@ -140,6 +143,7 @@ export type Notification = { id: string; type: string; title: string; body: stri
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
+export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };
 export type Carry = { helpers: number; pickupFloor: number; pickupElevator: boolean; dropFloor: number; dropElevator: boolean };
 export type Track = {
   status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null;
@@ -158,7 +162,7 @@ export type Receipt = {
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
-  price: number; serviceFee?: number; fee?: number; feePercent?: number; net?: number; note: string;
+  price: number; serviceFee?: number; payment?: Payment | null; fee?: number; feePercent?: number; net?: number; note: string;
 };
 
 /** Fahrzeugkatalog (GET /api/vehicles) */

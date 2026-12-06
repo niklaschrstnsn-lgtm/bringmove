@@ -8,7 +8,8 @@ import { FadeIn } from './anim';
 import { C, shadow } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import type { Order } from '@/lib/api';
-import { hm, short } from '@/lib/format';
+import { useNow } from '@/lib/hooks';
+import { hm, short, greeting } from '@/lib/format';
 
 export const LOGO = require('@/assets/images/brand/logo-full.png');
 const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
@@ -187,6 +188,7 @@ export const etaText = (eta: number | null) => (eta ? `Ankunft ca. ${hm(eta)} Uh
 
 /* ---------- Menü ---------- */
 export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: () => void; onBook: () => void }) {
+  const now = useNow(60_000);
   const { token, me, logout } = useSession();
   const go = (fn: () => void) => () => { onClose(); setTimeout(fn, 50); };
   const item = (icon: Parameters<typeof Icon>[0]['name'], label: string, fn: () => void, color: string = C.navy) => (
@@ -208,7 +210,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),
   ];
   return (
-    <Sheet visible={open} onClose={onClose} title={token && me ? `Hallo, ${me.firstName}!` : 'Willkommen bei BringMove'}>
+    <Sheet visible={open} onClose={onClose} title={token && me ? greeting(now, me.firstName) : 'Willkommen bei BringMove'}>
       <View>{token ? user : guest}</View>
     </Sheet>
   );

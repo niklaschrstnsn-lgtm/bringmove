@@ -7,6 +7,7 @@ import { fail } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { companyOut } from './company.ts';
+import { paymentOut } from './payments.ts';
 import { orderCustomerCents } from './pricing.ts';
 
 const name = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? `${u.first_name} ${u.last_name}` : '–'; };
@@ -32,6 +33,7 @@ export function receipt(orderId: string, userId: string) {
     ...(role === 'customer' && service > 0 ? { serviceFee: service } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
     ...(role === 'provider' ? { fee, feePercent: config.platformFeePercent, net: Math.round((price - fee) * 100) / 100 } : {}),
+    payment: role === 'customer' ? paymentOut(o!.id) : null,
     note: role === 'customer'
       ? 'Leistung vermittelt über BringMove. Vertragspartner für den Transport ist der genannte Anbieter. Dieser Beleg ist keine Rechnung.'
       : 'Die Vermittlungsprovision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',

@@ -37,6 +37,8 @@ export const config = {
   pushEnabled: env.PUSH_ENABLED !== 'false',
   /** Optional: Ordner der gebauten Website (z. B. ../website/dist). Leer = API liefert keine Website aus. */
   websiteDir: env.WEBSITE_DIR ?? '',
+  /** Optional: Ordner der exportierten Web-App (app/dist, gebaut mit EXPO_BASE_URL=/app). Wird unter /app/ ausgeliefert. */
+  webAppDir: env.WEBAPP_DIR ?? '',
   /** Ordner der Support-Konsole (ausgeliefert unter /console/). Leer = keine Konsole. */
   consoleDir: env.CONSOLE_DIR ?? 'console',
   /** Öffentliche Adresse der Website – Ziel der Links in E-Mails (Bestätigen, Passwort zurücksetzen, Abmelden) */
@@ -57,6 +59,8 @@ export const config = {
   orsKey: env.ORS_API_KEY ?? '',
   /** Nur Browser-Demo: Fahrt wird simuliert, weil Kunde und Fahrer im selben Browser sind (kein echtes GPS) */
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
+  /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */
+  paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */

@@ -385,6 +385,11 @@ export function openDb(path = config.dbPath) {
       kind TEXT NOT NULL CHECK (kind IN ('id_front','id_back','license_front','license_back','selfie','trade_license')), created_at INTEGER NOT NULL);
     INSERT INTO driver_documents SELECT * FROM driver_documents_old; DROP TABLE driver_documents_old; COMMIT;`);
   db.exec(STAFF_SCHEMA);
+  // Kundenzahlungen (payments.ts)
+  db.exec(`CREATE TABLE IF NOT EXISTS payments (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, customer_id TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL, status TEXT NOT NULL CHECK (status IN ('authorized','captured','released','refunded')), provider TEXT NOT NULL, provider_ref TEXT,
+    test INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, captured_at INTEGER, refunded_at INTEGER);
+    CREATE INDEX IF NOT EXISTS payments_order ON payments(order_id, created_at);`);
   // Live-Verfolgung: Straße/Richtung des Fahrers, Wegpunkte nur während einer Fahrt (werden danach gelöscht)
   const tcols = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);
   if (!tcols.includes('street')) db.exec('ALTER TABLE drivers ADD COLUMN street TEXT');

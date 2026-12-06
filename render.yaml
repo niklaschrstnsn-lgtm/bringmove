@@ -1,0 +1,45 @@
+# Render-Blueprint für BringMove: ein Server für API, Web-App (/app), Website (/) und Support-Konsole (/console).
+# Anlegen: Render-Dashboard → New → Blueprint → dieses Repository. Geheime Werte (sync: false) im Dashboard eintragen.
+services:
+  - type: web
+    name: bringmove
+    runtime: node
+    plan: starter            # dauerhafter Speicher braucht einen bezahlten Plan
+    region: frankfurt        # Daten in der EU
+    buildCommand: bash scripts/build-prod.sh
+    startCommand: cd backend && npm start
+    healthCheckPath: /api/health
+    autoDeploy: false        # Updates bewusst per „Manual Deploy“
+    disk:
+      name: bringmove-data
+      mountPath: /var/data   # Datenbank + hochgeladene Fotos
+      sizeGB: 1
+    envVars:
+      - { key: NODE_VERSION, value: "22.14.0" }
+      - { key: NODE_ENV, value: production }
+      - { key: DB_PATH, value: /var/data/bringmove.db }
+      - { key: UPLOAD_DIR, value: /var/data/uploads }
+      - { key: WEBSITE_DIR, value: ../website/dist }
+      - { key: WEBAPP_DIR, value: ../app/dist }
+      - { key: PUBLIC_URL, value: https://bringmove.de }
+      - { key: WEBSITE_URL, value: https://bringmove.de }
+      - { key: AUTO_APPROVE_IDENTITY, value: "false" }
+      - { key: AUTO_APPROVE_DRIVERS, value: "false" }
+      # Von Render erzeugte Geheimnisse
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: PAYOUT_ENCRYPTION_KEY, generateValue: true }
+      - { key: ADMIN_KEY, generateValue: true }
+      # Erstes Inhaber-Konto der Support-Konsole (wird beim Start einmal angelegt, danach entfernen)
+      - { key: OWNER_EMAIL, sync: false }
+      - { key: OWNER_PASSWORD, sync: false }
+      # SMS (Twilio)
+      - { key: TWILIO_ACCOUNT_SID, sync: false }
+      - { key: TWILIO_AUTH_TOKEN, sync: false }
+      - { key: TWILIO_FROM, sync: false }
+      # E-Mail (Brevo)
+      - { key: EMAIL_PROVIDER, value: brevo }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: EMAIL_FROM_ADDRESS, sync: false }
+      - { key: EMAIL_FOOTER_ADDRESS, sync: false }
+      - { key: SEPA_DEBTOR_NAME, sync: false }
+      - { key: SEPA_DEBTOR_IBAN, sync: false }

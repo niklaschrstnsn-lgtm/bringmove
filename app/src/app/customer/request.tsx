@@ -20,7 +20,7 @@ function errorsFor(r: Req, step: number) {
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
     else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
     const v = Number(r.value.replace(',', '.'));
-    if (!r.value || !(v > 0)) e.value = 'Bitte gib den Warenwert an.'; else if (v > 100) e.value = 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.';
+    if (r.value.trim() && !(v >= 0)) e.value = 'Bitte prüfe den Warenwert.'; else if (v > 100) e.value = 'Aktuell sind nur Gegenstände bis 100 € Warenwert möglich.';
     if (r.adUrl && !adLinkOk(r.adUrl)) e.adUrl = 'Erlaubt sind Links zu Kleinanzeigen, eBay, Facebook Marketplace, Vinted und markt.de.';
   }
   if (step === 2) {
@@ -63,7 +63,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
-    if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: String(from.value).replace('.', ','), pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
+    if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: from.value != null ? String(from.value).replace('.', ',') : '', pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
       sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}),
       weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '' };
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
@@ -146,7 +146,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Grauer Sessel" error={errs.title} />
         <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
         <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
-        <Field icon="euro" label="Warenwert (bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
+        <Field icon="euro" label="Warenwert (optional, bis 100 €)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />
         <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
         <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {
           // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
@@ -204,7 +204,7 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
         <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={() => setStep(1)} />
-        <Sum icon="expand" label="Größe & Gewicht" value={`${r.size} · ${weightLabel(r.weight ?? 'unknown')} · Warenwert ${money(Number(r.value.replace(',', '.')))}`} onPress={() => setStep(1)} />
+        <Sum icon="expand" label="Größe & Gewicht" value={`${r.size} · ${weightLabel(r.weight ?? 'unknown')}${r.value.trim() ? ` · Warenwert ${money(Number(r.value.replace(',', '.')))}` : ''}`} onPress={() => setStep(1)} />
         {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={() => setStep(2)} />
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
