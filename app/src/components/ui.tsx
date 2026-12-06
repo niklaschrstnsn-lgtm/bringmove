@@ -85,9 +85,9 @@ export function LinkBtn({ label, onPress, color = C.blue, size = 16, icon }: { l
 }
 
 /* ---------- Karten & Hinweise ---------- */
-export function Card({ children, style, onPress, padded }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; padded?: boolean }) {
+export function Card({ children, style, onPress, padded, accessibilityLabel }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; padded?: boolean; accessibilityLabel?: string }) {
   const s = [st.card, padded && { padding: 16 }, style];
-  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
 }
 export const Soft = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
 export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
@@ -188,8 +188,8 @@ export const List = ({ children }: { children: ReactNode }) => {
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
   return <Card>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</Card>;
 };
-export function Toggle({ value, onChange, locked }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean }) {
-  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
+export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
+  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label}
     style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
@@ -230,26 +230,26 @@ export function Select<V extends string>({ label, icon, value, options, onChange
         <Icon name="down" size={22} />
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
-        {options.map(o => <Pressable key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} style={[st.listRow, { paddingHorizontal: 4 }]}>
+        {options.map(o => <Pressable key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} style={[st.listRow, { paddingHorizontal: 4 }]}>
           <T size={16} w={o.value === value ? 'semibold' : 'regular'} color={o.value === value ? C.blue : C.ink} style={{ flex: 1 }}>{o.label}</T>{o.value === value && <Icon name="check" size={20} color={C.blue} />}</Pressable>)}
       </Sheet>
     </>
   );
 }
 export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[st.check, on && { borderColor: C.blue }]}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
-    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} style={[st.slot, on && { backgroundColor: C.blue, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={o.label} style={[st.slot, on && { backgroundColor: C.blue, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
       <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? '#fff' : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
 export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
   return <View style={[st.seg, big && { borderRadius: 20, backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
-    return <Pressable key={o.value} onPress={() => onChange(o.value)} style={[st.segBtn, big && { paddingVertical: 12, borderRadius: 16 }, on && st.segOn]}>
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.segBtn, big && { paddingVertical: 12, borderRadius: 16 }, on && st.segOn]}>
       {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />)}
       <T w="semibold" size={big ? 17 : 14} color={on ? (big && o.dot === C.greenBright ? C.green : C.navy) : C.muted} center>{o.label}</T></Pressable>; })}</View>;
 }

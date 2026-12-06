@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Radio, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
-import { ApiError, type Listing, type Order } from '@/lib/api';
+import { ApiError, type Listing, type MarketItem, type Order } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, availableSlots, isoDate, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
@@ -47,16 +47,20 @@ return (
 }
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string }>();
   const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
   // Direktbuchung über ein Fahrer-Angebot (Festpreis)
   const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
-  if ((params.from && !from.data) || (params.listing && !listing.data)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
-  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} />;
+  const item = useQuery({ queryKey: ['market-item', params.item], queryFn: () => get<MarketItem>(`/market/items/${params.item}`), enabled: !!params.item });
+  if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
+  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} />;
 }
 
 const RANK: Record<string, number> = { S: 1, M: 2, L: 3 };
-function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing?: Listing }) {
+// Marktplatz-Kategorie → Transport-Kategorie
+const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektrogeräte', elektronik: 'Elektrogeräte', fahrrad: 'Fahrrad & Sport', sport: 'Fahrrad & Sport' };
+
+function Wizard({ step0, from, listing, item }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
   const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
@@ -68,6 +72,9 @@ function Wizard({ step0, from, listing }: { step0: number; from?: Order; listing
       weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '' };
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
     const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
+    // Marktplatz-Kauf: Artikel und Stadtteil des Verkäufers übernehmen
+    if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
+      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.` };
     const start = (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen

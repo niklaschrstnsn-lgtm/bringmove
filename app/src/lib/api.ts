@@ -70,6 +70,7 @@ export const get = <T = any>(p: string) => api<T>('GET', p);
 export const post = <T = any>(p: string, b: any = {}) => api<T>('POST', p, b);
 export const patch = <T = any>(p: string, b: any = {}) => api<T>('PATCH', p, b);
 export const del = <T = any>(p: string) => api<T>('DELETE', p);
+export const put = <T = any>(p: string, b: any = {}) => api<T>('PUT', p, b);
 
 /** Lädt ein lokales Foto (uri) hoch und liefert die Upload-ID */
 export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob): Promise<{ id: string; url: string }> {
@@ -169,3 +170,26 @@ export type Receipt = {
 /** Fahrzeugkatalog (GET /api/vehicles) */
 export type VehicleModel = { id: string; model: string; type: string; cargo: string; fits: 'S' | 'M' | 'L' };
 export type VehicleCatalog = { types: string[]; brands: { brand: string; models: VehicleModel[] }[] };
+
+/* ---------- Marktplatz ---------- */
+export type MarketPriceType = 'fixed' | 'negotiable' | 'free';
+export type MarketStatus = 'active' | 'review' | 'reserved' | 'sold' | 'removed' | 'expired';
+export type MarketCard = {
+  id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null;
+  district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
+  views?: number; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
+};
+export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number };
+export type MarketOffer = { id: string; itemId: string; amount: number; status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired'; buyer: string; buyerId: string; at: number; expiresAt: number };
+export type MarketItem = MarketCard & {
+  description: string | null; images: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
+  myPurchase: { id: string; status: PurchaseStatus } | null; myOffer: MarketOffer | null; canBuy: boolean;
+  offers?: MarketOffer[]; requests?: { id: string; buyer: string; status: PurchaseStatus; price: number; handover: 'pickup' | 'bringmove'; at: number }[];
+};
+export type PurchaseStatus = 'requested' | 'accepted' | 'completed' | 'declined' | 'cancelled';
+export type Purchase = {
+  id: string; status: PurchaseStatus; role: 'buyer' | 'seller'; price: number; handover: 'pickup' | 'bringmove'; paymentMode: 'private' | 'platform';
+  item: MarketCard; other: MarketSeller | null; thread: string; createdAt: number; acceptedAt: number | null; completedAt: number | null; cancelledAt: number | null; cancelReason: string | null;
+  history: { text: string; at: number }[]; canRate: boolean; rated: boolean; transport: { from: number; to: number } | null;
+};
+export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number };

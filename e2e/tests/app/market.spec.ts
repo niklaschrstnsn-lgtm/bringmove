@@ -1,0 +1,115 @@
+import { test, expect } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto } from './helpers';
+
+/** Klick mit Wiederholung: während des Screen-Wechsels kann noch die Karte des darunterliegenden Screens gefunden werden */
+async function press(page: Page, name: string | RegExp) {
+  for (let i = 0; ; i++) {
+    try { await page.getByRole('button', { name }).filter({ visible: true }).last().click({ timeout: 3000 }); return; }
+    catch (e) { if (i >= 5) throw e; }
+  }
+}
+
+test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat), bewerten', async ({ page }) => {
+  const errors = watchErrors(page);
+  const verkaeufer = email('verkauf'), kaeufer = email('kauf');
+  await open(page);
+
+  // Verkäufer: Konto + Handy bestätigen, Artikel einstellen
+  await register(page, 'customer', { first: 'Vera', last: 'Verkauf', email: verkaeufer });
+  await verifyCustomer(page, '0151 33334444');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Noch keine Inserate').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Artikel verkaufen').click();
+  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await expect(page.getByText('Titelbild').filter({ visible: true })).toBeVisible();
+  await fill(page, 'Titel', 'Eichenkommode mit drei Schubladen');
+  await press(page, /Kategorie/);
+  await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await fill(page, 'Preis', '80');
+  await tap(page, 'Verhandelbar (VB)');
+  await press(page, /Stadtteil/);
+  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await btn(page, 'Veröffentlichen').click();
+  await expect(page.getByText('80,00 € VB').filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Käufer: suchen, merken, Preis vorschlagen
+  await register(page, 'customer', { first: 'Kai', last: 'Kauf', email: kaeufer });
+  await verifyCustomer(page, '0151 55556666');
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await page.getByLabel('Marktplatz durchsuchen').filter({ visible: true }).fill('kommode');
+  await btn(page, 'Suchen').click();
+  await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
+  await press(page, /Eichenkommode/);
+  await btn(page, 'Merken').click();
+  await expect(btn(page, 'Von der Merkliste entfernen')).toBeVisible();
+  await btn(page, 'Preis vorschlagen').click();
+  await fill(page, 'Dein Vorschlag', '70');
+  await btn(page, 'Vorschlag senden').click();
+  await expect(page.getByText('Preisvorschlag gesendet').filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Verkäufer nimmt den Vorschlag an
+  await login(page, verkaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await press(page, /Eichenkommode/);
+  await expect(page.getByText(/bietet 70,00 €/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Annehmen').click();
+  await expect(page.getByText('Angenommen – wartet auf Kaufanfrage').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Käufer: über die Merkliste zur Kaufanfrage zum vereinbarten Preis
+  await login(page, kaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await btn(page, 'Gemerkt').click();
+  await press(page, /Eichenkommode/);
+  await btn(page, 'Kaufen für 70,00 €').click();
+  await expect(btn(page, 'Kaufanfrage senden · 70,00 €')).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Ich zahle privat/ }).filter({ visible: true }).click();
+  await btn(page, 'Kaufanfrage senden · 70,00 €').click();
+  await expect(page.getByText('Privat – nicht über BringMove').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Verkäufer: annehmen, übergeben, bewerten
+  await login(page, verkaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await btn(page, 'Verkäufe').click();
+  await press(page, /Eichenkommode.*angefragt/i);
+  await btn(page, 'Kaufanfrage annehmen').click();
+  await btn(page, 'Übergeben und bezahlt').click();
+  await btn(page, 'Ja, verkauft').click();
+  await expect(page.getByText('Wie war der Käufer?').filter({ visible: true })).toBeVisible();
+  await btn(page, '5 Sterne').click();
+  await btn(page, 'Bewertung abgeben').click();
+  await expect(page.getByText('Du hast bewertet. Danke!').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Käufer bewertet, Verkäuferprofil zeigt den Verkauf
+  await login(page, kaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await page.getByRole('button', { name: 'Käufe', exact: true }).filter({ visible: true }).click();
+  await press(page, /Eichenkommode/);
+  await btn(page, '4 Sterne').click();
+  await btn(page, 'Bewertung abgeben').click();
+  await expect(page.getByText('Du hast bewertet. Danke!').filter({ visible: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

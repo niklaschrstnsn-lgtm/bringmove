@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Icon, IconFill, T, Thumb, ToastView } from './ui';
 import { FadeIn } from './anim';
 import { BookButton, DriverPromo, HelpCard, Hero, LoginBlock, MenuSheet, RegisterCards, Section, Steps, useMenu } from './Start';
-import { ListingsPreview } from './CustomerHome';
+import { ListingsPreview, MarketEntry } from './CustomerHome';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { DISTRICTS } from '@/lib/format';
@@ -31,6 +31,7 @@ export function StartPage() {
         <Section>
           <View style={{ height: 6 }} />
           <FadeIn delay={250}><BookButton onPress={book} /></FadeIn>
+          <FadeIn delay={280}><MarketEntry /></FadeIn>
           <FadeIn delay={290}><ListingsPreview /></FadeIn>
 
           {/* Gespeicherter Entwurf aus dem Buchungsablauf */}

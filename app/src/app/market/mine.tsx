@@ -1,0 +1,53 @@
+/* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Empty, HeaderSub, Loading, Screen, Segmented, T } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Badge, ItemGrid, PURCHASE_LABEL } from '@/components/ItemCard';
+import { C } from '@/lib/theme';
+import { get, type MarketCard, type Purchase } from '@/lib/api';
+import { dmy, money } from '@/lib/format';
+
+type Tab = 'items' | 'buying' | 'selling' | 'favorites';
+
+function PurchaseRow({ p }: { p: Purchase }) {
+  const tone = p.status === 'accepted' || p.status === 'requested' ? 'orange' : p.status === 'completed' ? 'green' : 'grey';
+  return (
+    <Pressable onPress={() => router.push(`/market/purchase/${p.id}`)} accessibilityRole="button" accessibilityLabel={`${p.item.title}, ${PURCHASE_LABEL[p.status]}`}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16 }}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <T w="bold" size={16} color={C.navy} numberOfLines={1}>{p.item.title}</T>
+        <T size={13.5} color={C.muted}>{p.role === 'seller' ? `an ${p.other?.name ?? '–'}` : `von ${p.other?.name ?? '–'}`} · {money(p.price)} · {dmy(p.createdAt)}</T>
+        <Badge label={PURCHASE_LABEL[p.status]} tone={tone} />
+      </View>
+      <Icon name="right" size={20} />
+    </Pressable>
+  );
+}
+
+export default function Mine() {
+  const [tab, setTab] = useState<Tab>('items');
+  const items = useQuery({ queryKey: ['market-mine'], queryFn: () => get<MarketCard[]>('/market/my/items'), enabled: tab === 'items' });
+  const buying = useQuery({ queryKey: ['market-purchases', 'buyer'], queryFn: () => get<Purchase[]>('/market/purchases?role=buyer'), enabled: tab === 'buying' });
+  const selling = useQuery({ queryKey: ['market-purchases', 'seller'], queryFn: () => get<Purchase[]>('/market/purchases?role=seller'), enabled: tab === 'selling' });
+  const favs = useQuery({ queryKey: ['market-favorites'], queryFn: () => get<MarketCard[]>('/market/favorites'), enabled: tab === 'favorites' });
+  const open = (i: MarketCard) => router.push(`/market/item/${i.id}`);
+  const refetch = () => { void items.refetch(); void buying.refetch(); void selling.refetch(); void favs.refetch(); };
+  return (
+    <Screen header={<HeaderSub title="Mein Marktplatz" />} onRefresh={refetch} refreshing={false}
+      footer={tab === 'items' ? <Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /> : undefined}>
+      <Segmented options={[{ value: 'items' as const, label: 'Inserate' }, { value: 'buying' as const, label: 'Käufe' }, { value: 'selling' as const, label: 'Verkäufe' }, { value: 'favorites' as const, label: 'Gemerkt' }]} value={tab} onChange={setTab} />
+      {tab === 'items' && (!items.data ? <Loading /> : items.data.length
+        ? <><ItemGrid items={items.data} onOpen={open} showStatus />{items.data.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
+        : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkauf, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
+      {tab === 'buying' && (!buying.data ? <Loading /> : buying.data.length ? buying.data.map(p => <PurchaseRow key={p.id} p={p} />)
+        : <Empty icon="cart" title="Noch keine Käufe" text="Deine Kaufanfragen erscheinen hier." />)}
+      {tab === 'selling' && (!selling.data ? <Loading /> : selling.data.length ? selling.data.map(p => <PurchaseRow key={p.id} p={p} />)
+        : <Empty icon="euro" title="Noch keine Verkäufe" text="Kaufanfragen zu deinen Inseraten erscheinen hier." />)}
+      {tab === 'favorites' && (!favs.data ? <Loading /> : favs.data.length ? <ItemGrid items={favs.data} onOpen={open} />
+        : <Empty icon="heart" title="Merkliste ist leer" text="Tippe auf das Herz bei einem Inserat, um es zu merken." />)}
+    </Screen>
+  );
+}

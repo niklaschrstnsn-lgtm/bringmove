@@ -1,6 +1,8 @@
 # BringMove – Roadmap
 
 > **Langfristig (06.12.2026):** Ausbau zur Kauf-/Verkaufs-/Transportplattform nach `docs/MASTERPLAN.md` – Reihenfolge: Transport-Start abschließen → Fundament → Marktplatz mit privater Zahlung → Transport aus Kauf → Plattformzahlung → Händler → Monetarisierung.
+>
+> **Stand 06.12.2026:** Marktplatz-MVP mit privater Zahlung (Phase 2) ist gebaut (Details `docs/PROJECT_STATUS.md`). Nächste Marktplatz-Schritte ohne Anbindungen: Suchaufträge/Benachrichtigung bei neuen Treffern, Fotos beim Bearbeiten einzeln behalten, FTS5-Suche, Umkreis-Suche in der App, Mehrfachrollen (Fahrer kann auch verkaufen).
 
 > **Reihenfolge (Eigentümer, 01.12.2026):** Zuerst die App vollständig bauen. Alle Drittanbieter-Anbindungen und alles Rechtliche (bisher „P0 – Pilot-Voraussetzungen“) kommen erst ganz am Ende.
 

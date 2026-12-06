@@ -444,6 +444,29 @@ export function openDb(path = config.dbPath) {
   if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
   // Helfer im Angebot („inkl. X Helfer“); NULL = wie in der Anfrage
   if (!(db.prepare('PRAGMA table_info(offers)').all() as Row[]).some(c => c.name === 'helpers')) db.exec('ALTER TABLE offers ADD COLUMN helpers INTEGER');
+  // Marktplatz (market.ts)
+  db.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, seller_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, category TEXT NOT NULL, title TEXT NOT NULL, description TEXT,
+      condition TEXT NOT NULL, price_cents INTEGER NOT NULL, price_type TEXT NOT NULL, zip TEXT NOT NULL, size TEXT NOT NULL, pickup INTEGER NOT NULL DEFAULT 1, bringmove INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL CHECK (status IN ('active','review','reserved','sold','removed')), review_reason TEXT, removed_reason TEXT, views INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, published_at INTEGER, expires_at INTEGER, sold_at INTEGER, deleted_at INTEGER);
+    CREATE INDEX IF NOT EXISTS items_status ON items(status, published_at);
+    CREATE INDEX IF NOT EXISTS items_seller ON items(seller_id);
+    CREATE TABLE IF NOT EXISTS item_images (item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id), position INTEGER NOT NULL, PRIMARY KEY (item_id, position));
+    CREATE TABLE IF NOT EXISTS favorites (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id));
+    CREATE TABLE IF NOT EXISTS price_offers (id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, buyer_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount_cents INTEGER NOT NULL, status TEXT NOT NULL CHECK (status IN ('pending','accepted','declined','withdrawn')), created_at INTEGER NOT NULL, decided_at INTEGER);
+    CREATE INDEX IF NOT EXISTS price_offers_item ON price_offers(item_id, status);
+    CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, buyer_id TEXT NOT NULL REFERENCES users(id), seller_id TEXT NOT NULL REFERENCES users(id),
+      price_cents INTEGER NOT NULL, price_offer_id TEXT, payment_mode TEXT NOT NULL DEFAULT 'private' CHECK (payment_mode IN ('private','platform')), handover TEXT NOT NULL CHECK (handover IN ('pickup','bringmove')),
+      status TEXT NOT NULL CHECK (status IN ('requested','accepted','completed','declined','cancelled')), transport_order_id TEXT,
+      created_at INTEGER NOT NULL, accepted_at INTEGER, completed_at INTEGER, cancelled_at INTEGER, cancel_reason TEXT);
+    CREATE INDEX IF NOT EXISTS purchases_item ON purchases(item_id, status);
+    CREATE TABLE IF NOT EXISTS purchase_events (id INTEGER PRIMARY KEY AUTOINCREMENT, purchase_id TEXT NOT NULL REFERENCES purchases(id) ON DELETE CASCADE, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS purchase_ratings (purchase_id TEXT NOT NULL REFERENCES purchases(id) ON DELETE CASCADE, from_id TEXT NOT NULL, to_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('buyer','seller')),
+      stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5), comment TEXT, created_at INTEGER NOT NULL, PRIMARY KEY (purchase_id, from_id));
+    CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, target_type TEXT NOT NULL, target_id TEXT NOT NULL, reporter_id TEXT, reporter_email TEXT, reason TEXT NOT NULL, details TEXT,
+      status TEXT NOT NULL CHECK (status IN ('open','dismissed','actioned')), note TEXT, created_at INTEGER NOT NULL, resolved_at INTEGER);
+    CREATE INDEX IF NOT EXISTS reports_target ON reports(target_type, target_id, status);`);
   // Textbausteine der Support-Konsole (snippets.ts) – beim ersten Anlegen mit Startvorlagen
   if (!(db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'canned_responses'`).get())) {
     db.exec(`CREATE TABLE canned_responses (id TEXT PRIMARY KEY, title TEXT NOT NULL, category TEXT NOT NULL, body TEXT NOT NULL, created_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);

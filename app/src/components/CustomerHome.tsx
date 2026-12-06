@@ -20,6 +20,17 @@ import { get, type Listing, type Order } from '@/lib/api';
 
 const BG = '#F5F8FE';
 
+/** Einstieg Marktplatz (Kaufen & Verkaufen) */
+export function MarketEntry() {
+  return (
+    <Card onPress={() => router.push('/market')} accessibilityLabel="Marktplatz" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} color={C.blue} /></View>
+      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Marktplatz</T><T size={13.5} color={C.muted}>Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung</T></View>
+      <Icon name="right" size={20} />
+    </Card>
+  );
+}
+
 /** Fahrer mit Festpreis: Vorschau der ersten Angebote, sonst nur der Einstieg */
 export function ListingsPreview() {
   const q = useQuery({ queryKey: ['listings', ''], queryFn: () => get<Listing[]>('/listings') });
@@ -154,6 +165,7 @@ export function CustomerHome() {
           <Shortcut icon="headset" label="Hilfe" onPress={() => router.push('/help')} />
         </View>
 
+        <FadeIn delay={140}><MarketEntry /></FadeIn>
         <FadeIn delay={160}><ListingsPreview /></FadeIn>
 
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
