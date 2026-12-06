@@ -19,7 +19,7 @@ import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { customerCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
@@ -32,7 +32,10 @@ function homeAddress(uid: string) {
   return a ? { street: a.street, zip: a.zip, district: a.district, floor: a.floor ?? 0, elevator: !!a.elevator } : null;
 }
 
+let webAppFallback: ((reply: any) => any) | null = null;
+
 export async function buildApp(): Promise<FastifyInstance> {
+  webAppFallback = null;
   const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
@@ -530,6 +533,27 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
 
+  /* ================= Web-App (optional) =================
+   * WEBAPP_DIR=../app/dist: die App als Web-App unter /app/ (gleiche Domain wie die API, kein CORS).
+   * Unbekannte Pfade unter /app/ liefern index.html (Expo Router übernimmt das Routing im Browser). */
+  if (config.webAppDir && existsSync(resolve(config.webAppDir, 'index.html'))) {
+    const webRoot = resolve(config.webAppDir);
+    const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8').replace('</head>',
+      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1351E8"><meta name="apple-mobile-web-app-capable" content="yes">' +
+      '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="/app/apple-touch-icon.png"></head>');
+    const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(indexHtml); };
+    app.get('/app', async (_req, reply) => reply.redirect('/app/'));
+    app.get('/app/', async (_req, reply) => sendIndex(reply));
+    app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
+      name: 'BringMove', short_name: 'BringMove', description: 'Transporte in Darmstadt – geprüfte Fahrer bringen deine Einkäufe.',
+      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1351E8', lang: 'de',
+      icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+    }));
+    await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,
+      setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=300'); } });
+    webAppFallback = sendIndex;
+  }
+
   /* ================= Website (optional) =================
    * Mit WEBSITE_DIR=../website/dist liefert die API auch die statische Website aus (eine Domain, kein CORS). */
   if (config.websiteDir) {
@@ -541,13 +565,25 @@ export async function buildApp(): Promise<FastifyInstance> {
       } });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' });
+      if (webAppFallback && req.method === 'GET' && req.url.startsWith('/app/')) return webAppFallback(reply);
       for (const [k, v] of Object.entries(WEBSITE_HEADERS)) reply.header(k, v);
       return reply.status(404).type('text/html; charset=utf-8').sendFile('404.html', root);
     });
+  } else if (webAppFallback) {
+    const fb = webAppFallback;
+    app.setNotFoundHandler((req, reply) => req.method === 'GET' && req.url.startsWith('/app/') ? fb(reply) : reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' }));
   }
 
   return app;
 }
+
+/** Web-App: React Native Web nutzt Inline-Styles; Karte lädt Kacheln von OpenStreetMap; Kamera und Standort erlaubt. */
+export const WEBAPP_HEADERS: Record<string, string> = {
+  'content-security-policy': "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(self), geolocation=(self), microphone=(), interest-cohort=()',
+};
 
 /** Sicherheits-Header für die Website-Seiten. Bei späterem Tracking müssen die Anbieter-Domains ergänzt werden. */
 export const WEBSITE_HEADERS: Record<string, string> = {

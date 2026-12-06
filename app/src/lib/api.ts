@@ -5,6 +5,8 @@ import * as SecureStore from 'expo-secure-store';
 
 function defaultUrl() {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
+  // Web-App auf derselben Domain wie die API (bringmove.de/app → bringmove.de/api)
+  if (fromEnv === 'same-origin' && Platform.OS === 'web' && typeof location !== 'undefined') return location.origin;
   if (fromEnv) return fromEnv;
   const fromConfig = (Constants.expoConfig?.extra as any)?.apiUrl as string | undefined;
   // Im Expo-Dev-Server: gleicher Rechner wie der Metro-Bundler

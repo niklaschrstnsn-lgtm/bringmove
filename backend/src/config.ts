@@ -37,6 +37,8 @@ export const config = {
   pushEnabled: env.PUSH_ENABLED !== 'false',
   /** Optional: Ordner der gebauten Website (z. B. ../website/dist). Leer = API liefert keine Website aus. */
   websiteDir: env.WEBSITE_DIR ?? '',
+  /** Optional: Ordner der exportierten Web-App (app/dist, gebaut mit EXPO_BASE_URL=/app). Wird unter /app/ ausgeliefert. */
+  webAppDir: env.WEBAPP_DIR ?? '',
   /** Ordner der Support-Konsole (ausgeliefert unter /console/). Leer = keine Konsole. */
   consoleDir: env.CONSOLE_DIR ?? 'console',
   /** Öffentliche Adresse der Website – Ziel der Links in E-Mails (Bestätigen, Passwort zurücksetzen, Abmelden) */
