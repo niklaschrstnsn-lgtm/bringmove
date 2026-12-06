@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
-import { post, type Offer } from '@/lib/api';
+import { get, post, type Offer } from '@/lib/api';
 import { money, rating } from '@/lib/format';
 
 export default function Offers() {
@@ -13,6 +14,7 @@ export default function Offers() {
   const { run, busy } = useAction();
   const [pick, setPick] = useState<Offer | null>(null);
   const [cancel, setCancel] = useState(false);
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
   if (!o.data) return <Screen header={<HeaderSub title="Fahrerangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
@@ -46,7 +48,8 @@ export default function Offers() {
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => setPick(null)} title="Angebot annehmen?" actions={<><Button label="Angebot annehmen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
-          <T size={13} color={C.muted}>Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren.</T></>}
+          <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren.</T>
+          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Alle Fahrerangebote verfallen.</T>

@@ -42,7 +42,8 @@ export default function OrderDetail() {
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : 'Dieser Auftrag wurde storniert.'}</Info>}
       {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
-        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}</View></Card>
+        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
+          {o.payment && <T size={13} color={o.payment.status === 'captured' ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
       {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
         <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={d.rating ?? 0} size={14} /><T size={14}>{rating(d.rating)}</T></View><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
         {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}

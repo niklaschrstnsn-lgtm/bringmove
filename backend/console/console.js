@@ -61,7 +61,7 @@
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
     ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
-    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
+    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
@@ -175,6 +175,20 @@
       const tab = (val, label) => el('button', { class: st === val ? 'on' : null, onclick: () => { views.orders.st = val; render(); } }, label);
       return [el('h1', {}, 'Aufträge'), el('div', { class: 'tabs' }, tab('active', 'Laufend'), tab('open', 'Offen'), tab('delivered', 'Zugestellt'), tab('cancelled', 'Storniert'), tab('all', 'Alle')),
         list.length ? orderTable(list) : empty('Keine Aufträge in dieser Ansicht.')];
+    },
+
+    async payments() {
+      const st = views.payments.st || '';
+      const list = await api('GET', '/staff/payments' + (st ? '?status=' + st : ''));
+      const C = { authorized: 'blue', captured: 'green', released: '', refunded: 'orange' };
+      const tab = (v, l) => el('button', { class: st === v ? 'on' : null, onclick: () => { views.payments.st = v; render(); } }, l);
+      return [el('h1', {}, 'Kundenzahlungen'),
+        list.some(p => p.test) ? el('p', { class: 'note' }, 'Testmodus: Diese Zahlungen sind nicht echt – es wird kein Geld eingezogen oder erstattet.') : null,
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('authorized', 'Vorgemerkt'), tab('captured', 'Bezahlt'), tab('refunded', 'Erstattet'), tab('released', 'Freigegeben')),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Kunde', 'Betrag', 'Status', 'Datum', ''].map(h => el('th', {}, h)))),
+          el('tbody', {}, list.map(p => el('tr', {}, el('td', {}, el('a', { href: '#/orders/' + p.orderId }, p.title)), el('td', {}, p.customer), el('td', {}, euro(Math.round(p.amount * 100))),
+            el('td', {}, pill(p.label, C[p.status]), p.test ? el('div', { class: 'muted small' }, 'Testzahlung') : null), el('td', { class: 'small' }, fmt(p.at)),
+            el('td', {}, p.status === 'captured' ? el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Erstattung (steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/payments/${p.orderId}/refund`, { reason: why }), 'Zahlung erstattet'); } }, 'Erstatten') : null)))))) : empty('Noch keine Zahlungen.')];
     },
 
     async payouts() {

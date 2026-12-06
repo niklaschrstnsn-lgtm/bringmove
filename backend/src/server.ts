@@ -26,4 +26,5 @@ if (!config.twilio.sid) {
   if (config.dev) console.log('SMS: Entwicklungsmodus – Nachrichten erscheinen in der Konsole und unter /api/admin/sms');
   else console.warn('WARNUNG: Kein SMS-Dienst (TWILIO_*) – Handynummern können nicht bestätigt werden, neue Kunden kommen nicht durch die Registrierung.');
 }
+if (!config.dev && config.paymentProvider === 'test') console.warn('HINWEIS: Zahlungen laufen im Testmodus (PAYMENT_PROVIDER=test) – es wird kein Geld eingezogen, Kunden sehen „Testzahlung“.');
 if (!config.dev && !(config.email.provider && config.email.brevoKey && config.email.fromAddress)) console.warn('WARNUNG: Kein E-Mail-Versand (EMAIL_PROVIDER/BREVO_API_KEY/EMAIL_FROM_ADDRESS) – Bestätigungs- und Passwort-Mails gehen nicht raus.');

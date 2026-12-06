@@ -59,6 +59,8 @@ export const config = {
   orsKey: env.ORS_API_KEY ?? '',
   /** Nur Browser-Demo: Fahrt wird simuliert, weil Kunde und Fahrer im selben Browser sind (kein echtes GPS) */
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
+  /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */
+  paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */

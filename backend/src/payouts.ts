@@ -7,6 +7,7 @@ import { verifyPassword, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { uploadUrl } from './orders.ts';
 import { companyName } from './company.ts';
+import { earningReleased } from './payments.ts';
 
 /* ---------- IBAN ---------- */
 export function normIban(raw: string) { return raw.replace(/\s+/g, '').toUpperCase(); }
@@ -44,7 +45,8 @@ export function bookEarning(orderId: string) {
 function earningsRows(uid: string) {
   return all(`SELECT o.id, o.title, o.image, o.price_cents, o.fee_cents, o.driver_earning_cents, o.delivered_at,
       EXISTS (SELECT 1 FROM cases c WHERE c.order_id = o.id AND c.step < 4) AS held
-    FROM orders o WHERE o.driver_id = ? AND o.status = 'delivered' AND o.driver_earning_cents IS NOT NULL ORDER BY o.delivered_at DESC`, uid);
+    FROM orders o WHERE o.driver_id = ? AND o.status = 'delivered' AND o.driver_earning_cents IS NOT NULL ORDER BY o.delivered_at DESC`, uid)
+    .filter(r => earningReleased(r.id)); // nur Aufträge mit eingezogener Zahlung (bzw. alte ohne Zahlungsdatensatz)
 }
 export function balance(uid: string) {
   const rows = earningsRows(uid);
