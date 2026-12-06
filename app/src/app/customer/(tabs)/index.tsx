@@ -1,10 +1,10 @@
-/* Kunden-Start: dieselbe Startseite, mit nächster Aufgabe und laufenden Aufträgen */
+/* Kunden-Start (angemeldet): eigene Startseite mit kompaktem Kopf – die Landingpage sehen nur Gäste */
 import { Redirect } from 'expo-router';
 import { useSession } from '@/lib/session';
-import { StartPage } from '@/components/StartPage';
+import { CustomerHome } from '@/components/CustomerHome';
 
-export default function CustomerHome() {
+export default function CustomerHomeTab() {
   const { token } = useSession();
   if (!token) return <Redirect href="/" />;
-  return <StartPage />;
+  return <CustomerHome />;
 }

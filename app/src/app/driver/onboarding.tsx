@@ -76,11 +76,11 @@ export default function Onboarding() {
         <Select icon="doc" label="Rechtsform" value={c.legalForm} onChange={setc('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
         <Field icon="pin" label="Straße und Hausnummer" value={c.street} onChangeText={setc('street')} />
         <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ width: 120 }}><Field label="PLZ" value={c.zip} onChangeText={setc('zip')} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Field label="Ort" value={c.city} onChangeText={setc('city')} /></View></View>
-        <Field icon="doc" label="USt-IdNr." value={c.vatId} onChangeText={setc('vatId')} autoCapitalize="none" placeholder="DE123456789" />
-        <Field icon="doc" label="Steuernummer (falls keine USt-IdNr.)" value={c.taxNo} onChangeText={setc('taxNo')} placeholder="007 123 45678" />
+        <Field icon="doc" label="USt-IdNr." value={c.vatId} onChangeText={setc('vatId')} autoCapitalize="none" placeholder="DE…" />
+        <Field icon="doc" label="Steuernummer (falls keine USt-IdNr.)" value={c.taxNo} onChangeText={setc('taxNo')} placeholder="Steuernummer" />
         {!NO_REGISTER.includes(c.legalForm) && <>
-          <Field icon="id" label="Handelsregisternummer" value={c.registerNo} onChangeText={setc('registerNo')} placeholder="HRB 12345" />
-          <Field icon="id" label="Registergericht" value={c.registerCourt} onChangeText={setc('registerCourt')} placeholder="Amtsgericht Darmstadt" />
+          <Field icon="id" label="Handelsregisternummer" value={c.registerNo} onChangeText={setc('registerNo')} placeholder="HRB …" />
+          <Field icon="id" label="Registergericht" value={c.registerCourt} onChangeText={setc('registerCourt')} placeholder="Amtsgericht …" />
         </>}
         <Field icon="car" label="Anzahl Fahrzeuge" value={c.fleetSize} onChangeText={setc('fleetSize')} keyboardType="number-pad" />
         <Check on={c.heavyVehicles} onPress={() => setc('heavyVehicles')(!c.heavyVehicles)} label="Wir setzen auch Fahrzeuge über 3,5 t ein" />
@@ -93,7 +93,7 @@ export default function Onboarding() {
         <Check on={c.insuranceConfirmed} onPress={() => setc('insuranceConfirmed')(!c.insuranceConfirmed)} label="Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung." />
         <Info>Ausgezahlt wird auf ein Konto, das auf dein Unternehmen läuft. Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.</Info></>}
       {key === 'person' && <><H t={isCompany ? 'Ansprechpartner' : 'Persönliche Daten'} s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
-        <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="12.03.1994" />
+        <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="TT.MM.JJJJ" />
         <Info>{isCompany ? 'Der Ansprechpartner fährt zunächst selbst und muss mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.' : 'Du musst mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.'}</Info></>}
       {key === 'id' && <><H t="Ausweis hochladen" s={resubmit ? 'Achte auf gutes Licht und keine Spiegelungen.' : 'Vorder- und Rückseite deines Ausweises.'} />
         {photoPair(ids, setIds, 'Ausweis')}</>}
@@ -104,7 +104,7 @@ export default function Onboarding() {
         <Button label={selfie ? 'Neu aufnehmen' : 'Selfie aufnehmen'} kind={selfie ? 'outline' : 'primary'} loading={busy} onPress={async () => { const up = await run(() => pickAndUpload('camera', true)); if (up) setSelfie(up); }} /></>}
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
-        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="DA-BM 204" /></>}
+        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" /></>}
       <ErrorText>{error}</ErrorText>
     </Screen>
   );

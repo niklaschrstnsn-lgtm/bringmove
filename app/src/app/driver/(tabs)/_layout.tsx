@@ -11,7 +11,7 @@ export default function DriverTabs() {
   const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), enabled: !!d && d.verification === 'verified', refetchInterval: 6000 });
   const disabled = blocked ? ['orders', 'ride'] : d!.verification !== 'verified' ? ['ride'] : [];
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(p: any) => <TabBar {...p} role="driver" disabled={disabled} midIdle={!ride.data?.ride} />}>
+    <Tabs screenOptions={{ headerShown: false }} tabBar={(p: any) => (token ? <TabBar {...p} role="driver" disabled={disabled} midIdle={!ride.data?.ride} /> : null)}>
       <Tabs.Screen name="index" /><Tabs.Screen name="orders" /><Tabs.Screen name="ride" /><Tabs.Screen name="messages" /><Tabs.Screen name="profile" />
     </Tabs>
   );

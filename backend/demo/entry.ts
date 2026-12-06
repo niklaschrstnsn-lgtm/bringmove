@@ -14,7 +14,7 @@ Object.assign(g.process.env, {
   AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
 const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
-let app: any, resetDb: () => void, ensureOwner: () => number = () => 0;
+let app: any, resetDb: () => void;
 
 const ready = (async () => {
   g.__BM_SQL = await initSqlJs();
@@ -27,8 +27,6 @@ const ready = (async () => {
   const dbMod = await import('../src/db.ts');
   resetDb = dbMod.resetDb; // keine Beispieldaten: die Demo startet leer wie der Echtbetrieb
   app = await appMod.buildApp();
-  ensureOwner = (await import('../src/owner-accounts.ts')).ensureOwnerAccounts;
-  if (ensureOwner()) persist(); // Testkonten des Eigentümers (Kunde, Fahrer, Firma) – keine Beispiel-Aufträge
 })();
 
 let timer: any;
@@ -52,12 +50,11 @@ function shrink(dataUrl: string): Promise<string> {
     } catch { res(dataUrl); }
   });
 }
-/** demo:/uploads/<datei> → Daten-URL bzw. mitgeliefertes Beispielfoto */
+/** demo:/uploads/<datei> → Daten-URL */
 function fixUrls(body: any) {
   if (body == null || typeof body !== 'object') return body;
-  const base = g.__BM_BASE ?? '';
   return JSON.parse(JSON.stringify(body).replace(/demo:\/uploads\/([A-Za-z0-9._-]+)/g, (_m: string, name: string) =>
-    g.__BM_FILES[name] ?? (name.startsWith('seed-') ? `${base}img/${name.slice(5)}` : '')));
+    g.__BM_FILES[name] ?? ''));
 }
 
 async function request(method: string, url: string, headers: Record<string, string> = {}, body?: any) {
@@ -76,7 +73,7 @@ async function reset() {
   await ready;
   try { g.localStorage?.removeItem(KEY); } catch {}
   g.__BM_DB_BYTES = null; g.__BM_FILES = {};
-  resetDb(); ensureOwner(); persist();
+  resetDb(); persist();
 }
 
 g.BringMoveDemo = { ready, request, reset, demo: true };
