@@ -182,14 +182,17 @@ export type MarketCard = {
 export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number };
 export type MarketOffer = { id: string; itemId: string; amount: number; status: 'pending' | 'accepted' | 'declined' | 'withdrawn' | 'expired'; buyer: string; buyerId: string; at: number; expiresAt: number };
 export type MarketItem = MarketCard & {
-  description: string | null; images: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
+  description: string | null; images: string[]; imageIds?: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
   myPurchase: { id: string; status: PurchaseStatus } | null; myOffer: MarketOffer | null; canBuy: boolean;
   offers?: MarketOffer[]; requests?: { id: string; buyer: string; status: PurchaseStatus; price: number; handover: 'pickup' | 'bringmove'; at: number }[];
 };
-export type PurchaseStatus = 'requested' | 'accepted' | 'completed' | 'declined' | 'cancelled';
+export type PurchaseStatus = 'requested' | 'accepted' | 'paid' | 'disputed' | 'completed' | 'declined' | 'cancelled';
 export type Purchase = {
   id: string; status: PurchaseStatus; role: 'buyer' | 'seller'; price: number; handover: 'pickup' | 'bringmove'; paymentMode: 'private' | 'platform';
   item: MarketCard; other: MarketSeller | null; thread: string; createdAt: number; acceptedAt: number | null; completedAt: number | null; cancelledAt: number | null; cancelReason: string | null;
   history: { text: string; at: number }[]; canRate: boolean; rated: boolean; transport: { from: number; to: number } | null;
+  reservedUntil: number | null; sellerConfirmedAt: number | null; buyerConfirmedAt: number | null; iConfirmed: boolean; otherConfirmed: boolean; autoCompleteAt: number | null;
+  canCancel: boolean; canConfirm: boolean; canDispute: boolean; completedBy: 'both' | 'auto' | 'staff' | 'seller' | null;
+  dispute: { at: number; byMe: boolean; reason: string | null; resolvedAt: number | null; resolution: 'complete' | 'cancel' | null } | null;
 };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number };

@@ -27,7 +27,7 @@ import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted } from './market.ts';
+import { registerMarketRoutes, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -40,7 +40,7 @@ let webAppFallback: ((reply: any) => any) | null = null;
 
 export async function buildApp(): Promise<FastifyInstance> {
   webAppFallback = null;
-  const app = Fastify({ logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
+  const app = Fastify({ trustProxy: config.trustProxy, logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
   mkdirSync(config.uploadDir, { recursive: true });
@@ -157,6 +157,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/me/phone/send-code', async req => {
     const a = requireAuth(req), b = B(req);
     const phone = b.phone ? normPhone(String(b.phone)) : one('SELECT phone FROM users WHERE id = ?', a.userId)?.phone ?? fail(400, 'phone', 'Bitte gib deine Handynummer ein.');
+    if (one('SELECT 1 FROM users WHERE phone = ? AND phone_verified = 1 AND deleted_at IS NULL AND id != ?', phone, a.userId)) fail(409, 'phone_taken', 'Diese Handynummer ist schon mit einem anderen BringMove-Konto bestätigt. Pro Nummer ist nur ein Konto möglich.');
     const last = one('SELECT expires_at FROM phone_codes WHERE user_id = ?', a.userId);
     if (last && last.expires_at - 9 * 60_000 > now()) fail(429, 'too_fast', 'Bitte warte eine Minute, bevor du einen neuen Code anforderst.');
     const code = String(100000 + Math.floor(Math.random() * 900000));
@@ -170,6 +171,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (c!.expires_at < now()) fail(400, 'expired', 'Der Code ist abgelaufen. Fordere einen neuen an.');
     if (c!.attempts >= 5) fail(423, 'locked', 'Zu viele Fehlversuche. Fordere einen neuen Code an.');
     if (hashCode(String(b.code ?? '').trim()) !== c!.code_hash) { run('UPDATE phone_codes SET attempts = attempts + 1 WHERE user_id = ?', a.userId); fail(400, 'wrong_code', 'Der Code stimmt nicht.'); }
+    if (one('SELECT 1 FROM users WHERE phone = ? AND phone_verified = 1 AND deleted_at IS NULL AND id != ?', c!.phone, a.userId)) fail(409, 'phone_taken', 'Diese Handynummer ist schon mit einem anderen BringMove-Konto bestätigt. Pro Nummer ist nur ein Konto möglich.');
     tx(() => { run('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?', c!.phone, a.userId); run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); });
     return me(a.userId);
   });
@@ -451,7 +453,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const lt = listingThreadAccess(a.userId, thread);
     if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const it = itemThreadAccess(a.userId, thread);
-    if (it) { if (it.item.status === 'removed') fail(409, 'closed', 'Dieses Inserat wurde entfernt.'); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
+    if (it) { assertItemMessage(a.userId, it); notify(it.other, { type: 'message', title: userNameSafe(a.userId), body: `Marktplatz „${it.item.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } }); }
     const m = thread.match(/^order:(.+)$/);
     if (m) {
       const o = O.getOrder(m[1])!;

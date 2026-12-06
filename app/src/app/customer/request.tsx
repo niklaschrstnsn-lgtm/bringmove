@@ -52,7 +52,7 @@ export default function RequestWizard() {
   // Direktbuchung über ein Fahrer-Angebot (Festpreis)
   const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
   const item = useQuery({ queryKey: ['market-item', params.item], queryFn: () => get<MarketItem>(`/market/items/${params.item}`), enabled: !!params.item });
-  if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
+  if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
   return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} />;
 }
 

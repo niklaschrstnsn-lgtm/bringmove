@@ -155,7 +155,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
         deliveredToday: n(`SELECT COUNT(*) n FROM orders WHERE status = 'delivered' AND delivered_at > ?`, now() - 86400_000),
       },
       payouts: perms.includes('payouts.manage') ? { requested: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`) } : null,
-      market: { review: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), reports: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
+      market: { review: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), reports: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open' AND target_type = 'item'`),
+        userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
       users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
     };
   });

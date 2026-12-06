@@ -13,7 +13,7 @@ import { dmy, money } from '@/lib/format';
 type Tab = 'items' | 'buying' | 'selling' | 'favorites';
 
 function PurchaseRow({ p }: { p: Purchase }) {
-  const tone = p.status === 'accepted' || p.status === 'requested' ? 'orange' : p.status === 'completed' ? 'green' : 'grey';
+  const tone = ['requested', 'accepted', 'paid', 'disputed'].includes(p.status) ? 'orange' : p.status === 'completed' ? 'green' : 'grey';
   return (
     <Pressable onPress={() => router.push(`/market/purchase/${p.id}`)} accessibilityRole="button" accessibilityLabel={`${p.item.title}, ${PURCHASE_LABEL[p.status]}`}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16 }}>

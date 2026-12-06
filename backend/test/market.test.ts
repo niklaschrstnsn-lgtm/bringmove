@@ -22,6 +22,15 @@ const item = (over: Record<string, any> = {}) => ({ title: 'Eichenkommode, 3 Sch
 
 createStaff({ email: 'mod@test.de', password: TEST_PASSWORD, firstName: 'Mo', lastName: 'Derator', role: 'support' });
 createStaff({ email: 'leser@test.de', password: TEST_PASSWORD, firstName: 'Le', lastName: 'Ser', role: 'viewer' });
+let nUser = 0;
+/** Neues Kundenkonto über die API; optional mit bestätigter Handynummer (eindeutig) */
+async function newUser(verified = false) {
+  const n = ++nUser;
+  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `neu${n}@test.de`, password: TEST_PASSWORD, acceptTerms: true, firstName: `Neu${n}`, lastName: 'Test' });
+  const token = r.body.token as string;
+  if (verified) { const c = await call('POST', '/me/phone/send-code', token, { phone: `0151 55${String(n).padStart(5, '0')}` }); await call('POST', '/me/phone/verify', token, { code: c.body.devCode }); }
+  return { token, id: r.body.user.id as string };
+}
 const staff = async (email: string) => (await call('POST', '/staff/login', undefined, { email, password: TEST_PASSWORD })).body.token as string;
 
 test('Inserat: Pflichtangaben, verbotene Artikel, Handynummer nötig, Suche und Merkliste', async () => {
@@ -89,10 +98,19 @@ test('Meldungen: auch ohne Konto, gedrosselt; 3 Meldungen blenden das Inserat bi
   assert.equal((await call('POST', '/market/reports', buyer, { targetType: 'item', targetId: it.id, reason: 'wrong' })).status, 200);
   assert.equal((await call('GET', `/market/items/${it.id}`)).body.status, 'active');
   await call('POST', '/market/reports', buyer2, { targetType: 'item', targetId: it.id, reason: 'fraud', details: 'Viel zu billig' });
+  // Meldungen ohne Konto zählen nicht mit (sonst könnte jeder fremde Inserate wegmelden)
+  for (let k = 0; k < 3; k++) await call('POST', '/market/reports', undefined, { targetType: 'item', targetId: it.id, reason: 'fraud' });
+  assert.equal((await call('GET', `/market/items/${it.id}`)).body.status, 'active', '2 angemeldete Melder reichen nicht');
+  assert.equal((await call('POST', '/market/reports', seller, { targetType: 'item', targetId: it.id, reason: 'fraud' })).status, 400, 'eigenes Inserat');
+  const third = await newUser();
+  await call('POST', '/market/reports', third.token, { targetType: 'item', targetId: it.id, reason: 'fraud' });
   const me = (await call('GET', `/market/items/${it.id}`, seller)).body;
-  assert.equal(me.status, 'review'); assert.match(me.reviewReason, /Meldungen/);
+  assert.equal(me.status, 'review'); assert.match(me.reviewReason, /Meldungen \(3\)/);
   const reported = (await call('GET', '/staff/market/items?status=reported', await staff('mod@test.de'))).body.find((x: any) => x.id === it.id);
-  assert.equal(reported.reports.length, 3);
+  assert.equal(reported.reports.length, 7);
+  // Drosselung ohne Konto (pro IP, in der Datenbank)
+  let last = 200; for (let k = 0; k < 8; k++) last = (await call('POST', '/market/reports', undefined, { targetType: 'item', targetId: it.id, reason: 'other' })).status;
+  assert.equal(last, 429);
   // Freigabe schließt die Meldungen und informiert die Melder mit Konto
   await call('POST', `/staff/market/items/${it.id}/approve`, await staff('mod@test.de'));
   assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND title = 'Deine Meldung wurde geprüft'`, testAccountId(1)));
@@ -140,8 +158,13 @@ test('Kauf mit privater Zahlung: Preisvorschlag, Kaufanfrage, Reservierung, Absc
   await call('POST', `/market/purchases/${p3.id}/accept`, seller);
   assert.equal((await call('POST', `/market/purchases/${p3.id}/rating`, buyer2, { stars: 5 })).status, 409, 'erst nach Abschluss');
   assert.equal((await call('POST', `/market/purchases/${p3.id}/complete`, buyer2)).status, 403, 'Übergabe bestätigt der Verkäufer');
-  const done = (await call('POST', `/market/purchases/${p3.id}/complete`, seller)).body;
-  assert.equal(done.status, 'completed'); assert.equal(done.item.status, 'sold');
+  assert.equal((await call('POST', `/market/purchases/${p3.id}/received`, seller)).status, 403, 'Erhalt bestätigt der Käufer');
+  const half = (await call('POST', `/market/purchases/${p3.id}/complete`, seller)).body;
+  assert.equal(half.status, 'accepted'); assert.equal(half.iConfirmed, true); assert.ok(half.autoCompleteAt);
+  assert.equal((await call('POST', `/market/purchases/${p3.id}/rating`, seller, { stars: 1 })).status, 409, 'Verkäufer allein kann keinen Abschluss erzwingen');
+  assert.equal((await call('POST', `/market/purchases/${p3.id}/cancel`, buyer2)).body.error, 'confirmed', 'nach Bestätigung kein Storno, nur Problem melden');
+  const done = (await call('POST', `/market/purchases/${p3.id}/received`, buyer2)).body;
+  assert.equal(done.status, 'completed'); assert.equal(done.item.status, 'sold'); assert.equal(done.completedBy, 'both');
   assert.equal((await call('POST', `/market/purchases/${p3.id}/rating`, buyer2, { stars: 5, comment: 'Alles bestens' })).body.rated, true);
   assert.equal((await call('POST', `/market/purchases/${p3.id}/rating`, buyer2, { stars: 4 })).status, 409, 'nur einmal');
   await call('POST', `/market/purchases/${p3.id}/rating`, seller, { stars: 5 });
@@ -164,4 +187,86 @@ test('Konto löschen: Inserate verschwinden, offene Käufe werden storniert', as
   assert.equal((await call('DELETE', '/me', k.token)).status, 200);
   assert.equal((await call('GET', `/market/purchases/${p.id}`, buyer)).body.status, 'cancelled');
   assert.equal((await call('GET', `/market/items/${it.id}`)).status, 404);
+});
+
+test('Streitfall, Fristen, Sperren: Problem melden, Team entscheidet, Reservierung läuft ab, Auto-Abschluss', async () => {
+  const { marketTick } = await import('../src/market.ts');
+  const mod = await staff('mod@test.de'), viewer = await staff('leser@test.de');
+  const s = await newUser(true), b = await newUser(true);
+  const mk = async (title: string) => (await call('POST', '/market/items', s.token, item({ title, priceType: 'fixed', price: 30, imageIds: [(() => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, s.id, `${u}.jpg`, 'image/jpeg', now()); return u; })()] }))).body;
+
+  // Streitfall
+  const a = await mk('Schreibtischlampe');
+  let p = (await call('POST', `/market/items/${a.id}/buy`, b.token, { handover: 'pickup', acceptPrivate: true })).body;
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  assert.equal((await call('PATCH', `/market/items/${a.id}`, s.token, { title: 'Ganz was anderes' })).body.error, 'reserved', 'reserviert: nicht änderbar');
+  await call('POST', `/market/purchases/${p.id}/complete`, s.token);
+  assert.equal((await call('POST', `/market/purchases/${p.id}/problem`, b.token, { reason: 'kurz' })).status, 400);
+  p = (await call('POST', `/market/purchases/${p.id}/problem`, b.token, { reason: 'Lampe nie bekommen, Verkäufer antwortet nicht' })).body;
+  assert.equal(p.status, 'disputed'); assert.equal(p.dispute.byMe, true);
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.dispute.reason, null, 'Grund sieht nur der Meldende (und das Team)');
+  assert.equal((await call('POST', `/market/purchases/${p.id}/received`, b.token)).status, 409);
+  assert.equal(one('SELECT status FROM items WHERE id = ?', a.id)!.status, 'reserved');
+  const list = (await call('GET', '/staff/market/purchases?status=disputed', viewer)).body;
+  assert.ok(list.some((x: any) => x.id === p.id && x.dispute.by === 'Käufer'));
+  assert.equal((await call('POST', `/staff/market/purchases/${p.id}/resolve`, viewer, { outcome: 'cancel', note: 'Keine Übergabe' })).status, 403, 'Nur lesen darf nicht entscheiden');
+  assert.equal((await call('POST', `/staff/market/purchases/${p.id}/resolve`, mod, { outcome: 'cancel', note: 'Keine Übergabe nachweisbar.' })).status, 200);
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, b.token)).body.status, 'cancelled');
+  assert.equal(one('SELECT status FROM items WHERE id = ?', a.id)!.status, 'active');
+  assert.ok(one(`SELECT 1 FROM audit_log WHERE action LIKE 'Kauf storniert%'`));
+
+  // Reservierung ohne Bestätigung läuft ab (Erinnerung vorher)
+  p = (await call('POST', `/market/items/${a.id}/buy`, b.token, { handover: 'pickup', acceptPrivate: true })).body;
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  run('UPDATE purchases SET reserved_until = ? WHERE id = ?', now() + 86400_000, p.id); marketTick(true);
+  assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND title = 'Reservierung läuft bald ab'`, b.id));
+  run('UPDATE purchases SET reserved_until = ? WHERE id = ?', now() - 1000, p.id); marketTick(true);
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, b.token)).body.status, 'cancelled');
+  assert.equal(one('SELECT status FROM items WHERE id = ?', a.id)!.status, 'active');
+
+  // Einseitig bestätigt + 3 Tage ohne Einspruch → abgeschlossen
+  p = (await call('POST', `/market/items/${a.id}/buy`, b.token, { handover: 'pickup', acceptPrivate: true })).body;
+  await call('POST', `/market/purchases/${p.id}/accept`, s.token);
+  await call('POST', `/market/purchases/${p.id}/received`, b.token);
+  run('UPDATE purchases SET buyer_confirmed_at = ? WHERE id = ?', now() - 4 * 86400_000, p.id); marketTick(true);
+  const auto = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
+  assert.equal(auto.status, 'completed'); assert.equal(auto.completedBy, 'auto'); assert.equal(auto.canRate, true);
+
+  // Inserat läuft bald ab → Erinnerung
+  const c = await mk('Bilderrahmen');
+  run('UPDATE items SET expires_at = ? WHERE id = ?', now() + 86400_000, c.id); marketTick(true);
+  assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND title = 'Inserat läuft bald ab'`, s.id));
+
+  // Chat: ohne bestätigte Handynummer kein Schreiben; Inserat gelöscht → zu
+  const u = await newUser(false);
+  const th = `item:${c.id}:${u.id}`;
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(th)}/messages`, u.token, { body: 'Hallo' })).body.error, 'phone_required');
+  const thB = `item:${c.id}:${b.id}`;
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(thB)}/messages`, b.token, { body: 'Noch da?' })).status, 200);
+  await call('DELETE', `/market/items/${c.id}`, s.token);
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(thB)}/messages`, b.token, { body: 'Hallo?' })).body.error, 'closed');
+
+  // Gesperrter Verkäufer: Inserate weder sichtbar noch kaufbar; Profil 404
+  const d = await mk('Gartenstuhl');
+  run('UPDATE users SET blocked_at = ? WHERE id = ?', now(), s.id);
+  assert.equal((await call('GET', `/market/items/${d.id}`)).status, 404);
+  assert.equal((await call('POST', `/market/items/${d.id}/buy`, b.token, { handover: 'pickup', acceptPrivate: true })).status, 409);
+  assert.equal((await call('GET', `/market/sellers/${s.id}`)).status, 404);
+  run('UPDATE users SET blocked_at = NULL WHERE id = ?', s.id);
+  assert.equal((await call('GET', `/market/sellers/${b.id}`)).status, 404, 'kein Verkäuferprofil ohne Inserate');
+
+  // Nutzer melden → Konsole
+  assert.equal((await call('POST', '/market/reports', b.token, { targetType: 'user', targetId: s.id, reason: 'fraud', details: 'Komisches Verhalten' })).status, 200);
+  const ur = (await call('GET', '/staff/market/user-reports', viewer)).body;
+  assert.ok(ur.some((x: any) => x.user.id === s.id && x.count === 1));
+  assert.equal((await call('POST', `/staff/market/user-reports/${s.id}/close`, mod, { status: 'dismissed' })).status, 200);
+  assert.equal((await call('GET', '/staff/market/user-reports', viewer)).body.length, 0);
+});
+
+test('Handynummer: pro bestätigter Nummer nur ein Konto', async () => {
+  const x = await newUser(true);
+  const y = await newUser(false);
+  const phone = one('SELECT phone FROM users WHERE id = ?', x.id)!.phone as string;
+  const r = await call('POST', '/me/phone/send-code', y.token, { phone });
+  assert.equal(r.status, 409); assert.equal(r.body.error, 'phone_taken');
 });

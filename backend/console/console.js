@@ -97,7 +97,7 @@
   const views = {
     async ''() {
       const o = await api('GET', '/staff/overview');
-      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports } : {}) };
+      lastCounts = { '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) } : {}) };
       const tile = (n, l, href, warn) => el('a', { class: 'tile' + (warn && n ? ' warn' : ''), href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
       return [el('h1', {}, `Hallo ${me.name.split(' ')[0]}`),
         el('h3', {}, 'Support'),
@@ -108,7 +108,7 @@
           tile(o.drivers.online, 'Fahrer online', '#/users'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         o.market ? el('h3', {}, 'Marktplatz') : null,
-        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
+        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
     },
 
@@ -199,12 +199,13 @@
 
     async market() {
       const st = views.market.st || 'review';
+      if (st === 'disputes' || st === 'purchases') return marketPurchases(st);
+      if (st === 'users') return marketUserReports();
       const list = await api('GET', '/staff/market/items?status=' + st);
-      const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
       const mod = can('market.moderate');
       return [el('h1', {}, 'Marktplatz'),
-        el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle')),
+        marketTabs(st),
         el('p', { class: 'muted small' }, 'Inserate mit Kontaktdaten oder Links und Inserate mit mehreren Meldungen landen hier. Beim Entfernen bekommt der Verkäufer deinen Grund mitgeteilt – formuliere ihn sachlich.'),
         list.length ? list.map(i => el('div', { class: 'card market-item' },
           el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, i.title), el('div', { class: 'muted small' }, `${i.categoryName} · ${i.district} · ${i.priceType === 'free' ? 'zu verschenken' : euro(Math.round(i.price * 100))}${i.priceType === 'negotiable' ? ' VB' : ''} · eingestellt ${fmt(i.createdAt)} · ${i.views} Aufrufe`)),
@@ -518,6 +519,51 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
+  /** Reiter der Marktplatz-Ansicht (Inserate, Käufe/Streitfälle, gemeldete Nutzer) */
+  function marketTabs(st) {
+    const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
+    return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'));
+  }
+  const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
+  async function marketPurchases(st) {
+    const list = await api('GET', '/staff/market/purchases?status=' + (st === 'disputes' ? 'disputed' : 'open'));
+    const mod = can('market.moderate');
+    const resolve = (p, outcome) => {
+      const note = prompt(outcome === 'complete' ? 'Begründung für den Abschluss (sehen Käufer und Verkäufer, mind. 5 Zeichen):' : 'Begründung für die Stornierung (sehen Käufer und Verkäufer, mind. 5 Zeichen):');
+      if (note && note.trim().length >= 5) act(() => api('POST', `/staff/market/purchases/${p.id}/resolve`, { outcome, note: note.trim() }), outcome === 'complete' ? 'Kauf abgeschlossen' : 'Kauf storniert');
+      else if (note) toast('Bitte eine Begründung mit mindestens 5 Zeichen angeben.');
+    };
+    const who = u => can('users.read') ? el('a', { href: '#/users/' + u.id }, u.name) : u.name;
+    return [el('h1', {}, 'Marktplatz'), marketTabs(st),
+      el('p', { class: 'muted small' }, 'Streitfälle: Käufer oder Verkäufer haben ein Problem gemeldet. Vor der Entscheidung den Chat ansehen (Nutzerprofil) und beide anhören. Zahlung läuft privat – BringMove erstattet nichts.'),
+      list.length ? list.map(p => el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, p.item ? p.item.title : '–'),
+          el('div', { class: 'muted small' }, `${euro(Math.round(p.price * 100))} · ${p.handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · Zahlung ${p.paymentMode === 'private' ? 'privat' : 'über BringMove'} · angefragt ${fmt(p.createdAt)}`)),
+          pill(...(PST[p.status] || [p.status]))),
+        el('div', { class: 'small' }, 'Käufer: ', who(p.buyer), ' · Verkäufer: ', who(p.seller)),
+        el('div', { class: 'small muted' }, `Bestätigt – Verkäufer: ${p.sellerConfirmedAt ? fmt(p.sellerConfirmedAt) : 'nein'} · Käufer: ${p.buyerConfirmedAt ? fmt(p.buyerConfirmedAt) : 'nein'}${p.reservedUntil && p.status === 'accepted' ? ' · reserviert bis ' + fmt(p.reservedUntil) : ''}`),
+        p.dispute ? el('p', {}, pill(`Problem (${p.dispute.by}, ${fmt(p.dispute.at)})`, 'red'), ' ', p.dispute.reason) : null,
+        el('details', {}, el('summary', { class: 'small' }, 'Verlauf'), el('ul', { class: 'small' }, p.history.map(h => el('li', {}, `${fmt(h.at)} – ${h.text}`)))),
+        mod && p.status === 'disputed' ? el('div', { class: 'row', style: 'margin-top:10px' },
+          el('button', { onclick: () => resolve(p, 'complete') }, 'Als verkauft abschließen'),
+          el('button', { class: 'danger', onclick: () => resolve(p, 'cancel') }, 'Stornieren (Artikel wieder frei)')) : null))
+        : empty(st === 'disputes' ? 'Keine Streitfälle. 🎉' : 'Keine laufenden Käufe.')];
+  }
+  async function marketUserReports() {
+    const list = await api('GET', '/staff/market/user-reports');
+    const mod = can('market.moderate');
+    return [el('h1', {}, 'Marktplatz'), marketTabs('users'),
+      el('p', { class: 'muted small' }, 'Gemeldete Konten. Sperren geht im Nutzerprofil (ab Administration). Danach hier „Maßnahme ergriffen“ – die Melder werden informiert.'),
+      list.length ? list.map(x => el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, can('users.read') ? el('a', { href: '#/users/' + x.user.id }, x.user.name) : x.user.name),
+          el('div', { class: 'muted small' }, [x.user.email, ROLE[x.user.role]].filter(Boolean).join(' · '))), x.user.blocked ? pill('gesperrt', 'red') : pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange')),
+        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, `${r.reason}${r.details ? ' – „' + r.details + '“' : ''} (${r.by}, ${fmt(r.at)})`))),
+        mod ? el('div', { class: 'row' },
+          el('button', { onclick: () => act(() => api('POST', `/staff/market/user-reports/${x.user.id}/close`, { status: 'dismissed' }), 'Meldungen geschlossen') }, 'Kein Verstoß'),
+          el('button', { class: 'danger', onclick: () => { const n = prompt('Welche Maßnahme? (intern, z. B. „Konto gesperrt“)'); if (n !== null) act(() => api('POST', `/staff/market/user-reports/${x.user.id}/close`, { status: 'actioned', note: n }), 'Meldungen geschlossen'); } }, 'Maßnahme ergriffen')) : null))
+        : empty('Keine gemeldeten Nutzer.')];
+  }
   /** Inseratsfotos (über fetch geladen, damit die strenge CSP greift und Uploads mit Anmeldung funktionieren) */
   function itemPhotos(urls) {
     const box = el('div', { class: 'photos' });

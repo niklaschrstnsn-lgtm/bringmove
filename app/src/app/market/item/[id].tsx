@@ -86,10 +86,12 @@ export default function ItemScreen() {
   const statusInfo = i.mine && i.status !== 'active' ? (i.status === 'review' ? `In Prüfung: ${i.reviewReason ?? 'Unser Team sieht sich das Inserat an.'} Bis dahin ist es für andere nicht sichtbar.` : i.status === 'removed' ? `Vom Team entfernt: ${i.removedReason ?? ''}. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` : i.status === 'expired' ? 'Abgelaufen – verlängere das Inserat, damit es wieder gefunden wird.' : null) : null;
 
   const footer = i.mine ? (i.status === 'sold' || i.status === 'removed' ? undefined : <View style={{ gap: 4 }}>
-    {i.status === 'expired' ? <Button label={`Um ${meta.data?.itemDays ?? 60} Tage verlängern`} onPress={renew} loading={busy} /> : <Button label="Bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/market/sell', params: { id: i.id } })} />}
+    {i.status === 'expired' ? <Button label={`Um ${meta.data?.itemDays ?? 60} Tage verlängern`} onPress={renew} loading={busy} />
+      : i.status === 'reserved' ? <T size={13.5} color={C.muted} center>Reserviert – während eines laufenden Kaufs kannst du das Inserat nicht ändern.</T>
+      : <Button label="Bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/market/sell', params: { id: i.id } })} />}
     {['active', 'reserved'].includes(i.status) && !i.requests?.some(r => r.status === 'accepted') && <LinkBtn label="Anderweitig verkauft" onPress={() => open('sold')} />}
   </View>) : <View style={{ gap: 4 }}>
-    {i.myPurchase && ['requested', 'accepted', 'completed'].includes(i.myPurchase.status)
+    {i.myPurchase && ['requested', 'accepted', 'paid', 'disputed', 'completed'].includes(i.myPurchase.status)
       ? <Button label={`Deine Kaufanfrage: ${PURCHASE_LABEL[i.myPurchase.status]}`} onPress={() => router.push(`/market/purchase/${i.myPurchase!.id}`)} />
       : <Button label={i.status === 'reserved' ? 'Reserviert' : i.status === 'sold' ? 'Verkauft' : i.priceType === 'free' ? 'Haben wollen' : `Kaufen für ${money(i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price)}`} disabled={!i.canBuy} onPress={() => { if (!needLogin()) open('buy'); }} />}
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>

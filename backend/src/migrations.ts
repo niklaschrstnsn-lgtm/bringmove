@@ -1,0 +1,71 @@
+/* Geordnete Datenbank-Migrationen (Masterplan „Fundament“).
+ *
+ * Neue Schemaänderungen kommen ab 06.12.2026 NUR noch hierher – als neuer Eintrag am Ende der Liste,
+ * nie einen bestehenden Eintrag ändern. Jede Migration läuft genau einmal (Tabelle `schema_migrations`)
+ * und in einer Transaktion. Die älteren Ad-hoc-Anpassungen in `openDb()` bleiben, wie sie sind.
+ * Läuft auch im Browser (sql.js): keine node:*-Module, nur db.exec / db.prepare. */
+type Db = { exec(sql: string): void; prepare(sql: string): { get(...p: unknown[]): unknown; all(...p: unknown[]): unknown[]; run(...p: unknown[]): unknown } };
+type Migration = { id: string; up: (db: Db) => void };
+
+const cols = (db: Db, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(c => c.name);
+const addCols = (db: Db, table: string, defs: string[]) => { const have = cols(db, table); for (const d of defs) if (!have.includes(d.split(' ')[0])) db.exec(`ALTER TABLE ${table} ADD COLUMN ${d}`); };
+
+export const MIGRATIONS: Migration[] = [
+  {
+    // Kaufablauf v2: beidseitige Bestätigung, Reservierungsablauf, Streitfall, vorbereitet für Plattformzahlung
+    id: '2026-12-06-01-purchases-v2',
+    up: db => {
+      // SQLite-Weg für geänderte CHECK-Regeln: neue Tabelle anlegen, kopieren, alte löschen, umbenennen
+      // (so bleiben die Verweise in purchase_events/purchase_ratings auf „purchases“ gültig)
+      db.exec(`CREATE TABLE purchases_new (id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES items(id), buyer_id TEXT NOT NULL REFERENCES users(id), seller_id TEXT NOT NULL REFERENCES users(id),
+        price_cents INTEGER NOT NULL, price_offer_id TEXT, payment_mode TEXT NOT NULL DEFAULT 'private' CHECK (payment_mode IN ('private','platform')),
+        handover TEXT NOT NULL CHECK (handover IN ('pickup','bringmove')),
+        status TEXT NOT NULL CHECK (status IN ('requested','accepted','paid','disputed','completed','declined','cancelled')), transport_order_id TEXT,
+        created_at INTEGER NOT NULL, accepted_at INTEGER, completed_at INTEGER, cancelled_at INTEGER, cancel_reason TEXT,
+        reserved_until INTEGER, reminder_at INTEGER, seller_confirmed_at INTEGER, buyer_confirmed_at INTEGER,
+        disputed_at INTEGER, disputed_by TEXT, dispute_reason TEXT, resolved_at INTEGER, resolved_by TEXT, resolution TEXT,
+        fee_cents INTEGER NOT NULL DEFAULT 0, paid_at INTEGER, completed_by TEXT)`);
+      db.exec(`INSERT INTO purchases_new (id, item_id, buyer_id, seller_id, price_cents, price_offer_id, payment_mode, handover, status, transport_order_id, created_at, accepted_at, completed_at, cancelled_at, cancel_reason)
+        SELECT id, item_id, buyer_id, seller_id, price_cents, price_offer_id, payment_mode, handover, status, transport_order_id, created_at, accepted_at, completed_at, cancelled_at, cancel_reason FROM purchases`);
+      db.exec('DROP TABLE purchases');
+      db.exec('ALTER TABLE purchases_new RENAME TO purchases');
+      // Ältere laufende Reservierungen bekommen die normale Frist ab jetzt
+      db.exec(`UPDATE purchases SET reserved_until = ${Date.now() + 7 * 86400_000} WHERE status = 'accepted'`);
+      db.exec(`UPDATE purchases SET seller_confirmed_at = completed_at, completed_by = 'seller' WHERE status = 'completed'`);
+      db.exec(`CREATE INDEX IF NOT EXISTS purchases_item ON purchases(item_id, status);
+        CREATE INDEX IF NOT EXISTS purchases_buyer ON purchases(buyer_id, created_at);
+        CREATE INDEX IF NOT EXISTS purchases_seller ON purchases(seller_id, created_at);
+        CREATE INDEX IF NOT EXISTS purchases_open ON purchases(status, reserved_until);`);
+      addCols(db, 'items', ['expiry_notified_at INTEGER']);
+      addCols(db, 'reports', ['reporter_ip TEXT']);
+      db.exec('CREATE INDEX IF NOT EXISTS reports_reporter ON reports(reporter_id, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS reports_ip ON reports(reporter_ip, created_at)');
+    },
+  },
+  {
+    // Eine bestätigte Handynummer gehört zu genau einem Konto (gegen Zweitkonten und gefälschte Bewertungen).
+    // Bestehende Doppelungen: das zuletzt bestätigte Konto verliert die Bestätigung und muss neu bestätigen.
+    id: '2026-12-06-02-unique-verified-phone',
+    up: db => {
+      db.exec(`UPDATE users SET phone_verified = 0 WHERE phone_verified = 1 AND phone IS NOT NULL AND deleted_at IS NULL AND EXISTS (
+        SELECT 1 FROM users o WHERE o.phone = users.phone AND o.phone_verified = 1 AND o.deleted_at IS NULL AND o.created_at < users.created_at)`);
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_phone_verified ON users(phone) WHERE phone_verified = 1 AND deleted_at IS NULL');
+    },
+  },
+];
+
+export function runMigrations(db: Db) {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)');
+  const done = new Set((db.prepare('SELECT id FROM schema_migrations').all() as { id: string }[]).map(r => r.id));
+  for (const m of MIGRATIONS) {
+    if (done.has(m.id)) continue;
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.exec('BEGIN');
+    try {
+      m.up(db);
+      db.prepare('INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(m.id, Date.now());
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw new Error(`Migration ${m.id} fehlgeschlagen: ${(e as Error).message}`); }
+    finally { db.exec('PRAGMA foreign_keys = ON'); }
+  }
+}

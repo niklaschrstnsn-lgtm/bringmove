@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { config } from './config.ts';
+import { runMigrations } from './migrations.ts';
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -474,6 +475,8 @@ export function openDb(path = config.dbPath) {
     for (const [t, c, b] of SNIPPET_DEFAULTS) ins.run(`cr_${randomBytes(9).toString('base64url')}`, t, c, b, Date.now(), Date.now()); // id() ist hier noch nicht initialisiert
   }
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
+  // Ab hier nur noch geordnete Migrationen (migrations.ts)
+  runMigrations(db);
   return db;
 }
 
