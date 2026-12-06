@@ -1,0 +1,43 @@
+# BringMove online bringen – Schritt für Schritt (alles im Handy-Browser)
+
+Ziel: **bringmove.de** zeigt die Website, **bringmove.de/app** die Web-App (auf dem Handy „Zum Startbildschirm hinzufügen“ → wie eine App), **bringmove.de/console** die Support-Konsole. Alles läuft auf **einem** Server bei Render (Frankfurt).
+
+Reihenfolge so wählen, dass nichts wartet: Schritte 1–4 kannst du parallel anstoßen; Stripe (Schritt 5) dauert wegen der Firmenprüfung am längsten.
+
+## 1. Rechtliches (Pflicht vor dem öffentlichen Start)
+- Rechtsform/Gewerbe klären (Einzelunternehmen reicht für den Start meist; Steuerberater fragen).
+- Angaben für das **Impressum** an mich: vollständiger Name bzw. Firma, ladungsfähige Anschrift, Telefonnummer, ggf. USt-IdNr.
+- **Datenschutzerklärung und AGB** (Kunden + Fahrer) von einem Anwalt oder einem seriösen Generator für Plattformen erstellen/prüfen lassen.
+- Technischer Schutz: Der Server-Build **bricht ab**, solange Impressum/Datenschutz/AGB noch Platzhalter enthalten. Für einen nicht öffentlichen Testlauf gibt es `WEBSITE_DRAFT=true`.
+
+## 2. Render-Konto und Server
+1. render.com → „Sign up“ mit **GitHub**.
+2. Dashboard → **New → Blueprint** → Repository `bringmove` wählen → Render liest `render.yaml`.
+3. Plan **Starter** (ca. 7 $/Monat) + 1 GB Speicher bestätigen (Preise vorher auf render.com/pricing prüfen).
+4. Unter **Environment** die markierten Werte eintragen (nicht in den Chat!):
+   - `OWNER_EMAIL`, `OWNER_PASSWORD` – dein Login für die Support-Konsole (nach dem ersten Start `OWNER_PASSWORD` wieder löschen)
+   - Twilio-, Brevo-, SEPA-Werte aus den Schritten 3, 4 und 6
+5. „Manual Deploy“ → nach einigen Minuten ist der Server unter `bringmove.onrender.com` erreichbar.
+
+## 3. SMS (Twilio)
+twilio.com → Konto anlegen → Nummer oder Absendername für Deutschland → in Render eintragen: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Ohne SMS kommt niemand durch die Registrierung (der Server warnt beim Start).
+
+## 4. E-Mail (Brevo) und Domain
+1. brevo.com → Konto → Domain **bringmove.de** hinzufügen → Brevo zeigt DNS-Einträge (SPF, DKIM, DMARC).
+2. Beim Domain-Anbieter von bringmove.de diese Einträge setzen.
+3. In Render: `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS` (z. B. hallo@bringmove.de), `EMAIL_FOOTER_ADDRESS` (Name + Anschrift).
+4. Domain auf Render zeigen lassen: Render → Service → **Settings → Custom Domains** → `bringmove.de` und `www.bringmove.de` hinzufügen → die angezeigten DNS-Einträge beim Domain-Anbieter setzen. HTTPS richtet Render automatisch ein.
+
+## 5. Zahlungsanbieter (Stripe)
+stripe.com → Konto → Unternehmensdaten + Bankkonto → Prüfung abwarten → **Connect** aktivieren. Danach mir Bescheid geben: Ich schließe Stripe an (`PAYMENT_PROVIDER=stripe`, Schlüssel trägst du in Render ein). Bis dahin läuft die Bezahlung im **Testmodus** (überall als „Testzahlung“ sichtbar) – **öffentlich starten erst mit echtem Anbieter**.
+
+## 6. Fahrer-Auszahlungen
+In Render `SEPA_DEBTOR_NAME` (Kontoinhaber) und `SEPA_DEBTOR_IBAN` (dein Geschäftskonto). Die Konsole erzeugt daraus die Sammelüberweisung für dein Online-Banking.
+
+## 7. Abnahme vor dem Start (mache ich mit dir zusammen)
+- Konsole anmelden, ersten Fahrer prüfen und freigeben.
+- Mit zwei echten Handys einen Auftrag komplett durchspielen (Registrierung mit SMS, Anfrage, Angebot, Zahlung, Abholung, Übergabe, Beleg).
+- Danach „Mit Zahlungsanbieter live“ schalten und die Website-Warteliste mit der Start-Mail informieren.
+
+## Was der Server bei Problemen meldet
+Beim Start stehen im Render-Log Warnungen, falls SMS, E-Mail oder echte Zahlungen noch fehlen. `GET /api/health` muss `ok: true` liefern.
