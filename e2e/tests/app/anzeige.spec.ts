@@ -88,6 +88,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await verifyCustomer(page, '0151 66667777');
   await marketplace(page);
   await visible(page, 'Anzeige');
+  await page.getByRole('button', { name: 'Filter', exact: true }).filter({ visible: true }).last().click();
   await press(page, 'Gesuche');
   await visible(page, '1 Inserat');
   await press(page, /Suche Kinderbett/);
