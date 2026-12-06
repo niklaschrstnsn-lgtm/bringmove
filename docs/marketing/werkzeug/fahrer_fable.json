@@ -1,0 +1,32 @@
+{"fps": 24, "dur": 31.6, "look": {"warm": 1.1, "sat": 1.06},
+ "voice": "stimmen/fahrer-helmut.mp3", "voice_cut": 30.4, "music": "fahrer",
+ "segments": [
+  {"t": 0.00, "src": "grok/fahrer-30s.mp4", "in": 5.15, "zoom": [1.0, 1.08]},
+  {"t": 2.75, "src": "grok/clip2-mit-app.mp4", "in": 1.0, "zoom": [1.0, 1.05]},
+  {"t": 4.60, "src": "grok/fahrer-30s.mp4", "in": 10.2, "zoom": [1.0, 1.06]},
+  {"t": 6.80, "src": "grok/fahrer-30s.mp4", "in": 20.3, "zoom": [1.0, 1.07]},
+  {"t": 10.30, "type": "ui", "bg": "grok/fahrer-30s.mp4", "bg_in": 23.8, "bg_speed": 0.3,
+   "screens": [["03-job", 0, 215, 215], ["03b-job-price", 2.6, 215, 215]], "taps": [[4.0, 585, 2411]]},
+  {"t": 15.20, "src": "grok/clip2.mp4", "in": 3.75, "speed": 0.7, "zoom": [1.04, 1.1]},
+  {"t": 17.00, "type": "ui", "bg": "grok/fahrer-30s.mp4", "bg_in": 9.7, "bg_speed": 0.12,
+   "screens": [["04-my-listings", 0, 0, 160]]},
+  {"t": 19.95, "src": "grok/fahrer-30s.mp4", "in": 25.3, "speed": 0.7, "zoom": [1.0, 1.06]},
+  {"t": 21.80, "type": "ui", "bg": "grok/fahrer-30s.mp4", "bg_in": 26.0, "bg_speed": 0.3,
+   "screens": [["05-earnings", 0, 0, 180]], "taps": [[1.8, 585, 600]]},
+  {"t": 24.85, "src": "grok/fahrer-30s.mp4", "in": 27.4, "speed": 0.85, "zoom": [1.0, 1.06]}
+ ],
+ "supers": [
+  {"t": 0.30, "end": 2.6, "h": "Auto? Ab und zu Zeit?"},
+  {"t": 2.95, "end": 4.5, "h": "Verdien dir was dazu."},
+  {"t": 4.75, "end": 10.1, "h": "Möbel, Kartons, Kleinanzeigen-Käufe", "s": "von A nach B", "s_t": 7.6},
+  {"t": 10.45, "end": 15.1, "pos": "top", "h": "Nur, was in dein Auto passt", "s": "Dein Preis. Deine Entscheidung.", "s_t": 13.2},
+  {"t": 15.35, "end": 16.95, "h": "Dein Festpreis-Angebot"},
+  {"t": 17.15, "end": 19.85, "pos": "top", "h": "Dein Festpreis-Angebot", "s": "Kunden buchen dich direkt", "s_t": 18.3},
+  {"t": 20.05, "end": 21.7, "h": "Online, wann du willst"},
+  {"t": 21.95, "end": 24.75, "pos": "top", "h": "Verdienst einfach aufs Konto"},
+  {"t": 24.95, "end": 27.2, "h": "Privat oder als Unternehmen"}
+ ],
+ "fx": [["whoosh", 10.3], ["tap", 14.3], ["whoosh", 17.0], ["whoosh", 21.8], ["tap", 23.6], ["shimmer", 27.3]],
+ "pack": {"t": 27.3, "pill_y": 1250, "pill_at": 1.5,
+  "lines": [["Jetzt Fahrer werden", "cta", 0.8], ["Bald in Darmstadt und Umgebung", "tag", 2.0]]}
+}

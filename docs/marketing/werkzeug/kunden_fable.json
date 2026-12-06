@@ -1,0 +1,32 @@
+{"fps": 24, "dur": 33.3, "look": {"warm": 1.0, "sat": 1.05},
+ "voice": "stimmen/kunden-chris.mp3", "voice_cut": 32.25, "music": "kunden", "voice_gain_db": 0,
+ "segments": [
+  {"t": 0.00, "src": "grok/kunden-30s.mp4", "in": 0.6, "zoom": [1.0, 1.08]},
+  {"t": 2.90, "src": "grok/clip4.mp4", "in": 1.0, "zoom": [1.04, 1.12]},
+  {"t": 5.20, "src": "grok/kunden-30s.mp4", "in": 15.2, "zoom": [1.0, 1.07]},
+  {"t": 9.85, "src": "grok/clip5.mp4", "in": 0.8, "zoom": [1.0, 1.10]},
+  {"t": 11.95, "type": "ui", "bg": "grok/clip5.mp4", "bg_in": 2.9, "bg_speed": 0.28,
+   "screens": [["03-book-step1", 0, 0, 120], ["03b-book-step1-scrolled", 1.8, 0, 120], ["06-offers", 4.45, 0, 215]],
+   "taps": [[6.7, 587, 1279]]},
+  {"t": 19.60, "src": "grok/kunden-30s.mp4", "in": 3.4, "speed": 0.8, "zoom": [1.02, 1.10]},
+  {"t": 21.60, "src": "grok/clip5.mp4", "in": 3.7, "speed": 0.85, "zoom": [1.0, 1.06]},
+  {"t": 23.05, "type": "ui", "bg": "grok/kunden-30s.mp4", "bg_in": 21.0, "bg_speed": 0.5,
+   "screens": [["07b-order-code", 0, 60, 215]]},
+  {"t": 25.20, "src": "grok/kunden-30s.mp4", "in": 23.3, "zoom": [1.0, 1.06]},
+  {"t": 26.90, "src": "grok/kunden-30s.mp4", "in": 26.6, "speed": 0.85, "zoom": [1.0, 1.05]}
+ ],
+ "supers": [
+  {"t": 0.35, "end": 2.75, "h": "Was Tolles gefunden?"},
+  {"t": 3.05, "end": 5.05, "h": "Und jetzt?"},
+  {"t": 5.45, "end": 9.70, "h": "Geprüfte Fahrer aus Darmstadt", "s": "bringen es zu dir nach Hause", "s_t": 7.4},
+  {"t": 10.0, "end": 16.2, "pos": "top", "h": "In 1 Minute gebucht", "s": "Link zur Anzeige einfach reinkopieren", "s_t": 13.75},
+  {"t": 16.45, "end": 19.5, "pos": "top", "h": "Fahrer schicken Angebote", "s": "Endpreis vorher sichtbar", "s_t": 18.6},
+  {"t": 19.75, "end": 22.95, "h": "Bewertung, Fahrzeug, Endpreis", "s": "Du wählst selbst.", "s_t": 21.6},
+  {"t": 23.25, "end": 25.1, "pos": "top", "h": "Sicher übergeben – mit Code"},
+  {"t": 26.0, "end": 28.6, "h": "Nur der Richtige bekommt deinen Gegenstand."}
+ ],
+ "notes": [{"t": 18.7, "end": 19.5, "text": "Endpreis inkl. Servicepauschale", "y": 392}],
+ "fx": [["whoosh", 11.95], ["tap", 18.65], ["whoosh", 23.05], ["shimmer", 28.75]],
+ "pack": {"t": 28.75, "pill_y": 1330, "pill_at": 2.6,
+  "lines": [["Du kaufst etwas –\nwir bringen es zu dir.", "slogan", 0.95], ["Bald in Darmstadt", "tag", 3.0]]}
+}

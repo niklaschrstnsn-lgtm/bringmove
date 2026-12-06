@@ -65,3 +65,11 @@ Werkzeuge in `docs/marketing/werkzeug/` (aus den ersten Spots, als Vorlage):
 - `audio/` – Effekte (Whoosh, Pop, Ding); Musik mit `werkzeug/music.py` neu erzeugen.
 - Bisherige beste Fassung (Feature-Chat): Renderer `werkzeug/render_tv.py` mit `kunden.json`/`fahrer.json` – Pfade darin zeigen noch auf `/tmp/...` und müssen angepasst werden.
 - Feedback des Eigentümers: TV-Werbung mit echten Menschen statt App-Diashow, Effekte leise, **kein Transporter** (Privat-Kombi), realistisch, Deutschland.
+
+## Stand 06.12.2026 – Fassung „Fable“ (TV-Look)
+Werkzeuge in `werkzeug/` (Pfade relativ zum Repo, laufen direkt):
+- `render_spot.py` + `kunden_fable.json` / `fahrer_fable.json` – Schnittliste (Szene, Einstieg, Tempo, Kamerafahrt), Farblook (LUT, Vignette, Korn, Schärfe), Hochskalierung 720p → 1080×1920 bei 24 fps, Bauchbinden mit blauem Balken, App-Einblendung als Handy über der weiterlaufenden, unscharf gezogenen Szene, weißer Packshot mit `logo-full.png`, Slogan, bringmove.de und „Bald in Darmstadt“. Probebilder: `python render_spot.py kunden_fable.json ordner still 5 12 30`.
+- `score.py` – eigene Musik (Klavier, Flächen, weicher Beat, Schlussakkord genau auf dem Packshot).
+- `mix_spot.py` – Stimme -16 LUFS vorn, Musik ca. 14 dB darunter, Effekte ca. 11 dB darunter, Endmaster -14 LUFS / -1,5 dBTP, Video unter 25 MB.
+- Ablauf: `python render_spot.py kunden_fable.json bild.mp4` → `python mix_spot.py kunden_fable.json bild.mp4 spot.mp4 arbeitsordner` (venv mit opencv-python-headless, numpy, pillow).
+- Bewusst weggelassen: Transporter-Szenen, „Jetzt in Darmstadt“ (letzter Satz der Kunden-Stimme abgeschnitten), Kundenansicht des Festpreis-Angebots (App-Text „ohne weitere Gebühren“ widerspricht der Servicepauschale – in der App prüfen).
