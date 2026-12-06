@@ -84,30 +84,33 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await back(page);
   await logout(page);
 
-  // Verkäufer: annehmen, übergeben, bewerten
+  // Verkäufer: annehmen, Übergabe bestätigen (Käufer muss noch bestätigen → noch keine Bewertung)
   await login(page, verkaeufer);
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await btn(page, 'Mein Marktplatz').click();
   await btn(page, 'Verkäufe').click();
   await press(page, /Eichenkommode.*angefragt/i);
   await btn(page, 'Kaufanfrage annehmen').click();
+  await expect(page.getByText(/Reserviert bis/).filter({ visible: true })).toBeVisible();
   await btn(page, 'Übergeben und bezahlt').click();
-  await btn(page, 'Ja, verkauft').click();
-  await expect(page.getByText('Wie war der Käufer?').filter({ visible: true })).toBeVisible();
-  await btn(page, '5 Sterne').click();
-  await btn(page, 'Bewertung abgeben').click();
-  await expect(page.getByText('Du hast bewertet. Danke!').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Ja, bestätigen').click();
+  await expect(page.getByText(/Du hast bestätigt\. Wir warten auf den Käufer/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Wie war der Käufer?').filter({ visible: true })).toHaveCount(0);
   await back(page);
   await back(page);
   await back(page);
   await logout(page);
 
-  // Käufer bewertet, Verkäuferprofil zeigt den Verkauf
+  // Käufer bestätigt den Erhalt → verkauft, bewertet
   await login(page, kaeufer);
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await btn(page, 'Mein Marktplatz').click();
   await page.getByRole('button', { name: 'Käufe', exact: true }).filter({ visible: true }).click();
   await press(page, /Eichenkommode/);
+  await expect(page.getByText(/Der Verkäufer hat Übergabe und Bezahlung bestätigt/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Artikel erhalten').click();
+  await btn(page, 'Ja, erhalten').click();
+  await expect(page.getByText('Wie war der Verkäufer?').filter({ visible: true })).toBeVisible();
   await btn(page, '4 Sterne').click();
   await btn(page, 'Bewertung abgeben').click();
   await expect(page.getByText('Du hast bewertet. Danke!').filter({ visible: true })).toBeVisible();

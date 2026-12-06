@@ -6,6 +6,16 @@ import { fileURLToPath } from 'node:url';
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 const PHOTO = readFileSync(fileURLToPath(new URL('../../fixtures/foto.jpg', import.meta.url)));
 
+let nPhone = 0;
+/** Konto über die API anlegen (Handy per Entwicklungs-Code bestätigt) */
+async function account(request: APIRequestContext, first: string) {
+  const reg = await (await request.post('/api/auth/register', { data: { role: 'customer', firstName: first, lastName: 'Test', email: `${first.toLowerCase()}${Date.now()}${nPhone}@e2e.test`, password: 'Sicher!Passwort1', acceptTerms: true } })).json();
+  const headers = { authorization: 'Bearer ' + reg.token };
+  const { devCode } = await (await request.post('/api/me/phone/send-code', { headers, data: { phone: `0151 6${String(Date.now()).slice(-5)}${nPhone++}` } })).json();
+  expect((await request.post('/api/me/phone/verify', { headers, data: { code: devCode } })).ok()).toBeTruthy();
+  return headers;
+}
+
 /** Verkäufer über die API anlegen (Handy per Entwicklungs-Code bestätigt) und zwei Inserate einstellen */
 async function seller(request: APIRequestContext) {
   const reg = await (await request.post('/api/auth/register', { data: { role: 'customer', firstName: 'Mira', lastName: 'Markt', email: `markt${Date.now()}@e2e.test`, password: 'Sicher!Passwort1', acceptTerms: true } })).json();
@@ -50,5 +60,32 @@ test('Marktplatz-Moderation: Inserate in Prüfung freigeben und entfernen', asyn
   // öffentlich sichtbar ist nur das freigegebene Inserat
   const pub = await (await request.get('/api/market/items')).json();
   expect(pub.items.map((i: { title: string }) => i.title)).toEqual(['Stehlampe Messing']);
+  expect(errors).toEqual([]);
+});
+
+test('Marktplatz-Streitfall: Käufer meldet Problem, Team storniert mit Begründung', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const seller = await account(request, 'Selma'), buyer = await account(request, 'Bodo');
+  const up = await (await request.post('/api/uploads', { headers: seller, multipart: { file: { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: PHOTO } } })).json();
+  const it = await (await request.post('/api/market/items', { headers: seller, data: { title: 'Kaffeemaschine Siebträger', category: 'haushalt', condition: 'good', priceType: 'fixed', price: 90, zip: '64289', size: 'S', pickup: true, bringmove: false, imageIds: [up.id] } })).json();
+  const p = await (await request.post(`/api/market/items/${it.id}/buy`, { headers: buyer, data: { handover: 'pickup', acceptPrivate: true } })).json();
+  await request.post(`/api/market/purchases/${p.id}/accept`, { headers: seller });
+  expect((await request.post(`/api/market/purchases/${p.id}/problem`, { headers: buyer, data: { reason: 'Maschine ist defekt, nicht wie beschrieben' } })).ok()).toBeTruthy();
+
+  await page.goto('/console/');
+  await page.getByLabel('E-Mail').fill(OWNER.email);
+  await page.getByLabel('Passwort').fill(OWNER.password);
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page.getByText('Streitfälle', { exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
+  await page.getByRole('button', { name: 'Streitfälle' }).click();
+  const card = page.locator('.card', { hasText: 'Kaffeemaschine Siebträger' });
+  await expect(card.getByText('Maschine ist defekt, nicht wie beschrieben')).toBeVisible();
+  page.once('dialog', d => d.accept('Artikel entsprach nicht der Beschreibung.'));
+  await card.getByRole('button', { name: 'Stornieren (Artikel wieder frei)' }).click();
+  await expect(page.getByText('Keine Streitfälle. 🎉')).toBeVisible();
+  const after = await (await request.get(`/api/market/purchases/${p.id}`, { headers: buyer })).json();
+  expect(after.status).toBe('cancelled');
   expect(errors).toEqual([]);
 });

@@ -21,6 +21,8 @@ if (process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD) {
   }
 }
 await app.listen({ port: config.port, host: config.host });
+// Fristen im Marktplatz (Reservierungen, automatischer Abschluss, Erinnerungen) auch ohne Anfragen prüfen
+{ const { marketTick } = await import('./market.ts'); setInterval(() => { try { marketTick(true); } catch (e) { console.error('marketTick:', (e as Error).message); } }, 5 * 60_000).unref(); }
 console.log(`BringMove API läuft auf ${config.publicUrl}/api`);
 if (!config.twilio.sid) {
   if (config.dev) console.log('SMS: Entwicklungsmodus – Nachrichten erscheinen in der Konsole und unter /api/admin/sms');

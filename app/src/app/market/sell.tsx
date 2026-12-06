@@ -41,7 +41,7 @@ function SellForm({ item }: { item?: MarketItem }) {
   const [f, setF] = useState<Form>(() => item
     ? { title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType, price: item.priceType === 'free' ? '' : String(item.price).replace('.', ','), zip: item.zip, size: item.size, pickup: item.pickup, bringmove: item.bringmove }
     : { title: '', description: '', category: '', condition: 'good', priceType: 'fixed', price: '', zip: home && DISTRICTS[home] ? home : '', size: 'M', pickup: true, bringmove: true });
-  const [photos, setPhotos] = useState<Photo[]>(() => item ? item.images.map(uri => ({ uri })) : []);
+  const [photos, setPhotos] = useState<Photo[]>(() => item ? item.images.map((uri, n) => ({ uri, id: item.imageIds?.[n] })) : []);
   const [photosChanged, setPhotosChanged] = useState(false);
   const [uploading, setUploading] = useState(false);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF(x => ({ ...x, [k]: v }));
@@ -50,8 +50,7 @@ function SellForm({ item }: { item?: MarketItem }) {
     setUploading(true);
     try {
       const up = await pickAndUpload('library');
-      // Beim Bearbeiten ersetzen neue Fotos die bisherigen (die alten haben in der App keine Upload-ID)
-      if (up) { setPhotos(ps => [...(photosChanged || !item ? ps : []), { id: up.id, uri: up.local ?? up.url }]); setPhotosChanged(true); }
+      if (up) { setPhotos(ps => [...ps, { id: up.id, uri: up.local ?? up.url }]); setPhotosChanged(true); }
     } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Foto konnte nicht hochgeladen werden.' }); }
     finally { setUploading(false); }
   }
@@ -89,7 +88,6 @@ function SellForm({ item }: { item?: MarketItem }) {
           {uploading ? <Loading /> : <><Icon name="camera" size={26} color={C.blue} /><T w="semibold" size={12.5} color={C.blue}>Foto</T></>}
         </Pressable>}
       </View>
-      {item && !photosChanged && <T size={13} color={C.muted}>Neue Fotos ersetzen die bisherigen.</T>}
       <T size={13} color={C.muted}>Nur den Artikel fotografieren – keine Personen, Hausnummern oder Kennzeichen.</T>
 
       <Field label="Titel" value={f.title} onChangeText={set('title')} placeholder="Was verkaufst du?" />
