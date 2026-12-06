@@ -98,18 +98,19 @@ export default function Profile() {
         </>}
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
         <Card onPress={() => router.push('/driver/area')}>
-          <Row icon="pin" label={d.workArea?.baseDistrict ?? 'Kein fester Standort'} value={`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`} right={<Icon name="right" size={18} />} />
+          <Row icon="pin" label={<View style={{ gap: 2 }}><T size={15.5}>{d.workArea?.baseDistrict ?? 'Kein fester Standort'}</T><T size={13.5} color={C.muted}>{`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`}</T></View>} right={<Icon name="right" size={18} />} />
         </Card>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>
-          <Row icon="car" label="Fahrzeugtyp" value={d.vehicle.type ?? '–'} />
-          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.area || '–'} /></View>
+          <Row icon="car" label="Fahrzeug" value={d.vehicle.name && d.vehicle.name !== d.vehicle.type ? `${d.vehicle.name}\n${d.vehicle.type ?? ''}` : d.vehicle.type ?? '–'} />
+          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.cargo || d.vehicle.area || '–'} /></View>
           <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="id" label="Kennzeichen" value={d.vehicle.plate ?? '–'} /></View>
           <Pressable onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
         </Card>
-        <Info>Änderungen an Fahrzeugtyp oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
+        <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
         <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
         <List>
+          <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
           <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
           <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
         </List>

@@ -2,8 +2,14 @@ import { post, uploadPhoto, type Order } from './api';
 import { addDays, isoDate } from './format';
 
 export type Photo = { id?: string; url: string; local?: string };
-export type Req = { title: string; category: string; size: string; value: string; photos: Photo[]; pickupStreet: string; pickupZip: string; sellerName: string; sellerPhone: string; dropStreet: string; dropZip: string; notes: string; day: string; slot: string;
-  helpers?: number; pickupFloor?: number; pickupElevator?: boolean; dropFloor?: number; dropElevator?: boolean };
+export type Req = { title: string; category: string; size: string; value: string; photos: Photo[]; pickupStreet: string; pickupZip: string; sellerName: string; sellerPhone: string;
+  /** Verkäufer möchte keine Handynummer angeben → Kunde gibt den Abholcode selbst weiter */
+  noSellerPhone?: boolean; dropStreet: string; dropZip: string; notes: string; day: string; slot: string;
+  helpers?: number; pickupFloor?: number; pickupElevator?: boolean; dropFloor?: number; dropElevator?: boolean;
+  /** Gewichtseinschätzung (light/medium/heavy/unknown) und Link zur Verkaufsanzeige */
+  weight?: string; adUrl?: string;
+  /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
+  listingId?: string };
 export const DAYS = ['Heute', 'Morgen', 'Übermorgen'];
 export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
 
@@ -11,5 +17,6 @@ export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.inde
 export async function publishDraft(r: Req): Promise<Order> {
   const photoIds: string[] = [];
   for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
-  return post<Order>('/orders', { ...r, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds });
+  const { noSellerPhone, ...rest } = r;
+  return post<Order>('/orders', { ...rest, weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds });
 }

@@ -20,6 +20,9 @@ import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { existsSync } from 'node:fs';
+import { customerCents } from './pricing.ts';
+import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
+import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie } from './documents.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
 
@@ -46,6 +49,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
+  app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100 }));
 
   /* ================= Konto ================= */
@@ -68,7 +72,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       const pub = O.driverPublic(uid)!;
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
-        online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, workArea: areaOf(d),
+        online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, workArea: areaOf(d),
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type,
       };
@@ -270,7 +274,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/offers', async req => {
     const a = requireAuth(req, 'customer'); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: f.price_cents / 100, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
+    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: customerCents(f.price_cents) / 100, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
   app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
@@ -322,11 +326,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
     if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
     for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+    const veh = vehicleFromBody(b); // Katalogmodell oder „Anderes Fahrzeug“ (alte Felder vehicleType/vehicleArea gehen weiter)
+    const plate0 = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
     tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
-    run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
-      status, now(), str(b, 'vehicleType', { max: 40 }), str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase(), str(b, 'vehicleArea', { optional: true, max: 40 }), a.userId);
+    run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
+      status, now(), veh.type, veh.model, veh.custom, plate0, veh.area, a.userId);
     return me(a.userId);
   });
   app.post('/api/driver/selfie', async req => {
@@ -344,12 +350,15 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.patch('/api/driver/vehicle', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
-    const type = str(b, 'type', { max: 40 }), plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase(), area = str(b, 'area', { optional: true, max: 40 });
-    const recheck = type !== d.vehicle_type || plate !== d.vehicle_plate;
+    const veh = vehicleFromBody(b, { model: 'model', custom: 'custom', type: 'type', area: 'area' });
+    const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
+    const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
     if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du Fahrzeugdaten nicht ändern.');
-    run(`UPDATE drivers SET vehicle_type = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, type, plate, area, a.userId);
+    run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
     return { recheck, user: me(a.userId) };
   });
+  app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
+  app.post('/api/orders/:oid/direct/decline', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.declineDirect(a, (req.params as any).oid, B(req)), a); });
   app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); return O.makeOffer(a, (req.params as any).oid, B(req)); });
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
@@ -397,11 +406,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     const orders = all(`SELECT id, title, image, customer_id, driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ?) AND driver_id IS NOT NULL`, uid, uid);
     const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
     list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true });
-    return list;
+    return [...list, ...listingThreadsOf(uid, userNameSafe)];
   }
   const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
   function canAccess(uid: string, thread: string) {
     if (thread === `support:${uid}`) return;
+    if (thread.startsWith('listing:')) { listingThreadAccess(uid, thread); return; }
     const m = thread.match(/^order:(.+)$/);
     const o = m && one('SELECT customer_id, driver_id FROM orders WHERE id = ?', m[1]);
     if (!o || (o.customer_id !== uid && o.driver_id !== uid)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
@@ -426,6 +436,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     const body = str(B(req), 'body', { max: 1000 });
+    const lt = listingThreadAccess(a.userId, thread);
+    if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const m = thread.match(/^order:(.+)$/);
     if (m) {
       const o = O.getOrder(m[1])!;
@@ -501,6 +513,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
   registerEmailRoutes(app);
   registerCompanyRoutes(app);
+  registerListingRoutes(app, O.driverPublic);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);

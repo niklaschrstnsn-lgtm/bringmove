@@ -97,7 +97,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; rating: number | null; ratingCount: number; completedRides: number };
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; rating: number | null; ratingCount: number; completedRides: number };
 };
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
@@ -105,13 +105,13 @@ export type Company = {
   insuranceConfirmed: boolean; tradeLicenseUploaded: boolean; submitted: boolean;
 };
 export type Address = { id: string; label: string; street: string; zip: string; district: string };
-export type DriverPublic = { id: string; name: string; company: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
+export type DriverPublic = { id: string; name: string; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
   id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
   status: OrderStatus; reopened: boolean; createdAt: number;
   window: { date: string; slot: string; originalSlot: string | null; label: string };
-  pickup: { district: string; zip: string; street?: string; sellerName?: string; sellerPhone?: string };
+  pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry; distanceKm?: number | null;
@@ -124,6 +124,16 @@ export type Order = {
   myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
+  weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;
+  direct?: { listingId: string; listingTitle: string; price: number; driver: DriverPublic | null; waiting: boolean } | null;
+};
+/** Fahrer-Angebot zum Festpreis */
+export type Listing = {
+  id: string; title: string; description: string | null; price: number; maxSize: 'S' | 'M' | 'L'; helpers: number;
+  area: 'all' | { zip: string; name: string }[]; active: boolean; createdAt: number; updatedAt: number;
+  driver: DriverPublic | null; mine: boolean; bookable: boolean;
+  /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
+  driverPhoto: string | null; vehiclePhoto: string | null;
 };
 export type Offer = { id: string; price: number; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
@@ -148,5 +158,9 @@ export type Receipt = {
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
-  price: number; fee?: number; feePercent?: number; net?: number; note: string;
+  price: number; serviceFee?: number; fee?: number; feePercent?: number; net?: number; note: string;
 };
+
+/** Fahrzeugkatalog (GET /api/vehicles) */
+export type VehicleModel = { id: string; model: string; type: string; cargo: string; fits: 'S' | 'M' | 'L' };
+export type VehicleCatalog = { types: string[]; brands: { brand: string; models: VehicleModel[] }[] };
