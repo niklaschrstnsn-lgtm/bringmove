@@ -6,7 +6,7 @@ import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { del, post, type Order } from '@/lib/api';
-import { ago, money, PRICE_HINT, carryLong, weightLabel } from '@/lib/format';
+import { ago, money, PRICE_HINT, carryLong, weightLabel, helpersIncl } from '@/lib/format';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -20,6 +20,8 @@ function JobBody({ o }: { o: Order }) {
   const { me } = useSession();
   const { run, busy } = useAction();
   const [price, setPrice] = useState<number>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? Math.round(lo + hi) / 2; });
+  const wanted = o.carry?.helpers ?? 0;
+  const [helpers, setHelpers] = useState<number>(() => o.myOffer?.helpers ?? wanted);
   const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
   const mine = o.myOffer, pending = mine?.status === 'pending';
   const online = !!me?.driver?.online;
@@ -29,7 +31,7 @@ function JobBody({ o }: { o: Order }) {
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>
-        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)} · Der Kunde wird benachrichtigt.` })} />
+        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
       <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}>{o.image && <Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />}</View>
@@ -49,7 +51,7 @@ function JobBody({ o }: { o: Order }) {
         <Info tone="grey">{o.driver === undefined && o.customer ? 'Du hast diesen Auftrag erhalten.' : mine?.status === 'rejected' ? 'Der Kunde hat sich für ein anderes Angebot entschieden.' : 'Dieser Auftrag ist nicht mehr verfügbar.'}</Info>
         {o.customer && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
-        {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>Dein Angebot: <T w="bold">{money(mine!.price)}</T> · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
+        {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>Dein Angebot: <T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
         {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{pending ? 'Angebot ändern' : 'Dein Angebot'}</T><T size={13} color={C.muted}>Empfohlen: {lo}–{hi} €</T></View>
@@ -59,7 +61,10 @@ function JobBody({ o }: { o: Order }) {
             <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr"><Icon name="plus" size={20} color={C.blue} /></Pressable>
           </Card>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>
-          <Info>Dein Preis gilt für Abholung und Lieferung. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.</Info>
+          <T w="bold" size={16} color={C.navy}>Helfer, die du mitbringst</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => setHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
+          {helpers < wanted && <Info tone="grey" icon="alert">{`Der Kunde wünscht ${wanted} Helfer. Er sieht, dass du weniger mitbringst.`}</Info>}
+          <Info>{`Dein Preis gilt für Abholung und Lieferung${helpers ? ` ${helpersIncl(helpers)}` : ''}. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.`}</Info>
         </>}
       </>}
     </Screen>

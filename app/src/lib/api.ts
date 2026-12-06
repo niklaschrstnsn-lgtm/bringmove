@@ -125,7 +125,7 @@ export type Order = {
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; status: string; at: number } | null; priceHint?: { min: number; max: number };
+  myOffer?: { id: string; price: number; helpers: number | null; status: string; at: number } | null; priceHint?: { min: number; max: number };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;
@@ -139,7 +139,7 @@ export type Listing = {
   /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };
-export type Offer = { id: string; price: number; at: number; driver: DriverPublic };
+export type Offer = { id: string; price: number; helpers: number; requestedHelpers: number; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };

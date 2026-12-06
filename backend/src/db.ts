@@ -432,6 +432,8 @@ export function openDb(path = config.dbPath) {
   if (!ucols2.includes('blocked_at')) db.exec('ALTER TABLE users ADD COLUMN blocked_at INTEGER');
   if (!ucols2.includes('blocked_reason')) db.exec('ALTER TABLE users ADD COLUMN blocked_reason TEXT');
   if (!ccols.includes('assignee_id')) db.exec('ALTER TABLE cases ADD COLUMN assignee_id TEXT');
+  // Helfer im Angebot („inkl. X Helfer“); NULL = wie in der Anfrage
+  if (!(db.prepare('PRAGMA table_info(offers)').all() as Row[]).some(c => c.name === 'helpers')) db.exec('ALTER TABLE offers ADD COLUMN helpers INTEGER');
   if (!wcols.includes('notified_at')) db.exec('ALTER TABLE waitlist ADD COLUMN notified_at INTEGER');
   return db;
 }

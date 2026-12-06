@@ -6,7 +6,7 @@ import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, S
 import { C } from '@/lib/theme';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { get, post, type Offer } from '@/lib/api';
-import { money, rating } from '@/lib/format';
+import { money, rating, helpersIncl } from '@/lib/format';
 
 export default function Offers() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,8 +38,10 @@ export default function Offers() {
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
                   <Pressable onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
                   <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="car" size={15} color={C.muted} /><T size={13} color={C.muted}>{f.driver.vehicle}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
-                <T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
+                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
+                  {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>
+              {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
               <Button label="Angebot annehmen" onPress={() => setPick(f)} />
             </Card>
           ))}
@@ -48,6 +50,7 @@ export default function Offers() {
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => setPick(null)} title="Angebot annehmen?" actions={<><Button label="Angebot annehmen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
+          {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren.</T>
           {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
       </Sheet>
