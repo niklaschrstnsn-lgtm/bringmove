@@ -35,6 +35,7 @@ export default function Market() {
   const [delivery, setDelivery] = useState(false);
   const [free, setFree] = useState(false);
   const [sellerType, setSellerType] = useState<'' | 'private' | 'business'>('');
+  const [kind, setKind] = useState<'' | 'offer' | 'wanted'>('');
   const [more, setMore] = useState(false);
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
@@ -50,14 +51,14 @@ export default function Market() {
     if (!s || applied.current === s.id) return;
     applied.current = s.id;
     const v = s.query;
-    setText(v.q ?? ''); setQ(v.q ?? ''); setCat(v.cat ?? ''); setDelivery(v.bringmove === '1'); setFree(v.free === '1'); setSellerType((v.sellerType as '' | 'private' | 'business') ?? '');
+    setText(v.q ?? ''); setQ(v.q ?? ''); setCat(v.cat ?? ''); setDelivery(v.bringmove === '1'); setFree(v.free === '1'); setSellerType((v.sellerType as '' | 'private' | 'business') ?? ''); setKind((v.kind as '' | 'offer' | 'wanted') ?? '');
     setMin(v.min ?? ''); setMax(v.max ?? ''); setCond(v.cond ? v.cond.split(',') : []); setZip(v.zip ?? ''); setRadius(v.radius ?? '');
     setMore(!!(v.min || v.max || v.cond || v.zip)); setSort(v.zip ? 'near' : 'new');
     void post(`/market/searches/${s.id}/seen`, {}).catch(() => undefined);
   }, [saved.data, search]);
 
   const query: MarketQuery = {
-    ...(q ? { q } : {}), ...(cat ? { cat } : {}), ...(delivery ? { bringmove: '1' } : {}), ...(free ? { free: '1' } : {}), ...(sellerType ? { sellerType } : {}),
+    ...(q ? { q } : {}), ...(cat ? { cat } : {}), ...(delivery ? { bringmove: '1' } : {}), ...(free ? { free: '1' } : {}), ...(sellerType ? { sellerType } : {}), ...(kind ? { kind } : {}),
     ...(priceParam(min) ? { min: priceParam(min) } : {}), ...(priceParam(max) ? { max: priceParam(max) } : {}), ...(cond.length ? { cond: cond.join(',') } : {}),
     ...(zip ? { zip } : {}), ...(zip && radius ? { radius } : {}),
   };
@@ -66,12 +67,12 @@ export default function Market() {
   const list = useQuery({ queryKey: ['market', params], queryFn: () => get<{ total: number; items: MarketCard[] }>(`/market/items?${params}`) });
   const filtered = Object.keys(query).length > 0;
   const extra = [min || max, cond.length, zip].filter(Boolean).length;
-  const sell = () => router.push(token ? '/market/sell' : '/login');
+  const sell = (k?: 'wanted') => router.push(token ? (k ? { pathname: '/market/sell', params: { kind: k } } : '/market/sell') : '/login');
   const save = () => {
     if (!token) { router.push('/login'); return; }
     void run(() => post<SavedSearch>('/market/searches', { query }), { title: 'Suchauftrag gespeichert', text: 'Wir melden uns, sobald neue passende Inserate erscheinen.' });
   };
-  const reset = () => { setText(''); setQ(''); setCat(''); setDelivery(false); setFree(false); setSellerType(''); setMin(''); setMax(''); setCond([]); setZip(''); setRadius(''); setSort('new'); };
+  const reset = () => { setText(''); setQ(''); setCat(''); setDelivery(false); setFree(false); setSellerType(''); setKind(''); setMin(''); setMax(''); setCond([]); setZip(''); setRadius(''); setSort('new'); };
   const toggleCond = (c: string) => setCond(cond.includes(c) ? cond.filter(x => x !== c) : [...cond, c]);
   const districts = meta.data?.districts ?? [];
   return (
@@ -80,7 +81,7 @@ export default function Market() {
         <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" hitSlop={8}><Icon name="user" size={24} /></Pressable>
       </View> : undefined} />}
       onRefresh={() => list.refetch()} refreshing={list.isRefetching}
-      footer={<Button label="Artikel verkaufen" onPress={sell} />}>
+      footer={<View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => sell()} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}>
       <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Kaufen & verkaufen in Darmstadt</T><T size={15.5}>Gebrauchtes aus deiner Nachbarschaft – auf Wunsch liefert ein geprüfter BringMove-Fahrer.</T></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
         <Icon name="search" size={22} color={C.muted} />
@@ -100,6 +101,7 @@ export default function Market() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={delivery} onChange={setDelivery} label="Lieferung möglich" /><T size={14.5}>Lieferung möglich</T></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Toggle value={free} onChange={setFree} label="Zu verschenken" /><T size={14.5}>Zu verschenken</T></View>
       </View>
+      <Segmented options={[{ value: '' as const, label: 'Alles' }, { value: 'offer' as const, label: 'Angebote' }, { value: 'wanted' as const, label: 'Gesuche' }]} value={kind} onChange={setKind} />
       <Segmented options={[{ value: '' as const, label: 'Alle Anbieter' }, { value: 'private' as const, label: 'Privat' }, { value: 'business' as const, label: 'Händler' }]} value={sellerType} onChange={setSellerType} />
       <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Weitere Filter"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>

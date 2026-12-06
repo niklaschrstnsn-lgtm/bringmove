@@ -239,6 +239,7 @@
       if (st === 'disputes' || st === 'purchases') return marketPurchases(st);
       if (st === 'users') return marketUserReports();
       if (st === 'business') return marketBusinesses();
+      if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
       const mod = can('market.moderate');
@@ -562,7 +563,7 @@
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('business', 'Händler'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('business', 'Händler'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -591,6 +592,15 @@
           el('button', { onclick: () => resolve(p, 'complete') }, 'Als verkauft abschließen'),
           el('button', { class: 'danger', onclick: () => resolve(p, 'cancel') }, 'Stornieren (Artikel wieder frei)')) : null))
         : empty(st === 'disputes' ? 'Keine Streitfälle. 🎉' : 'Keine laufenden Käufe.')];
+  }
+  async function marketPromotions() {
+    const r = await api('GET', '/staff/market/promotions');
+    return [el('h1', {}, 'Marktplatz'), marketTabs('promotions'),
+      el('p', { class: 'muted small' }, 'Gekaufte Werbung für Inserate (Hochschieben 1,99 €, Hervorheben 2,99 €, Top-Anzeige 4,99 €). Solange die Zahlung im Testmodus läuft, fließt kein echtes Geld.'),
+      el('div', { class: 'grid' }, el('div', { class: 'card' }, el('div', { class: 'muted small' }, 'Letzte 30 Tage'), el('h2', { style: 'margin:4px 0 0' }, euro(Math.round(r.sum30 * 100))), el('div', { class: 'muted small' }, `${r.count30} Käufe`))),
+      r.items.length ? el('table', {}, el('tr', {}, ['Gekauft', 'Inserat', 'Nutzer', 'Paket', 'Betrag', 'Läuft bis'].map(h => el('th', {}, h))),
+        r.items.map(x => el('tr', {}, el('td', {}, fmt(x.at)), el('td', {}, x.title), el('td', {}, x.user), el('td', {}, x.label), el('td', {}, euro(Math.round(x.amount * 100)), x.test ? ' ' : null, x.test ? pill('Testzahlung', 'orange') : null), el('td', {}, x.until ? fmt(x.until) : '–'))))
+        : el('p', { class: 'muted' }, 'Noch keine Werbung gekauft.')];
   }
   async function marketUserReports() {
     const list = await api('GET', '/staff/market/user-reports');

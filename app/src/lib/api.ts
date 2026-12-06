@@ -178,7 +178,11 @@ export type MarketCard = {
   id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null;
   district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; business: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
   views?: number; reviewReason?: string | null; removedReason?: string | null; openOffers?: number; openRequests?: number;
+  kind: 'offer' | 'wanted'; quantity: number; trade: boolean; highlighted: boolean; top: boolean; weight: string | null;
 };
+export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
+export type MarketPromotion = { highlightUntil: number | null; topUntil: number | null; bumpedAt: number | null; nextBumpAt: number | null; canPromote: boolean;
+  history: { kind: string; label: string; amount: number; test: boolean; at: number; until: number | null }[] };
 export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number; business: string | null };
 /** Pflichtangaben eines Händlers (Impressum, Widerrufsbelehrung) */
 export type BusinessInfo = { name: string; legalForm: string; street: string; zip: string; city: string; email: string; phone: string; representative: string;
@@ -189,6 +193,7 @@ export type MarketOffer = { id: string; itemId: string; amount: number; status: 
 export type MarketItem = MarketCard & {
   description: string | null; images: string[]; imageIds?: string[]; categoryName: string; expiresAt: number; seller: MarketSeller | null; transport: { from: number; to: number };
   myPurchase: { id: string; status: PurchaseStatus } | null; myOffer: MarketOffer | null; canBuy: boolean; businessInfo: BusinessInfo | null;
+  attributes: { label: string; value: string }[]; attrs: Record<string, string | number>; promotion?: MarketPromotion;
   offers?: MarketOffer[]; requests?: { id: string; buyer: string; status: PurchaseStatus; price: number; handover: 'pickup' | 'bringmove'; at: number }[];
 };
 export type PurchaseStatus = 'requested' | 'accepted' | 'paid' | 'disputed' | 'completed' | 'declined' | 'cancelled';
@@ -210,6 +215,7 @@ export type MarketPayment = { test: boolean; status: 'captured' | 'refunded' | n
   lines: { kind: 'item' | 'buyer_fee' | 'transport'; label: string; amount: number; status?: string }[]; total?: number; itemTotal?: number;
   payout?: { amount?: number; status: 'held' | 'released' | 'refunded' | null; label: string; releasedAt?: number | null } };
 /** Suchauftrag: gespeicherte Marktplatz-Suche mit Benachrichtigung bei neuen Treffern */
-export type MarketQuery = Partial<Record<'q' | 'cat' | 'cond' | 'min' | 'max' | 'free' | 'bringmove' | 'sellerType' | 'zip' | 'radius', string>>;
+export type MarketQuery = Partial<Record<'q' | 'kind' | 'cat' | 'cond' | 'min' | 'max' | 'free' | 'bringmove' | 'sellerType' | 'zip' | 'radius', string>>;
 export type SavedSearch = { id: string; name: string; query: MarketQuery; summary: string; notify: boolean; createdAt: number; newCount: number };
-export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number };
+export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number;
+  kinds: Record<string, string>; attributes: Record<string, MarketAttrDef[]>; promotions: { id: 'bump' | 'highlight' | 'top'; label: string; price: number; days: number; text: string }[] };

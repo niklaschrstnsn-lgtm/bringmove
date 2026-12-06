@@ -11,11 +11,12 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { del, get, post, put, type MarketItem, type MarketOffer } from '@/lib/api';
-import { dmy, marketFee, money, rating } from '@/lib/format';
+import { dmy, marketFee, money, rating, weightLabel } from '@/lib/format';
 import { useMarketMeta } from '@/lib/market';
 import { Impressum, SellerTypeNote } from '@/components/BusinessInfo';
 
-type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | null;
+type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | 'promote' | null;
+type PromoKind = 'bump' | 'highlight' | 'top';
 
 function Gallery({ images, title }: { images: string[]; title: string }) {
   const { width } = useWindowDimensions(); const w = Math.min(width, 640);
@@ -71,6 +72,7 @@ export default function ItemScreen() {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
+  const [promo, setPromo] = useState<PromoKind>('top');
   if (q.isError) return <Screen header={<HeaderSub title="Inserat" />}><Info tone="grey">{q.error instanceof Error ? q.error.message : 'Dieses Inserat ist nicht mehr verfügbar.'}</Info></Screen>;
   if (!q.data) return <Screen header={<HeaderSub title="Inserat" />}><Loading /></Screen>;
   const i = q.data;
@@ -87,6 +89,9 @@ export default function ItemScreen() {
   const decide = (f: MarketOffer, a: 'accept' | 'decline') => { void run(() => post(`/market/offers/${f.id}/${a}`), { title: a === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt' }).then(() => q.refetch()); };
   const markSold = async () => { if (await run(() => post(`/market/items/${i.id}/sold`), { title: 'Als verkauft markiert' })) { setSheet(null); void q.refetch(); } };
   const remove = async () => { if (await run(() => del(`/market/items/${i.id}`), { title: 'Inserat gelöscht' })) { setSheet(null); router.back(); } };
+  const promote = async () => { const r = await run(() => post<{ until: number | null }>(`/market/items/${i.id}/promote`, { kind: promo, confirm: true }), { title: promo === 'bump' ? 'Anzeige hochgeschoben' : promo === 'top' ? 'Top-Anzeige gebucht' : 'Anzeige hervorgehoben', text: 'Testzahlung – es wurde kein echtes Geld abgebucht.' }); if (r) { setSheet(null); void q.refetch(); } };
+  const pkg = meta.data?.promotions.find(p => p.id === promo);
+  const wanted = i.kind === 'wanted';
   const renew = () => { void run(() => post(`/market/items/${i.id}/renew`), { title: 'Inserat verlängert' }).then(() => q.refetch()); };
   const statusInfo = i.mine && i.status !== 'active' ? (i.status === 'review' ? `In Prüfung: ${i.reviewReason ?? 'Unser Team sieht sich das Inserat an.'} Bis dahin ist es für andere nicht sichtbar.` : i.status === 'removed' ? `Vom Team entfernt: ${i.removedReason ?? ''}. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` : i.status === 'expired' ? 'Abgelaufen – verlängere das Inserat, damit es wieder gefunden wird.' : null) : null;
 
@@ -95,7 +100,9 @@ export default function ItemScreen() {
       : i.status === 'reserved' ? <T size={13.5} color={C.muted} center>Reserviert – während eines laufenden Kaufs kannst du das Inserat nicht ändern.</T>
       : <Button label="Bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/market/sell', params: { id: i.id } })} />}
     {['active', 'reserved'].includes(i.status) && !i.requests?.some(r => r.status === 'accepted') && <LinkBtn label="Anderweitig verkauft" onPress={() => open('sold')} />}
-  </View>) : <View style={{ gap: 4 }}>
+  </View>) : wanted ? <View style={{ gap: 4 }}>
+    <Button label="Ich habe das – Nachricht schreiben" onPress={contact} loading={busy} disabled={i.status !== 'active'} />
+  </View> : <View style={{ gap: 4 }}>
     {i.myPurchase && ['requested', 'accepted', 'paid', 'disputed', 'completed'].includes(i.myPurchase.status)
       ? <Button label={`Deine Kaufanfrage: ${PURCHASE_LABEL[i.myPurchase.status]}`} onPress={() => router.push(`/market/purchase/${i.myPurchase!.id}`)} />
       : <Button label={i.status === 'reserved' ? 'Reserviert' : i.status === 'sold' ? 'Verkauft' : i.priceType === 'free' ? 'Haben wollen' : `Kaufen für ${money(i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price)}`} disabled={!i.canBuy} onPress={() => { if (!needLogin()) open('buy'); }} />}
@@ -112,25 +119,32 @@ export default function ItemScreen() {
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {i.status !== 'active' && <Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} />}
-          {i.business ? <Badge label="Händler" tone="orange" /> : <Badge label="Privatverkauf" tone="grey" />}
+          {wanted && <Badge label="Gesuch" tone="orange" />}
+          {i.business ? <Badge label="Händler" tone="orange" /> : <Badge label={wanted ? 'Privat' : 'Privatverkauf'} tone="grey" />}
+          {i.trade && <Badge label="Tausch möglich" tone="green" />}
+          {i.mine && i.top && <Badge label="Top-Anzeige" />}
+          {i.mine && i.highlighted && <Badge label="Hervorgehoben" />}
           {i.bringmove && <Badge label="Lieferung mit BringMove" />}
         </View>
         <T w="extrabold" size={24} color={C.navy}>{i.title}</T>
         <T w="extrabold" size={30} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i)}</T>
+        {i.quantity > 1 && <T size={14} color={C.muted}>{i.quantity} Stück{wanted ? ' gesucht' : i.priceType === 'free' ? '' : ' · Preis für alle zusammen, wenn nicht anders beschrieben'}</T>}
         {i.myOffer && <T size={14} color={i.myOffer.status === 'accepted' ? C.green : C.muted}>Dein Preisvorschlag: {money(i.myOffer.amount)} – {({ pending: 'wartet auf Antwort', accepted: 'angenommen! Du kannst jetzt zu diesem Preis kaufen.', declined: 'abgelehnt', withdrawn: 'zurückgezogen', expired: 'abgelaufen' })[i.myOffer.status]}</T>}
       </View>
       {statusInfo && <Info icon="alert">{statusInfo}</Info>}
       <List>
         <Row icon="tag" label="Kategorie" value={i.categoryName} />
-        <Row icon="check" label="Zustand" value={i.conditionLabel} />
-        <Row icon="expand" label="Größe" value={SIZE_LABEL[i.size]} />
+        {!wanted && <Row icon="check" label="Zustand" value={i.conditionLabel} />}
+        {i.attributes.map(a => <Row key={a.label} icon={a.label === 'Maße' ? 'expand' : 'task'} label={a.label} value={a.value} />)}
+        <Row icon="box" label="Größe" value={SIZE_LABEL[i.size]} />
+        {!!weightLabel(i.weight) && <Row icon="users" label="Gewicht" value={weightLabel(i.weight)} />}
         <Row icon="pin" label="Standort" value={i.district} />
         <Row icon="truck" label="Übergabe" value={[i.pickup && 'Abholung', i.bringmove && 'Lieferung mit BringMove'].filter(Boolean).join('\n')} />
       </List>
       {!!i.description && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Beschreibung</T><T size={16}>{i.description}</T></View>}
-      {i.bringmove && !i.mine && <Info>Lieferung mit BringMove: ein geprüfter Fahrer holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Fahrer. Den Transport buchst du, sobald der Verkäufer zugesagt hat.</Info>}
+      {i.bringmove && !i.mine && !wanted && <Info>Lieferung mit BringMove: ein geprüfter Fahrer holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Fahrer. Den Transport buchst du, sobald der Verkäufer zugesagt hat.</Info>}
       {!i.mine && <SellerCard i={i} />}
-      {!i.mine && <SellerTypeNote business={i.business} />}
+      {!i.mine && !wanted && <SellerTypeNote business={i.business} />}
       {i.businessInfo && <Impressum b={i.businessInfo} />}
 
       {i.mine && !!i.requests?.length && <Card padded style={{ gap: 6 }}><T w="bold" size={17} color={C.navy}>Kaufanfragen</T>
@@ -138,6 +152,20 @@ export default function ItemScreen() {
           <View style={{ flex: 1 }}><T w="semibold">{r.buyer} · {money(r.price)}</T><T size={13} color={C.muted}>{r.handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · {PURCHASE_LABEL[r.status]}</T></View><Icon name="right" size={18} /></Pressable>)}
       </Card>}
       {i.mine && !!i.offers?.length && <Card padded style={{ gap: 2 }}><T w="bold" size={17} color={C.navy}>Preisvorschläge</T>{i.offers.map(f => <OfferRow key={f.id} f={f} onDecide={decide} busy={busy} />)}</Card>}
+      {i.mine && i.promotion && i.status === 'active' && <Card padded style={{ gap: 6 }}>
+        <T w="bold" size={17} color={C.navy}>Mehr Leute erreichen</T>
+        {i.promotion.topUntil && <T size={13.5} color={C.green}>Top-Anzeige bis {dmy(i.promotion.topUntil)}</T>}
+        {i.promotion.highlightUntil && <T size={13.5} color={C.green}>Hervorgehoben bis {dmy(i.promotion.highlightUntil)}</T>}
+        {(meta.data?.promotions ?? []).map(p => {
+          const blocked = p.id === 'bump' && !!i.promotion?.nextBumpAt;
+          return <Pressable key={p.id} onPress={() => { setPromo(p.id); open('promote'); }} disabled={blocked} accessibilityRole="button" accessibilityLabel={`${p.label} für ${money(p.price)}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: blocked ? 0.5 : 1 }}>
+            <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : 'eye'} size={20} color={C.blue} />
+            <View style={{ flex: 1 }}><T w="semibold">{p.label} · {money(p.price)}</T><T size={13} color={C.muted}>{blocked ? 'Wieder möglich ab morgen.' : p.text}</T></View>
+            <Icon name="right" size={18} />
+          </Pressable>;
+        })}
+      </Card>}
       {i.mine && <T size={13} color={C.muted}>{i.views ?? 0} Aufrufe · läuft bis {dmy(i.expiresAt)}</T>}
       {i.mine && i.status !== 'removed' && <LinkBtn label="Inserat löschen" color={C.red} size={14} onPress={() => open('delete')} />}
       {!i.mine && <LinkBtn label="Inserat melden" icon="flag" color={C.muted} size={14} onPress={() => open('report')} />}
@@ -174,6 +202,13 @@ export default function ItemScreen() {
       <Sheet visible={sheet === 'sold'} onClose={() => setSheet(null)} title="Anderweitig verkauft?"
         actions={<><Button label="Als verkauft markieren" loading={busy} onPress={markSold} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Das Inserat wird als verkauft angezeigt. Offene Kaufanfragen und Preisvorschläge werden beendet.</T>
+      </Sheet>
+      <Sheet visible={sheet === 'promote'} onClose={() => setSheet(null)} title={pkg ? `${pkg.label} buchen` : 'Werbung buchen'}
+        actions={<><Button label={`Jetzt bezahlen · ${money(pkg?.price ?? 0)}`} loading={busy} onPress={promote} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        <T>{pkg?.text}</T>
+        {promo !== 'bump' && <T size={14} color={C.muted}>Hast du das Paket schon, verlängert es sich um weitere {pkg?.days} Tage.</T>}
+        <Info><T w="semibold">Testzahlung:</T> Die Bezahlung ist noch im Testmodus – es wird kein echtes Geld abgebucht.</Info>
+        <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Inserat löschen?"
         actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>

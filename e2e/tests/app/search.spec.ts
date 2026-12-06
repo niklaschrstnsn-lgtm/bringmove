@@ -45,7 +45,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await verifyCustomer(page, '0151 99990000');
   await marketplace(page);
   await btn(page, 'Artikel verkaufen').click();
-  await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
+  await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await expect(page.getByText('Titelbild').filter({ visible: true })).toBeVisible();
   await fill(page, 'Titel', 'Sofa grau, drei Sitze');
   await press(page, /Kategorie/);
