@@ -168,6 +168,9 @@ const vars = {
   storeBadges: storeBadges(),
   storeBadgesLight: storeBadges('store--light'),
   appState: appsLive ? 'live' : 'soon',
+  webApp: config.webApp || '#app',
+  webAppRegisterDriver: config.webApp ? `${config.webApp}register?role=driver` : '#anmelden',
+  webAppRegisterCompany: config.webApp ? `${config.webApp}register?role=company` : '/fahrer/?rolle=company#anmelden',
   contactEmail: config.contact.email
     ? `<a href="mailto:${esc(config.contact.email)}">${esc(config.contact.email)}</a>`
     : '<bm-todo>E-Mail-Adresse für Anfragen eintragen (site.config.mjs → contact.email)</bm-todo>',
@@ -231,7 +234,7 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
     schemaTags: schemas.map(s => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n'),
     runtimeConfig: runtimeConfig.replace(/</g, '\\u003c'),
   });
-  const out = `<!doctype html>\n<html lang="de" data-app="${vars.appState}">\n<head>\n${head}\n</head>\n${body.trim()}\n</html>\n`;
+  const out = `<!doctype html>\n<html lang="de" data-app="${vars.appState}" data-webapp="${config.webApp ? 'on' : 'off'}">\n<head>\n${head}\n</head>\n${body.trim()}\n</html>\n`;
   const dest = join(OUT, rel);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, out);

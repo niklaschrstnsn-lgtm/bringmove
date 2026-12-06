@@ -120,7 +120,7 @@ try {
 
   await t('Fahrer-Warteliste speichert Kampagnen-Parameter (Mobil)', async () => {
     const { page, ctx } = await open('/fahrer/?utm_source=instagram&utm_medium=paid_social&utm_campaign=fahrer_start&utm_content=reel_a', { ...devices['Pixel 7'] });
-    await page.locator('.hero .btn--primary').click();
+    await page.locator('#anmelden').scrollIntoViewIfNeeded();
     await page.fill('#wl-name', 'Lea'); await page.fill('#wl-email', 'e2e-fahrer@example.de'); await page.fill('#wl-zip', '64347');
     await page.selectOption('#wl-vehicle', 'Kombi');
     await page.locator('[data-waitlist] input[name="consent"]').check();

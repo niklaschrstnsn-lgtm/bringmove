@@ -21,7 +21,7 @@
         <h1 id="hero-title" class="display"><span class="line"><span>Dein Auto. Deine Zeit.</span></span> <span class="line"><span class="hl">Dein Neben&shy;verdienst.</span></span></h1>
         <p class="lead">Übernimm private Abholungen und Lieferungen in deiner Nähe – mit deinem eigenen Auto und nur dann, wenn es dir passt. Du siehst die Aufträge, nennst deinen Preis und entscheidest selbst.</p>
         <div class="cta-row">
-          <a class="btn btn--primary btn--lg" href="#anmelden" data-track="cta_click" data-cta="driver_hero">Jetzt als Fahrer vormerken <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">Jetzt als Fahrer registrieren <bm-icon name="arrowRight" size="20"></bm-icon></a>
           <a class="btn btn--ghost-light btn--lg" href="#so">So funktioniert’s</a>
         </div>
         <ul class="hero-ticks">
@@ -141,12 +141,11 @@
       <header class="section-head reveal">
         <p class="kicker kicker--light">In fünf Schritten</p>
         <h2 id="werden-title" class="h2">So wirst du BringMove-Fahrer.</h2>
-        <p class="sub">Die Registrierung läuft vollständig in der App. Bis sie verfügbar ist, kannst du dich hier schon vormerken.</p>
+        <p class="sub">Die Registrierung läuft vollständig in der App – direkt im Browser, ohne Download.</p>
         <img class="werden-glow" src="/assets/img/logo-glow.webp" width="600" height="516" alt="" loading="lazy" decoding="async">
       </header>
       <ol class="timeline">
-        <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p><h3>Vormerken lassen</h3><p>Trag dich unten ein. Das dauert eine Minute und ist unverbindlich.</p></div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>App herunterladen</h3><p>Sobald die App verfügbar ist, schicken wir dir eine E-Mail.</p></div></li>
+        <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p><h3>App öffnen</h3><p><a href="{{webAppRegisterDriver}}">BringMove im Browser öffnen</a> – auf dem Handy oder am Computer. Apps für iPhone und Android folgen.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren in fünf Schritten</h3><p>Persönliche Daten · Ausweis (Vorder- und Rückseite) · Führerschein (Vorder- und Rückseite) · Live-Selfie · Fahrzeug mit Typ, Kennzeichen und Ladefläche.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Wir prüfen Ausweis, Führerschein, Selfie und Fahrzeugdaten – meist innerhalb von 1–2 Werktagen. Du bekommst Bescheid, sobald du freigeschaltet bist.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; losfahren</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
@@ -199,7 +198,7 @@
           <h3>Abrechnung</h3>
           <p>Die Vergütung geht auf das Konto deines Unternehmens. Es gilt dasselbe Modell wie für private Fahrer: {{feePercent}} Vermittlungsprovision, Auszahlung ab {{minPayout}} Guthaben, keine Anmelde- oder Monatsgebühr.</p>
           <p>Zum Start meldet sich das Unternehmen mit einem Konto an. Wer im Auftrag fährt, steht im Angebot für den Kunden sichtbar unter eurem Firmennamen.</p>
-          <a class="btn btn--primary btn--lg" href="/fahrer/?rolle=company#anmelden" data-track="cta_click" data-cta="company_section">Unternehmen vormerken <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">Unternehmen registrieren <bm-icon name="arrowRight" size="20"></bm-icon></a>
         </div>
       </div>
     </div>
@@ -213,7 +212,7 @@
         <h2 id="faq-title" class="h2">Fragen von Fahrern</h2>
       </header>
       <div class="faq" data-faq>
-        <details class="faq-item"><summary>Wie kann ich Fahrer werden?</summary><div class="faq-a"><p>Trag dich jetzt auf dieser Seite ein. Sobald die App verfügbar ist, schicken wir dir eine E-Mail. Dann registrierst du dich in der App, lädst deine Unterlagen hoch und kannst nach der Prüfung loslegen.</p></div></details>
+        <details class="faq-item"><summary>Wie kann ich Fahrer werden?</summary><div class="faq-a"><p>Öffne BringMove im Browser und registriere dich als Fahrer oder Unternehmen. Du gibst deine Daten an, fotografierst Ausweis und Führerschein, machst ein Live-Selfie und trägst dein Fahrzeug ein. Nach der Prüfung kannst du loslegen.</p></div></details>
         <details class="faq-item"><summary>Muss ich ein eigenes Auto besitzen?</summary><div class="faq-a"><p>Du brauchst ein Auto, mit dem du die Aufträge fährst – BringMove stellt keine Fahrzeuge. In der App hinterlegst du Fahrzeugtyp, Kennzeichen und Ladefläche. Ändern sich Fahrzeugtyp oder Kennzeichen, gibt es eine kurze Neuprüfung. <bm-todo>Regel zu Fahrzeugen, die nicht auf den Fahrer zugelassen sind, ergänzen.</bm-todo></p></div></details>
         <details class="faq-item"><summary>Kann ich mich selbst mit Festpreis anbieten?</summary><div class="faq-a"><p>Ja. Nach der Prüfung legst du in der App bis zu 5 aktive Angebote an: Titel, Beschreibung, Festpreis, maximale Größe, die Stadtteile, in denen du fährst, und wie viele Helfer du mitbringst – dazu ein Foto von dir und von deinem Fahrzeug. Kunden können dich anschreiben und direkt buchen. Du bestätigst jede Buchung oder lehnst sie ab; dann wird die Anfrage für andere Fahrer sichtbar. Es gilt dieselbe Vermittlungsprovision von {{feePercent}}.</p></div></details>
         <details class="faq-item"><summary>Wie verdiene ich Geld?</summary><div class="faq-a"><p>Du gibst für einen Auftrag ein Angebot mit deinem Preis ab. Nimmt der Kunde es an und lieferst du den Gegenstand, erhältst du die vereinbarte Vergütung. Wie viel du verdienst, hängt davon ab, wie oft du fährst und welche Preise du anbietest – feste Einnahmen versprechen wir nicht.</p></div></details>
@@ -227,7 +226,7 @@
         <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du fährst mit deinem eigenen Auto – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. BringMove behält von jedem abgeschlossenen Auftrag {{feePercent}} als Vermittlungsprovision ein. Eine Anmelde- oder Monatsgebühr gibt es nicht. Kunden zahlen deinen Preis plus eine Servicepauschale von {{serviceFee}} an BringMove – das geht nicht von deinem Verdienst ab.</p></div></details>
         <details class="faq-item"><summary>Was passiert bei Problemen mit einem Auftrag?</summary><div class="faq-a"><p>Du meldest das Problem direkt in der App – etwa wenn der Verkäufer nicht erreichbar ist, der Gegenstand nicht ins Auto passt oder von der Beschreibung abweicht. Bei Verspätung schlägst du eine neue Zeit vor; bis der Kunde sie bestätigt, gilt das alte Zeitfenster. Der Support ist per Chat erreichbar.</p></div></details>
         <details class="faq-item"><summary>Kann ich als Unternehmen mitmachen?</summary><div class="faq-a"><p>Ja. Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister registrieren sich in der App „Als Transportunternehmen“. Wir prüfen die Firmendaten, einen Nachweis wie Gewerbeanmeldung oder Handelsregisterauszug und die Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung, bei Fahrzeugen über 3,5 t zusätzlich die Güterkraftverkehrserlaubnis. Die Vergütung geht auf das Firmenkonto.</p></div></details>
-        <details class="faq-item"><summary>Wie kann ich mich anmelden?</summary><div class="faq-a"><p>Im Moment über das Formular auf dieser Seite. Sobald die App in den Stores ist, meldest du dich direkt in der App an.</p></div></details>
+        <details class="faq-item"><summary>Wie kann ich mich anmelden?</summary><div class="faq-a"><p>Direkt in der BringMove-App im Browser – ohne Download. Sobald die Apps für iPhone und Android in den Stores sind, kannst du dich dort mit demselben Konto anmelden.</p></div></details>
       </div>
     </div>
   </section>
@@ -239,7 +238,7 @@
         <div class="signup-copy">
           <p class="kicker kicker--light">Fahrer werden</p>
           <h2 id="anmelden-title" class="h2">Sei von Anfang an dabei.</h2>
-          <p>Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Registrierung in der BringMove-App startet.</p>
+          <p>Du willst dich lieber erst später registrieren? Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Apps für iPhone und Android da sind.</p>
           <ul class="ticks">
             <li><bm-icon name="check" size="18"></bm-icon>Unverbindlich und kostenlos</li>
             <li><bm-icon name="check" size="18"></bm-icon>Nur eine E-Mail zum Start – kein Newsletter</li>
@@ -254,7 +253,7 @@
   </section>
 </main>
 <div class="sticky-cta" data-sticky-cta hidden>
-  <a class="btn btn--primary btn--block" href="#anmelden" data-track="cta_click" data-cta="sticky_mobile">Jetzt als Fahrer vormerken</a>
+  <a class="btn btn--primary btn--block" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="sticky_mobile">Jetzt als Fahrer registrieren</a>
 </div>
 {{> footer-landing}}
 </body>

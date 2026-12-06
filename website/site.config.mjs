@@ -20,6 +20,10 @@ export default {
     android: process.env.PLAY_STORE_URL || '', // z. B. https://play.google.com/store/apps/details?id=…
   },
 
+  /** Web-App (gleicher Server, siehe backend WEBAPP_DIR). Buttons „App öffnen“ / „Registrieren“ zeigen hierhin.
+   *  Leer ('') = keine Web-App: Die Website bietet dann nur die Warteliste an. */
+  webApp: process.env.WEB_APP_URL ?? '/app/',
+
   /** Kontakt */
   contact: {
     email: process.env.CONTACT_EMAIL || 'bringmove@gmail.com',
