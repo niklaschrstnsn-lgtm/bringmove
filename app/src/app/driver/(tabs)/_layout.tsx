@@ -12,7 +12,7 @@ export default function DriverTabs() {
   const disabled = blocked ? ['orders', 'ride'] : d!.verification !== 'verified' ? ['ride'] : [];
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(p: any) => (token ? <TabBar {...p} role="driver" disabled={disabled} midIdle={!ride.data?.ride} /> : null)}>
-      <Tabs.Screen name="index" /><Tabs.Screen name="orders" /><Tabs.Screen name="ride" /><Tabs.Screen name="messages" /><Tabs.Screen name="profile" />
+      <Tabs.Screen name="index" /><Tabs.Screen name="orders" /><Tabs.Screen name="ride" /><Tabs.Screen name="market" /><Tabs.Screen name="messages" /><Tabs.Screen name="profile" />
     </Tabs>
   );
 }

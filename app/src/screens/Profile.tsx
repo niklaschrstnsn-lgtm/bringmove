@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, SectionHeader, Sheet, T } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useSession } from '@/lib/session';
+import { useSession, marketPath } from '@/lib/session';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
 import { dmy, floorLabel } from '@/lib/format';
@@ -24,7 +24,7 @@ export default function Profile() {
   const d = me.driver;
   const menu = (
     <List>
-      <Row label="Marktplatz" onPress={() => router.push('/market')} />
+      <Row label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
       <Row label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
       <Row label="Passwort" onPress={() => router.push('/password')} />
       <Row label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />

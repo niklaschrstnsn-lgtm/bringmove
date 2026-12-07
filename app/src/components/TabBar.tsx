@@ -1,5 +1,5 @@
 /* Tab-Leiste: Start · Aufträge · großer Mittelknopf · Markt · Nachrichten · Profil
- * „Markt“ ist kein eigener Tab, sondern öffnet den Marktplatz (/market) über den Tabs – wie „Transport anfragen“. */
+ * „Markt“ ist ein eigener Tab ((tabs)/market) – die Leiste bleibt im Marktplatz sichtbar. */
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -26,7 +26,6 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   const go = (name: string) => {
     if (disabled.includes(name)) { showToast({ title: 'Aktuell nicht verfügbar', text: 'Erst nach erfolgreicher Prüfung möglich.' }); return; }
     if (name === 'new') { router.push('/customer/request'); return; }
-    if (name === 'market') { router.push('/market'); return; }
     const route = state.routes.find(r => r.name === name);
     if (route) navigateToTab(route.key);
   };

@@ -37,7 +37,6 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await expect(page.getByText(/bis 100 € · 5 km um Darmstadt-Mitte/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Keine neuen Treffer').filter({ visible: true })).toBeVisible();
   await back(page);
-  await back(page);
   await logout(page);
 
   // Verkäufer stellt ein passendes Sofa ein (Bessungen, 90 €)
@@ -55,7 +54,6 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('90,00 €').filter({ visible: true }).first()).toBeVisible();
-  await back(page);
   await back(page);
   await logout(page);
 
