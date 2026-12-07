@@ -1,12 +1,12 @@
 /* =====================================================================
    BringMove – Website Design System
    Idee: „Nachbarschaft, digital“ – ruhiges Navy als Vertrauensanker,
-   Pink als Energie für Handlungen, warmes Papierweiß statt klinischem Weiß.
-   Schriften: Bricolage Grotesque (Headlines, Charakter) · Inter (Text)
+   Blau für Handlungen, warmes Papierweiß statt klinischem Weiß, Bernstein sparsam als Akzent.
+   Schriften: Bricolage Grotesque (Headlines) · Instrument Sans (Text) · Icons: Lucide (ISC)
    ===================================================================== */
 
-@font-face { font-family: "Jakarta"; src: url("/assets/fonts/jakarta.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: "Inter"; src: url("/assets/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Bricolage"; src: url("/assets/fonts/bricolage.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Instrument"; src: url("/assets/fonts/instrument.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
 :root {
   color-scheme: light;
@@ -16,28 +16,30 @@
   --navy: #00185f;          /* Logo-Schrift */
   --navy-700: #0a2a85;
   --navy-500: #4a5b94;
-  --blue: #0049e5;          /* App-Primärfarbe (Buttons, Akzente) */
-  --blue-700: #0039b8;
+  --blue: #1e40af;          /* Primärfarbe: tiefes Königsblau (Buttons, Akzente) */
+  --blue-700: #18348f;
   --sky: #7ea6ff;           /* Akzent auf dunklem Grund */
   --blue-100: #e3ebfe;      /* App-Flächen */
   --blue-50: #f1f5ff;
   /* Neutrale */
-  --paper: #f8fafe;
-  --tint: #eef3fd;
+  --paper: #faf7f2;
+  --tint: #f3eee5;
   --surface: #ffffff;
-  --ink: #0d1a45;
-  --ink-2: #39466b;
-  --muted: #56617f;
-  --line: #e1e7f3;
-  --line-2: #cdd6ea;
+  --ink: #14213d;
+  --ink-2: #3a4560;
+  --muted: #5b6478;
+  --line: #ece5d8;
+  --line-2: #d9d0c0;
+  --amber: #b86e00;         /* Akzent: Hinweise, Vertrauen – sparsam */
+  --amber-100: #fdf0db;
   --ok: #16884a;
   --err: #c0262d;
-  --app-blue: #0049e5;
+  --app-blue: #1e40af;
 
-  --font-display: "Jakarta", "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Bricolage", "Instrument", system-ui, sans-serif;
+  --font-body: "Instrument", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  --r-sm: 12px; --r: 20px; --r-lg: 28px; --r-xl: 36px;
+  --r-sm: 10px; --r: 14px; --r-lg: 18px; --r-xl: 22px;
   --shadow-sm: 0 1px 2px rgb(0 24 95 / .06), 0 2px 8px -2px rgb(0 24 95 / .08);
   --shadow: 0 2px 4px rgb(0 24 95 / .04), 0 12px 32px -12px rgb(0 24 95 / .22);
   --shadow-lg: 0 30px 80px -30px rgb(0 12 51 / .45);
@@ -90,8 +92,8 @@ ul, ol { padding: 0; list-style: none; }
 .btn:active { transform: translateY(0) scale(.98); }
 .btn .ic { transition: transform .2s var(--ease); }
 .btn:hover .ic { transform: translateX(3px); }
-.btn--primary { --bg: var(--blue); box-shadow: 0 10px 24px -10px rgb(0 73 229 / .7); }
-.btn--primary:hover { --bg: var(--blue-700); box-shadow: 0 16px 30px -12px rgb(0 73 229 / .75); }
+.btn--primary { --bg: var(--blue); box-shadow: 0 10px 24px -10px rgb(30 64 175 / .7); }
+.btn--primary:hover { --bg: var(--blue-700); box-shadow: 0 16px 30px -12px rgb(30 64 175 / .75); }
 .btn--dark { --bg: var(--navy); }
 .btn--dark:hover { --bg: var(--navy-700); }
 .btn--ghost { --bg: transparent; --fg: var(--navy); border-color: var(--line-2); }
@@ -697,7 +699,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 }
 .shot-note { margin-top: 10px; font-size: .8rem; color: #b7c3ea; text-align: center; }
 .hero--photo .proof { position: relative; }
-.btn--primary { box-shadow: 0 10px 24px -10px rgb(0 73 229 / .7); }
+.btn--primary { box-shadow: 0 10px 24px -10px rgb(30 64 175 / .7); }
 
 /* App-Einblick */
 .section--app { background: linear-gradient(180deg, var(--paper) 0%, var(--blue-100) 100%); overflow: hidden; }
@@ -899,7 +901,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .carry-card figcaption { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; color: var(--navy); }
 .cc-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--tint); font-size: .9rem; font-weight: 600; color: var(--muted); text-align: center; }
 .cc-seg span { padding: 9px 4px; border-radius: 10px; }
-.cc-seg .on { background: var(--blue); color: #fff; box-shadow: 0 8px 16px -8px rgb(0 73 229 / .8); }
+.cc-seg .on { background: var(--blue); color: #fff; box-shadow: 0 8px 16px -8px rgb(30 64 175 / .8); }
 .carry-card.is-in .cc-seg .on { animation: segIn .7s var(--ease-out) .5s both; }
 @keyframes segIn { from { transform: translateX(-100%); opacity: .4; } to { transform: none; opacity: 1; } }
 .cc-rows { display: grid; }
@@ -1187,17 +1189,77 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
   .store small { font-size: .62rem; }
 }
 
-/* Handy/Tablet: Text auf Navy mit Lichtschein, darunter das Darmstadt-Foto in voller Farbe hinter dem App-Bild */
+
+/* =====================================================================
+   Überarbeitung Dezember 2026: hell, ruhig, weniger Kästen
+   ===================================================================== */
+/* Antwort-Kasten hell statt Navy */
+.answer { background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.answer::after { display: none; }
+.answer h3 { color: var(--navy); }
+
+/* Vertrauen: helle Karten, Bernstein als Vertrauensfarbe */
+.trust { gap: 12px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.trust li, .trust li:hover { padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.trust li::before { display: none; }
+.trust h3 { color: var(--navy); margin-top: 14px; }
+.trust p { color: var(--muted); }
+.trust-ic, .trust li:hover .trust-ic { width: 44px; height: 44px; border-radius: 10px; background: var(--amber-100); color: var(--amber); }
+@media (min-width: 1000px) { .trust { grid-template-columns: repeat(3, 1fr); } }
+.trust-photo figcaption { background: rgb(255 255 255 / .94); color: var(--ink-2); }
+.trust-photo figcaption b { color: var(--navy); }
+.tp-ic { background: var(--amber-100); color: var(--amber); }
+
+/* Marktplatz */
+.market { display: grid; gap: 36px; align-items: center; }
+@media (min-width: 960px) { .market { grid-template-columns: 1.1fr .9fr; gap: 64px; } }
+.market-points { display: grid; gap: 18px; margin-top: 26px; }
+.market-points li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+.market-points b { display: block; color: var(--navy); font-family: var(--font-display); font-size: 1.08rem; letter-spacing: -.01em; }
+.market-points span:not(.mp-ic) { color: var(--muted); font-size: .96rem; }
+.mp-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--blue-50); color: var(--blue); }
+.market-visual { position: relative; display: grid; justify-items: center; padding: 28px 16px 8px; border-radius: var(--r-lg); background: var(--tint); }
+.mk-card { width: min(300px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+.mk-photo { display: grid; place-items: center; height: 150px; background: linear-gradient(135deg, #e7efe6, #d5e3d3); color: #2f5d3a; }
+.mk-photo--b { height: 90px; background: linear-gradient(135deg, #f3e7d6, #e9d6bb); color: #7a4f1c; }
+.mk-body { display: grid; gap: 2px; padding: 12px 14px; }
+.mk-body b { color: var(--navy); font-family: var(--font-display); }
+.mk-meta { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .85rem; }
+.mk-price { color: var(--navy); font-weight: 700; font-size: 1.1rem; }
+.mk-actions { display: flex; gap: 8px; padding: 0 14px 14px; }
+.mk-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 600; font-size: .9rem; }
+.mk-btn--ghost { background: var(--surface); color: var(--navy); border: 1.5px solid var(--line-2); }
+.mk-card--small { width: min(260px, 88%); margin-top: 14px; justify-self: end; display: grid; grid-template-columns: 90px 1fr; }
+.mk-card--small .mk-photo { height: auto; }
+.mk-note { margin-top: 10px; font-size: .78rem; color: var(--muted); }
+
+/* Handy & Tablet: heller Kopfbereich, Foto als eigenes Bild, kein Handy-Mockup */
 @media (max-width: 959px) {
-  .hero--photo { background: radial-gradient(90% 45% at 85% 0%, rgb(41 98 255 / .55) 0%, transparent 70%), radial-gradient(70% 35% at 0% 20%, rgb(0 73 229 / .35) 0%, transparent 70%), var(--navy); }
-  .hero--photo::after { display: none; }
-  .hero-bg { top: 40%; bottom: 0; height: auto; }
-  .hero-bg img { object-position: 50% 30%; }
-  .hero-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, var(--navy) 0%, rgb(0 17 74 / .5) 14%, rgb(0 17 74 / .05) 32%, rgb(0 17 74 / .05) 70%, rgb(0 17 74 / .6) 100%); }
-  .hero--photo .hero-visual { margin-top: 8px; }
-  .hero-shot { width: min(270px, 66vw); }
-  .hero--photo .float-chip { display: flex; padding: 8px 12px 8px 8px; font-size: .78rem; border-radius: 14px; }
-  .hero--photo .float-chip small { font-size: .7rem; }
-  .hero--photo .float-chip--a { left: auto; right: max(0px, calc(50% - 205px)); top: 16%; }
-  .hero--photo .float-chip--b { left: max(0px, calc(50% - 205px)); right: auto; top: auto; bottom: 20%; }
+  .hero--photo { display: flex; flex-direction: column; background: var(--paper); color: var(--ink-2); padding-bottom: 8px; }
+  .hero--photo > .hero-grid { order: 1; }
+  .hero--photo > .hero-bg { order: 2; position: relative; inset: auto; top: auto; z-index: 0; height: 240px; margin: 24px var(--gutter) 0; border-radius: var(--r-lg); overflow: hidden; }
+  .hero--photo > .container:last-child { order: 3; }
+  .hero--photo::after, .hero-bg::after { display: none; }
+  .hero-bg img { object-position: 50% 45%; transform: none; animation: none; }
+  .hero--photo .hero-visual { display: none; }
+  .hero--photo .display { color: var(--navy); }
+  .hero--photo .hl { color: var(--blue); }
+  .hero--photo .tagline { color: var(--navy); }
+  .hero--photo .lead { color: var(--ink-2); }
+  .hero--photo .lead strong { color: var(--navy); }
+  .hero--photo .app-note { color: var(--muted); }
+  .hero--photo .app-note .ic { color: var(--blue); }
+  .hero--photo .display, .hero--photo .tagline, .hero--photo .lead, .hero--photo .app-note, .hero--photo .hero-ticks { text-shadow: none; }
+  .hero--photo .eyebrow--light { background: var(--amber-100); color: var(--amber); border-color: transparent; }
+  .hero--photo .pulse { background: var(--amber); box-shadow: none; animation: none; }
+  .hero--photo .btn--ghost-light { --fg: var(--navy); border-color: var(--line-2); background: var(--surface); }
+  .hero--photo .facts { margin-top: 16px; box-shadow: none; border: 1px solid var(--line); }
 }
+@media (min-width: 900px) { .rules { grid-template-columns: minmax(0, 1fr); } }
+/* Fahrer-Teaser hell */
+.driver-teaser { background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.driver-teaser-copy .h2 { color: var(--navy); }
+.driver-teaser-copy > p:not(.kicker) { color: var(--ink-2); }
+.driver-teaser .ticks li { color: var(--ink); }
+.driver-teaser .ticks .ic { background: var(--amber-100); color: var(--amber); }
+.market-copy .sub { margin-top: 14px; }

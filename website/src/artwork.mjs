@@ -30,7 +30,7 @@ export function artwork(kind, a = {}) {
   <g transform="translate(300 180)"><rect width="140" height="100" rx="30" fill="#fff"/>${ic('car', 30, 10, 80, '#0b1f5b', 1.5)}</g>
   ${bubble(255, 330, 30, 'box', '#4d7dff', '#fff')}
   ${bubble(468, 140, 28, 'home', '#fff', '#0b1f5b')}
-  <g font-family="Inter, system-ui, sans-serif" font-weight="600" font-size="15">
+  <g font-family="Instrument, system-ui, sans-serif" font-weight="600" font-size="15">
     <rect x="300" y="300" width="164" height="42" rx="21" fill="#fff" fill-opacity=".12" stroke="#fff" stroke-opacity=".3"/>
     <circle cx="322" cy="321" r="8" fill="#2fc46b"/><text x="338" y="326" fill="#fff">Du bist online</text>
   </g>
