@@ -285,10 +285,14 @@ def build(length=30):
     music = music if os.path.exists(music) else os.path.join(CLIPS, 'musik.mp3')
     if os.path.exists(music):
         n = add(['-stream_loop', '-1', '-i', music])
-        parts.append(f'[{n}:a]{A},atrim=0:{dur},volume={0.22 if os.path.exists(voice) else 0.7},afade=in:d=0.4,afade=out:st={dur - 1.8:.2f}:d=1.8[mu]')
+        mu = f'[{n}:a]{A},atrim=0:{dur},volume={0.34 if 'vo' in labels else 0.7},afade=in:d=0.3,afade=out:st={dur - 1.6:.2f}:d=1.6'
+        if 'vo' in labels:  # Musik duckt sich unter die Stimme
+            parts[0] = parts[0].replace('[vo]', ',asplit=2[vo][vokey]')
+            mu += '[mraw];[mraw][vokey]sidechaincompress=threshold=0.02:ratio=5:attack=25:release=400:makeup=1'
+        parts.append(mu + '[mu]')
         labels.append('mu')
     out = os.path.join(OUT, f'bringmove-{length}s.mp4')
-    fc = ';'.join(parts) + ';' + ''.join(f'[{l}]' for l in labels) + f'amix=inputs={len(labels)}:normalize=0,alimiter=limit=0.9,apad[a]'
+    fc = ';'.join(parts) + ';' + ''.join(f'[{l}]' for l in labels) + f'amix=inputs={len(labels)}:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,apad[a]'
     sh(*ins, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(dur), '-movflags', '+faststart', out)
     print(f'{out}  ({dur:.1f} s)')
 
