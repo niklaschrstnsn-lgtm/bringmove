@@ -102,3 +102,48 @@ test('Verlängern kostenlos erst ab 7 Tage vor Ablauf', async () => {
   run('UPDATE items SET expires_at = ? WHERE id = ?', now() + 3 * 86400_000, a.id);
   assert.equal((await call('POST', `/market/items/${a.id}/renew`, k)).status, 200);
 });
+
+test('Werbung: höchstens 3 Top-Anzeigen oben (wechselnd), Beleg, Erinnerung, anteilige Erstattung nur bei Entfernung durch das Team', async () => {
+  const { pickTops } = await import('../src/market.ts');
+  const { runDueJobs } = await import('../src/jobs.ts');
+  run('UPDATE items SET top_until = NULL, created_at = created_at - 2 * 86400000'); // Tagesgrenze für neue Inserate
+  const ids: string[] = [];
+  for (let n = 0; n < 5; n++) {
+    const it = (await call('POST', '/market/items', k, item(0, { title: `Topartikel Nummer ${n}` }))).body;
+    await call('POST', `/market/items/${it.id}/promote`, k, { kind: 'top', confirm: true }); ids.push(it.id);
+  }
+  const fresh = (await call('POST', '/market/items', k, item(0, { title: 'Ganz neuer Artikel' }))).body;
+  const list = (await call('GET', '/market/items')).body;
+  assert.equal(list.items.slice(0, 3).every((x: any) => x.top), true, 'drei Top-Anzeigen oben');
+  assert.equal(list.items[3].id, fresh.id, 'danach die neueste normale Anzeige');
+  assert.equal(new Set(list.items.map((x: any) => x.id)).size, list.items.length, 'keine doppelten');
+  assert.ok(ids.every(x => list.items.some((y: any) => y.id === x)), 'alle Top-Anzeigen bleiben in der Liste');
+  // Wechsel: über einige Stunden kommt jede Top-Anzeige einmal nach oben
+  const seen = new Set<string>(); for (let h = 0; h < 48; h++) pickTops(ids.map(id => ({ id })), h * 3600_000).forEach(x => seen.add(x.id));
+  assert.equal(seen.size, 5);
+
+  // Beleg nur für den Käufer
+  const hist = (await call('GET', `/market/items/${ids[0]}`, k)).body.promotion.history;
+  const rc = (await call('GET', `/market/promotions/${hist[0].id}/receipt`, k)).body;
+  assert.match(rc.number, /^BM-W-\d{4}-/); assert.equal(rc.amount, 4.99); assert.equal(rc.test, true); assert.equal(rc.label, 'Top-Anzeige');
+  assert.equal((await call('GET', `/market/promotions/${hist[0].id}/receipt`, f)).status, 404);
+
+  // Erinnerung einen Tag vor Ablauf (einmal)
+  run('UPDATE item_promotions SET ends_at = ? WHERE id = ?', now() + 3600_000, hist[0].id);
+  run('UPDATE items SET top_until = ? WHERE id = ?', now() + 3600_000, ids[0]);
+  await runDueJobs(true); await runDueJobs(true);
+  assert.equal(one(`SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND title = 'Top-Anzeige läuft morgen ab'`, testAccountId(0))!.n, 1);
+
+  // Team entfernt ids[1] → volle Erstattung (gerade gekauft); eigenes Löschen von ids[2] → keine Erstattung
+  createStaff({ email: 'mod@test.de', password: TEST_PASSWORD, firstName: 'M', lastName: 'D', role: 'owner' });
+  const st = (await call('POST', '/staff/login', undefined, { email: 'mod@test.de', password: TEST_PASSWORD })).body.token;
+  run('UPDATE item_promotions SET created_at = ?, ends_at = ? WHERE item_id = ?', now() - 3.5 * 86400_000, now() + 3.5 * 86400_000, ids[1]);
+  assert.equal((await call('POST', `/staff/market/items/${ids[1]}/remove`, st, { reason: 'Verstoß gegen die Regeln' })).status, 200);
+  const p1 = one('SELECT * FROM item_promotions WHERE item_id = ?', ids[1])!;
+  assert.equal(p1.status, 'partly_refunded'); assert.ok(Math.abs(p1.refunded_cents - 249) <= 1, `halbe Laufzeit → halber Betrag (${p1.refunded_cents})`);
+  assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND body LIKE '%erstatten wir dir 2,49 €%'`, testAccountId(0)));
+  await call('DELETE', `/market/items/${ids[2]}`, k);
+  assert.equal(one('SELECT status FROM item_promotions WHERE item_id = ?', ids[2])!.status, 'captured');
+  const pr = (await call('GET', '/staff/market/promotions', st)).body;
+  assert.ok(pr.items.some((x: any) => x.refunded > 0));
+});

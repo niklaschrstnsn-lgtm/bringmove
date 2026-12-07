@@ -165,6 +165,14 @@ export default function ItemScreen() {
             <Icon name="right" size={18} />
           </Pressable>;
         })}
+        {i.promotion.history.length > 0 && <>
+          <T w="bold" size={15} color={C.navy} style={{ marginTop: 6 }}>Deine Käufe</T>
+          {i.promotion.history.map(h => <Pressable key={h.id} onPress={() => router.push(`/market/receipt/${h.id}`)} accessibilityRole="button" accessibilityLabel={`Beleg ${h.label} vom ${dmy(h.at)}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+            <View style={{ flex: 1 }}><T size={14}>{h.label} · {money(h.amount)}{h.test ? ' (Test)' : ''}</T><T size={12.5} color={C.muted}>{dmy(h.at)}{h.refunded ? ` · ${money(h.refunded)} erstattet` : ''}</T></View>
+            <T w="semibold" size={13.5} color={C.blue}>Beleg</T>
+          </Pressable>)}
+        </>}
       </Card>}
       {i.mine && <T size={13} color={C.muted}>{i.views ?? 0} Aufrufe · läuft bis {dmy(i.expiresAt)}</T>}
       {i.mine && i.status !== 'removed' && <LinkBtn label="Inserat löschen" color={C.red} size={14} onPress={() => open('delete')} />}
@@ -207,6 +215,7 @@ export default function ItemScreen() {
         actions={<><Button label={`Jetzt bezahlen · ${money(pkg?.price ?? 0)}`} loading={busy} onPress={promote} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>{pkg?.text}</T>
         {promo !== 'bump' && <T size={14} color={C.muted}>Hast du das Paket schon, verlängert es sich um weitere {pkg?.days} Tage.</T>}
+        <T size={13.5} color={C.muted}>Verkaufst oder löschst du das Inserat vorher, verfällt die restliche Zeit. Entfernt unser Team das Inserat, erstatten wir die nicht genutzten Tage. Einen Tag vor Ablauf erinnern wir dich.</T>
         <Info><T w="semibold">Testzahlung:</T> Die Bezahlung ist noch im Testmodus – es wird kein echtes Geld abgebucht.</Info>
         <ErrorText>{error}</ErrorText>
       </Sheet>

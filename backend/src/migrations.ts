@@ -137,6 +137,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS item_promotions_user ON item_promotions(user_id, created_at)');
     },
   },
+  {
+    // Werbung: anteilige Erstattung bei Entfernung durch das Team, Erinnerung vor Ablauf
+    id: '2026-12-07-01-promotion-refunds',
+    up: db => { addCols(db, 'item_promotions', ['refunded_cents INTEGER', 'refunded_at INTEGER', 'reminded_at INTEGER']); },
+  },
 ];
 
 export function runMigrations(db: Db) {
