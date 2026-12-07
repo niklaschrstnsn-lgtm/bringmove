@@ -106,6 +106,11 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Vorschlag in `docs/MASTERPLAN.md` prüfen und freigeben (Anwalt bei Grenzfällen).
 - **Status:** Offen
 
+### H-18 · Kartenkacheln für viele Nutzer
+- **Priorität:** später (vor Werbung / vielen Nutzern)
+- **Schritte:** Die Karten (Live-Verfolgung, Umkreis) laden Kacheln direkt von OpenStreetMap. Das ist nur für kleine Mengen erlaubt. Vor dem großen Start einen Kartendienst wählen (z. B. eigener Kachelserver oder ein EU-Anbieter mit Schlüssel) – ich baue ihn dann ein. Quellen und Namensnennung: `docs/DATENQUELLEN.md`.
+- **Status:** Offen
+
 ---
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

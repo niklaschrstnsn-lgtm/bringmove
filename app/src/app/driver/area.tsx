@@ -1,14 +1,17 @@
-/* Einsatzgebiet: Stadtteil als Standort, Umkreis in km, Benachrichtigung auch offline */
+/* Einsatzgebiet: Standort per PLZ (ganz Deutschland), Umkreis in km mit Karte, Benachrichtigung auch offline */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Check, ChoiceChips, HeaderSub, Info, Loading, Screen, Select, T } from '@/components/ui';
+import { Button, Check, ChoiceChips, HeaderSub, Info, LinkBtn, Loading, Screen, T } from '@/components/ui';
+import { ZipField } from '@/components/ZipField';
+import { RadiusMap } from '@/components/RadiusMap';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { get, patch } from '@/lib/api';
+import { usePlace, zipOk } from '@/lib/places';
 
-type AreaInfo = { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean; radiusOptions: number[]; districts: { zip: string; name: string }[] };
+type AreaInfo = { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean; radiusOptions: number[] };
 
 export default function AreaScreen() {
   const q = useQuery({ queryKey: ['driverArea'], queryFn: () => get<AreaInfo>('/driver/area') });
@@ -21,14 +24,24 @@ function AreaForm({ a }: { a: AreaInfo }) {
   const [zip, setZip] = useState(a.baseZip ?? '');
   const [radius, setRadius] = useState(a.radiusKm);
   const [offline, setOffline] = useState(a.notifyOffline);
-  const save = async () => { if (await run(() => patch('/driver/area', { baseZip: zip || null, radiusKm: radius, notifyOffline: offline }), { title: 'Einsatzgebiet gespeichert', text: `Aufträge im Umkreis von ${radius} km.` })) router.back(); };
+  const place = usePlace(zip, 'driver');
+  const ok = zipOk(zip) && !!place.data?.known;
+  const invalid = !!zip && !ok;
+  const save = async () => {
+    if (await run(() => patch('/driver/area', { baseZip: zip || null, radiusKm: radius, notifyOffline: offline }), { title: 'Einsatzgebiet gespeichert', text: zip ? `Aufträge bis ${radius} km um ${place.data?.name ?? zip}.` : `Aufträge im Umkreis von ${radius} km.` })) router.back();
+  };
   return (
-    <Screen header={<HeaderSub title="Einsatzgebiet" />} footer={<Button label="Speichern" loading={busy} onPress={save} />}>
+    <Screen header={<HeaderSub title="Einsatzgebiet" />} footer={<Button label="Speichern" loading={busy} disabled={invalid} onPress={save} />}>
       <View style={{ gap: 4 }}><T w="extrabold" size={26} color={C.navy}>Wo möchtest du fahren?</T><T size={16}>Du bekommst nur Aufträge, deren Abholung in deinem Umkreis liegt.</T></View>
-      <Select icon="pin" label="Mein Standort (Stadtteil)" value={zip} onChange={setZip} options={[{ value: '', label: 'Kein fester Standort' }, ...a.districts.map(d => ({ value: d.zip, label: d.name }))]} />
-      <T size={13} color={C.muted}>Solange du online bist und GPS an ist, zählt dein aktueller Standort. Sonst der gewählte Stadtteil.</T>
+      <ZipField label="Mein Standort (PLZ)" icon="pin" value={zip} onChange={setZip} mode="any" source="driver" />
+      {!zip ? <View style={{ gap: 2 }}>
+        <T size={13} color={C.muted}>Kein fester Standort: Es zählt dein aktueller GPS-Standort, solange du online bist.</T>
+      </View> : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Kein fester Standort" size={14} color={C.muted} onPress={() => setZip('')} /></View>}
       <T w="bold" size={16} color={C.navy}>Umkreis</T>
       <ChoiceChips options={a.radiusOptions.map(r => ({ value: r, label: `${r} km` }))} value={radius} onChange={setRadius} />
+      {ok && <RadiusMap zip={zip} km={radius} />}
+      {ok && place.data && !place.data.serviced && <Info tone="grey">{`In ${place.data.name} ist BringMove noch nicht gestartet. Wir melden uns, sobald es dort losgeht – Aufträge in deinem Umkreis bekommst du trotzdem, falls er bis in ein aktives Gebiet reicht.`}</Info>}
+      <T size={13} color={C.muted}>Solange du online bist und GPS an ist, zählt dein aktueller Standort. Sonst die PLZ oben.</T>
       <T w="bold" size={16} color={C.navy}>Benachrichtigungen</T>
       <Check on={offline} onPress={() => setOffline(!offline)} label="Auch benachrichtigen, wenn ich offline bin – bei neuen Aufträgen und wenn ein Auftrag in meiner Nähe wieder frei wird" />
       <Info>{offline ? 'Du bekommst Mitteilungen auch offline. Angebote abgeben kannst du erst, wenn du online bist.' : 'Du bekommst Mitteilungen nur, solange du online bist.'}</Info>

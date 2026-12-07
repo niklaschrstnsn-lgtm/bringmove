@@ -1,4 +1,5 @@
 /* Fachliche Regeln und Konstanten von BringMove */
+import { plz } from './plz.ts';
 
 export class HttpError extends Error {
   status: number; code: string;
@@ -56,20 +57,32 @@ export function normPhone(s: string): string {
   return n;
 }
 export const maskPhone = (p?: string | null) => !p ? null : p.startsWith('+49') ? `+49 ${p.slice(3, 6)} •••• ${p.slice(-4)}` : `${p.slice(0, 6)} •••• ${p.slice(-4)}`;
-/* Ob eine PLZ gerade bedient wird, entscheidet serviceareas.ts (Tabelle service_areas) – hier nur der Einstieg,
- * damit domain.ts ohne Datenbank auskommt. */
-let zipCheck: (zip: string) => boolean = zip => !!DISTRICTS[zip];
-export const setZipCheck = (fn: (zip: string) => boolean) => { zipCheck = fn; };
-export const zipServiced = (zip: string) => zipCheck(zip);
+/* Ob eine PLZ zu einem Servicegebiet gehört, entscheidet serviceareas.ts (Tabelle service_areas) – hier nur der Einstieg,
+ * damit domain.ts ohne Datenbank auskommt. 'active' = wird bedient, 'paused' = Gebiet pausiert, null = kein Gebiet. */
+export type AreaState = 'active' | 'paused' | null;
+let areaCheck: (zip: string) => AreaState = zip => (DISTRICTS[zip] ? 'active' : null);
+export const setAreaCheck = (fn: (zip: string) => AreaState) => { areaCheck = fn; };
+export const areaState = (zip: string) => areaCheck(zip);
+export const zipServiced = (zip: string) => areaCheck(zip) === 'active';
+
+/** Ort zu einer PLZ: Darmstädter Stadtteile aus DISTRICTS, sonst jede deutsche Zustell-PLZ (plz.ts) */
+export function place(zip: string | null | undefined): { name: string; lat: number; lng: number } | undefined {
+  if (!zip) return undefined;
+  const d = DISTRICTS[zip];
+  if (d) return d;
+  const p = plz(zip);
+  return p ? { name: p.town, lat: p.lat, lng: p.lng } : undefined;
+}
 /** Wie district(), aber für neue Aufträge: das Gebiet muss gerade aktiv sein */
 export function servicedDistrict(zip: string, field: string) {
   const d = district(zip, field);
-  if (!zipCheck(zip)) fail(400, 'service_area', `${field}: In ${d.name} nehmen wir gerade keine neuen Aufträge an.`);
+  if (!zipServiced(zip)) fail(400, 'service_area', `${field}: In ${d.name} nehmen wir gerade keine neuen Aufträge an.`);
   return d;
 }
+/** PLZ in einem (aktiven oder pausierten) Servicegebiet */
 export function district(zip: string, field: string) {
-  const d = DISTRICTS[zip];
-  if (!d) fail(400, 'service_area', /^\d{5}$/.test(zip) ? `${field}: Diese PLZ liegt außerhalb des Servicegebiets.` : `${field}: Bitte gib eine gültige PLZ an.`);
+  const d = place(zip);
+  if (!d || !areaCheck(zip)) fail(400, 'service_area', /^\d{5}$/.test(zip) ? `${field}: Diese PLZ liegt außerhalb des Servicegebiets.` : `${field}: Bitte gib eine gültige PLZ an.`);
   return d!;
 }
 export function street(b: Body, k: string, label: string) {

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, ChoiceChips, Empty, Field, HeaderSub, HeaderTitle, Info, LinkBtn, Loading, Screen, Segmented, Select, T, Toggle } from '@/components/ui';
+import { Button, ChoiceChips, Empty, Field, HeaderSub, HeaderTitle, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { ItemGrid } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
@@ -11,9 +11,12 @@ import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { get, post, type MarketCard, type MarketQuery, type SavedSearch } from '@/lib/api';
 import { useMarketMeta } from '@/lib/market';
+import { zipOk } from '@/lib/places';
+import { ZipField } from '@/components/ZipField';
+import { RadiusMap } from '@/components/RadiusMap';
 
 type Sort = 'new' | 'price_asc' | 'price_desc' | 'near';
-const RADII = ['2', '5', '10', '15', '25'];
+const RADII = ['2', '5', '10', '25', '50', '100'];
 
 function CatChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff' }}>
@@ -62,9 +65,9 @@ export default function Market({ tab }: { tab?: boolean }) {
   const query: MarketQuery = {
     ...(q ? { q } : {}), ...(cat ? { cat } : {}), ...(delivery ? { bringmove: '1' } : {}), ...(free ? { free: '1' } : {}), ...(sellerType ? { sellerType } : {}), ...(kind ? { kind } : {}),
     ...(priceParam(min) ? { min: priceParam(min) } : {}), ...(priceParam(max) ? { max: priceParam(max) } : {}), ...(cond.length ? { cond: cond.join(',') } : {}),
-    ...(zip ? { zip } : {}), ...(zip && radius ? { radius } : {}),
+    ...(zipOk(zip) ? { zip } : {}), ...(zipOk(zip) && radius ? { radius } : {}),
   };
-  const effSort: Sort = sort === 'near' && !zip ? 'new' : sort;
+  const effSort: Sort = sort === 'near' && !zipOk(zip) ? 'new' : sort;
   const params = new URLSearchParams({ ...query, sort: effSort, limit: '60' } as Record<string, string>).toString();
   const list = useQuery({ queryKey: ['market', params], queryFn: () => get<{ total: number; items: MarketCard[] }>(`/market/items?${params}`) });
   const filtered = Object.keys(query).length > 0;
@@ -76,7 +79,6 @@ export default function Market({ tab }: { tab?: boolean }) {
   };
   const reset = () => { setText(''); setQ(''); setCat(''); setDelivery(false); setFree(false); setSellerType(''); setKind(''); setMin(''); setMax(''); setCond([]); setZip(''); setRadius(''); setSort('new'); };
   const toggleCond = (c: string) => setCond(cond.includes(c) ? cond.filter(x => x !== c) : [...cond, c]);
-  const districts = meta.data?.districts ?? [];
   return (
     <Screen header={<MarketHeader tab={tab} right={token ? <View style={{ flexDirection: 'row', gap: 16 }}>
         <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" hitSlop={8}><Icon name="bell" size={24} /></Pressable>
@@ -84,7 +86,7 @@ export default function Market({ tab }: { tab?: boolean }) {
       </View> : undefined} />}
       onRefresh={() => list.refetch()} refreshing={list.isRefetching}
       footer={<View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => sell()} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}>
-      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Kaufen & verkaufen in Darmstadt</T><T size={15.5}>Gebrauchtes aus deiner Nachbarschaft – auf Wunsch liefert ein geprüfter BringMove-Fahrer.</T></View>
+      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Kaufen & verkaufen in deiner Nähe</T><T size={15.5}>Gebrauchtes aus deiner Nachbarschaft – auf Wunsch liefert ein geprüfter BringMove-Fahrer.</T></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
         <Icon name="search" size={22} color={C.muted} />
         <TextInput value={text} onChangeText={setText} onSubmitEditing={() => setQ(text.trim())} returnKeyType="search" placeholder="Wonach suchst du?" placeholderTextColor="#9AA3BA" accessibilityLabel="Marktplatz durchsuchen"
@@ -98,7 +100,7 @@ export default function Market({ tab }: { tab?: boolean }) {
         {meta.data?.categories.map(c => <CatChip key={c.id} label={c.name} on={cat === c.id} onPress={() => setCat(cat === c.id ? '' : c.id)} />)}
         <View style={{ width: 12 }} />
       </ScrollView>
-      <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zip ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
+      <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
       <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
         <Icon name="menu" size={20} color={C.blue} /><T w="semibold" color={C.blue} style={{ flex: 1 }}>Filter{extra ? ` (${extra})` : ''}: Lieferung, Gesuche, Preis, Umkreis …</T><Icon name={more ? 'up' : 'down'} size={20} color={C.blue} />
@@ -119,10 +121,10 @@ export default function Market({ tab }: { tab?: boolean }) {
         <T w="bold" size={15} color={C.navy}>Zustand</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(meta.data?.conditions ?? {}).map(([k, label]) => <CatChip key={k} label={label} on={cond.includes(k)} onPress={() => toggleCond(k)} />)}</View>
         <T w="bold" size={15} color={C.navy}>Entfernung</T>
-        <Select label="Von Stadtteil aus" icon="pin" value={zip} onChange={v => { setZip(v); if (!v) setRadius(''); else if (sort === 'new') setSort('near'); }}
-          options={[{ value: '', label: 'Überall in Darmstadt und Umgebung' }, ...districts.map(d => ({ value: d.zip, label: `${d.name} (${d.zip})` }))]} />
-        {!!zip && <><T size={13.5} color={C.muted}>Umkreis</T>
-          <ChoiceChips options={[{ value: '', label: 'Egal' }, ...RADII.map(r => ({ value: r, label: `${r} km` }))]} value={radius} onChange={setRadius} /></>}
+        <ZipField label="Von PLZ aus" icon="pin" value={zip} mode="any" source="market" onChange={v => { setZip(v); if (!v) setRadius(''); else if (sort === 'new') setSort('near'); }} />
+        {zipOk(zip) && <><T size={13.5} color={C.muted}>Umkreis</T>
+          <ChoiceChips options={[{ value: '', label: 'Egal' }, ...RADII.map(r => ({ value: r, label: `${r} km` }))]} value={radius} onChange={setRadius} />
+          {!!radius && <RadiusMap zip={zip} km={Number(radius)} height={220} />}</>}
       </View>}
       {filtered && <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <LinkBtn label="Suche speichern" icon="bell" size={15} onPress={busy ? () => undefined : save} />

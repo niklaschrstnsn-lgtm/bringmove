@@ -19,7 +19,7 @@
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
-import { fail, str, street, zipServiced, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
+import { fail, str, street, zipServiced, areaState, place, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
 import { uploadUrl, orderListeners } from './orders.ts';
@@ -178,7 +178,7 @@ function parseItem(uid: string, b: Body, partial = false, current?: Row) {
     else if (kind === 'wanted' && String(b.price ?? '').trim() === '') { out.price_type = 'negotiable'; out.price_cents = 0; } // Gesuch ohne Budget
     else { const v = Number(String(b.price ?? '').replace(',', '.')); if (!Number.isFinite(v) || v < 1 || v > 50_000) fail(400, 'validation', 'Bitte gib einen Preis zwischen 1 und 50.000 € an.'); out.price_cents = Math.round(v * 100); }
   }
-  if (!partial || 'zip' in b) { const z = str(b, 'zip'); if (!DISTRICTS[z]) fail(400, 'service_area', 'Der Marktplatz ist zum Start nur für Darmstadt und Umgebung verfügbar. Bitte wähle deinen Stadtteil.'); if (!zipServiced(z)) fail(400, 'service_area', `In ${DISTRICTS[z].name} nehmen wir gerade keine neuen Inserate an.`); out.zip = z; }
+  if (!partial || 'zip' in b) { const z = str(b, 'zip'); const p = place(z) ?? fail(400, 'validation', 'Bitte gib eine gültige PLZ an.'); if (!zipServiced(z)) fail(400, 'service_area', areaState(z) === 'paused' ? `In ${p.name} nehmen wir gerade keine neuen Inserate an.` : `In ${p.name} ist der Marktplatz noch nicht verfügbar. Wir starten Stadt für Stadt – schau bald wieder vorbei.`); out.zip = z; }
   if (!partial || 'size' in b) { const s = str(b, 'size'); if (!(SIZES as readonly string[]).includes(s)) fail(400, 'validation', 'Bitte gib die Größe an.'); out.size = s; }
   if (!partial || 'pickup' in b || 'bringmove' in b) {
     out.pickup = b.pickup === false ? 0 : 1; out.bringmove = b.bringmove === false ? 0 : 1;
@@ -224,14 +224,14 @@ const images = (iid: string) => all('SELECT u.file FROM item_images i JOIN uploa
 const transportHint = (size: string) => { const [a, b] = PRICE_HINT[size] ?? PRICE_HINT.M; const s = serviceCents() / 100; return { from: a + s, to: b + s }; };
 
 export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
-  const d = DISTRICTS[i.zip];
+  const d = place(i.zip);
   return {
     id: i.id, title: i.title, price: i.price_cents / 100, priceType: i.price_type, condition: i.condition, conditionLabel: CONDITIONS[i.condition],
     business: !!i.is_business, category: i.category, image: i.first_image !== undefined ? (i.first_image ? uploadUrl(i.first_image) : null) : images(i.id)[0] ?? null, district: d?.name ?? i.zip, zip: i.zip, size: i.size, bringmove: !!i.bringmove, pickup: !!i.pickup,
     status: i.status === 'active' && i.expires_at <= now() ? 'expired' : i.status, publishedAt: i.published_at,
     kind: i.kind ?? 'offer', quantity: i.quantity ?? 1, trade: !!i.trade, weight: i.weight ?? null,
     highlighted: (i.highlight_until ?? 0) > now(), top: (i.top_until ?? 0) > now(),
-    km: from && DISTRICTS[from] && d ? Math.round(km(DISTRICTS[from], d) * 10) / 10 : null,
+    km: from && place(from) && d ? Math.round(km(place(from)!, d) * 10) / 10 : null,
     favorite: i.is_favorite !== undefined ? !!i.is_favorite : viewer ? !!one('SELECT 1 FROM favorites WHERE user_id = ? AND item_id = ?', viewer, i.id) : false,
     mine: viewer === i.seller_id,
   };
@@ -424,7 +424,7 @@ export function cleanQuery(b: Record<string, any>) {
   for (const k of ['min', 'max'] as const) if (q[k] && !(Number(q[k]) >= 0)) delete q[k];
   if (q.free && q.free !== '1') delete q.free; if (q.bringmove && q.bringmove !== '1') delete q.bringmove;
   if (q.sellerType && !['private', 'business'].includes(q.sellerType)) delete q.sellerType;
-  if (q.zip && !DISTRICTS[q.zip]) { delete q.zip; delete q.radius; }
+  if (q.zip && !place(q.zip)) { delete q.zip; delete q.radius; }
   if (q.radius && (!q.zip || !(Number(q.radius) > 0))) delete q.radius;
   return q;
 }
@@ -438,7 +438,7 @@ export function describeQuery(q: Record<string, string>) {
   if (q.cond) parts.push(q.cond.split(',').map(c => CONDITIONS[c]).join('/'));
   if (q.free) parts.push('zu verschenken'); if (q.bringmove) parts.push('Lieferung möglich');
   if (q.sellerType) parts.push(q.sellerType === 'business' ? 'Händler' : 'Privat');
-  if (q.zip) parts.push(q.radius ? `${q.radius} km um ${DISTRICTS[q.zip].name}` : `nahe ${DISTRICTS[q.zip].name}`);
+  if (q.zip) parts.push(q.radius ? `${q.radius} km um ${place(q.zip)!.name}` : `nahe ${place(q.zip)!.name}`);
   return parts.join(' · ') || 'Alle Inserate';
 }
 /** Treffer eines Suchauftrags unter den Inseraten, die seit `since` veröffentlicht wurden */
@@ -446,7 +446,7 @@ function newMatches(userId: string, q: Record<string, string>, since: number) {
   const { where, p } = searchWhere(q);
   where.push('i.published_at > ?', 'i.seller_id != ?'); p.push(since, userId);
   let rows = all(`SELECT i.* FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')} ORDER BY i.published_at DESC LIMIT 200`, ...p);
-  if (q.zip && q.radius) { const from = DISTRICTS[q.zip], r = Number(q.radius); rows = rows.filter(i => { const d = DISTRICTS[i.zip]; return !d || km(from, d) <= r; }); }
+  if (q.zip && q.radius) { const from = place(q.zip), r = Number(q.radius); rows = rows.filter(i => { const d = place(i.zip); return !d || km(from!, d) <= r; }); }
   return rows;
 }
 /** Alle Suchaufträge prüfen, neue Treffer merken und (gebündelt) benachrichtigen */
@@ -463,7 +463,7 @@ export function checkSavedSearches() {
     const first = fresh[0];
     notify(s.user_id, {
       type: 'saved_search', title: unseen === 1 ? `Neuer Treffer für ${s.name}` : `${unseen} neue Treffer für ${s.name}`,
-      body: `Zum Beispiel „${first.title}“ ${first.price_type === 'free' ? '(zu verschenken)' : `für ${money(first.price_cents)}`} in ${DISTRICTS[first.zip]?.name ?? 'Darmstadt'}.`,
+      body: `Zum Beispiel „${first.title}“ ${first.price_type === 'free' ? '(zu verschenken)' : `für ${money(first.price_cents)}`} in ${place(first.zip)?.name ?? 'Darmstadt'}.`,
       link: { screen: 'market/search', params: { id: s.id } },
     });
     run('UPDATE saved_searches SET last_notified_at = ? WHERE id = ?', t, s.id);
@@ -681,7 +681,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   app.get('/api/market/items', async req => {
     const a = optAuth(req), q = Q(req);
     const { where, p } = searchWhere(q);
-    const from = q.zip && DISTRICTS[q.zip] ? q.zip : null;
+    const from = q.zip && place(q.zip) ? q.zip : null;
     const offset = Math.max(0, Number(q.offset) || 0), limit = Math.min(60, Math.max(1, Number(q.limit) || 40));
     const select = `SELECT i.*, (${FIRST_IMAGE}) first_image, ${a ? 'EXISTS (SELECT 1 FROM favorites f WHERE f.item_id = i.id AND f.user_id = ?)' : '0'} is_favorite
       FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`;
@@ -1079,7 +1079,7 @@ function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: st
 export function marketExport(uid: string) {
   return {
     suchauftraege: all('SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at', uid).map(s => ({ name: s.name, suche: describeQuery(JSON.parse(s.query)), benachrichtigung: !!s.notify, angelegt: new Date(s.created_at).toISOString() })),
-    inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: DISTRICTS[i.zip]?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id), art: ITEM_KINDS[i.kind ?? 'offer'], anzahl: i.quantity ?? 1, tausch: !!i.trade, gewicht: i.weight, angaben: attrList(i.category, i.attrs) })),
+    inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: place(i.zip)?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id), art: ITEM_KINDS[i.kind ?? 'offer'], anzahl: i.quantity ?? 1, tausch: !!i.trade, gewicht: i.weight, angaben: attrList(i.category, i.attrs) })),
     werbung: all('SELECT p.kind, p.amount_cents, p.test, p.created_at, p.ends_at, i.title FROM item_promotions p JOIN items i ON i.id = p.item_id WHERE p.user_id = ? ORDER BY p.created_at', uid)
       .map(r => ({ inserat: r.title, paket: PROMOTIONS[r.kind]?.label ?? r.kind, betrag: r.amount_cents / 100, testzahlung: !!r.test, gekauft: new Date(r.created_at).toISOString(), bis: r.ends_at ? new Date(r.ends_at).toISOString() : null })),
     kaeufeUndVerkaeufe: all('SELECT * FROM purchases WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at', uid, uid).map(p => ({ id: p.id, rolle: p.seller_id === uid ? 'Verkäufer' : 'Käufer', artikel: one('SELECT title FROM items WHERE id = ?', p.item_id)?.title, gegenseite: userName(p.seller_id === uid ? p.buyer_id : p.seller_id), preis: p.price_cents / 100, zahlung: p.payment_mode, uebergabe: p.handover, status: p.status, am: new Date(p.created_at).toISOString() })),

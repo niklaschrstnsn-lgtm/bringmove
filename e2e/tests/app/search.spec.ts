@@ -26,8 +26,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await expect(page.getByText('Nichts gefunden').filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Filter', exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'bis', '100');
-  await press(page, /Von Stadtteil aus/);
-  await page.getByText(/Darmstadt-Mitte \(64283\)/).filter({ visible: true }).last().click();
+  await fill(page, 'Von PLZ aus', '64283');
   await page.getByRole('button', { name: '5 km', exact: true }).filter({ visible: true }).last().click();
   await expect(btn(page, 'Nähe')).toBeVisible();
   await btn(page, 'Suche speichern').click();
@@ -50,8 +49,8 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'Preis', '90');
-  await press(page, /Stadtteil/);
-  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await fill(page, 'PLZ', '64285');
+  await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('90,00 €').filter({ visible: true }).first()).toBeVisible();
   await back(page);
