@@ -12,7 +12,9 @@ import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { NO_EDIT, pickPhotos, preparePhoto, takePhoto, type Edit } from '@/lib/photos';
 import { ApiError, get, patch, post, type MarketAttrDef, type MarketItem, type MarketPriceType } from '@/lib/api';
-import { DISTRICTS, WEIGHTS } from '@/lib/format';
+import { WEIGHTS } from '@/lib/format';
+import { usePlace } from '@/lib/places';
+import { ZipField } from '@/components/ZipField';
 import { useMarketMeta } from '@/lib/market';
 
 type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L';
@@ -46,7 +48,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     ? { kind: item.kind, title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType,
       price: item.priceType === 'free' || (item.kind === 'wanted' && !item.price) ? '' : String(item.price).replace('.', ','), zip: item.zip, size: item.size, pickup: item.pickup, bringmove: item.bringmove,
       quantity: String(item.quantity ?? 1), trade: !!item.trade, weight: item.weight ?? '', attrs: Object.fromEntries(Object.entries(item.attrs ?? {}).map(([k, v]) => [k, String(v)])) }
-    : { kind: startKind, title: '', description: '', category: '', condition: 'good', priceType: 'fixed', price: '', zip: home && DISTRICTS[home] ? home : '', size: 'M', pickup: true, bringmove: true,
+    : { kind: startKind, title: '', description: '', category: '', condition: 'good', priceType: 'fixed', price: '', zip: home ?? '', size: 'M', pickup: true, bringmove: true,
       quantity: '1', trade: false, weight: '', attrs: {} });
   const [photos, setPhotos] = useState<EditablePhoto[]>(() => item ? item.images.map((uri, n) => ({ uri, src: uri, id: item.imageIds?.[n], edit: NO_EDIT })) : []);
   const [photosChanged, setPhotosChanged] = useState(false);
@@ -87,6 +89,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
   const cover = (n: number) => { changePhotos(ps => [ps[n], ...ps.filter((_, i) => i !== n)]); setEditing(0); };
   const remove = (n: number) => { changePhotos(ps => ps.filter((_, i) => i !== n)); setEditing(null); };
 
+  const zipPlace = usePlace(f.zip, 'market');
   const price = Number(f.price.replace(',', '.'));
   const qty = Number(f.quantity);
   const missing = [
@@ -95,7 +98,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     !f.category && 'Kategorie',
     f.priceType !== 'free' && !(price >= 1) && !(wanted && !f.price.trim()) && (wanted ? 'Budget' : 'Preis'),
     !(Number.isInteger(qty) && qty >= 1 && qty <= 99) && 'Anzahl',
-    !f.zip && 'Stadtteil',
+    (!f.zip || !zipPlace.data?.serviced) && 'PLZ im Servicegebiet',
     !f.pickup && !f.bringmove && 'Übergabe',
   ].filter(Boolean) as string[];
 
@@ -109,7 +112,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     if (!r) return;
     showToast(r.status === 'review'
       ? { title: 'Inserat wird geprüft', text: 'Wir sehen es uns kurz an, bevor es sichtbar wird.' }
-      : { title: item ? 'Inserat gespeichert' : wanted ? 'Gesuch veröffentlicht' : 'Inserat veröffentlicht', text: item ? undefined : wanted ? 'Wer den Artikel hat, kann dir jetzt schreiben.' : 'Käufer in Darmstadt können es jetzt finden.' });
+      : { title: item ? 'Inserat gespeichert' : wanted ? 'Gesuch veröffentlicht' : 'Inserat veröffentlicht', text: item ? undefined : wanted ? 'Wer den Artikel hat, kann dir jetzt schreiben.' : 'Käufer in deiner Nähe können es jetzt finden.' });
     if (item) router.back(); else router.replace(`/market/item/${r.id}`);
   }
 
@@ -164,8 +167,8 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
       {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos. Käufer bezahlen dich zum Start privat, z. B. bar bei der Übergabe.</T>}
 
       <T w="bold" size={16} color={C.navy}>{wanted ? 'Wo bist du?' : 'Wo steht der Artikel?'}</T>
-      <Select label="Stadtteil" value={f.zip} options={Object.entries(DISTRICTS).map(([zip, name]) => ({ value: zip, label: `${name} (${zip})` }))} onChange={set('zip')} />
-      <T size={13} color={C.muted}>Andere sehen nur den Stadtteil. Die genaue Adresse gibst du erst im Chat weiter.</T>
+      <ZipField label="PLZ" icon="pin" value={f.zip} onChange={set('zip')} source="market" />
+      <T size={13} color={C.muted}>Andere sehen nur PLZ und Ort. Die genaue Adresse gibst du erst im Chat weiter.</T>
       <T w="bold" size={16} color={C.navy}>Größe (für den Transport)</T>
       <ChoiceChips options={[{ value: 'S' as const, label: 'Klein' }, { value: 'M' as const, label: 'Mittel' }, { value: 'L' as const, label: 'Groß' }]} value={f.size} onChange={set('size')} />
       <T w="bold" size={16} color={C.navy}>Gewicht (optional)</T>

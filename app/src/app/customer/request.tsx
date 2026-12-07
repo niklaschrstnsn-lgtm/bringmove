@@ -11,10 +11,11 @@ import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS,
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
+import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
 import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
 const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;
 
-function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[]) {
+function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl: { pickup?: Place; drop?: Place }) {
   const e: Record<string, string> = {};
   // Transport aus Kauf: Gegenstand und Abholung stehen fest (kommen aus dem Kauf)
   if (step === 1 && !r.purchaseId) {
@@ -28,19 +29,19 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[]) {
   }
   if (step === 2 && !r.purchaseId) {
     if (r.pickupStreet.trim().length < 5 || !/\d/.test(r.pickupStreet)) e.pickupStreet = 'Bitte Straße und Hausnummer angeben.';
-    if (!DISTRICTS[r.pickupZip]) e.pickupZip = /^\d{5}$/.test(r.pickupZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
+    if (!DISTRICTS[r.pickupZip] && !pl.pickup?.serviced) e.pickupZip = !zipOk(r.pickupZip) ? 'Bitte gültige PLZ angeben.' : zipProblem(r.pickupZip, pl.pickup) ?? (pl.pickup ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'PLZ wird geprüft …');
     if (!r.noSellerPhone && r.sellerPhone.replace(/\D/g, '').length < 9) e.sellerPhone = r.sellerPhone.trim() ? 'Bitte gültige Handynummer angeben.' : 'Bitte gib die Handynummer an – oder wähle unten, dass der Verkäufer keine angeben möchte.';
   }
   if (step === 3) {
     if (r.dropStreet.trim().length < 5 || !/\d/.test(r.dropStreet)) e.dropStreet = 'Bitte Straße und Hausnummer angeben.';
-    if (!DISTRICTS[r.dropZip]) e.dropZip = /^\d{5}$/.test(r.dropZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
+    if (!DISTRICTS[r.dropZip] && !pl.drop?.serviced) e.dropZip = !zipOk(r.dropZip) ? 'Bitte gültige PLZ angeben.' : zipProblem(r.dropZip, pl.drop) ?? (pl.drop ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'PLZ wird geprüft …');
     if (!slotsOn(r.day).includes(r.slot)) e.slot = 'Bitte wähle ein Zeitfenster.';
   }
   return e;
 }
 
 function Title({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 34 }}>{t}</T><T size={17}>{s}</T></View>; }
-function ZipHint({ zip }: { zip: string }) { return DISTRICTS[zip] ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{DISTRICTS[zip]} – im Servicegebiet</T></View> : null; }
+function ZipHint({ zip }: { zip: string }) { const p = usePlace(zip, 'order').data; const name = DISTRICTS[zip] ?? (p?.serviced ? p.name : null); return name ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{name} – im Servicegebiet</T></View> : null; }
 function Sum({ icon, label, value, onPress }: { icon: any; label: string; value: string; onPress?: () => void }) {
 return (
   <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, borderRadius: 16, backgroundColor: '#fff' }}>
@@ -106,7 +107,10 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
-  const errs: Record<string, string> = showErr ? errorsFor(r, step, slotsOn) : {};
+  const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
+  const zipPlaces = { pickup: zipOk(r.pickupZip) ? pickupPlace : undefined, drop: zipOk(r.dropZip) ? dropPlace : undefined };
+  const zipName = (z: string) => DISTRICTS[z] ?? (z === r.pickupZip ? pickupPlace?.name : dropPlace?.name) ?? z;
+  const errs: Record<string, string> = showErr ? errorsFor(r, step, slotsOn, zipPlaces) : {};
   const slots = slotsOn(r.day);
 
   async function addPhoto() {
@@ -123,7 +127,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
   }
 
   async function next() {
-    const e = errorsFor(r, step, slotsOn);
+    const e = errorsFor(r, step, slotsOn, zipPlaces);
     if (Object.keys(e).length) { setShowErr(true); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
@@ -207,7 +211,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
       </>}
       {step === 2 && purchase && <>
         <Title t="Abholung" s="Vom Verkäufer freigegeben." />
-        <Sum icon="pin" label="Abholadresse" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? r.pickupZip}${r.pickupFloor ? ` · ${r.pickupFloor}. Stock${r.pickupElevator ? ' mit Aufzug' : ''}` : ''}`} />
+        <Sum icon="pin" label="Abholadresse" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}${r.pickupFloor ? ` · ${r.pickupFloor}. Stock${r.pickupElevator ? ' mit Aufzug' : ''}` : ''}`} />
         <Sum icon="user" label="Verkäufer" value={`${r.sellerName} · Handynummer bestätigt`} />
         <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode, sobald ein Fahrer bestätigt ist. Ändert er die Adresse, übernehmen wir sie automatisch.</Info>
       </>}
@@ -249,8 +253,8 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={purchase ? undefined : () => setStep(1)} />
         <Sum icon="expand" label="Größe & Gewicht" value={`${r.size} · ${weightLabel(r.weight ?? 'unknown')}${r.value.trim() ? ` · Warenwert ${money(Number(r.value.replace(',', '.')))}` : ''}`} onPress={() => setStep(1)} />
         {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
-        <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={purchase ? undefined : () => setStep(2)} />
-        <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
+        <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
+        <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />

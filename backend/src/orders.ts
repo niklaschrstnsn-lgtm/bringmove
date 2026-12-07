@@ -2,7 +2,7 @@
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
 import {
-  ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, DISTRICTS, PRICE_HINT,
+  ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
   fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
   money, code6, shortName, hm, km, etaMinutes,
 } from './domain.ts';
@@ -152,7 +152,7 @@ export const assemblyOut = (o: Row) => { const a = o.assembly ?? 'none'; return 
 export const carryOut = (o: Row) => ({ helpers: o.helpers ?? 0, pickupFloor: o.pickup_floor ?? 0, pickupElevator: !!o.pickup_elevator, dropFloor: o.drop_floor ?? 0, dropElevator: !!o.drop_elevator });
 /** Entfernung Abholung → Lieferung (Stadtteil-Mittelpunkte, Luftlinie in km) */
 export function tripKm(o: Row): number | null {
-  const a = DISTRICTS[o.pickup_zip], b = DISTRICTS[o.drop_zip];
+  const a = place(o.pickup_zip), b = place(o.drop_zip);
   return a && b ? Math.round(km(a, b) * 10) / 10 : null;
 }
 const FREE_KM = 4, EURO_PER_KM = 1, MAX_KM_EXTRA = 15;
@@ -498,8 +498,8 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
 /* ---------- Live-Standort / ETA ---------- */
 export function trackInfo(o: Row) {
   const d = o.driver_id ? one('SELECT lat, lng, location_at FROM drivers WHERE user_id = ?', rideDriverId(o)) : null;
-  const target = ['in_transit', 'at_dropoff'].includes(o.status) ? DISTRICTS[o.drop_zip] : DISTRICTS[o.pickup_zip];
-  const start = DISTRICTS[o.pickup_zip];
+  const target = ['in_transit', 'at_dropoff'].includes(o.status) ? place(o.drop_zip)! : place(o.pickup_zip)!;
+  const start = place(o.pickup_zip)!;
   const fresh = d?.lat != null && now() - d.location_at < 10 * 60_000;
   const pos = fresh ? { lat: d!.lat, lng: d!.lng } : null;
   let eta: number | null = null, progress = 0;

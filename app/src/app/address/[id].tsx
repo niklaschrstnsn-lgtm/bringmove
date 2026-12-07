@@ -7,17 +7,20 @@ import { useMe } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { api, del } from '@/lib/api';
 import { DISTRICTS, FLOORS } from '@/lib/format';
+import { usePlace } from '@/lib/places';
+import { ZipField } from '@/components/ZipField';
 
 export default function HomeAddressEdit() {
   const me = useMe(); const h = me.homeAddress;
   const [street, setStreet] = useState(h?.street ?? ''), [zip, setZip] = useState(h?.zip ?? '');
   const [floor, setFloor] = useState(String(h?.floor ?? 0)), [elevator, setElevator] = useState(!!h?.elevator);
   const { run, busy, error } = useAction();
+  const place = usePlace(zip, 'address');
   const save = async () => { if (await run(() => api('PUT', '/me/home-address', { street, zip, floor: Number(floor), elevator }), { title: 'Lieferadresse gespeichert', text: 'Sie wird bei neuen Anfragen automatisch eingetragen.' })) router.back(); };
-  return <Screen header={<HeaderSub title={h ? 'Lieferadresse ändern' : 'Lieferadresse hinterlegen'} />} footer={<Button label="Speichern" loading={busy} onPress={save} disabled={street.trim().length < 3 || !DISTRICTS[zip]} />}>
+  return <Screen header={<HeaderSub title={h ? 'Lieferadresse ändern' : 'Lieferadresse hinterlegen'} />} footer={<Button label="Speichern" loading={busy} onPress={save} disabled={street.trim().length < 3 || !(DISTRICTS[zip] || place.data?.serviced || place.data?.paused)} />}>
     <T size={16}>Hierhin bringen wir deine Einkäufe. Bei jeder Anfrage ist sie schon eingetragen – für einzelne Aufträge kannst du sie dort ändern.</T>
     <Field icon="pin" label="Straße und Hausnummer" value={street} onChangeText={setStreet} placeholder="Straße und Hausnummer" />
-    <Field label="PLZ" value={zip} onChangeText={setZip} keyboardType="number-pad" error={zip.length === 5 && !DISTRICTS[zip] ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : null} />
+    <ZipField value={zip} onChange={setZip} source="address" />
     <Select icon="stairs" label="Stockwerk" value={floor} onChange={setFloor} options={FLOORS} />
     {Number(floor) > 0 && <Check on={elevator} onPress={() => setElevator(!elevator)} label="Es gibt einen Aufzug" />}
     <ErrorText>{error}</ErrorText>

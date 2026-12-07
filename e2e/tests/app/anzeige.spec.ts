@@ -54,8 +54,8 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await fill(page, 'Material', 'Eiche');
   await fill(page, 'Anzahl', '1');
   await fill(page, 'Preis', '150');
-  await press(page, /Stadtteil/);
-  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await fill(page, 'PLZ', '64285');
+  await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await press(page, 'Schwer');
   await btn(page, 'Veröffentlichen').click();
   await visible(page, '150,00 €');
@@ -81,8 +81,8 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await fill(page, 'Titel', 'Suche Kinderbett 70 × 140');
   await press(page, /Kategorie/);
   await page.getByText('Kinder & Baby', { exact: true }).filter({ visible: true }).last().click();
-  await press(page, /Stadtteil/);
-  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await fill(page, 'PLZ', '64285');
+  await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await visible(page, 'Gesuch veröffentlicht');
   await visible(page, 'Preis offen');

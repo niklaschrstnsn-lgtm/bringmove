@@ -164,6 +164,15 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS orders_assigned ON orders(assigned_driver_id, status)');
     },
   },
+  {
+    // Ganz Deutschland (plz.ts): PLZ-Abfragen außerhalb der Servicegebiete für die Nachfrage-Übersicht in der Konsole
+    id: '2026-12-07-05-area-interest',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS area_interest (zip TEXT NOT NULL, day TEXT NOT NULL, who TEXT NOT NULL, source TEXT NOT NULL,
+        created_at INTEGER NOT NULL, PRIMARY KEY (zip, day, who))`);
+      db.exec('CREATE INDEX IF NOT EXISTS area_interest_time ON area_interest(created_at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -4,27 +4,27 @@
  *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist –
  *   und nur, wenn Tag und Zeitfenster zur Verfügbarkeit des Fahrers passen (availability.ts). */
 import { all, one, run, now, type Row } from './db.ts';
-import { DISTRICTS, km, fail } from './domain.ts';
+import { place, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
 import { config } from './config.ts';
 import { fitsSchedule } from './availability.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
-export const RADIUS_OPTIONS = [2, 5, 10, 15, 25];
+export const RADIUS_OPTIONS = [2, 5, 10, 15, 25, 50];
 const FRESH_GPS = 30 * 60_000;
 
 export type Area = { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean };
 export function areaOf(d: Row): Area {
-  return { baseZip: d.base_zip ?? null, baseDistrict: d.base_zip ? DISTRICTS[d.base_zip]?.name ?? null : null, radiusKm: d.radius_km ?? 10, notifyOffline: !!d.notify_offline };
+  return { baseZip: d.base_zip ?? null, baseDistrict: d.base_zip ? place(d.base_zip)?.name ?? null : null, radiusKm: d.radius_km ?? 10, notifyOffline: !!d.notify_offline };
 }
 
 /** Bezugspunkt: frischer GPS-Standort (online), sonst gewählter Stadtteil, sonst keiner (= keine Einschränkung) */
 export function basePoint(d: Row): { lat: number; lng: number } | null {
   if (d.online && d.lat != null && now() - (d.location_at ?? 0) < FRESH_GPS) return { lat: d.lat, lng: d.lng };
-  const z = d.base_zip && DISTRICTS[d.base_zip];
+  const z = d.base_zip && place(d.base_zip);
   return z ? { lat: z.lat, lng: z.lng } : null;
 }
-const pickupPoint = (o: Row) => o.pickup_lat != null ? { lat: o.pickup_lat, lng: o.pickup_lng } : DISTRICTS[o.pickup_zip];
+const pickupPoint = (o: Row) => o.pickup_lat != null ? { lat: o.pickup_lat, lng: o.pickup_lng } : place(o.pickup_zip);
 
 /** Entfernung Fahrer → Abholung in km (eine Nachkommastelle), null ohne Bezugspunkt */
 export function distanceKm(d: Row, o: Row): number | null {
@@ -52,7 +52,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
 /** PATCH /api/driver/area */
 export function setArea(uid: string, b: Record<string, any>) {
   const zip = b.baseZip === null || b.baseZip === '' ? null : String(b.baseZip ?? '');
-  if (zip !== null && !DISTRICTS[zip]) fail(400, 'validation', 'Bitte wähle einen Stadtteil im Servicegebiet.');
+  if (zip !== null && !place(zip)) fail(400, 'validation', 'Bitte gib eine gültige PLZ an.');
   const r = Number(b.radiusKm);
   if (!RADIUS_OPTIONS.includes(r)) fail(400, 'validation', `Umkreis: ${RADIUS_OPTIONS.join(', ')} km.`);
   run('UPDATE drivers SET base_zip = ?, radius_km = ?, notify_offline = ? WHERE user_id = ?', zip, r, b.notifyOffline ? 1 : 0, uid);

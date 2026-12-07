@@ -7,7 +7,7 @@
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import { all, one, run, id, now } from './db.ts';
-import { fail, str, isEmail, DISTRICTS } from './domain.ts';
+import { fail, str, isEmail, place, zipServiced } from './domain.ts';
 import { requireAdmin } from './auth.ts';
 import { createToken, consumeToken, readUnsubscribeToken, sendSafe, templates } from './email.ts';
 
@@ -60,7 +60,7 @@ export function registerWaitlist(app: FastifyInstance) {
 
     const u = (b.utm ?? {}) as Record<string, unknown>;
     const page = typeof b.page === 'string' && b.page.startsWith('/') ? b.page.slice(0, 120) : null;
-    const inArea = zip in DISTRICTS ? 1 : 0;
+    const inArea = zipServiced(zip) ? 1 : 0;
     const t = now();
     const existing = one('SELECT id, confirmed_at FROM waitlist WHERE role = ? AND email = ?', role, email);
     let wid: string;
@@ -82,7 +82,7 @@ export function registerWaitlist(app: FastifyInstance) {
       const token = createToken('waitlist_confirm', { ref: wid });
       await sendSafe(email, 'waitlistConfirm', templates.waitlistConfirm(role, firstName, token, wid));
     }
-    return { ok: true, inArea: !!inArea, district: DISTRICTS[zip]?.name ?? null, confirmationRequired: true };
+    return { ok: true, inArea: !!inArea, district: place(zip)?.name ?? null, confirmationRequired: true };
   });
 
   /** Klick auf den Bestätigungslink (Seite /warteliste-bestaetigen/) */

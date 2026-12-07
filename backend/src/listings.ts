@@ -11,7 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
 import { customerCents } from './pricing.ts';
-import { fail, str, num, money, DISTRICTS, SIZES, berlinDate } from './domain.ts';
+import { fail, str, num, money, place, SIZES, berlinDate } from './domain.ts';
 import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
@@ -54,7 +54,7 @@ function parseListing(uid: string, b: Body, partial = false) {
     const zips: unknown = b.zips;
     if (zips !== 'all' && zips != null) {
       if (!Array.isArray(zips) || zips.length < 1) fail(400, 'validation', 'Bitte wähle mindestens einen Stadtteil.');
-      for (const z of zips as unknown[]) if (typeof z !== 'string' || !DISTRICTS[z]) fail(400, 'validation', 'Unbekannter Stadtteil.');
+      for (const z of zips as unknown[]) if (typeof z !== 'string' || !place(z)) fail(400, 'validation', 'Unbekannter Stadtteil.');
     }
     out.zips = zips == null || zips === 'all' ? null : JSON.stringify([...new Set(zips as string[])]);
   }
@@ -87,7 +87,7 @@ export function listingView(l: Row, driverPublic: (uid: string) => any, viewer?:
   return {
     // Anbieter sieht seinen Preis, alle anderen den Endpreis inkl. Servicepauschale
     id: l.id, title: l.title, description: l.description, price: (viewer === l.driver_id ? l.price_cents : customerCents(l.price_cents)) / 100, maxSize: l.max_size, helpers: l.helpers,
-    area: zips ? zips.map(z => ({ zip: z, name: DISTRICTS[z]?.name ?? z })) : 'all',
+    area: zips ? zips.map(z => ({ zip: z, name: place(z)?.name ?? z })) : 'all',
     driverPhoto: photoUrl(l.driver_photo), vehiclePhoto: photoUrl(l.vehicle_photo),
     active: !!l.active, createdAt: l.created_at, updatedAt: l.updated_at,
     driver: driverPublic(l.driver_id), mine: viewer === l.driver_id,

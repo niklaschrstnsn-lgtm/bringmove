@@ -28,8 +28,8 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'Preis', '80');
   await tap(page, 'Verhandelbar (VB)');
-  await press(page, /Stadtteil/);
-  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await fill(page, 'PLZ', '64285');
+  await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('80,00 € VB').filter({ visible: true }).first()).toBeVisible();
   await back(page);
@@ -127,8 +127,8 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'Preis', '40');
-  await press(page, /Stadtteil/);
-  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await fill(page, 'PLZ', '64285');
+  await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('40,00 €').filter({ visible: true }).first()).toBeVisible();
   await back(page);
@@ -228,8 +228,8 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'Preis', '40');
-  await press(page, /Stadtteil/);
-  await page.getByText(/Bessungen \(64285\)/).filter({ visible: true }).last().click();
+  await fill(page, 'PLZ', '64285');
+  await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('40,00 €').filter({ visible: true }).first()).toBeVisible();
   await back(page);

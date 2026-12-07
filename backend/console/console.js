@@ -74,7 +74,7 @@
             if (a.active && !confirm(`„${a.name}“ pausieren? Dort sind dann keine neuen Aufträge und Inserate möglich. Laufendes bleibt unberührt.`)) return;
             act(() => api('POST', `/staff/service-areas/${a.id}/active`, { active: !a.active }), a.active ? 'Gebiet pausiert' : 'Gebiet aktiviert');
           } }, a.active ? 'Pausieren' : 'Aktivieren') : null)),
-        el('p', { class: 'muted small' }, 'Pausieren und Aktivieren nur durch den Inhaber, steht im Audit-Protokoll.'))];
+        el('p', { class: 'muted small' }, 'Pausieren und Aktivieren nur durch den Inhaber, steht im Audit-Protokoll. Neue Städte freischalten und Nachfrage ansehen: ', el('a', { href: '#/areas' }, 'Gebiete & Nachfrage'), '.'))];
   }
   async function act(fn, ok) { try { await fn(); if (ok) toast(ok); render(); } catch (e) { toast(e.message); } }
 
@@ -100,7 +100,7 @@
   const NAV = [
     ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
-    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'],
+    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
   function shell(content, counts) {
@@ -147,6 +147,71 @@
         o.market ? el('h3', {}, 'Marktplatz') : null,
         o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
+    },
+
+    /** Servicegebiete in ganz Deutschland: neue Orte freischalten, Nachfrage außerhalb sehen (serviceareas.ts) */
+    async areas() {
+      const [areas, dem] = await Promise.all([api('GET', '/staff/service-areas'), api('GET', '/staff/demand')]);
+      const sys = can('system.manage');
+      const f = views.areas.f || (views.areas.f = { mode: 'town' });
+      const preview = el('div', { class: 'small', 'aria-live': 'polite' });
+      const nameIn = el('input', { id: 'area-name', placeholder: 'z. B. Frankfurt am Main', maxlength: 80, value: f.name || '' });
+      const townIn = el('input', { id: 'area-town', type: 'search', list: 'area-towns', autocomplete: 'off', placeholder: 'Ort eingeben, z. B. Frankfurt', value: f.town || '' });
+      const towns = el('datalist', { id: 'area-towns' });
+      const zipIn = el('input', { id: 'area-zip', inputmode: 'numeric', maxlength: 5, placeholder: 'PLZ', value: f.zip || '' });
+      const radIn = el('select', { id: 'area-radius' }, [5, 10, 15, 20, 30, 40, 50].map(r => el('option', { value: r, selected: Number(f.radius || 10) === r ? true : null }, `${r} km`)));
+      let found = [];
+      townIn.addEventListener('input', async () => {
+        const q = townIn.value.trim(); if (q.length < 2) return;
+        try { found = await api('GET', '/staff/places?q=' + encodeURIComponent(q)); } catch { return; }
+        towns.replaceChildren(...found.map(t => el('option', { value: `${t.name} (${t.stateName})` })));
+      });
+      const body = () => {
+        if (f.mode === 'zip') return { zip: zipIn.value.trim(), radiusKm: Number(radIn.value), name: nameIn.value.trim() || undefined };
+        const v = townIn.value.trim(), m = v.match(/^(.*) \((.*)\)$/);
+        const t = m ? found.find(x => x.name === m[1] && x.stateName === m[2]) : null;
+        return { town: m ? m[1] : v, state: t ? t.state : undefined, name: nameIn.value.trim() || undefined };
+      };
+      const remember = () => Object.assign(f, { name: nameIn.value, town: townIn.value, zip: zipIn.value, radius: radIn.value });
+      const doPreview = async () => {
+        remember();
+        try {
+          const p = await api('POST', '/staff/service-areas/preview', body());
+          preview.replaceChildren(el('strong', {}, `${p.name}: ${p.zipCount} PLZ`), p.alreadyActive ? ` (davon ${p.alreadyActive} schon aktiv)` : '', el('div', { class: 'muted' }, p.sample.map(x => `${x.zip} ${x.name}`).join(', ') + (p.zipCount > p.sample.length ? ' …' : '')));
+        } catch (e) { preview.replaceChildren(el('span', { class: 'error' }, e.message)); }
+      };
+      const modeBtn = (m, label) => el('button', { class: f.mode === m ? 'on' : null, 'aria-pressed': String(f.mode === m), onclick: () => { remember(); f.mode = m; render(); } }, label);
+      const n = x => x || el('span', { class: 'muted' }, '0');
+      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
+        el('tbody', {}, rows.slice(0, 40).map(r => el('tr', {}, el('td', {}, el('strong', {}, r.town), el('div', { class: 'muted small' }, `${r.state} · ${r.zips.slice(0, 4).join(', ')}${r.zips.length > 4 ? ' …' : ''}`), r.paused ? pill('pausiert', 'orange') : null),
+          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
+          el('td', {}, !r.serviced && sys ? el('button', { class: 'secondary', onclick: () => { remember(); Object.assign(f, { mode: 'town', town: r.town, name: r.town }); render(); setTimeout(() => document.getElementById('area-town')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); } }, 'Als Gebiet vormerken') : null)))))) : empty(emptyText);
+      return [el('h1', {}, 'Gebiete & Nachfrage'),
+        el('p', { class: 'muted' }, 'BringMove kennt alle deutschen PLZ. Aufträge und Inserate sind nur in aktiven Gebieten möglich – neue Städte schaltest du hier frei.'),
+        el('div', { class: 'card' }, el('h2', {}, 'Wo warten Leute auf BringMove?'),
+          el('p', { class: 'muted small' }, 'Warteliste der Website, Fahrer mit Standort außerhalb und PLZ, die in der App eingegeben wurden. Fahrer zählen doppelt – ohne Fahrer kein Start.'),
+          demandTable(dem.outside, 'Noch keine Nachfrage außerhalb der Gebiete.')),
+        el('div', { class: 'card' }, el('h2', {}, 'Servicegebiete'),
+          areas.map(a => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+            el('div', {}, el('strong', {}, a.name), ' ', a.active ? pill('aktiv', 'green') : pill('pausiert', 'orange'), el('div', { class: 'muted small' }, `${a.zipCount} PLZ · ${a.districts.slice(0, 6).map(d => d.name).filter((x, i, l) => l.indexOf(x) === i).join(', ')}${a.zipCount > 6 ? ' …' : ''}`)),
+            sys ? el('div', { class: 'row' }, el('button', { class: a.active ? 'danger' : null, 'aria-label': `${a.name} ${a.active ? 'pausieren' : 'freischalten'}`, onclick: () => {
+              if (a.active && !confirm(`„${a.name}“ pausieren? Dort sind dann keine neuen Aufträge und Inserate möglich. Laufendes bleibt unberührt.`)) return;
+              if (!a.active && !confirm(`„${a.name}“ freischalten? Ab sofort können Kunden dort buchen und inserieren.`)) return;
+              act(() => api('POST', `/staff/service-areas/${a.id}/active`, { active: !a.active }), a.active ? 'Gebiet pausiert' : 'Gebiet freigeschaltet');
+            } }, a.active ? 'Pausieren' : 'Freischalten'),
+              !a.active ? el('button', { class: 'secondary', 'aria-label': `${a.name} löschen`, onclick: () => { if (confirm(`„${a.name}“ löschen?`)) act(() => api('DELETE', `/staff/service-areas/${a.id}`), 'Gebiet gelöscht'); } }, 'Löschen') : null) : null))),
+        sys ? el('div', { class: 'card' }, el('h2', {}, 'Neues Gebiet anlegen'),
+          el('div', { class: 'tabs' }, modeBtn('town', 'Ganzer Ort'), modeBtn('zip', 'Umkreis um PLZ')),
+          f.mode === 'town' ? [el('label', { for: 'area-town' }, 'Ort'), townIn, towns]
+            : el('div', { class: 'row' }, el('div', {}, el('label', { for: 'area-zip' }, 'PLZ (Mittelpunkt)'), zipIn), el('div', {}, el('label', { for: 'area-radius' }, 'Umkreis'), radIn)),
+          el('label', { for: 'area-name' }, 'Name (optional)'), nameIn,
+          el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { class: 'secondary', onclick: doPreview }, 'Vorschau'),
+            el('button', { onclick: () => { remember(); act(async () => { await api('POST', '/staff/service-areas', body()); views.areas.f = { mode: f.mode }; }, 'Gebiet angelegt – noch pausiert'); } }, 'Anlegen')),
+          preview,
+          el('p', { class: 'muted small' }, 'Neue Gebiete starten pausiert. Erst mit „Freischalten“ können Kunden dort buchen. Vorher Fahrer vor Ort gewinnen (Tabelle oben).'))
+          : el('p', { class: 'muted small' }, 'Gebiete anlegen und freischalten kann nur der Inhaber.'),
+        dem.inside.length ? el('div', { class: 'card' }, el('h2', {}, 'In aktiven Gebieten'), demandTable(dem.inside, '')) : null,
+        el('p', { class: 'muted small' }, 'PLZ-Daten: GeoNames (CC BY 4.0), PLZ-Liste © OpenStreetMap-Mitwirkende (ODbL).')];
     },
 
     async tickets(cid) {

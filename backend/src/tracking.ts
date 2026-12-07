@@ -7,7 +7,7 @@
  *   Ergebnisse werden pro Auftrag zwischengespeichert, damit das Kontingent reicht. */
 import { config } from './config.ts';
 import { all, one, run, now, type Row } from './db.ts';
-import { DISTRICTS, km, etaMinutes, num } from './domain.ts';
+import { place, km, etaMinutes, num } from './domain.ts';
 import { trackInfo } from './orders.ts';
 
 const RIDE = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
@@ -50,7 +50,7 @@ async function geocode(street: string, zip: string): Promise<Pt | null> {
 async function placeOf(o: Row, which: 'pickup' | 'drop'): Promise<Pt> {
   const lat = o[`${which}_lat`], lng = o[`${which}_lng`];
   if (lat != null) return { lat, lng };
-  const d = DISTRICTS[o[`${which}_zip`]];
+  const d = place(o[`${which}_zip`])!;
   if (config.orsKey) {
     try {
       const p = await geocode(o[`${which}_street`], o[`${which}_zip`]);
