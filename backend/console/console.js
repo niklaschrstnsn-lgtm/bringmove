@@ -1,7 +1,11 @@
 /* BringMove Support-Konsole – ohne Build-Schritt, alle Daten werden über textContent eingesetzt (kein innerHTML mit Nutzerdaten). */
 'use strict';
 (() => {
-  const store = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* privat */ } } };
+  // Anmeldung gilt für den Tab (sessionStorage); „angemeldet bleiben“ legt sie auf diesem Gerät ab (localStorage, z. B. Cockpit auf dem Handy)
+  const store = {
+    get: k => { try { return sessionStorage.getItem(k) || localStorage.getItem(k); } catch { return null; } },
+    set: (k, v, keep) => { try { sessionStorage.removeItem(k); localStorage.removeItem(k); if (v != null) (keep ? localStorage : sessionStorage).setItem(k, v); } catch { /* privat */ } },
+  };
   let token = store.get('bm-staff');
   let me = null;
   const $app = document.getElementById('app');
@@ -85,20 +89,22 @@
     const err = el('div', { class: 'error', role: 'alert' }, msg || '');
     const email = el('input', { type: 'email', id: 'email', autocomplete: 'username', required: true });
     const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true });
+    const keep = el('input', { type: 'checkbox', id: 'keep' });
     const form = el('form', { class: 'card login', onsubmit: async e => {
       e.preventDefault(); err.textContent = '';
-      try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value }); token = r.token; me = r.staff; store.set('bm-staff', token); location.hash = '#/'; render(); }
+      try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value }); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
       catch (x) { err.textContent = x.message; }
     } },
       el('div', { class: 'logo' }, 'BringMove'), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
       el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw,
+      el('label', { for: 'keep', class: 'row small', style: 'gap:8px;margin-top:12px;font-weight:500' }, keep, 'Auf diesem Gerät angemeldet bleiben (nur eigenes Handy)'),
       el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')), err);
     $app.replaceChildren(form); email.focus();
   }
 
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
-    ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
+    ['#/cockpit', 'Cockpit', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
@@ -147,6 +153,51 @@
         o.market ? el('h3', {}, 'Marktplatz') : null,
         o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
+    },
+
+    /** Cockpit fürs Handy (Inhaber/Administration): Kennzahlen, Live-Lage, Aufgaben, Gebiete, Ereignisse – lädt alle 30 s neu */
+    async cockpit() {
+      const c = await api('GET', '/staff/cockpit');
+      clearTimeout(views.cockpit.timer);
+      views.cockpit.timer = setTimeout(() => { if (location.hash === '#/cockpit' && !document.hidden) render(); }, 30_000);
+      const sys = can('system.manage');
+      const ago = ts => { const m = Math.round((c.at - ts) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : fmt(ts); };
+      const big = (n, l, href) => el('a', { class: 'tile big', href }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
+      const kpi = (label, todayV, weekV) => el('div', { class: 'kpi' }, el('div', { class: 'l' }, label), el('div', { class: 'n' }, todayV), el('div', { class: 'w' }, `7 Tage: ${weekV}`));
+      const T = c.today, W = c.week;
+      return [
+        el('div', { class: 'row between' }, el('h1', { style: 'margin:0' }, 'Cockpit'),
+          el('button', { class: 'secondary', onclick: () => render(), 'aria-label': 'Aktualisieren' }, '↻')),
+        el('p', { class: 'muted small' }, `Stand ${new Date(c.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert sich alle 30 Sekunden`),
+        el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Fahrer online', '#/users'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
+          big(c.live.activeRides, 'Gerade unterwegs', '#/orders'), big(c.live.ridesToday, 'Fahrten heute', '#/orders')),
+        el('div', { class: 'card' }, el('h2', {}, 'Heute'),
+          el('div', { class: 'kpis' },
+            kpi('Einnahmen BringMove', euro(T.earningsCents), euro(W.earningsCents)),
+            kpi('Vermittelter Umsatz', euro(T.gmvCents), euro(W.gmvCents)),
+            kpi('Anfragen', T.requests, W.requests), kpi('Zugestellt', T.delivered, W.delivered),
+            kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Fahrer', T.newDrivers, W.newDrivers),
+            kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
+          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicepauschale zugestellter Aufträge, Marktplatz-Gebühren und Werbung (noch Testzahlungen). Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
+        el('div', { class: 'card' }, el('h2', {}, 'Wartet auf dich'),
+          c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
+        el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Servicegebiete'), el('a', { href: '#/areas' }, 'Neue Stadt …')),
+          c.areas.map(a => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+            el('div', {}, el('strong', {}, a.name), ' ', a.active ? pill('aktiv', 'green') : pill('pausiert', 'orange'), el('div', { class: 'muted small' }, `${a.zipCount} PLZ`)),
+            sys ? el('button', { class: a.active ? 'danger' : null, 'aria-label': `${a.name} ${a.active ? 'pausieren' : 'freischalten'}`, onclick: () => {
+              if (!confirm(a.active ? `„${a.name}“ pausieren? Keine neuen Aufträge und Inserate mehr, Laufendes bleibt.` : `„${a.name}“ freischalten?`)) return;
+              act(() => api('POST', `/staff/service-areas/${a.id}/active`, { active: !a.active }), a.active ? 'Gebiet pausiert' : 'Gebiet freigeschaltet');
+            } }, a.active ? 'Pausieren' : 'Freischalten') : null))),
+        el('div', { class: 'card' }, el('h2', {}, 'Schnellzugriff'),
+          el('div', { class: 'quick' },
+            [['#/verify', 'Prüfungen', 'drivers.read'], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/market', 'Marktplatz', 'market.read'],
+              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read']]
+              .filter(([, , p]) => can(p)).map(([href, label]) => el('a', { class: 'btn-link', href }, label)),
+            sys ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', '/staff/jobs/run', {}), 'Alle Aufgaben ausgeführt') }, 'Hintergrundaufgaben ausführen') : null)),
+        el('div', { class: 'card' }, el('h2', {}, 'Was gerade passiert'),
+          c.feed.length ? c.feed.map(e => el('a', { class: 'feed', href: e.href }, el('span', { class: 'ico', 'aria-hidden': 'true' }, e.icon), el('span', { class: 'txt' }, e.text), el('span', { class: 'muted small' }, ago(e.at))))
+            : el('p', { class: 'muted' }, 'Noch nichts passiert.')),
+        el('p', { class: 'muted small' }, 'Tipp: Im Handy-Browser „Zum Startbildschirm hinzufügen“ – dann öffnet sich das Cockpit wie eine App.')];
     },
 
     /** Servicegebiete in ganz Deutschland: neue Orte freischalten, Nachfrage außerhalb sehen (serviceareas.ts) */
