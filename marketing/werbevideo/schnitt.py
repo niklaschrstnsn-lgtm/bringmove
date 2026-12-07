@@ -147,30 +147,35 @@ def seg_still(i, png, dur, zoom=0.035):
 def build(length=30):
     os.makedirs(TMP, exist_ok=True)
     app = lambda f: os.path.join(CLIPS, 'app', f)
+    # Stimme (ElevenLabs) wird in Stücke geschnitten und passend zu den Bildern gelegt: (von, bis in der Aufnahme, Einsatz im Video)
     if length == 30:
         segs = [
-            ('clip', 'clip1-problem.mp4', 0.2, 3.2, [(caption('t1a', ['Sessel gekauft.']), 0.2, 1.5),
-                                                      (caption('t1b', ['Aber wie kommt der', 'nach Hause?'], accent=[1]), 1.5, 3.2)]),
-            ('clip', 'clip2-idee.mp4', 1.2, 2.6, [(caption('t2', ['Einfach Anfrage stellen.']), 0.3, 2.6)]),
-            ('still', phone_frame('app1', app('03-uebersicht.png'), ['Was, wo, wann –', 'eintragen, fertig.']), 2.0),
-            ('still', phone_frame('app2', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 2.6),
+            ('clip', 'clip1-problem.mp4', 0.2, 4.2, [(caption('t1a', ['Sessel gekauft.']), 0.2, 1.6),
+                                                      (caption('t1b', ['Aber wie kommt der', 'nach Hause?'], accent=[1]), 1.6, 4.2)]),
+            ('clip', 'clip2-idee.mp4', 1.2, 2.6, [(caption('t2', ['Einfach Anfrage stellen.']), 0.2, 2.6)]),
+            ('still', phone_frame('app1', app('03-uebersicht.png'), ['Was, wo, wann –', 'eintragen, fertig.']), 1.4),
+            ('still', phone_frame('app2', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 2.9),
             ('still', phone_frame('app3', app('09-bestaetigt.png'), ['Du wählst.', 'Gebucht.']), 1.8),
-            ('clip', 'clip3-fahrer.mp4', 1.6, 2.4, []),
-            ('clip', 'clip4-abholung.mp4', 0.0, 3.0, [(caption('t4', ['Abgeholt.']), 0.4, 3.0)]),
-            ('clip', 'clip5-unterwegs.mp4', 1.6, 2.0, []),
-            ('clip', 'clip6-lieferung.mp4', 1.0, 3.0, [(caption('t6', ['Gebracht.']), 0.3, 3.0)]),
-            ('clip', 'clip7-angekommen.mp4', 0.4, 3.9, [(caption('t7', ['Fertig.'], y=260, size=96), 0.6, 3.9)]),
-            ('still', end_card('ende'), 4.5, 0.02),
+            ('clip', 'clip3-fahrer.mp4', 2.0, 2.0, []),
+            ('clip', 'clip4-abholung.mp4', 0.2, 2.6, [(caption('t4', ['Abgeholt.']), 0.3, 2.6)]),
+            ('clip', 'clip5-unterwegs.mp4', 1.8, 1.6, []),
+            ('clip', 'clip6-lieferung.mp4', 1.4, 2.6, [(caption('t6', ['Gebracht.']), 0.3, 2.6)]),
+            ('clip', 'clip7-angekommen.mp4', 0.4, 3.9, [(caption('t7', ['Fertig.'], y=260, size=96), 0.5, 3.9)]),
+            ('still', end_card('ende'), 6.3, 0.02),
         ]
+        vo = [(0.08, 1.50, 0.30), (1.70, 4.40, 1.70), (5.00, 7.55, 4.45), (7.60, 10.62, 8.25), (10.62, 12.40, 11.25),
+              (12.45, 13.30, 15.15), (13.32, 14.07, 19.35), (14.08, 14.95, 22.15), (15.00, 17.25, 23.30), (17.30, 22.75, 25.80)]
     else:
         segs = [
-            ('clip', 'clip1-problem.mp4', 0.6, 2.4, [(caption('s1', ['Gekauft – aber wie', 'kommt\'s nach Hause?'], accent=[1]), 0.2, 2.4)]),
-            ('still', phone_frame('sapp', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 2.6),
-            ('clip', 'clip4-abholung.mp4', 0.6, 2.3, [(caption('s4', ['Abgeholt.']), 0.3, 2.3)]),
-            ('clip', 'clip6-lieferung.mp4', 1.6, 2.2, [(caption('s6', ['Gebracht.']), 0.2, 2.2)]),
-            ('clip', 'clip7-angekommen.mp4', 0.8, 2.7, [(caption('s7', ['Fertig.'], y=260, size=96), 0.3, 2.7)]),
-            ('still', end_card('ende'), 3.3, 0.02),
+            ('clip', 'clip1-problem.mp4', 0.4, 3.4, [(caption('s1', ['Sessel gekauft –', 'aber kein Auto, das passt?'], accent=[1]), 0.2, 3.4)]),
+            ('still', phone_frame('sapp', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 3.7),
+            ('clip', 'clip4-abholung.mp4', 0.6, 1.7, [(caption('s4', ['Abgeholt.']), 0.15, 1.7)]),
+            ('clip', 'clip6-lieferung.mp4', 1.6, 1.7, [(caption('s6', ['Gebracht.']), 0.15, 1.7)]),
+            ('clip', 'clip7-angekommen.mp4', 0.8, 2.3, [(caption('s7', ['Fertig.'], y=260, size=96), 0.15, 2.3)]),
+            ('still', end_card('ende'), 4.2, 0.02),
         ]
+        vo = [(0.05, 3.30, 0.20), (3.70, 7.45, 3.50), (7.58, 8.43, 7.20), (8.45, 9.14, 8.85), (9.15, 9.98, 10.50),
+              (10.05, 11.30, 11.50), (11.32, 14.76, 12.95)]
     files = []
     for i, s in enumerate(segs):
         files.append(seg_clip(i, *s[1:]) if s[0] == 'clip' else seg_still(i, *s[1:]))
@@ -186,11 +191,16 @@ def build(length=30):
     music = os.path.join(CLIPS, 'musik.mp3')
     ins, parts = ['-i', video], []
     if os.path.exists(voice):
+        n = len([x for x in ins if x == '-i'])
         ins += ['-i', voice]
-        parts.append(f'[{len(ins) // 2 - 1}:a]adelay=300|300,volume=1.0[vo]')
+        k = len(vo)
+        chunks = ';'.join(f'[s{j}]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=in:d=0.03,afade=out:st={b - a - 0.05:.2f}:d=0.05,adelay={int(t * 1000)}:all=1[p{j}]' for j, (a, b, t) in enumerate(vo))
+        parts.append(f'[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit={k}' + ''.join(f'[s{j}]' for j in range(k)) + ';' + chunks
+                     + ';' + ''.join(f'[p{j}]' for j in range(k)) + f'amix=inputs={k}:normalize=0,volume=1.0[vo]')
     if os.path.exists(music):
+        n = len([x for x in ins if x == '-i'])
         ins += ['-stream_loop', '-1', '-i', music]
-        parts.append(f'[{len(ins) // 2 - 1 - 0}:a]volume={0.16 if os.path.exists(voice) else 0.6},afade=out:st={dur - 1.5}:d=1.5[mu]')
+        parts.append(f'[{n}:a]volume={0.16 if os.path.exists(voice) else 0.6},afade=out:st={dur - 1.5}:d=1.5[mu]')
     out = os.path.join(OUT, f'bringmove-{length}s.mp4')
     if parts:
         labels = ''.join(f'[{p.rsplit("[", 1)[1]}' for p in parts)
