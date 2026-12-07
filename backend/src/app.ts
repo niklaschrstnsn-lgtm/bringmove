@@ -14,7 +14,7 @@ import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, str
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import * as O from './orders.ts';
-import { registerWaitlist } from './waitlist.ts';
+import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
@@ -588,6 +588,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());
+  registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
   // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf
   if (!process.env.NODE_TEST_CONTEXT) app.addHook('onResponse', async () => { pokeJobs(); });

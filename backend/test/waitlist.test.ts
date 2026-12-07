@@ -84,3 +84,20 @@ test('Website wird mit sauberen URLs, Sicherheits-Headern und 404-Seite ausgelie
   assert.equal(api404.statusCode, 404); assert.equal(api404.json().error, 'not_found');
   assert.equal((await app.inject({ method: 'GET', url: '/api/health' })).statusCode, 200);
 });
+
+test('Löschfristen: unbestätigt nach 30 Tagen, nach Start-Benachrichtigung nach 6 Monaten', async () => {
+  const { run } = await import('../src/db.ts');
+  const { cleanupWaitlist } = await import('../src/waitlist.ts');
+  resetThrottle();
+  for (const email of ['alt@example.de', 'neu@example.de', 'info@example.de', 'aktiv@example.de'])
+    assert.equal((await post({ role: 'customer', email, zip: '64283', consent: true })).status, 200);
+  const day = 86_400_000, t = Date.now();
+  run('UPDATE waitlist SET created_at = ? WHERE email = ?', t - 31 * day, 'alt@example.de');
+  run('UPDATE waitlist SET confirmed_at = ?, notified_at = ? WHERE email = ?', t - 200 * day, t - 190 * day, 'info@example.de');
+  run('UPDATE waitlist SET confirmed_at = ?, created_at = ? WHERE email = ?', t - 40 * day, t - 40 * day, 'aktiv@example.de');
+  assert.equal(cleanupWaitlist(t), 2);
+  assert.equal(one('SELECT 1 FROM waitlist WHERE email = ?', 'alt@example.de'), undefined);
+  assert.equal(one('SELECT 1 FROM waitlist WHERE email = ?', 'info@example.de'), undefined);
+  assert.ok(one('SELECT 1 FROM waitlist WHERE email = ?', 'neu@example.de'));
+  assert.ok(one('SELECT 1 FROM waitlist WHERE email = ?', 'aktiv@example.de'));
+});

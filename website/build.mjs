@@ -257,4 +257,8 @@ if (uniq.length) {
   for (const t of uniq) console.log('  • ' + t);
 }
 writeFileSync(join(ROOT, '.open-items.json'), JSON.stringify(uniq, null, 2));
-if (RELEASE && uniq.length) { console.error('\n✗ Release-Build abgebrochen: Bitte die offenen Punkte erledigen.'); process.exit(1); }
+/* LAUNCH_MODE=waitlist: Vorstart nur mit Warteliste (keine Web-App, keine Verträge) – Pflicht sind dann nur Impressum und Datenschutz */
+const WAITLIST = process.env.LAUNCH_MODE === 'waitlist';
+const blocking = WAITLIST ? uniq.filter(t => t.startsWith('/impressum/') || t.startsWith('/datenschutz/') || t.startsWith('SITE_URL') || t.startsWith('Kontakt-E-Mail')) : uniq;
+if (RELEASE && WAITLIST) console.log(`\nWartelisten-Start: geprüft werden nur Impressum und Datenschutz (${blocking.length} offen).`);
+if (RELEASE && blocking.length) { console.error('\n✗ Release-Build abgebrochen: Bitte die offenen Punkte erledigen.' + (WAITLIST ? '\n  ' + blocking.join('\n  ') : '')); process.exit(1); }

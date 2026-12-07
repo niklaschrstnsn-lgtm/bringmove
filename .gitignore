@@ -1,2 +1,6 @@
 node_modules/
 .DS_Store
+
+# Werbevideo: Rohclips und Exporte (groß, nicht ins Repo)
+marketing/werbevideo/clips/
+marketing/werbevideo/export/
