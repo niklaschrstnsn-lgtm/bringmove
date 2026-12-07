@@ -118,6 +118,45 @@ def end_card(name, short=False):
     return p
 
 
+def end_seg(i, dur, bg_clip, at):
+    """Schluss: unscharfes letztes Bild als Hintergrund, Logo, Text und Knopf blenden nacheinander ein."""
+    S = 1
+    frame = os.path.join(TMP, 'endbg.png')
+    sh('-ss', str(at), '-i', os.path.join(CLIPS, bg_clip), '-frames:v', '1', '-vf', f'scale={W}:{H}', frame)
+    bg = Image.open(frame).convert('RGB').filter(ImageFilter.GaussianBlur(28))
+    bg = Image.blend(bg, Image.new('RGB', bg.size, WHITE), 0.80)
+    bgp = os.path.join(TMP, 'endbg2.png'); bg.save(bgp)
+    def layer(name, draw):
+        im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); draw(ImageDraw.Draw(im), im)
+        q = os.path.join(TMP, name + '.png'); im.save(q); return q
+    def center(d, t, y, f, col):
+        b = d.textbbox((0, 0), t, font=f); d.text(((W - (b[2] - b[0])) // 2, y - b[1]), t, font=f, fill=col)
+    def logo(d, im):
+        lg = Image.open(LOGO).convert('RGBA'); lw = 820
+        lg = lg.resize((lw, int(lg.size[1] * lw / lg.size[0])), Image.LANCZOS); im.alpha_composite(lg, ((W - lw) // 2, 600))
+    def btn(d, im):
+        f = font(84); b = d.textbbox((0, 0), 'bringmove.de', font=f)
+        bw, bh = b[2] - b[0] + 120, 170; x0, y0 = (W - bw) // 2, 1110
+        sh_ = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(sh_).rounded_rectangle((x0, y0 + 16, x0 + bw, y0 + bh + 16), bh // 2, fill=(19, 81, 232, 110))
+        im.alpha_composite(sh_.filter(ImageFilter.GaussianBlur(22)))
+        d = ImageDraw.Draw(im); d.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), bh // 2, fill=BLUE)
+        d.text(((W - (b[2] - b[0])) // 2, y0 + (bh - (b[3] - b[1])) // 2 - b[1]), 'bringmove.de', font=f, fill=WHITE)
+    layers = [(layer('e1', logo), 0.05), (layer('e2', lambda d, im: center(d, 'Bald in Darmstadt.', 880, font(80), NAVY)), 0.45),
+              (layer('e3', lambda d, im: center(d, 'Jetzt auf die Warteliste:', 1030, font(54, False), (70, 82, 120))), 0.9),
+              (layer('e4', btn), 1.25)]
+    out = os.path.join(TMP, f'seg{i:02d}.mp4')
+    args = ['-loop', '1', '-t', str(dur), '-i', bgp]
+    for q, _ in layers:
+        args += ['-loop', '1', '-t', str(dur), '-i', q]
+    fc, last = f'[0:v]fps={FPS},format=yuv420p[b0]', 'b0'
+    for k, (_, t0) in enumerate(layers, 1):
+        fc += f";[{k}:v]format=rgba,fade=in:st={t0}:d=0.35:alpha=1[l{k}];[{last}][l{k}]overlay=0:'if(lt(t,{t0}),30,30-30*min(1,(t-{t0})/0.35))'[b{k}]"
+        last = f'b{k}'
+    sh(*args, '-filter_complex', fc, '-map', f'[{last}]', '-t', str(dur), '-r', str(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', out)
+    return out
+
+
 def seg_clip(i, src, start, dur, captions=()):
     """captions: [(png, von, bis)] relativ zum Segment"""
     out = os.path.join(TMP, f'seg{i:02d}.mp4')
@@ -144,41 +183,65 @@ def seg_still(i, png, dur, zoom=0.035):
     return out
 
 
+def sfx(name):
+    """Kleine Geräusche, selbst erzeugt: tap (Antippen), ding (neues Angebot), whoosh (Übergang)."""
+    p = os.path.join(TMP, name + '.wav')
+    src = {
+        'tap': 'sine=f=1050:d=0.07,afade=t=out:st=0:d=0.07,volume=0.5',
+        'ding': 'sine=f=1318:d=0.6[a];sine=f=1976:d=0.6[b];[a][b]amix=inputs=2,afade=t=out:st=0.01:d=0.59:curve=exp,volume=0.9',
+        'whoosh': 'anoisesrc=d=0.5:c=pink:a=0.6,highpass=f=600,lowpass=f=5000,afade=t=in:d=0.28:curve=qsin,afade=t=out:st=0.28:d=0.22,volume=0.35',
+    }[name]
+    if ';' in src:
+        sh('-filter_complex', src, '-ac', '2', '-ar', '48000', p)
+    else:
+        sh('-f', 'lavfi', '-i', src, '-ac', '2', '-ar', '48000', p)
+    return p
+
+
+SOUND_FROM = {'clip3-fahrer.mp4': ('clip5-unterwegs.mp4', 0.0)}
+
+
 def build(length=30):
     os.makedirs(TMP, exist_ok=True)
     app = lambda f: os.path.join(CLIPS, 'app', f)
-    # Stimme (ElevenLabs) wird in Stücke geschnitten und passend zu den Bildern gelegt: (von, bis in der Aufnahme, Einsatz im Video)
+    # segs: Bild-Reihenfolge. vo: Stimme in Stücken (von, bis in der Aufnahme, Einsatz im Video) – Pausen kurz halten.
+    # fx: Geräusche (Name, Zeitpunkt). Original-Ton der Clips (Motor, Straße, Sessel) läuft leise mit.
     if length == 30:
         segs = [
-            ('clip', 'clip1-problem.mp4', 0.2, 4.2, [(caption('t1a', ['Sessel gekauft.']), 0.2, 1.6),
-                                                      (caption('t1b', ['Aber wie kommt der', 'nach Hause?'], accent=[1]), 1.6, 4.2)]),
-            ('clip', 'clip2-idee.mp4', 1.2, 2.6, [(caption('t2', ['Einfach Anfrage stellen.']), 0.2, 2.6)]),
-            ('still', phone_frame('app1', app('03-uebersicht.png'), ['Was, wo, wann –', 'eintragen, fertig.']), 1.4),
-            ('still', phone_frame('app2', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 2.9),
+            ('clip', 'clip1-problem.mp4', 0.2, 4.6, [(caption('t1a', ['Sessel gekauft.']), 0.2, 1.75),
+                                                      (caption('t1b', ['Aber wie kommt der', 'nach Hause?'], accent=[1]), 1.75, 4.6)]),
+            ('clip', 'clip2-idee.mp4', 1.4, 1.6, [(caption('t2', ['Einfach Anfrage stellen.']), 0.15, 1.6)]),
+            ('still', phone_frame('app1', app('03-uebersicht.png'), ['Was, wo, wann –', 'eintragen, fertig.']), 1.2),
+            ('still', phone_frame('app2', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 3.1),
             ('still', phone_frame('app3', app('09-bestaetigt.png'), ['Du wählst.', 'Gebucht.']), 1.8),
-            ('clip', 'clip3-fahrer.mp4', 2.0, 2.0, []),
-            ('clip', 'clip4-abholung.mp4', 0.2, 2.6, [(caption('t4', ['Abgeholt.']), 0.3, 2.6)]),
-            ('clip', 'clip5-unterwegs.mp4', 1.8, 1.6, []),
-            ('clip', 'clip6-lieferung.mp4', 1.4, 2.6, [(caption('t6', ['Gebracht.']), 0.3, 2.6)]),
-            ('clip', 'clip7-angekommen.mp4', 0.4, 3.9, [(caption('t7', ['Fertig.'], y=260, size=96), 0.5, 3.9)]),
-            ('still', end_card('ende'), 6.3, 0.02),
+            ('clip', 'clip3-fahrer.mp4', 2.2, 1.6, []),
+            ('clip', 'clip4-abholung.mp4', 0.3, 1.4, [(caption('t4', ['Abgeholt.']), 0.1, 1.4)]),
+            ('clip', 'clip5-unterwegs.mp4', 1.8, 1.0, []),
+            ('clip', 'clip6-lieferung.mp4', 1.6, 1.4, [(caption('t6', ['Gebracht.']), 0.1, 1.4)]),
+            ('clip', 'clip7-angekommen.mp4', 0.4, 3.4, [(caption('t7', ['Fertig.'], y=260, size=96), 0.1, 3.4)]),
+            ('end', 6.0, 'clip7-angekommen.mp4', 3.6),
         ]
-        vo = [(0.08, 1.50, 0.30), (1.70, 4.40, 1.70), (5.00, 7.55, 4.45), (7.60, 10.62, 8.25), (10.62, 12.40, 11.25),
-              (12.45, 13.30, 15.15), (13.32, 14.07, 19.35), (14.08, 14.95, 22.15), (15.00, 17.25, 23.30), (17.30, 22.75, 25.80)]
+        vo = [(0.08, 1.50, 0.30), (1.70, 4.40, 1.75), (5.00, 7.55, 4.75), (7.60, 10.62, 7.45), (10.62, 12.40, 10.50),
+              (12.45, 13.30, 13.85), (13.32, 14.07, 16.25), (14.08, 14.95, 17.70), (15.00, 17.25, 18.85), (17.30, 22.75, 21.35)]
+        fx = [('whoosh', 4.45), ('tap', 5.6), ('whoosh', 6.05), ('ding', 7.45), ('tap', 10.4), ('ding', 10.6), ('whoosh', 20.9)]
     else:
         segs = [
-            ('clip', 'clip1-problem.mp4', 0.4, 3.4, [(caption('s1', ['Sessel gekauft –', 'aber kein Auto, das passt?'], accent=[1]), 0.2, 3.4)]),
-            ('still', phone_frame('sapp', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 3.7),
-            ('clip', 'clip4-abholung.mp4', 0.6, 1.7, [(caption('s4', ['Abgeholt.']), 0.15, 1.7)]),
-            ('clip', 'clip6-lieferung.mp4', 1.6, 1.7, [(caption('s6', ['Gebracht.']), 0.15, 1.7)]),
-            ('clip', 'clip7-angekommen.mp4', 0.8, 2.3, [(caption('s7', ['Fertig.'], y=260, size=96), 0.15, 2.3)]),
-            ('still', end_card('ende'), 4.2, 0.02),
+            ('clip', 'clip1-problem.mp4', 0.4, 3.5, [(caption('s1', ['Sessel gekauft –', 'aber kein Auto, das passt?'], accent=[1]), 0.2, 3.5)]),
+            ('still', phone_frame('sapp', app('07-angebote.png'), ['Geprüfte Fahrer', 'machen dir Angebote.']), 3.8),
+            ('clip', 'clip4-abholung.mp4', 0.6, 1.1, [(caption('s4', ['Abgeholt.']), 0.05, 1.1)]),
+            ('clip', 'clip6-lieferung.mp4', 1.6, 1.0, [(caption('s6', ['Gebracht.']), 0.05, 1.0)]),
+            ('clip', 'clip7-angekommen.mp4', 0.8, 2.2, [(caption('s7', ['Fertig.'], y=260, size=96), 0.05, 2.2)]),
+            ('end', 4.2, 'clip7-angekommen.mp4', 2.9),
         ]
-        vo = [(0.05, 3.30, 0.20), (3.70, 7.45, 3.50), (7.58, 8.43, 7.20), (8.45, 9.14, 8.85), (9.15, 9.98, 10.50),
-              (10.05, 11.30, 11.50), (11.32, 14.76, 12.95)]
-    files = []
+        vo = [(0.05, 3.30, 0.20), (3.70, 7.45, 3.55), (7.58, 8.43, 7.35), (8.45, 9.14, 8.45), (9.15, 9.98, 9.45),
+              (10.05, 11.30, 10.40), (11.32, 14.76, 11.80)]
+        fx = [('whoosh', 3.35), ('ding', 3.55), ('whoosh', 11.45)]
+
+    files, starts, t = [], [], 0.0
     for i, s in enumerate(segs):
-        files.append(seg_clip(i, *s[1:]) if s[0] == 'clip' else seg_still(i, *s[1:]))
+        starts.append(t)
+        files.append(seg_clip(i, *s[1:]) if s[0] == 'clip' else end_seg(i, *s[1:]) if s[0] == 'end' else seg_still(i, *s[1:]))
+        t += s[3] if s[0] == 'clip' else s[1] if s[0] == 'end' else s[2]
     lst = os.path.join(TMP, 'list.txt')
     with open(lst, 'w') as fh:
         fh.writelines(f"file '{f}'\n" for f in files)
@@ -186,28 +249,47 @@ def build(length=30):
     sh('-f', 'concat', '-safe', '0', '-i', lst, '-c', 'copy', video)
     dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', video]).decode())
 
-    # Ton: Stimme (ab 0,3 s) + leise Musik, sonst Stille
+    ins, parts, labels = ['-i', video], [], []
+    def add(args):
+        n = ins.count('-i')
+        ins.extend(args)
+        return n
+    A = 'aformat=sample_rates=48000:channel_layouts=stereo'
+    # Stimme
     voice = os.path.join(CLIPS, f'stimme-{length}.mp3')
-    music = os.path.join(CLIPS, 'musik.mp3')
-    ins, parts = ['-i', video], []
     if os.path.exists(voice):
-        n = len([x for x in ins if x == '-i'])
-        ins += ['-i', voice]
-        k = len(vo)
-        chunks = ';'.join(f'[s{j}]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=in:d=0.03,afade=out:st={b - a - 0.05:.2f}:d=0.05,adelay={int(t * 1000)}:all=1[p{j}]' for j, (a, b, t) in enumerate(vo))
-        parts.append(f'[{n}:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit={k}' + ''.join(f'[s{j}]' for j in range(k)) + ';' + chunks
-                     + ';' + ''.join(f'[p{j}]' for j in range(k)) + f'amix=inputs={k}:normalize=0,volume=1.0[vo]')
+        n, k = add(['-i', voice]), len(vo)
+        parts.append(f'[{n}:a]{A},asplit={k}' + ''.join(f'[s{j}]' for j in range(k)) + ';' + ';'.join(
+            f'[s{j}]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=in:d=0.03,afade=out:st={b - a - 0.05:.2f}:d=0.05,adelay={int(t * 1000)}:all=1[p{j}]'
+            for j, (a, b, t) in enumerate(vo)) + ';' + ''.join(f'[p{j}]' for j in range(k)) + f'amix=inputs={k}:normalize=0[vo]')
+        labels.append('vo')
+    # Original-Ton der Clips (nur wo vorhanden)
+    for i, s in enumerate(segs):
+        if s[0] != 'clip':
+            continue
+        src, ss = os.path.join(CLIPS, s[1]), s[2]
+        if s[1] in SOUND_FROM:  # Clip ohne Ton: Straßen-/Motorgeräusch aus einem anderen Clip
+            src, ss = os.path.join(CLIPS, SOUND_FROM[s[1]][0]), SOUND_FROM[s[1]][1]
+        if not subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', src]).strip():
+            continue
+        n = add(['-ss', str(ss), '-t', str(s[3]), '-i', src])
+        parts.append(f'[{n}:a]{A},afade=in:d=0.08,afade=out:st={s[3] - 0.12:.2f}:d=0.12,volume=0.45,adelay={int(starts[i] * 1000)}:all=1[o{i}]')
+        labels.append(f'o{i}')
+    # Geräusche
+    for j, (name, at) in enumerate(fx):
+        n = add(['-i', sfx(name)])
+        parts.append(f'[{n}:a]{A},adelay={int(at * 1000)}:all=1[f{j}]')
+        labels.append(f'f{j}')
+    # Musik (leise unter der Stimme, am Ende ausblenden)
+    music = os.path.join(CLIPS, f'musik-{length}.mp3')
+    music = music if os.path.exists(music) else os.path.join(CLIPS, 'musik.mp3')
     if os.path.exists(music):
-        n = len([x for x in ins if x == '-i'])
-        ins += ['-stream_loop', '-1', '-i', music]
-        parts.append(f'[{n}:a]volume={0.16 if os.path.exists(voice) else 0.6},afade=out:st={dur - 1.5}:d=1.5[mu]')
+        n = add(['-stream_loop', '-1', '-i', music])
+        parts.append(f'[{n}:a]{A},atrim=0:{dur},volume={0.22 if os.path.exists(voice) else 0.7},afade=in:d=0.4,afade=out:st={dur - 1.8:.2f}:d=1.8[mu]')
+        labels.append('mu')
     out = os.path.join(OUT, f'bringmove-{length}s.mp4')
-    if parts:
-        labels = ''.join(f'[{p.rsplit("[", 1)[1]}' for p in parts)
-        fc = ';'.join(parts) + f';{labels}amix=inputs={len(parts)}:normalize=0,alimiter=limit=0.95[a]'
-        sh(*ins, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(dur), '-movflags', '+faststart', out)
-    else:
-        sh('-i', video, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', out)
+    fc = ';'.join(parts) + ';' + ''.join(f'[{l}]' for l in labels) + f'amix=inputs={len(labels)}:normalize=0,alimiter=limit=0.9,apad[a]'
+    sh(*ins, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(dur), '-movflags', '+faststart', out)
     print(f'{out}  ({dur:.1f} s)')
 
 
