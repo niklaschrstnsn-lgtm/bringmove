@@ -7,7 +7,7 @@ import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
@@ -173,7 +173,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         <Title t="Gegenstand" s={purchase ? 'Das holt der Fahrer für dich ab.' : 'Was sollen wir für dich transportieren?'} />
         {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
-        <Select icon="grid" label="Kategorie" value={r.category} onChange={set('category')} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
+        <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
         <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
         <Field icon="euro" label="Warenwert (optional)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
         <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
@@ -197,6 +197,11 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         </>}
         <T w="bold" size={16} color={C.navy}>Tragehilfe</T>
         <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={r.helpers ?? 0} onChange={set('helpers')} disabled={listing ? (v => v > listing.helpers) : undefined} />
+        {r.category === 'Möbel' && !listing && <>
+          <T w="bold" size={16} color={C.navy}>Abbau und Aufbau</T>
+          <ChoiceChips options={ASSEMBLY_OPTIONS} value={r.assembly ?? 'none'} onChange={set('assembly')} />
+          <T size={13} color={C.muted}>{(r.assembly ?? 'none') === 'none' ? 'Schrank, Bett oder Regal muss zerlegt werden? Der Fahrer baut es mit eigenem Werkzeug ab und am Ziel wieder auf (ca. 15 € je Seite). Keine Arbeiten an Strom-, Gas- oder Wasseranschlüssen.' : `${ASSEMBLY_LABEL[r.assembly!]} – der Fahrer bringt Werkzeug mit und rechnet es in seinem Angebot ein. Keine Arbeiten an Strom-, Gas- oder Wasseranschlüssen.`}</T>
+        </>}
         <T size={13} color={C.muted}>{listing ? (listing.helpers ? `Bei diesem Angebot sind bis zu ${listing.helpers} Helfer im Festpreis enthalten.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.') : 'Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).'}</T>
         <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.\nBringMove vermittelt nur – für den Gegenstand und seinen Wert bist du selbst verantwortlich.'}</Info>
       </>}
@@ -247,6 +252,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${DISTRICTS[r.pickupZip] ?? ''}`} onPress={purchase ? undefined : () => setStep(2)} />
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${DISTRICTS[r.dropZip] ?? ''}`} onPress={() => setStep(3)} />
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Fahrer nicht, wird deine Anfrage für alle Fahrer sichtbar.` : 'Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}

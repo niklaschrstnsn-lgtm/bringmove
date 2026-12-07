@@ -98,6 +98,19 @@ export default function Profile() {
           </Card>
           <Info tone="grey">{me.company.submitted ? 'Änderungen an den Firmendaten bitte über den Support.' : 'Die Firmendaten fehlen noch. Reiche sie über „Unterlagen einreichen“ ein.'}</Info>
         </>}
+        {me.company && <>
+          <T w="bold" size={18} color={C.navy}>Team</T>
+          <Card onPress={() => router.push('/driver/team')} accessibilityLabel="Team verwalten">
+            <Row icon="users" label={<View style={{ gap: 2 }}><T size={15.5}>{d.teamSize ? `${d.teamSize} Fahrer im Team` : 'Noch keine Fahrer im Team'}</T><T size={13.5} color={C.muted}>Fahrer einladen und Fahrten zuweisen</T></View>} right={<Icon name="right" size={18} />} />
+          </Card>
+        </>}
+        {me.employer && <>
+          <T w="bold" size={18} color={C.navy}>Unternehmen</T>
+          <Card padded style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={22} color={C.navy} /><T w="semibold" size={16}>{`Du fährst für ${me.employer.name}`}</T></View>
+            <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Fahrten zu und bekommt die Auszahlung.</T>
+          </Card>
+        </>}
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
         <Card onPress={() => router.push('/driver/area')}>
           <Row icon="pin" label={<View style={{ gap: 2 }}><T size={15.5}>{d.workArea?.baseDistrict ?? 'Kein fester Standort'}</T><T size={13.5} color={C.muted}>{`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`}</T></View>} right={<Icon name="right" size={18} />} />
@@ -114,12 +127,15 @@ export default function Profile() {
           <Pressable onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
         </Card>
         <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
-        <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
-        <List>
-          <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
-          <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
-          <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
-        </List>
+        {!me.employer && <>
+          <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
+          <List>
+            <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
+            <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
+            <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
+            {!me.company && <Row icon="users" label="Einladungscode eingeben" onPress={() => router.push('/driver/join')} />}
+          </List>
+        </>}
         <T w="bold" size={18} color={C.navy}>Verifizierung</T>
         <Card padded style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'rejected' ? 'alert' : 'ok'} size={22} color={d.verification === 'rejected' ? C.orange : C.green} /><T size={16}>Ausweis – <T w="bold" color={d.verification === 'rejected' ? C.orange : C.green}>{d.verification === 'rejected' ? 'Nicht bestätigt' : d.verification === 'incomplete' ? 'Fehlt' : 'Geprüft'}</T></T></View>

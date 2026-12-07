@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Chip, Empty, HeaderMain, Icon, IconFill, Info, Loading, MapSvg, Radio, Screen, Sheet, Soft, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Order } from '@/lib/api';
 import { hm, money, carryShort, carryLong, isoDate } from '@/lib/format';
@@ -13,6 +14,7 @@ import { LocationCard } from './index';
 
 const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
 export default function Ride() {
+  const { me } = useSession();
   const q = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), refetchInterval: 5000 });
   const r = q.data?.ride;
   // Standort erst am Tag der Fahrt (bzw. sobald sie begonnen hat)
@@ -22,7 +24,7 @@ export default function Ride() {
   const [cancel, setCancel] = useState(false); const [reason, setReason] = useState(REASONS[0]);
   const header = <HeaderMain role="driver" />;
   if (q.isLoading) return <Screen header={header}><Loading /></Screen>;
-  if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Fahrt" text="Sobald ein Kunde dein Angebot annimmt, findest du die Fahrt hier."><Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
+  if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Fahrt" text={me?.employer ? `Sobald dir ${me.employer.name} eine Fahrt zuteilt, findest du sie hier.` : 'Sobald ein Kunde dein Angebot annimmt, findest du die Fahrt hier.'}>{!me?.employer && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} />}</Empty></Screen>;
   if (today && loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
   const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
   const flow = (
@@ -38,7 +40,7 @@ export default function Ride() {
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {['confirmed', 'at_pickup'].includes(r.status) && <Mini icon="clock" label={'Verspätung\nmelden'} onPress={() => router.push(`/driver/delay/${r.id}`)} />}
       <Mini icon="warn" label={'Problem\nmelden'} onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} />
-      {['confirmed', 'at_pickup'].includes(r.status) && <Mini icon="x" label={'Fahrt\nstornieren'} onPress={() => setCancel(true)} />}
+      {['confirmed', 'at_pickup'].includes(r.status) && !r.forCompany && <Mini icon="x" label={'Fahrt\nstornieren'} onPress={() => setCancel(true)} />}
     </View>
   );
   const chat = <Button label="Chat mit Kunde" kind="outline" onPress={() => router.push(`/chat/${encodeURIComponent(r.thread!)}`)} />;
@@ -48,12 +50,13 @@ export default function Ride() {
       {!toDrop ? <>
         <Card style={{ padding: 14, gap: 14 }}>{r.status === 'confirmed' ? <Chip label={today ? 'Auftrag bestätigt · heute' : `Geplant · ${r.window.label}`} big wide /> : <Chip label="Am Abholort" tone="blue" dot big wide />}{flow}</Card>
         <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={r.image} size={108} h={96} />
-          <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.label}</T><T w="bold" size={19} color={C.navy}>{money(r.price)}</T></View></Card>
+          <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.label}</T>{r.forCompany ? <T w="semibold" size={14} color={C.blue}>{`Für ${r.forCompany}`}</T> : <T w="bold" size={19} color={C.navy}>{money(r.price)}</T>}</View></Card>
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}
         {r.issue && !r.issue.resolved && <Info icon="alert">{`Problem gemeldet: ${r.issue.label}. Der Kunde wählt einen neuen Termin${r.issue.stage === 'pickup' ? ' oder storniert' : ''} – du wirst benachrichtigt.`}</Info>}
         <Card>
           <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}><IconFill name="pin" size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Abholung</T><T>{r.pickup.street},{'\n'}{r.pickup.zip} {r.pickup.district}</T>{(r.pickup.sellerName || r.pickup.sellerPhone) && <T size={13} color={C.muted}>Verkäufer: {[r.pickup.sellerName && `Klingel: ${r.pickup.sellerName}`, r.pickup.sellerPhone].filter(Boolean).join(' · ')}</T>}{r.pickup.codeVia === 'customer' && <T size={13} color={C.muted}>Den Abholcode hat der Verkäufer vom Kunden bekommen. Fragen klärst du mit dem Kunden im Chat.</T>}</View></View>
           {!!carryShort(r.carry) && <Info icon="alert">{carryLong(r.carry)}</Info>}
+          {r.assembly && <Info icon="alert">{`${r.assembly.label} – Werkzeug mitbringen.`}</Info>}
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
         {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Absprache mit dem Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}

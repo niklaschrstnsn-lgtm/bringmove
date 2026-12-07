@@ -147,6 +147,23 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-07-02-driver-availability',
     up: db => { addCols(db, 'drivers', ['availability_limited INTEGER NOT NULL DEFAULT 0', 'availability TEXT', 'away_from TEXT', 'away_until TEXT']); },
   },
+  {
+    // Montage-Service: Abbau beim Abholen / Aufbau beim Liefern (nur Möbel)
+    id: '2026-12-07-03-order-assembly',
+    up: db => { addCols(db, 'orders', ["assembly TEXT NOT NULL DEFAULT 'none'"]); },
+  },
+  {
+    // Mehrere Fahrer pro Unternehmen: Teamfahrer (drivers.company_id), Einladungen, Zuweisung von Fahrten
+    id: '2026-12-07-04-company-team',
+    up: db => {
+      addCols(db, 'drivers', ['company_id TEXT']);
+      addCols(db, 'orders', ['assigned_driver_id TEXT']);
+      db.exec(`CREATE TABLE IF NOT EXISTS company_invites (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+        created_at INTEGER NOT NULL, used_by TEXT, used_at INTEGER, revoked_at INTEGER)`);
+      db.exec('CREATE INDEX IF NOT EXISTS drivers_company ON drivers(company_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS orders_assigned ON orders(assigned_driver_id, status)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -45,13 +45,18 @@ function JobBody({ o }: { o: Order }) {
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        {o.assembly && <Row icon="grid" label="Montage" value={`${o.assembly.label} (Werkzeug mitbringen)`} />}
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       <AdButton o={o} />
       {taken ? <>
         <Info tone="grey">{o.driver === undefined && o.customer ? 'Du hast diesen Auftrag erhalten.' : mine?.status === 'rejected' ? 'Der Kunde hat sich für ein anderes Angebot entschieden.' : 'Dieser Auftrag ist nicht mehr verfügbar.'}</Info>
-        {o.customer && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
+        {o.customer && me?.company && o.status === 'confirmed' && <>
+          <Row icon="user" label="Fährt" value={o.assignedTo?.name ?? 'Du (Firmenkonto)'} />
+          <Button label="Fahrer zuweisen" kind="outline" onPress={() => router.push('/driver/team')} />
+        </>}
+        {o.customer && !o.assignedTo && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
         {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>Dein Angebot: <T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
@@ -97,6 +102,7 @@ function DirectBooking({ o }: { o: Order }) {
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        {o.assembly && <Row icon="grid" label="Montage" value={`${o.assembly.label} (Werkzeug mitbringen)`} />}
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>

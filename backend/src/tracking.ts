@@ -20,7 +20,7 @@ export function recordPosition(uid: string, b: Record<string, any>) {
   const heading = Number.isFinite(Number(b.heading)) && b.heading !== null ? Math.round(Number(b.heading)) % 360 : null;
   const speed = Number.isFinite(Number(b.speed)) && Number(b.speed) >= 0 ? Math.min(60, Number(b.speed)) : null; // m/s
   run('UPDATE drivers SET lat = ?, lng = ?, location_at = ?, street = ?, heading = ?, speed = ? WHERE user_id = ?', lat, lng, now(), street, heading, speed, uid);
-  const o = one(`SELECT id FROM orders WHERE driver_id = ? AND status IN ('in_transit') ORDER BY confirmed_at DESC LIMIT 1`, uid);
+  const o = one(`SELECT id FROM orders WHERE (assigned_driver_id = ? OR (driver_id = ? AND assigned_driver_id IS NULL)) AND status IN ('in_transit') ORDER BY confirmed_at DESC LIMIT 1`, uid, uid);
   if (o) {
     const last = one('SELECT at FROM ride_track WHERE order_id = ? ORDER BY at DESC LIMIT 1', o.id);
     if (!last || now() - last.at >= 4000) run('INSERT INTO ride_track (order_id, lat, lng, at) VALUES (?,?,?,?)', o.id, lat, lng, now());
@@ -73,7 +73,7 @@ async function route(orderId: string, from: Pt, to: Pt) {
 export async function liveTrack(o: Row) {
   const base = trackInfo(o) as ReturnType<typeof trackInfo>;
   let simulated = false;
-  const d = o.driver_id ? one('SELECT street, heading, speed, location_at FROM drivers WHERE user_id = ?', o.driver_id) : null;
+  const d = o.driver_id ? one('SELECT street, heading, speed, location_at FROM drivers WHERE user_id = ?', o.assigned_driver_id ?? o.driver_id) : null;
   const fresh = !!base.driverPosition;
   const toDrop = ['in_transit', 'at_dropoff'].includes(o.status);
   const pickup = await placeOf(o, 'pickup');

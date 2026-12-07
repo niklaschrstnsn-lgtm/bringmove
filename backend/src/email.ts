@@ -277,8 +277,12 @@ export function sendVerification(userId: string) {
   const u = one('SELECT id, email, first_name, email_verified FROM users WHERE id = ? AND deleted_at IS NULL', userId);
   if (!u || u.email_verified) return;
   const token = createToken('verify_email', { userId: u.id, ref: u.email });
+  lastVerifyToken.set(u.id, token);
   return sendSafe(u.email, 'verifyEmail', templates.verifyEmail(u.first_name, token));
 }
+/** Nur Entwicklung ohne Mail-Anbieter (wie der SMS-Code): Bestätigungslink direkt in der App anbieten */
+const lastVerifyToken = new Map<string, string>();
+export const devMailOnly = () => config.dev && !(config.email.provider === 'brevo' && config.email.brevoKey && config.email.fromAddress);
 /** Nach Änderung der E-Mail-Adresse: neue Adresse bestätigen, alte informieren */
 export function onEmailChanged(userId: string, oldEmail: string) {
   const u = one('SELECT first_name, email FROM users WHERE id = ?', userId)!;
@@ -327,7 +331,7 @@ export function registerEmailRoutes(app: FastifyInstance) {
     const u = one('SELECT email_verified FROM users WHERE id = ?', a.userId)!;
     if (u.email_verified) return { ok: true, alreadyVerified: true };
     await sendVerification(a.userId);
-    return { ok: true };
+    return { ok: true, ...(devMailOnly() && lastVerifyToken.get(a.userId) ? { devToken: lastVerifyToken.get(a.userId) } : {}) };
   });
 
   app.post('/api/auth/email/verify', async req => {

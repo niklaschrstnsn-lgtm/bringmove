@@ -29,8 +29,14 @@ export default function Register() {
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const company = kind === 'company';
-  const valid = !!(f.firstName && f.lastName && f.email && f.password && terms && (kind === 'customer' || f.phone) && (!company || f.companyName.trim().length >= 2));
+  // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Konto erstellen“
+  const missing = [
+    company && f.companyName.trim().length < 2 && 'Firmenname', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
+    !f.email.trim() && 'E-Mail', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !f.password && 'Passwort', !terms && 'Zustimmung zu AGB und Datenschutz',
+  ].filter(Boolean) as string[];
+  const [tried, setTried] = useState(false);
   async function submit() {
+    if (missing.length) { setTried(true); return; }
     setBusy(true); setErr(null);
     try {
       const { companyName, legalForm, ...person } = f;
@@ -40,7 +46,7 @@ export default function Register() {
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.'); } finally { setBusy(false); }
   }
   return (
-    <Screen header={<HeaderSub title="Registrieren" />} footer={<Button label="Konto erstellen" onPress={submit} loading={busy} disabled={!valid} />}>
+    <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : null}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
       <T w="extrabold" size={28} color={C.navy}>Konto erstellen</T>
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         {KINDS.map(({ kind: k, title, sub }) => {
@@ -57,15 +63,15 @@ export default function Register() {
       </View>
       {company && <>
         <T w="bold" size={18} color={C.navy}>Unternehmen</T>
-        <Field icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" placeholder="Name deiner Firma" />
+        <Field icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" placeholder="Name deiner Firma" error={tried && missing.includes('Firmenname') ? 'Bitte den Firmennamen angeben.' : undefined} />
         <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
         <T w="bold" size={18} color={C.navy}>Ansprechpartner</T>
       </>}
-      <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" />
-      <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" />
-      <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" />
-      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" />
-      <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" />
+      <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={tried && missing.includes('Vorname') ? 'Bitte Vornamen angeben.' : undefined} />
+      <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={tried && missing.includes('Nachname') ? 'Bitte Nachnamen angeben.' : undefined} />
+      <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : undefined} />
+      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Fahrer und Unternehmen Pflicht.' : undefined} />
+      <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : undefined} />
       <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
       <Check on={terms} onPress={() => setTerms(!terms)} label="Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen." />
       <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => router.push('/privacy')} />

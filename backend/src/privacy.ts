@@ -34,7 +34,7 @@ export function exportUserData(uid: string) {
     id: o.id, gegenstand: o.title, kategorie: o.category, groesse: o.size, warenwert: euro(o.value_cents), gewicht: o.weight, anzeige: o.ad_url,
     abholung: { strasse: o.pickup_street, plz: o.pickup_zip, stadtteil: o.pickup_district, stockwerk: o.pickup_floor, aufzug: !!o.pickup_elevator },
     lieferung: { strasse: o.drop_street, plz: o.drop_zip, stadtteil: o.drop_district, stockwerk: o.drop_floor, aufzug: !!o.drop_elevator },
-    helfer: o.helpers ?? 0, hinweise: o.notes || null, zeitfenster: `${o.win_date} ${o.win_slot}`, status: o.status,
+    helfer: o.helpers ?? 0, montage: o.assembly && o.assembly !== 'none' ? o.assembly : null, hinweise: o.notes || null, zeitfenster: `${o.win_date} ${o.win_slot}`, status: o.status,
     erstellt: iso(o.created_at), bestaetigt: iso(o.confirmed_at), abgeholt: iso(o.pickup_at), zugestellt: iso(o.delivered_at), storniert: iso(o.cancelled_at),
     verlauf: all('SELECT text, created_at FROM order_events WHERE order_id = ? ORDER BY id', o.id).map(e => ({ text: e.text, am: iso(e.created_at) })),
     fotos: all('SELECT p.kind, u.file FROM order_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.order_id = ?', o.id).map(p => ({ art: p.kind, url: uploadUrl(p.file) })),

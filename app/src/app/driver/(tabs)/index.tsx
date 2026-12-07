@@ -24,6 +24,7 @@ export function JobCard({ o }: { o: Order }) {
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="pin" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={15} /><T size={13.5}>{o.window.label.replace(' Uhr', '')}</T></View>
         {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
+        {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
         {(o.weight === 'heavy' || !!o.ad) && <T w="semibold" size={13} color={C.navy}>{[o.weight === 'heavy' ? 'Schwer' : null, o.ad ? `Anzeige: ${o.ad.site ?? 'Link'}` : null].filter(Boolean).join(' · ')}</T>}
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="users" size={15} /><T size={13.5}>{o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · ' : ''}</T>{o.myOffer?.status === 'pending' && <T w="bold" size={13.5} color={C.green}>Dein Angebot: {money(o.myOffer.price)}</T>}</View>
       </View>
@@ -34,7 +35,7 @@ export function JobCard({ o }: { o: Order }) {
 /** Bestätigte Fahrt an einem späteren Termin */
 function PlannedRide({ o }: { o: Order }) {
   return <Card onPress={() => router.push(`/driver/job/${o.id}`)} accessibilityLabel={`Geplante Fahrt ${o.title}`} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10 }}><Thumb uri={o.image} size={72} />
-    <View style={{ flex: 1, gap: 2 }}><Chip label="Bestätigt" /><T w="bold" size={16} color={C.navy}>{o.title}</T><T size={13.5}>{o.window.label}</T><T size={13} color={C.muted}>{o.pickup.district} → {o.drop.district}</T></View><Icon name="right" size={20} /></Card>;
+    <View style={{ flex: 1, gap: 2 }}><Chip label="Bestätigt" /><T w="bold" size={16} color={C.navy}>{o.title}</T><T size={13.5}>{o.window.label}</T><T size={13} color={C.muted}>{o.pickup.district} → {o.drop.district}</T>{o.assignedTo && <T w="semibold" size={13} color={C.blue}>{`Fährt: ${o.assignedTo.name}`}</T>}</View><Icon name="right" size={20} /></Card>;
 }
 export function OfferRow({ f }: { f: any }) {
   const chip = { pending: <Chip label="Angebot abgegeben" dot />, rejected: <Chip label="Nicht ausgewählt" tone="grey" />, expired: <Chip label="Abgelaufen" tone="grey" />, withdrawn: <Chip label="Zurückgezogen" tone="grey" />, accepted: <Chip label="Angenommen" /> }[f.status as string];
@@ -113,7 +114,7 @@ export default function DriverHome() {
   // Direktbuchungen über eigene Festpreis-Angebote: auch offline und während einer Fahrt sichtbar
   const direct = useQuery({ queryKey: ['market', 'direct'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok, refetchInterval: 8000, select: list => list.filter(o => o.direct?.waiting) });
   // Festpreis-Angebote: gut sichtbar auf der Startseite (nicht nur im Profil)
-  const myListings = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings'), enabled: !!ok });
+  const myListings = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings'), enabled: !!ok && !me?.employer });
   const listingCard = !!ok && myListings.data && <ListingPromo listings={myListings.data} />;
   const directList = !!direct.data?.length && <><SectionHeader title="Direktbuchungen – bitte bestätigen" />{direct.data.map(o => <JobCard key={o.id} o={o} />)}</>;
   const loc = useRideLocation(!!current);
@@ -194,6 +195,16 @@ export default function DriverHome() {
       </Screen>
     );
   }
+  // Teamfahrer: keine Angebote, kein Online-Schalter, kein Verdienst – das Unternehmen teilt Fahrten zu
+  if (me?.employer) return (
+    <Screen header={header} onRefresh={refreshAll}>{greet}
+      <Card padded style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={24} color={C.blue} /><T w="bold" size={17} color={C.navy}>{`Du fährst für ${me.employer.name}`}</T></View>
+        <T size={14}>Dein Unternehmen teilt dir Fahrten zu. Du bekommst eine Benachrichtigung, sobald eine neue Fahrt für dich da ist.</T>
+      </Card>
+      {plannedList || <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Keine Fahrt eingeteilt</T><T color={C.muted} center>Sobald dir dein Unternehmen eine Fahrt gibt, erscheint sie hier.</T></Card>}
+    </Screen>
+  );
   const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
   if (!d.online) return (
     <Screen header={header}>{greet}{directList}{plannedList}{segment}{listingCard}

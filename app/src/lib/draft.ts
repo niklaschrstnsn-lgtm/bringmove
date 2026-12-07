@@ -8,6 +8,8 @@ export type Req = { title: string; category: string; size: string; value: string
   helpers?: number; pickupFloor?: number; pickupElevator?: boolean; dropFloor?: number; dropElevator?: boolean;
   /** Gewichtseinschätzung (light/medium/heavy/unknown) und Link zur Verkaufsanzeige */
   weight?: string; adUrl?: string;
+  /** Montage-Service: none/disassemble/assemble/both (nur Möbel) */
+  assembly?: string;
   /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
   listingId?: string;
   /** Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen vom Server aus dem Kauf */

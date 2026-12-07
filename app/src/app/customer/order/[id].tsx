@@ -57,6 +57,7 @@ export default function OrderDetail() {
         <Row icon="pin" label="Abholung" value={`${o.pickup.street}\n${o.pickup.district}`} />
         <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        {o.assembly && <Row icon="grid" label="Montage" value={o.assembly.label} />}
         {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
