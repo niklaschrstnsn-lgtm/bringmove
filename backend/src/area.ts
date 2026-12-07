@@ -6,6 +6,7 @@
 import { all, one, run, now, type Row } from './db.ts';
 import { DISTRICTS, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
+import { config } from './config.ts';
 import { fitsSchedule } from './availability.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
@@ -42,7 +43,8 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
       type: 'new_request',
       title: kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
       body: `${o.title}${o.assembly && o.assembly !== 'none' ? ' · mit Montage' : ''} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}`,
-      link: { screen: 'driver/job', params: { id: o.id } },
+      link: { screen: 'driver/job', params: { id: o.id } }, orderId: o.id,
+      ...(o.image ? { image: `${config.publicUrl}/uploads/${o.image}` } : {}),
     });
   }
 }

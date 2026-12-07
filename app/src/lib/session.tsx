@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Platform } from 'react-native';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
+import { registerPushCategories, runPushAction } from './push';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
@@ -56,6 +57,7 @@ async function registerPush() {
     if (status !== 'granted') return;
     // eslint-disable-next-line import/namespace -- Enum wird von expo-notifications exportiert (tsc prüft es)
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'BringMove', importance: Notifications.AndroidImportance.HIGH });
+    await registerPushCategories();
     const projectId = (Constants.expoConfig?.extra as any)?.eas?.projectId || (Constants as any).easConfig?.projectId;
     if (!projectId) return; // ohne EAS-Projekt keine Push-Tokens
     const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
@@ -82,12 +84,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { if (token) void registerPush(); }, [token]);
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const sub = Notifications.addNotificationResponseReceivedListener(r => { refreshAll(); linkTo((r.notification.request.content.data as any)?.link); });
-    const rec = Notifications.addNotificationReceivedListener(() => refreshAll());
-    return () => { sub.remove(); rec.remove(); };
-  }, []);
 
   const device = `${Device.modelName ?? (Platform.OS === 'web' ? 'Browser' : Platform.OS)} · ${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Web'}`;
   const finish = async (res: { token: string; user: Me }) => { await setToken(res.token); queryClient.clear(); queryClient.setQueryData(['me'], res.user); setTok(res.token); return res.user; };
@@ -95,6 +91,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
   const logout = useCallback(async () => { try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    // Tippen auf die Mitteilung öffnet das Ziel; Knöpfe (Antworten, Annehmen …) führen die Aktion aus
+    const sub = Notifications.addNotificationResponseReceivedListener(async r => {
+      const msg = await runPushAction(r.actionIdentifier, (r.notification.request.content.data ?? {}) as any, r.userText, linkTo);
+      refreshAll();
+      if (msg) showToast(msg);
+    });
+    const rec = Notifications.addNotificationReceivedListener(() => refreshAll());
+    return () => { sub.remove(); rec.remove(); };
+  }, [showToast]);
   const hideToast = useCallback(() => setToast(null), []);
   const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); if (d) await storage.set(DRAFT_KEY, JSON.stringify(d)); else await storage.del(DRAFT_KEY); }, []);
 

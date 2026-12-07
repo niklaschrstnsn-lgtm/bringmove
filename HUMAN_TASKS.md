@@ -45,6 +45,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 ### H-05 · Push-Benachrichtigungen / App-Store-Konten
 - **Priorität:** mittel (für Store-Start)
 - **Schritte:** Expo-Konto, Apple Developer Program (99 $/Jahr), Google Play Console (25 $ einmalig). Danach baue ich mit `eas init` / `eas build`.
+- **Hinweis (07.12.2026):** Fotos in Push-Mitteilungen zeigt Android direkt; für das iPhone füge ich beim ersten `eas build` eine Notification-Service-Extension hinzu (keine Aufgabe für dich, nur damit klar ist, warum es erst dann geht). Knöpfe in Mitteilungen funktionieren auf beiden Systemen.
 - **Status:** Zurückgestellt bis die App komplett steht
 
 ### H-06 · App auf einem echten Handy testen

@@ -9,10 +9,14 @@ import { get, post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
 
 export default function Offers() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, accept: acceptParam } = useLocalSearchParams<{ id: string; accept?: string }>();
   const o = useOrder(id), offers = useOffers(id);
   const { run, busy } = useAction();
-  const [pick, setPick] = useState<Offer | null>(null);
+  const [chosen, setChosen] = useState<Offer | null>(null);
+  // „Annehmen“ in der Push-Mitteilung: genau dieses Angebot mit Bestätigung öffnen (einmal)
+  const [fromPush, setFromPush] = useState(!!acceptParam);
+  const pick = chosen ?? (fromPush ? offers.data?.find(f => f.id === acceptParam) ?? null : null);
+  const setPick = (f: Offer | null) => { setChosen(f); setFromPush(false); };
   const [cancel, setCancel] = useState(false);
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
   if (!o.data) return <Screen header={<HeaderSub title="Fahrerangebote" />}><Loading /></Screen>;
