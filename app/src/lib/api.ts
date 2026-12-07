@@ -2,6 +2,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import type { Schedule } from './format';
 
 function defaultUrl() {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
@@ -100,7 +101,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; rating: number | null; ratingCount: number; completedRides: number };
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number };
 };
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
@@ -119,7 +120,7 @@ export type Order = {
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
   payment?: Payment | null;
-  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null;
+  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean;
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
@@ -137,6 +138,8 @@ export type Listing = {
   id: string; title: string; description: string | null; price: number; maxSize: 'S' | 'M' | 'L'; helpers: number;
   area: 'all' | { zip: string; name: string }[]; active: boolean; createdAt: number; updatedAt: number;
   driver: DriverPublic | null; mine: boolean; bookable: boolean;
+  /** Wann der Anbieter fährt (Direktbuchung nur zu diesen Zeiten) */
+  schedule?: Schedule | null;
   /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };

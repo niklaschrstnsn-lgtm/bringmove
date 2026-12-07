@@ -10,7 +10,7 @@ import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
-import { ago, dmy, money, carryShort, greeting } from '@/lib/format';
+import { ago, dmy, money, carryShort, greeting, isoDate } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
   const now = useNow();
@@ -30,6 +30,11 @@ export function JobCard({ o }: { o: Order }) {
       <View style={{ justifyContent: 'center' }}><Icon name="right" size={20} /></View>
     </Card>
   );
+}
+/** Bestätigte Fahrt an einem späteren Termin */
+function PlannedRide({ o }: { o: Order }) {
+  return <Card onPress={() => router.push(`/driver/job/${o.id}`)} accessibilityLabel={`Geplante Fahrt ${o.title}`} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10 }}><Thumb uri={o.image} size={72} />
+    <View style={{ flex: 1, gap: 2 }}><Chip label="Bestätigt" /><T w="bold" size={16} color={C.navy}>{o.title}</T><T size={13.5}>{o.window.label}</T><T size={13} color={C.muted}>{o.pickup.district} → {o.drop.district}</T></View><Icon name="right" size={20} /></Card>;
 }
 export function OfferRow({ f }: { f: any }) {
   const chip = { pending: <Chip label="Angebot abgegeben" dot />, rejected: <Chip label="Nicht ausgewählt" tone="grey" />, expired: <Chip label="Abgelaufen" tone="grey" />, withdrawn: <Chip label="Zurückgezogen" tone="grey" />, accepted: <Chip label="Angenommen" /> }[f.status as string];
@@ -98,8 +103,12 @@ export default function DriverHome() {
   const now = useNow(60_000);
   const d = me?.driver;
   const ok = d?.verification === 'verified' && d.selfieStatus === 'ok';
-  const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), enabled: !!ok, refetchInterval: 5000 });
-  const market = useQuery({ queryKey: ['market'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok && !!d?.online && !ride.data?.ride, refetchInterval: 8000 });
+  const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null; upcoming?: Order[] }>('/driver/ride'), enabled: !!ok, refetchInterval: 5000 });
+  // Bestätigte Fahrt an einem späteren Tag: geplant – Startseite bleibt normal (online gehen, neue Aufträge)
+  const nextRide = ride.data?.ride;
+  const planned = !!nextRide && nextRide.status === 'confirmed' && nextRide.window.date > isoDate();
+  const current = planned ? null : nextRide;
+  const market = useQuery({ queryKey: ['market'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok && !!d?.online && !current, refetchInterval: 8000 });
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: !!ok });
   // Direktbuchungen über eigene Festpreis-Angebote: auch offline und während einer Fahrt sichtbar
   const direct = useQuery({ queryKey: ['market', 'direct'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok, refetchInterval: 8000, select: list => list.filter(o => o.direct?.waiting) });
@@ -107,7 +116,9 @@ export default function DriverHome() {
   const myListings = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings'), enabled: !!ok });
   const listingCard = !!ok && myListings.data && <ListingPromo listings={myListings.data} />;
   const directList = !!direct.data?.length && <><SectionHeader title="Direktbuchungen – bitte bestätigen" />{direct.data.map(o => <JobCard key={o.id} o={o} />)}</>;
-  const loc = useRideLocation(!!ride.data?.ride);
+  const loc = useRideLocation(!!current);
+  const later = [...(planned && nextRide ? [nextRide] : []), ...(ride.data?.upcoming ?? [])];
+  const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Fahrt' : `Geplante Fahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const greet = <View style={{ gap: 4, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 36 }}>{greeting(now, me?.firstName)}</T><T w="bold" size={19} color={C.navy}>Bereit für deine nächste Fahrt?</T><T size={16} color={C.muted}>Neue Transportanfragen in deiner Nähe.</T></View>;
@@ -158,12 +169,12 @@ export default function DriverHome() {
     </Screen>
   );
 
-  const r = ride.data?.ride;
+  const r = current;
   if (r) {
     if (loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
     const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
     const a = toDrop ? r.drop : r.pickup;
-    const lbl = { confirmed: 'Auf dem Weg zur Abholung', at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
+    const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
     return (
       <Screen header={header} onRefresh={refreshAll}>{greet}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
@@ -179,19 +190,20 @@ export default function DriverHome() {
         </Card>
         {!!offers.data?.filter(f => f.order.id !== r.id).length && <><SectionHeader title="Meine Angebote" action="Alle anzeigen" onAction={() => router.push({ pathname: '/driver/orders', params: { seg: 'offers' } })} />
           {offers.data.filter(f => f.order.id !== r.id).slice(0, 3).map(f => <OfferRow key={f.id} f={f} />)}</>}
+        {!!ride.data?.upcoming?.length && <><SectionHeader title="Danach geplant" />{ride.data.upcoming.map(o => <PlannedRide key={o.id} o={o} />)}</>}
       </Screen>
     );
   }
   const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
   if (!d.online) return (
-    <Screen header={header}>{greet}{directList}{segment}{listingCard}
+    <Screen header={header}>{greet}{directList}{plannedList}{segment}{listingCard}
       <Soft style={{ alignItems: 'center', gap: 14, paddingVertical: 24 }}><Icon name="wifiOff" size={64} /><T w="semibold" size={19} color={C.navy} center>Du bist offline und{'\n'}erhältst keine neuen Anfragen.</T><Button label="Online gehen" onPress={() => setOnline(true)} style={{ alignSelf: 'stretch' }} /></Soft>
       <Overview count={d.completedRides} />
     </Screen>
   );
   const jobs = market.data ?? [];
   return (
-    <Screen header={header} onRefresh={refreshAll}>{greet}{segment}
+    <Screen header={header} onRefresh={refreshAll}>{greet}{directList}{plannedList}{segment}
       {listingCard}
       <SectionHeader title="Neue Aufträge" />
       {jobs.length ? <>{jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>

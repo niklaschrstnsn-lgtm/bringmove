@@ -29,6 +29,15 @@ export const DISTRICTS: Record<string, string> = {
   '64283': 'Darmstadt-Mitte', '64285': 'Darmstadt-Bessungen', '64287': 'Darmstadt-Ost', '64289': 'Darmstadt-Kranichstein', '64291': 'Darmstadt-Arheilgen',
   '64293': 'Darmstadt-Nord', '64295': 'Darmstadt-West', '64297': 'Darmstadt-Eberstadt', '64347': 'Griesheim', '64319': 'Pfungstadt',
 };
+/** Verfügbarkeit eines Fahrers (gleiche Regeln wie backend/src/availability.ts) */
+export type Schedule = { limited: boolean; days: Record<string, string[]>; awayFrom: string | null; awayUntil: string | null; summary?: string };
+export const weekdayOf = (date: string) => { const w = new Date(date + 'T12:00:00Z').getUTCDay(); return w === 0 ? 7 : w; };
+export const isAwayOn = (s: Schedule, date: string) => !!s.awayUntil && date <= s.awayUntil && date >= (s.awayFrom ?? '0000-00-00');
+export function fitsSchedule(s: Schedule | null | undefined, date: string, slot: string) {
+  if (!s) return true;
+  if (isAwayOn(s, date)) return false;
+  return !s.limited || (s.days[String(weekdayOf(date))]?.includes(slot) ?? false);
+}
 export function availableSlots(date: string) {
   const today = isoDate();
   if (date > today) return SLOTS;

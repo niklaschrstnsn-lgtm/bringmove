@@ -11,7 +11,8 @@ import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
 import { customerCents } from './pricing.ts';
-import { fail, str, num, money, DISTRICTS, SIZES } from './domain.ts';
+import { fail, str, num, money, DISTRICTS, SIZES, berlinDate } from './domain.ts';
+import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
 
@@ -64,8 +65,16 @@ export const getListing = (lid: string) => one('SELECT * FROM listings WHERE id 
 
 /** Anbieter darf gerade Buchungen annehmen? (für die Kundenansicht) */
 function providerAvailable(driverId: string) {
-  const d = one(`SELECT d.verification, u.deleted_at, u.blocked_at FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.user_id = ?`, driverId);
-  return !!d && d.verification === 'verified' && !d.deleted_at && !d.blocked_at;
+  const d = one(`SELECT d.verification, d.away_from, d.away_until, u.deleted_at, u.blocked_at FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.user_id = ?`, driverId);
+  return !!d && d.verification === 'verified' && !d.deleted_at && !d.blocked_at && !isAway(d, berlinDate());
+}
+
+/** Zeiten des Anbieters für die Kundenansicht (Tage/Zeitfenster, Abwesenheit) */
+function providerSchedule(driverId: string) {
+  const d = one('SELECT * FROM drivers WHERE user_id = ?', driverId);
+  if (!d) return null;
+  const a = availabilityOf(d);
+  return { ...a, summary: availabilitySummary(a) };
 }
 
 const photoUrl = (uploadId: string | null) => {
@@ -82,17 +91,22 @@ export function listingView(l: Row, driverPublic: (uid: string) => any, viewer?:
     active: !!l.active, createdAt: l.created_at, updatedAt: l.updated_at,
     driver: driverPublic(l.driver_id), mine: viewer === l.driver_id,
     bookable: !!l.active && providerAvailable(l.driver_id),
+    schedule: providerSchedule(l.driver_id),
   };
 }
 
 /** Bei einer Direktbuchung: passt die Anfrage zum Angebot? Liefert die Angebotszeile */
-export function checkDirectBooking(listingId: string, customerId: string, o: { size: string; pickupZip: string; dropZip: string; helpers: number }) {
+export function checkDirectBooking(listingId: string, customerId: string, o: { size: string; pickupZip: string; dropZip: string; helpers: number; date?: string; slot?: string }) {
   const l = getListing(listingId)!;
   if (!l.active || !providerAvailable(l.driver_id)) fail(409, 'listing_unavailable', 'Dieses Angebot ist gerade nicht buchbar.');
   if (l.driver_id === customerId) fail(403, 'forbidden', 'Du kannst dein eigenes Angebot nicht buchen.');
   if (SIZE_RANK[o.size] > SIZE_RANK[l.max_size]) fail(400, 'listing_size', `Dieses Angebot gilt nur bis Größe ${l.max_size}.`);
   const zips: string[] | null = l.zips ? JSON.parse(l.zips) : null;
   if (zips && (!zips.includes(o.pickupZip) || !zips.includes(o.dropZip))) fail(400, 'listing_area', 'Abholung oder Lieferung liegt außerhalb des Einsatzgebiets dieses Angebots.');
+  if (o.date && o.slot) {
+    const d = one('SELECT * FROM drivers WHERE user_id = ?', l.driver_id)!;
+    if (!fitsSchedule(d, o.date, o.slot)) fail(400, 'provider_time', isAway(d, o.date) ? 'Der Anbieter ist an diesem Tag nicht da. Bitte wähle einen anderen Tag.' : 'Der Anbieter fährt zu dieser Zeit nicht. Bitte wähle einen anderen Tag oder ein anderes Zeitfenster.');
+  }
   if (o.helpers > l.helpers) fail(400, 'listing_helpers', l.helpers ? `Bei diesem Angebot kommen höchstens ${l.helpers} Helfer mit.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.');
   return l;
 }

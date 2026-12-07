@@ -21,6 +21,7 @@ import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
+import { setAvailability, availabilityOut, availabilityOf, availabilitySummary } from './availability.ts';
 import { reportIssue, reschedule, ISSUE_REASONS } from './issues.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stripMetadata } from './images.ts';
@@ -88,6 +89,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
         online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, workArea: areaOf(d),
+        availability: { ...availabilityOf(d), summary: availabilitySummary(availabilityOf(d)) },
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type,
       };
@@ -326,6 +328,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/orders/:oid/reschedule', async req => reschedule(requireAuth(req), (req.params as any).oid, B(req)));
   app.get('/api/issue-reasons', async () => ISSUE_REASONS);
   app.patch('/api/driver/area', async req => setArea(requireAuth(req, 'driver').userId, B(req)));
+  app.get('/api/driver/availability', async req => availabilityOut(requireAuth(req, 'driver').userId));
+  app.patch('/api/driver/availability', async req => { const uid = requireAuth(req, 'driver').userId; O.driverRow(uid); return setAvailability(uid, B(req)); });
   app.get('/api/driver/area', async req => ({ ...areaOf(O.driverRow(requireAuth(req, 'driver').userId)!), radiusOptions: RADIUS_OPTIONS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })) }));
   app.get('/api/driver/offers', async req => {
     const a = requireAuth(req, 'driver');
@@ -336,7 +340,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver');
     return all(`SELECT * FROM orders WHERE driver_id = ? AND status IN ('delivered','cancelled') ORDER BY COALESCE(delivered_at, cancelled_at, created_at) DESC`, a.userId).map(o => ({ ...O.orderView(o, a), customerRating: one(`SELECT stars FROM ratings WHERE order_id = ? AND from_role = 'customer'`, o.id)?.stars ?? null }));
   });
-  app.get('/api/driver/ride', async req => { const a = requireAuth(req, 'driver'); const o = O.activeRide(a.userId); return { ride: o ? O.orderView(o, a) : null }; });
+  app.get('/api/driver/ride', async req => {
+    const a = requireAuth(req, 'driver'); const list = O.upcomingRides(a.userId);
+    return { ride: list[0] ? O.orderView(list[0], a) : null, upcoming: list.slice(1).map(o => O.orderView(o, a)) };
+  });
   app.post('/api/driver/online', async req => {
     const a = requireAuth(req, 'driver'); const on = !!B(req).online;
     if (on) O.assertCanWork(a.userId, false);

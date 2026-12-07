@@ -1,5 +1,5 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Radio, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
@@ -7,14 +7,14 @@ import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, availableSlots, isoDate, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
 import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
 const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;
 
-function errorsFor(r: Req, step: number) {
+function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[]) {
   const e: Record<string, string> = {};
   // Transport aus Kauf: Gegenstand und Abholung stehen fest (kommen aus dem Kauf)
   if (step === 1 && !r.purchaseId) {
@@ -34,7 +34,7 @@ function errorsFor(r: Req, step: number) {
   if (step === 3) {
     if (r.dropStreet.trim().length < 5 || !/\d/.test(r.dropStreet)) e.dropStreet = 'Bitte Straße und Hausnummer angeben.';
     if (!DISTRICTS[r.dropZip]) e.dropZip = /^\d{5}$/.test(r.dropZip) ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'Bitte gültige PLZ angeben.';
-    if (!availableSlots(dayToDate(r.day)).includes(r.slot)) e.slot = 'Bitte wähle ein Zeitfenster.';
+    if (!slotsOn(r.day).includes(r.slot)) e.slot = 'Bitte wähle ein Zeitfenster.';
   }
   return e;
 }
@@ -72,10 +72,13 @@ const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? {
 function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
-  const firstDay = availableSlots(isoDate()).length ? 'Heute' : 'Morgen';
+  // Direktbuchung: nur Zeiten, zu denen der Anbieter fährt
+  const sched = listing?.schedule;
+  const slotsOn = (day: string) => availableSlots(dayToDate(day)).filter(s => fitsSchedule(sched, dayToDate(day), s));
+  const firstDay = DAYS.find(d => slotsOn(d).length) ?? 'Morgen';
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
-      dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: availableSlots(dayToDate(firstDay))[0] ?? SLOTS[1] };
+      dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: slotsOn(firstDay)[0] ?? SLOTS[1] };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: from.value != null ? String(from.value).replace('.', ',') : '', pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
       sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}),
       weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '' };
@@ -92,7 +95,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     const start = (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
-    return { ...start, listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
+    return { ...start, day: firstDay, slot: slotsOn(firstDay)[0] ?? '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
@@ -103,8 +106,8 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
-  const errs = useMemo(() => (showErr ? errorsFor(r, step) : {}), [r, step, showErr]);
-  const slots = availableSlots(dayToDate(r.day));
+  const errs: Record<string, string> = showErr ? errorsFor(r, step, slotsOn) : {};
+  const slots = slotsOn(r.day);
 
   async function addPhoto() {
     try {
@@ -120,7 +123,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
   }
 
   async function next() {
-    const e = errorsFor(r, step);
+    const e = errorsFor(r, step, slotsOn);
     if (Object.keys(e).length) { setShowErr(true); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
@@ -231,9 +234,10 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         {(r.dropFloor ?? 0) > 0 && <Check on={!!r.dropElevator} onPress={() => set('dropElevator')(!r.dropElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, 2. Stock" />
         <T w="bold" size={16} color={C.navy}>Abholzeitfenster</T>
-        <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: availableSlots(dayToDate(d)).includes(x.slot) ? x.slot : availableSlots(dayToDate(d))[0] ?? '' }))} />
+        <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: slotsOn(d).includes(x.slot) ? x.slot : slotsOn(d)[0] ?? '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} />
         <ErrorText>{errs.slot}</ErrorText>
+        {sched && (sched.limited || sched.awayUntil) && <Info tone="grey">{`Der Anbieter fährt: ${sched.summary ?? ''}. Andere Zeiten sind ausgegraut.`}{!DAYS.some(d => slotsOn(d).length) ? ' In den nächsten Tagen ist kein passendes Zeitfenster frei – schreib dem Anbieter oder frag einen Transport für alle Fahrer an.' : ''}</Info>}
       </>}
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />

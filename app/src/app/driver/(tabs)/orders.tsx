@@ -41,18 +41,22 @@ export default function DriverOrders() {
             <T w="medium" color={everywhere ? C.navy : C.blue}>{everywhere ? 'Alle Aufträge' : `Umkreis ${area?.radiusKm ?? 10} km`}</T></Pressable>
           <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Icon name="pin" size={15} /><T w="medium" color={C.navy}>Einsatzgebiet</T></Pressable>
+          <Pressable onPress={() => router.push('/driver/availability')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <Icon name="cal" size={15} /><T w="medium" color={C.navy}>Meine Zeiten</T></Pressable>
         </View>
+        {me?.driver?.availability?.limited && !everywhere && <T size={13} color={C.muted}>{`Nur Anfragen zu deinen Zeiten: ${me.driver.availability.summary}`}</T>}
         {!me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
         {(market.data ?? []).map(o => (
           <Card key={o.id} onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 10 }}>
             <Thumb uri={o.image} size={76} />
             <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {o.size}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
               {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
+              {o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}
               <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
             {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
           </Card>
         ))}
-        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine Anfragen in deinem Umkreis'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Tippe auf „Umkreis“, um alle Aufträge zu sehen, oder vergrößere dein Einsatzgebiet.'} />}
+        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Tippe auf „Umkreis“, um alle Aufträge zu sehen, oder vergrößere dein Einsatzgebiet bzw. deine Zeiten.'} />}
       </>}
       {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib unter „In der Nähe“ dein erstes Angebot ab." />)}
       {seg === 'history' && <>
