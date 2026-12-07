@@ -58,56 +58,90 @@ export function readUnsubscribeToken(raw: unknown) {
 const link = (path: string, token: string) => `${config.websiteUrl}${path}?token=${encodeURIComponent(token)}`;
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-type Mail = {
+export type Tone = 'blue' | 'green' | 'orange' | 'red';
+export type Mail = {
   subject: string; heading: string; lines: string[];
   /** Kurzvorschau im Posteingang (unter dem Betreff) */
   preheader?: string;
+  /** Kleine Statuszeile über der Überschrift, z. B. „Auftrag bestätigt“ */
+  kicker?: string;
+  /** Farbe von Statuszeile, Symbol und Akzentleiste */
+  tone?: Tone;
+  /** Symbol im Kreis neben der Statuszeile (ein Zeichen) */
+  icon?: string;
   /** Übersicht als Tabelle, z. B. Auftrag, Zeitfenster, Preis */
   details?: [string, string][];
   /** Hervorgehobener Hinweis (z. B. Sicherheit) */
   note?: { tone: 'info' | 'warn'; text: string };
-  button?: { label: string; url: string }; after?: string[]; marketing?: { unsubscribeUrl: string };
+  /** Nummerierte nächste Schritte */
+  steps?: string[];
+  button?: { label: string; url: string };
+  /** Zweiter, schlichter Link unter dem Button */
+  secondary?: { label: string; url: string };
+  after?: string[]; marketing?: { unsubscribeUrl: string };
+  /** Kasten „Fragen? Hilfe in der App“ (Standard: an) */
+  help?: boolean;
 };
 
 /* Farben wie in der App (app/src/lib/theme.ts) */
-const B = { blue: '#1351E8', navy: '#0B1F5B', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F5F8FE', orangeBg: '#FDEEE3', orange: '#9A4410' };
-const FONT = "-apple-system,'Segoe UI',Roboto,Inter,Arial,sans-serif";
+const B = { blue: '#1351E8', navy: '#0B1F5B', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F2F5FB', orangeBg: '#FDEEE3', orange: '#9A4410' };
+const TONES: Record<Tone, { fg: string; bg: string; bar: string }> = {
+  blue: { fg: '#1351E8', bg: '#E8EFFE', bar: '#1351E8' },
+  green: { fg: '#0E7A43', bg: '#E3F6EC', bar: '#16A35A' },
+  orange: { fg: '#9A4410', bg: '#FDEEE3', bar: '#E8772E' },
+  red: { fg: '#B42318', bg: '#FDE8E7', bar: '#D92D20' },
+};
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica,Arial,sans-serif";
 
 function render(m: Mail) {
+  const tone = TONES[m.tone ?? 'blue'];
   const p = (t: string) => `<p style="margin:0 0 14px;font:16px/1.6 ${FONT};color:${B.ink}">${esc(t)}</p>`;
-  const logo = config.email.logoUrl || `${config.websiteUrl}/icon-192.png`;
   const year = new Date(now()).getFullYear();
   const footer = [config.email.footerAddress || 'BringMove · Darmstadt'];
-  const links = [['Kontakt', `${config.websiteUrl}/kontakt/`], ['Datenschutz', `${config.websiteUrl}/datenschutz/`], ['Impressum', `${config.websiteUrl}/impressum/`]];
-  const details = m.details?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:${B.bg};border:1px solid ${B.line};border-radius:14px">
-${m.details.map(([k, v], i) => `<tr><td style="padding:12px 16px;${i ? `border-top:1px solid ${B.line};` : ''}font:14px/1.4 ${FONT};color:${B.muted};width:42%;vertical-align:top">${esc(k)}</td><td style="padding:12px 16px;${i ? `border-top:1px solid ${B.line};` : ''}font:600 14px/1.4 ${FONT};color:${B.navy};text-align:right;vertical-align:top">${esc(v)}</td></tr>`).join('\n')}
+  const links = [['Hilfe', `${config.websiteUrl}/kontakt/`], ['Datenschutz', `${config.websiteUrl}/datenschutz/`], ['Impressum', `${config.websiteUrl}/impressum/`]];
+  const logo = `<img src="${esc(config.email.logoUrl || `${config.websiteUrl}/icon-192.png`)}" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px;background:${B.blue}">`;
+  const kicker = m.kicker ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr>
+${m.icon ? `<td width="34" height="34" align="center" style="width:34px;height:34px;background:${tone.bg};border-radius:17px;font:700 17px/34px ${FONT};color:${tone.fg}">${esc(m.icon)}</td><td style="width:10px">&nbsp;</td>` : ''}
+<td style="background:${tone.bg};border-radius:99px;padding:7px 13px;font:700 13px/1 ${FONT};color:${tone.fg};letter-spacing:.2px">${esc(m.kicker)}</td></tr></table>` : '';
+  const details = m.details?.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;background:${B.bg};border:1px solid ${B.line};border-radius:14px;border-collapse:separate">
+${m.details.map(([k, v], i) => `<tr><td class="bm-k" style="padding:12px 16px;${i ? `border-top:1px solid ${B.line};` : ''}font:14px/1.4 ${FONT};color:${B.muted};width:40%;vertical-align:top">${esc(k)}</td><td class="bm-v" style="padding:12px 16px;${i ? `border-top:1px solid ${B.line};` : ''}font:600 14px/1.4 ${FONT};color:${B.navy};text-align:right;vertical-align:top">${esc(v)}</td></tr>`).join('\n')}
 </table>` : '';
-  const note = m.note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px"><tr><td style="background:${m.note.tone === 'warn' ? B.orangeBg : B.soft};border-radius:12px;padding:14px 16px;font:14px/1.5 ${FONT};color:${m.note.tone === 'warn' ? B.orange : B.navy}">${esc(m.note.text)}</td></tr></table>` : '';
-  const button = m.button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:${B.blue};border-radius:99px"><a href="${esc(m.button.url)}" style="display:inline-block;padding:15px 28px;font:600 16px/1 ${FONT};color:#ffffff;text-decoration:none">${esc(m.button.label)} &rarr;</a></td></tr></table>
-<p style="margin:0 0 16px;font:12px/1.5 ${FONT};color:${B.muted}">Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a href="${esc(m.button.url)}" style="color:${B.blue};word-break:break-all">${esc(m.button.url)}</a></p>` : '';
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>${esc(m.subject)}</title></head>
-<body style="margin:0;padding:0;background:${B.bg}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(m.preheader || m.lines[0] || '')}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+  const note = m.note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px"><tr><td style="background:${m.note.tone === 'warn' ? B.orangeBg : B.soft};border-left:4px solid ${m.note.tone === 'warn' ? '#E8772E' : B.blue};border-radius:10px;padding:14px 16px;font:15px/1.5 ${FONT};color:${m.note.tone === 'warn' ? B.orange : B.navy}">${esc(m.note.text)}</td></tr></table>` : '';
+  const steps = m.steps?.length ? `<p style="margin:6px 0 10px;font:700 15px/1.4 ${FONT};color:${B.navy}">So geht es weiter</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">
+${m.steps.map((t, i) => `<tr><td width="28" valign="top" style="width:28px;padding:0 0 10px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="22" height="22" align="center" style="width:22px;height:22px;background:${B.soft};border-radius:11px;font:700 12px/22px ${FONT};color:${B.blue}">${i + 1}</td></tr></table></td><td valign="top" style="padding:1px 0 10px 8px;font:15px/1.5 ${FONT};color:${B.ink}">${esc(t)}</td></tr>`).join('\n')}
+</table>` : '';
+  const button = m.button ? `<table role="presentation" cellpadding="0" cellspacing="0" class="bm-btn" style="margin:8px 0 ${m.secondary ? 10 : 22}px"><tr><td align="center" style="background:${B.blue};border-radius:12px"><a href="${esc(m.button.url)}" style="display:inline-block;padding:15px 26px;font:700 16px/1 ${FONT};color:#ffffff;text-decoration:none">${esc(m.button.label)}</a></td></tr></table>` : '';
+  const secondary = m.secondary ? `<p style="margin:0 0 22px;font:600 14px/1.5 ${FONT}"><a href="${esc(m.secondary.url)}" style="color:${B.blue};text-decoration:none">${esc(m.secondary.label)} &rsaquo;</a></p>` : '';
+  const fallback = m.button && m.button.url.includes('?token=') ? `<p style="margin:0 0 16px;font:12px/1.5 ${FONT};color:${B.muted}">Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br><a href="${esc(m.button.url)}" style="color:${B.blue};word-break:break-all">${esc(m.button.url)}</a></p>` : '';
+  const help = m.help === false ? '' : `<tr><td style="padding:0 30px 26px" class="bm-pad"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="border-top:1px solid ${B.line};padding-top:18px;font:14px/1.5 ${FONT};color:${B.muted}"><b style="color:${B.navy}">Fragen?</b> In der App unter Profil &rarr; Hilfe erreichst du unser Team. Auf diese E-Mail bitte nicht antworten.</td></tr></table></td></tr>`;
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>${esc(m.subject)}</title>
+<style>@media (max-width:600px){.bm-pad{padding-left:20px!important;padding-right:20px!important}.bm-h1{font-size:22px!important}.bm-btn{width:100%!important}.bm-btn td{display:block!important}.bm-btn a{display:block!important;text-align:center!important}.bm-k,.bm-v{display:block!important;width:auto!important;text-align:left!important}.bm-v{padding-top:0!important;border-top:0!important}}</style></head>
+<body style="margin:0;padding:0;background:${B.bg};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(m.preheader || m.lines[0] || '')}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${B.bg}"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-right:10px;vertical-align:middle"><img src="${esc(logo)}" width="36" height="36" alt="" style="display:block;border:0;border-radius:9px"></td>
-<td style="vertical-align:middle;font:800 22px/1 ${FONT};color:${B.navy};letter-spacing:-.4px">Bring<span style="color:${B.blue}">Move</span></td></tr></table></td></tr>
-<tr><td style="background:#ffffff;border-radius:20px;border:1px solid ${B.line};overflow:hidden">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:6px;background:${B.blue};border-radius:19px 19px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>
-<tr><td style="padding:30px 30px 10px">
-<h1 style="margin:0 0 18px;font:800 24px/1.25 ${FONT};color:${B.navy};letter-spacing:-.3px">${esc(m.heading)}</h1>
+<tr><td style="background:${B.navy};border-radius:20px 20px 0 0;padding:18px 30px" class="bm-pad"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="padding-right:10px;vertical-align:middle">${logo}</td>
+<td style="vertical-align:middle;font:800 21px/1 ${FONT};color:#ffffff;letter-spacing:-.4px">Bring<span style="color:#8DB0FF">Move</span></td></tr></table></td></tr>
+<tr><td style="height:4px;background:${tone.bar};font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="background:#ffffff;border:1px solid ${B.line};border-top:0;border-radius:0 0 20px 20px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:30px 30px 8px" class="bm-pad">
+${kicker}<h1 class="bm-h1" style="margin:0 0 16px;font:800 25px/1.25 ${FONT};color:${B.navy};letter-spacing:-.3px">${esc(m.heading)}</h1>
 ${m.lines.map(p).join('')}
-${details}${note}${button}
+${details}${note}${steps}${button}${secondary}${fallback}
 ${(m.after || []).map(t => `<p style="margin:0 0 14px;font:14px/1.55 ${FONT};color:${B.muted}">${esc(t)}</p>`).join('')}
-</td></tr></table></td></tr>
-<tr><td style="padding:22px 8px 8px;text-align:center;font:12px/1.6 ${FONT};color:${B.muted}">
+</td></tr>${help}</table></td></tr>
+<tr><td style="padding:22px 8px 8px;text-align:center;font:12px/1.7 ${FONT};color:${B.muted}">
 ${links.map(([l, u]) => `<a href="${esc(u)}" style="color:${B.muted};text-decoration:underline">${l}</a>`).join(' &nbsp;·&nbsp; ')}<br>
 ${footer.map(esc).join('<br>')} · © ${year}<br>
-Du erhältst diese E-Mail, weil sie zu deinem BringMove-Konto oder deiner Anmeldung gehört.${m.marketing ? `<br><a href="${esc(m.marketing.unsubscribeUrl)}" style="color:${B.muted}">Vom Verteiler abmelden</a>` : ''}
+${m.marketing ? 'Du erhältst diese E-Mail, weil du dich für Neuigkeiten von BringMove angemeldet hast.' : 'Du erhältst diese E-Mail, weil sie zu deinem BringMove-Konto gehört.'}${m.marketing ? `<br><a href="${esc(m.marketing.unsubscribeUrl)}" style="color:${B.muted}">Vom Verteiler abmelden</a>` : ''}
 </td></tr></table></td></tr></table></body></html>`;
-  const text = [m.heading, '', ...m.lines, ...(m.details?.length ? ['', ...m.details.map(([k, v]) => `${k}: ${v}`)] : []), ...(m.note ? ['', m.note.text] : []),
-    ...(m.button ? ['', `${m.button.label}: ${m.button.url}`] : []), ...(m.after?.length ? ['', ...m.after] : []), '', '—', ...footer, ...(m.marketing ? [`Abmelden: ${m.marketing.unsubscribeUrl}`] : [])].join('\n');
+  const text = [...(m.kicker ? [m.kicker.toUpperCase(), ''] : []), m.heading, '', ...m.lines, ...(m.details?.length ? ['', ...m.details.map(([k, v]) => `${k}: ${v}`)] : []), ...(m.note ? ['', m.note.text] : []),
+    ...(m.steps?.length ? ['', 'So geht es weiter:', ...m.steps.map((t, i) => `${i + 1}. ${t}`)] : []),
+    ...(m.button ? ['', `${m.button.label}: ${m.button.url}`] : []), ...(m.secondary ? [`${m.secondary.label}: ${m.secondary.url}`] : []), ...(m.after?.length ? ['', ...m.after] : []),
+    ...(m.help === false ? [] : ['', 'Fragen? In der App unter Profil → Hilfe erreichst du unser Team.']),
+    '', '—', ...footer, ...(m.marketing ? [`Abmelden: ${m.marketing.unsubscribeUrl}`] : [])].join('\n');
   return { subject: m.subject, html, text };
 }
 export const renderMail = render;
@@ -115,31 +149,36 @@ export const renderMail = render;
 export const templates = {
   verifyEmail: (name: string, token: string): Mail => ({
     subject: 'Bitte bestätige deine E-Mail-Adresse',
-    heading: `Hallo ${name}, fast geschafft!`,
+    heading: `Hallo ${name}, fast geschafft!`, kicker: 'Konto', tone: 'blue', icon: '✉',
     lines: ['Bitte bestätige kurz, dass diese E-Mail-Adresse zu deinem BringMove-Konto gehört.'],
     button: { label: 'E-Mail-Adresse bestätigen', url: link('/e-mail-bestaetigen/', token) },
     after: ['Der Link ist 48 Stunden gültig. Wenn du kein Konto bei BringMove angelegt hast, kannst du diese E-Mail ignorieren.'],
   }),
   passwordReset: (name: string, token: string): Mail => ({
     subject: 'Dein Link zum Zurücksetzen des Passworts',
-    heading: `Hallo ${name}`,
+    heading: `Hallo ${name}`, kicker: 'Passwort zurücksetzen', tone: 'blue', icon: '🔑',
     lines: ['Du hast angefragt, dein Passwort für BringMove zurückzusetzen. Über den Button legst du ein neues fest.'],
     button: { label: 'Neues Passwort festlegen', url: link('/passwort-zuruecksetzen/', token) },
     after: ['Der Link ist 60 Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail – dein Passwort bleibt unverändert.'],
   }),
   passwordChanged: (name: string): Mail => ({
     subject: 'Dein Passwort wurde geändert',
-    heading: `Hallo ${name}`,
-    lines: ['Das Passwort für dein BringMove-Konto wurde gerade geändert. Aus Sicherheitsgründen wurdest du auf deinen anderen Geräten abgemeldet.', 'Warst du das nicht? Dann setze dein Passwort sofort über „Passwort vergessen“ in der App zurück und melde dich beim Support.'],
+    heading: `Hallo ${name}`, kicker: 'Sicherheit', tone: 'orange', icon: '!',
+    lines: ['Das Passwort für dein BringMove-Konto wurde gerade geändert. Aus Sicherheitsgründen wurdest du auf deinen anderen Geräten abgemeldet.'],
+    details: [['Wann', new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }).format(now()) + ' Uhr']],
+    note: { tone: 'warn', text: 'Warst du das nicht? Dann setze dein Passwort sofort über „Passwort vergessen“ zurück und melde dich beim Support.' },
+    button: { label: 'Passwort zurücksetzen', url: `${config.publicUrl}/app/forgot` },
   }),
   emailChangedNotice: (name: string, newEmail: string): Mail => ({
     subject: 'Deine E-Mail-Adresse wurde geändert',
-    heading: `Hallo ${name}`,
-    lines: [`Die E-Mail-Adresse deines BringMove-Kontos wurde auf ${newEmail} geändert.`, 'Warst du das nicht? Dann melde dich bitte umgehend beim Support in der App.'],
+    heading: `Hallo ${name}`, kicker: 'Sicherheit', tone: 'orange', icon: '!',
+    lines: ['Die E-Mail-Adresse deines BringMove-Kontos wurde geändert. Diese Nachricht geht an deine bisherige Adresse.'],
+    details: [['Neue Adresse', newEmail]],
+    note: { tone: 'warn', text: 'Warst du das nicht? Dann melde dich bitte umgehend beim Support – wir sperren dein Konto, bis alles geklärt ist.' },
   }),
   waitlistConfirm: (role: 'driver' | 'customer' | 'company', name: string, token: string, wid: string): Mail => ({
     subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Fahrer' : role === 'company' ? 'Bitte bestätige die Anmeldung deines Unternehmens' : 'Bitte bestätige deine Anmeldung',
-    heading: name ? `Hallo ${name}, nur noch ein Klick` : 'Nur noch ein Klick',
+    heading: name ? `Hallo ${name}, nur noch ein Klick` : 'Nur noch ein Klick', kicker: 'Warteliste', tone: 'blue', icon: '✉', help: false,
     lines: [role === 'driver'
       ? 'Danke für dein Interesse, als Fahrer bei BringMove mitzumachen. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald die Fahrer-Registrierung in der App startet.'
       : role === 'company'
@@ -151,7 +190,10 @@ export const templates = {
   }),
   launch: (role: 'driver' | 'customer' | 'company', name: string, wid: string): Mail => ({
     subject: role === 'driver' ? 'Die Fahrer-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : 'BringMove ist da',
-    heading: name ? `Hallo ${name}, es geht los!` : 'Es geht los!',
+    heading: name ? `Hallo ${name}, es geht los!` : 'Es geht los!', kicker: 'BringMove ist da', tone: 'green', icon: '★', help: false,
+    steps: role === 'customer'
+      ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von geprüften Fahrern vergleichen und eines annehmen.']
+      : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis, Führerschein, Live-Selfie und Fahrzeug einreichen.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
     lines: [role === 'driver'
       ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Fahrer und übernimm nach der Prüfung deine ersten Aufträge in Darmstadt und Umgebung.'
       : role === 'company'
@@ -165,39 +207,86 @@ export const templates = {
 /* ---------------- E-Mails zu App-Ereignissen ----------------
  * Wichtige Ereignisse kommen zusätzlich zur Push-Nachricht per E-Mail (z. B. wenn die App nicht installiert ist).
  * Sicherheits- und Statusmeldungen (important) immer, alle anderen nur, wenn „Updates“ und E-Mails nicht abbestellt sind. */
-const EVENT_MAIL: Record<string, { preheader?: (b: string) => string; warn?: boolean; after?: string }> = {
-  offer_accepted: { after: 'Die genaue Abholadresse und den Ablauf findest du in der App unter „Meine Fahrt“.' },
-  cancelled: {}, driver_cancelled: {}, code_locked: { warn: true },
-  delivered: { after: 'Den Beleg findest du in der App beim Auftrag.' },
-  verified: {}, rejected: {}, suspended: { warn: true }, identity_ok: {}, identity_rejected: {}, selfie_due: {},
-  payout_paid: {}, payout_failed: { warn: true }, payout_account: { warn: true },
-  case_question: { after: 'Antworte direkt in der App beim Fall – so landet deine Antwort beim richtigen Ansprechpartner.' }, case_closed: {},
+type EventCfg = { kicker: string; tone: Tone; icon: string; button?: string; steps?: string[]; after?: string; warn?: boolean; price?: boolean };
+const EVENT_MAIL: Record<string, EventCfg> = {
+  // Aufträge
+  offer_accepted: { kicker: 'Neuer Auftrag', tone: 'green', icon: '✓', button: 'Fahrt öffnen', price: true,
+    steps: ['Die genaue Abholadresse steht jetzt in der App unter „Meine Fahrt“.', 'Sei pünktlich im vereinbarten Zeitfenster am Abholort.', 'Lass dir dort den 6-stelligen Abholcode geben und mach die Pflichtfotos.'] },
+  direct_booking: { kicker: 'Direktbuchung', tone: 'blue', icon: '★', button: 'Buchung ansehen', price: true, after: 'Bestätige oder lehne die Buchung bald ab – sonst bekommt der Kunde Angebote von anderen Fahrern.' },
+  ride_assigned: { kicker: 'Neue Fahrt für dich', tone: 'blue', icon: '→', button: 'Fahrt öffnen',
+    steps: ['Die Abholadresse findest du in der App unter „Meine Fahrt“.', 'Am Abholort gibt dir der Verkäufer den Abholcode.', 'Bei der Übergabe bestätigt der Kunde mit seinem Übergabe-Code.'] },
+  driver_assigned: { kicker: 'Dein Fahrer steht fest', tone: 'green', icon: '✓', button: 'Auftrag ansehen' },
+  rescheduled: { kicker: 'Neuer Termin', tone: 'blue', icon: '↻', button: 'Fahrt öffnen' },
+  cancelled: { kicker: 'Storniert', tone: 'orange', icon: '✕', after: 'Der Termin ist für dich wieder frei.' },
+  driver_cancelled: { kicker: 'Fahrer hat storniert', tone: 'orange', icon: '!', button: 'Angebote ansehen', after: 'Dir entstehen keine Kosten. Bereits bezahlte Beträge werden erstattet.' },
+  code_locked: { kicker: 'Sicherheitssperre', tone: 'red', icon: '!', warn: true, button: 'Auftrag ansehen', after: 'Zu deiner Sicherheit ist die Code-Eingabe gesperrt, bis unser Team den Fall geprüft hat.' },
+  delivered: { kicker: 'Erledigt', tone: 'green', icon: '✓', button: 'Öffnen', price: true, after: 'Den Beleg findest du in der App beim Auftrag.' },
+  refund: { kicker: 'Erstattung', tone: 'green', icon: '€', button: 'Auftrag ansehen', after: 'Die Gutschrift erscheint je nach Bank in wenigen Werktagen auf deinem Konto.' },
+  // Konto und Prüfung
+  verified: { kicker: 'Prüfung bestanden', tone: 'green', icon: '✓', button: 'BringMove öffnen',
+    steps: ['Lege fest, wann du fährst (Profil → Verfügbarkeit).', 'Geh online – neue Anfragen in deiner Nähe erscheinen auf der Startseite.', 'Gib ein Angebot ab. Nimmt der Kunde an, bekommst du sofort Bescheid.'] },
+  rejected: { kicker: 'Prüfung nicht bestanden', tone: 'orange', icon: '!', button: 'Unterlagen erneut einreichen', after: 'Du kannst deine Unterlagen einmal erneut einreichen.' },
+  suspended: { kicker: 'Konto gesperrt', tone: 'red', icon: '!', warn: true, button: 'Fall ansehen' },
+  identity_ok: { kicker: 'Identität bestätigt', tone: 'green', icon: '✓', button: 'Jetzt Transport buchen' },
+  identity_rejected: { kicker: 'Identität nicht bestätigt', tone: 'orange', icon: '!', button: 'Hilfe kontaktieren' },
+  selfie_due: { kicker: 'Live-Selfie', tone: 'orange', icon: '!', button: 'Selfie aufnehmen' },
+  team_removed: { kicker: 'Team', tone: 'orange', icon: '!', button: 'BringMove öffnen' },
+  // Geld
+  payout_paid: { kicker: 'Auszahlung', tone: 'green', icon: '€', button: 'Verdienst ansehen', after: 'Je nach Bank ist das Geld in 1–2 Werktagen auf deinem Konto.' },
+  payout_failed: { kicker: 'Auszahlung fehlgeschlagen', tone: 'red', icon: '!', warn: true, button: 'Auszahlungskonto prüfen' },
+  payout_account: { kicker: 'Sicherheit', tone: 'orange', icon: '!', warn: true, button: 'Auszahlungskonto ansehen' },
+  // Support
+  case_question: { kicker: 'Rückfrage vom Support', tone: 'blue', icon: '?', button: 'Jetzt antworten', after: 'Antworte direkt in der App beim Fall – so landet deine Antwort beim richtigen Ansprechpartner.' },
+  case_closed: { kicker: 'Fall abgeschlossen', tone: 'green', icon: '✓', button: 'Fall ansehen' },
 };
 const euro = (c: number | null | undefined) => c == null ? '–' : (c / 100).toFixed(2).replace('.', ',') + ' €';
 const isoToDe = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 
-export function eventMail(type: string, title: string, body: string, orderId?: string | null, forUserId?: string): Mail | null {
+/** Link in die Web-App (gleiche Ziele wie linkTo in app/src/lib/session.tsx) */
+export function appUrl(link?: { screen: string; params?: Record<string, string> } | null, fallback = '/notifications') {
+  const p = link?.params ?? {};
+  const map: Record<string, string> = {
+    'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
+    'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride',
+    'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
+    'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business',
+  };
+  return `${config.publicUrl}/app${(link && map[link.screen]) || fallback}`;
+}
+/** Ziel ohne mitgeschickten Link: passend zum Ereignis */
+const DEFAULT_TARGET: Record<string, string> = {
+  verified: '/driver', rejected: '/driver/onboarding', suspended: '/driver', identity_ok: '/customer/request', identity_rejected: '/help', selfie_due: '/driver/selfie',
+  payout_paid: '/driver/earnings', payout_failed: '/driver/payout-account', payout_account: '/driver/payout-account', team_removed: '/driver', cancelled: '/driver',
+  offer_accepted: '/driver/ride', ride_assigned: '/driver/ride', rescheduled: '/driver/ride', direct_booking: '/driver',
+};
+
+export function eventMail(type: string, title: string, body: string, orderId?: string | null, forUserId?: string, link?: { screen: string; params?: Record<string, string> } | null): Mail | null {
   const cfg = EVENT_MAIL[type];
   if (!cfg) return null;
   const o = orderId ? one('SELECT title, pickup_district, drop_district, win_date, win_slot, price_cents, service_cents, customer_id FROM orders WHERE id = ?', orderId) : null;
+  const isCustomer = !!o && forUserId === o.customer_id;
   // Kunde sieht den Endpreis inkl. Servicepauschale (pricing.ts), Anbieter seinen Preis
-  const shown = o && o.price_cents != null ? (forUserId && forUserId === o.customer_id ? orderCustomerCents(o) : o.price_cents) : null;
-  const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`], ...(shown != null ? [['Preis', euro(shown)] as [string, string]] : [])] : [];
+  const shown = o && o.price_cents != null ? (isCustomer ? orderCustomerCents(o) : o.price_cents) : null;
+  const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`],
+    ...(shown != null && (cfg.price || isCustomer) ? [[isCustomer ? 'Preis' : 'Dein Preis', euro(shown)] as [string, string]] : [])] : [];
+  const target = link ? appUrl(link) : orderId && isCustomer ? appUrl({ screen: 'customer/order', params: { id: orderId } }) : appUrl(null, DEFAULT_TARGET[type] ?? '/notifications');
   return {
-    subject: title, heading: title, preheader: body, lines: cfg.warn ? [] : [body],
+    subject: title, heading: title, preheader: body, kicker: cfg.kicker, tone: cfg.tone, icon: cfg.icon,
+    lines: cfg.warn ? [] : [body],
     ...(cfg.warn ? { note: { tone: 'warn' as const, text: body } } : {}),
-    details,
-    after: [cfg.after ?? 'Alle Details findest du in der BringMove-App.'],
+    details, steps: cfg.steps,
+    button: { label: cfg.button ?? 'In der App ansehen', url: target },
+    after: cfg.after ? [cfg.after] : [],
   };
 }
 
-export function notifyEmail(userId: string, n: { type: string; title: string; body: string; important?: boolean; orderId?: string | null }) {
+export function notifyEmail(userId: string, n: { type: string; title: string; body: string; important?: boolean; orderId?: string | null; link?: { screen: string; params?: Record<string, string> } }) {
   if (!EVENT_MAIL[n.type]) return;
   const u = one('SELECT email, settings, deleted_at FROM users WHERE id = ?', userId);
   if (!u || u.deleted_at) return;
   const s = JSON.parse(u.settings || '{}');
   if (!n.important && (s.updates === false || s.emails === false)) return;
-  const mail = eventMail(n.type, n.title, n.body, n.orderId, userId);
+  const mail = eventMail(n.type, n.title, n.body, n.orderId, userId, n.link);
   if (mail) void sendSafe(u.email, 'event', mail);
 }
 
@@ -230,6 +319,7 @@ export function sendDigests() {
     void sendSafe(u.email, 'digest', {
       subject: wanted.length === 1 ? wanted[0].title : `${wanted.length} neue Benachrichtigungen bei BringMove`,
       heading: wanted.length === 1 ? 'Neu bei BringMove' : `${wanted.length} neue Benachrichtigungen`,
+      kicker: 'Zusammenfassung', tone: 'blue', icon: '✉',
       preheader: wanted[wanted.length - 1].title,
       lines: ['Das ist passiert, seit du zuletzt in der App warst:'],
       details: shown.map(n => [n.title, n.body] as [string, string]),

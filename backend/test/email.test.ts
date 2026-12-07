@@ -117,3 +117,16 @@ test('Postausgang ist für den Support einsehbar', async () => {
   assert.ok(Array.isArray(r.body) && r.body.length > 0);
   assert.ok(all('SELECT * FROM email_outbox').every(m => m.status === 'dev-outbox'));
 });
+
+test('Ereignis-Mails: gestaltet, mit Statuszeile und direktem Link in die App', async () => {
+  const { eventMail, renderMail } = await import('../src/email.ts');
+  const m = eventMail('offer_accepted', 'Dein Angebot wurde angenommen', 'Sessel · Abholung 10:00–12:00 Uhr', null, undefined, { screen: 'driver/ride' })!;
+  assert.equal(m.kicker, 'Neuer Auftrag'); assert.equal(m.tone, 'green'); assert.ok(m.steps!.length >= 3);
+  assert.match(m.button!.url, /\/app\/driver\/ride$/);
+  const r = renderMail(m);
+  assert.match(r.html, /So geht es weiter/); assert.match(r.html, /Neuer Auftrag/);
+  assert.match(r.text, /1\. Die genaue Abholadresse/); assert.match(r.text, /Fahrt öffnen: http/);
+  const warn = renderMail(eventMail('payout_account', 'Auszahlungskonto geändert', 'Warst du das nicht?')!);
+  assert.match(warn.html, /\/app\/driver\/payout-account/);
+  assert.doesNotMatch(warn.html, /Falls der Button nicht funktioniert/, 'Ersatzlink nur bei Einmal-Links');
+});

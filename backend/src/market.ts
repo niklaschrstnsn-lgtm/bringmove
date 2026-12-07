@@ -698,7 +698,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     }
     // „Neueste“: höchstens TOP_SLOTS Top-Anzeigen stehen oben (stündlich wechselnd, gekennzeichnet); bei Preis-Sortierung zählt nur der Preis
     const newest = q.sort !== 'price_asc' && q.sort !== 'price_desc';
-    const tops = newest ? pickTops(all(`${select} AND COALESCE(i.top_until, 0) > ?`, ...sp, now())) : [];
+    const tops = newest ? pickTops(all(`${select} AND COALESCE(i.top_until, 0) > ?`, ...sp, now()) as (Row & { id: string })[]) : [];
     const ex = tops.length ? ` AND i.id NOT IN (${tops.map(() => '?').join(',')})` : '', exP = tops.map(t => t.id);
     const order = q.sort === 'price_asc' ? 'i.price_cents ASC, i.published_at DESC' : q.sort === 'price_desc' ? 'i.price_cents DESC, i.published_at DESC' : 'i.published_at DESC';
     const total = one(`SELECT COUNT(*) n FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`, ...p)!.n;
