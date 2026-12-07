@@ -171,7 +171,7 @@ const vars = {
   storeBadges: storeBadges(),
   storeBadgesLight: storeBadges('store--light'),
   appState: appsLive ? 'live' : 'soon',
-  webApp: config.webApp || '#app',
+  webApp: config.webApp || '/#app',
   webAppRegisterDriver: config.webApp ? `${config.webApp}register?role=driver` : '#anmelden',
   webAppRegisterCompany: config.webApp ? `${config.webApp}register?role=company` : '/fahrer/?rolle=company#anmelden',
   contactEmail: config.contact.email
