@@ -1177,3 +1177,12 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .lp-note { position: static; order: 9; text-align: right; margin-top: -6px; }
 .app-cta-web { margin-top: 22px; }
 .app-cta .app-cta-note { margin-top: 26px; font-size: .98rem; }
+
+/* Store-Buttons auf dem Handy nebeneinander */
+@media (max-width: 559px) {
+  .stores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .store { min-width: 0; gap: 8px; padding: 8px 10px; min-height: 50px; }
+  .store svg { flex-shrink: 0; width: 20px; height: 20px; }
+  .store span { font-size: .9rem; white-space: nowrap; min-width: 0; }
+  .store small { font-size: .62rem; }
+}

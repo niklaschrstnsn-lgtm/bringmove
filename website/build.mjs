@@ -191,6 +191,8 @@ const pages = [];
 
 function render(html, page) {
   for (let i = 0; i < 4; i++) html = html.replace(/\{\{> ([\w-]+)\}\}/g, (_, n) => partial(n));
+  // Vorstart-Texte: {{#waitlist}}Text im Vorstart{{else}}Text ab App-Start{{/waitlist}}
+  html = html.replace(/\{\{#waitlist\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/waitlist\}\}/g, (_, w, l) => WAITLIST ? w : l);
   html = html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in page ? page[k] : k in vars ? vars[k] : (() => { throw new Error(`Unbekannte Variable ${m} in ${page.path}`); })()));
   html = html.replace(/<bm-photo ([^>]*)><\/bm-photo>/g, (_, a) => photo(attrs(a)));
   html = html.replace(/<bm-icon ([^>]*)><\/bm-icon>/g, (_, a) => { const o = attrs(a); return icon(o.name, { size: +(o.size || 24), cls: o.class || '', label: o.label || '' }); });
