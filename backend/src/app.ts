@@ -612,14 +612,14 @@ export async function buildApp(): Promise<FastifyInstance> {
   if (config.webAppDir && existsSync(resolve(config.webAppDir, 'index.html'))) {
     const webRoot = resolve(config.webAppDir);
     const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8').replace('</head>',
-      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1351E8"><meta name="apple-mobile-web-app-capable" content="yes">' +
+      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1E40AF"><meta name="apple-mobile-web-app-capable" content="yes">' +
       '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="/app/apple-touch-icon.png"></head>');
     const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(indexHtml); };
     app.get('/app', async (_req, reply) => reply.redirect('/app/'));
     app.get('/app/', async (_req, reply) => sendIndex(reply));
     app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
       name: 'BringMove', short_name: 'BringMove', description: 'Transporte in Darmstadt – geprüfte Fahrer bringen deine Einkäufe.',
-      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1351E8', lang: 'de',
+      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1E40AF', lang: 'de',
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));
     await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,

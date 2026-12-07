@@ -346,7 +346,7 @@ export const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: '#fff' },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', ...shadow },
   bellDot: { position: 'absolute', top: 0, right: 1, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
-  pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 22 },
+  pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
   btn: { minHeight: 52, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   btnShadow: { shadowColor: C.blue, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },

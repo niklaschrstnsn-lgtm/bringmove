@@ -76,7 +76,7 @@ export function Steps() {
 export function BookButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Jetzt Lieferung buchen"
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.blue, borderRadius: 34, minHeight: 66, paddingHorizontal: 18, gap: 12,
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.blue, borderRadius: 14, minHeight: 66, paddingHorizontal: 18, gap: 12,
         shadowColor: C.blue, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }, pressed && { transform: [{ scale: 0.98 }], backgroundColor: C.blueDark }]}>
       <Icon name="box" size={28} color="#fff" strokeWidth={2.2} />
       <View style={{ width: 1.5, height: 32, backgroundColor: 'rgba(255,255,255,0.55)' }} />
@@ -92,7 +92,7 @@ export function RegisterCards() {
   const stack = width < 350;
   const card = (icon: 'user' | 'car', title: string, sub: string, role: 'customer' | 'driver', tint: boolean) => (
     <Pressable key={role} onPress={() => router.push({ pathname: '/register', params: { role } })} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ flex: 1, borderRadius: 20, padding: 14, gap: 8, borderWidth: 1, borderColor: tint ? '#CFDCFA' : C.line, backgroundColor: tint ? '#EEF3FF' : '#fff', ...shadow }, pressed && { transform: [{ scale: 0.98 }] }]}>
+      style={({ pressed }) => [{ flex: 1, borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: tint ? '#CFDCFA' : C.line, backgroundColor: tint ? '#EEF3FF' : '#fff', ...shadow }, pressed && { transform: [{ scale: 0.98 }] }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {icon === 'user' ? <IconFill name="user" size={34} color={C.navy} /> : <Icon name="car" size={36} color={C.navy} strokeWidth={2.2} />}
         <View style={{ flex: 1 }} /><Icon name="right" size={20} />
@@ -118,7 +118,7 @@ export function LoginBlock() {
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /><T size={15} color={C.muted}>Du hast bereits ein Konto?</T><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /></View>
       <Pressable onPress={() => router.push('/login')} accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.navy, borderRadius: 30, minHeight: 58, paddingHorizontal: 22, backgroundColor: '#fff' }, pressed && { backgroundColor: C.soft2 }]}>
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.navy, borderRadius: 12, minHeight: 58, paddingHorizontal: 22, backgroundColor: '#fff' }, pressed && { backgroundColor: C.soft2 }]}>
         <Icon name="login" size={26} /><T w="bold" size={19} color={C.navy} center style={{ flex: 1 }}>Anmelden</T><Icon name="right" size={22} />
       </Pressable>
     </View>
@@ -128,7 +128,7 @@ export function LoginBlock() {
 /* ---------- Fahrerwerbung ---------- */
 export function DriverPromo({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 22, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 16, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
       <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
       <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
         <T w="bold" size={18} color={C.navy}>Fahrgeld verdienen?</T>

@@ -84,9 +84,9 @@ export type Mail = {
 };
 
 /* Farben wie in der App (app/src/lib/theme.ts) */
-const B = { blue: '#1351E8', navy: '#0B1F5B', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F2F5FB', orangeBg: '#FDEEE3', orange: '#9A4410' };
+const B = { blue: '#1E40AF', navy: '#0B1F5B', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F2F5FB', orangeBg: '#FDEEE3', orange: '#9A4410' };
 const TONES: Record<Tone, { fg: string; bg: string; bar: string }> = {
-  blue: { fg: '#1351E8', bg: '#E8EFFE', bar: '#1351E8' },
+  blue: { fg: '#1E40AF', bg: '#E8EFFE', bar: '#1E40AF' },
   green: { fg: '#0E7A43', bg: '#E3F6EC', bar: '#16A35A' },
   orange: { fg: '#9A4410', bg: '#FDEEE3', bar: '#E8772E' },
   red: { fg: '#B42318', bg: '#FDE8E7', bar: '#D92D20' },
