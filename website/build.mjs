@@ -18,6 +18,8 @@ import { artwork } from './src/artwork.mjs';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const SRC = join(ROOT, 'src'), OUT = join(ROOT, 'dist');
 const RELEASE = process.argv.includes('--release');
+/* LAUNCH_MODE=waitlist: Vorstart nur mit Warteliste – ohne AGB-Seite, offene Hinweise werden ausgeblendet statt markiert */
+const WAITLIST = process.env.LAUNCH_MODE === 'waitlist';
 const todos = [];
 
 /* ---------------- Fachliche Regeln aus dem Backend ---------------- */
@@ -191,7 +193,8 @@ function render(html, page) {
   html = html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in page ? page[k] : k in vars ? vars[k] : (() => { throw new Error(`Unbekannte Variable ${m} in ${page.path}`); })()));
   html = html.replace(/<bm-photo ([^>]*)><\/bm-photo>/g, (_, a) => photo(attrs(a)));
   html = html.replace(/<bm-icon ([^>]*)><\/bm-icon>/g, (_, a) => { const o = attrs(a); return icon(o.name, { size: +(o.size || 24), cls: o.class || '', label: o.label || '' }); });
-  html = html.replace(/<bm-todo>([\s\S]*?)<\/bm-todo>/g, (_, t) => { todos.push(`${page.path}: ${t.replace(/<[^>]+>/g, '')}`); return `<span class="todo" title="Offener Inhalt – vor Veröffentlichung ergänzen">${t}</span>`; });
+  html = html.replace(/<bm-todo>([\s\S]*?)<\/bm-todo>/g, (_, t) => { todos.push(`${page.path}: ${t.replace(/<[^>]+>/g, '')}`); return WAITLIST ? '' : `<span class="todo" title="Offener Inhalt – vor Veröffentlichung ergänzen">${t}</span>`; });
+  if (WAITLIST) html = html.replace(/\s*<li><a href="\/agb\/">AGB<\/a><\/li>/g, '');
   html = html.replace(/(href|src)="(\/assets\/[^"]+)"/g, (m, k, p) => assetMap[p] ? `${k}="${assetMap[p]}"` : m);
   return html;
 }
@@ -210,6 +213,7 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
   const meta = JSON.parse(m[1]);
   const rel = relative(join(SRC, 'pages'), file).split('\\').join('/');
   const path = rel === 'index.html' ? '/' : rel === '404.html' ? '/404.html' : '/' + rel.replace(/index\.html$/, '');
+  if (WAITLIST && path === '/agb/') continue;
   const legalKey = meta.legal;
   const noindex = meta.noindex || (legalKey && !config.legalReady[legalKey]) || path === '/404.html';
   if (legalKey && !config.legalReady[legalKey]) todos.push(`${path}: Rechtstext ist ein Entwurf (legalReady.${legalKey} = false)`);
@@ -257,8 +261,6 @@ if (uniq.length) {
   for (const t of uniq) console.log('  • ' + t);
 }
 writeFileSync(join(ROOT, '.open-items.json'), JSON.stringify(uniq, null, 2));
-/* LAUNCH_MODE=waitlist: Vorstart nur mit Warteliste (keine Web-App, keine Verträge) – Pflicht sind dann nur Impressum und Datenschutz */
-const WAITLIST = process.env.LAUNCH_MODE === 'waitlist';
 const blocking = WAITLIST ? uniq.filter(t => t.startsWith('/impressum/') || t.startsWith('/datenschutz/') || t.startsWith('SITE_URL') || t.startsWith('Kontakt-E-Mail')) : uniq;
 if (RELEASE && WAITLIST) console.log(`\nWartelisten-Start: geprüft werden nur Impressum und Datenschutz (${blocking.length} offen).`);
 if (RELEASE && blocking.length) { console.error('\n✗ Release-Build abgebrochen: Bitte die offenen Punkte erledigen.' + (WAITLIST ? '\n  ' + blocking.join('\n  ') : '')); process.exit(1); }
