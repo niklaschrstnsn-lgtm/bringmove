@@ -21,7 +21,7 @@
         <h1 id="hero-title" class="display"><span class="line"><span>Dein Auto. Deine Zeit.</span></span> <span class="line"><span class="hl">Dein Neben&shy;verdienst.</span></span></h1>
         <p class="lead">Übernimm private Abholungen und Lieferungen in deiner Nähe – mit deinem eigenen Auto und nur dann, wenn es dir passt. Du siehst die Aufträge, nennst deinen Preis und entscheidest selbst.</p>
         <div class="cta-row">
-          <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">Jetzt als Fahrer registrieren <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">{{#waitlist}}Jetzt als Fahrer vormerken{{else}}Jetzt als Fahrer registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
           <a class="btn btn--ghost-light btn--lg" href="#so">So funktioniert’s</a>
         </div>
         <ul class="hero-ticks">
@@ -74,31 +74,6 @@
     </div>
   </section>
 
-  <!-- ============ FLEXIBILITÄT ============ -->
-  <section class="section section--tight" id="festpreis" aria-labelledby="fp-title">
-    <div class="container">
-      <div class="listing-promo reveal">
-        <div class="lp-copy">
-          <p class="kicker">Neu: Dein eigenes Angebot</p>
-          <h2 id="fp-title" class="h2">Biete dich mit Festpreis an.</h2>
-          <p class="sub">Neben Angeboten auf Anfragen kannst du dich selbst anbieten: Kunden finden dich unter „Fahrer mit Festpreis“, schreiben dich an und buchen direkt.</p>
-          <ul class="checks">
-            <li><bm-icon name="check" size="20"></bm-icon><span>Bis zu <b>5 aktive Angebote</b> mit Titel, Beschreibung und Festpreis</span></li>
-            <li><bm-icon name="check" size="20"></bm-icon><span>Du legst fest: maximale Größe, Stadtteile und wie viele Helfer du mitbringst</span></li>
-            <li><bm-icon name="check" size="20"></bm-icon><span>Pflicht: ein Foto von dir und von deinem Fahrzeug – das schafft Vertrauen</span></li>
-            <li><bm-icon name="check" size="20"></bm-icon><span>Jede Buchung bestätigst oder lehnst du ab. Es gelten die üblichen {{feePercent}} Vermittlungsprovision.</span></li>
-          </ul>
-        </div>
-        <div class="lp-card" aria-hidden="true">
-          <div class="lp-head"><span class="lp-av">JM</span><div><b>Kombi-Transporte Darmstadt</b><small>Jonas M. · Kombi</small></div></div>
-          <div class="lp-price"><b>29,00 €</b><small>Festpreis</small></div>
-          <div class="lp-tags"><span>bis Größe M</span><span>1 Helfer</span><span>Bessungen, Mitte, Ost</span></div>
-          <div class="lp-btns"><span class="lp-btn lp-btn--ghost">Anschreiben</span><span class="lp-btn">Buchen</span></div>
-          <p class="lp-note">Beispiel</p>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <section class="section section--tint" id="flexibel" aria-labelledby="flex-title">
     <div class="container">
@@ -112,7 +87,6 @@
         <article class="tile reveal"><bm-icon name="car" size="28"></bm-icon><h3>Dein eigenes Auto</h3><p>BringMove stellt keine Fahrzeuge – du fährst mit deinem eigenen, vom Kleinwagen bis zum Transporter.</p></article>
         <article class="tile reveal"><bm-icon name="route" size="28"></bm-icon><h3>Dein Einsatzgebiet</h3><p>Du legst deinen Standort und einen Umkreis von {{radiusRange}} fest. Neue Aufträge darin meldet dir die App – auf Wunsch auch, wenn du offline bist.</p></article>
         <article class="tile reveal"><bm-icon name="calendar" size="28"></bm-icon><h3>Gut planbar</h3><p>Zwei-Stunden-Zeitfenster, teils bis zu 14 Tage im Voraus.</p></article>
-        <article class="tile tile--pink reveal"><bm-icon name="users" size="28"></bm-icon><h3>Nachbarschaftlich</h3><p>Du hilfst Menschen in deiner Stadt und gibst gebrauchten Dingen ein zweites Leben.</p></article>
       </div>
     </div>
   </section>
@@ -136,17 +110,17 @@
   </section>
 
   <!-- ============ SO WIRST DU FAHRER ============ -->
-  <section class="section section--dark" id="werden" aria-labelledby="werden-title">
+  <section class="section" id="werden" aria-labelledby="werden-title">
     <div class="container werden">
       <header class="section-head reveal">
-        <p class="kicker kicker--light">In fünf Schritten</p>
+        <p class="kicker">In vier Schritten</p>
         <h2 id="werden-title" class="h2">So wirst du BringMove-Fahrer.</h2>
-        <p class="sub">Die Registrierung läuft vollständig in der App – direkt im Browser, ohne Download.</p>
+        <p class="sub">{{#waitlist}}Die Registrierung startet bald – direkt im Browser, ohne Download. Trag dich jetzt ein, dann melden wir uns.{{else}}Die Registrierung läuft vollständig in der App – direkt im Browser, ohne Download.{{/waitlist}}</p>
         <img class="werden-glow" src="/assets/img/logo-glow.webp" width="600" height="516" alt="" loading="lazy" decoding="async">
       </header>
       <ol class="timeline">
-        <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p><h3>App öffnen</h3><p><a href="{{webAppRegisterDriver}}">BringMove im Browser öffnen</a> – auf dem Handy oder am Computer. Apps für iPhone und Android folgen.</p></div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren in fünf Schritten</h3><p>Persönliche Daten · Ausweis (Vorder- und Rückseite) · Führerschein (Vorder- und Rückseite) · Live-Selfie · Fahrzeug mit Typ, Kennzeichen und Ladefläche.</p></div></li>
+        <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p>{{#waitlist}}<h3>Auf die Warteliste</h3><p><a href="#anmelden">Trag dich ein</a> – wir melden uns, sobald die Registrierung in Darmstadt startet.</p>{{else}}<h3>App öffnen</h3><p><a href="{{webAppRegisterDriver}}">BringMove im Browser öffnen</a> – auf dem Handy oder am Computer. Apps für iPhone und Android folgen.</p>{{/waitlist}}</div></li>
+        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren</h3><p>Persönliche Daten · Ausweis (Vorder- und Rückseite) · Führerschein (Vorder- und Rückseite) · Live-Selfie · Fahrzeug mit Typ, Kennzeichen und Ladefläche.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Wir prüfen Ausweis, Führerschein, Selfie und Fahrzeugdaten – meist innerhalb von 1–2 Werktagen. Du bekommst Bescheid, sobald du freigeschaltet bist.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; losfahren</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
       </ol>
@@ -177,7 +151,7 @@
     <div class="container company">
       <header class="section-head reveal">
         <p class="kicker">Für Unternehmen</p>
-        <h2 id="firma-title" class="h2">Du hast ein Transportunternehmen?</h2>
+        <h2 id="firma-title" class="h2">Du hast ein Transport&shy;unternehmen?</h2>
         <p class="sub">Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister können BringMove genauso nutzen wie private Fahrer: Aufträge in Darmstadt und Umgebung ansehen, eigene Preise anbieten und selbst entscheiden, was ihr übernehmt.</p>
       </header>
       <div class="company-grid">
@@ -197,8 +171,8 @@
           <figure class="company-photo"><img src="/assets/img/photos/transporter-gurte-760.webp" srcset="/assets/img/photos/transporter-gurte-760.webp 760w, /assets/img/photos/transporter-gurte-1400.webp 1400w" sizes="(min-width: 900px) 480px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Fahrer sichert Sessel, Waschmaschine und Fahrrad mit Spanngurten in einem Transporter"></figure>
           <h3>Abrechnung</h3>
           <p>Die Vergütung geht auf das Konto deines Unternehmens. Es gilt dasselbe Modell wie für private Fahrer: {{feePercent}} Vermittlungsprovision, Auszahlung ab {{minPayout}} Guthaben, keine Anmelde- oder Monatsgebühr.</p>
-          <p>Zum Start meldet sich das Unternehmen mit einem Konto an. Wer im Auftrag fährt, steht im Angebot für den Kunden sichtbar unter eurem Firmennamen.</p>
-          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">Unternehmen registrieren <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <p>Deine Fahrer lädst du per Einladungscode in dein Team ein und teilst ihnen Fahrten zu. Für Kunden erscheint jedes Angebot unter eurem Firmennamen.</p>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">{{#waitlist}}Firma vormerken{{else}}Unternehmen registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
         </div>
       </div>
     </div>
@@ -212,21 +186,16 @@
         <h2 id="faq-title" class="h2">Fragen von Fahrern</h2>
       </header>
       <div class="faq" data-faq>
-        <details class="faq-item"><summary>Wie kann ich Fahrer werden?</summary><div class="faq-a"><p>Öffne BringMove im Browser und registriere dich als Fahrer oder Unternehmen. Du gibst deine Daten an, fotografierst Ausweis und Führerschein, machst ein Live-Selfie und trägst dein Fahrzeug ein. Nach der Prüfung kannst du loslegen.</p></div></details>
+        <details class="faq-item"><summary>Wie kann ich Fahrer werden?</summary><div class="faq-a"><p>{{#waitlist}}Trag dich jetzt auf die Warteliste ein. Sobald es losgeht, registrierst du dich im Browser als Fahrer oder Unternehmen.{{else}}Öffne BringMove im Browser und registriere dich als Fahrer oder Unternehmen.{{/waitlist}} Du gibst deine Daten an, fotografierst Ausweis und Führerschein, machst ein Live-Selfie und trägst dein Fahrzeug ein. Nach der Prüfung kannst du loslegen.</p></div></details>
         <details class="faq-item"><summary>Muss ich ein eigenes Auto besitzen?</summary><div class="faq-a"><p>Du brauchst ein Auto, mit dem du die Aufträge fährst – BringMove stellt keine Fahrzeuge. In der App hinterlegst du Fahrzeugtyp, Kennzeichen und Ladefläche. Ändern sich Fahrzeugtyp oder Kennzeichen, gibt es eine kurze Neuprüfung. <bm-todo>Regel zu Fahrzeugen, die nicht auf den Fahrer zugelassen sind, ergänzen.</bm-todo></p></div></details>
         <details class="faq-item"><summary>Kann ich mich selbst mit Festpreis anbieten?</summary><div class="faq-a"><p>Ja. Nach der Prüfung legst du in der App bis zu 5 aktive Angebote an: Titel, Beschreibung, Festpreis, maximale Größe, die Stadtteile, in denen du fährst, und wie viele Helfer du mitbringst – dazu ein Foto von dir und von deinem Fahrzeug. Kunden können dich anschreiben und direkt buchen. Du bestätigst jede Buchung oder lehnst sie ab; dann wird die Anfrage für andere Fahrer sichtbar. Es gilt dieselbe Vermittlungsprovision von {{feePercent}}.</p></div></details>
-        <details class="faq-item"><summary>Wie verdiene ich Geld?</summary><div class="faq-a"><p>Du gibst für einen Auftrag ein Angebot mit deinem Preis ab. Nimmt der Kunde es an und lieferst du den Gegenstand, erhältst du die vereinbarte Vergütung. Wie viel du verdienst, hängt davon ab, wie oft du fährst und welche Preise du anbietest – feste Einnahmen versprechen wir nicht.</p></div></details>
         <details class="faq-item"><summary>Kann ich selbst entscheiden, welche Aufträge ich annehme?</summary><div class="faq-a"><p>Ja. Du entscheidest, wann du online gehst und für welche Aufträge du ein Angebot abgibst. Musst du einen angenommenen Auftrag doch absagen, wird die Anfrage für andere Fahrer wieder geöffnet – für Kunden ist Verlässlichkeit aber wichtig.</p></div></details>
         <details class="faq-item"><summary>Welche Aufträge sehe ich?</summary><div class="faq-a"><p>Aufträge in deinem Einsatzgebiet: Du legst in der App deinen Standort und einen Umkreis von {{radiusRange}} fest. Neue und wieder freie Aufträge darin meldet dir die App. Zu jedem Auftrag siehst du die Entfernung, Größe, Fotos, Zeitfenster, Stockwerke mit oder ohne Aufzug und ob der Kunde Helfer zum Tragen wünscht. Wenn du willst, kannst du dir auch alle Aufträge im Startgebiet anzeigen lassen. Hat der Kunde den Link zur Anzeige eingefügt, öffnest du sie direkt aus dem Auftrag; dazu gibt der Kunde das Gewicht grob an (leicht, mittel, schwer oder „weiß ich nicht“).</p></div></details>
-        <details class="faq-item"><summary>Was ist mit Tragehilfe?</summary><div class="faq-a"><p>Kunden können bis zu zwei Helfer zum Tragen wünschen. Das siehst du schon im Auftrag. Gibst du ein Angebot ab, bringst du die Helfer mit – berücksichtige das in deinem Preis.</p></div></details>
-        <details class="faq-item"><summary>Wie funktioniert die Registrierung?</summary><div class="faq-a"><p>In der App in fünf Schritten: persönliche Daten wie im Ausweis, Fotos von Vorder- und Rückseite deines Ausweises, Fotos von Vorder- und Rückseite deines Führerscheins, ein Live-Selfie und deine Fahrzeugdaten. Danach reichst du alles zur Prüfung ein.</p></div></details>
-        <details class="faq-item"><summary>Welche Voraussetzungen gelten?</summary><div class="faq-a"><p>Du bist mindestens 18 Jahre alt, hast einen gültigen Führerschein und Ausweis, ein Auto für die Fahrten und ein Smartphone mit Kamera und Standortfreigabe. Die Aufträge liegen in Darmstadt und Umgebung.</p></div></details>
         <details class="faq-item"><summary>Wie werde ich freigeschaltet?</summary><div class="faq-a"><p>Wir prüfen deinen Ausweis, deinen Führerschein, dein Live-Selfie und deine Fahrzeugdaten. Das dauert meist 1–2 Werktage. Danach kannst du online gehen. Wird die Prüfung nicht bestätigt, kannst du deine Unterlagen erneut einreichen. Von Zeit zu Zeit bittet dich die App um ein neues Live-Selfie.</p></div></details>
         <details class="faq-item"><summary>Wie funktioniert die Vergütung?</summary><div class="faq-a"><p>Vereinbart wird der Preis aus deinem angenommenen Angebot. Nach der Übergabe schreibt die App dir den Betrag abzüglich {{feePercent}} Vermittlungsprovision gut. Du hinterlegst einmal dein Konto (IBAN) und beantragst ab {{minPayout}} Guthaben eine Auszahlung – meist ist das Geld nach 1–2 Werktagen da. Ist zu einem Auftrag noch ein Problem offen, wird dieser Betrag erst nach der Klärung freigegeben.</p></div></details>
         <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du fährst mit deinem eigenen Auto – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. BringMove behält von jedem abgeschlossenen Auftrag {{feePercent}} als Vermittlungsprovision ein. Eine Anmelde- oder Monatsgebühr gibt es nicht. Kunden zahlen deinen Preis plus eine Servicepauschale von {{serviceFee}} an BringMove – das geht nicht von deinem Verdienst ab.</p></div></details>
         <details class="faq-item"><summary>Was passiert bei Problemen mit einem Auftrag?</summary><div class="faq-a"><p>Du meldest das Problem direkt in der App – etwa wenn der Verkäufer nicht erreichbar ist, der Gegenstand nicht ins Auto passt oder von der Beschreibung abweicht. Bei Verspätung schlägst du eine neue Zeit vor; bis der Kunde sie bestätigt, gilt das alte Zeitfenster. Der Support ist per Chat erreichbar.</p></div></details>
         <details class="faq-item"><summary>Kann ich als Unternehmen mitmachen?</summary><div class="faq-a"><p>Ja. Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister registrieren sich in der App „Als Transportunternehmen“. Wir prüfen die Firmendaten, einen Nachweis wie Gewerbeanmeldung oder Handelsregisterauszug und die Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung, bei Fahrzeugen über 3,5 t zusätzlich die Güterkraftverkehrserlaubnis. Die Vergütung geht auf das Firmenkonto.</p></div></details>
-        <details class="faq-item"><summary>Wie kann ich mich anmelden?</summary><div class="faq-a"><p>Direkt in der BringMove-App im Browser – ohne Download. Sobald die Apps für iPhone und Android in den Stores sind, kannst du dich dort mit demselben Konto anmelden.</p></div></details>
       </div>
     </div>
   </section>
@@ -238,7 +207,7 @@
         <div class="signup-copy">
           <p class="kicker kicker--light">Fahrer werden</p>
           <h2 id="anmelden-title" class="h2">Sei von Anfang an dabei.</h2>
-          <p>Du willst dich lieber erst später registrieren? Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Apps für iPhone und Android da sind.</p>
+          <p>{{#waitlist}}Trag dich ein – als privater Fahrer oder Unternehmen. Wir melden uns per E-Mail, sobald die Registrierung in Darmstadt startet.{{else}}Du willst dich lieber erst später registrieren? Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Apps für iPhone und Android da sind.{{/waitlist}}</p>
           <ul class="ticks">
             <li><bm-icon name="check" size="18"></bm-icon>Unverbindlich und kostenlos</li>
             <li><bm-icon name="check" size="18"></bm-icon>Nur eine E-Mail zum Start – kein Newsletter</li>
@@ -253,7 +222,7 @@
   </section>
 </main>
 <div class="sticky-cta" data-sticky-cta hidden>
-  <a class="btn btn--primary btn--block" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="sticky_mobile">Jetzt als Fahrer registrieren</a>
+  <a class="btn btn--primary btn--block" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="sticky_mobile">{{#waitlist}}Jetzt als Fahrer vormerken{{else}}Jetzt als Fahrer registrieren{{/waitlist}}</a>
 </div>
 {{> footer-landing}}
 </body>

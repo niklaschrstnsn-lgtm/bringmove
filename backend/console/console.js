@@ -82,10 +82,13 @@
   }
   async function act(fn, ok) { try { await fn(); if (ok) toast(ok); render(); } catch (e) { toast(e.message); } }
 
-  function logout(expired) { if (!expired && token) api('POST', '/staff/logout').catch(() => {}); token = null; me = null; store.set('bm-staff', null); location.hash = ''; renderLogin(expired ? 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' : ''); }
+  function logout(expired) { if (!expired && token) api('POST', '/staff/logout').catch(() => {}); token = null; me = null; store.set('bm-staff', null); loginMsg = expired ? 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' : ''; if (location.hash && location.hash !== '#') location.hash = ''; else renderLogin(); }
 
   /* ---------- Anmeldung ---------- */
-  function renderLogin(msg) {
+  // Hinweis für die nächste Login-Ansicht (übersteht den Seitenwechsel beim Abmelden)
+  let loginMsg = '';
+  function renderLogin(msg = loginMsg) {
+    loginMsg = '';
     const err = el('div', { class: 'error', role: 'alert' }, msg || '');
     const email = el('input', { type: 'email', id: 'email', autocomplete: 'username', required: true });
     const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true });

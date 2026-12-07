@@ -1,9 +1,9 @@
 /* BringMove Support-Konsole – Farben wie in der App (app/src/lib/theme.ts) */
 :root {
-  --blue: #1351E8; --blue-dark: #0D3FC0; --navy: #0B1F5B; --ink: #1B2443; --muted: #4F5B7D;
+  --blue: #1E40AF; --blue-dark: #18348F; --navy: #0B1F5B; --ink: #1B2443; --muted: #4F5B7D;
   --line: #E3E8F3; --soft: #EDF2FE; --soft2: #F5F8FE; --bg: #F5F8FE; --card: #FFFFFF;
   --green: #1C9A47; --green-bg: #E3F5E8; --orange: #D9661F; --orange-bg: #FDEEE3; --red: #D0342C; --red-bg: #FBE7E6;
-  --grey-bg: #ECEFF4; --radius: 12px; --bar: #1351E8;
+  --grey-bg: #ECEFF4; --radius: 12px; --bar: #1E40AF;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); font-size: 15px;
 }
 @media (prefers-color-scheme: dark) {

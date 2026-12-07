@@ -15,8 +15,9 @@
     <div class="contact-grid">
       <article class="contact-card">
         <bm-icon name="headset" size="30"></bm-icon>
-        <h2>Du hast einen laufenden Auftrag</h2>
-        <p>Am schnellsten geht es direkt in der App: <b>Profil → Hilfe</b>. Dort kannst du ein Problem melden, Fotos anhängen, den Stand deines Falls sehen oder mit dem Support chatten.</p>
+        {{#waitlist}}<h2>Fragen zur Warteliste</h2>
+        <p>Du hast dich eingetragen oder willst wissen, wann es in deinem Ort losgeht? Schreib uns eine E-Mail – wir antworten persönlich.</p>{{else}}<h2>Du hast einen laufenden Auftrag</h2>
+        <p>Am schnellsten geht es direkt in der App: <b>Profil → Hilfe</b>. Dort kannst du ein Problem melden, Fotos anhängen, den Stand deines Falls sehen oder mit dem Support chatten.</p>{{/waitlist}}
       </article>
       <article class="contact-card">
         <bm-icon name="mail" size="30"></bm-icon>

@@ -1,7 +1,7 @@
-/* BringMove Design-Tokens – abgeleitet aus den Original-Screens */
+/* BringMove Design-Tokens – abgestimmt mit der Website (Dezember 2026): tiefes Königsblau, Instrument Sans (Text) + Bricolage Grotesque (große Überschriften) */
 export const C = {
-  blue: '#1351E8',
-  blueDark: '#0D3FC0',
+  blue: '#1E40AF',
+  blueDark: '#18348F',
   navy: '#0B1F5B',
   navySoft: '#26345E',
   ink: '#1B2443',
@@ -29,14 +29,14 @@ export const C = {
 };
 
 export const F = {
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
-  extrabold: 'Inter_800ExtraBold',
+  regular: 'InstrumentSans_400Regular',
+  medium: 'InstrumentSans_500Medium',
+  semibold: 'InstrumentSans_600SemiBold',
+  bold: 'InstrumentSans_700Bold',
+  extrabold: 'BricolageGrotesque_700Bold', // große Überschriften
 };
 
-export const R = { card: 18, field: 14, pill: 26, chip: 14 };
+export const R = { card: 16, field: 12, pill: 12, chip: 10 };
 
 export const shadow = {
   shadowColor: '#0B1F5B',
