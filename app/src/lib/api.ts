@@ -98,10 +98,12 @@ export type Me = {
   /** Profilbild (nur Kunden), sonst null */
   avatarUrl?: string | null;
   company?: Company | null;
+  /** Teamfahrer: für welches Unternehmen */
+  employer?: { id: string; name: string } | null;
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number };
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number };
 };
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
@@ -130,6 +132,9 @@ export type Order = {
   myOffer?: { id: string; price: number; helpers: number | null; status: string; at: number } | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
+  assembly?: { kind: string; label: string } | null;
+  /** Firmenkonto: welcher Teamfahrer fährt; Teamfahrer: für welches Unternehmen */
+  assignedTo?: { id: string; name: string } | null; forCompany?: string | null;
   weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;
   direct?: { listingId: string; listingTitle: string; price: number; driver: DriverPublic | null; waiting: boolean } | null;
 };
@@ -224,3 +229,11 @@ export type MarketQuery = Partial<Record<'q' | 'kind' | 'cat' | 'cond' | 'min' |
 export type SavedSearch = { id: string; name: string; query: MarketQuery; summary: string; notify: boolean; createdAt: number; newCount: number };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number;
   kinds: Record<string, string>; attributes: Record<string, MarketAttrDef[]>; promotions: { id: 'bump' | 'highlight' | 'top'; label: string; price: number; days: number; text: string }[] };
+
+/** Team eines Transportunternehmens */
+export type TeamMember = { id: string; name: string; plate: string | null; status: 'ready' | 'selfie' | 'documents' | 'pending' | 'rejected' | 'suspended'; ridesDone: number; ridesPlanned: number };
+export type Team = {
+  company: string; capacity: number; self: { id: string; name: string };
+  members: TeamMember[]; invites: { code: string; name: string; createdAt: number }[];
+  rides: { id: string; title: string; status: string; date: string; slot: string; from: string; to: string; assignedTo: { id: string; name: string } | null }[];
+};

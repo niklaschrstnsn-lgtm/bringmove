@@ -7,6 +7,7 @@
  * Über eine Anfahrtspauschale für den Fahrer entscheidet der Support im Fall (keine Automatik). */
 import { one, run, tx, now, type Row } from './db.ts';
 import { fail, str, slotAvailable } from './domain.ts';
+import { canDrive } from './team.ts';
 import { notify, postMessage } from './messaging.ts';
 import type { Auth } from './auth.ts';
 
@@ -25,7 +26,7 @@ const nextCaseId = () => `BM-${2051 + one('SELECT COUNT(*) n FROM cases')!.n}`;
 /** Fahrer meldet: Abholung bzw. Übergabe nicht möglich */
 export function reportIssue(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = one('SELECT * FROM orders WHERE id = ?', orderId);
-  if (!o || o.driver_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (!o || !canDrive(o, auth.userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   const stage = PICKUP_STATES.includes(o!.status) ? 'pickup' : DELIVERY_STATES.includes(o!.status) ? 'delivery' : fail(409, 'state', 'Für diesen Auftrag kann gerade kein Problem gemeldet werden.');
   if (o!.issue_at && !o!.issue_resolved_at) fail(409, 'issue_open', 'Du hast bereits ein Problem gemeldet. Der Support kümmert sich.');
   const reason = String(b.reason ?? '');
@@ -68,7 +69,7 @@ export function reschedule(auth: Auth, orderId: string, b: Record<string, any>) 
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `Neuer Termin vereinbart: ${date.split('-').reverse().join('.')}, ${slot} Uhr`, now());
     if (o!.issue_case_id) run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', o!.issue_case_id, 'Kunde hat einen neuen Termin vereinbart', now());
   });
-  notify(o!.driver_id, { orderId, type: 'rescheduled', important: true, title: 'Neuer Termin vereinbart', body: `${o!.title}: ${date.split('-').reverse().join('.')}, ${slot} Uhr (${o!.issue_stage === 'pickup' ? 'Abholung' : 'Lieferung'})`, link: { screen: 'driver/ride' } });
+  for (const to of new Set([o!.driver_id, o!.assigned_driver_id].filter(Boolean))) notify(to, { orderId, type: 'rescheduled', important: true, title: 'Neuer Termin vereinbart', body: `${o!.title}: ${date.split('-').reverse().join('.')}, ${slot} Uhr (${o!.issue_stage === 'pickup' ? 'Abholung' : 'Lieferung'})`, link: { screen: 'driver/ride' } });
   return { ok: true };
 }
 

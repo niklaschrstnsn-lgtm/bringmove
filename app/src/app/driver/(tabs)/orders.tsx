@@ -51,6 +51,7 @@ export default function DriverOrders() {
             <Thumb uri={o.image} size={76} />
             <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {o.size}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
               {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
+              {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
               {o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}
               <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
             {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}

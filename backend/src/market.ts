@@ -86,7 +86,11 @@ const HOUR = 3600_000;
 export function pickTops<T extends { id: string }>(rows: T[], at = now()): T[] {
   const bucket = Math.floor(at / HOUR);
   const h = (str: string) => { let x = 2166136261; for (let k = 0; k < str.length; k++) { x ^= str.charCodeAt(k); x = Math.imul(x, 16777619); } return x >>> 0; };
-  return [...rows].sort((a, b) => h(`${a.id}:${bucket}`) - h(`${b.id}:${bucket}`)).slice(0, TOP_SLOTS);
+  // Feste Reihenfolge, das Fenster rückt stündlich weiter: jede Top-Anzeige kommt sicher nach oben
+  const sorted = [...rows].sort((a, b) => h(a.id) - h(b.id) || (a.id < b.id ? -1 : 1));
+  if (sorted.length <= TOP_SLOTS) return sorted;
+  const start = (bucket * TOP_SLOTS) % sorted.length;
+  return Array.from({ length: TOP_SLOTS }, (_, k) => sorted[(start + k) % sorted.length]);
 }
 export const ITEM_DAYS = 60;
 export const OFFER_HOURS = 48;

@@ -23,7 +23,8 @@ type Body = Record<string, any>;
 
 /** Fahrer darf Angebote veröffentlichen? (geprüft, nicht gesperrt; online muss er dafür nicht sein) */
 function assertVerified(uid: string) {
-  const d = one('SELECT verification, selfie_status FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Fahrerkonto.');
+  const d = one('SELECT verification, selfie_status, account_type FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Fahrerkonto.');
+  if (d!.account_type === 'employee') fail(403, 'employee', 'Festpreis-Angebote veröffentlicht dein Unternehmen.');
   if (d!.verification === 'suspended') fail(403, 'suspended', 'Dein Fahrerkonto ist vorübergehend gesperrt.');
   if (d!.verification !== 'verified') fail(403, 'not_verified', 'Angebote kannst du nach erfolgreicher Prüfung veröffentlichen.');
 }

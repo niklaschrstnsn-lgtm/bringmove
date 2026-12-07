@@ -1,9 +1,9 @@
 /* BringMove UI-Bausteine */
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { C, F, R, shadow } from '@/lib/theme';
 import { Icon, IconFill, type IconName } from './Icon';
 import { useSession } from '@/lib/session';
@@ -288,6 +288,15 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
 export function ToastView() {
   const { toast, hideToast } = useSession();
   const insets = useSafeAreaInsets();
+  // Hinweis verschwindet, sobald man weiter navigiert (er soll Titel und Zurück-Pfeil nicht verdecken).
+  // Ein Hinweis, der direkt vor einem Seitenwechsel kommt („Konto erstellt“), bleibt für die neue Seite stehen.
+  const path = usePathname();
+  const seen = useRef<{ toast: unknown; path: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!toast) { seen.current = null; return; }
+    if (seen.current?.toast !== toast) { seen.current = { toast, path, at: Date.now() }; return; }
+    if (seen.current.path !== path && Date.now() - seen.current.at > 900) hideToast();
+  }, [toast, path, hideToast]);
   if (!toast) return null;
   return (
     <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { top: insets.top + 6 }]}>

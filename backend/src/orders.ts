@@ -14,6 +14,7 @@ import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { fitsSchedule } from './availability.ts';
+import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
@@ -31,9 +32,11 @@ export function emitOrder(orderId: string, what: OrderEvent) { const o = one('SE
 export function driverPublic(uid: string) {
   const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate, d.vehicle_model, d.vehicle_custom, d.vehicle_area FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
   if (!u) return null;
-  const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid)!;
-  const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, uid)!.n;
-  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(u.id), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type, vehicleType: u.vehicle_type, cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
+  // Teamfahrer: Bewertungen und Fahrten zählen beim Unternehmen
+  const rated = employerOf(uid) ?? uid;
+  const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, rated)!;
+  const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, rated)!.n;
+  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(rated), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type, vehicleType: u.vehicle_type, cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
 }
 
 /** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */
@@ -51,7 +54,8 @@ const photos = (orderId: string, kind: string) => all(`SELECT u.file FROM order_
 /** Sicht auf einen Auftrag – je nach Rolle unterschiedlich viel Information */
 export function orderView(o: Row, auth: Auth) {
   const isOwner = o.customer_id === auth.userId;
-  const isDriver = o.driver_id && o.driver_id === auth.userId;
+  const isDriver = canDrive(o, auth.userId);
+  const isContract = o.driver_id && o.driver_id === auth.userId; // Vertragspartner (Einzelfahrer oder Firmenkonto)
   // Direktbuchungen sieht nur der gebuchte Anbieter
   const marketVisible = auth.role === 'driver' && o.status === 'open' && (!o.direct_driver_id || o.direct_driver_id === auth.userId);
   if (!isOwner && !isDriver && !marketVisible && auth.role !== 'admin') fail(404, 'not_found', 'Auftrag nicht gefunden.');
@@ -69,7 +73,7 @@ export function orderView(o: Row, auth: Auth) {
     drop: { district: o.drop_district, zip: o.drop_zip },
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
     weight: o.weight ?? null, ad: o.ad_url ? { url: o.ad_url, site: adSite(new URL(o.ad_url).hostname) } : null,
-    notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o), issue: issueOut(o),
+    notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o), assembly: assemblyOut(o), issue: issueOut(o),
     // Kunde (und Admin): Endpreis inkl. Servicepauschale; Fahrer: sein eigener Preis
     price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
     times: { confirmed: o.confirmed_at, atPickup: o.at_pickup_at, pickup: o.pickup_at, atDropoff: o.at_dropoff_at, delivered: o.delivered_at, cancelled: o.cancelled_at },
@@ -81,7 +85,7 @@ export function orderView(o: Row, auth: Auth) {
     Object.assign(base, {
       pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
       drop: { street: o.drop_street, zip: o.drop_zip, district: o.drop_district },
-      driver: o.driver_id ? driverPublic(o.driver_id) : null,
+      driver: o.driver_id ? driverPublic(rideDriverId(o)!) : null,
       pickupCode: ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
       deliveryCode: o.code_revealed && ['at_dropoff', 'delivered'].includes(o.status) ? o.delivery_code : null,
       codeRevealed: !!o.code_revealed,
@@ -100,7 +104,10 @@ export function orderView(o: Row, auth: Auth) {
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
       thread: `order:${o.id}`,
-      earning: o.driver_earning_cents != null ? { price: o.price_cents / 100, fee: o.fee_cents / 100, net: o.driver_earning_cents / 100 } : null,
+      // Firmenkonto: wer fährt? Teamfahrer: für welches Unternehmen?
+      assignedTo: isContract && o.assigned_driver_id ? { id: o.assigned_driver_id, name: userName(o.assigned_driver_id) } : null,
+      forCompany: !isContract && o.assigned_driver_id === auth.userId ? companyName(o.driver_id) : null,
+      earning: isContract && o.driver_earning_cents != null ? { price: o.price_cents / 100, fee: o.fee_cents / 100, net: o.driver_earning_cents / 100 } : null,
     });
   } else {
     const [lo, hi] = priceHintFor(o);
@@ -126,6 +133,22 @@ export function carryFrom(b: Record<string, any>) {
   const int = (v: any, min: number, max: number, def: number) => { const n = v === undefined || v === null || v === '' ? def : Number(v); if (!Number.isInteger(n) || n < min || n > max) fail(400, 'validation', 'Bitte prüfe die Angaben zur Tragehilfe.'); return n; };
   return { helpers: int(b.helpers, 0, 2, 0), pickupFloor: int(b.pickupFloor, -1, 20, 0), pickupElevator: !!b.pickupElevator, dropFloor: int(b.dropFloor, -1, 20, 0), dropElevator: !!b.dropElevator };
 }
+/** Montage-Service (Zusatz bei der Buchung, nur Möbel). Der Fahrer kalkuliert ihn in seinem Angebot ein. */
+export const ASSEMBLY: Record<string, { label: string; sides: number }> = {
+  none: { label: 'Keine Montage', sides: 0 },
+  disassemble: { label: 'Abbau beim Abholen', sides: 1 },
+  assemble: { label: 'Aufbau beim Liefern', sides: 1 },
+  both: { label: 'Abbau und Aufbau', sides: 2 },
+};
+export const ASSEMBLY_HINT_EUR = 15, ASSEMBLY_MIN_EUR = 8;
+const assemblySides = (o: Row) => ASSEMBLY[o.assembly ?? 'none']?.sides ?? 0;
+export function assemblyFrom(b: Record<string, any>, category: string) {
+  const a = b.assembly === undefined || b.assembly === null || b.assembly === '' ? 'none' : String(b.assembly);
+  if (!ASSEMBLY[a]) fail(400, 'validation', 'Unbekannte Montage-Option.');
+  if (a !== 'none' && category !== 'Möbel') fail(400, 'assembly_category', 'Abbau und Aufbau gibt es nur für Möbel.');
+  return a;
+}
+export const assemblyOut = (o: Row) => { const a = o.assembly ?? 'none'; return a === 'none' ? null : { kind: a, label: ASSEMBLY[a].label }; };
 export const carryOut = (o: Row) => ({ helpers: o.helpers ?? 0, pickupFloor: o.pickup_floor ?? 0, pickupElevator: !!o.pickup_elevator, dropFloor: o.drop_floor ?? 0, dropElevator: !!o.drop_elevator });
 /** Entfernung Abholung → Lieferung (Stadtteil-Mittelpunkte, Luftlinie in km) */
 export function tripKm(o: Row): number | null {
@@ -134,17 +157,17 @@ export function tripKm(o: Row): number | null {
 }
 const FREE_KM = 4, EURO_PER_KM = 1, MAX_KM_EXTRA = 15;
 /** Preisempfehlung (keine Garantie, Fahrer entscheiden frei): Größe + Entfernung über 4 km (1 €/km, max. 15 €)
- *  + 15 € je Helfer + 2 € je Stockwerk ohne Aufzug */
+ *  + 15 € je Helfer + 2 € je Stockwerk ohne Aufzug + 15 € je Montage-Seite (Abbau/Aufbau) */
 export function priceHintFor(o: Row, helpers = o.helpers ?? 0): [number, number] {
   const [lo, hi] = PRICE_HINT[o.size];
   const stairs = (o.pickup_elevator ? 0 : Math.max(0, o.pickup_floor ?? 0)) + (o.drop_elevator ? 0 : Math.max(0, o.drop_floor ?? 0));
   const dist = Math.min(MAX_KM_EXTRA, Math.round(Math.max(0, (tripKm(o) ?? 0) - FREE_KM) * EURO_PER_KM));
-  const extra = helpers * 15 + stairs * 2 + dist;
+  const extra = helpers * 15 + stairs * 2 + dist + assemblySides(o) * ASSEMBLY_HINT_EUR;
   return [lo + extra, hi + extra];
 }
-/** Untergrenze gegen Preisdumping: 60 % des unteren Richtwerts (ohne Entfernung/Stockwerke) + 8 € je Helfer, mind. 5 € */
+/** Untergrenze gegen Preisdumping: 60 % des unteren Richtwerts (ohne Entfernung/Stockwerke) + 8 € je Helfer und je Montage-Seite, mind. 5 € */
 export function minPriceFor(o: Row, helpers = o.helpers ?? 0): number {
-  return Math.max(5, Math.round(PRICE_HINT[o.size][0] * 0.6) + helpers * 8);
+  return Math.max(5, Math.round(PRICE_HINT[o.size][0] * 0.6) + helpers * 8 + assemblySides(o) * ASSEMBLY_MIN_EUR);
 }
 
 export function createOrder(auth: Auth, b: Record<string, any>) {
@@ -169,6 +192,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
   const weight = weightFrom(b.weight), ad = adUrl(b.adUrl);
+  const assembly = assemblyFrom(b, category);
+  if (assembly !== 'none' && b.listingId) fail(400, 'listing_assembly', 'Festpreis-Angebote enthalten keinen Abbau/Aufbau. Frag die Montage als normale Anfrage an.');
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
   const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot }) : null;
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
@@ -178,7 +203,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
       oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
-    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, oid);
+    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ? WHERE id = ?', listing.id, listing.driver_id, oid);
@@ -217,7 +242,7 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
     if (f.helpers != null) run('UPDATE orders SET helpers = ? WHERE id = ?', f.helpers, o.id);
     event(o.id, eventText);
     // Andere offene Angebote des Fahrers im selben Zeitfenster zurückziehen (keine Doppelbuchung)
-    for (const x of all(`SELECT f.id, f.order_id FROM offers f JOIN orders o2 ON o2.id = f.order_id WHERE f.driver_id = ? AND f.status = 'pending' AND f.order_id != ? AND o2.win_date = ? AND o2.win_slot = ?`, f.driver_id, o.id, o.win_date, o.win_slot)) {
+    if (slotTaken(f.driver_id, o.win_date, o.win_slot)) for (const x of all(`SELECT f.id, f.order_id FROM offers f JOIN orders o2 ON o2.id = f.order_id WHERE f.driver_id = ? AND f.status = 'pending' AND f.order_id != ? AND o2.win_date = ? AND o2.win_slot = ?`, f.driver_id, o.id, o.win_date, o.win_slot)) {
       run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), x.id);
       event(x.order_id, `${userName(f.driver_id)} hat das Angebot zurückgezogen (zu dieser Zeit schon gebucht)`);
     }
@@ -271,6 +296,7 @@ export function cancelByCustomer(auth: Auth, orderId: string) {
   if (o.status === 'confirmed' || o.status === 'at_pickup') releaseOrder(orderId);
   if (pickupIssueOpen(o)) run('UPDATE orders SET issue_resolved_at = ? WHERE id = ?', now(), orderId);
   if (o.driver_id) notify(o.driver_id, { orderId, type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
+  if (o.assigned_driver_id) notify(o.assigned_driver_id, { orderId, type: 'cancelled', title: 'Auftrag storniert', body: `${o.title} wurde vom Kunden storniert.`, important: true });
   emitOrder(orderId, 'cancelled');
   return getOrder(orderId);
 }
@@ -292,7 +318,7 @@ export function respondDelay(auth: Auth, orderId: string, accept: boolean) {
     if (accept) run('UPDATE orders SET win_slot_original = COALESCE(win_slot_original, win_slot), win_slot = ? WHERE id = ?', `ab ${d!.new_time}`, orderId);
     event(orderId, accept ? `Neue Ankunftszeit ${d!.new_time} Uhr bestätigt` : 'Neue Ankunftszeit abgelehnt');
   });
-  notify(o.driver_id, accept
+  notify(rideDriverId(o)!, accept
     ? { type: 'delay_accepted', title: 'Neue Zeit bestätigt', body: `${o.title}: Ankunft ${d!.new_time} Uhr ist bestätigt.`, link: { screen: 'driver/ride' }, reminder: true }
     : { type: 'delay_declined', title: 'Neue Zeit abgelehnt', body: `${o.title}: Es gilt das vereinbarte Zeitfenster. Bitte schau in den Chat.`, link: { screen: 'driver/ride' }, important: true });
   return getOrder(orderId);
@@ -300,7 +326,7 @@ export function respondDelay(auth: Auth, orderId: string, accept: boolean) {
 
 export function rateOrder(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = getOrder(orderId);
-  const role = o.customer_id === auth.userId ? 'customer' : o.driver_id === auth.userId ? 'driver' : fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  const role = o.customer_id === auth.userId ? 'customer' : canDrive(o, auth.userId) ? 'driver' : fail(404, 'not_found', 'Auftrag nicht gefunden.');
   if (o.status !== 'delivered') fail(409, 'state', 'Bewerten ist erst nach der Übergabe möglich.');
   if (one('SELECT 1 FROM ratings WHERE order_id = ? AND from_role = ?', orderId, role)) fail(409, 'already_rated', 'Du hast bereits bewertet.');
   run('INSERT INTO ratings (order_id, from_role, stars, comment, created_at) VALUES (?,?,?,?,?)', orderId, role, num(b, 'stars', 1, 5), str(b, 'comment', { optional: true, max: 500 }), now());
@@ -320,6 +346,7 @@ export function assertCanWork(uid: string, needOnline = true) {
 
 export function market(auth: Auth, sort = 'new', everywhere = false) {
   const d = assertCanWork(auth.userId, false);
+  if (employerOf(auth.userId)) return [];
   expireOrders();
   const order = sort === 'time' ? 'win_date, win_slot' : sort === 'price' ? 'value_cents' : 'created_at DESC';
   const list = all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND (direct_driver_id IS NULL OR direct_driver_id = ?) ORDER BY ${order}`, auth.userId, auth.userId)
@@ -332,6 +359,7 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
 const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM offers WHERE order_id = ? AND driver_id = ?', orderId, uid)?.status;
 
 export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
+  if (employerOf(auth.userId)) fail(403, 'employee', 'Angebote gibt dein Unternehmen ab. Du bekommst Fahrten zugewiesen.');
   assertCanWork(auth.userId);
   const o = getOrder(orderId);
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
@@ -362,18 +390,21 @@ export function withdrawOffer(auth: Auth, orderId: string) {
 
 function ownRide(auth: Auth, orderId: string, states: string[]) {
   const o = getOrder(orderId);
-  if (o.driver_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (!canDrive(o, auth.userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   if (!states.includes(o.status)) fail(409, 'state', 'Dieser Schritt ist gerade nicht möglich.');
   return o;
 }
 const RIDE_STATES = `('confirmed','at_pickup','in_transit','at_dropoff')`;
 /** Aktuelle Fahrt: eine begonnene zuerst, sonst die nächste bestätigte (nach Termin) */
-export function activeRide(uid: string) { return one(`SELECT * FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} ORDER BY CASE status WHEN 'confirmed' THEN 1 ELSE 0 END, win_date, win_slot, confirmed_at LIMIT 1`, uid); }
+/** Fahrten, die uid selbst fährt: zugewiesen, oder als Vertragspartner ohne Zuweisung */
+const MY_RIDES = `(assigned_driver_id = ? OR (driver_id = ? AND assigned_driver_id IS NULL))`;
+export function activeRide(uid: string) { return one(`SELECT * FROM orders WHERE ${MY_RIDES} AND status IN ${RIDE_STATES} ORDER BY CASE status WHEN 'confirmed' THEN 1 ELSE 0 END, win_date, win_slot, confirmed_at LIMIT 1`, uid, uid); }
 /** Alle bestätigten/laufenden Fahrten eines Fahrers nach Termin */
-export function upcomingRides(uid: string) { return all(`SELECT * FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} ORDER BY CASE status WHEN 'confirmed' THEN 1 ELSE 0 END, win_date, win_slot, confirmed_at`, uid); }
-/** Hat der Fahrer zu diesem Termin schon eine Fahrt? (keine Doppelbuchung im selben Zeitfenster) */
+export function upcomingRides(uid: string) { return all(`SELECT * FROM orders WHERE ${MY_RIDES} AND status IN ${RIDE_STATES} ORDER BY CASE status WHEN 'confirmed' THEN 1 ELSE 0 END, win_date, win_slot, confirmed_at`, uid, uid); }
+/** Ist der Fahrer (bzw. das ganze Team eines Unternehmens) zu diesem Termin ausgebucht? (keine Doppelbuchung) */
 export function slotTaken(uid: string, date: string, slot: string, exceptOrder?: string) {
-  return !!one(`SELECT 1 FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} AND win_date = ? AND win_slot = ? AND id != ?`, uid, date, slot, exceptOrder ?? '');
+  const n = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} AND win_date = ? AND win_slot = ? AND id != ?`, uid, date, slot, exceptOrder ?? '')!.n as number;
+  return n >= teamCapacity(uid);
 }
 
 export function arrivePickup(auth: Auth, orderId: string) {
@@ -446,6 +477,7 @@ export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>)
 }
 export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = ownRide(auth, orderId, ['confirmed', 'at_pickup']);
+  if (o.driver_id !== auth.userId) fail(403, 'employee', 'Stornieren kann nur dein Unternehmen. Melde dich dort oder nutze „Problem melden“.');
   const reason = str(b, 'reason', { optional: true, max: 120 });
   tx(() => {
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
@@ -464,7 +496,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
 
 /* ---------- Live-Standort / ETA ---------- */
 export function trackInfo(o: Row) {
-  const d = o.driver_id ? one('SELECT lat, lng, location_at FROM drivers WHERE user_id = ?', o.driver_id) : null;
+  const d = o.driver_id ? one('SELECT lat, lng, location_at FROM drivers WHERE user_id = ?', rideDriverId(o)) : null;
   const target = ['in_transit', 'at_dropoff'].includes(o.status) ? DISTRICTS[o.drop_zip] : DISTRICTS[o.pickup_zip];
   const start = DISTRICTS[o.pickup_zip];
   const fresh = d?.lat != null && now() - d.location_at < 10 * 60_000;

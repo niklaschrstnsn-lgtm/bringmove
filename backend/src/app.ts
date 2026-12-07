@@ -22,6 +22,7 @@ import { registerReceiptRoutes } from './receipts.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { setAvailability, availabilityOut, availabilityOf, availabilitySummary } from './availability.ts';
+import { canDrive, registerTeamRoutes, employerOf } from './team.ts';
 import { reportIssue, reschedule, ISSUE_REASONS } from './issues.ts';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stripMetadata } from './images.ts';
@@ -37,7 +38,7 @@ import { addDocument, reviewSelfie } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions } from './market.ts';
-import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails } from './company.ts';
+import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
 function homeAddress(uid: string) {
@@ -93,6 +94,9 @@ export async function buildApp(): Promise<FastifyInstance> {
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type,
       };
+      // Teamfahrer: für welches Unternehmen; Firmenkonto: Größe des Teams
+      if (d.account_type === 'employee' && d.company_id) out.employer = { id: d.company_id, name: companyName(d.company_id) };
+      if (d.account_type === 'company') out.driver.teamSize = one(`SELECT COUNT(*) n FROM drivers WHERE company_id = ? AND account_type = 'employee'`, uid)!.n;
       if (d.account_type === 'company') out.company = companyOut(uid);
     }
     out.accountType = d?.account_type === 'company' ? 'company' : u!.role;
@@ -318,7 +322,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/orders/:oid/rating', async req => { const a = requireAuth(req); return O.orderView(O.rateOrder(a, (req.params as any).oid, B(req))!, a); });
   app.get('/api/orders/:oid/track', async req => {
     const a = requireAuth(req); const o = O.getOrder((req.params as any).oid)!;
-    if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+    if (o.customer_id !== a.userId && !canDrive(o, a.userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return liveTrack(o);
   });
 
@@ -338,7 +342,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.get('/api/driver/rides', async req => {
     const a = requireAuth(req, 'driver');
-    return all(`SELECT * FROM orders WHERE driver_id = ? AND status IN ('delivered','cancelled') ORDER BY COALESCE(delivered_at, cancelled_at, created_at) DESC`, a.userId).map(o => ({ ...O.orderView(o, a), customerRating: one(`SELECT stars FROM ratings WHERE order_id = ? AND from_role = 'customer'`, o.id)?.stars ?? null }));
+    return all(`SELECT * FROM orders WHERE (driver_id = ? OR assigned_driver_id = ?) AND status IN ('delivered','cancelled') ORDER BY COALESCE(delivered_at, cancelled_at, created_at) DESC`, a.userId, a.userId).map(o => ({ ...O.orderView(o, a), customerRating: one(`SELECT stars FROM ratings WHERE order_id = ? AND from_role = 'customer'`, o.id)?.stars ?? null }));
   });
   app.get('/api/driver/ride', async req => {
     const a = requireAuth(req, 'driver'); const list = O.upcomingRides(a.userId);
@@ -415,8 +419,10 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* Verdienst & Auszahlung */
   app.get('/api/driver/earnings', async req => P.earningsOverview(requireAuth(req, 'driver'), Number((req.query as any).week ?? 0) || 0));
-  app.put('/api/driver/payout-account', async req => P.setAccount(requireAuth(req, 'driver'), B(req)));
-  app.post('/api/driver/payouts', async req => P.requestPayout(requireAuth(req, 'driver')));
+  // Teamfahrer werden über ihr Unternehmen bezahlt
+  const noEmployee = (uid: string) => { if (employerOf(uid)) fail(403, 'employee', 'Du fährst für ein Unternehmen – ausgezahlt wird an dein Unternehmen.'); };
+  app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.setAccount(a, B(req)); });
+  app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.requestPayout(a); });
   app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });
   app.post('/api/admin/payouts/:pid/:status', async (req) => {
     requireAdmin(req); const { pid, status } = req.params as any;
@@ -446,8 +452,8 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Chat ================= */
   function threadsOf(uid: string) {
-    const orders = all(`SELECT id, title, image, customer_id, driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ?) AND driver_id IS NOT NULL`, uid, uid);
-    const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
+    const orders = all(`SELECT id, title, image, customer_id, driver_id, assigned_driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ? OR assigned_driver_id = ?) AND driver_id IS NOT NULL`, uid, uid, uid);
+    const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.assigned_driver_id ?? o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
     list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true });
     return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid)];
   }
@@ -457,8 +463,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (thread.startsWith('listing:')) { listingThreadAccess(uid, thread); return; }
     if (thread.startsWith('item:')) { itemThreadAccess(uid, thread); return; }
     const m = thread.match(/^order:(.+)$/);
-    const o = m && one('SELECT customer_id, driver_id FROM orders WHERE id = ?', m[1]);
-    if (!o || (o.customer_id !== uid && o.driver_id !== uid)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
+    const o = m && one('SELECT customer_id, driver_id, assigned_driver_id FROM orders WHERE id = ?', m[1]);
+    if (!o || (o.customer_id !== uid && !canDrive(o, uid))) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
   }
   function unreadMessages(uid: string) {
     return threadsOf(uid).reduce((s, t) => s + unreadIn(uid, t.thread), 0);
@@ -505,7 +511,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/cases', async req => {
     const a = requireAuth(req), b = B(req);
     const orderId = b.orderId || null;
-    if (orderId) { const o = O.getOrder(orderId)!; if (o.customer_id !== a.userId && o.driver_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.'); }
+    if (orderId) { const o = O.getOrder(orderId)!; if (o.customer_id !== a.userId && !canDrive(o, a.userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.'); }
     const type = str(b, 'type', { max: 80 }), desc = str(b, 'description', { min: 10, max: 2000 });
     const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds : [];
     if (/besch\u00e4digt|Abweichung/i.test(type) && !photoIds.length) fail(400, 'photos', 'Bitte füge mindestens ein Foto hinzu.');
@@ -562,6 +568,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */
   registerEmailRoutes(app);
   registerCompanyRoutes(app);
+  registerTeamRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);

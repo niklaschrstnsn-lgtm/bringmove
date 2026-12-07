@@ -41,7 +41,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
     notify(d.user_id, {
       type: 'new_request',
       title: kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
-      body: `${o.title} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}`,
+      body: `${o.title}${o.assembly && o.assembly !== 'none' ? ' · mit Montage' : ''} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}`,
       link: { screen: 'driver/job', params: { id: o.id } },
     });
   }

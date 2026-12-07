@@ -105,16 +105,17 @@ export async function logout(page: Page) {
 }
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
-export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string } = {}) {
+export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string } = {}) {
   await page.getByText('Jetzt Lieferung buchen', { exact: true }).first().click();
   await fillRequest(page, title, opts);
 }
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
-export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string } = {}) {
+export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string } = {}) {
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Bezeichnung', title);
   if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
   if (opts.helpers) await tap(page, `${opts.helpers} Helfer`);
+  if (opts.assembly) await btn(page, opts.assembly).click();
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 2 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Straße und Hausnummer', 'Heidelberger Straße 12');
@@ -129,3 +130,19 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
 }
 
+
+/** Transportunternehmen: Firmendaten + Nachweis, danach die normale Fahrerprüfung (Demo gibt automatisch frei) */
+export async function onboardCompany(page: Page) {
+  await expect(page.getByText(/Schritt 1 von \d/).filter({ visible: true }).first()).toBeVisible();
+  await fill(page, 'Straße und Hausnummer', 'Rheinstraße 40');
+  await fill(page, 'PLZ', '64283');
+  await fill(page, 'Ort', 'Darmstadt');
+  await fill(page, 'Steuernummer (falls keine USt-IdNr.)', '007/123/45678');
+  await fill(page, 'Handelsregisternummer', 'HRB 12345');
+  await fill(page, 'Registergericht', 'Amtsgericht Darmstadt');
+  await fill(page, 'Anzahl Fahrzeuge', '2');
+  await withPhoto(page, () => tap(page, 'Handelsregisterauszug hochladen'));
+  await page.getByRole('checkbox', { name: /Betriebshaftpflicht/ }).filter({ visible: true }).click();
+  await btn(page, /^Weiter/).click();
+  await onboardDriver(page);
+}

@@ -40,7 +40,7 @@ export function linkTo(link?: { screen: string; params?: Record<string, string> 
   const p = link.params ?? {};
   const map: Record<string, string> = {
     'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
-    'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings',
+    'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team',
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
@@ -94,11 +94,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const login = useCallback((email: string, password: string) => api<{ token: string; user: Me }>('POST', '/auth/login', { email, password, device }).then(finish), [device]);
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
   const logout = useCallback(async () => { try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
-  const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 4200); }, []);
+  const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
+  const hideToast = useCallback(() => setToast(null), []);
   const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); if (d) await storage.set(DRAFT_KEY, JSON.stringify(d)); else await storage.del(DRAFT_KEY); }, []);
 
   return (
-    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, logout, toast, showToast, hideToast: () => setToast(null), draft, saveDraft }}>
+    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, logout, toast, showToast, hideToast, draft, saveDraft }}>
       {children}
     </SessionCtx.Provider>
   );

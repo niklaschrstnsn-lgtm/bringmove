@@ -65,6 +65,11 @@ export function carryLong(c?: { helpers: number; pickupFloor: number; pickupElev
 }
 
 /* Gewicht ohne Waage */
+/** Montage-Service (gleiche Werte wie ASSEMBLY in backend/src/orders.ts) */
+export const ASSEMBLY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'none', label: 'Keine' }, { value: 'disassemble', label: 'Abbau' }, { value: 'assemble', label: 'Aufbau' }, { value: 'both', label: 'Abbau + Aufbau' },
+];
+export const ASSEMBLY_LABEL: Record<string, string> = { none: 'Keine Montage', disassemble: 'Abbau beim Abholen', assemble: 'Aufbau beim Liefern', both: 'Abbau und Aufbau' };
 export const WEIGHTS: Record<string, { label: string; hint: string }> = {
   light: { label: 'Leicht', hint: 'Eine Person trägt es locker (z. B. Karton, Stuhl)' },
   medium: { label: 'Mittel', hint: 'Eine Person schafft es, aber anstrengend (z. B. Sessel, kleine Kommode)' },
