@@ -346,7 +346,9 @@ export async function sendEmail(to: string, template: keyof typeof templates | '
           ...(mail.marketing ? { headers: { 'List-Unsubscribe': `<${mail.marketing.unsubscribeUrl}>` } } : {}) }),
       });
       status = res.ok ? 'sent' : `error ${res.status}`;
-    } catch (e) { status = 'error ' + (e as Error).message; }
+      // Fehlergrund von Brevo ins Server-Log (ohne Empfänger und Inhalt), z. B. unbekannte IP oder Konto nicht freigeschaltet
+      if (!res.ok) console.warn(`E-Mail-Versand (Brevo) fehlgeschlagen: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
+    } catch (e) { status = 'error ' + (e as Error).message; console.warn('E-Mail-Versand (Brevo) nicht erreichbar: ' + (e as Error).message); }
   } else if (config.dev && !process.env.NODE_TEST_CONTEXT) {
     console.log(`[E-Mail an ${to}] ${subject}\n${text}\n`);
   }

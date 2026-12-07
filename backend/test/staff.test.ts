@@ -196,3 +196,18 @@ test('Selfie-Prüfung: Warteschlange, Ablehnen mit Grund, Freigeben, nur ab Admi
   assert.ok(audit.some((a: any) => a.action === 'Fahrer: selfie-reject' && a.detail === 'Gesicht nicht erkennbar.'));
   assert.ok(audit.some((a: any) => a.action === 'Fahrer: selfie-ok' && a.target === uid));
 });
+
+test('Konsole: eigenes Passwort ändern beendet andere Sitzungen', async () => {
+  createStaff({ email: 'pw@bringmove.de', password: PW, firstName: 'Paula', lastName: 'Passwort', role: 'owner' });
+  const a = await login('pw@bringmove.de'), b = await login('pw@bringmove.de');
+  const NEU = 'Ganz!Neues2Passwort';
+  assert.equal((await call('POST', '/staff/me/password', a, { current: 'falsch', password: NEU })).status, 400);
+  assert.equal((await call('POST', '/staff/me/password', a, { current: PW, password: 'kurz' })).status, 400);
+  assert.equal((await call('POST', '/staff/me/password', a, { current: PW, password: PW })).status, 400);
+  assert.equal((await call('POST', '/staff/me/password', 'KEY', { current: PW, password: NEU })).status, 400);
+  assert.equal((await call('POST', '/staff/me/password', a, { current: PW, password: NEU })).status, 200);
+  assert.equal((await call('GET', '/staff/me', a)).status, 200);
+  assert.equal((await call('GET', '/staff/me', b)).status, 401);
+  assert.equal((await call('POST', '/staff/login', undefined, { email: 'pw@bringmove.de', password: PW })).status, 401);
+  assert.equal((await call('POST', '/staff/login', undefined, { email: 'pw@bringmove.de', password: NEU })).status, 200);
+});
