@@ -109,8 +109,8 @@ ul, ol { padding: 0; list-style: none; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 
 /* ---------- Header ---------- */
-.site-header { position: sticky; top: 0; z-index: 50; height: var(--header-h); background: rgb(248 250 254 / .82); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid transparent; transition: border-color .25s, background-color .25s; }
-.site-header.is-scrolled { border-bottom-color: var(--line); background: rgb(248 250 254 / .94); }
+.site-header { position: sticky; top: 0; z-index: 50; height: var(--header-h); background: rgb(250 247 242 / .85); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid transparent; transition: border-color .25s, background-color .25s; }
+.site-header.is-scrolled { border-bottom-color: var(--line); background: rgb(250 247 242 / .95); }
 .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--navy); font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; letter-spacing: -.035em; }
 .brand b { font-weight: 800; color: inherit; }
@@ -118,7 +118,7 @@ ul, ol { padding: 0; list-style: none; }
 .brand--light b { color: inherit; }
 .brand-tag { font-style: normal; font-family: var(--font-body); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--navy); background: var(--blue-100); padding: 3px 8px; border-radius: 99px; margin-left: 2px; }
 .logo-mark { height: 32px; width: auto; }
-.brand--light .logo-mark, .page-driver .site-header .logo-mark { background: #fff; border-radius: 10px; padding: 4px 6px; height: 36px; }
+.brand--light .logo-mark { background: #fff; border-radius: 10px; padding: 4px 6px; height: 36px; }
 
 .nav-toggle { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--navy); cursor: pointer; }
 .nav-toggle .i-close { display: none; }
@@ -206,9 +206,6 @@ body.nav-open { overflow: hidden; }
 .hero-ticks li { display: flex; align-items: center; gap: 10px; }
 .hero-ticks .ic { color: var(--sky); }
 .hero--driver .hero-photo { box-shadow: 0 40px 80px -30px #000; }
-.page-driver .site-header { background: rgb(0 24 95 / .86); }
-.page-driver .site-header.is-scrolled { background: rgb(0 24 95 / .96); border-bottom-color: rgb(255 255 255 / .08); }
-.page-driver .site-header .brand { color: #fff; }
 
 
 /* ---------- Phone-Mockup (nachgebaute App-Ansicht) ---------- */
@@ -733,7 +730,6 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .logo { display: block; height: 38px; width: auto; }
 .site-footer .logo { height: 40px; }
 @media (max-width: 420px) { .logo { height: 32px; } }
-.page-driver .site-header .brand-tag { background: rgb(255 255 255 / .14); color: #fff; }
 .werden-glow { display: none; }
 @media (min-width: 960px) { .werden-glow { display: block; width: 340px; height: auto; margin: 36px 0 0 -30px; } }
 .notfound-glow { width: 220px; height: auto; margin: 0 0 12px -20px; }
@@ -1238,7 +1234,11 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
   .hero--photo { display: flex; flex-direction: column; background: var(--paper); color: var(--ink-2); padding-bottom: 8px; }
   .hero--photo > .hero-grid { order: 1; }
   .hero--photo > .hero-bg { order: 2; position: relative; inset: auto; top: auto; z-index: 0; height: 240px; margin: 24px var(--gutter) 0; border-radius: var(--r-lg); overflow: hidden; }
-  .hero--photo > .container:last-child { order: 3; }
+  .hero--photo > .container:not(.hero-grid) { order: 3; }
+  .hero--photo .hero-ticks { color: var(--ink-2); }
+  .hero--photo .hero-ticks .ic, .hero--photo .hero-company .ic { color: var(--blue); }
+  .hero--photo .hero-company { color: var(--ink-2); }
+  .hero--photo .hero-company a { color: var(--navy); text-decoration-color: var(--blue); }
   .hero--photo::after, .hero-bg::after { display: none; }
   .hero-bg img { object-position: 50% 45%; transform: none; animation: none; }
   .hero--photo .hero-visual { display: none; }
@@ -1263,3 +1263,22 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .driver-teaser .ticks li { color: var(--ink); }
 .driver-teaser .ticks .ic { background: var(--amber-100); color: var(--amber); }
 .market-copy .sub { margin-top: 14px; }
+/* „So wirst du Fahrer“ hell */
+#werden .timeline::before { border-left-color: var(--line-2); }
+#werden .tl-dot { background: var(--surface); border-color: var(--line-2); }
+#werden .timeline .is-now .tl-dot { background: var(--blue); border-color: var(--blue); box-shadow: 0 0 0 6px var(--blue-100); }
+#werden .timeline h3 { color: var(--navy); }
+#werden .timeline p { color: var(--muted); }
+#werden .tl-tag { color: var(--amber) !important; }
+#werden .werden-glow { display: none; }
+/* Unternehmen: Abrechnung hell */
+.company-card--navy { background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); }
+.company-card--navy h3 { color: var(--navy); }
+.company-card--navy > p { color: var(--ink-2); }
+/* Kacheln auf dem Handy kompakt: Icon links, weniger Luft */
+@media (max-width: 639px) {
+  .tile:not(.tile--hero) { display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; padding: 18px; }
+  .tile:not(.tile--hero) .ic { grid-row: span 2; margin: 2px 0 0; }
+  .tile:not(.tile--hero) h3 { font-size: 1.1rem; }
+  .tile:not(.tile--hero) p { grid-column: 2; font-size: .95rem; }
+}
