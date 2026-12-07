@@ -182,7 +182,9 @@ export type MarketCard = {
 };
 export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
 export type MarketPromotion = { highlightUntil: number | null; topUntil: number | null; bumpedAt: number | null; nextBumpAt: number | null; canPromote: boolean;
-  history: { kind: string; label: string; amount: number; test: boolean; at: number; until: number | null }[] };
+  history: { id: string; kind: string; label: string; amount: number; refunded: number; test: boolean; at: number; until: number | null }[] };
+export type PromotionReceipt = { number: string; at: number; customer: string; itemId: string; itemTitle: string; label: string; days: number; until: number | null;
+  amount: number; refunded: number; refundedAt: number | null; test: boolean; note: string };
 export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number; business: string | null };
 /** Pflichtangaben eines Händlers (Impressum, Widerrufsbelehrung) */
 export type BusinessInfo = { name: string; legalForm: string; street: string; zip: string; city: string; email: string; phone: string; representative: string;

@@ -66,6 +66,10 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await press(page, 'Jetzt bezahlen · 4,99 €');
   await visible(page, 'Top-Anzeige gebucht');
   await visible(page, /Top-Anzeige bis/);
+  await press(page, /^Beleg Top-Anzeige vom/);
+  await visible(page, /^BM-W-\d{4}-/);
+  await visible(page, /Für diesen Kauf wurde kein echtes Geld abgebucht/);
+  await back(page);
   await back(page);
 
   // Gesuch aufgeben (ohne Foto, ohne Budget)

@@ -596,10 +596,10 @@
   async function marketPromotions() {
     const r = await api('GET', '/staff/market/promotions');
     return [el('h1', {}, 'Marktplatz'), marketTabs('promotions'),
-      el('p', { class: 'muted small' }, 'Gekaufte Werbung für Inserate (Hochschieben 1,99 €, Hervorheben 2,99 €, Top-Anzeige 4,99 €). Solange die Zahlung im Testmodus läuft, fließt kein echtes Geld.'),
+      el('p', { class: 'muted small' }, 'Gekaufte Werbung für Inserate (Hochschieben 1,99 €, Hervorheben 2,99 €, Top-Anzeige 4,99 €). Entfernt das Team ein Inserat, werden nicht genutzte Werbetage automatisch anteilig erstattet. Umsatz abzüglich Erstattungen. Solange die Zahlung im Testmodus läuft, fließt kein echtes Geld.'),
       el('div', { class: 'grid' }, el('div', { class: 'card' }, el('div', { class: 'muted small' }, 'Letzte 30 Tage'), el('h2', { style: 'margin:4px 0 0' }, euro(Math.round(r.sum30 * 100))), el('div', { class: 'muted small' }, `${r.count30} Käufe`))),
       r.items.length ? el('table', {}, el('tr', {}, ['Gekauft', 'Inserat', 'Nutzer', 'Paket', 'Betrag', 'Läuft bis'].map(h => el('th', {}, h))),
-        r.items.map(x => el('tr', {}, el('td', {}, fmt(x.at)), el('td', {}, x.title), el('td', {}, x.user), el('td', {}, x.label), el('td', {}, euro(Math.round(x.amount * 100)), x.test ? ' ' : null, x.test ? pill('Testzahlung', 'orange') : null), el('td', {}, x.until ? fmt(x.until) : '–'))))
+        r.items.map(x => el('tr', {}, el('td', {}, fmt(x.at)), el('td', {}, x.title), el('td', {}, x.user), el('td', {}, x.label), el('td', {}, euro(Math.round(x.amount * 100)), x.test ? ' ' : null, x.test ? pill('Testzahlung', 'orange') : null, x.refunded ? el('div', { class: 'muted small' }, `${euro(Math.round(x.refunded * 100))} erstattet`) : null), el('td', {}, x.until ? fmt(x.until) : '–'))))
         : el('p', { class: 'muted' }, 'Noch keine Werbung gekauft.')];
   }
   async function marketUserReports() {

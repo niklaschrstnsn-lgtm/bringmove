@@ -77,9 +77,17 @@ export const CATEGORY_ATTRS: Record<string, AttrDef[]> = {
 export const PROMOTIONS: Record<string, { label: string; cents: number; days: number; text: string }> = {
   bump: { label: 'Hochschieben', cents: 199, days: 0, text: 'Deine Anzeige springt wieder ganz nach oben, als wäre sie neu.' },
   highlight: { label: 'Hervorheben', cents: 299, days: 7, text: '7 Tage farbig hervorgehoben in Liste und Suche.' },
-  top: { label: 'Top-Anzeige', cents: 499, days: 7, text: '7 Tage oben in der Liste und in der Suche, als „Anzeige“ gekennzeichnet.' },
+  top: { label: 'Top-Anzeige', cents: 499, days: 7, text: '7 Tage oben in der Liste und in der Suche, als „Anzeige“ gekennzeichnet. Oben stehen bis zu 3 Top-Anzeigen, bei mehr wird stündlich gewechselt.' },
 };
 const BUMP_GAP = 86400_000; // Hochschieben höchstens einmal am Tag
+export const TOP_SLOTS = 3;  // so viele Top-Anzeigen stehen gleichzeitig oben; bei mehr wird stündlich gewechselt
+const HOUR = 3600_000;
+/** Bis zu TOP_SLOTS Top-Anzeigen auswählen – stündlich neu gemischt, damit jede mal oben steht */
+export function pickTops<T extends { id: string }>(rows: T[], at = now()): T[] {
+  const bucket = Math.floor(at / HOUR);
+  const h = (str: string) => { let x = 2166136261; for (let k = 0; k < str.length; k++) { x ^= str.charCodeAt(k); x = Math.imul(x, 16777619); } return x >>> 0; };
+  return [...rows].sort((a, b) => h(`${a.id}:${bucket}`) - h(`${b.id}:${bucket}`)).slice(0, TOP_SLOTS);
+}
 export const ITEM_DAYS = 60;
 export const OFFER_HOURS = 48;
 export const MAX_ACTIVE_ITEMS = 30;
@@ -231,8 +239,8 @@ export function promotionOut(i: Row) {
     highlightUntil: (i.highlight_until ?? 0) > t ? i.highlight_until : null, topUntil: (i.top_until ?? 0) > t ? i.top_until : null,
     bumpedAt: i.bumped_at ?? null, nextBumpAt: i.bumped_at && i.bumped_at + BUMP_GAP > t ? i.bumped_at + BUMP_GAP : null,
     canPromote: isLive(i),
-    history: all('SELECT kind, amount_cents, test, created_at, ends_at FROM item_promotions WHERE item_id = ? ORDER BY created_at DESC LIMIT 20', i.id)
-      .map(r => ({ kind: r.kind, label: PROMOTIONS[r.kind]?.label ?? r.kind, amount: r.amount_cents / 100, test: !!r.test, at: r.created_at, until: r.ends_at })),
+    history: all('SELECT id, kind, amount_cents, refunded_cents, test, created_at, ends_at FROM item_promotions WHERE item_id = ? ORDER BY created_at DESC LIMIT 20', i.id)
+      .map(r => ({ id: r.id, kind: r.kind, label: PROMOTIONS[r.kind]?.label ?? r.kind, amount: r.amount_cents / 100, refunded: (r.refunded_cents ?? 0) / 100, test: !!r.test, at: r.created_at, until: r.ends_at })),
   };
 }
 /** Werbung kaufen: Zahlung über den Zahlungsanbieter (Testmodus: kein Geld), dann sofort wirksam */
@@ -257,12 +265,52 @@ export function promoteItem(uid: string, iid: string, kind: string, confirm: unk
   });
   return { ok: true, test: prov.test, amount: pr!.cents / 100, until: ends };
 }
+/** Team entfernt ein Inserat → laufende Werbung anteilig erstatten (nicht genutzte Tage). Hochschieben wirkt sofort → keine Erstattung.
+ *  Eigenes Löschen, „verkauft“ oder Ablauf: keine Erstattung (Entscheidung Eigentümer 07.12.2026). Gibt den erstatteten Betrag in Cent zurück. */
+export function refundPromotions(iid: string) {
+  const t = now(); let total = 0;
+  for (const r of all(`SELECT * FROM item_promotions WHERE item_id = ? AND status = 'captured' AND kind != 'bump' AND ends_at > ?`, iid, t)) {
+    const span = (PROMOTIONS[r.kind]?.days ?? 7) * DAY, start = r.ends_at - span;
+    const unused = Math.min(1, Math.max(0, (r.ends_at - Math.max(t, start)) / span));
+    const cents = Math.floor(r.amount_cents * unused);
+    if (cents < 1) continue;
+    provider().refund(r.provider_ref, cents);
+    run(`UPDATE item_promotions SET status = ?, refunded_cents = ?, refunded_at = ? WHERE id = ?`, cents >= r.amount_cents ? 'refunded' : 'partly_refunded', cents, t, r.id);
+    total += cents;
+  }
+  run('UPDATE items SET top_until = NULL, highlight_until = NULL WHERE id = ? AND (top_until > ? OR highlight_until > ?)', iid, t, t);
+  return total;
+}
+/** Erinnerung einen Tag vor Ablauf von Top-Anzeige / Hervorheben (nur der zuletzt gekaufte Zeitraum, nur aktive Inserate) */
+export function remindPromotions() {
+  const t = now();
+  for (const r of all(`SELECT p.*, i.title, i.top_until, i.highlight_until, i.status, i.expires_at, i.seller_id FROM item_promotions p JOIN items i ON i.id = p.item_id
+      WHERE p.kind IN ('top','highlight') AND p.status = 'captured' AND p.reminded_at IS NULL AND p.ends_at > ? AND p.ends_at <= ? AND i.deleted_at IS NULL`, t, t + DAY)) {
+    run('UPDATE item_promotions SET reminded_at = ? WHERE id = ?', t, r.id);
+    if (r.ends_at !== (r.kind === 'top' ? r.top_until : r.highlight_until) || r.status !== 'active' || r.expires_at <= t) continue;
+    notify(r.user_id, { type: 'market', link: { screen: 'market/item', params: { id: r.item_id } }, title: `${PROMOTIONS[r.kind].label} läuft morgen ab`,
+      body: `Für „${r.title}“ endet ${r.kind === 'top' ? 'die Top-Anzeige' : 'das Hervorheben'} morgen. Du kannst sie im Inserat um ${PROMOTIONS[r.kind].days} Tage verlängern.` });
+  }
+}
+/** Beleg für einen Werbekauf (kein steuerlicher Rechnungsbeleg) */
+export function promotionReceipt(pid: string, uid: string) {
+  const r = one('SELECT p.*, i.title FROM item_promotions p JOIN items i ON i.id = p.item_id WHERE p.id = ?', pid);
+  if (!r || r.user_id !== uid) fail(404, 'not_found', 'Beleg nicht gefunden.');
+  const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid)!;
+  return {
+    number: `BM-W-${new Date(r!.created_at).getFullYear()}-${String(r!.id).replace(/^pr_?/, '').slice(0, 8).toUpperCase()}`,
+    at: r!.created_at, customer: `${u.first_name} ${u.last_name}`, itemId: r!.item_id, itemTitle: r!.title,
+    label: PROMOTIONS[r!.kind]?.label ?? r!.kind, days: PROMOTIONS[r!.kind]?.days ?? 0, until: r!.ends_at,
+    amount: r!.amount_cents / 100, refunded: (r!.refunded_cents ?? 0) / 100, refundedAt: r!.refunded_at ?? null, test: !!r!.test,
+    note: 'Dieser Beleg bestätigt deinen Kauf. Er ist keine Rechnung im steuerlichen Sinn – Rechnungen gibt es, sobald echte Zahlungen laufen.',
+  };
+}
 function staffPromotions() {
   const rows = all(`SELECT p.*, i.title, u.first_name, u.last_name FROM item_promotions p JOIN items i ON i.id = p.item_id JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 300`);
   const since = now() - 30 * DAY;
   return {
-    sum30: rows.filter(r => r.created_at > since).reduce((s, r) => s + r.amount_cents, 0) / 100, count30: rows.filter(r => r.created_at > since).length,
-    items: rows.map(r => ({ itemId: r.item_id, title: r.title, user: `${r.first_name} ${r.last_name}`, kind: r.kind, label: PROMOTIONS[r.kind]?.label ?? r.kind, amount: r.amount_cents / 100, test: !!r.test, at: r.created_at, until: r.ends_at })),
+    sum30: rows.filter(r => r.created_at > since).reduce((s, r) => s + r.amount_cents - (r.refunded_cents ?? 0), 0) / 100, count30: rows.filter(r => r.created_at > since).length,
+    items: rows.map(r => ({ itemId: r.item_id, title: r.title, user: `${r.first_name} ${r.last_name}`, kind: r.kind, label: PROMOTIONS[r.kind]?.label ?? r.kind, amount: r.amount_cents / 100, refunded: (r.refunded_cents ?? 0) / 100, test: !!r.test, at: r.created_at, until: r.ends_at })),
   };
 }
 function offerOut(f: Row) {
@@ -641,13 +689,18 @@ export function registerMarketRoutes(app: FastifyInstance) {
       if (q.sort === 'near') cards.sort((x, y) => (x.km ?? 99) - (y.km ?? 99));
       else if (q.sort === 'price_asc') cards.sort((x, y) => x.price - y.price);
       else if (q.sort === 'price_desc') cards.sort((x, y) => y.price - x.price);
+      else { const tops = new Set(pickTops(cards.filter(c => c.top)).map(c => c.id)); cards = [...cards.filter(c => tops.has(c.id)), ...cards.filter(c => !tops.has(c.id))]; }
       return { total: cards.length, items: cards.slice(offset, offset + limit) };
     }
-    // Top-Anzeigen stehen bei „Neueste“ oben (gekennzeichnet); bei Preis-Sortierung zählt nur der Preis
-    const order = q.sort === 'price_asc' ? 'i.price_cents ASC, i.published_at DESC' : q.sort === 'price_desc' ? 'i.price_cents DESC, i.published_at DESC' : `(COALESCE(i.top_until, 0) > ${now()}) DESC, i.published_at DESC`;
+    // „Neueste“: höchstens TOP_SLOTS Top-Anzeigen stehen oben (stündlich wechselnd, gekennzeichnet); bei Preis-Sortierung zählt nur der Preis
+    const newest = q.sort !== 'price_asc' && q.sort !== 'price_desc';
+    const tops = newest ? pickTops(all(`${select} AND COALESCE(i.top_until, 0) > ?`, ...sp, now())) : [];
+    const ex = tops.length ? ` AND i.id NOT IN (${tops.map(() => '?').join(',')})` : '', exP = tops.map(t => t.id);
+    const order = q.sort === 'price_asc' ? 'i.price_cents ASC, i.published_at DESC' : q.sort === 'price_desc' ? 'i.price_cents DESC, i.published_at DESC' : 'i.published_at DESC';
     const total = one(`SELECT COUNT(*) n FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')}`, ...p)!.n;
-    const items = all(`${select} ORDER BY ${order} LIMIT ? OFFSET ?`, ...sp, limit, offset).map(i => itemCard(i, a?.userId, from));
-    return { total, items };
+    const first = offset === 0 ? tops : [];
+    const rest = all(`${select}${ex} ORDER BY ${order} LIMIT ? OFFSET ?`, ...sp, ...exP, limit - first.length, offset === 0 ? 0 : Math.max(0, offset - tops.length)).map(i => itemCard(i, a?.userId, from));
+    return { total, items: [...first.map(i => itemCard(i, a?.userId, from)), ...rest] };
   });
 
   app.get('/api/market/items/:iid', async req => {
@@ -732,6 +785,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     run('UPDATE items SET expires_at = ?, published_at = ?, updated_at = ? WHERE id = ?', now() + ITEM_DAYS * 86400_000, now(), now(), i.id);
     return itemDetail(getItem(i.id)!, a.userId);
   });
+  app.get('/api/market/promotions/:pid/receipt', async req => promotionReceipt(P(req).pid, requireAuth(req).userId));
   /* Werbung kaufen */
   app.post('/api/market/items/:iid/promote', async req => { const a = requireAuth(req); const b = B(req); const r = promoteItem(a.userId, P(req).iid, String(b.kind ?? ''), b.confirm); return { ...r, item: itemDetail(getItem(P(req).iid)!, a.userId) }; });
   /* Anderweitig verkauft */
@@ -1006,8 +1060,9 @@ export function removeItem(iid: string, reason: string, staffLabel: string) {
     run(`UPDATE items SET status = 'removed', removed_reason = ?, updated_at = ? WHERE id = ?`, reason, now(), i.id);
     closeReports(i.id, 'actioned', `Inserat entfernt von ${staffLabel}: ${reason}`);
   });
+  const refunded = refundPromotions(i.id);
   notify(i.seller_id, { type: 'market', title: 'Inserat entfernt', important: true, link: { screen: 'market/item', params: { id: i.id } },
-    body: `„${i.title}“ wurde von unserem Team entfernt. Grund: ${reason}. Die Entscheidung hat ein Mensch getroffen. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` });
+    body: `„${i.title}“ wurde von unserem Team entfernt. Grund: ${reason}. Die Entscheidung hat ein Mensch getroffen. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.${refunded ? ` Für die nicht genutzten Werbetage erstatten wir dir ${money(refunded)}.` : ''}` });
 }
 function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: string) {
   for (const r of all(`SELECT id, reporter_id FROM reports WHERE target_type = 'item' AND target_id = ? AND status = 'open'`, itemId)) {
