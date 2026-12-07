@@ -8,20 +8,22 @@ import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Order } from '@/lib/api';
-import { hm, money, carryShort, carryLong } from '@/lib/format';
+import { hm, money, carryShort, carryLong, isoDate } from '@/lib/format';
 import { LocationCard } from './index';
 
 const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
 export default function Ride() {
   const q = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), refetchInterval: 5000 });
   const r = q.data?.ride;
-  const loc = useRideLocation(!!r);
+  // Standort erst am Tag der Fahrt (bzw. sobald sie begonnen hat)
+  const today = !!r && (r.status !== 'confirmed' || r.window.date <= isoDate());
+  const loc = useRideLocation(today);
   const { run, busy } = useAction();
   const [cancel, setCancel] = useState(false); const [reason, setReason] = useState(REASONS[0]);
   const header = <HeaderMain role="driver" />;
   if (q.isLoading) return <Screen header={header}><Loading /></Screen>;
   if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Fahrt" text="Sobald ein Kunde dein Angebot annimmt, findest du die Fahrt hier."><Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
-  if (loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
+  if (today && loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
   const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
   const flow = (
     <View style={{ gap: 4 }}>
@@ -44,9 +46,9 @@ export default function Ride() {
   return (
     <Screen header={header}>
       {!toDrop ? <>
-        <Card style={{ padding: 14, gap: 14 }}>{r.status === 'confirmed' ? <Chip label="Auftrag bestätigt" big wide /> : <Chip label="Am Abholort" tone="blue" dot big wide />}{flow}</Card>
+        <Card style={{ padding: 14, gap: 14 }}>{r.status === 'confirmed' ? <Chip label={today ? 'Auftrag bestätigt · heute' : `Geplant · ${r.window.label}`} big wide /> : <Chip label="Am Abholort" tone="blue" dot big wide />}{flow}</Card>
         <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={r.image} size={108} h={96} />
-          <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.slot} Uhr</T><View style={{ flexDirection: 'row', gap: 6 }}><Icon name="users" size={16} /><T size={14}>{r.totalOffers} Angebot{r.totalOffers === 1 ? '' : 'e'}</T></View><T w="bold" size={19} color={C.navy}>{money(r.price)}</T></View></Card>
+          <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.label}</T><T w="bold" size={19} color={C.navy}>{money(r.price)}</T></View></Card>
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}
         {r.issue && !r.issue.resolved && <Info icon="alert">{`Problem gemeldet: ${r.issue.label}. Der Kunde wählt einen neuen Termin${r.issue.stage === 'pickup' ? ' oder storniert' : ''} – du wirst benachrichtigt.`}</Info>}
         <Card>
@@ -54,6 +56,7 @@ export default function Ride() {
           {!!carryShort(r.carry) && <Info icon="alert">{carryLong(r.carry)}</Info>}
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
+        {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Absprache mit dem Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}
         {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><Button label="Ich bin am Abholort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-pickup`))) router.push(`/driver/pickup/${r.id}`); }} /></>
           : <Button label="Abholung bestätigen" onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
         {chat}{actions}

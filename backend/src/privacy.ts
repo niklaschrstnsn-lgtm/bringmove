@@ -58,6 +58,7 @@ export function exportUserData(uid: string) {
       pruefung: d.verification, ablehnungsgrund: d.reject_reason, selfie: d.selfie_status, letztesSelfie: iso(d.last_selfie_at),
       fahrzeug: { klasse: d.vehicle_type, modell: d.vehicle_model, eigenesFahrzeug: d.vehicle_custom, kennzeichen: d.vehicle_plate, ladeflaeche: d.vehicle_area },
       einsatzgebiet: { plz: d.base_zip, umkreisKm: d.radius_km, auchOffline: !!d.notify_offline },
+      verfuegbarkeit: { festeZeiten: !!d.availability_limited, zeiten: d.availability ? JSON.parse(d.availability) : {}, abwesendVon: d.away_from, abwesendBis: d.away_until },
       // Standort wird nur während einer Fahrt gespeichert; hier der letzte bekannte Stand (falls vorhanden)
       letzterStandort: d.lat != null ? { lat: d.lat, lng: d.lng, am: iso(d.location_at) } : null,
       pruefunterlagen: all('SELECT kind, created_at FROM driver_documents WHERE user_id = ? ORDER BY created_at', uid).map(x => ({ art: x.kind, hochgeladen: iso(x.created_at) })),

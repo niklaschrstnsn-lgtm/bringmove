@@ -1,10 +1,12 @@
 /* Einsatzgebiet der Fahrer: Standort (Stadtteil oder aktueller GPS-Standort) und Umkreis in km.
  * - Der Markt zeigt standardmäßig nur Aufträge im Umkreis (mit Entfernung), auf Wunsch alle.
  * - Neue Anfragen und wieder frei gewordene Aufträge werden nur Fahrern im Umkreis gemeldet:
- *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist. */
+ *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist –
+ *   und nur, wenn Tag und Zeitfenster zur Verfügbarkeit des Fahrers passen (availability.ts). */
 import { all, one, run, now, type Row } from './db.ts';
 import { DISTRICTS, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
+import { fitsSchedule } from './availability.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25];
@@ -34,7 +36,7 @@ export const inRadius = (d: Row, o: Row) => { const x = distanceKm(d, o); return
 export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: string | null) {
   const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
   for (const d of drivers) {
-    if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o)) continue;
+    if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
     const dist = distanceKm(d, o);
     notify(d.user_id, {
       type: 'new_request',

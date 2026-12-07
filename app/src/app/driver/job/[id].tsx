@@ -36,7 +36,7 @@ function JobBody({ o }: { o: Order }) {
         <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
-      <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}>{o.image && <Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />}</View>
+      {o.image && <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="extrabold" size={26} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {o.size}</T></View></View>
       <T color={C.muted}>{o.category} · {ago(o.createdAt)} eingestellt · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}</T>
       <List>

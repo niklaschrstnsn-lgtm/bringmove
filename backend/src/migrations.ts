@@ -142,6 +142,11 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-07-01-promotion-refunds',
     up: db => { addCols(db, 'item_promotions', ['refunded_cents INTEGER', 'refunded_at INTEGER', 'reminded_at INTEGER']); },
   },
+  {
+    // Verfügbarkeit der Fahrer: feste Zeiten (Wochentag × Zeitfenster) und Abwesenheit
+    id: '2026-12-07-02-driver-availability',
+    up: db => { addCols(db, 'drivers', ['availability_limited INTEGER NOT NULL DEFAULT 0', 'availability TEXT', 'away_from TEXT', 'away_until TEXT']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

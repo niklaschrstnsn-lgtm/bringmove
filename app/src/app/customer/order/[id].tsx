@@ -41,7 +41,7 @@ export default function OrderDetail() {
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung zum Festpreis von <T w="bold">{money(o.direct.price)}</T> („{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
         <T size={13} color={C.muted}>Kann der Fahrer nicht, wird deine Anfrage automatisch für alle Fahrer in der Nähe sichtbar.</T>
         <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
-      {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount} Fahrerangebot(e) · veröffentlicht {ago(o.createdAt)}</T>
+      {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
         <LinkBtn label="Anfrage zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : 'Dieser Auftrag wurde storniert.'}</Info>}
@@ -50,7 +50,7 @@ export default function OrderDetail() {
         <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
           {o.payment && <T size={13} color={o.payment.status === 'captured' ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
       {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
-        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={d.rating ?? 0} size={14} /><T size={14}>{rating(d.rating)}</T></View><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
+        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{d.rating ? <><Stars value={d.rating} size={14} /><T size={14}>{rating(d.rating)}</T></> : <T size={14} color={C.muted}>Neu bei BringMove</T>}</View><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
         {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}
       <List>
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />

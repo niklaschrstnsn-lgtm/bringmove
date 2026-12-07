@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, SectionHeader, Sheet, T } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { pickAndUpload, useAction } from '@/lib/hooks';
@@ -84,7 +84,7 @@ export default function Profile() {
           <T w="bold" size={18} color={C.navy}>Unternehmen</T>
           <Card padded style={{ gap: 12 }}>
             {([
-              ['truck', 'Firma', `${me.company.name} (${me.company.legalForm})`],
+              ['truck', 'Firma', me.company.legalForm && !me.company.name.includes(me.company.legalForm) ? `${me.company.name} (${me.company.legalForm})` : me.company.name],
               ['pin', 'Anschrift', me.company.street ? `${me.company.street}, ${me.company.zip} ${me.company.city}` : null],
               ['doc', me.company.vatId ? 'USt-IdNr.' : 'Steuernummer', me.company.vatId ?? me.company.taxNo],
               ['id', 'Handelsregister', me.company.registerNo ? `${me.company.registerNo}, ${me.company.registerCourt}` : null],
@@ -101,6 +101,10 @@ export default function Profile() {
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
         <Card onPress={() => router.push('/driver/area')}>
           <Row icon="pin" label={<View style={{ gap: 2 }}><T size={15.5}>{d.workArea?.baseDistrict ?? 'Kein fester Standort'}</T><T size={13.5} color={C.muted}>{`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`}</T></View>} right={<Icon name="right" size={18} />} />
+        </Card>
+        <T w="bold" size={18} color={C.navy}>Verfügbarkeit</T>
+        <Card onPress={() => router.push('/driver/availability')} accessibilityLabel="Verfügbarkeit bearbeiten">
+          <Row icon="cal" label={<View style={{ gap: 2 }}><T size={15.5}>{d.availability?.limited ? 'Feste Zeiten' : 'Immer verfügbar'}</T><T size={13.5} color={C.muted}>{d.availability?.limited ? d.availability.summary : (d.availability?.summary !== 'Immer verfügbar' && d.availability?.summary) || 'Anfragen zu allen Zeiten'}</T></View>} right={<Icon name="right" size={18} />} />
         </Card>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>
@@ -123,7 +127,11 @@ export default function Profile() {
           <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'verified' ? 'ok' : 'pending'} size={22} color={d.verification === 'verified' ? C.green : C.disabled} /><T size={16}>Fahrzeugdaten – {d.verification === 'verified' ? <T w="bold" color={C.green}>Geprüft</T> : 'In Prüfung'}</T></View>
           {d.lastSelfieAt && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={20} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}
         </Card>
-        <SectionHeader title="Bewertungen" action="Alle anzeigen" onAction={() => router.push(`/reviews/${me.id}`)} />
+        <T w="bold" size={18} color={C.navy}>Bewertungen</T>
+        <Card onPress={() => router.push(`/reviews/${me.id}`)} accessibilityLabel="Bewertungen ansehen">
+          <Row icon="star" label={d.ratingCount ? `${String(d.rating?.toFixed(1)).replace('.', ',')} von 5 · ${d.ratingCount} Bewertung${d.ratingCount === 1 ? '' : 'en'}` : 'Noch keine Bewertungen'} right={<Icon name="right" size={18} />} />
+        </Card>
+        <T w="bold" size={18} color={C.navy}>Mehr</T>
       </>}
       {menu}
       <Sheet visible={sheet === 'avatar'} onClose={() => setSheet(null)} title="Profilbild" actions={<>
