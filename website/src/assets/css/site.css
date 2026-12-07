@@ -373,7 +373,7 @@ body.nav-open { overflow: hidden; }
 .size--s { width: 52px; height: 52px; } .size--m { width: 70px; height: 70px; } .size--l { width: 92px; height: 92px; background: var(--blue-50); color: var(--blue); }
 .checks { display: grid; gap: 14px; margin-top: 18px; }
 .checks li { display: flex; gap: 12px; color: var(--ink-2); font-size: .98rem; }
-.checks .ic { color: var(--ok); margin-top: 2px; }
+.checks .ic { color: var(--blue); margin-top: 2px; }
 .checks b { color: var(--navy); }
 .checks li.no .ic { color: var(--err); }
 @media (min-width: 900px) { .rules { grid-template-columns: 1fr 1.3fr; } }
@@ -572,7 +572,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 @media (min-width: 640px) { .waitlist-fields { grid-template-columns: 1fr 1fr; } .waitlist-fields > :not(.field--half) { grid-column: 1 / -1; } }
 @media (min-width: 960px) { .signup { grid-template-columns: .9fr 1.1fr; gap: 64px; align-items: center; } }
 
-.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: rgb(248 250 254 / .92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .35s var(--ease); }
+.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: rgb(250 247 242 / .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .35s var(--ease); }
 .sticky-cta.is-visible { transform: none; }
 @media (min-width: 900px) { .sticky-cta { display: none; } }
 
@@ -1229,32 +1229,6 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .mk-card--small .mk-photo { height: auto; }
 .mk-note { margin-top: 10px; font-size: .78rem; color: var(--muted); }
 
-/* Handy & Tablet: heller Kopfbereich, Foto als eigenes Bild, kein Handy-Mockup */
-@media (max-width: 959px) {
-  .hero--photo { display: flex; flex-direction: column; background: var(--paper); color: var(--ink-2); padding-bottom: 8px; }
-  .hero--photo > .hero-grid { order: 1; }
-  .hero--photo > .hero-bg { order: 2; position: relative; inset: auto; top: auto; z-index: 0; height: 240px; margin: 24px var(--gutter) 0; border-radius: var(--r-lg); overflow: hidden; }
-  .hero--photo > .container:not(.hero-grid) { order: 3; }
-  .hero--photo .hero-ticks { color: var(--ink-2); }
-  .hero--photo .hero-ticks .ic, .hero--photo .hero-company .ic { color: var(--blue); }
-  .hero--photo .hero-company { color: var(--ink-2); }
-  .hero--photo .hero-company a { color: var(--navy); text-decoration-color: var(--blue); }
-  .hero--photo::after, .hero-bg::after { display: none; }
-  .hero-bg img { object-position: 50% 45%; transform: none; animation: none; }
-  .hero--photo .hero-visual { display: none; }
-  .hero--photo .display { color: var(--navy); }
-  .hero--photo .hl { color: var(--blue); }
-  .hero--photo .tagline { color: var(--navy); }
-  .hero--photo .lead { color: var(--ink-2); }
-  .hero--photo .lead strong { color: var(--navy); }
-  .hero--photo .app-note { color: var(--muted); }
-  .hero--photo .app-note .ic { color: var(--blue); }
-  .hero--photo .display, .hero--photo .tagline, .hero--photo .lead, .hero--photo .app-note, .hero--photo .hero-ticks { text-shadow: none; }
-  .hero--photo .eyebrow--light { background: var(--amber-100); color: var(--amber); border-color: transparent; }
-  .hero--photo .pulse { background: var(--amber); box-shadow: none; animation: none; }
-  .hero--photo .btn--ghost-light { --fg: var(--navy); border-color: var(--line-2); background: var(--surface); }
-  .hero--photo .facts { margin-top: 16px; box-shadow: none; border: 1px solid var(--line); }
-}
 @media (min-width: 900px) { .rules { grid-template-columns: minmax(0, 1fr); } }
 /* Fahrer-Teaser hell */
 .driver-teaser { background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
@@ -1282,3 +1256,106 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
   .tile:not(.tile--hero) h3 { font-size: 1.1rem; }
   .tile:not(.tile--hero) p { grid-column: 2; font-size: .95rem; }
 }
+
+/* =====================================================================
+   Look v3 (nach Bildvorlage des Inhabers): Foto-Kopf, Vorteilsleiste,
+   Ablauf in Bildern, blauer Vorteile-Kasten, kompakter Fahrer-Banner
+   ===================================================================== */
+.hero--photo::after { background:
+  linear-gradient(180deg, rgb(0 17 74 / .5) 0%, rgb(0 17 74 / .74) 40%, rgb(0 17 74 / .9) 100%); }
+@media (min-width: 960px) {
+  .hero--photo::after { background:
+    linear-gradient(90deg, rgb(0 17 74 / .92) 0%, rgb(0 24 95 / .74) 36%, rgb(0 24 95 / .2) 64%, rgb(0 24 95 / 0) 100%),
+    linear-gradient(180deg, transparent 70%, rgb(0 17 74 / .4) 100%); }
+}
+.hero--v3 { padding-bottom: 0; }
+.hero--photo .hero-shot { rotate: 6deg; }
+.hero--photo .stores { margin-top: 22px; }
+.hero-trust { display: flex; gap: 8px; align-items: center; margin-top: 16px; font-size: .92rem; color: #cfd8f5; }
+.hero-trust .ic { color: var(--sky); flex: none; }
+.hero--photo .float-chip--b b, .hero--photo .float-chip--a b { color: var(--navy); }
+@media (min-width: 960px) {
+  .hero--v3 { padding-bottom: 120px; }
+  .hero--photo .hero-shot { width: 300px; }
+  .hero--photo .float-chip--a { right: 350px; top: 30%; }
+  .hero--photo .float-chip--b { right: 350px; bottom: 16%; }
+}
+@media (max-width: 959px) {
+  .hero--photo .hero-visual { height: 300px; overflow: hidden; padding: 18px 0 0; align-content: start; }
+  .hero--photo .hero-shot { width: 230px; }
+  .hero--photo .float-chip { display: none; }
+  .hero--photo .hero-grid { gap: 20px; }
+  .hero--photo .shot-note { display: none; }
+  .hero--driver { padding-bottom: 0; }
+}
+
+/* Vorteilsleiste (überlappt den Foto-Kopf) */
+.strip-wrap { position: relative; z-index: 3; margin-top: -56px; }
+@media (min-width: 960px) { .strip-wrap { margin-top: -72px; } }
+.strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 24px 60px -28px rgb(0 17 74 / .45); }
+.strip li { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
+.strip li:nth-child(even) { border-left: 1px solid var(--line); }
+.strip li:nth-child(n+3) { border-top: 1px solid var(--line); }
+.strip-ic { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 10px; background: var(--blue-50); color: var(--blue); }
+.strip-ic .ic { width: 22px; height: 22px; }
+.strip b { display: block; color: var(--navy); font-family: var(--font-display); font-size: 1rem; line-height: 1.2; letter-spacing: -.01em; }
+.strip small { display: block; margin-top: 3px; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+@media (min-width: 900px) {
+  .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .strip li { flex-direction: row; align-items: center; gap: 14px; padding: 26px 22px; }
+  .strip li:nth-child(n) { border-top: 0; border-left: 1px solid var(--line); }
+  .strip li:first-child { border-left: 0; }
+  .strip-ic { width: 50px; height: 50px; border-radius: 12px; }
+  .strip-ic .ic { width: 26px; height: 26px; }
+  .strip b { font-size: 1.06rem; }
+  .strip small { font-size: .86rem; }
+}
+
+/* Ablauf in vier Bildern */
+.photo-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 16px; margin-top: 8px; }
+@media (min-width: 960px) { .photo-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; } }
+.photo-steps li { text-align: center; min-width: 0; }
+.photo-steps figure { position: relative; aspect-ratio: 4 / 3; margin: 0 0 30px; }
+.photo-steps img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.ps-n { position: absolute; left: 50%; bottom: -18px; translate: -50% 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--blue); color: #fff; font-family: var(--font-display); font-weight: 700; border: 3px solid var(--paper); }
+.photo-steps h3 { color: var(--navy); font-family: var(--font-display); font-size: 1.1rem; letter-spacing: -.01em; }
+.photo-steps p { margin-top: 6px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+@media (min-width: 960px) {
+  .photo-steps li:not(:last-child) figure::after { content: ""; position: absolute; top: 50%; right: -34px; width: 28px; height: 28px; translate: 0 -50%; background: var(--line-2);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .photo-steps p { font-size: .96rem; }
+}
+.steps-more { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 36px auto 0; max-width: 40em; text-align: left; color: var(--ink-2); font-size: .95rem; }
+.steps-more .ic { color: var(--amber); flex: none; }
+
+/* Blauer Vorteile-Kasten */
+.section--flush { padding-top: 0; }
+.benefits { position: relative; overflow: hidden; display: grid; gap: 24px; align-items: center; padding: clamp(28px, 5vw, 56px); border-radius: var(--r-xl); background: var(--navy); color: #dfe6ff; }
+.benefits::before { content: ""; position: absolute; right: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(closest-side, rgb(64 120 255 / .35), transparent); pointer-events: none; }
+.benefits .h2 { color: #fff; }
+.benefits-list { display: grid; gap: 12px 36px; margin-top: 22px; }
+@media (min-width: 640px) { .benefits-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.benefits-list li { display: flex; gap: 12px; align-items: center; color: #fff; font-weight: 500; }
+.benefits-list .ic { flex: none; width: 26px; height: 26px; padding: 4px; border-radius: 50%; background: rgb(126 166 255 / .2); color: var(--sky); }
+.benefits-art { display: none; }
+@media (min-width: 900px) {
+  .benefits { grid-template-columns: minmax(0, 1fr) auto; gap: 48px; }
+  .benefits-art { position: relative; display: grid; place-items: center; width: 210px; height: 210px; border-radius: 28px; background: rgb(255 255 255 / .06); border: 1px solid rgb(255 255 255 / .12); color: var(--sky); rotate: -6deg; }
+  .benefits-art .ic { stroke-width: 1.2; }
+}
+
+/* Kompakter Fahrer-Banner */
+.driver-banner { display: grid; gap: 18px; align-items: center; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); box-shadow: var(--shadow-sm); }
+.driver-banner-photo { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 30%; border-radius: var(--r-lg); }
+.driver-banner .kicker { margin-bottom: 8px; color: var(--amber); }
+.driver-banner .h3 { color: var(--navy); font-family: var(--font-display); font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem); letter-spacing: -.02em; line-height: 1.15; }
+.driver-banner-copy > p:not(.kicker) { margin-top: 8px; color: var(--ink-2); }
+.driver-banner-copy { padding-inline: 4px; }
+@media (max-width: 859px) { .driver-banner .btn { width: 100%; justify-content: center; } }
+@media (min-width: 860px) {
+  .driver-banner { grid-template-columns: 240px minmax(0, 1fr) auto; gap: 32px; padding: 16px 32px 16px 16px; }
+  .driver-banner-photo { aspect-ratio: 4 / 3; max-height: 200px; }
+}
+/* Kopf-Knöpfe: mindestens 44 px */
+.btn--sm { min-height: 44px; }

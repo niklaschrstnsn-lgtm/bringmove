@@ -113,14 +113,14 @@
   <section class="section" id="werden" aria-labelledby="werden-title">
     <div class="container werden">
       <header class="section-head reveal">
-        <p class="kicker">In fünf Schritten</p>
+        <p class="kicker">In vier Schritten</p>
         <h2 id="werden-title" class="h2">So wirst du BringMove-Fahrer.</h2>
         <p class="sub">{{#waitlist}}Die Registrierung startet bald – direkt im Browser, ohne Download. Trag dich jetzt ein, dann melden wir uns.{{else}}Die Registrierung läuft vollständig in der App – direkt im Browser, ohne Download.{{/waitlist}}</p>
         <img class="werden-glow" src="/assets/img/logo-glow.webp" width="600" height="516" alt="" loading="lazy" decoding="async">
       </header>
       <ol class="timeline">
         <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p>{{#waitlist}}<h3>Auf die Warteliste</h3><p><a href="#anmelden">Trag dich ein</a> – wir melden uns, sobald die Registrierung in Darmstadt startet.</p>{{else}}<h3>App öffnen</h3><p><a href="{{webAppRegisterDriver}}">BringMove im Browser öffnen</a> – auf dem Handy oder am Computer. Apps für iPhone und Android folgen.</p>{{/waitlist}}</div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren in fünf Schritten</h3><p>Persönliche Daten · Ausweis (Vorder- und Rückseite) · Führerschein (Vorder- und Rückseite) · Live-Selfie · Fahrzeug mit Typ, Kennzeichen und Ladefläche.</p></div></li>
+        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren</h3><p>Persönliche Daten · Ausweis (Vorder- und Rückseite) · Führerschein (Vorder- und Rückseite) · Live-Selfie · Fahrzeug mit Typ, Kennzeichen und Ladefläche.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Wir prüfen Ausweis, Führerschein, Selfie und Fahrzeugdaten – meist innerhalb von 1–2 Werktagen. Du bekommst Bescheid, sobald du freigeschaltet bist.</p></div></li>
         <li class="reveal"><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; losfahren</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
       </ol>
@@ -151,7 +151,7 @@
     <div class="container company">
       <header class="section-head reveal">
         <p class="kicker">Für Unternehmen</p>
-        <h2 id="firma-title" class="h2">Du hast ein Transportunternehmen?</h2>
+        <h2 id="firma-title" class="h2">Du hast ein Transport&shy;unternehmen?</h2>
         <p class="sub">Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister können BringMove genauso nutzen wie private Fahrer: Aufträge in Darmstadt und Umgebung ansehen, eigene Preise anbieten und selbst entscheiden, was ihr übernehmt.</p>
       </header>
       <div class="company-grid">
@@ -172,7 +172,7 @@
           <h3>Abrechnung</h3>
           <p>Die Vergütung geht auf das Konto deines Unternehmens. Es gilt dasselbe Modell wie für private Fahrer: {{feePercent}} Vermittlungsprovision, Auszahlung ab {{minPayout}} Guthaben, keine Anmelde- oder Monatsgebühr.</p>
           <p>Deine Fahrer lädst du per Einladungscode in dein Team ein und teilst ihnen Fahrten zu. Für Kunden erscheint jedes Angebot unter eurem Firmennamen.</p>
-          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">{{#waitlist}}Unternehmen vormerken{{else}}Unternehmen registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">{{#waitlist}}Firma vormerken{{else}}Unternehmen registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
         </div>
       </div>
     </div>
@@ -207,7 +207,7 @@
         <div class="signup-copy">
           <p class="kicker kicker--light">Fahrer werden</p>
           <h2 id="anmelden-title" class="h2">Sei von Anfang an dabei.</h2>
-          <p>Du willst dich lieber erst später registrieren? Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Apps für iPhone und Android da sind.</p>
+          <p>{{#waitlist}}Trag dich ein – als privater Fahrer oder Unternehmen. Wir melden uns per E-Mail, sobald die Registrierung in Darmstadt startet.{{else}}Du willst dich lieber erst später registrieren? Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Apps für iPhone und Android da sind.{{/waitlist}}</p>
           <ul class="ticks">
             <li><bm-icon name="check" size="18"></bm-icon>Unverbindlich und kostenlos</li>
             <li><bm-icon name="check" size="18"></bm-icon>Nur eine E-Mail zum Start – kein Newsletter</li>
