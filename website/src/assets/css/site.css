@@ -425,7 +425,7 @@ body.nav-open { overflow: hidden; }
 .zipcheck-result a { color: var(--navy); font-weight: 600; }
 .districts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 22px; }
 .districts li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; background: var(--tint); font-size: .85rem; color: var(--ink-2); }
-.districts .zip { padding: 2px 8px; border-radius: 99px; background: var(--surface); color: var(--navy); font-weight: 650; font-variant-numeric: tabular-nums; font-size: .8rem; }
+.districts .zip { flex-shrink: 0; white-space: nowrap; padding: 2px 8px; border-radius: 99px; background: var(--surface); color: var(--navy); font-weight: 650; font-variant-numeric: tabular-nums; font-size: .8rem; }
 .region-map { border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 12px; color: var(--navy); }
 .areamap { width: 100%; height: auto; }
 .map-road { fill: none; stroke: var(--tint); stroke-width: 16; stroke-linecap: round; }
@@ -1126,7 +1126,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .region-map .map-card { position: static; margin: 0; border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); padding: 14px 16px; }
 @media (max-width: 759px) { .region-map .map-card { padding: 12px 14px; } }
 @media (max-width: 759px) { .vehicles .v-size { flex-wrap: wrap; gap: 4px; } .vehicles .v-size span { font-size: .7rem; padding: 2px 7px; } .vehicles h3 { font-size: 1.05rem; } .vehicles p:not(.v-size) { font-size: .86rem; } }
-@media (max-width: 759px) { .districts.m-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } .districts.m-chips li { min-width: 0; } .districts.m-chips li > :last-child, .districts.m-chips li { overflow-wrap: anywhere; } .perk-hero .btn { white-space: normal; text-align: center; } .region > * { min-width: 0; } }
+@media (max-width: 759px) { .districts.m-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } .districts.m-chips li { min-width: 0; } .districts.m-chips .dn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .districts.m-chips .dn-city { display: none; } .perk-hero .btn { white-space: normal; text-align: center; } .region > * { min-width: 0; } }
 
 /* ---------- Fahrer: Vergütung mit Foto ---------- */
 .pay { display: grid; margin-top: 22px; border-radius: var(--r-lg); overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
