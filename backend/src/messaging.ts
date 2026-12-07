@@ -24,7 +24,21 @@ export async function sendSms(to: string, body: string) {
 }
 
 /* ---------- Expo Push ---------- */
-async function sendPush(userId: string, title: string, body: string, data: object) {
+/** Knöpfe in der Mitteilung: Kategorie je Benachrichtigungstyp (die App registriert dieselben IDs, app/src/lib/push.ts) */
+export const PUSH_CATEGORY: Record<string, string> = {
+  message: 'reply', new_offer: 'offer', direct_booking: 'direct', delay: 'delay', at_dropoff: 'code', new_request: 'job',
+};
+/** Nachricht an den Expo-Push-Dienst: Foto des Gegenstands (Android direkt, iOS mit Notification-Service-Extension) und Knöpfe */
+export function pushMessage(to: string, type: string, title: string, body: string, data: { image?: string | null } & Record<string, unknown>) {
+  const categoryId = PUSH_CATEGORY[type];
+  const image = data.image && /^https?:\/\//.test(data.image) ? data.image : undefined;
+  return {
+    to, title, body, data: { ...data, type }, sound: 'default', channelId: 'default',
+    ...(categoryId ? { categoryId } : {}),
+    ...(image ? { richContent: { image }, mutableContent: true } : {}),
+  };
+}
+async function sendPush(userId: string, type: string, title: string, body: string, data: { image?: string | null } & Record<string, unknown>) {
   if (!config.pushEnabled || process.env.NODE_TEST_CONTEXT) return;
   const tokens = all('SELECT token FROM push_tokens WHERE user_id = ?', userId).map(r => r.token as string);
   if (!tokens.length) return;
@@ -32,7 +46,7 @@ async function sendPush(userId: string, title: string, body: string, data: objec
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(config.expoAccessToken ? { Authorization: `Bearer ${config.expoAccessToken}` } : {}) },
-      body: JSON.stringify(tokens.map(to => ({ to, title, body, data, sound: 'default' }))),
+      body: JSON.stringify(tokens.map(to => pushMessage(to, type, title, body, data))),
     });
     const json: any = await res.json().catch(() => ({}));
     // ungültige Tokens entfernen
@@ -52,7 +66,7 @@ export function notify(userId: string, n: { type: string; title: string; body: s
   run('INSERT INTO notifications (id,user_id,type,title,body,data,important,created_at) VALUES (?,?,?,?,?,?,?,?)', nid, userId, n.type, n.title, n.body, JSON.stringify(data), n.important ? 1 : 0, now());
   const u = one('SELECT settings FROM users WHERE id = ?', userId);
   const s = u ? JSON.parse(u.settings) : {};
-  if (n.important || (n.reminder ? s.reminders !== false : s.updates !== false)) void sendPush(userId, n.title, n.body, { ...data, notificationId: nid });
+  if (n.important || (n.reminder ? s.reminders !== false : s.updates !== false)) void sendPush(userId, n.type, n.title, n.body, { ...data, notificationId: nid, orderId: n.orderId ?? null });
   try { notifyEmail(userId, n); } catch { /* E-Mail darf eine Aktion nie scheitern lassen */ }
   return nid;
 }

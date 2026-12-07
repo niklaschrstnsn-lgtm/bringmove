@@ -210,5 +210,5 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
 
 /** Benachrichtigung an den Anbieter bei einer Direktbuchung */
 export function notifyDirectBooking(l: Row, orderId: string, title: string, slot: string) {
-  notify(l.driver_id, { orderId, type: 'direct_booking', title: 'Neue Direktbuchung', body: `${title} · ${slot} Uhr · ${money(l.price_cents)} (Festpreis „${l.title}“). Bitte bestätige oder lehne ab.`, link: { screen: 'driver/job', params: { id: orderId } }, important: true });
+  notify(l.driver_id, { orderId, type: 'direct_booking', title: 'Neue Direktbuchung', body: `${title} · ${slot} Uhr · ${money(l.price_cents)} (Festpreis „${l.title}“). Bitte bestätige oder lehne ab.`, link: { screen: 'driver/job', params: { id: orderId } }, important: true, image: ((f?: string | null) => f ? `${config.publicUrl}/uploads/${f}` : undefined)(one('SELECT image FROM orders WHERE id = ?', orderId)?.image) });
 }

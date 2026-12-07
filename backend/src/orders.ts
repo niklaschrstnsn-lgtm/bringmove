@@ -375,11 +375,12 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
   if (existing) run(`UPDATE offers SET price_cents = ?, helpers = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, helpers, now(), existing.id);
-  else run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, status, created_at, updated_at) VALUES (?,?,?,?,?, 'pending', ?, ?)`, id('f'), orderId, auth.userId, cents, helpers, now(), now());
+  const offerId = existing ? existing.id as string : id('f');
+  if (!existing) run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, status, created_at, updated_at) VALUES (?,?,?,?,?, 'pending', ?, ?)`, offerId, orderId, auth.userId, cents, helpers, now(), now());
   const name = userName(auth.userId);
   event(orderId, `Angebot von ${name}: ${money(customerCents(cents))}${helpersLabel(helpers)}`); // Verlauf sieht der Kunde → Endpreis
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
-  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(customerCents(cents))}${helpersLabel(helpers)} an.`, link: { screen: 'customer/offers', params: { id: orderId } }, image: uploadUrl(o.image) ?? undefined });
+  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(customerCents(cents))}${helpersLabel(helpers)} an.`, link: { screen: 'customer/offers', params: { id: orderId, offer: offerId } }, image: uploadUrl(o.image) ?? undefined, orderId });
   return { offerCount: n, order: orderView(getOrder(orderId), auth) };
 }
 export function withdrawOffer(auth: Auth, orderId: string) {
