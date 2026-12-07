@@ -143,7 +143,8 @@ function areaMap() {
   <g class="map-pt map-pt--center" data-zip="${center.zip}"><path class="map-pin" d="M${center.x.toFixed(1)} ${(center.y + 2).toFixed(1)} c -4 -9 -16 -17 -16 -29 a 16 16 0 1 1 32 0 c 0 12 -12 20 -16 29 z"/><circle class="map-pin-dot" cx="${center.x.toFixed(1)}" cy="${(center.y - 27).toFixed(1)}" r="6"/><text class="map-city" x="${(center.x - 24).toFixed(1)}" y="${(center.y - 10).toFixed(1)}" text-anchor="end">Darmstadt</text></g>
 </svg>`;
 }
-const districtList = D.districts.map(d => `<li><span class="zip">${d.zip}</span>${esc(d.name)}</li>`).join('');
+// „Darmstadt-Mitte“ → auf dem Handy nur „Mitte“ (Präfix per CSS ausgeblendet), damit PLZ und Name je in eine Zeile passen
+const districtList = D.districts.map(d => { const m = /^Darmstadt-(.+)$/.exec(d.name); return `<li><span class="zip">${d.zip}</span><span class="dn">${m ? `<span class="dn-city">Darmstadt-</span>${esc(m[1])}` : esc(d.name)}</span></li>`; }).join('');
 
 /* ---------------- Gemeinsame Variablen ---------------- */
 const year = new Date().getFullYear();
