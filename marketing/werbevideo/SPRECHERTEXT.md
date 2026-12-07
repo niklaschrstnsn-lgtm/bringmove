@@ -37,4 +37,4 @@ Alternativ: Video ohne Musik hochladen und in TikTok/Instagram einen freigegeben
 ## Beitrag (gleich für TikTok und Instagram)
 - Text: „Gekauft, aber kein Auto, das groß genug ist? 🛋️ BringMove bringt's – geprüfte Fahrer aus Darmstadt machen dir Angebote. Bald geht's los: Trag dich jetzt in die Warteliste ein, Link in der Bio. #darmstadt #kleinanzeigen #umzug #transport“
 - Kennzeichnung: „KI-generierte Inhalte“ einschalten (TikTok: „KI-generiert“, Instagram: „KI-Info“).
-- Link in der Bio: `https://bringmove.de/#anmelden` (direkt zum Warteliste-Formular).
+- Link in der Bio: `https://bringmove.de/#app` (direkt zum Warteliste-Formular).
