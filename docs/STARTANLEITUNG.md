@@ -4,6 +4,11 @@ Ziel: **bringmove.de** zeigt die Website, **bringmove.de/app** die Web-App (auf 
 
 Reihenfolge so wählen, dass nichts wartet: Schritte 1–4 kannst du parallel anstoßen; Stripe (Schritt 5) dauert wegen der Firmenprüfung am längsten.
 
+## 0. Vorstart: nur Website + Warteliste (aktuell, ab 07.12.2026)
+`render.yaml` setzt `LAUNCH_MODE=waitlist`: Website und Warteliste laufen, die Web-App wird nicht gebaut, die Konsole ist für den Inhaber erreichbar.
+Pflicht dafür sind nur Impressum und Datenschutz (`website/site.config.mjs → legalReady`) und Brevo für die Bestätigungs-Mails; Twilio, Stripe und AGB erst zum App-Start.
+Domain bringmove.de liegt bei one.com (gekauft 07.12.2026) → DNS-Einträge aus Render (Custom Domains) dort setzen.
+
 ## 1. Rechtliches (Pflicht vor dem öffentlichen Start)
 - Rechtsform/Gewerbe klären (Einzelunternehmen reicht für den Start meist; Steuerberater fragen).
 - Angaben für das **Impressum** an mich: vollständiger Name bzw. Firma, ladungsfähige Anschrift, Telefonnummer, ggf. USt-IdNr.

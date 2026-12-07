@@ -20,7 +20,9 @@ services:
       - { key: DB_PATH, value: /var/data/bringmove.db }
       - { key: UPLOAD_DIR, value: /var/data/uploads }
       - { key: WEBSITE_DIR, value: ../website/dist }
-      - { key: WEBAPP_DIR, value: ../app/dist }
+      # Vorstart: nur Website + Warteliste + Konsole. Zum App-Start: LAUNCH_MODE entfernen, WEB_APP_URL löschen, WEBAPP_DIR=../app/dist setzen
+      - { key: LAUNCH_MODE, value: waitlist }
+      - { key: WEB_APP_URL, value: "" }
       - { key: PUBLIC_URL, value: https://bringmove.de }
       - { key: WEBSITE_URL, value: https://bringmove.de }
       - { key: AUTO_APPROVE_IDENTITY, value: "false" }
