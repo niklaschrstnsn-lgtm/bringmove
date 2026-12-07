@@ -48,8 +48,8 @@ export default {
   /** Rechtstexte: auf true setzen, sobald der finale, geprüfte Text in src/pages/… eingefügt ist.
    *  Solange false, wird die Seite mit „noindex“ ausgeliefert und als Entwurf gekennzeichnet. */
   legalReady: {
-    impressum: false,
-    datenschutz: false,
+    impressum: true,
+    datenschutz: true,
     agb: false,
   },
 };
