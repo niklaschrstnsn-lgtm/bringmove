@@ -115,7 +115,7 @@
       el('div', { class: 'brand' }, 'BringMove', el('small', {}, 'Support-Konsole')),
       NAV.filter(([, , p]) => !p || can(p)).map(([href, label]) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => side.classList.remove('open') }, label,
         counts && counts[href] ? el('span', { class: 'badge-n' }, counts[href]) : null)),
-      el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), el('button', { onclick: () => logout() }, 'Abmelden')));
+      el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0' }, 'Passwort ändern') : null, el('button', { onclick: () => logout() }, 'Abmelden')));
     const menu = el('button', { class: 'secondary menu-btn', onclick: () => side.classList.toggle('open'), 'aria-label': 'Menü öffnen' }, '☰ Menü');
     $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, menu, content)));
   }
@@ -533,6 +533,25 @@
           el('button', { type: 'submit' }, 'Anlegen')));
       }
       return out;
+    },
+
+    async konto() {
+      const f = { current: el('input', { id: 'pc', type: 'password', autocomplete: 'current-password', required: true }),
+        password: el('input', { id: 'pn', type: 'password', autocomplete: 'new-password', required: true }),
+        repeat: el('input', { id: 'pr', type: 'password', autocomplete: 'new-password', required: true }) };
+      const err = el('p', { class: 'error', role: 'alert' });
+      return [el('h1', {}, 'Passwort ändern'),
+        el('form', { class: 'card', style: 'max-width:520px', onsubmit: async e => {
+          e.preventDefault(); err.textContent = '';
+          if (f.password.value !== f.repeat.value) { err.textContent = 'Die beiden neuen Passwörter stimmen nicht überein.'; return; }
+          try { await api('POST', '/staff/me/password', { current: f.current.value, password: f.password.value }); toast('Passwort geändert – andere Geräte sind abgemeldet'); location.hash = '#/'; }
+          catch (x) { err.textContent = x.message; }
+        } },
+          el('label', { for: 'pc' }, 'Aktuelles Passwort'), f.current,
+          el('label', { for: 'pn' }, 'Neues Passwort (mind. 10 Zeichen, eine Zahl, ein Sonderzeichen)'), f.password,
+          el('label', { for: 'pr' }, 'Neues Passwort wiederholen'), f.repeat,
+          el('p', { class: 'muted small' }, 'Danach bist du auf allen anderen Geräten abgemeldet.'), err,
+          el('button', { type: 'submit' }, 'Passwort speichern'))];
     },
 
     async audit() {

@@ -125,6 +125,20 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const s = requireStaff(req);
     return s.userId ? { ...staffOut(s.userId), permissions: permissionsOf(s.role) } : { id: null, name: s.label, role: s.role, roleLabel: ROLE_LABEL[s.role], permissions: permissionsOf(s.role) };
   });
+  /** Eigenes Passwort ändern – beendet alle anderen Sitzungen dieses Zugangs */
+  app.post('/api/staff/me/password', async req => {
+    const s = requireStaff(req);
+    if (!s.userId) fail(400, 'no_account', 'Mit dem Admin-Schlüssel gibt es kein Passwort zu ändern.');
+    const b = B(req); const u = one('SELECT password_hash FROM users WHERE id = ?', s.userId)!;
+    if (!verifyPassword(String(b.current ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Das aktuelle Passwort stimmt nicht.');
+    const pw = String(b.password ?? '');
+    strongPassword(pw);
+    if (verifyPassword(pw, u.password_hash)) fail(400, 'same_password', 'Das neue Passwort muss sich vom alten unterscheiden.');
+    run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), s.userId);
+    run('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', s.userId, req.auth!.sid);
+    audit(s, 'Passwort geändert', null, null);
+    return { ok: true };
+  });
   app.post('/api/staff/logout', async req => { const s = requireStaff(req); if (s.userId) run('UPDATE sessions SET revoked = 1 WHERE id = ?', req.auth!.sid); return { ok: true }; });
 
   /* ===== Übersicht ===== */
