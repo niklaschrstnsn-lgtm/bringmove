@@ -35,6 +35,13 @@ export const resetThrottle = () => hits.clear();
 
 const utmVal = (v: unknown) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null;
 
+/** Löschfristen laut Datenschutzerklärung: unbestätigt nach 30 Tagen, nach der Start-Benachrichtigung nach 6 Monaten */
+export function cleanupWaitlist(t = now()) {
+  const a = run('DELETE FROM waitlist WHERE confirmed_at IS NULL AND created_at < ?', t - 30 * 86_400_000).changes;
+  const b = run('DELETE FROM waitlist WHERE notified_at IS NOT NULL AND notified_at < ?', t - 183 * 86_400_000).changes;
+  return Number(a) + Number(b);
+}
+
 export function registerWaitlist(app: FastifyInstance) {
   app.post('/api/waitlist', async req => {
     const b = (req.body ?? {}) as Record<string, any>;
