@@ -33,7 +33,6 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('80,00 € VB').filter({ visible: true }).first()).toBeVisible();
   await back(page);
-  await back(page);
   await logout(page);
 
   // Käufer: suchen, merken, Preis vorschlagen
@@ -51,7 +50,6 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await btn(page, 'Vorschlag senden').click();
   await expect(page.getByText('Preisvorschlag gesendet').filter({ visible: true }).first()).toBeVisible();
   await back(page);
-  await back(page);
   await logout(page);
 
   // Verkäufer nimmt den Vorschlag an
@@ -62,7 +60,6 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await expect(page.getByText(/bietet 70,00 €/).filter({ visible: true })).toBeVisible();
   await btn(page, 'Annehmen').click();
   await expect(page.getByText('Angenommen – wartet auf Kaufanfrage').filter({ visible: true })).toBeVisible();
-  await back(page);
   await back(page);
   await back(page);
   await logout(page);
@@ -82,7 +79,6 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await back(page);
   await back(page);
   await back(page);
-  await back(page);
   await logout(page);
 
   // Verkäufer: annehmen, Übergabe bestätigen (Käufer muss noch bestätigen → noch keine Bewertung)
@@ -97,7 +93,6 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await btn(page, 'Ja, bestätigen').click();
   await expect(page.getByText(/Du hast bestätigt\. Wir warten auf den Käufer/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Wie war der Käufer?').filter({ visible: true })).toHaveCount(0);
-  await back(page);
   await back(page);
   await back(page);
   await logout(page);
@@ -137,7 +132,6 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('40,00 €').filter({ visible: true }).first()).toBeVisible();
   await back(page);
-  await back(page);
   await logout(page);
 
   // Käufer: Kaufanfrage mit Lieferung durch BringMove
@@ -153,7 +147,6 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await expect(page.getByText('Privat – nicht über BringMove').filter({ visible: true })).toBeVisible();
   await back(page);
   await back(page);
-  await back(page);
   await logout(page);
 
   // Verkäufer: annehmen und Abholadresse freigeben
@@ -167,7 +160,6 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await fill(page, 'Straße und Hausnummer', 'Heinrichstraße 5');
   await btn(page, 'Abholadresse freigeben').click();
   await expect(page.getByText('Heinrichstraße 5', { exact: false }).filter({ visible: true }).first()).toBeVisible();
-  await back(page);
   await back(page);
   await back(page);
   await logout(page);
@@ -241,7 +233,6 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('40,00 €').filter({ visible: true }).first()).toBeVisible();
   await back(page);
-  await back(page);
   await logout(page);
 
   // Käufer: über BringMove bezahlen – 40 € + 2 € Servicegebühr
@@ -255,7 +246,6 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await expect(page.getByText('Über BringMove · Testzahlung').filter({ visible: true })).toBeVisible();
   await back(page);
   await back(page);
-  await back(page);
   await logout(page);
 
   await login(page, verkaeufer);
@@ -265,7 +255,6 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await press(page, /Schallplattenregal.*angefragt/i);
   await btn(page, 'Kaufanfrage annehmen').click();
   await expect(page.getByText('Wartet auf Zahlung des Käufers').filter({ visible: true })).toBeVisible();
-  await back(page);
   await back(page);
   await back(page);
   await logout(page);
@@ -280,7 +269,6 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await expect(page.getByText(/BringMove hält das Geld zurück/).filter({ visible: true })).toBeVisible();
   await back(page);
   await back(page);
-  await back(page);
   await logout(page);
 
   await login(page, verkaeufer);
@@ -291,7 +279,6 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await expect(page.getByText(/Zurückgehalten bis zum Erhalt/).filter({ visible: true })).toBeVisible();
   await btn(page, 'Artikel übergeben').click();
   await btn(page, 'Ja, bestätigen').click();
-  await back(page);
   await back(page);
   await back(page);
   await logout(page);

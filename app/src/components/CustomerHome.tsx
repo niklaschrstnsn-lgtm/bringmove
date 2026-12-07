@@ -13,7 +13,7 @@ import { FadeIn } from './anim';
 import { BookButton, Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
 import { C, shadow } from '@/lib/theme';
-import { useSession, refreshAll } from '@/lib/session';
+import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName, greeting } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
@@ -22,8 +22,9 @@ const BG = '#F5F8FE';
 
 /** Einstieg Marktplatz (Kaufen & Verkaufen) */
 export function MarketEntry() {
+  const { me } = useSession();
   return (
-    <Card onPress={() => router.push('/market')} accessibilityLabel="Marktplatz" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+    <Card onPress={() => router.navigate(marketPath(me) as any)} accessibilityLabel="Marktplatz" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} color={C.blue} /></View>
       <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Marktplatz</T><T size={13.5} color={C.muted}>Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung</T></View>
       <Icon name="right" size={20} />

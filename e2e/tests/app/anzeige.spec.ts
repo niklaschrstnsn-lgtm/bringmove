@@ -18,6 +18,9 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await register(page, 'customer', { first: 'Vera', last: 'Verkauf', email: email('anz') });
   await verifyCustomer(page, '0151 44445555');
   await marketplace(page);
+  // Marktplatz ist ein Tab: die untere Leiste bleibt sichtbar
+  await expect(page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Profil' }).filter({ visible: true })).toBeVisible();
   await btn(page, 'Artikel verkaufen').click();
 
   // Zwei Fotos auf einmal auswählen
@@ -83,7 +86,6 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await btn(page, 'Veröffentlichen').click();
   await visible(page, 'Gesuch veröffentlicht');
   await visible(page, 'Preis offen');
-  await back(page);
   await back(page);
   await logout(page);
 

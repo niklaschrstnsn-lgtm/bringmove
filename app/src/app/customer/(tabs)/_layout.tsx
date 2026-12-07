@@ -7,7 +7,7 @@ export default function CustomerTabs() {
   const { token } = useSession();
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(p: any) => (token ? <TabBar {...p} role="customer" /> : null)}>
-      <Tabs.Screen name="index" /><Tabs.Screen name="orders" /><Tabs.Screen name="new" /><Tabs.Screen name="messages" /><Tabs.Screen name="profile" />
+      <Tabs.Screen name="index" /><Tabs.Screen name="orders" /><Tabs.Screen name="new" /><Tabs.Screen name="market" /><Tabs.Screen name="messages" /><Tabs.Screen name="profile" />
     </Tabs>
   );
 }

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui';
 import { FadeIn } from './anim';
 import { C, shadow } from '@/lib/theme';
-import { useSession } from '@/lib/session';
+import { useSession, marketPath } from '@/lib/session';
 import type { Order } from '@/lib/api';
 import { useNow } from '@/lib/hooks';
 import { hm, short, greeting } from '@/lib/format';
@@ -204,7 +204,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz', () => router.push('/privacy')),
   ];
   const user = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.push('/market')), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
+    item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
     item('msg', 'Nachrichten', () => router.push('/customer/messages')), item('bell', 'Benachrichtigungen', () => router.push('/notifications')),
     item('user', 'Profil', () => router.push('/customer/profile')), item('headset', 'Hilfe', () => router.push('/help')),
     item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),
