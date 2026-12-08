@@ -29,6 +29,24 @@ export type OrderEvent = 'picked_up' | 'delivered' | 'cancelled' | 'expired' | '
 export const orderListeners: ((o: Row, what: OrderEvent) => void)[] = [];
 export function emitOrder(orderId: string, what: OrderEvent) { const o = one('SELECT * FROM orders WHERE id = ?', orderId); if (o) for (const l of orderListeners) { try { l(o, what); } catch (e) { console.error('orderListener:', (e as Error).message); } } }
 
+/** Datenschutz: Standort des Fahrers nach der Fahrt löschen (wenn er keine weitere laufende Fahrt hat) */
+const ACTIVE_RIDE = `status IN ('confirmed','at_pickup','in_transit','at_dropoff')`;
+export function forgetLocation(uid: string | null | undefined) {
+  if (!uid) return;
+  const busy = one(`SELECT 1 FROM orders WHERE ${ACTIVE_RIDE} AND (driver_id = ? OR assigned_driver_id = ?)`, uid, uid);
+  if (!busy) run('UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL WHERE user_id = ?', uid);
+}
+orderListeners.push((o, what) => {
+  if (what !== 'delivered' && what !== 'cancelled') return;
+  forgetLocation(o.driver_id); if (o.assigned_driver_id) forgetLocation(o.assigned_driver_id);
+});
+/** Job: Standorte ohne laufende Fahrt, die älter als 24 Stunden sind, löschen */
+export function cleanupLocations() {
+  return run(`UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL WHERE lat IS NOT NULL AND location_at < ?
+    AND user_id NOT IN (SELECT driver_id FROM orders WHERE ${ACTIVE_RIDE} AND driver_id IS NOT NULL)
+    AND user_id NOT IN (SELECT assigned_driver_id FROM orders WHERE ${ACTIVE_RIDE} AND assigned_driver_id IS NOT NULL)`, now() - 86400_000);
+}
+
 export function driverPublic(uid: string) {
   const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate, d.vehicle_model, d.vehicle_custom, d.vehicle_area FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
   if (!u) return null;

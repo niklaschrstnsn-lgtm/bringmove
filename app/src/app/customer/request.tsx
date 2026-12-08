@@ -165,7 +165,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     </View>
   );
 
-  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? `Zum Festpreis ${money(listing.price)} buchen` : 'Anfrage veröffentlichen';
+  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? `Zahlungspflichtig buchen · ${money(listing.price)}` : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganz Darmstadt' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
     <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}

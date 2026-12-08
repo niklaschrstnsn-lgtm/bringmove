@@ -29,9 +29,9 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
   await expect(page.getByText('inkl. 1 Helfer').first()).toBeVisible();
   await expect(page.getByText('Nur 1 statt 2 gewünschter Helfer.')).toBeVisible();
-  await btn(page, 'Angebot annehmen').click();
-  await expect(page.getByText('Angebot annehmen?')).toBeVisible();
-  await btn(page, 'Angebot annehmen').click();
+  await btn(page, 'Angebot wählen').click();
+  await expect(page.getByText('Buchung abschließen')).toBeVisible();
+  await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Bestätigt').first()).toBeVisible();
 
   // Kunde: Abholcode für den Verkäufer (ohne Verkäufer-Handynummer zeigt die App den Code)

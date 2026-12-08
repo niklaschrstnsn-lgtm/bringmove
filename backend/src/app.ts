@@ -37,7 +37,7 @@ import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
 import { customerCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
-import { addDocument, reviewSelfie } from './documents.ts';
+import { addDocument, reviewSelfie, cleanupDocuments } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions } from './market.ts';
@@ -425,8 +425,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
     tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
-    run(`UPDATE drivers SET verification = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
-      status, now(), veh.type, veh.model, veh.custom, plate0, veh.area, a.userId);
+    run(`UPDATE drivers SET verification = ?, verified_at = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
+      status, status === 'verified' ? now() : null, now(), veh.type, veh.model, veh.custom, plate0, veh.area, a.userId);
     return me(a.userId);
   });
   app.post('/api/driver/trade', async req => { const a = requireAuth(req, 'driver'); uploadTrade(a.userId, B(req).photoId); return me(a.userId); });
@@ -590,7 +590,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/admin/drivers/:uid/:action', async req => {
     requireAdmin(req); const { uid, action } = req.params as any; const b = B(req);
     O.driverRow(uid);
-    if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
+    if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', verified_at = ?, reject_reason = NULL, case_id = NULL WHERE user_id = ?`, now(), uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
     else if (action === 'reject') { const reason = str(b, 'reason', { max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, reason, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: reason, important: true }); }
     else if (action === 'suspend') { run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, str(b, 'caseId', { optional: true }) || null, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
     else if (action === 'selfie-ok') reviewSelfie(uid, true);
@@ -636,6 +636,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());
   registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
+  registerJob('documents.cleanup', 'Datenschutz: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen', 6 * 3600_000, () => cleanupDocuments());
+  registerJob('locations.cleanup', 'Datenschutz: alte Fahrer-Standorte ohne laufende Fahrt löschen', 3600_000, () => O.cleanupLocations());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
   // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf
   if (!process.env.NODE_TEST_CONTEXT) app.addHook('onResponse', async () => { pokeJobs(); });

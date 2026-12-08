@@ -58,8 +58,8 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   // Kunde: annehmen
   await login(page, kunde);
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
-  await btn(page, 'Angebot annehmen').click();
-  await btn(page, 'Angebot annehmen').click();
+  await btn(page, 'Angebot wählen').click();
+  await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Bestätigt').first()).toBeVisible();
   await logout(page);
 
