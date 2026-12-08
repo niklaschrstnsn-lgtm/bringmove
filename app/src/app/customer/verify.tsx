@@ -25,7 +25,7 @@ export default function Verify() {
   return (
     <Screen header={<HeaderSub title="Handynummer bestätigen" />}>
       <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>Damit nur echte Personen Transporte anfragen und dein Fahrer dich erreicht.</T>
-      <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, me.phoneVerified ? 'Handynummer bestätigt' : 'Handynummer noch nicht bestätigt', me.phone ?? 'Noch nicht hinterlegt')}</Card>
+      <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, me.phoneVerified ? 'Handynummer bestätigt' : 'Handynummer noch nicht bestätigt', me.phone ? me.phone.replace(/ /g, '\u00A0') : 'Noch nicht hinterlegt')}</Card>
       <EmailVerifyHint me={me} />
       {!me.phoneVerified ? <Soft style={{ gap: 12 }}>
         <T w="bold" size={18} color={C.navy}>Handynummer bestätigen</T>
@@ -33,7 +33,7 @@ export default function Verify() {
           <Field icon="phone" label="Handynummer" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder={me.phone ? 'Gespeicherte Nummer verwenden' : '+49 151 12345678'} />
           <Button label="Code per SMS senden" loading={busy} onPress={async () => { const r = await run(() => post('/me/phone/send-code', phone ? { phone } : {})); if (r) setSent(r); }} />
         </> : <>
-          <T>Wir haben dir einen 6-stelligen Code an {sent.phone} gesendet.</T>
+          <T>Wir haben dir einen 6-stelligen Code an {sent.phone.replace(/ /g, '\u00A0')} gesendet.</T>
           {sent.devCode && <Info tone="grey">{`Entwicklungsmodus: Dein Code ist ${sent.devCode}`}</Info>}
           <CodeInput value={code} onChange={setCode} error={!!error} />
           <ErrorText>{error}</ErrorText>

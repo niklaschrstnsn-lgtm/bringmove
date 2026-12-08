@@ -58,7 +58,7 @@ export function Bell({ count }: { count: number }) {
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
   return (
     <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }]}>
-      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ padding: 6 }}><Icon name="back" size={24} /></Pressable>
+      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>
       <View style={{ flex: 1 }}><T w="bold" size={19} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>
       {right}
     </View>
@@ -84,7 +84,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   );
 }
 export function LinkBtn({ label, onPress, color = C.blue, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
-  return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 44 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
 }
 
 /* ---------- Karten & Hinweise ---------- */
@@ -93,11 +93,12 @@ export function Card({ children, style, onPress, padded, accessibilityLabel }: {
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
 }
 export const Soft = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
+const isText = (c: ReactNode): boolean => typeof c === 'string' || typeof c === 'number' || (Array.isArray(c) && c.every(x => x == null || typeof x === 'boolean' || isText(x)));
 export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
   return (
     <View style={[st.info, plain && { backgroundColor: 'transparent', padding: 0 }]}>
       <IconFill name={icon ?? 'info'} size={22} color={tone === 'grey' ? C.slate : C.blue} />
-      <View style={{ flex: 1 }}>{typeof children === 'string' ? <T size={15}>{children}</T> : children}</View>
+      <View style={{ flex: 1 }}>{isText(children) ? <T size={15}>{children}</T> : children}</View>
       {onClose && <Pressable onPress={onClose} hitSlop={10}><Icon name="x" size={22} /></Pressable>}
     </View>
   );
@@ -287,7 +288,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
 export function ToastView() {
   const { toast, hideToast } = useSession();
   const insets = useSafeAreaInsets();
-  // Hinweis verschwindet, sobald man weiter navigiert (er soll Titel und Zurück-Pfeil nicht verdecken).
+  // Hinweis steht unten über Tab-Leiste bzw. Fußknopf (dort, wo der Daumen ist) und verschwindet, sobald man weiter navigiert.
   // Ein Hinweis, der direkt vor einem Seitenwechsel kommt („Konto erstellt“), bleibt für die neue Seite stehen.
   const path = usePathname();
   const seen = useRef<{ toast: unknown; path: string; at: number } | null>(null);
@@ -298,7 +299,7 @@ export function ToastView() {
   }, [toast, path, hideToast]);
   if (!toast) return null;
   return (
-    <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { top: insets.top + 66 }]} accessibilityRole="alert">
+    <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { bottom: insets.bottom + 100 }]} accessibilityRole="alert">
       <IconFill name="info" size={22} /><View style={{ flex: 1 }}><T w="bold" color={C.navy}>{toast.title}</T>{toast.text ? <T size={14}>{toast.text}</T> : null}</View>
     </Pressable>
   );

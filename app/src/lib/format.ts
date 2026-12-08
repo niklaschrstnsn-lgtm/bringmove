@@ -1,5 +1,7 @@
 export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
-export const money = (n: number | null | undefined) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+const EUR = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** 1234.5 → „1.234,50 €“ (geschütztes Leerzeichen vor €, damit der Betrag nicht umbricht) */
+export const money = (n: number | null | undefined) => EUR.format(Number(n) || 0) + '\u00a0€';
 /** Uhrzeit und Datum immer in Darmstädter Zeit anzeigen (wie das Backend), nicht in der Zeitzone des Handys */
 export const hm = (ts: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ts);
 export const dmy = (ts: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).format(ts);
@@ -24,6 +26,8 @@ const berlinHour = () => Number(new Intl.DateTimeFormat('de-DE', { timeZone: TZ,
 export const isoDate = (d?: Date) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date());
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); };
 export const PRICE_HINT: Record<string, [number, number]> = { S: [12, 18], M: [18, 26], L: [28, 40] };
+/** Kurzname der Größe („Mittel“ statt „M“) */
+export const sizeName = (s: string) => ({ S: 'Klein', M: 'Mittel', L: 'Groß' } as Record<string, string>)[s] ?? s;
 export const SIZES: Record<string, string> = { S: 'Klein (z. B. Karton)', M: 'Mittel (z. B. Stuhl)', L: 'Groß (z. B. Waschmaschine)' };
 export const CATEGORIES = ['Möbel', 'Elektrogeräte', 'Kartons & Kisten', 'Fahrrad & Sport', 'Sonstiges'];
 export const SLOTS = ['08:00–10:00', '10:00–12:00', '12:00–14:00', '14:00–16:00', '16:00–18:00', '18:00–20:00'];
