@@ -173,6 +173,14 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS area_interest_time ON area_interest(created_at)');
     },
   },
+  {
+    // „Mit Google anmelden“ (google.ts): Google-Konto-ID am Nutzer
+    id: '2026-12-08-01-google-login',
+    up: db => {
+      addCols(db, 'users', ['google_sub TEXT']);
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

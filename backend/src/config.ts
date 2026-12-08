@@ -74,6 +74,10 @@ export const config = {
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
   /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */
   paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
+  /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
+  betaCode: (env.BETA_CODE ?? '').trim(),
+  /** „Mit Google anmelden“: OAuth-Client-ID (Typ Webanwendung) aus der Google Cloud Console; leer = aus */
+  googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */

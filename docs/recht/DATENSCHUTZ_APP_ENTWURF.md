@@ -19,6 +19,8 @@ Die BringMove-App (Web-App unter bringmove.de/app sowie Apps für iOS und Androi
 **Bestätigung der E-Mail-Adresse und Handynummer:** Wir senden einen Link per E-Mail und einen Code per SMS. Das verhindert Fake-Konten und Missbrauch (Art. 6 Abs. 1 lit. b und f DSGVO). Eine Handynummer kann nur zu einem Konto gehören.
 **Schutz vor Missbrauch:** Wir zählen kurzzeitig Anmeldeversuche, SMS-Anfragen und ähnliche Aktionen je Konto, Handynummer und IP-Adresse (Tabelle für Drosselung). Diese Einträge werden nach 24 Stunden automatisch gelöscht (Art. 6 Abs. 1 lit. f DSGVO).
 
+**Mit Google anmelden (optional):** Nutzt du „Mit Google anmelden“, erhalten wir von Google (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland) deinen Namen, deine E-Mail-Adresse, die Bestätigung, dass die E-Mail-Adresse geprüft ist, und eine Google-Konto-ID. Dafür lädt die Anmeldeseite ein Skript von Google; Google erfährt dabei deine IP-Adresse. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Anmeldung auf deinen Wunsch). [PRÜFEN: Skript nur auf Anmelde-/Registrierungsseite, Einwilligung nach § 25 TDDDG nötig?]
+
 ## 4. Transport buchen (Kunden)
 **Daten:** Angaben zum Gegenstand (Titel, Kategorie, Größe, Gewicht, Fotos, optional Warenwert und Link zu einer Anzeige), Abhol- und Lieferadresse mit Stockwerk und Aufzug, Name und ggf. Telefonnummer des Verkäufers bei Abholung, Zeitfenster, Hinweise, Angebote, Zahlungsstatus, Bewertungen, Abhol- und Liefercode.
 **Wer sieht was:** Fahrer sehen vor der Buchung nur Stadtteil/PLZ und die Angaben zum Gegenstand. Erst nach der Buchung sieht der gebuchte Fahrer (bzw. bei Unternehmen der eingeteilte Teamfahrer) die genaue Adresse, den Namen und die Kontaktmöglichkeit.
