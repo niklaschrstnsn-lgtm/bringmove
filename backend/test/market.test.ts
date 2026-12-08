@@ -54,6 +54,11 @@ test('Inserat: Pflichtangaben, verbotene Artikel, Handynummer nötig, Suche und 
   assert.equal((await call('GET', '/market/items?q=möbel')).body.total, 1, 'Kategoriename durchsuchbar');
   assert.equal((await call('GET', '/market/items?free=1')).body.items[0].id, free.id);
   assert.equal((await call('GET', '/market/items?cat=moebel&max=50')).body.total, 0);
+  // Suchvorschläge beim Tippen: echte Titel + Kategorie, ab 2 Zeichen
+  const sug = (await call('GET', '/market/suggest?q=komm')).body;
+  assert.deepEqual(sug.terms, [{ text: 'Eichenkommode, 3 Schubladen', count: 1 }]);
+  assert.deepEqual(sug.categories, [{ id: 'moebel', name: 'Möbel & Wohnen', count: 1 }]);
+  assert.deepEqual((await call('GET', '/market/suggest?q=k')).body, { terms: [], categories: [] });
   const near = (await call('GET', '/market/items?zip=64283&sort=near')).body.items;
   assert.ok(near.every((c: any) => typeof c.km === 'number'));
 

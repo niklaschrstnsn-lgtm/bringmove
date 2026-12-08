@@ -44,6 +44,11 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   // Live-Suche: Treffer schon beim Tippen
   await box.fill('kommode');
   await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
+  // Vorschläge aus echten Inseraten: Titel und Kategorie
+  await expect(btn(page, '„kommode“ in Möbel & Wohnen')).toBeVisible();
+  await btn(page, 'Vorschlag: Eichenkommode mit drei Schubladen').click();
+  await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
+  await box.fill('kommode');
   await btn(page, 'Suchen').click();
   // Zuletzt gesucht erscheint beim nächsten Antippen des leeren Felds
   await btn(page, 'Suche leeren').click();
