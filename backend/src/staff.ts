@@ -11,6 +11,7 @@ import { notify, postMessage } from './messaging.ts';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { companyReviewData, listCompanyIds } from './company.ts';
+import { assertTradeReady, tradeOut } from './trade.ts';
 import { reviewSelfie } from './documents.ts';
 import { listPayments, refundOrder } from './payments.ts';
 
@@ -339,9 +340,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
           (SELECT MAX(x.created_at) FROM driver_documents x WHERE x.user_id = u.id AND x.kind = 'selfie') submitted_at
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.selfie_status = 'checking' AND u.deleted_at IS NULL ORDER BY submitted_at`)
         .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, submittedAt: r.submitted_at, lastOkAt: r.last_selfie_at })),
-      drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.selfie_status
+      drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.selfie_status, d.user_id, d.account_type, d.trade_status, d.insurance_confirmed_at
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE u.deleted_at IS NULL AND d.verification IN ('pending','suspended','rejected') ORDER BY u.created_at`)
-        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, since: r.created_at })),
+        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, trade: tradeOut(r), since: r.created_at })),
       identities: all(`SELECT id, role, first_name, last_name, email, created_at FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL ORDER BY created_at`)
         .map(r => ({ id: r.id, role: r.role, name: `${r.first_name} ${r.last_name}`, email: r.email, since: r.created_at })),
     };
@@ -350,6 +351,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const s = requireStaff(req, 'drivers.verify'); const { uid, action } = P(req); const b = B(req);
     one('SELECT 1 FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
     let detail: string | null = null;
+    if (action === 'verify') assertTradeReady(uid);
     if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
     else if (action === 'reject') { detail = str(b, 'reason', { min: 5, max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: detail, important: true }); }
     else if (action === 'suspend') { detail = str(b, 'caseId', { optional: true, max: 20 }) || null; run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }

@@ -80,7 +80,7 @@ export async function login(page: Page, mail: string) {
 }
 
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
-export async function onboardDriver(page: Page) {
+export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 'later') {
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
   await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
   await btn(page, /^Weiter/).click();
@@ -95,6 +95,20 @@ export async function onboardDriver(page: Page) {
   await page.getByText('Anderes Fahrzeug', { exact: true }).last().click();
   await fill(page, 'Marke und Modell', 'Testwagen Kombi');
   await fill(page, 'Kennzeichen', 'DA-E 2026');
+  // Private Fahrer: letzter Schritt „Gewerbe & Versicherung“ (Unternehmen reichen direkt ein)
+  if (await btn(page, /^Weiter/).isVisible()) {
+    await btn(page, /^Weiter/).click();
+    await expect(page.getByText('Hast du ein Gewerbe angemeldet?').filter({ visible: true })).toBeVisible();
+    await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    if (trade === 'registered') {
+      await btn(page, 'Ja, angemeldet').click();
+      await withPhoto(page, () => btn(page, 'Gewerbeanmeldung hochladen').click());
+    } else {
+      await btn(page, 'Noch nicht').click();
+      await expect(page.getByText('So meldest du ein Kleingewerbe an').filter({ visible: true })).toBeVisible();
+    }
+    await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert/ }).filter({ visible: true }).click();
+  }
   await btn(page, 'Zur Prüfung einreichen').click();
 }
 export const dump = async (page: Page, tag = '') => console.log(`--- ${tag}\n`, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900), '\nBUTTONS:', (await page.getByRole('button').allInnerTexts()).join(' | '));

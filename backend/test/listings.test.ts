@@ -30,7 +30,7 @@ async function register(role: string, email: string, first: string) {
 async function verifiedDriver(email: string, first: string) {
   const d = await register('driver', email, first);
   const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
   return d;
@@ -153,9 +153,9 @@ test('Fahrzeugkatalog: Modell wählen, Klasse und Ladefläche ergeben sich darau
   const d = await register('driver', 'caddy@fahrer.de', 'Carla');
   const t = d.token;
   const docs = async () => ({ firstName: 'Carla', lastName: 'Test', birthDate: '12.03.1994', vehiclePlate: 'DA-CA 1', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
-  assert.equal((await call('POST', '/driver/onboarding', t, { ...(await docs()), vehicleModel: 'gibt-es-nicht' })).status, 400);
-  assert.equal((await call('POST', '/driver/onboarding', t, { ...(await docs()), vehicleModel: 'other', vehicleType: 'Van' })).status, 400, 'anderes Fahrzeug braucht einen Namen');
-  let r = await call('POST', '/driver/onboarding', t, { ...(await docs()), vehicleModel: 'vw-caddy-maxi' });
+  assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, ...(await docs()), vehicleModel: 'gibt-es-nicht' })).status, 400);
+  assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, ...(await docs()), vehicleModel: 'other', vehicleType: 'Van' })).status, 400, 'anderes Fahrzeug braucht einen Namen');
+  let r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, ...(await docs()), vehicleModel: 'vw-caddy-maxi' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.driver.vehicle.name, 'VW Caddy Maxi'); assert.equal(r.body.driver.vehicle.type, 'Van'); assert.equal(r.body.driver.vehicle.fits, 'L');
   assert.match(r.body.driver.vehicle.cargo, /^ca\. 2,3 × 1,3 × 1,3 m$/);

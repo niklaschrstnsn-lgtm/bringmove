@@ -10,6 +10,7 @@ import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
+import { TradeUploadCard } from '@/components/TradeInfo';
 import { ago, dmy, money, carryShort, greeting, isoDate, sizeName } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
@@ -154,8 +155,8 @@ export default function DriverHome() {
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="clock" size={30} color={C.blue} /><T w="bold" size={18} color={C.navy}>Deine Prüfung läuft</T></View>
         <T>Wir prüfen gerade deinen Ausweis und deine Fahrzeugdaten. Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
         <View style={{ height: 1, backgroundColor: C.line }} />
-        {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung']].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
-      </Card>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>
+        {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung'], ...(d.trade ? [[d.trade.proofUploaded ? 'ok' : 'pending', d.trade.proofUploaded ? 'Gewerbeanmeldung hochgeladen' : 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
+      </Card>{me && <TradeUploadCard me={me} />}{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>
   );
   if (d.selfieStatus !== 'ok') return (
     <Screen header={header}>

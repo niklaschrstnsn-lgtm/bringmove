@@ -133,7 +133,7 @@ test('Prüfunterlagen: nicht öffentlich, nur ab Administration, Abruf im Audit'
   let r = await call('POST', '/auth/register', undefined, { role: 'driver', email: 'doku@test.de', password: PW, acceptTerms: true, firstName: 'Dora', lastName: 'Doku', phone: '0151 2223334' });
   const t = r.body.token, uid = r.body.user.id;
   const a = await upload(t), b = await upload(t), s = await upload(t), other = await upload(t);
-  r = await call('POST', '/driver/onboarding', t, { firstName: 'Dora', lastName: 'Doku', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-DD 1', idPhotoIds: [a.id, b.id], licensePhotoIds: [(await upload(t)).id, (await upload(t)).id], selfiePhotoId: s.id });
+  r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: 'Dora', lastName: 'Doku', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-DD 1', idPhotoIds: [a.id, b.id], licensePhotoIds: [(await upload(t)).id, (await upload(t)).id], selfiePhotoId: s.id });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 
   // Öffentlicher Upload-Ordner: Prüfunterlagen gesperrt, andere Fotos weiter erreichbar

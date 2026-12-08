@@ -9,6 +9,7 @@ import { resolve, extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
+import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady } from './trade.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd } from './domain.ts';
@@ -94,7 +95,7 @@ export async function buildApp(): Promise<FastifyInstance> {
         online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, workArea: areaOf(d),
         availability: { ...availabilityOf(d), summary: availabilitySummary(availabilityOf(d)) },
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
-        accountType: d.account_type,
+        accountType: d.account_type, trade: tradeOut(d),
       };
       // Teamfahrer: für welches Unternehmen; Firmenkonto: Größe des Teams
       if (d.account_type === 'employee' && d.company_id) out.employer = { id: d.company_id, name: companyName(d.company_id) };
@@ -418,6 +419,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
     if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
     for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+    if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b);
     const veh = vehicleFromBody(b); // Katalogmodell oder „Anderes Fahrzeug“ (alte Felder vehicleType/vehicleArea gehen weiter)
     const plate0 = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
@@ -427,6 +429,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       status, now(), veh.type, veh.model, veh.custom, plate0, veh.area, a.userId);
     return me(a.userId);
   });
+  app.post('/api/driver/trade', async req => { const a = requireAuth(req, 'driver'); uploadTrade(a.userId, B(req).photoId); return me(a.userId); });
   app.post('/api/driver/selfie', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', b.photoId, a.userId) ?? fail(400, 'photos', 'Bitte nimm ein Selfie auf.');

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Check, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
+import { TradeGuide } from '@/components/TradeInfo';
 import { C } from '@/lib/theme';
 import { useMe, useSession } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
@@ -30,7 +31,10 @@ export default function Onboarding() {
   const resubmit = me.driver?.verification === 'rejected';
   const isCompany = me.accountType === 'company' && !!me.company;
   // Schlüssel der Schritte; Unternehmen haben zusätzlich „company“ am Anfang
-  const keys = isCompany ? (['company', 'person', 'id', 'license', 'selfie', 'vehicle'] as const) : (['person', 'id', 'license', 'selfie', 'vehicle'] as const);
+  // Private Fahrer: zusätzlich „Gewerbe & Versicherung“ am Ende (backend/src/trade.ts)
+  const isPrivate = !isCompany && me.driver?.accountType === 'individual';
+  const keys = isCompany ? (['company', 'person', 'id', 'license', 'selfie', 'vehicle'] as const)
+    : isPrivate ? (['person', 'id', 'license', 'selfie', 'vehicle', 'trade'] as const) : (['person', 'id', 'license', 'selfie', 'vehicle'] as const);
   const [step, setStep] = useState(isCompany && me.company?.submitted ? 2 : 1);
   const key = keys[step - 1];
   const total = keys.length;
@@ -41,13 +45,16 @@ export default function Onboarding() {
   const [ids, setIds] = useState<({ id: string; local: string } | null)[]>([null, null]);
   const [lic, setLic] = useState<({ id: string; local: string } | null)[]>([null, null]);
   const [selfie, setSelfie] = useState<{ id: string; local: string } | null>(null);
+  const [tradeStatus, setTradeStatus] = useState<'' | 'registered' | 'later'>('');
+  const [tradeDoc, setTradeDoc] = useState<{ id: string; local: string } | null>(null);
+  const [insurance, setInsurance] = useState(false);
   const { run, busy, error } = useAction();
   const { showToast } = useSession();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const setc = <K extends keyof CompanyForm>(k: K) => (v: CompanyForm[K]) => setC(x => x && ({ ...x, [k]: v }));
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? !!tradeStatus && insurance && (tradeStatus === 'later' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
@@ -56,7 +63,8 @@ export default function Onboarding() {
       return;
     }
     if (step < total) { setStep(step + 1); return; }
-    const r = await run(() => post<Me>('/driver/onboarding', { ...f, ...vehicleBody(veh, 'onboarding'), idPhotoIds: ids.map(x => x!.id), licensePhotoIds: lic.map(x => x!.id), selfiePhotoId: selfie!.id }));
+    const r = await run(() => post<Me>('/driver/onboarding', { ...f, ...vehicleBody(veh, 'onboarding'), idPhotoIds: ids.map(x => x!.id), licensePhotoIds: lic.map(x => x!.id), selfiePhotoId: selfie!.id,
+      ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
     if (!r) return;
     // Sofort bestätigt (z. B. Demo) oder Prüfung durch das Team – die Meldung muss zum echten Stand passen
     showToast(r.driver?.verification === 'verified' ? { title: 'Prüfung bestanden', text: 'Du kannst jetzt online gehen.' }
@@ -111,6 +119,17 @@ export default function Onboarding() {
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
         <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" /></>}
+      {key === 'trade' && <><H t="Gewerbe & Versicherung" s="Wer regelmäßig gegen Geld fährt, braucht ein Kleingewerbe – auch als Privatperson mit eigenem Auto." />
+        <T w="bold" size={16} color={C.navy}>Hast du ein Gewerbe angemeldet?</T>
+        <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Noch nicht' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later')} />
+        {tradeStatus === 'registered' && <Pressable accessibilityRole="button" accessibilityLabel="Gewerbeanmeldung hochladen" onPress={async () => { const up = await run(() => pickAndUpload('library')); if (up) setTradeDoc(up); }}
+          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: tradeDoc ? C.green : C.line, borderRadius: 16, padding: 14 }}>
+          {tradeDoc ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
+          <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Gewerbeanmeldung hochladen</T><T size={13} color={C.muted}>{tradeDoc ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan der Anmeldung vom Gewerbeamt'}</T></View>
+        </Pressable>}
+        {tradeStatus === 'later' && <><Info>Kein Problem: Du kannst deine Unterlagen schon einreichen. Freischalten können wir dich, sobald du die Gewerbeanmeldung in der App nachreichst.</Info><TradeGuide /></>}
+        <Check on={insurance} onPress={() => setInsurance(!insurance)} label="Mein Fahrzeug ist versichert. Vor meiner ersten Fahrt kläre ich mit meiner Versicherung, dass bezahlte Transporte und die Ladung abgedeckt sind." />
+        <Info tone="grey">Deine Einnahmen versteuerst du selbst. BringMove meldet Einnahmen von Fahrern, soweit gesetzlich vorgeschrieben, an das Bundeszentralamt für Steuern.</Info></>}
       <ErrorText>{error}</ErrorText>
     </Screen>
   );
