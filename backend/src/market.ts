@@ -391,6 +391,26 @@ function transportOut(p: Row) {
 }
 /* ---------- Suche (gemeinsam für Suchanfragen und Suchaufträge) ---------- */
 /** WHERE-Bedingungen einer Marktplatz-Suche (nur sichtbare Inserate aktiver Verkäufer) */
+/** Suchvorschläge beim Tippen: echte Inserat-Titel (häufigste zuerst, Wortanfang bevorzugt) und passende Kategorien */
+export function suggest(raw: unknown) {
+  const q = String(raw ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 40);
+  if (q.length < 2) return { terms: [], categories: [] };
+  const { where, p } = searchWhere({ q });
+  const rows = all(`SELECT i.title, i.category FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')} ORDER BY i.published_at DESC LIMIT 300`, ...p);
+  const terms = new Map<string, { text: string; count: number; starts: boolean }>();
+  const cats = new Map<string, number>();
+  for (const r of rows) {
+    const text = String(r.title).trim().replace(/\s+/g, ' ').slice(0, 60), key = text.toLowerCase();
+    const t = terms.get(key) ?? { text, count: 0, starts: key.startsWith(q) || key.includes(' ' + q) };
+    t.count++; terms.set(key, t);
+    cats.set(r.category, (cats.get(r.category) ?? 0) + 1);
+  }
+  return {
+    terms: [...terms.values()].sort((a, b) => Number(b.starts) - Number(a.starts) || b.count - a.count || a.text.localeCompare(b.text)).slice(0, 6).map(({ text, count }) => ({ text, count })),
+    categories: [...cats.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, count]) => ({ id, name: MARKET_CATEGORIES.find(c => c.id === id)?.name ?? id, count })),
+  };
+}
+
 export function searchWhere(q: Record<string, any>) {
   const where = [`i.status = 'active'`, 'i.expires_at > ?', 'i.deleted_at IS NULL', 'u.deleted_at IS NULL', 'u.blocked_at IS NULL']; const p: any[] = [now()];
   if (q.cat) { where.push('i.category = ?'); p.push(q.cat); }
@@ -678,6 +698,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     promotions: Object.entries(PROMOTIONS).map(([id, x]) => ({ id, label: x.label, price: x.cents / 100, days: x.days, text: x.text })), districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
 
   /* Suche (auch ohne Anmeldung) */
+  app.get('/api/market/suggest', async req => suggest(Q(req).q));
   app.get('/api/market/items', async req => {
     const a = optAuth(req), q = Q(req);
     const { where, p } = searchWhere(q);

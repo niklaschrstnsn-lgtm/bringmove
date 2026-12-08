@@ -4,7 +4,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ChoiceChips, Empty, Field, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { ItemGrid } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -43,6 +43,27 @@ function SearchHeader({ tab, text, onText, onSubmit, onClear, onFocus, onBlur, p
   );
 }
 const RECENT_KEY = 'bringmove.market.recent';
+/** Symbol je Marktplatz-Kategorie (IDs aus backend/src/market.ts MARKET_CATEGORIES) */
+const CAT_ICON: Record<string, IconName> = {
+  moebel: 'sofa', haushalt: 'washer', elektronik: 'monitor', garten: 'sprout', fahrrad: 'bike', sport: 'dumbbell', kinder: 'baby', mode: 'shirt',
+  medien: 'book', spiele: 'gamepad', deko: 'image', buero: 'briefcase', instrumente: 'music', auto: 'wrench', sonstiges: 'box',
+};
+function CatTile({ label, icon, on, onPress }: { label: string; icon: IconName; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} style={{ width: 78, alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#EEF2FA', borderWidth: on ? 0 : 1, borderColor: '#E1E7F3' }}>
+        <Icon name={icon} size={27} color={on ? '#fff' : C.blue} strokeWidth={1.8} />
+      </View>
+      <T w={on ? 'bold' : 'medium'} size={12.5} color={on ? C.blue : C.navy} center numberOfLines={2} style={{ lineHeight: 16 }}>{label}</T>
+    </Pressable>
+  );
+}
+/** Kurze Namen für die Kacheln (volle Namen in Filtern und Inseraten) */
+const CAT_SHORT: Record<string, string> = {
+  moebel: 'Möbel', haushalt: 'Haushalt', elektronik: 'Elektronik', garten: 'Garten', fahrrad: 'Fahrräder', sport: 'Sport', kinder: 'Kinder', mode: 'Mode',
+  medien: 'Bücher & Filme', spiele: 'Spielzeug', deko: 'Deko & Kunst', buero: 'Büro', instrumente: 'Musik', auto: 'Auto & Rad', sonstiges: 'Sonstiges',
+};
+type Suggest = { terms: { text: string; count: number }[]; categories: { id: string; name: string; count: number }[] };
 /** Nur Ziffern (und ein Komma/Punkt) in Preisfeldern */
 const priceInput = (v: string) => v.replace(/[^\d,.]/g, '').slice(0, 6);
 const priceParam = (v: string) => { const n = Number(v.replace(',', '.')); return v && Number.isFinite(n) && n >= 0 ? String(Math.round(n)) : ''; };
@@ -68,12 +89,16 @@ export default function Market({ tab }: { tab?: boolean }) {
   const [zip, setZip] = useState('');
   const [radius, setRadius] = useState('');
   const [focused, setFocused] = useState(false);
+  // Vorschläge erst kurz nach dem Verlassen des Felds ausblenden (sonst geht der Tipp darauf verloren); neuer Fokus bricht das ab
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { void storage.get(RECENT_KEY).then(v => { try { setRecent(v ? JSON.parse(v) : []); } catch { /* kaputt → leer */ } }); }, []);
   // Live-Suche: kurz nach dem Tippen suchen, ohne extra Knopf
   useEffect(() => { const t = setTimeout(() => setQ(text.trim()), 350); return () => clearTimeout(t); }, [text]);
   const remember = (v: string) => { const w = v.trim(); if (w.length < 2) return; const next = [w, ...recent.filter(x => x.toLowerCase() !== w.toLowerCase())].slice(0, 8); setRecent(next); void storage.set(RECENT_KEY, JSON.stringify(next)); };
   const submit = (v = text) => { setText(v); setQ(v.trim()); remember(v); setFocused(false); };
+  const sugQ = useQuery({ queryKey: ['market-suggest', q], queryFn: () => get<Suggest>(`/market/suggest?q=${encodeURIComponent(q)}`), enabled: focused && q.length >= 2, staleTime: 30_000 });
+  const sug = focused && text.trim().length >= 2 && q === text.trim() ? sugQ.data : undefined;
   const clearRecent = () => { setRecent([]); void storage.del(RECENT_KEY); };
 
   // Aus einer Benachrichtigung / „Meine Suchaufträge“: gespeicherte Suche übernehmen und als gesehen markieren
@@ -109,7 +134,7 @@ export default function Market({ tab }: { tab?: boolean }) {
   const toggleCond = (c: string) => setCond(cond.includes(c) ? cond.filter(x => x !== c) : [...cond, c]);
   return (
     <Screen header={<SearchHeader tab={tab} text={text} onText={setText} onSubmit={() => submit()} onClear={() => { setText(''); setQ(''); }}
-        onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 200)}
+        onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setFocused(true); }} onBlur={() => { blurTimer.current = setTimeout(() => setFocused(false), 200); }}
         place={zipOk(zip) ? `${zip}${radius ? ` · ${radius} km` : ''}` : 'Überall'} onPlace={() => setMore(true)}
         right={token ? <>
           <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={24} /></Pressable>
@@ -122,6 +147,16 @@ export default function Market({ tab }: { tab?: boolean }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.map(r => <Pressable key={r} onPress={() => submit(r)} accessibilityRole="button" accessibilityLabel={`Zuletzt gesucht: ${r}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: C.soft }}><Icon name="clock" size={15} color={C.muted} /><T size={14} color={C.navy}>{r}</T></Pressable>)}</View>
       </View>}
+      {sug && (sug.terms.length > 0 || sug.categories.length > 0) && <View style={{ borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', overflow: 'hidden' }}>
+        {sug.terms.map(t => <Pressable key={t.text} onPress={() => submit(t.text)} accessibilityRole="button" accessibilityLabel={`Vorschlag: ${t.text}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 46, borderBottomWidth: 1, borderBottomColor: C.line }}>
+          <Icon name="search" size={17} color={C.muted} /><T size={15} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.text}</T>{t.count > 1 && <T size={13} color={C.muted}>{t.count}</T>}
+        </Pressable>)}
+        {sug.categories.map(c => <Pressable key={c.id} onPress={() => { setCat(c.id); submit(); }} accessibilityRole="button" accessibilityLabel={`„${text.trim()}“ in ${c.name}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 46, backgroundColor: C.soft }}>
+          <Icon name={CAT_ICON[c.id] ?? 'box'} size={17} color={C.blue} /><T size={15} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>„{text.trim()}“ in <T w="bold" size={15} color={C.blue}>{c.name}</T></T><T size={13} color={C.muted}>{c.count}</T>
+        </Pressable>)}
+      </View>}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }} style={{ marginHorizontal: -20 }}>
         <View style={{ width: 12 }} />
         <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
@@ -133,11 +168,11 @@ export default function Market({ tab }: { tab?: boolean }) {
         <CatChip label="Gesuche" on={kind === 'wanted'} onPress={() => setKind(kind === 'wanted' ? '' : 'wanted')} />
         <View style={{ width: 12 }} />
       </ScrollView>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -20 }}>
-        <View style={{ width: 12 }} />
-        <CatChip label="Alle" on={!cat} onPress={() => setCat('')} />
-        {meta.data?.categories.map(c => <CatChip key={c.id} label={c.name} on={cat === c.id} onPress={() => setCat(cat === c.id ? '' : c.id)} />)}
-        <View style={{ width: 12 }} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2, alignItems: 'flex-start' }} style={{ marginHorizontal: -20 }}>
+        <View style={{ width: 14 }} />
+        <CatTile label="Alle" icon="grid" on={!cat} onPress={() => setCat('')} />
+        {meta.data?.categories.map(c => <CatTile key={c.id} label={CAT_SHORT[c.id] ?? c.name} icon={CAT_ICON[c.id] ?? 'box'} on={cat === c.id} onPress={() => setCat(cat === c.id ? '' : c.id)} />)}
+        <View style={{ width: 14 }} />
       </ScrollView>
       <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
       {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
