@@ -5,7 +5,7 @@ test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page 
   const errors = watchErrors(page);
   await open(page);
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('fahrer'), phone: '0151 11112222' });
-  await onboardDriver(page);
+  await onboardDriver(page, 'registered');
   await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Online gehen').click();
   await expect(page.getByText('Du bist online').filter({ visible: true }).first()).toBeVisible();

@@ -181,6 +181,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL');
     },
   },
+  {
+    // Private Fahrer: Kleingewerbe (angemeldet/später) und Bestätigung der Versicherung (trade.ts)
+    id: '2026-12-08-02-driver-trade',
+    up: db => { addCols(db, 'drivers', ['trade_status TEXT', 'insurance_confirmed_at INTEGER']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

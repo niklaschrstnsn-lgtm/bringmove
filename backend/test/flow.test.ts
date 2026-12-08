@@ -46,8 +46,8 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   const d = await register('driver', 'fahrer@test.de', 'Jonas');
   const d2 = await register('driver', 'fahrer2@test.de', 'Murat');
   for (const t of [d, d2]) {
-    assert.equal((await call('POST', '/driver/onboarding', t, { firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) })).body.error, 'license', 'Führerschein ist Pflicht');
-    r = await call('POST', '/driver/onboarding', t, { firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+    assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) })).body.error, 'license', 'Führerschein ist Pflicht');
+    r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
     assert.equal(r.body.driver.verification, 'pending');
     assert.equal((await call('POST', '/driver/online', t, { online: true })).body.error, 'not_verified');
     await call('POST', `/admin/drivers/${r.body.id}/verify`);
