@@ -128,7 +128,7 @@ export function CustomerHome() {
   const now = useNow(60_000);
   const [driverInfo, setDriverInfo] = useState(false);
   if (!me) return null;
-  const book = () => router.push(me.registration.done < 3 ? '/customer/verify' : '/customer/request');
+  const book = () => router.push(me.registration.done < me.registration.steps ? '/customer/verify' : '/customer/request');
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
 
@@ -141,12 +141,12 @@ export function CustomerHome() {
           <T size={15} color={C.muted} style={{ marginTop: 2 }}>{running.length ? `${running.length} laufende${running.length === 1 ? 'r Auftrag' : ' Aufträge'}` : 'Was dürfen wir für dich transportieren?'}</T>
         </FadeIn>
 
-        {me.registration.done < 3 && (
+        {me.registration.done < me.registration.steps && (
           <Card padded style={{ alignItems: 'center', gap: 10, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
             <IconFill name="info" size={26} /><T w="bold" size={18} color={C.navy}>Registrierung abschließen</T>
-            <T center>Bestätige noch deine Identität,{'\n'}damit du Transporte anfragen kannst.</T>
-            <View style={{ width: '80%' }}><NumSteps labels={['', '', '']} done={me.registration.done - 1} /></View>
-            <T size={13} color={C.muted}>{me.registration.done} von 3 Schritten erledigt</T>
+            <T center>Bestätige noch deine Handynummer,{'\n'}damit du Transporte anfragen kannst.</T>
+            <View style={{ width: '80%' }}><NumSteps labels={Array.from({ length: me.registration.steps }, () => '')} done={me.registration.done - 1} /></View>
+            <T size={13} color={C.muted}>{me.registration.done} von {me.registration.steps} Schritten erledigt</T>
             <Button label="Jetzt abschließen" onPress={() => router.push('/customer/verify')} style={{ alignSelf: 'stretch' }} />
           </Card>
         )}

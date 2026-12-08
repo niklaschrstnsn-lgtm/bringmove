@@ -32,15 +32,15 @@ async function register(role: string, email: string, first: string) {
 }
 
 test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
-  // Kunde registrieren, Telefon + Identität bestätigen
+  // Kunde registrieren, nur Telefon bestätigen (keine Ausweisprüfung für Kunden)
   const c = await register('customer', 'kunde@test.de', 'Niklas');
   let r = await call('POST', '/orders', c, {});
   assert.equal(r.body.error, 'registration_incomplete');
   r = await call('POST', '/me/phone/send-code', c, {}); assert.equal(r.status, 200);
   assert.equal((await call('POST', '/me/phone/verify', c, { code: '000000' })).body.error, 'wrong_code');
   r = await call('POST', '/me/phone/verify', c, { code: r.body.devCode }); assert.equal(r.body.phoneVerified, true);
-  r = await call('POST', '/me/identity', c, { photoIds: [await upload(c)] }); assert.equal(r.body.identityStatus, 'verified');
-  assert.equal(r.body.registration.done, 3);
+  assert.equal(r.body.identityStatus, 'none', 'Kunde ohne Ausweis');
+  assert.deepEqual(r.body.registration, { steps: 2, done: 2 });
 
   // Fahrer registrieren, Onboarding, Admin-Freigabe
   const d = await register('driver', 'fahrer@test.de', 'Jonas');

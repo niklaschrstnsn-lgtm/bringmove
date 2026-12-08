@@ -80,7 +80,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       emailVerified: !!u!.email_verified,
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
-      registration: { steps: 3, done: 1 + (u!.phone_verified ? 1 : 0) + (u!.identity_status === 'verified' ? 1 : 0) },
+      registration: { steps: 2, done: 1 + (u!.phone_verified ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
       homeAddress: homeAddress(uid),
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,

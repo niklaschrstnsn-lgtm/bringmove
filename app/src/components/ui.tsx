@@ -112,13 +112,9 @@ export function Chip({ label, tone = 'green', dot, big, wide }: { label: string;
     </View>
   );
 }
-const LOCAL: Record<string, any> = {
-  hero: require('@/assets/images/products/hero.jpg'), sessel: require('@/assets/images/products/sessel.jpg'), sesselbig: require('@/assets/images/products/sesselbig.jpg'),
-};
-export function Thumb({ uri, local, size = 72, h, radius = 12 }: { uri?: string | null; local?: keyof typeof LOCAL; size?: number; h?: number; radius?: number }) {
-  if (!local && !uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
-  const src = local ? LOCAL[local] : { uri: uri! };
-  return <Image source={src} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
+export function Thumb({ uri, size = 72, h, radius = 12 }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
+  if (!uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
+  return <Image source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
 }
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
   return <View style={st.row}>{[1, 2, 3, 4, 5].map(i => <IconFill key={i} name="star" size={size} color={value >= i - 0.25 ? C.star : value >= i - 0.75 ? '#F8C977' : C.starOff} />)}</View>;

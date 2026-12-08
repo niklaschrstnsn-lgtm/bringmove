@@ -44,7 +44,7 @@ export default function Register() {
     try {
       const { companyName, legalForm, ...person } = f;
       await register({ ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms });
-      showToast({ title: 'Konto erstellt', text: kind === 'customer' ? 'Bestätige noch deine Identität.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
+      showToast({ title: 'Konto erstellt', text: kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
       router.replace(kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.'); } finally { setBusy(false); }
   }
@@ -83,7 +83,7 @@ export default function Register() {
       </View>
       <ErrorText>{err}</ErrorText>
       <Info tone="grey">{kind === 'customer'
-        ? 'Vor- und Nachname müssen mit deinem Ausweis übereinstimmen. Änderungen sind später nur über den Support möglich.'
+        ? 'Im nächsten Schritt bestätigst du deine Handynummer per SMS – das dauert nur eine Minute.'
         : company
           ? 'Im nächsten Schritt brauchen wir Anschrift, Steuer- und Registerdaten, die Gewerbeanmeldung und den Ausweis des Ansprechpartners. Ausgezahlt wird auf ein Konto deines Unternehmens.'
           : 'Im nächsten Schritt brauchen wir Geburtsdatum, Ausweis, ein Live-Selfie und dein Fahrzeug. Vor- und Nachname müssen mit deinem Ausweis übereinstimmen.'}</Info>

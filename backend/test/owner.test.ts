@@ -16,7 +16,7 @@ test('Testkonten: Kunde, Fahrer, Firma – sofort nutzbar, nur einmal angelegt',
   assert.equal(ensureOwnerAccounts(), 0, 'kein zweites Mal');
   const login = async (email: string) => (await call('POST', '/auth/login', undefined, { email, password: OWNER_PASSWORD })).body;
   const k = await login(OWNER_ACCOUNTS[0].email);
-  assert.equal(k.user.role, 'customer'); assert.equal(k.user.registration.done, 3);
+  assert.equal(k.user.role, 'customer'); assert.equal(k.user.registration.done, k.user.registration.steps);
   const f = await login(OWNER_ACCOUNTS[1].email);
   assert.equal(f.user.driver.verification, 'verified');
   assert.equal((await call('POST', '/driver/online', f.token, { online: true })).body.driver.online, true, 'Fahrer kann online gehen');

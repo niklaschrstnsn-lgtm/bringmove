@@ -132,7 +132,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
-    if (me && me.registration.done < 3) { await saveDraft(r); router.replace('/customer/verify'); return; }
+    if (me && me.registration.done < me.registration.steps) { await saveDraft(r); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
     try {
       const o = await publishDraft(r);
