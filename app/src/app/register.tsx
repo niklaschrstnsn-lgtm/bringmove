@@ -29,7 +29,7 @@ export default function Register() {
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
   const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
   const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' ? params.role : 'customer');
-  const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '' });
+  const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '', password2: '' });
   const [terms, setTerms] = useState(false);
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean }>('/meta'), staleTime: 3600_000 });
   const beta = !!meta.data?.beta; const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
@@ -41,14 +41,14 @@ export default function Register() {
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !terms && 'Zustimmung zu AGB und Datenschutz', beta && !betaCode.trim() && 'Einladungscode',
+    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Wiederholung', !terms && 'Zustimmung zu AGB und Datenschutz', beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
   async function submit() {
     if (missing.length) { setTried(true); if (missing.includes('Einladungscode')) setCodeOpen(true); return; }
     setBusy(true); setErr(null);
     try {
-      const { companyName, legalForm, email, password, ...person } = f;
+      const { companyName, legalForm, email, password, password2: _repeat, ...person } = f;
       const data = { ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms, ...(betaCode.trim() ? { betaCode: betaCode.trim() } : {}) };
       if (gs) await google(gs.credential, data); else await register({ ...data, email, password });
       showToast({ title: 'Konto erstellt', text: kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
@@ -95,7 +95,8 @@ export default function Register() {
       {!gs && <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined} />}
       <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Fahrer und Unternehmen Pflicht.' : undefined} />
       {!gs && <><Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined} />
-      <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T></>}
+      <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
+      <Field icon="lock" label="Passwort wiederholen" value={f.password2} onChangeText={set('password2')} secure autoCapitalize="none" error={tried && missing.includes('Passwort-Wiederholung') ? 'Die Passwörter stimmen nicht überein.' : undefined} /></>}
       {beta && (codeOpen || betaCode
         ? <Field icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} autoCapitalize="none" error={tried && missing.includes('Einladungscode') ? 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.' : undefined} />
         : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}

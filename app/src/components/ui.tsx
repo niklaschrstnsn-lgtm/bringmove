@@ -203,6 +203,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
   label?: string; icon?: IconName; value: string; onChangeText: (v: string) => void; error?: string | null; suffix?: string; keyboardType?: KeyboardTypeOptions; placeholder?: string; multiline?: boolean; secure?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
 }) {
   const [focus, setFocus] = useState(false);
+  const [show, setShow] = useState(false); // Passwort per Auge-Symbol sichtbar machen
   return (
     <View style={{ gap: 6 }}>
       <View style={[st.field, focus && { borderColor: C.blue }, !!error && { borderColor: C.red }, multiline && { alignItems: 'flex-start' }]}>
@@ -210,10 +211,12 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
           <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
-            keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
+            keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure && !show} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
             style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: multiline ? 16 : 17, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
         {suffix ? <T w="semibold" size={17} color={C.navy}>{suffix}</T> : null}
+        {secure ? <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}><Icon name={show ? 'eyeOff' : 'eye'} size={22} color={C.muted} /></Pressable> : null}
       </View>
       {error ? <T size={13.5} color={C.red}>{error}</T> : null}
     </View>

@@ -54,7 +54,18 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   await fill(page, kind === 'company' ? 'Geschäftliche E-Mail' : 'E-Mail', p.email);
   if (p.phone) await fill(page, kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)', p.phone);
   await fill(page, 'Passwort', PASSWORD);
+  // Auge zeigt das Passwort an und verbirgt es wieder
+  const pw = page.getByLabel('Passwort', { exact: true }).filter({ visible: true }).last();
+  await page.getByRole('button', { name: 'Passwort anzeigen' }).filter({ visible: true }).first().click();
+  await expect(pw).not.toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Passwort verbergen' }).filter({ visible: true }).first().click();
+  await expect(pw).toHaveAttribute('type', 'password');
+  // Wiederholung muss passen
+  await fill(page, 'Passwort wiederholen', PASSWORD + 'x');
   await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB/ }).click();
+  await btn(page, 'Konto erstellen').click();
+  await expect(page.getByText('Die Passwörter stimmen nicht überein.').filter({ visible: true }).first()).toBeVisible();
+  await fill(page, 'Passwort wiederholen', PASSWORD);
   await btn(page, 'Konto erstellen').click();
 }
 
