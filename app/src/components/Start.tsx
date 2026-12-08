@@ -132,7 +132,7 @@ export function DriverPromo({ onPress }: { onPress: () => void }) {
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 16, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
       <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
       <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
-        <T w="bold" size={18} color={C.navy}>Fahrgeld verdienen?</T>
+        <T w="bold" size={18} color={C.navy}>Mit deinem Auto Geld verdienen?</T>
         <T size={13.5} color={C.ink}>Entdecke Lieferaufträge in deiner Nähe und verdiene Geld mit deinem eigenen Auto.</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Jetzt Fahrer werden</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
       </View>

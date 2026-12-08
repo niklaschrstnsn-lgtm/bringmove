@@ -87,12 +87,12 @@ export default function Market({ tab }: { tab?: boolean }) {
       onRefresh={() => list.refetch()} refreshing={list.isRefetching}
       footer={<View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => sell()} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}>
       <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Kaufen & verkaufen in deiner Nähe</T><T size={15.5}>Gebrauchtes aus deiner Nachbarschaft – auf Wunsch liefert ein geprüfter BringMove-Fahrer.</T></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingLeft: 14, paddingRight: 4, paddingVertical: 4 }}>
         <Icon name="search" size={22} color={C.muted} />
         <TextInput value={text} onChangeText={setText} onSubmitEditing={() => setQ(text.trim())} returnKeyType="search" placeholder="Wonach suchst du?" placeholderTextColor="#9AA3BA" accessibilityLabel="Marktplatz durchsuchen"
-          style={{ flex: 1, fontSize: 16, color: C.ink, paddingVertical: 2 }} />
+          style={{ flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 8 }} />
         {!!text && <Pressable onPress={() => { setText(''); setQ(''); }} accessibilityRole="button" accessibilityLabel="Suche leeren" hitSlop={8}><Icon name="x" size={20} color={C.muted} /></Pressable>}
-        <Pressable onPress={() => setQ(text.trim())} accessibilityRole="button" accessibilityLabel="Suchen" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}><T w="semibold" color={C.blue}>Suchen</T></Pressable>
+        <Pressable onPress={() => setQ(text.trim())} accessibilityRole="button" accessibilityLabel="Suchen" style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow" size={22} color="#fff" /></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -20 }}>
         <View style={{ width: 12 }} />

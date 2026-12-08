@@ -7,7 +7,7 @@ import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
@@ -251,7 +251,8 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
         <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={purchase ? undefined : () => setStep(1)} />
-        <Sum icon="expand" label="Größe & Gewicht" value={`${r.size} · ${weightLabel(r.weight ?? 'unknown')}${r.value.trim() ? ` · Warenwert ${money(Number(r.value.replace(',', '.')))}` : ''}`} onPress={() => setStep(1)} />
+        <Sum icon="expand" label="Größe & Gewicht" value={`${sizeName(r.size)} · ${weightLabel(r.weight ?? 'unknown')}`} onPress={() => setStep(1)} />
+        {!!r.value.trim() && <Sum icon="shield" label="Warenwert" value={money(Number(r.value.replace(',', '.')))} onPress={() => setStep(1)} />}
         {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />

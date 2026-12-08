@@ -6,7 +6,7 @@ import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { del, post, type Order } from '@/lib/api';
-import { ago, money, PRICE_HINT, carryLong, weightLabel, helpersIncl } from '@/lib/format';
+import { ago, money, PRICE_HINT, carryLong, weightLabel, helpersIncl, sizeName } from '@/lib/format';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,7 +37,7 @@ function JobBody({ o }: { o: Order }) {
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
       {o.image && <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="extrabold" size={26} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {o.size}</T></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="extrabold" size={26} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {sizeName(o.size)}</T></View></View>
       <T color={C.muted}>{o.category} · {ago(o.createdAt)} eingestellt · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}</T>
       <List>
         <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end' }}><T w="medium">{o.pickup.street ?? o.pickup.district}</T>{!o.pickup.street && <T size={12} color={C.muted}>Genaue Adresse nach Bestätigung</T>}</View>} />
@@ -95,7 +95,7 @@ function DirectBooking({ o }: { o: Order }) {
       <Soft style={{ gap: 6 }}><Chip label="Direkt bei dir gebucht" tone="blue" dot /><T>Ein Kunde hat dein Angebot <T w="bold">„{o.direct!.listingTitle}“</T> zum Festpreis von <T w="bold">{money(o.direct!.price)}</T> gebucht.</T></Soft>
       {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
       <T w="extrabold" size={26} color={C.navy}>{o.title}</T>
-      <T color={C.muted}>{o.category} · Größe {o.size} · {ago(o.createdAt)} gebucht</T>
+      <T color={C.muted}>{o.category} · Größe {sizeName(o.size)} · {ago(o.createdAt)} gebucht</T>
       <List>
         <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end' }}><T w="medium">{o.pickup.district}</T><T size={12} color={C.muted}>Genaue Adresse nach Bestätigung</T></View>} />
         <Row icon="flag" label="Lieferung" value={o.drop.district} />

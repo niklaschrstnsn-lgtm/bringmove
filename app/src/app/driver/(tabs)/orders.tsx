@@ -7,7 +7,7 @@ import { FilterChips } from '@/components/PastList';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { get, type Case, type Order } from '@/lib/api';
-import { ago, dmy, money, short, carryShort } from '@/lib/format';
+import { ago, dmy, money, short, carryShort, sizeName } from '@/lib/format';
 import { OfferRow } from './index';
 import { useNow } from '@/lib/hooks';
 
@@ -49,7 +49,7 @@ export default function DriverOrders() {
         {(market.data ?? []).map(o => (
           <Card key={o.id} onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 10 }}>
             <Thumb uri={o.image} size={76} />
-            <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {o.size}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
+            <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {sizeName(o.size)}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
               {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
               {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
               {o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}

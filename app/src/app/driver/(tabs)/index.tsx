@@ -10,7 +10,7 @@ import { useAction, useNow } from '@/lib/hooks';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
-import { ago, dmy, money, carryShort, greeting, isoDate } from '@/lib/format';
+import { ago, dmy, money, carryShort, greeting, isoDate, sizeName } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
   const now = useNow();
@@ -20,7 +20,7 @@ export function JobCard({ o }: { o: Order }) {
       <View><Thumb uri={o.image} size={92} />{isNew && <View style={{ position: 'absolute', top: 0, left: 0, backgroundColor: C.orangeBg, paddingHorizontal: 8, paddingVertical: 3, borderTopLeftRadius: 12, borderBottomRightRadius: 10 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}</View>
       <View style={{ flex: 1, gap: 3 }}>
         {o.direct?.waiting && <T w="bold" size={13} color={C.blue}>Direktbuchung · Festpreis {money(o.direct.price)}</T>}
-        <T w="bold" size={17} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>Größe {o.size} • {ago(o.createdAt)} eingestellt</T>
+        <T w="bold" size={17} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>Größe {sizeName(o.size)} • {ago(o.createdAt)} eingestellt</T>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="pin" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={15} /><T size={13.5}>{o.window.label.replace(' Uhr', '')}</T></View>
         {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
