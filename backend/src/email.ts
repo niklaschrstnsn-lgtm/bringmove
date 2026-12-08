@@ -4,7 +4,7 @@
  * und – im Entwicklungsmodus – in der Konsole. Für den Live-Betrieb EMAIL_PROVIDER=brevo + BREVO_API_KEY setzen.
  *
  * Links in den Mails zeigen auf Seiten der Website (WEBSITE_URL), die den Token an die API schicken:
- *   /e-mail-bestaetigen/?token=…        → POST /api/auth/email/verify
+ *   /e-mail-bestaetigen/?token=…        → POST /api/auth/email/verify (mit WEBAPP_DIR: /app/email-confirm?token=…)
  *   /passwort-zuruecksetzen/?token=…    → POST /api/auth/password/reset
  *   /warteliste-bestaetigen/?token=…    → POST /api/waitlist/confirm
  *   /abmelden/?token=…                  → POST /api/waitlist/unsubscribe
@@ -152,7 +152,8 @@ export const templates = {
     subject: 'Bitte bestätige deine E-Mail-Adresse',
     heading: `Hallo ${name}, fast geschafft!`, kicker: 'Konto', tone: 'blue', icon: '✉',
     lines: ['Bitte bestätige kurz, dass diese E-Mail-Adresse zu deinem BringMove-Konto gehört.'],
-    button: { label: 'E-Mail-Adresse bestätigen', url: link('/e-mail-bestaetigen/', token) },
+    // Mit Web-App führt der Link direkt in die App (Bestätigung + weiter ins Profil), sonst auf die Website-Seite
+    button: { label: 'E-Mail-Adresse bestätigen', url: config.webAppDir ? `${config.publicUrl}/app/email-confirm?token=${encodeURIComponent(token)}` : link('/e-mail-bestaetigen/', token) },
     after: ['Der Link ist 48 Stunden gültig. Wenn du kein Konto bei BringMove angelegt hast, kannst du diese E-Mail ignorieren.'],
   }),
   passwordReset: (name: string, token: string): Mail => ({
