@@ -29,6 +29,17 @@ export const config = {
   autoApproveIdentity: env.AUTO_APPROVE_IDENTITY === 'true',
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
   adminKey: env.ADMIN_KEY ?? '',
+  /** SMS-Versand: 'brevo' (nutzt BREVO_API_KEY, SMS-Guthaben bei Brevo nötig), 'twilio' oder leer = Entwicklungs-Postausgang.
+   *  Ohne SMS_PROVIDER wird Twilio genommen, sobald TWILIO_* gesetzt sind. */
+  sms: {
+    provider: env.SMS_PROVIDER ?? (env.TWILIO_ACCOUNT_SID ? 'twilio' : ''),
+    /** Absendername (max. 11 Zeichen, nur Buchstaben/Ziffern) */
+    /** Erlaubte Ländervorwahlen für Bestätigungs-SMS (Schutz vor teurem SMS-Missbrauch ins Ausland), z. B. "49,43,41" */
+    countries: (env.SMS_COUNTRIES ?? '49').split(',').map(c => c.trim().replace(/\D/g, '')).filter(Boolean),
+    /** Höchstzahl Bestätigungs-SMS pro Tag insgesamt (Kostenbremse) */
+    dailyLimit: Number(env.SMS_DAILY_LIMIT ?? 300),
+    sender: (env.SMS_SENDER ?? 'BringMove').replace(/[^A-Za-z0-9]/g, '').slice(0, 11) || 'BringMove',
+  },
   twilio: {
     sid: env.TWILIO_ACCOUNT_SID ?? '',
     token: env.TWILIO_AUTH_TOKEN ?? '',

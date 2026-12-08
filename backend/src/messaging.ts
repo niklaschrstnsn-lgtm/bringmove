@@ -4,18 +4,39 @@ import { all, one, run, id, now } from './db.ts';
 import { notifyEmail } from './email.ts';
 
 /* ---------- SMS ---------- */
+/** Ist ein echter SMS-Dienst eingerichtet? (sonst Entwicklungs-Postausgang) */
+export function smsConfigured() {
+  const p = config.sms.provider;
+  if (p === 'brevo') return !!config.email.brevoKey;
+  if (p === 'twilio') return !!(config.twilio.sid && config.twilio.token && config.twilio.from);
+  return false;
+}
+
+/** SMS senden. Rückgabe: 'sent', 'dev-outbox' oder 'error …' (wird im Postausgang protokolliert). */
 export async function sendSms(to: string, body: string) {
-  const useTwilio = config.twilio.sid && config.twilio.token && config.twilio.from;
-  let status = useTwilio ? 'queued' : 'dev-outbox';
-  if (useTwilio) {
+  const live = smsConfigured();
+  let status = live ? 'queued' : 'dev-outbox';
+  if (live) {
     try {
-      const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.twilio.sid}/Messages.json`, {
-        method: 'POST',
-        headers: { Authorization: 'Basic ' + Buffer.from(`${config.twilio.sid}:${config.twilio.token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ To: to, From: config.twilio.from, Body: body }),
-      });
-      status = res.ok ? 'sent' : `error ${res.status}`;
-    } catch (e) { status = 'error ' + (e as Error).message; }
+      if (config.sms.provider === 'brevo') {
+        // Brevo: Transaktions-SMS, Empfänger mit Ländervorwahl ohne „+“
+        const res = await fetch('https://api.brevo.com/v3/transactionalSMS/sms', {
+          method: 'POST',
+          headers: { 'api-key': config.email.brevoKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ type: 'transactional', sender: config.sms.sender, recipient: to.replace(/^\+/, ''), content: body, tag: 'bringmove' }),
+        });
+        status = res.ok ? 'sent' : `error ${res.status}`;
+        if (!res.ok) console.error(`SMS-Versand (Brevo) fehlgeschlagen: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
+      } else {
+        const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.twilio.sid}/Messages.json`, {
+          method: 'POST',
+          headers: { Authorization: 'Basic ' + Buffer.from(`${config.twilio.sid}:${config.twilio.token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ To: to, From: config.twilio.from, Body: body }),
+        });
+        status = res.ok ? 'sent' : `error ${res.status}`;
+        if (!res.ok) console.error(`SMS-Versand (Twilio) fehlgeschlagen: ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
+      }
+    } catch (e) { status = 'error ' + (e as Error).message; console.error('SMS-Versand fehlgeschlagen: ' + (e as Error).message); }
   } else if (config.dev && !process.env.NODE_TEST_CONTEXT) {
     console.log(`[SMS an ${to}] ${body}`);
   }

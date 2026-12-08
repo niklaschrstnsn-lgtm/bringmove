@@ -1,5 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
-import { hitsFor, recordHit, clearHits } from './ratelimit.ts';
+import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import { registerBusinessRoutes } from './business.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
@@ -12,7 +12,7 @@ import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
-import { notify, postMessage, sendSms } from './messaging.ts';
+import { notify, postMessage, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
@@ -179,10 +179,20 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (one('SELECT 1 FROM users WHERE phone = ? AND phone_verified = 1 AND deleted_at IS NULL AND id != ?', phone, a.userId)) fail(409, 'phone_taken', 'Diese Handynummer ist schon mit einem anderen BringMove-Konto bestätigt. Pro Nummer ist nur ein Konto möglich.');
     const last = one('SELECT expires_at FROM phone_codes WHERE user_id = ?', a.userId);
     if (last && last.expires_at - 9 * 60_000 > now()) fail(429, 'too_fast', 'Bitte warte eine Minute, bevor du einen neuen Code anforderst.');
+    // Schutz vor SMS-Missbrauch (jede SMS kostet): nur erlaubte Länder, Limits pro Nummer, Konto, Gerät/IP und Tag
+    if (!config.sms.countries.some(c => phone.startsWith('+' + c))) fail(400, 'phone_country', 'Bitte gib eine deutsche Handynummer ein.');
+    if (smsConfigured()) {
+      const slow = 'Zu viele Codes angefordert. Bitte versuche es in einer Stunde noch einmal.';
+      throttle('smsphone:' + phone, 4, 60 * 60_000, slow, 'too_many_codes');
+      throttle('smsuser:' + a.userId, 6, 24 * 60 * 60_000, 'Zu viele Codes angefordert. Bitte versuche es morgen noch einmal oder schreib uns.', 'too_many_codes');
+      throttle('smsip:' + req.ip, 10, 60 * 60_000, slow, 'too_many_codes');
+      throttle('sms:all', config.sms.dailyLimit, 24 * 60 * 60_000, 'Der SMS-Versand ist gerade ausgelastet. Bitte versuche es später noch einmal.', 'sms_busy');
+    }
     const code = String(100000 + Math.floor(Math.random() * 900000));
     run('INSERT OR REPLACE INTO phone_codes (user_id, phone, code_hash, expires_at, attempts) VALUES (?,?,?,?,0)', a.userId, phone, hashCode(code), now() + 10 * 60_000);
-    await sendSms(phone, `BringMove: Dein Bestätigungscode lautet ${code}. Er ist 10 Minuten gültig.`);
-    return { ok: true, phone: maskPhone(phone), ...(config.dev && !config.twilio.sid ? { devCode: code } : {}) };
+    const status = await sendSms(phone, `BringMove: Dein Bestätigungscode lautet ${code}. Er ist 10 Minuten gültig.`);
+    if (status.startsWith('error')) { run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); fail(502, 'sms_failed', 'Die SMS konnte nicht gesendet werden. Prüfe die Nummer oder versuche es gleich noch einmal.'); }
+    return { ok: true, phone: maskPhone(phone), ...(config.dev && !smsConfigured() ? { devCode: code } : {}) };
   });
   app.post('/api/me/phone/verify', async req => {
     const a = requireAuth(req), b = B(req);

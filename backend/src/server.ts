@@ -1,5 +1,6 @@
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
+import { smsConfigured } from './messaging.ts';
 
 /* Schutz vor Fehlkonfiguration: Eine öffentliche HTTPS-Adresse im Entwicklungsmodus heißt fast immer
  * „NODE_ENV=production vergessen“ – dann würden SMS-Codes in der Antwort stehen. Lieber gar nicht starten. */
@@ -24,9 +25,9 @@ await app.listen({ port: config.port, host: config.host });
 // Hintergrundaufgaben (jobs.ts): Fristen, Marktplatz, Suchaufträge, Sammel-E-Mails – jede Minute prüfen, was fällig ist
 { const { runDueJobs } = await import('./jobs.ts'); setInterval(() => { try { runDueJobs(); } catch (e) { console.error('Hintergrundaufgaben:', (e as Error).message); } }, 60_000).unref(); }
 console.log(`BringMove API läuft auf ${config.publicUrl}/api`);
-if (!config.twilio.sid) {
+if (!smsConfigured()) {
   if (config.dev) console.log('SMS: Entwicklungsmodus – Nachrichten erscheinen in der Konsole und unter /api/admin/sms');
-  else console.warn('WARNUNG: Kein SMS-Dienst (TWILIO_*) – Handynummern können nicht bestätigt werden, neue Kunden kommen nicht durch die Registrierung.');
-}
+  else console.warn('WARNUNG: Kein SMS-Dienst (SMS_PROVIDER=brevo mit BREVO_API_KEY oder TWILIO_*) – Handynummern können nicht bestätigt werden, neue Kunden kommen nicht durch die Registrierung.');
+} else console.log(`SMS: Versand über ${config.sms.provider === 'brevo' ? 'Brevo' : 'Twilio'} (Absender ${config.sms.sender})`);
 if (!config.dev && config.paymentProvider === 'test') console.warn('HINWEIS: Zahlungen laufen im Testmodus (PAYMENT_PROVIDER=test) – es wird kein Geld eingezogen, Kunden sehen „Testzahlung“.');
 if (!config.dev && !(config.email.provider && config.email.brevoKey && config.email.fromAddress)) console.warn('WARNUNG: Kein E-Mail-Versand (EMAIL_PROVIDER/BREVO_API_KEY/EMAIL_FROM_ADDRESS) – Bestätigungs- und Passwort-Mails gehen nicht raus.');
