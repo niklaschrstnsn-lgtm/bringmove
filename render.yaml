@@ -23,6 +23,10 @@ services:
       # Vorstart: nur Website + Warteliste + Konsole. Zum App-Start: LAUNCH_MODE entfernen, WEB_APP_URL löschen, WEBAPP_DIR=../app/dist setzen
       - { key: LAUNCH_MODE, value: waitlist }
       - { key: WEB_APP_URL, value: "" }
+      # Geschlossene Testphase (Website bleibt Vorstart): WEBAPP_DIR=../app/dist und BETA_CODE (Einladungscode) im Dashboard setzen
+      - { key: BETA_CODE, sync: false }
+      # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)
+      - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: PUBLIC_URL, value: https://bringmove.de }
       - { key: WEBSITE_URL, value: https://bringmove.de }
       - { key: AUTO_APPROVE_IDENTITY, value: "false" }

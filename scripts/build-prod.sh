@@ -2,6 +2,7 @@
 # Produktions-Build für einen Server (z. B. Render): Backend, Web-App unter /app, Website.
 # Aufruf aus dem Repo-Wurzelordner: bash scripts/build-prod.sh
 # LAUNCH_MODE=waitlist: nur Website + Warteliste + Konsole (Vorstart), Freigabeprüfung nur für Impressum/Datenschutz.
+# Testphase: LAUNCH_MODE=waitlist + WEBAPP_DIR=../app/dist + BETA_CODE=… → Website bleibt Vorstart, App unter /app nur mit Einladungscode.
 # WEBSITE_DRAFT=true baut die Website ohne Freigabeprüfung (nur für einen nicht öffentlichen Testlauf).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +10,7 @@ cd "$(dirname "$0")/.."
 echo "› Backend: Abhängigkeiten"
 (cd backend && npm ci --omit=dev --no-audit --no-fund)
 
-if [ "${LAUNCH_MODE:-}" = "waitlist" ]; then
+if [ "${LAUNCH_MODE:-}" = "waitlist" ] && [ -z "${WEBAPP_DIR:-}" ]; then
   echo "› Wartelisten-Start: Web-App wird nicht gebaut (WEBAPP_DIR leer lassen, WEB_APP_URL leer)"
 else
   echo "› Web-App: Export unter /app (API auf derselben Domain)"

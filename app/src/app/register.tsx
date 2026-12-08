@@ -5,7 +5,9 @@ import { Button, Check, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen,
 import { openLegal } from '@/lib/legal';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { ApiError } from '@/lib/api';
+import { ApiError, get } from '@/lib/api';
+import { GoogleButton, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
+import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
 
 type Kind = 'customer' | 'driver' | 'company';
@@ -22,11 +24,15 @@ function KindIcon({ kind, on }: { kind: Kind; on: boolean }) {
 }
 
 export default function Register() {
-  const params = useLocalSearchParams<{ role?: string }>();
-  const { register, showToast } = useSession();
+  const params = useLocalSearchParams<{ role?: string; google?: string }>();
+  const { register, google, showToast } = useSession();
+  // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
+  const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
   const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' ? params.role : 'customer');
-  const [f, setF] = useState({ companyName: '', legalForm: '', firstName: '', lastName: '', email: '', phone: '', password: '' });
+  const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '' });
   const [terms, setTerms] = useState(false);
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean }>('/meta'), staleTime: 3600_000 });
+  const beta = !!meta.data?.beta; const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const company = kind === 'company';
@@ -35,22 +41,36 @@ export default function Register() {
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !f.email.trim() && 'E-Mail', emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !f.password && 'Passwort', pwBad && 'sicheres Passwort', !terms && 'Zustimmung zu AGB und Datenschutz',
+    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !terms && 'Zustimmung zu AGB und Datenschutz', beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
   async function submit() {
-    if (missing.length) { setTried(true); return; }
+    if (missing.length) { setTried(true); if (missing.includes('Einladungscode')) setCodeOpen(true); return; }
     setBusy(true); setErr(null);
     try {
-      const { companyName, legalForm, ...person } = f;
-      await register({ ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms });
+      const { companyName, legalForm, email, password, ...person } = f;
+      const data = { ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms, ...(betaCode.trim() ? { betaCode: betaCode.trim() } : {}) };
+      if (gs) await google(gs.credential, data); else await register({ ...data, email, password });
       showToast({ title: 'Konto erstellt', text: kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
       router.replace(kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
-    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.'); } finally { setBusy(false); }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
+      setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.');
+    } finally { setBusy(false); }
+  }
+  async function withGoogle(credential: string) {
+    setBusy(true); setErr(null);
+    try {
+      const r = await google(credential);
+      if ('needsSignup' in r) { setGs({ credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
+      showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Google-Konto gibt es schon ein BringMove-Konto.' });
+      router.replace(r.role === 'driver' ? '/driver' : '/customer');
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
   return (
     <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
       <T w="extrabold" size={28} color={C.navy}>Konto erstellen</T>
+      {gs ? <Info>{`Du registrierst dich mit deinem Google-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info> : <GoogleButton mode="signup" onCredential={withGoogle} />}
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         {KINDS.map(({ kind: k, title, sub }) => {
           const on = kind === k;
@@ -72,10 +92,13 @@ export default function Register() {
       </>}
       <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={tried && missing.includes('Vorname') ? 'Bitte Vornamen angeben.' : undefined} />
       <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={tried && missing.includes('Nachname') ? 'Bitte Nachnamen angeben.' : undefined} />
-      <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined} />
+      {!gs && <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined} />}
       <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Fahrer und Unternehmen Pflicht.' : undefined} />
-      <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined} />
-      <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
+      {!gs && <><Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined} />
+      <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T></>}
+      {beta && (codeOpen || betaCode
+        ? <Field icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} autoCapitalize="none" error={tried && missing.includes('Einladungscode') ? 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.' : undefined} />
+        : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
       <Check on={terms} onPress={() => setTerms(!terms)} label="Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
         <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />
