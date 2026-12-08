@@ -2,6 +2,7 @@
 
 Transport-Marktplatz für Darmstadt (Kunde bucht, geprüfte Fahrer machen Angebote). Sprache im Produkt und mit dem Nutzer: **Deutsch, „du“**.
 Anleitung, Regeln und Live-Betrieb stehen in `README.md` – diese Datei ergänzt nur den Arbeitsstand.
+**Neue Sitzung oder anderes Claude-Konto? Zuerst `docs/UEBERGABE.md` lesen** (Arbeitsweise des Eigentümers, Stand, offene Aufgaben, Werbeplan).
 
 ## Aufbau
 - `app/` – Expo SDK 58, Expo Router (`src/app/`), TypeScript, React Compiler an. Design-System in `src/components/ui.tsx`, Startseite in `src/components/StartPage.tsx` + `Start.tsx`.
