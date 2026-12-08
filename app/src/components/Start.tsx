@@ -27,7 +27,7 @@ export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: stri
   const insets = useSafeAreaInsets();
   const { me } = useSession();
   const w = Math.min(width, 720);
-  const h = w * 568 / 852;
+  const h = w * 1078 / 1200; // Startbild: Himmel oben für den Text, Transporter unten
   const head = 62;
   return (
     <ImageBackground source={HERO} resizeMode="cover" style={{ width: '100%', height: h + insets.top, paddingTop: insets.top }} imageStyle={{ top: insets.top > 0 ? 0 : 0 }}>

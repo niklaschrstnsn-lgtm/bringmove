@@ -68,9 +68,8 @@ export async function verifyCustomer(page: Page, phone = '0151 23456789') {
   const code = (await hint.innerText()).match(/\d{6}/)![0];
   await page.getByLabel('6-stelliger Code').fill(code);
   await btn(page, 'Bestätigen').click();
-  await withPhoto(page, () => btn(page, 'Vorderseite fotografieren').click());
-  await withPhoto(page, () => btn(page, 'Rückseite fotografieren').click());
-  await btn(page, 'Zur Prüfung senden').click();
+  // Kunden: keine Ausweisprüfung – nach der Handynummer geht es direkt weiter
+  await expect(page.getByText('Handynummer bestätigt').filter({ visible: true }).first()).toBeVisible();
 }
 
 export async function login(page: Page, mail: string) {

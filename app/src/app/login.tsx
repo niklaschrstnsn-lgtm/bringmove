@@ -28,7 +28,7 @@ export default function Login() {
       const me = await login(email.trim(), pw);
       if (me.role === 'driver') { router.replace('/driver'); showToast({ title: `Willkommen zurück, ${me.firstName}!` }); return; }
       if (publish && draft) {
-        if (me.registration.done < 3) { router.replace('/customer/verify'); return; }
+        if (me.registration.done < me.registration.steps) { router.replace('/customer/verify'); return; }
         await publishDraft(draft as Req); await saveDraft(null); await refreshAll();
         showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
       } else showToast({ title: `Willkommen zurück, ${me.firstName}!` });

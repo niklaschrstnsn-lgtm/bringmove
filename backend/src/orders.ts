@@ -171,8 +171,9 @@ export function minPriceFor(o: Row, helpers = o.helpers ?? 0): number {
 }
 
 export function createOrder(auth: Auth, b: Record<string, any>) {
-  const u = one('SELECT phone_verified, identity_status FROM users WHERE id = ?', auth.userId)!;
-  if (!u.phone_verified || u.identity_status !== 'verified') fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer und Identität.');
+  // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
+  const u = one('SELECT phone_verified FROM users WHERE id = ?', auth.userId)!;
+  if (!u.phone_verified) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
   const title = str(b, 'title', { max: 80 }); checkTitle(title);
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
   const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
