@@ -8,7 +8,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Icon, IconFill, NumSteps, Sheet, T, Task, ToastView } from './ui';
+import { Avatar, Button, Card, Icon, IconFill, NumSteps, Sheet, T, Task, ToastView, MAX_W } from './ui';
 import { FadeIn } from './anim';
 import { BookButton, Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
@@ -135,7 +135,7 @@ export function CustomerHome() {
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
       <Header />
-      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
         <FadeIn>
           <T w="extrabold" size={26} color={C.navy} style={{ letterSpacing: -0.5 }}>{greeting(now, me.firstName)}</T>
           <T size={15} color={C.muted} style={{ marginTop: 2 }}>{running.length ? `${running.length} laufende${running.length === 1 ? 'r Auftrag' : ' Aufträge'}` : 'Was dürfen wir für dich transportieren?'}</T>

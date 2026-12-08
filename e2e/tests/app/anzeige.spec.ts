@@ -82,6 +82,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await fill(page, 'Titel', 'Suche Kinderbett 70 × 140');
   await press(page, /Kategorie/);
   await page.getByText('Kinder & Baby', { exact: true }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: 'Mittel', exact: true }).filter({ visible: true }).first().click();
   await fill(page, 'PLZ', '64285');
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();

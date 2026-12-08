@@ -130,8 +130,7 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
   await fill(page, 'Straße und Hausnummer', 'Rheinstraße 5');
   await fill(page, 'PLZ', '64283');
   await tap(page, 'Morgen');
-  // Zeitfenster ist nicht vorausgewählt: erstes freies wählen
-  await page.getByRole('button', { name: /^\d\d:\d\d–\d\d:\d\d$/, disabled: false }).filter({ visible: true }).first().click();
+  await pickSlot(page);
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
 }
@@ -156,5 +155,11 @@ export async function onboardCompany(page: Page) {
 /** Inserat: Zustand und Größe wählen (nichts ist vorausgewählt) */
 export async function itemBasics(page: Page, condition = 'Gut', size = 'Mittel') {
   await page.getByRole('button', { name: condition, exact: true }).filter({ visible: true }).last().click();
-  await page.getByRole('button', { name: size, exact: true }).filter({ visible: true }).last().click();
+  // „Mittel“ gibt es auch beim Gewicht (weiter unten) – die Größe steht davor
+  await page.getByRole('button', { name: size, exact: true }).filter({ visible: true }).first().click();
+}
+
+/** Buchung: Zeitfenster ist nicht vorausgewählt – erstes freies wählen */
+export async function pickSlot(page: Page) {
+  await page.getByRole('button', { name: /^\d\d:\d\d–\d\d:\d\d$/, disabled: false }).filter({ visible: true }).first().click();
 }

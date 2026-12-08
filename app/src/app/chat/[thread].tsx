@@ -3,7 +3,7 @@ import { Pressable, ScrollView, TextInput, View, KeyboardAvoidingView, Platform 
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HeaderSub, Icon, T, ToastView } from '@/components/ui';
+import { HeaderSub, Icon, MAX_W, T, ToastView } from '@/components/ui';
 import { C, F } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
 import { get, post, type Message, type Thread } from '@/lib/api';
@@ -38,7 +38,7 @@ export default function Chat() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: insets.top }}><HeaderSub title={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')} sub={t?.subtitle || undefined} /></View>
-      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8 }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
         {(msgs.data ?? []).map(m => m.system
           ? <View key={m.id} style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 }}><T size={12.5} color={C.muted} center>{m.body}</T></View>
           : <View key={m.id} style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 18, borderBottomRightRadius: m.mine ? 6 : 18, borderBottomLeftRadius: m.mine ? 18 : 6, paddingHorizontal: 13, paddingVertical: 9 }}>
