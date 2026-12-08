@@ -657,7 +657,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 @media (min-width: 900px) { .rules { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } }
 @media (max-width: 420px) { .rules > div { padding: 22px 18px; } .sizes ul { gap: 4px; } .sizes small { font-size: .78rem; } .size--l { width: 76px; height: 76px; } }
 @media (max-width: 380px) { .brand-tag { display: none; } .header-inner { gap: 10px; } .site-header--landing .btn--sm { padding-inline: 14px; } }
-.h1, .h2, .prose, .todo, .faq-a { overflow-wrap: break-word; hyphens: auto; }
+.h1, .h2, .prose, .todo, .faq-a { overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
 
 /* =====================================================================
    App-Look (v2): Darmstadt-Foto im Hero, echte App-Ansichten
@@ -1375,3 +1375,23 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .mk-photo--b img { object-position: 50% 50%; }
 .mk-photo { position: relative; overflow: hidden; }
 .mk-photo img { position: absolute; inset: 0; }
+
+/* ---------- Design-Prüfung 08.12.2026 ---------- */
+/* Warteliste-Knopf im Kopf auf dem Handy (neben dem Menü) */
+.header-cta-m { display: inline-flex; margin-left: auto; margin-right: 10px; }
+@media (min-width: 900px) { .header-cta-m { display: none; } }
+/* Erster Bildschirm auf dem Handy: Store-Plaketten erst am Computer */
+@media (max-width: 899px) { .hero .stores { display: none; } }
+/* Kategorie-Karten wie aus einem Guss: Gegenstand mit Luft, gleicher Hintergrund */
+.kat { background: #fdf7f0; display: flex; flex-direction: column; }
+.kat img { object-fit: contain; padding: 7% 9% 3%; box-sizing: border-box; background: #fdf7f0; }
+.kat > div { flex: 1; background: var(--surface); border-top: 1px solid var(--line); }
+/* Weniger Leerraum nach „Deine Vorteile“ */
+#vorteile { padding-bottom: clamp(40px, 4vw + 20px, 72px); }
+/* Beispiel-Inserate: Knöpfe sind nur Anschauung */
+.mk-actions { pointer-events: none; opacity: .85; }
+.mk-note { font-size: .85rem; color: var(--ink-2, #3b4256); }
+/* Kontrast: Orange-Akzente dunkler */
+.driver-banner .kicker, #werden .tl-tag { color: #9a5b00 !important; }
+/* Fahrerseite am Computer: Überschrift ohne Trennung */
+@media (min-width: 1100px) { .hero--driver .display { font-size: clamp(2.4rem, 1.3rem + 3.6vw, 4rem); hyphens: manual; } }

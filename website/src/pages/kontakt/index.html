@@ -16,7 +16,7 @@
       <article class="contact-card">
         <bm-icon name="headset" size="30"></bm-icon>
         {{#waitlist}}<h2>Fragen zur Warteliste</h2>
-        <p>Du hast dich eingetragen oder willst wissen, wann es in deinem Ort losgeht? Schreib uns eine E-Mail – wir antworten persönlich.</p>{{else}}<h2>Du hast einen laufenden Auftrag</h2>
+        <p>Du hast dich eingetragen oder willst wissen, wann es in deinem Ort losgeht? Schreib uns eine E-Mail an {{contactEmail}} – wir antworten persönlich.</p>{{else}}<h2>Du hast einen laufenden Auftrag</h2>
         <p>Am schnellsten geht es direkt in der App: <b>Profil → Hilfe</b>. Dort kannst du ein Problem melden, Fotos anhängen, den Stand deines Falls sehen oder mit dem Support chatten.</p>{{/waitlist}}
       </article>
       <article class="contact-card">
@@ -31,8 +31,8 @@
         <a class="textlink" href="/fahrer/" data-keep-utm>Zur Fahrer-Seite <bm-icon name="arrowRight" size="18"></bm-icon></a>
       </article>
     </div>
-    <p class="fineprint"><bm-icon name="info" size="18"></bm-icon><span>Bei Gefahr wähle sofort den Notruf 110.</span></p>
-    <p class="fineprint"><bm-icon name="info" size="18"></bm-icon><span>Bitte schick uns per E-Mail keine Ausweisfotos oder andere sensiblen Unterlagen. Die Prüfung läuft ausschließlich verschlüsselt in der App.</span></p>
+    {{#waitlist}}{{else}}<p class="fineprint"><bm-icon name="info" size="18"></bm-icon><span>Bei Gefahr wähle sofort den Notruf 110.</span></p>{{/waitlist}}
+    <p class="fineprint"><bm-icon name="info" size="18"></bm-icon><span>Bitte schick uns per E-Mail keine Ausweisfotos oder andere sensible Unterlagen. {{#waitlist}}Die Prüfung von Fahrern läuft später ausschließlich verschlüsselt in der App.{{else}}Die Prüfung läuft ausschließlich verschlüsselt in der App.{{/waitlist}}</span></p>
   </div>
 </main>
 {{> footer}}

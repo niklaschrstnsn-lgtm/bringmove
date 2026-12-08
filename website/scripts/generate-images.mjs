@@ -12,8 +12,8 @@ const font = f => data(join(ROOT, 'src/assets/fonts', f), 'font/woff2');
 const img = f => data(join(ROOT, 'src/assets/img', f), f.endsWith('.webp') ? 'image/webp' : f.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
 
 const base = `<style>
-@font-face{font-family:J;src:url(${font('jakarta.woff2')});font-weight:200 800}
-@font-face{font-family:I;src:url(${font('inter.woff2')});font-weight:100 900}
+@font-face{font-family:J;src:url(${font('bricolage.woff2')});font-weight:200 800}
+@font-face{font-family:I;src:url(${font('instrument.woff2')});font-weight:100 900}
 *{margin:0;box-sizing:border-box}body{width:1200px;height:630px;overflow:hidden;font-family:I;color:#fff;position:relative;background:#00185f}
 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ov{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,24,95,.95) 0%,rgba(0,24,95,.85) 45%,rgba(0,24,95,.2) 80%)}
