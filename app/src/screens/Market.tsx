@@ -3,13 +3,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, ChoiceChips, Empty, Field, HeaderSub, HeaderTitle, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
+import { Button, ChoiceChips, Empty, Field, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { ItemGrid } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
-import { get, post, type MarketCard, type MarketQuery, type SavedSearch } from '@/lib/api';
+import { get, post, storage, type MarketCard, type MarketQuery, type SavedSearch } from '@/lib/api';
 import { useMarketMeta } from '@/lib/market';
 import { zipOk } from '@/lib/places';
 import { ZipField } from '@/components/ZipField';
@@ -22,7 +22,27 @@ function CatChip({ label, on, onPress }: { label: string; on: boolean; onPress: 
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff' }}>
     <T w="semibold" size={14} color={on ? '#fff' : C.navy}>{label}</T></Pressable>;
 }
-const MarketHeader = ({ tab, right }: { tab?: boolean; right?: ReactNode }) => tab ? <HeaderTitle title="Marktplatz" right={right} /> : <HeaderSub title="Marktplatz" right={right} />;
+/** Kopf mit fester Suchleiste: Suchfeld (Live-Suche), Ort/Umkreis, rechts Suchaufträge und „Mein Marktplatz“ */
+function SearchHeader({ tab, text, onText, onSubmit, onClear, onFocus, onBlur, place, onPlace, right }: {
+  tab?: boolean; text: string; onText: (v: string) => void; onSubmit: () => void; onClear: () => void; onFocus: () => void; onBlur: () => void; place: string; onPlace: () => void; right?: ReactNode;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: tab ? 16 : 10, paddingTop: 10, paddingBottom: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
+      {!tab && <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/')} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>}
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', height: 50, borderRadius: 25, backgroundColor: '#EEF2FA', paddingLeft: 6, paddingRight: 5 }}>
+        <Pressable onPress={onSubmit} accessibilityRole="button" accessibilityLabel="Suchen" style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="search" size={22} color={C.navy} /></Pressable>
+        <TextInput value={text} onChangeText={onText} onSubmitEditing={onSubmit} onFocus={onFocus} onBlur={onBlur} returnKeyType="search" placeholder="Was suchst du?" placeholderTextColor="#7D879E" accessibilityLabel="Marktplatz durchsuchen"
+          style={[{ flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 8 }, { outlineStyle: 'none' } as object]} />
+        {!!text && <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel="Suche leeren" style={{ width: 34, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={19} color={C.muted} /></Pressable>}
+        <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel="Ort und Umkreis" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, maxWidth: 128, paddingHorizontal: 10, borderRadius: 20, backgroundColor: '#fff' }}>
+          <Icon name="pin" size={17} color={C.blue} /><T w="semibold" size={13} color={C.navy} numberOfLines={1}>{place}</T>
+        </Pressable>
+      </View>
+      {right}
+    </View>
+  );
+}
+const RECENT_KEY = 'bringmove.market.recent';
 /** Nur Ziffern (und ein Komma/Punkt) in Preisfeldern */
 const priceInput = (v: string) => v.replace(/[^\d,.]/g, '').slice(0, 6);
 const priceParam = (v: string) => { const n = Number(v.replace(',', '.')); return v && Number.isFinite(n) && n >= 0 ? String(Math.round(n)) : ''; };
@@ -47,6 +67,14 @@ export default function Market({ tab }: { tab?: boolean }) {
   const [cond, setCond] = useState<string[]>([]);
   const [zip, setZip] = useState('');
   const [radius, setRadius] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => { void storage.get(RECENT_KEY).then(v => { try { setRecent(v ? JSON.parse(v) : []); } catch { /* kaputt → leer */ } }); }, []);
+  // Live-Suche: kurz nach dem Tippen suchen, ohne extra Knopf
+  useEffect(() => { const t = setTimeout(() => setQ(text.trim()), 350); return () => clearTimeout(t); }, [text]);
+  const remember = (v: string) => { const w = v.trim(); if (w.length < 2) return; const next = [w, ...recent.filter(x => x.toLowerCase() !== w.toLowerCase())].slice(0, 8); setRecent(next); void storage.set(RECENT_KEY, JSON.stringify(next)); };
+  const submit = (v = text) => { setText(v); setQ(v.trim()); remember(v); setFocused(false); };
+  const clearRecent = () => { setRecent([]); void storage.del(RECENT_KEY); };
 
   // Aus einer Benachrichtigung / „Meine Suchaufträge“: gespeicherte Suche übernehmen und als gesehen markieren
   const applied = useRef<string | null>(null);
@@ -80,20 +108,31 @@ export default function Market({ tab }: { tab?: boolean }) {
   const reset = () => { setText(''); setQ(''); setCat(''); setDelivery(false); setFree(false); setSellerType(''); setKind(''); setMin(''); setMax(''); setCond([]); setZip(''); setRadius(''); setSort('new'); };
   const toggleCond = (c: string) => setCond(cond.includes(c) ? cond.filter(x => x !== c) : [...cond, c]);
   return (
-    <Screen header={<MarketHeader tab={tab} right={token ? <View style={{ flexDirection: 'row', gap: 16 }}>
-        <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={24} /></Pressable>
-        <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
-      </View> : undefined} />}
+    <Screen header={<SearchHeader tab={tab} text={text} onText={setText} onSubmit={() => submit()} onClear={() => { setText(''); setQ(''); }}
+        onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 200)}
+        place={zipOk(zip) ? `${zip}${radius ? ` · ${radius} km` : ''}` : 'Überall'} onPlace={() => setMore(true)}
+        right={token ? <>
+          <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={24} /></Pressable>
+          <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
+        </> : undefined} />}
       onRefresh={() => list.refetch()} refreshing={list.isRefetching}
       footer={<View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => sell()} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}>
-      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Kaufen & verkaufen in deiner Nähe</T><T size={15.5}>Gebrauchtes aus deiner Nachbarschaft – auf Wunsch liefert ein geprüfter BringMove-Fahrer.</T></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingLeft: 14, paddingRight: 4, paddingVertical: 4 }}>
-        <Icon name="search" size={22} color={C.muted} />
-        <TextInput value={text} onChangeText={setText} onSubmitEditing={() => setQ(text.trim())} returnKeyType="search" placeholder="Wonach suchst du?" placeholderTextColor="#9AA3BA" accessibilityLabel="Marktplatz durchsuchen"
-          style={{ flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 8 }} />
-        {!!text && <Pressable onPress={() => { setText(''); setQ(''); }} accessibilityRole="button" accessibilityLabel="Suche leeren" hitSlop={8}><Icon name="x" size={20} color={C.muted} /></Pressable>}
-        <Pressable onPress={() => setQ(text.trim())} accessibilityRole="button" accessibilityLabel="Suchen" style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow" size={22} color="#fff" /></Pressable>
-      </View>
+      {focused && !text && recent.length > 0 && <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={15} color={C.navy}>Zuletzt gesucht</T><LinkBtn label="Löschen" size={14} color={C.muted} onPress={clearRecent} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.map(r => <Pressable key={r} onPress={() => submit(r)} accessibilityRole="button" accessibilityLabel={`Zuletzt gesucht: ${r}`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: C.soft }}><Icon name="clock" size={15} color={C.muted} /><T size={14} color={C.navy}>{r}</T></Pressable>)}</View>
+      </View>}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }} style={{ marginHorizontal: -20 }}>
+        <View style={{ width: 12 }} />
+        <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: extra || more ? C.blue : C.field, backgroundColor: extra ? C.soft : '#fff' }}>
+          <Icon name="menu" size={16} color={C.blue} /><T w="semibold" size={14} color={C.navy}>{extra ? `Filter (${extra})` : 'Filter'}</T>
+        </Pressable>
+        <CatChip label="Mit Lieferung" on={delivery} onPress={() => setDelivery(!delivery)} />
+        <CatChip label="Zu verschenken" on={free} onPress={() => setFree(!free)} />
+        <CatChip label="Gesuche" on={kind === 'wanted'} onPress={() => setKind(kind === 'wanted' ? '' : 'wanted')} />
+        <View style={{ width: 12 }} />
+      </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -20 }}>
         <View style={{ width: 12 }} />
         <CatChip label="Alle" on={!cat} onPress={() => setCat('')} />
@@ -101,10 +140,6 @@ export default function Market({ tab }: { tab?: boolean }) {
         <View style={{ width: 12 }} />
       </ScrollView>
       <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
-      <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-        <Icon name="menu" size={20} color={C.blue} /><T w="semibold" color={C.blue} style={{ flex: 1 }} numberOfLines={1}>Filter{extra ? ` (${extra})` : ''}: Lieferung, Gesuche, Preis, Umkreis …</T><Icon name={more ? 'up' : 'down'} size={20} color={C.blue} />
-      </Pressable>
       {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
         <T w="bold" size={15} color={C.navy}>Anzeigen</T>
         <Segmented options={[{ value: '' as const, label: 'Alles' }, { value: 'offer' as const, label: 'Angebote' }, { value: 'wanted' as const, label: 'Gesuche' }]} value={kind} onChange={setKind} />
