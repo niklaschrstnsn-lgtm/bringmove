@@ -25,7 +25,9 @@ test('Registrieren: sagt, was fehlt; E-Mail l채sst sich in der Demo direkt best�
   await expect(page.getByText('E-Mail noch nicht best채tigt').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Erneut senden').click();
   await btn(page, 'E-Mail jetzt best채tigen').click();
-  await expect(page.getByText('E-Mail best채tigt').filter({ visible: true }).first()).toBeVisible();
+  // gleiche Seite wie der Link aus der Mail: best채tigt und f체hrt ins Profil
+  await expect(page.getByText('E-Mail-Adresse best채tigt').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Weiter').click();
   await expect(page.getByText('E-Mail noch nicht best채tigt').filter({ visible: true })).toHaveCount(0);
   await verifyCustomer(page);
   await createRequest(page, 'Kleiderschrank', { assembly: 'Abbau + Aufbau' });

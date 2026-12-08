@@ -26,3 +26,14 @@ test('Web-App wird unter /app/ ausgeliefert, App-Routen fallen auf index.html zu
   r = await app.inject({ url: '/app/manifest.webmanifest' }); assert.equal(r.json().start_url, '/app/');
   assert.equal((await app.inject({ url: '/api/gibtsnicht' })).statusCode, 404);
 });
+
+test('Mit Web-App führt der Bestätigungslink in die App (/app/email-confirm)', async () => {
+  const { one } = await import('../src/db.ts');
+  const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { role: 'customer', email: 'app-link@example.de', password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'App', lastName: 'Link' } });
+  assert.equal(r.statusCode, 200);
+  const m = one(`SELECT body_text FROM email_outbox WHERE to_email = ? AND template = 'verifyEmail' ORDER BY id DESC LIMIT 1`, 'app-link@example.de')!;
+  const url = String(m.body_text).match(/https?:\/\/\S+\/app\/email-confirm\?token=([\w.%-]+)/);
+  assert.ok(url, 'Link zeigt auf die App');
+  const v = await app.inject({ method: 'POST', url: '/api/auth/email/verify', payload: { token: decodeURIComponent(url![1]) } });
+  assert.equal(v.statusCode, 200);
+});
