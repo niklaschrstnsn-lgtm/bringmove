@@ -6,7 +6,7 @@
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Icon, IconFill, T, Thumb, ToastView } from './ui';
+import { Button, Card, Icon, IconFill, T, Thumb, ToastView, MAX_W } from './ui';
 import { FadeIn } from './anim';
 import { BookButton, DriverPromo, HelpCard, Hero, LoginBlock, MenuSheet, RegisterCards, Section, Steps, useMenu } from './Start';
 import { ListingsPreview, MarketEntry } from './CustomerHome';
@@ -25,7 +25,7 @@ export function StartPage() {
 
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 + insets.bottom }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 + insets.bottom, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
         <Hero onMenu={menu.show} />
         <Steps />
         <Section>

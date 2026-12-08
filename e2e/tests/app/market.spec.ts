@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto } from './helpers';
+import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot } from './helpers';
 
 /** Klick mit Wiederholung: während des Screen-Wechsels kann noch die Karte des darunterliegenden Screens gefunden werden */
 async function press(page: Page, name: string | RegExp) {
@@ -26,6 +26,7 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await fill(page, 'Titel', 'Eichenkommode mit drei Schubladen');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await itemBasics(page);
   await fill(page, 'Preis', '80');
   await tap(page, 'Verhandelbar (VB)');
   await fill(page, 'PLZ', '64285');
@@ -126,6 +127,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await fill(page, 'Titel', 'Bücherregal aus Kiefer');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await itemBasics(page);
   await fill(page, 'Preis', '40');
   await fill(page, 'PLZ', '64285');
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
@@ -180,6 +182,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await fill(page, 'Straße und Hausnummer', 'Rheinstraße 5');
   await fill(page, 'PLZ', '64283');
   await tap(page, 'Morgen');
+  await pickSlot(page);
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
   await btn(page, 'Anfrage veröffentlichen').click();
@@ -227,6 +230,7 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await fill(page, 'Titel', 'Schallplattenregal Nussbaum');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await itemBasics(page);
   await fill(page, 'Preis', '40');
   await fill(page, 'PLZ', '64285');
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();

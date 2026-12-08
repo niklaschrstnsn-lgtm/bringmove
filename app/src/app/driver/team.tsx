@@ -44,7 +44,7 @@ export default function TeamScreen() {
         <T w="extrabold" size={26} color={C.navy}>Dein Team</T>
         <T size={16}>Lade deine Fahrer ein und teile bestätigte Fahrten auf. Angebote, Verdienst und Auszahlung laufen weiter über {t.company}.</T>
       </View>
-      <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Fahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine je einsatzbereitem Fahrer.`}</Info>
+      <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Fahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine für jeden einsatzbereiten Fahrer.`}</Info>
 
       <T w="bold" size={18} color={C.navy}>Fahrten zuweisen</T>
       {!t.rides.length ? <Empty icon="truck" title="Keine geplanten Fahrten" text="Sobald ein Kunde ein Angebot von dir annimmt, kannst du die Fahrt hier einem Fahrer geben." />

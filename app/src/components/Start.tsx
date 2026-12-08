@@ -1,5 +1,6 @@
 /* Bausteine der Startseite (Landingpage + Einstieg für Kunden und Fahrer) */
 import { useState, type ReactNode } from 'react';
+import { LEGAL_LABEL, openLegal } from '@/lib/legal';
 import { Image, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +32,7 @@ export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: stri
   return (
     <ImageBackground source={HERO} resizeMode="cover" style={{ width: '100%', height: h + insets.top, paddingTop: insets.top }} imageStyle={{ top: insets.top > 0 ? 0 : 0 }}>
       <View style={{ height: head, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
-        <Pressable onPress={onMenu} hitSlop={10} accessibilityLabel="Menü öffnen" style={{ width: 40 }}><Icon name="menu" size={28} /></Pressable>
+        <Pressable onPress={onMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, justifyContent: 'center' }}><Icon name="menu" size={28} /></Pressable>
         <Logo height={Math.min(46, w * 0.115)} />
         <View style={{ width: 40, alignItems: 'flex-end' }}>
           {me ? <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel="Benachrichtigungen">
@@ -192,7 +193,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
   const { token, me, logout } = useSession();
   const go = (fn: () => void) => () => { onClose(); setTimeout(fn, 50); };
   const item = (icon: Parameters<typeof Icon>[0]['name'], label: string, fn: () => void, color: string = C.navy) => (
-    <Pressable key={label} onPress={go(fn)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 }, pressed && { opacity: 0.6 }]}>
+    <Pressable key={label} onPress={go(fn)} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 }, pressed && { opacity: 0.6 }]}>
       <Icon name={icon} size={22} color={color} /><T w="medium" size={16.5} color={color} style={{ flex: 1 }}>{label}</T><Icon name="right" size={18} color={C.disabled} />
     </Pressable>
   );
@@ -201,7 +202,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Fahrer registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
     item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
-    item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz', () => router.push('/privacy')),
+    item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz & meine Daten', () => router.push('/privacy')),
   ];
   const user = [
     item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
@@ -212,6 +213,11 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
   return (
     <Sheet visible={open} onClose={onClose} title={token && me ? greeting(now, me.firstName) : 'Willkommen bei BringMove'}>
       <View>{token ? user : guest}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6, marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line }}>
+        {(['impressum', 'datenschutz', 'agb'] as const).map(k => (
+          <Pressable key={k} onPress={() => openLegal(k)} accessibilityRole="link" hitSlop={8}><T size={13.5} color={C.muted}>{LEGAL_LABEL[k]}</T></Pressable>
+        ))}
+      </View>
     </Sheet>
   );
 }

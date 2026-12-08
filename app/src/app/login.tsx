@@ -38,7 +38,7 @@ export default function Login() {
   return (
     <Screen header={<HeaderSub title="Anmelden" />}>
       <Logo />
-      <T center>{role === 'driver' ? 'Melde dich im Fahrerbereich an.' : 'Melde dich an, um Transporte anzufragen.'}</T>
+      <T center>{role === 'driver' ? 'Melde dich im Fahrerbereich an.' : 'Melde dich an, um fortzufahren.'}</T>
       <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
       <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>

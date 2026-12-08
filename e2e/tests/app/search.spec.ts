@@ -1,7 +1,7 @@
 /* Marktplatz: Filter (Preis, Zustand, Umkreis), Suchauftrag speichern, Benachrichtigung bei neuem Treffer,
  * Kontaktdaten-Hinweis im Marktplatz-Chat */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back } from './helpers';
+import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -48,6 +48,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await fill(page, 'Titel', 'Sofa grau, drei Sitze');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await itemBasics(page);
   await fill(page, 'Preis', '90');
   await fill(page, 'PLZ', '64285');
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();

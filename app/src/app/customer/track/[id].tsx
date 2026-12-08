@@ -6,7 +6,7 @@ import { LiveMap } from '@/components/LiveMap';
 import { C } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
 import { get, type Track } from '@/lib/api';
-import { ago, hm } from '@/lib/format';
+import { ago, hm, nb } from '@/lib/format';
 
 /** Überschrift je nach Fahrtabschnitt: Restzeit groß, Ankunftszeit klein */
 function headline(status: string, t?: Track) {
@@ -41,7 +41,7 @@ export default function LiveTrack() {
             : t.data?.locationAt ? <T size={13} color={C.muted}>Live · Standort aktualisiert {ago(t.data.locationAt)}{t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}</T>
             : <T size={13} color={C.muted}>Noch kein Live-Standort – Schätzung anhand der Strecke</T>}
           <View style={{ height: 1, backgroundColor: C.line }} />
-          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} /><View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><T size={13} color={C.muted}>{d.vehicle} · {d.plate}</T></View>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} /><View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><T size={13} color={C.muted}>{d.vehicle} · {nb(d.plate)}</T></View>
             {o.thread && <Button small kind="outline" label="Chat" onPress={() => router.push(`/chat/${encodeURIComponent(o.thread!)}`)} style={{ minWidth: 80 }} />}</View>
           <T size={13} color={C.muted}>{o.pickup.district} → {o.drop.district}</T>
         </Card>

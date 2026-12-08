@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Button, Check, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
+import { openLegal } from '@/lib/legal';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { ApiError } from '@/lib/api';
@@ -24,15 +25,17 @@ export default function Register() {
   const params = useLocalSearchParams<{ role?: string }>();
   const { register, showToast } = useSession();
   const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' ? params.role : 'customer');
-  const [f, setF] = useState({ companyName: '', legalForm: 'GmbH', firstName: '', lastName: '', email: '', phone: '', password: '' });
+  const [f, setF] = useState({ companyName: '', legalForm: '', firstName: '', lastName: '', email: '', phone: '', password: '' });
   const [terms, setTerms] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const company = kind === 'company';
   // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Konto erstellen“
+  const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
+  const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
-    company && f.companyName.trim().length < 2 && 'Firmenname', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !f.email.trim() && 'E-Mail', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !f.password && 'Passwort', !terms && 'Zustimmung zu AGB und Datenschutz',
+    company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
+    !f.email.trim() && 'E-Mail', emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !f.password && 'Passwort', pwBad && 'sicheres Passwort', !terms && 'Zustimmung zu AGB und Datenschutz',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
   async function submit() {
@@ -46,7 +49,7 @@ export default function Register() {
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.'); } finally { setBusy(false); }
   }
   return (
-    <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : null}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
+    <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
       <T w="extrabold" size={28} color={C.navy}>Konto erstellen</T>
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         {KINDS.map(({ kind: k, title, sub }) => {
@@ -69,12 +72,15 @@ export default function Register() {
       </>}
       <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={tried && missing.includes('Vorname') ? 'Bitte Vornamen angeben.' : undefined} />
       <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={tried && missing.includes('Nachname') ? 'Bitte Nachnamen angeben.' : undefined} />
-      <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : undefined} />
+      <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined} />
       <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Fahrer und Unternehmen Pflicht.' : undefined} />
-      <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : undefined} />
+      <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined} />
       <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
       <Check on={terms} onPress={() => setTerms(!terms)} label="Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen." />
-      <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => router.push('/privacy')} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
+        <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />
+        <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
+      </View>
       <ErrorText>{err}</ErrorText>
       <Info tone="grey">{kind === 'customer'
         ? 'Vor- und Nachname müssen mit deinem Ausweis übereinstimmen. Änderungen sind später nur über den Support möglich.'

@@ -53,7 +53,7 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
     if (res) router.back();
   };
   return (
-    <Screen header={<HeaderSub title="Verfügbarkeit" />} footer={<Button label="Speichern" loading={busy} onPress={save} disabled={limited && !count} />}>
+    <Screen header={<HeaderSub title="Verfügbarkeit" />} footer={<>{limited && !count && <T size={13.5} color={C.muted} center>Wähle mindestens ein Zeitfenster.</T>}<Button label="Speichern" loading={busy} onPress={save} disabled={limited && !count} /></>}>
       <View style={{ gap: 4 }}><T w="extrabold" size={26} color={C.navy}>Wann fährst du?</T><T size={16}>Du bekommst nur Anfragen, deren Abholzeit zu deinen Zeiten passt. Unter „Alle Aufträge“ siehst du trotzdem alles.</T></View>
       <Radio label="Immer verfügbar" on={!limited} onPress={() => setLimited(false)} />
       <Radio label="Nur zu festen Zeiten" on={limited} onPress={() => setLimited(true)} />
@@ -65,14 +65,14 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
         </View>
         {a.weekdays.map(w => (
           <View key={w.n} style={{ gap: 6 }}>
-            <Pressable onPress={() => dayAll(w.n)} accessibilityRole="button" accessibilityLabel={`${w.name} ganz`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Pressable onPress={() => dayAll(w.n)} accessibilityRole="button" accessibilityLabel={`${w.name} ganz`} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 40 }}>
               <T w="bold" color={C.navy}>{w.name}</T><T size={13} color={C.blue}>{(days[String(w.n)]?.length ?? 0) === a.slots.length ? 'Keine' : 'Ganzer Tag'}</T>
             </Pressable>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {a.slots.map(s => {
                 const on = has(w.n, s);
                 return <Pressable key={s} onPress={() => toggle(w.n, s)} accessibilityRole="button" accessibilityLabel={`${w.name} ${s}`} accessibilityState={{ selected: on }}
-                  style={{ borderRadius: 10, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 9, paddingVertical: 7 }}>
+                  style={{ borderRadius: 10, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
                   <T size={13} w="medium" color={on ? '#fff' : C.ink}>{s.replace(/:00/g, '')}</T></Pressable>;
               })}
             </View>

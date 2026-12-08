@@ -81,8 +81,8 @@ export default function Market({ tab }: { tab?: boolean }) {
   const toggleCond = (c: string) => setCond(cond.includes(c) ? cond.filter(x => x !== c) : [...cond, c]);
   return (
     <Screen header={<MarketHeader tab={tab} right={token ? <View style={{ flexDirection: 'row', gap: 16 }}>
-        <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" hitSlop={8}><Icon name="bell" size={24} /></Pressable>
-        <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" hitSlop={8}><Icon name="user" size={24} /></Pressable>
+        <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={24} /></Pressable>
+        <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
       </View> : undefined} />}
       onRefresh={() => list.refetch()} refreshing={list.isRefetching}
       footer={<View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => sell()} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}>
@@ -92,7 +92,7 @@ export default function Market({ tab }: { tab?: boolean }) {
         <TextInput value={text} onChangeText={setText} onSubmitEditing={() => setQ(text.trim())} returnKeyType="search" placeholder="Wonach suchst du?" placeholderTextColor="#9AA3BA" accessibilityLabel="Marktplatz durchsuchen"
           style={{ flex: 1, fontSize: 16, color: C.ink, paddingVertical: 2 }} />
         {!!text && <Pressable onPress={() => { setText(''); setQ(''); }} accessibilityRole="button" accessibilityLabel="Suche leeren" hitSlop={8}><Icon name="x" size={20} color={C.muted} /></Pressable>}
-        <Pressable onPress={() => setQ(text.trim())} accessibilityRole="button" accessibilityLabel="Suchen" hitSlop={8}><T w="semibold" color={C.blue}>Suchen</T></Pressable>
+        <Pressable onPress={() => setQ(text.trim())} accessibilityRole="button" accessibilityLabel="Suchen" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}><T w="semibold" color={C.blue}>Suchen</T></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -20 }}>
         <View style={{ width: 12 }} />
@@ -103,7 +103,7 @@ export default function Market({ tab }: { tab?: boolean }) {
       <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
       <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
-        <Icon name="menu" size={20} color={C.blue} /><T w="semibold" color={C.blue} style={{ flex: 1 }}>Filter{extra ? ` (${extra})` : ''}: Lieferung, Gesuche, Preis, Umkreis …</T><Icon name={more ? 'up' : 'down'} size={20} color={C.blue} />
+        <Icon name="menu" size={20} color={C.blue} /><T w="semibold" color={C.blue} style={{ flex: 1 }} numberOfLines={1}>Filter{extra ? ` (${extra})` : ''}: Lieferung, Gesuche, Preis, Umkreis …</T><Icon name={more ? 'up' : 'down'} size={20} color={C.blue} />
       </Pressable>
       {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
         <T w="bold" size={15} color={C.navy}>Anzeigen</T>

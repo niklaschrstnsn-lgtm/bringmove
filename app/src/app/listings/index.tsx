@@ -12,8 +12,8 @@ export default function Listings() {
   const [size, setSize] = useState<'' | 'S' | 'M' | 'L'>('');
   const q = useQuery({ queryKey: ['listings', size], queryFn: () => get<Listing[]>(`/listings${size ? `?size=${size}` : ''}`) });
   return (
-    <Screen header={<HeaderSub title="Fahrer-Angebote" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
-      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Festpreis-Angebote</T><T size={16}>Geprüfte Fahrer und Transportunternehmen bieten sich zu einem festen Preis an. Direkt buchen oder vorher Fragen stellen.</T></View>
+    <Screen header={<HeaderSub title="Fahrer mit Festpreis" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
+      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Fahrer mit Festpreis</T><T size={16}>Geprüfte Fahrer und Transportunternehmen bieten sich zu einem festen Preis an. Direkt buchen oder vorher Fragen stellen.</T></View>
       <T w="bold" size={15} color={C.navy}>Wie groß ist dein Gegenstand?</T>
       <ChoiceChips options={[{ value: '' as const, label: 'Alle' }, { value: 'S' as const, label: 'Klein' }, { value: 'M' as const, label: 'Mittel' }, { value: 'L' as const, label: 'Groß' }]} value={size} onChange={setSize} />
       {!q.data ? <Loading /> : q.data.length === 0

@@ -44,7 +44,11 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   if (kind === 'company') await page.getByRole('link', { name: /Hier registrieren/ }).filter({ visible: true }).last().click();
   else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Fahrer registrieren');
   await expect(page.getByText('Konto erstellen').first()).toBeVisible();
-  if (kind === 'company') await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
+  if (kind === 'company') {
+    await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
+    await page.getByRole('button', { name: /Rechtsform/ }).filter({ visible: true }).last().click();
+    await page.getByRole('button', { name: 'GmbH', exact: true }).filter({ visible: true }).last().click();
+  }
   await fill(page, 'Vorname', p.first);
   await fill(page, 'Nachname', p.last);
   await fill(page, kind === 'company' ? 'Geschäftliche E-Mail' : 'E-Mail', p.email);
@@ -126,6 +130,7 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
   await fill(page, 'Straße und Hausnummer', 'Rheinstraße 5');
   await fill(page, 'PLZ', '64283');
   await tap(page, 'Morgen');
+  await pickSlot(page);
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
 }
@@ -145,4 +150,16 @@ export async function onboardCompany(page: Page) {
   await page.getByRole('checkbox', { name: /Betriebshaftpflicht/ }).filter({ visible: true }).click();
   await btn(page, /^Weiter/).click();
   await onboardDriver(page);
+}
+
+/** Inserat: Zustand und Größe wählen (nichts ist vorausgewählt) */
+export async function itemBasics(page: Page, condition = 'Gut', size = 'Mittel') {
+  await page.getByRole('button', { name: condition, exact: true }).filter({ visible: true }).last().click();
+  // „Mittel“ gibt es auch beim Gewicht (weiter unten) – die Größe steht davor
+  await page.getByRole('button', { name: size, exact: true }).filter({ visible: true }).first().click();
+}
+
+/** Buchung: Zeitfenster ist nicht vorausgewählt – erstes freies wählen */
+export async function pickSlot(page: Page) {
+  await page.getByRole('button', { name: /^\d\d:\d\d–\d\d:\d\d$/, disabled: false }).filter({ visible: true }).first().click();
 }
