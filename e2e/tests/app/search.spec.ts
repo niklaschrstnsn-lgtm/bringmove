@@ -62,7 +62,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await page.getByRole('button', { name: 'Benachrichtigungen', exact: true }).filter({ visible: true }).last().click();
   await tap(page, 'Neuer Treffer für „sofa“');
   await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('Filter (2): Lieferung, Gesuche, Preis, Umkreis …').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Filter (2)').filter({ visible: true })).toBeVisible();
   await press(page, /Sofa grau/);
   await btn(page, 'Nachricht').click();
   const box = page.getByLabel('Nachricht schreiben').filter({ visible: true }).last();

@@ -40,8 +40,15 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await register(page, 'customer', { first: 'Kai', last: 'Kauf', email: kaeufer });
   await verifyCustomer(page, '0151 55556666');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
-  await page.getByLabel('Marktplatz durchsuchen').filter({ visible: true }).fill('kommode');
+  const box = page.getByLabel('Marktplatz durchsuchen').filter({ visible: true });
+  // Live-Suche: Treffer schon beim Tippen
+  await box.fill('kommode');
+  await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
   await btn(page, 'Suchen').click();
+  // Zuletzt gesucht erscheint beim nächsten Antippen des leeren Felds
+  await btn(page, 'Suche leeren').click();
+  await box.click();
+  await btn(page, 'Zuletzt gesucht: kommode').click();
   await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
   await press(page, /Eichenkommode/);
   await btn(page, 'Merken').click();
