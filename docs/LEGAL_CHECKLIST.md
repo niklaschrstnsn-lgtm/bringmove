@@ -17,3 +17,5 @@
 | R-11 | Impressum | Anbieterkennzeichnung auf Website und in der App | Pflicht |
 | R-12 | Bilder | Fotos in `app/assets/images/brand/` aus dem Design-Entwurf → Lizenz klären oder ersetzen | Urheberrecht |
 | R-13 | Marktplatz Privat/Händler | Hinweistext Privatverkauf („kein Widerrufsrecht, Gewährleistung kann ausgeschlossen sein“) in `app/src/components/BusinessInfo.tsx`, Pflichtangaben im Händlerprofil (`backend/src/business.ts`), Prüfmaßstab der Freigabe, Händler-Inserate gekennzeichnet (DSA Art. 30, UWG) | Kennzeichnungspflicht, Verbraucherrecht |
+
+**Entwürfe (08.12.2026):** `docs/recht/AGB_ENTWURF.md` und `docs/recht/DATENSCHUTZ_APP_ENTWURF.md` – beschreiben den Ist-Stand der App, offene Fragen sind mit [PRÜFEN] markiert. Erst nach anwaltlicher Prüfung auf die Website übernehmen.
