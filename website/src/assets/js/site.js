@@ -229,7 +229,8 @@
       if (!/^\d{5}$/.test(zip)) { out.textContent = 'Bitte gib eine fünfstellige PLZ ein.'; out.classList.add('no'); input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
       input.removeAttribute('aria-invalid');
       if (DISTRICTS.has(zip)) {
-        out.textContent = `✓ ${zip} ${DISTRICTS.get(zip)} liegt im Startgebiet.`; out.classList.add('ok');
+        out.innerHTML = `✓ ${zip} ${DISTRICTS.get(zip)} liegt im Startgebiet. <a href="#app">Jetzt eintragen</a> und zum Start Bescheid bekommen.`; out.classList.add('ok');
+        const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) wz.value = zip;
         $(`.map-pt[data-zip="${zip}"]`)?.classList.add('is-hit');
       } else {
         out.innerHTML = `${zip} ist noch nicht dabei. <a href="#app">Trag dich ein</a> – wir sagen dir Bescheid, wenn BringMove zu dir kommt.`; out.classList.add('no');
