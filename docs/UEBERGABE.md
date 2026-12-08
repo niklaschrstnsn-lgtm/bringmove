@@ -43,7 +43,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 4. **Vor dem App-Start:**
    - Stripe-Konto (Kundenzahlung)
    - SMS-Guthaben bei Brevo
-   - Gewerbeanmeldung
+   - ~~Gewerbeanmeldung~~ erledigt 08.12.2026; offen: Fragebogen zur steuerlichen Erfassung (ELSTER), Kleinunternehmer ja/nein
    - AGB (anwaltlich prüfen)
    - Transportversicherung
    - App auf einem echten Handy testen
