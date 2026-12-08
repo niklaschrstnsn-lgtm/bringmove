@@ -46,16 +46,16 @@ export default function Offers() {
                   {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>
               {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
-              <Button label="Angebot annehmen" onPress={() => setPick(f)} />
+              <Button label="Angebot wählen" onPress={() => setPick(f)} />
             </Card>
           ))}
           <Info>Andere Angebote werden automatisch abgelehnt. Der Preis ist ein Festpreis inkl. Abholung und Lieferung – ohne weitere Gebühren.</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
-      <Sheet visible={!!pick} onClose={() => setPick(null)} title="Angebot annehmen?" actions={<><Button label="Angebot annehmen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
+      <Sheet visible={!!pick} onClose={() => setPick(null)} title="Buchung abschließen" actions={<><Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
-          <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren.</T>
+          <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.</T>
           {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>

@@ -186,6 +186,11 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-08-02-driver-trade',
     up: db => { addCols(db, 'drivers', ['trade_status TEXT', 'insurance_confirmed_at INTEGER']); },
   },
+  {
+    // Datenschutz: Freigabezeitpunkt merken, damit Ausweis-Rückseite/Führerschein 30 Tage danach gelöscht werden
+    id: '2026-12-08-03-driver-verified-at',
+    up: db => { addCols(db, 'drivers', ['verified_at INTEGER']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

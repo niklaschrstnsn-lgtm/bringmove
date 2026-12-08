@@ -64,7 +64,7 @@
 1. Der Kunde beschreibt in einer **Anfrage** den Gegenstand (Titel, Kategorie, Größe, Gewicht, Fotos, optional Warenwert und Link zur Anzeige), Abhol- und Lieferort (Stadtteil/PLZ, Straße, Stockwerk, Aufzug), gewünschte Tragehilfe (0–2 Helfer), bei Möbeln Abbau/Aufbau und ein Abholzeitfenster.
 2. Anbieter sehen bis zur Buchung nur Stadtteil/PLZ, nicht die genaue Adresse. Sie können ein **Angebot** mit Festpreis abgeben. Die Anfrage selbst ist noch kein Angebot im Rechtssinn.
 3. Der Kunde sieht jeden Preis als **Endpreis** (Preis des Anbieters zuzüglich einer Servicepauschale von derzeit 2,00 €).
-4. Mit Tippen auf **„Zahlungspflichtig buchen“** [PRÜFEN: Button-Lösung § 312j BGB – der Knopf heißt in der App derzeit „Angebot annehmen“ und muss vor dem Start z. B. „Zahlungspflichtig buchen“ heißen] nimmt der Kunde ein Angebot an. Damit kommt der Transportvertrag zwischen Kunde und Anbieter zustande. Erst dann werden die genaue Adresse und die Kontaktmöglichkeit freigegeben.
+4. Mit Tippen auf **„Zahlungspflichtig buchen“** [umgesetzt 08.12.2026: Bestätigungsknopf bei Angebotsannahme und Festpreis-Direktbuchung heißt „Zahlungspflichtig buchen“ (§ 312j BGB)] nimmt der Kunde ein Angebot an. Damit kommt der Transportvertrag zwischen Kunde und Anbieter zustande. Erst dann werden die genaue Adresse und die Kontaktmöglichkeit freigegeben.
 5. **Direktbuchung eines Festpreis-Angebots:** Bucht der Kunde einen Anbieter direkt über dessen Festpreis-Angebot, sieht zunächst nur dieser Anbieter die Anfrage. Der Vertrag kommt zustande, wenn der Anbieter bestätigt. Lehnt er ab, wird die Anfrage für alle Anbieter sichtbar.
 6. Anfragen ohne Buchung enden automatisch nach Ablauf des gewählten Zeitfensters.
 

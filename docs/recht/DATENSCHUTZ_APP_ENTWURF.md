@@ -39,12 +39,12 @@ Die BringMove-App (Web-App unter bringmove.de/app sowie Apps für iOS und Androi
 
 **Prüfung:** Die Unterlagen prüft das BringMove-Team selbst (kein externer Ident-Dienst). Zugriff haben nur berechtigte Teammitglieder; Entscheidungen und Änderungen des Teams werden protokolliert. [PRÜFEN: auch reines Ansehen protokollieren?]
 **Rechtsgrundlage:** Art. 6 Abs. 1 lit. b DSGVO (Zulassung als Anbieter) und Art. 6 Abs. 1 lit. f DSGVO (Sicherheit der Kunden: nur geprüfte Personen fahren). Für das Selfie: [PRÜFEN: Das Selfie wird von Menschen mit dem Ausweisfoto verglichen, keine automatische Gesichtserkennung – ist das eine Verarbeitung biometrischer Daten nach Art. 9 DSGVO? Falls ja: ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a einholen.]
-**Speicherdauer der Prüfunterlagen:** [PRÜFEN/ENTSCHEIDEN: Vorschlag – Ausweis- und Führerscheinbilder 30 Tage nach erfolgreicher Prüfung löschen und nur Ergebnis, Prüfdatum und Ablaufdatum behalten. Ist im Code noch nicht automatisch umgesetzt.]
+**Speicherdauer der Prüfunterlagen:** Rückseite des Ausweises sowie Vorder- und Rückseite des Führerscheins löschen wir automatisch 30 Tage nach erfolgreicher Prüfung. Die Vorderseite des Ausweises und das Live-Selfie behalten wir, solange das Fahrerkonto besteht, weil wir spätere Live-Selfies damit abgleichen. Den Gewerbenachweis behalten wir für die Dauer des Kontos. Nach Löschung des Kontos werden alle Prüfunterlagen gelöscht, soweit keine gesetzliche Aufbewahrungspflicht besteht. [PRÜFEN: Frist und Umfang mit Anwalt abstimmen]
 **Steuerliche Meldung:** Soweit gesetzlich vorgeschrieben, melden wir Name, Anschrift, Steuer-ID und Einnahmen von Anbietern an das Bundeszentralamt für Steuern (Plattformen-Steuertransparenzgesetz, Art. 6 Abs. 1 lit. c DSGVO). [PRÜFEN: Erhebung der Steuer-ID ist im Code noch nicht vorhanden]
 
 ## 6. Standort während einer Fahrt
-Während einer laufenden Fahrt überträgt die App des Fahrers regelmäßig den Standort. Der Kunde sieht ihn auf einer Karte und eine voraussichtliche Ankunftszeit. Wir verwenden nur den **jeweils letzten Standort**; er gilt nach 10 Minuten als veraltet und wird nicht als Verlauf gespeichert. Außerhalb von Fahrten wird kein Standort erfasst.
-Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO. [PRÜFEN: Löschung des letzten Standorts nach Fahrtende im Code ergänzen]
+Während einer laufenden Fahrt überträgt die App des Fahrers regelmäßig den Standort. Der Kunde sieht ihn auf einer Karte und eine voraussichtliche Ankunftszeit. Wir speichern nur den **jeweils letzten Standort**, keinen Verlauf; er gilt nach 10 Minuten als veraltet. Ist der Fahrer online, nutzen wir den letzten Standort außerdem, um ihm Anfragen in seiner Nähe zu zeigen. Nach Abschluss oder Stornierung einer Fahrt löschen wir den Standort sofort (sofern keine weitere Fahrt läuft), alle übrigen Standorte spätestens nach 24 Stunden.
+Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
 
 ## 7. Marktplatz
 **Daten:** Anzeigen (Titel, Beschreibung, Fotos, Preis, PLZ/Stadtteil, Eigenschaften), Favoriten, Suchaufträge, Preisvorschläge, Käufe mit Status, Abholadresse (nur für den Käufer nach Freigabe durch den Verkäufer), Bewertungen, Meldungen. Bei Händlern zusätzlich die Impressumsangaben, die öffentlich angezeigt werden.
@@ -93,8 +93,8 @@ Wir treffen keine Entscheidungen mit rechtlicher Wirkung ausschließlich automat
 
 ## Offene Punkte (vor Veröffentlichung)
 1. Selfie-Abgleich: biometrische Daten nach Art. 9 DSGVO? Ggf. Einwilligung einbauen.
-2. Löschfrist für Ausweis- und Führerscheinbilder festlegen und als Job (`backend/src/jobs.ts`) umsetzen.
-3. Letzten Fahrer-Standort nach Fahrtende löschen.
+2. Erledigt 08.12.2026: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen (Job `documents.cleanup`, `cleanupDocuments` in `documents.ts`) – Frist vom Anwalt bestätigen lassen.
+3. Erledigt 08.12.2026: Fahrer-Standort nach Fahrtende löschen (`forgetLocation` in `orders.ts`, Job `locations.cleanup` nach 24 h).
 4. Konto-Löschung: Fotos, Prüfunterlagen, Chats prüfen.
 5. Verträge zur Auftragsverarbeitung: Render ✓, Brevo ✓, Expo (Push), Stripe (zum Start).
 6. Karten: OpenStreetMap-Kacheln nur geringfügig erlaubt → Alternative zum Start.

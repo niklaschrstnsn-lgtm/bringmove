@@ -33,7 +33,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   // Direkt buchen → nur dieser Fahrer sieht die Anfrage
   await btn(page, 'Zum Festpreis 42,00 € buchen').click();
   await fillRequest(page, 'Stehlampe');
-  await btn(page, 'Zum Festpreis 42,00 € buchen').click();
+  await btn(page, 'Zahlungspflichtig buchen · 42,00 €').click();
   await expect(page.getByText('Direktbuchung · Warte auf Bestätigung').filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await logout(page);

@@ -352,7 +352,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     one('SELECT 1 FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
     let detail: string | null = null;
     if (action === 'verify') assertTradeReady(uid);
-    if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', reject_reason = NULL, case_id = NULL WHERE user_id = ?`, uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
+    if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', verified_at = ?, reject_reason = NULL, case_id = NULL WHERE user_id = ?`, now(), uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
     else if (action === 'reject') { detail = str(b, 'reason', { min: 5, max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: detail, important: true }); }
     else if (action === 'suspend') { detail = str(b, 'caseId', { optional: true, max: 20 }) || null; run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
     else if (action === 'selfie-ok') reviewSelfie(uid, true);
