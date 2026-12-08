@@ -428,7 +428,13 @@ export function registerEmailRoutes(app: FastifyInstance) {
 
   app.post('/api/auth/email/verify', async req => {
     throttle('ip:' + req.ip, 30, 15 * 60_000);
-    const t = consumeToken('verify_email', B(req).token);
+    // Link ein zweites Mal geöffnet (oder vom Mailprogramm vorab aufgerufen): ist die Adresse bestätigt, gilt das als Erfolg
+    const raw = B(req).token;
+    const used = typeof raw === 'string' && raw.length >= 20 && raw.length <= 100
+      ? one(`SELECT t.ref, u.email, u.email_verified FROM email_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL AND u.deleted_at IS NULL`, hashCode(raw))
+      : null;
+    if (used?.email_verified && String(used.email).toLowerCase() === String(used.ref).toLowerCase()) return { ok: true, email: used.email, already: true };
+    const t = consumeToken('verify_email', raw);
     const u = one('SELECT id, email FROM users WHERE id = ? AND deleted_at IS NULL', t.user_id);
     // Link gilt nur für die Adresse, an die er geschickt wurde
     if (!u || u.email.toLowerCase() !== String(t.ref).toLowerCase()) fail(400, 'invalid_token', 'Dieser Link gehört zu einer älteren E-Mail-Adresse.');

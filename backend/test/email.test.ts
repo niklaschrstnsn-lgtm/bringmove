@@ -36,8 +36,9 @@ test('Registrierung verschickt Bestätigungslink; Bestätigen setzt emailVerifie
   const v = await call('POST', '/auth/email/verify', { token: mail.token });
   assert.equal(v.status, 200);
   assert.equal((await call('GET', '/me', undefined, r.body.token)).body.emailVerified, true);
-  // Link funktioniert nur einmal
-  assert.equal((await call('POST', '/auth/email/verify', { token: mail.token })).body.error, 'token_used');
+  // Zweiter Klick auf denselben Link: kein Fehler, Adresse ist ja bestätigt
+  const again = await call('POST', '/auth/email/verify', { token: mail.token });
+  assert.equal(again.status, 200); assert.equal(again.body.already, true);
   // Tokens liegen nicht im Klartext in der Datenbank
   assert.equal(one('SELECT 1 x FROM email_tokens WHERE token_hash = ?', mail.token), undefined);
 });
