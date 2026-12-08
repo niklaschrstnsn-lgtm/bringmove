@@ -21,11 +21,18 @@ Domain bringmove.de liegt bei one.com (gekauft 07.12.2026) → DNS-Einträge aus
 3. Plan **Starter** (ca. 7 $/Monat) + 1 GB Speicher bestätigen (Preise vorher auf render.com/pricing prüfen).
 4. Unter **Environment** die markierten Werte eintragen (nicht in den Chat!):
    - `OWNER_EMAIL`, `OWNER_PASSWORD` – dein Login für die Support-Konsole (nach dem ersten Start `OWNER_PASSWORD` wieder löschen)
-   - Twilio-, Brevo-, SEPA-Werte aus den Schritten 3, 4 und 6
+   - Brevo- und SEPA-Werte aus den Schritten 4 und 6 (SMS laufen ebenfalls über Brevo, Schritt 3)
 5. „Manual Deploy“ → nach einigen Minuten ist der Server unter `bringmove.onrender.com` erreichbar.
 
-## 3. SMS (Twilio)
-twilio.com → Konto anlegen → Nummer oder Absendername für Deutschland → in Render eintragen: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`. Ohne SMS kommt niemand durch die Registrierung (der Server warnt beim Start).
+## 3. SMS (Brevo)
+Die SMS (Handynummer bestätigen, Abholcode für Verkäufer) laufen über dasselbe Brevo-Konto wie die E-Mails – kein zweiter Anbieter nötig.
+1. brevo.com → oben rechts Kontoname → **Pläne & Kontingente** (bzw. „Abrechnung“) → **SMS-Guthaben kaufen**. Zum Start reichen 100–200 SMS (Preis pro SMS nach Deutschland vorher in Brevo prüfen).
+2. In Render steht schon `SMS_PROVIDER=brevo` und `SMS_SENDER=BringMove` (Absendername, max. 11 Zeichen). Der vorhandene `BREVO_API_KEY` reicht.
+3. „Manual Deploy“. Im Render-Log steht dann „SMS: Versand über Brevo (Absender BringMove)“. Fehler stehen dort als „SMS-Versand (Brevo) fehlgeschlagen“.
+4. Test: in der App mit deiner Handynummer registrieren → Code muss per SMS kommen.
+
+Schutz vor Kosten durch Missbrauch (automatisch): nur deutsche Nummern (`SMS_COUNTRIES`, Standard `49`), höchstens 4 Codes pro Nummer und Stunde, 6 pro Konto und Tag, 10 pro Gerät/IP und Stunde, insgesamt `SMS_DAILY_LIMIT` (Standard 300) pro Tag.
+Alternative Twilio: `SMS_PROVIDER=twilio` und `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`.
 
 ## 4. E-Mail (Brevo) und Domain
 1. brevo.com → Konto → Domain **bringmove.de** hinzufügen → Brevo zeigt DNS-Einträge (SPF, DKIM, DMARC).

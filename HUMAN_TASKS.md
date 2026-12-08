@@ -29,10 +29,10 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Blockiert:** Pilotbetrieb, erstes Inhaber-Konto der Support-Konsole auf dem Server.
 - **Status:** Wartet auf Eigentümer – für den Start nötig (siehe docs/STARTANLEITUNG.md)
 
-### H-03 · SMS-Versand (Twilio) freischalten
+### H-03 · SMS-Versand (Brevo) freischalten
 - **Priorität:** hoch vor Pilot (Telefonbestätigung und Abholcode für Verkäufer laufen per SMS)
-- **Schritte:** Twilio-Konto anlegen, deutsche Absendernummer oder Alphanumeric Sender ID beantragen, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` auf dem Server setzen.
-- **Kosten:** pro SMS (Preise bei Twilio prüfen).
+- **Stand 08.12.2026:** SMS laufen über das vorhandene Brevo-Konto (`SMS_PROVIDER=brevo`, steht in render.yaml). Es fehlt nur SMS-Guthaben bei Brevo, dann „Manual Deploy“. Schritte: docs/STARTANLEITUNG.md, Abschnitt 3. Twilio bleibt als Alternative.
+- **Kosten:** pro SMS (Preis in Brevo prüfen), Missbrauchsschutz begrenzt auf höchstens 300 SMS pro Tag.
 - **Status:** Wartet auf Eigentümer – für den Start nötig (siehe docs/STARTANLEITUNG.md)
 
 ### H-04 · E-Mail-Versand (Brevo) und Absenderdomain

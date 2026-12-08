@@ -34,7 +34,9 @@ services:
       # Erstes Inhaber-Konto der Support-Konsole (wird beim Start einmal angelegt, danach entfernen)
       - { key: OWNER_EMAIL, sync: false }
       - { key: OWNER_PASSWORD, sync: false }
-      # SMS (Twilio)
+      # SMS über Brevo (nutzt BREVO_API_KEY; SMS-Guthaben bei Brevo kaufen). Twilio geht weiter: SMS_PROVIDER=twilio + TWILIO_*
+      - { key: SMS_PROVIDER, value: brevo }
+      - { key: SMS_SENDER, value: BringMove }
       - { key: TWILIO_ACCOUNT_SID, sync: false }
       - { key: TWILIO_AUTH_TOKEN, sync: false }
       - { key: TWILIO_FROM, sync: false }
