@@ -27,7 +27,8 @@ const TTL: Record<TokenPurpose, number> = { verify_email: 48 * 3600_000, passwor
 export function createToken(purpose: TokenPurpose, opts: { userId?: string | null; ref?: string | null } = {}) {
   const raw = randomBytes(32).toString('base64url');
   // ältere, unbenutzte Links desselben Zwecks werden ungültig
-  if (opts.userId) run('UPDATE email_tokens SET used_at = ? WHERE purpose = ? AND user_id = ? AND used_at IS NULL', now(), purpose, opts.userId);
+  // (Bestätigungslinks bleiben gültig – sonst „verbraucht“ eine zweite Mail den Link aus der ersten)
+  if (opts.userId && purpose !== 'verify_email') run('UPDATE email_tokens SET used_at = ? WHERE purpose = ? AND user_id = ? AND used_at IS NULL', now(), purpose, opts.userId);
   if (opts.ref && !opts.userId) run('UPDATE email_tokens SET used_at = ? WHERE purpose = ? AND ref = ? AND used_at IS NULL', now(), purpose, opts.ref);
   run('INSERT INTO email_tokens (id, purpose, user_id, ref, token_hash, expires_at, created_at) VALUES (?,?,?,?,?,?,?)',
     id('et'), purpose, opts.userId ?? null, opts.ref ?? null, hashCode(raw), now() + TTL[purpose], now());
@@ -428,16 +429,18 @@ export function registerEmailRoutes(app: FastifyInstance) {
 
   app.post('/api/auth/email/verify', async req => {
     throttle('ip:' + req.ip, 30, 15 * 60_000);
-    // Link ein zweites Mal geöffnet (oder vom Mailprogramm vorab aufgerufen): ist die Adresse bestätigt, gilt das als Erfolg
+    // Bestätigungslinks sind innerhalb ihrer Gültigkeit beliebig oft nutzbar: Mailprogramme öffnen Links oft vorab,
+    // und ein zweiter Klick oder eine neuere Mail darf den Link nicht „verbrauchen“ – bestätigen ist harmlos und wiederholbar
     const raw = B(req).token;
-    const used = typeof raw === 'string' && raw.length >= 20 && raw.length <= 100
-      ? one(`SELECT t.ref, u.email, u.email_verified FROM email_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ? AND t.purpose = 'verify_email' AND t.used_at IS NOT NULL AND u.deleted_at IS NULL`, hashCode(raw))
-      : null;
-    if (used?.email_verified && String(used.email).toLowerCase() === String(used.ref).toLowerCase()) return { ok: true, email: used.email, already: true };
-    const t = consumeToken('verify_email', raw);
-    const u = one('SELECT id, email FROM users WHERE id = ? AND deleted_at IS NULL', t.user_id);
+    if (typeof raw !== 'string' || raw.length < 20 || raw.length > 100) fail(400, 'invalid_token', 'Der Link ist ungültig.');
+    const t = one(`SELECT * FROM email_tokens WHERE token_hash = ? AND purpose = 'verify_email'`, hashCode(raw as string));
+    if (!t) fail(400, 'invalid_token', 'Der Link ist ungültig.');
+    if (t!.expires_at < now()) fail(410, 'token_expired', 'Dieser Link ist abgelaufen. In der App kannst du unter Profil einen neuen anfordern.');
+    const u = one('SELECT id, email, email_verified FROM users WHERE id = ? AND deleted_at IS NULL', t!.user_id);
     // Link gilt nur für die Adresse, an die er geschickt wurde
-    if (!u || u.email.toLowerCase() !== String(t.ref).toLowerCase()) fail(400, 'invalid_token', 'Dieser Link gehört zu einer älteren E-Mail-Adresse.');
+    if (!u || u.email.toLowerCase() !== String(t!.ref).toLowerCase()) fail(400, 'invalid_token', 'Dieser Link gehört zu einer älteren E-Mail-Adresse.');
+    if (!t!.used_at) run('UPDATE email_tokens SET used_at = ? WHERE id = ?', now(), t!.id);
+    if (u!.email_verified) return { ok: true, email: u!.email, already: true };
     run('UPDATE users SET email_verified = 1 WHERE id = ?', u!.id);
     return { ok: true, email: u!.email };
   });

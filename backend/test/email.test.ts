@@ -43,13 +43,23 @@ test('Registrierung verschickt Bestätigungslink; Bestätigen setzt emailVerifie
   assert.equal(one('SELECT 1 x FROM email_tokens WHERE token_hash = ?', mail.token), undefined);
 });
 
+test('Erneut senden: der Link aus der ersten Mail funktioniert weiter', async () => {
+  const r = await call('POST', '/auth/register', { role: 'customer', email: 'zweimal@example.de', password: PW, acceptTerms: true, firstName: 'Zwei', lastName: 'Mal' });
+  const first = lastMail('zweimal@example.de', 'verifyEmail').token;
+  await call('POST', '/me/email/send-verification', undefined, r.body.token);
+  assert.notEqual(lastMail('zweimal@example.de', 'verifyEmail').token, first);
+  const v = await call('POST', '/auth/email/verify', { token: first });
+  assert.equal(v.status, 200);
+  assert.equal((await call('GET', '/me', undefined, r.body.token)).body.emailVerified, true);
+});
+
 test('E-Mail ändern: neue Adresse muss bestätigt werden, alte wird informiert, alter Link wird ungültig', async () => {
   const r = await call('POST', '/auth/register', { role: 'customer', email: 'alt@example.de', password: PW, acceptTerms: true, firstName: 'Alt', lastName: 'Test' });
   const oldLink = lastMail('alt@example.de', 'verifyEmail').token;
   await call('PATCH', '/me', { email: 'neu@example.de' }, r.body.token);
   assert.equal(lastMail('alt@example.de', 'emailChangedNotice').template, 'emailChangedNotice');
   const fresh = lastMail('neu@example.de', 'verifyEmail').token;
-  assert.equal((await call('POST', '/auth/email/verify', { token: oldLink })).status, 410);
+  assert.equal((await call('POST', '/auth/email/verify', { token: oldLink })).body.error, 'invalid_token');
   assert.equal((await call('POST', '/auth/email/verify', { token: fresh })).status, 200);
 });
 
