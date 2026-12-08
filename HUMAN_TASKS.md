@@ -57,7 +57,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Priorität:** hoch
 - **Warum:** Voraussetzung für Zahlungsanbieter, Verträge, Rechnungen und Impressum.
 - **Schritte:** Gewerbe anmelden bzw. Gesellschaft gründen, Steuerberater fragen (Kleinunternehmer? Umsatzsteuer auf Provision?), Impressumsangaben festlegen.
-- **Status:** Wartet auf Eigentümer – für den Start nötig (siehe docs/STARTANLEITUNG.md)
+- **Status:** Gewerbe angemeldet am 08.12.2026 (Einzelunternehmen). Offen: Fragebogen zur steuerlichen Erfassung (ELSTER, kommt vom Finanzamt), Entscheidung Kleinunternehmerregelung, danach ggf. USt-IdNr. ins Impressum.
 
 ### H-08 · Rechtliche Prüfung des Plattformmodells
 - **Priorität:** hoch vor Pilot

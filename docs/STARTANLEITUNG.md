@@ -10,7 +10,7 @@ Pflicht dafür sind nur Impressum und Datenschutz (`website/site.config.mjs → 
 Domain bringmove.de liegt bei one.com (gekauft 07.12.2026) → DNS-Einträge aus Render (Custom Domains) dort setzen.
 
 ## 1. Rechtliches (Pflicht vor dem öffentlichen Start)
-- Rechtsform/Gewerbe klären (Einzelunternehmen reicht für den Start meist; Steuerberater fragen).
+- Rechtsform/Gewerbe: erledigt – Einzelunternehmen, angemeldet am 08.12.2026. Offen: Fragebogen zur steuerlichen Erfassung, Kleinunternehmerregelung (Steuerberater fragen).
 - Angaben für das **Impressum** an mich: vollständiger Name bzw. Firma, ladungsfähige Anschrift, Telefonnummer, ggf. USt-IdNr.
 - **Datenschutzerklärung und AGB** (Kunden + Fahrer) von einem Anwalt oder einem seriösen Generator für Plattformen erstellen/prüfen lassen.
 - Technischer Schutz: Der Server-Build **bricht ab**, solange Impressum/Datenschutz/AGB noch Platzhalter enthalten. Für einen nicht öffentlichen Testlauf gibt es `WEBSITE_DRAFT=true`.
