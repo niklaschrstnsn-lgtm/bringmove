@@ -32,9 +32,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
   - **Neue Bilder:** App-Startbild (Transporter), Fahrer-Kachel (Kombi), Website-Kategorien (`website/src/assets/img/kategorien/k-*.webp`).
 
 ## 3. Woran gerade gearbeitet wurde
-- **Design-Prüfung** von Website und App: Zwei Prüfer (`.claude/agents/design-pruefer.md`) wurden gestartet. Die Ergebnisse und Verbesserungen sind evtl. noch nicht eingebaut. Prüfe in `git log`, ob es einen Commit „Design-Prüfung“ gibt.
-  - Wenn nicht: den Agenten `design-pruefer` für Website **und** App erneut starten, sinnvolle Punkte umsetzen, testen, mergen, Demo veröffentlichen.
-  - Danach dem Eigentümer eine kurze Liste mit Vorher-nachher-Bildern geben.
+- **Design-Prüfung** von Website und App ist erledigt (08.12.2026, PR #50 Website, PR #51 App). Bewusst offen gelassen: Anfrage Schritt 1 startet weiter mit Vorauswahl (Möbel, Mittel), Kunden-Startseite am Computer noch nicht in der 720er-Spalte, Tab-Leisten-Beschriftung. Ein echter Designer ist geplant (`docs/DESIGNER_BRIEFING.md`).
 - **Werbevideo** ist fertig (`marketing/werbevideo/`). Die MP4-Dateien (`export/bringmove-30s.mp4`, `bringmove-15s.mp4`) sind **nicht im Repo**, der Eigentümer hat sie auf dem Handy. Er postet sie gerade auf TikTok und Instagram.
 
 ## 4. Offene Aufgaben des Eigentümers (an diese erinnern)
