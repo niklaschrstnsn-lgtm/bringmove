@@ -17,7 +17,7 @@ import { usePlace } from '@/lib/places';
 import { ZipField } from '@/components/ZipField';
 import { useMarketMeta } from '@/lib/market';
 
-type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L';
+type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L' | '';
   pickup: boolean; bringmove: boolean; quantity: string; trade: boolean; weight: string; attrs: Record<string, string> };
 const MAX_PHOTOS = 10;
 const TITLE_MAX = 70;
@@ -48,7 +48,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     ? { kind: item.kind, title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType,
       price: item.priceType === 'free' || (item.kind === 'wanted' && !item.price) ? '' : String(item.price).replace('.', ','), zip: item.zip, size: item.size, pickup: item.pickup, bringmove: item.bringmove,
       quantity: String(item.quantity ?? 1), trade: !!item.trade, weight: item.weight ?? '', attrs: Object.fromEntries(Object.entries(item.attrs ?? {}).map(([k, v]) => [k, String(v)])) }
-    : { kind: startKind, title: '', description: '', category: '', condition: 'good', priceType: 'fixed', price: '', zip: home ?? '', size: 'M', pickup: true, bringmove: true,
+    : { kind: startKind, title: '', description: '', category: '', condition: '', priceType: 'fixed', price: '', zip: home ?? '', size: '', pickup: true, bringmove: true,
       quantity: '1', trade: false, weight: '', attrs: {} });
   const [photos, setPhotos] = useState<EditablePhoto[]>(() => item ? item.images.map((uri, n) => ({ uri, src: uri, id: item.imageIds?.[n], edit: NO_EDIT })) : []);
   const [photosChanged, setPhotosChanged] = useState(false);
@@ -96,6 +96,8 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     !wanted && !photos.length && 'mindestens ein Foto',
     f.title.trim().length < 3 && 'Titel',
     !f.category && 'Kategorie',
+    !wanted && !f.condition && 'Zustand',
+    !f.size && 'Größe',
     f.priceType !== 'free' && !(price >= 1) && !(wanted && !f.price.trim()) && (wanted ? 'Budget' : 'Preis'),
     !(Number.isInteger(qty) && qty >= 1 && qty <= 99) && 'Anzahl',
     (!f.zip || !zipPlace.data?.serviced) && 'PLZ im Servicegebiet',
@@ -104,7 +106,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
 
   async function save() {
     const attrs = Object.fromEntries(attrDefs.map(d => [d.key, f.attrs[d.key] ?? '']).filter(([, v]) => String(v).trim() !== ''));
-    const body: Record<string, any> = { kind: f.kind, title: f.title, description: f.description, category: f.category, condition: f.condition, priceType: f.priceType,
+    const body: Record<string, any> = { kind: f.kind, title: f.title, description: f.description, category: f.category, condition: f.condition || 'good' /* Gesuche haben keinen Zustand */, priceType: f.priceType,
       price: f.priceType === 'free' ? 0 : wanted && !f.price.trim() ? '' : price, zip: f.zip, size: f.size, pickup: f.pickup, bringmove: f.bringmove,
       quantity: qty, trade: f.trade, weight: f.weight || null, attrs };
     if (!item || photosChanged) body.imageIds = photos.map(p => p.id).filter(Boolean);

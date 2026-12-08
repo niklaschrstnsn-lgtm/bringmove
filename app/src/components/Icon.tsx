@@ -79,7 +79,7 @@ function parse(name: string): El[] {
 
 export function Icon({ name, size = 22, color = C.navy, strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} style={{ flexShrink: 0 }} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {parse(name).map((e, i) => e.tag === 'path' ? <Path key={i} d={e.attrs.d} /> : e.tag === 'circle'
         ? <Circle key={i} cx={e.attrs.cx} cy={e.attrs.cy} r={e.attrs.r} />
         : <Rect key={i} x={e.attrs.x} y={e.attrs.y} width={e.attrs.width} height={e.attrs.height} rx={e.attrs.rx} />)}

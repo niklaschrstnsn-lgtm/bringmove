@@ -12,24 +12,27 @@ import { PulseDot } from './anim';
 /* ---------- Text ---------- */
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
 export function T({ w = 'regular', size = 15, color = C.ink, style, center, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean }) {
-  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, center && { textAlign: 'center' }, style]} />;
+  // Bricolage (extrabold) hat hohe Großbuchstaben: etwas Luft oben, sonst schneidet eine enge Zeilenhöhe das „K“ an
+  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style]} />;
 }
 export const H1 = (p: { children: ReactNode; style?: any }) => <T w="extrabold" size={32} color={C.navy} style={[{ letterSpacing: -0.6, lineHeight: 36 }, p.style]}>{p.children}</T>;
 
 /* ---------- Layout ---------- */
+export const MAX_W = 720;
 export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white }: {
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string;
 }) {
   const insets = useSafeAreaInsets();
-  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 28, gap };
+  // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 28, gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top, backgroundColor: C.white }}>{header}</View>
+      <View style={{ paddingTop: insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
       ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
-      {footer ? <View style={[st.footer, { paddingBottom: 14 + (insets.bottom && !footer ? 0 : 0) }]}>{footer}</View> : null}
+      {footer ? <View style={[st.footer, { paddingBottom: 14 + (insets.bottom && !footer ? 0 : 0) }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
       <ToastView />
     </KeyboardAvoidingView>
   );
@@ -50,7 +53,7 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   );
 }
 export function Bell({ count }: { count: number }) {
-  return <Pressable onPress={() => router.push('/notifications')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Benachrichtigungen"><Icon name="bell" size={26} />{count > 0 && <View style={st.bellDot} />}</Pressable>;
+  return <Pressable onPress={() => router.push('/notifications')} accessibilityRole="button" accessibilityLabel="Benachrichtigungen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={26} />{count > 0 && <View style={st.bellDot} />}</Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
   return (
@@ -299,7 +302,7 @@ export function ToastView() {
   }, [toast, path, hideToast]);
   if (!toast) return null;
   return (
-    <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { top: insets.top + 6 }]}>
+    <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { top: insets.top + 66 }]} accessibilityRole="alert">
       <IconFill name="info" size={22} /><View style={{ flex: 1 }}><T w="bold" color={C.navy}>{toast.title}</T>{toast.text ? <T size={14}>{toast.text}</T> : null}</View>
     </Pressable>
   );
@@ -345,7 +348,7 @@ export const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: '#fff' },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', ...shadow },
-  bellDot: { position: 'absolute', top: 0, right: 1, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
+  bellDot: { position: 'absolute', top: 8, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
   pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
   btn: { minHeight: 52, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
@@ -372,6 +375,6 @@ export const st = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(11,31,91,0.38)' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
-  toast: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 12, alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.line, shadowColor: '#0B1F5B', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  toast: { position: 'absolute', left: 12, right: 12, maxWidth: MAX_W - 24, marginHorizontal: 'auto', flexDirection: 'row', gap: 12, alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.line, shadowColor: '#0B1F5B', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
 });
 export { Icon, IconFill };

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { openLegal } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
@@ -16,8 +17,8 @@ export default function Profile() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
-      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell count={me.unreadNotifications} /><Avatar initials={me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name={me?.role === 'driver' ? 'wheel' : 'user'} size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
+      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell count={me.unreadNotifications} /><Avatar initials={me.initials ?? me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
     </View>
   );
   if (!token || !me) return <Screen header={header}><Empty icon="user" title="Nicht angemeldet" text="Melde dich an, um dein Profil zu sehen."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
@@ -31,6 +32,8 @@ export default function Profile() {
       <Row label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
       <Row label="Hilfe" onPress={() => router.push('/help')} />
       <Row label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />
+      <Row label="AGB" onPress={() => openLegal('agb')} />
+      <Row label="Impressum" onPress={() => openLegal('impressum')} />
       <Row label="Abmelden" onPress={() => setSheet('logout')} />
       <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
     </List>
@@ -133,8 +136,11 @@ export default function Profile() {
             <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
             <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
             <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
-            {!me.company && <Row icon="users" label="Einladungscode eingeben" onPress={() => router.push('/driver/join')} />}
           </List>
+          {!me.company && <>
+            <T w="bold" size={18} color={C.navy}>Für ein Unternehmen fahren</T>
+            <List><Row icon="users" label="Einladungscode eingeben" onPress={() => router.push('/driver/join')} /></List>
+          </>}
         </>}
         <T w="bold" size={18} color={C.navy}>Verifizierung</T>
         <Card padded style={{ gap: 10 }}>

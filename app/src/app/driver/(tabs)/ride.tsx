@@ -9,7 +9,7 @@ import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { useRideLocation } from '@/lib/location';
 import { get, post, type Order } from '@/lib/api';
-import { hm, money, carryShort, carryLong, isoDate } from '@/lib/format';
+import { hm, money, carryShort, carryLong, isoDate, nb } from '@/lib/format';
 import { LocationCard } from './index';
 
 const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
@@ -48,7 +48,7 @@ export default function Ride() {
   return (
     <Screen header={header}>
       {!toDrop ? <>
-        <Card style={{ padding: 14, gap: 14 }}>{r.status === 'confirmed' ? <Chip label={today ? 'Auftrag bestätigt · heute' : `Geplant · ${r.window.label}`} big wide /> : <Chip label="Am Abholort" tone="blue" dot big wide />}{flow}</Card>
+        <Card style={{ padding: 14, gap: 14 }}>{r.status === 'confirmed' ? <Chip label={today ? 'Auftrag bestätigt · heute' : `Geplant · ${nb(r.window.label)}`} big wide /> : <Chip label="Am Abholort" tone="blue" dot big wide />}{flow}</Card>
         <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={r.image} size={108} h={96} />
           <View style={{ flex: 1, gap: 3 }}><T w="bold" size={19} color={C.navy}>{r.title}</T><T>Größe {r.size}{'\n'}{r.window.label}</T>{r.forCompany ? <T w="semibold" size={14} color={C.blue}>{`Für ${r.forCompany}`}</T> : <T w="bold" size={19} color={C.navy}>{money(r.price)}</T>}</View></Card>
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}

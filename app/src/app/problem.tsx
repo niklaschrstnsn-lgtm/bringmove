@@ -18,13 +18,14 @@ export default function Problem() {
   const list = [...(ride.data?.ride ? [ride.data.ride] : []), ...(orders.data ?? [])].filter(o => o.status !== 'expired');
   const types = isDriver ? ['Verkäufer nicht erreichbar', 'Gegenstand passt nicht ins Fahrzeug', 'Abweichung von der Beschreibung', 'Sonstiges'] : ['Gegenstand beschädigt', 'Abweichung von der Beschreibung', 'Fahrer nicht erschienen / zu spät', 'Sonstiges'];
   const [orderId, setOrderId] = useState<string | null>(order ?? null);
-  const [type, setType] = useState(types[0]); const [desc, setDesc] = useState(''); const [photos, setPhotos] = useState<{ id: string; local: string }[]>([]);
+  const [type, setType] = useState(''); const [desc, setDesc] = useState(''); const [photos, setPhotos] = useState<{ id: string; local: string }[]>([]);
   const [pick, setPick] = useState(false);
   const { run, busy, error, setError } = useAction();
   const sel = list.find(o => o.id === orderId);
   const needPhoto = /beschädigt|Abweichung/.test(type);
   if (!token) return <Screen header={<HeaderSub title="Problem melden" />}><Info>Bitte melde dich an, um ein Problem zu melden. Bei Gefahr sofort 110 wählen.</Info><Button label="Anmelden" onPress={() => router.push('/login')} /></Screen>;
   const send = async () => {
+    if (!type) return setError('Bitte wähle die Art des Problems.');
     if (desc.trim().length < 10) return setError('Bitte beschreibe das Problem kurz (mind. 10 Zeichen).');
     if (needPhoto && !photos.length) return setError('Bitte füge mindestens ein Foto hinzu.');
     const c = await run(() => post<Case>('/cases', { orderId, type, description: desc, photoIds: photos.map(p => p.id) }));

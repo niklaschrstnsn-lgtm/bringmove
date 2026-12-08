@@ -1,7 +1,7 @@
 /* Anzeigen-Ausbau: mehrere Fotos auf einmal, Foto bearbeiten (drehen, zuschneiden, Titelbild), Angaben je Kategorie,
  * Anzahl, Gewicht, Werbung (Top-Anzeige, Testzahlung), Gesuch aufgeben und beantworten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO } from './helpers';
+import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -48,6 +48,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await fill(page, 'Titel', 'Kleiderschrank Eiche, zwei Türen');
   await press(page, /Kategorie/);
   await page.getByText('Möbel & Wohnen', { exact: true }).filter({ visible: true }).last().click();
+  await itemBasics(page);
   await fill(page, 'Breite', '120');
   await fill(page, 'Höhe', '190');
   await fill(page, 'Tiefe', '60');

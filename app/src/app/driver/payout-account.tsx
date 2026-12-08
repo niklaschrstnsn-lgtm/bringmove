@@ -27,12 +27,13 @@ export default function PayoutAccount() {
   const { run, busy, error } = useAction();
   const clean = iban.replace(/\s/g, '');
   const ibanErr = clean.length >= 15 && !ibanOk(clean) ? 'Diese IBAN ist ungültig. Bitte prüfe deine Eingabe.' : null;
+  const missing = [holder.trim().length < 3 && 'Kontoinhaber', !ibanOk(clean) && 'gültige IBAN', !pw && 'Passwort'].filter(Boolean) as string[];
   const save = async () => {
     const r = await run(() => api('PUT', '/driver/payout-account', { holder, iban: clean, password: pw }), { title: e.data?.account ? 'Konto geändert' : 'Konto verbunden', text: 'Auszahlungen gehen ab jetzt auf dieses Konto.' });
     if (r) router.back();
   };
   return (
-    <Screen header={<HeaderSub title="Auszahlungskonto" />} footer={<Button label={e.data?.account ? 'Konto ändern' : 'Konto verbinden'} disabled={!ibanOk(clean) || !pw || holder.trim().length < 3} loading={busy} onPress={save} />}>
+    <Screen header={<HeaderSub title="Auszahlungskonto" />} footer={<>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={e.data?.account ? 'Konto ändern' : 'Konto verbinden'} disabled={missing.length > 0} loading={busy} onPress={save} /></>}>
       {e.data?.account && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name="ok" size={26} color={C.green} />
         <View style={{ flex: 1 }}><T w="bold" color={C.navy}>Verbunden: {e.data.account.iban}</T><T size={13} color={C.muted}>{e.data.account.holder}</T></View></Card>}
       <T w="extrabold" size={28} color={C.navy}>{e.data?.account ? 'Neues Konto hinterlegen' : 'Bankkonto verbinden'}</T>

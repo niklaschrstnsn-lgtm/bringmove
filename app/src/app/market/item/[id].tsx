@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, Radio, Row, Screen, Sheet, Stars, T } from '@/components/ui';
+import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, MAX_W, Radio, Row, Screen, Sheet, Stars, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Badge, PURCHASE_LABEL, SIZE_LABEL, STATUS_LABEL, priceLabel } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
@@ -19,7 +19,7 @@ type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | 'promote' | nu
 type PromoKind = 'bump' | 'highlight' | 'top';
 
 function Gallery({ images, title }: { images: string[]; title: string }) {
-  const { width } = useWindowDimensions(); const w = Math.min(width, 640);
+  const { width } = useWindowDimensions(); const w = Math.min(width, MAX_W);
   const [idx, setIdx] = useState(0);
   if (!images.length) return null;
   return (
@@ -154,6 +154,7 @@ export default function ItemScreen() {
       {i.mine && !!i.offers?.length && <Card padded style={{ gap: 2 }}><T w="bold" size={17} color={C.navy}>Preisvorschläge</T>{i.offers.map(f => <OfferRow key={f.id} f={f} onDecide={decide} busy={busy} />)}</Card>}
       {i.mine && i.promotion && i.status === 'active' && <Card padded style={{ gap: 6 }}>
         <T w="bold" size={17} color={C.navy}>Mehr Leute erreichen</T>
+        <T size={13} color={C.muted}>Testmodus: Es wird kein echtes Geld abgebucht.</T>
         {i.promotion.topUntil && <T size={13.5} color={C.green}>Top-Anzeige bis {dmy(i.promotion.topUntil)}</T>}
         {i.promotion.highlightUntil && <T size={13.5} color={C.green}>Hervorgehoben bis {dmy(i.promotion.highlightUntil)}</T>}
         {(meta.data?.promotions ?? []).map(p => {

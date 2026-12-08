@@ -41,6 +41,6 @@ export function PastList() {
   if (recent) list = list.filter(o => now - (o.times.delivered ?? o.createdAt) < 30 * 86400_000);
   return <>
     <FilterChips value={f} onChange={setF} extra={<Pressable onPress={() => setRecent(!recent)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={C.navy}>{recent ? 'Letzte 30 Tage' : 'Zeitraum'}</T><Icon name="down" size={14} /></Pressable>} />
-    {list.length ? list.map(o => <PastCard key={o.id} o={o} again />) : <Empty title="Keine Aufträge" text="Für diesen Filter gibt es keine Aufträge." />}
+    {list.length ? list.map(o => <PastCard key={o.id} o={o} again />) : <Empty title="Keine Aufträge" text={f === 'Alle' && !recent ? 'Hier erscheinen deine abgeschlossenen und stornierten Aufträge.' : 'Für diesen Filter gibt es keine Aufträge.'} />}
   </>;
 }

@@ -13,10 +13,15 @@ import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/c
 
 type CompanyForm = { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string; taxNo: string; registerNo: string; registerCourt: string; fleetSize: string; heavyVehicles: boolean; licenseNo: string; insuranceConfirmed: boolean };
 const companyForm = (c: Company): CompanyForm => ({ name: c.name, legalForm: c.legalForm, street: c.street ?? '', zip: c.zip ?? '', city: c.city ?? '', vatId: c.vatId ?? '', taxNo: c.taxNo ?? '', registerNo: c.registerNo ?? '', registerCourt: c.registerCourt ?? '', fleetSize: c.fleetSize ? String(c.fleetSize) : '1', heavyVehicles: c.heavyVehicles, licenseNo: c.licenseNo ?? '', insuranceConfirmed: c.insuranceConfirmed });
-function companyValid(c: CompanyForm, upload: boolean) {
+/** Was im Schritt „Firmendaten“ noch fehlt (leer = vollständig) */
+function companyMissing(c: CompanyForm, upload: boolean) {
   const reg = NO_REGISTER.includes(c.legalForm) || !!(c.registerNo.trim() && c.registerCourt.trim());
-  return !!(c.name.trim().length >= 2 && c.street.trim().length >= 3 && /^\d{5}$/.test(c.zip) && c.city.trim().length >= 2 && (c.vatId.trim() || c.taxNo.trim()) && reg
-    && Number(c.fleetSize) >= 1 && (!c.heavyVehicles || c.licenseNo.trim()) && c.insuranceConfirmed && upload);
+  return [
+    c.name.trim().length < 2 && 'Firmenname', !c.legalForm && 'Rechtsform', c.street.trim().length < 3 && 'Straße', !/^\d{5}$/.test(c.zip) && 'PLZ', c.city.trim().length < 2 && 'Ort',
+    !(c.vatId.trim() || c.taxNo.trim()) && 'USt-IdNr. oder Steuernummer', !reg && 'Registernummer und Registergericht',
+    !(Number(c.fleetSize) >= 1) && 'Anzahl Fahrzeuge', c.heavyVehicles && !c.licenseNo.trim() && 'Lizenznummer',
+    !upload && (NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung' : 'Registerauszug'), !c.insuranceConfirmed && 'Bestätigung der Versicherung',
+  ].filter(Boolean) as string[];
 }
 
 function H({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="extrabold" size={30} color={C.navy}>{t}</T><T size={17}>{s}</T></View>; }
@@ -40,7 +45,8 @@ export default function Onboarding() {
   const { showToast } = useSession();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const setc = <K extends keyof CompanyForm>(k: K) => (v: CompanyForm[K]) => setC(x => x && ({ ...x, [k]: v }));
-  const valid = key === 'company' ? !!c && companyValid(c, !!trade || !!me.company?.tradeLicenseUploaded)
+  const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
+  const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
@@ -68,7 +74,7 @@ export default function Onboarding() {
       {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>; })}</View>;
   return (
     <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Fahrer werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
-      footer={<Button label={step < total ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < total} disabled={!valid} loading={busy} onPress={next} />}>
+      footer={<>{missingCompany.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missingCompany.join(', ')}</T>}<Button label={step < total ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < total} disabled={!valid} loading={busy} onPress={next} /></>}>
       {Steps}
       {resubmit && <Info tone="grey">{`Grund der Ablehnung: ${me.driver?.rejectReason}`}</Info>}
       {key === 'company' && c && <><H t="Unternehmen" s="Wie in Gewerbeanmeldung oder Handelsregister." />

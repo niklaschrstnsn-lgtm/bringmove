@@ -1,4 +1,5 @@
 import { Platform, Share } from 'react-native';
+import { openLegal } from '@/lib/legal';
 import { Card, HeaderSub, List, Row, Screen, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
@@ -25,7 +26,13 @@ async function downloadMyData() {
 export default function Privacy() {
   const { token } = useSession(); const { run } = useAction();
   return <Screen header={<HeaderSub title="Datenschutz" />}>
+    <T size={14.5} color={C.muted}>Das Wichtigste in Kürze. Verbindlich ist die vollständige Datenschutzerklärung.</T>
     <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card>
+    <List>
+      <Row label="Datenschutzerklärung (vollständig)" onPress={() => openLegal('datenschutz')} />
+      <Row label="AGB" onPress={() => openLegal('agb')} />
+      <Row label="Impressum" onPress={() => openLegal('impressum')} />
+    </List>
     {token && <>
       <T w="bold" size={18} color={C.navy}>Meine Daten</T>
       <List><Row label="Meine Daten herunterladen" onPress={() => run(downloadMyData, { title: 'Deine Daten', text: Platform.OS === 'web' ? 'Die Datei wurde heruntergeladen.' : 'Wähle, wo du die Datei speichern möchtest.' })} /></List>

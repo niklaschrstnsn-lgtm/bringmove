@@ -76,7 +76,7 @@ function Editor({ l }: { l?: Listing }) {
       <T w="bold" size={16} color={C.navy}>Tragehilfe im Preis</T>
       <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={f.helpers} onChange={set('helpers')} />
       <T w="bold" size={16} color={C.navy}>Einsatzgebiet</T>
-      <Check on={f.all} onPress={() => set('all')(!f.all)} label="Ganz Darmstadt und Umgebung" />
+      <Check on={f.all} onPress={() => set('all')(!f.all)} label="Überall in meinem Einsatzgebiet" />
       {!f.all && <View style={{ gap: 6 }}>
         <T size={13} color={C.muted}>Abholung und Lieferung müssen in diesen Stadtteilen liegen.</T>
         {Object.entries(DISTRICTS).map(([zip, name]) => <Check key={zip} on={f.zips.includes(zip)} onPress={() => toggleZip(zip)} label={`${name} (${zip})`} />)}
