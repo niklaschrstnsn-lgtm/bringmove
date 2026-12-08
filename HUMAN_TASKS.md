@@ -57,7 +57,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Priorität:** hoch
 - **Warum:** Voraussetzung für Zahlungsanbieter, Verträge, Rechnungen und Impressum.
 - **Schritte:** Gewerbe anmelden bzw. Gesellschaft gründen, Steuerberater fragen (Kleinunternehmer? Umsatzsteuer auf Provision?), Impressumsangaben festlegen.
-- **Status:** Gewerbe angemeldet am 08.12.2026 (Einzelunternehmen). Offen: Fragebogen zur steuerlichen Erfassung (ELSTER, kommt vom Finanzamt), Entscheidung Kleinunternehmerregelung, danach ggf. USt-IdNr. ins Impressum.
+- **Status:** Gewerbe angemeldet am 08.12.2026 (Einzelunternehmen). Angemeldet als Nebenerwerb mit der Tätigkeit „IT-Dienstleistungen und Softwareentwicklung“, ohne Geschäftsbezeichnung – vor dem App-Start per Ummeldung um die Vermittlung von Transporten und den Online-Marktplatz erweitern (beim Gewerbeamt fragen), dabei „BringMove“ als Geschäftsbezeichnung angeben. Offen: Fragebogen zur steuerlichen Erfassung (ELSTER, kommt vom Finanzamt), Entscheidung Kleinunternehmerregelung, danach ggf. USt-IdNr. ins Impressum.
 
 ### H-08 · Rechtliche Prüfung des Plattformmodells
 - **Priorität:** hoch vor Pilot
