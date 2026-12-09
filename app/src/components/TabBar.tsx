@@ -24,7 +24,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   const choose = (path: '/customer/request' | '/market/sell') => { setPick(false); router.push(path); };
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     { name: 'orders', label: 'Aufträge', icon: 'box' },
-    { name: 'market', label: 'Markt', icon: 'tag' },
+    { name: 'market', label: 'Markt', icon: 'store' },
     { name: 'new', label: 'Anfragen', icon: 'plus' },
     { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
