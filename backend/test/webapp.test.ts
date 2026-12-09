@@ -37,3 +37,17 @@ test('Mit Web-App führt der Bestätigungslink in die App (/app/email-confirm)',
   const v = await app.inject({ method: 'POST', url: '/api/auth/email/verify', payload: { token: decodeURIComponent(url![1]) } });
   assert.equal(v.statusCode, 200);
 });
+
+test('Groß geschriebenes /App leitet auf /app um (statt 404)', async () => {
+  for (const [url, to] of [['/App', '/app'], ['/APP/', '/app/'], ['/App/customer/x?y=1', '/app/customer/x?y=1']]) {
+    const r = await app.inject({ url }); assert.equal(r.statusCode, 301, url); assert.equal(r.headers.location, to);
+  }
+  assert.equal((await app.inject({ url: '/apple' })).statusCode, 404); // nur /app selbst, nicht andere Pfade
+});
+
+test('Preis-Richtwert für Kunden vor dem Veröffentlichen (ohne Anmeldung)', async () => {
+  const base = (await app.inject({ method: 'POST', url: '/api/orders/estimate', payload: { size: 'M' } })).json();
+  assert.equal(base.min, 18 * 100 + 200); assert.equal(base.max, 26 * 100 + 200); // Richtwert + 2 € Servicepauschale
+  const more = (await app.inject({ method: 'POST', url: '/api/orders/estimate', payload: { size: 'M', helpers: 1, pickupFloor: 3, category: 'Möbel', assembly: 'both' } })).json();
+  assert.equal(more.min - base.min, (15 + 6 + 30) * 100); // Helfer + 3 Stockwerke + Abbau und Aufbau
+});
