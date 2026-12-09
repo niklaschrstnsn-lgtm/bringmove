@@ -217,3 +217,10 @@ export async function sell(page: Page, label: 'Artikel verkaufen' | 'Gesuch aufg
   await btn(page, 'Anfragen: Transport oder Verkauf').click();
   await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last().click();
 }
+
+/** Nach dem Veröffentlichen eines Inserats: Werbe-Angebot ablehnen */
+export async function skipBoost(page: Page) {
+  await expect(page.getByText('Dein Inserat ist online').filter({ visible: true }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'Nein danke', exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByText('Dein Inserat ist online').filter({ visible: true })).toHaveCount(0);
+}

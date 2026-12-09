@@ -32,7 +32,7 @@ export default function PromotionReceiptScreen() {
   };
   return (
     <Screen header={<HeaderSub title="Beleg" sub={r.number} />} footer={<Button label={Platform.OS === 'web' ? 'Beleg kopieren' : 'Beleg teilen'} kind="outline" onPress={share} />}>
-      {r.test && <Info><T w="semibold">Testzahlung:</T> Für diesen Kauf wurde kein echtes Geld abgebucht.</Info>}
+      {r.test && <Info><T size={15}><T w="semibold" size={15}>Testzahlung:</T> Für diesen Kauf wurde kein echtes Geld abgebucht.</T></Info>}
       <Card padded style={{ gap: 2 }}>
         <T w="bold" size={18} color={C.navy}>{r.label}</T>
         <Line label="Inserat" value={r.itemTitle} />

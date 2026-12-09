@@ -115,7 +115,8 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     showToast(r.status === 'review'
       ? { title: 'Inserat wird geprüft', text: 'Wir sehen es uns kurz an, bevor es sichtbar wird.' }
       : { title: item ? 'Inserat gespeichert' : wanted ? 'Gesuch veröffentlicht' : 'Inserat veröffentlicht', text: item ? undefined : wanted ? 'Wer den Artikel hat, kann dir jetzt schreiben.' : 'Käufer in deiner Nähe können es jetzt finden.' });
-    if (item) router.back(); else router.replace(`/market/item/${r.id}`);
+    // Neu und sofort sichtbar: direkt Werbung anbieten (Inserat-Seite öffnet das Angebot einmal)
+    if (item) router.back(); else router.replace(r.status === 'active' ? `/market/item/${r.id}?boost=1` : `/market/item/${r.id}`);
   }
 
   const attrField = (d: MarketAttrDef) => d.type === 'select'

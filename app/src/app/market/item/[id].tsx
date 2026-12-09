@@ -60,7 +60,7 @@ function OfferRow({ f, onDecide, busy }: { f: MarketOffer; onDecide: (f: MarketO
 }
 
 export default function ItemScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, boost: boostParam } = useLocalSearchParams<{ id: string; boost?: string }>();
   const { token } = useSession();
   const meta = useMarketMeta();
   const { run, busy, error, setError } = useAction();
@@ -73,6 +73,8 @@ export default function ItemScreen() {
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [promo, setPromo] = useState<PromoKind>('top');
+  // Direkt nach dem Veröffentlichen: einmal Werbung anbieten
+  const [boost, setBoost] = useState(boostParam === '1');
   if (q.isError) return <Screen header={<HeaderSub title="Inserat" />}><Info tone="grey">{q.error instanceof Error ? q.error.message : 'Dieses Inserat ist nicht mehr verfügbar.'}</Info></Screen>;
   if (!q.data) return <Screen header={<HeaderSub title="Inserat" />}><Loading /></Screen>;
   const i = q.data;
@@ -89,7 +91,8 @@ export default function ItemScreen() {
   const decide = (f: MarketOffer, a: 'accept' | 'decline') => { void run(() => post(`/market/offers/${f.id}/${a}`), { title: a === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt' }).then(() => q.refetch()); };
   const markSold = async () => { if (await run(() => post(`/market/items/${i.id}/sold`), { title: 'Als verkauft markiert' })) { setSheet(null); void q.refetch(); } };
   const remove = async () => { if (await run(() => del(`/market/items/${i.id}`), { title: 'Inserat gelöscht' })) { setSheet(null); router.back(); } };
-  const promote = async () => { const r = await run(() => post<{ until: number | null }>(`/market/items/${i.id}/promote`, { kind: promo, confirm: true }), { title: promo === 'bump' ? 'Anzeige hochgeschoben' : promo === 'top' ? 'Top-Anzeige gebucht' : 'Anzeige hervorgehoben', text: 'Testzahlung – es wurde kein echtes Geld abgebucht.' }); if (r) { setSheet(null); void q.refetch(); } };
+  const promote = async () => { const r = await run(() => post<{ until: number | null }>(`/market/items/${i.id}/promote`, { kind: promo, confirm: true }), { title: promo === 'bump' ? 'Anzeige hochgeschoben' : promo === 'top' ? 'Top-Anzeige gebucht' : 'Anzeige hervorgehoben', text: 'Testzahlung – es wurde kein echtes Geld abgebucht.' }); if (r) { setSheet(null); closeBoost(); void q.refetch(); } };
+  const closeBoost = () => { setBoost(false); router.setParams({ boost: undefined }); };
   const pkg = meta.data?.promotions.find(p => p.id === promo);
   const wanted = i.kind === 'wanted';
   const renew = () => { void run(() => post(`/market/items/${i.id}/renew`), { title: 'Inserat verlängert' }).then(() => q.refetch()); };
@@ -217,7 +220,22 @@ export default function ItemScreen() {
         <T>{pkg?.text}</T>
         {promo !== 'bump' && <T size={14} color={C.muted}>Hast du das Paket schon, verlängert es sich um weitere {pkg?.days} Tage.</T>}
         <T size={13.5} color={C.muted}>Verkaufst oder löschst du das Inserat vorher, verfällt die restliche Zeit. Entfernt unser Team das Inserat, erstatten wir die nicht genutzten Tage. Einen Tag vor Ablauf erinnern wir dich.</T>
-        <Info><T w="semibold">Testzahlung:</T> Die Bezahlung ist noch im Testmodus – es wird kein echtes Geld abgebucht.</Info>
+        <Info><T size={15}><T w="semibold" size={15}>Testzahlung:</T> Die Bezahlung ist noch im Testmodus – es wird kein echtes Geld abgebucht.</T></Info>
+        <ErrorText>{error}</ErrorText>
+      </Sheet>
+      <Sheet visible={boost && sheet === null && i.mine && i.status === 'active' && !!i.promotion && !!meta.data?.promotions.length} onClose={closeBoost} title="Dein Inserat ist online"
+        actions={<><Button label={`${pkg?.label ?? 'Werbung'} buchen · ${money(pkg?.price ?? 0)}`} loading={busy} onPress={promote} /><Button label="Nein danke" kind="link" onPress={closeBoost} /></>}>
+        <T>Mit Werbung sehen mehr Leute in deiner Nähe {wanted ? 'dein Gesuch' : 'deinen Artikel'} – du kannst sie auch später noch im Inserat buchen.</T>
+        {(meta.data?.promotions ?? []).map(p => { const on = promo === p.id;
+          return <Pressable key={p.id} onPress={() => setPromo(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${p.label} für ${money(p.price)}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : '#fff' }}>
+            <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : 'eye'} size={22} color={C.blue} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T w="bold" color={C.navy} style={{ flex: 1 }}>{p.label}</T><T w="bold" color={C.navy}>{money(p.price)}</T></View>
+              <T size={13} color={C.muted}>{p.text}</T>
+            </View>
+          </Pressable>; })}
+        <Info><T size={15}><T w="semibold" size={15}>Testzahlung:</T> Die Bezahlung ist noch im Testmodus – es wird kein echtes Geld abgebucht.</T></Info>
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Inserat löschen?"
