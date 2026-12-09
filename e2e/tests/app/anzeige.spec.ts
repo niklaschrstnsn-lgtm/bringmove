@@ -1,7 +1,7 @@
 /* Anzeigen-Ausbau: mehrere Fotos auf einmal, Foto bearbeiten (drehen, zuschneiden, Titelbild), Angaben je Kategorie,
  * Anzahl, Gewicht, Werbung (Top-Anzeige, Testzahlung), Gesuch aufgeben und beantworten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics, sell } from './helpers';
+import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics, sell, skipBoost } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -64,10 +64,11 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await visible(page, 'Eiche');
   await visible(page, 'Schwer');
 
-  // Werbung: Top-Anzeige (Testzahlung)
-  await press(page, /Top-Anzeige für 4,99 €/);
+  // Werbung direkt nach dem Veröffentlichen: Top-Anzeige ist vorausgewählt (Testzahlung)
+  await visible(page, 'Dein Inserat ist online');
+  await expect(page.getByRole('radio', { name: 'Top-Anzeige für 4,99 €' }).filter({ visible: true }).last()).toBeChecked();
   await visible(page, /Testzahlung/);
-  await press(page, 'Jetzt bezahlen · 4,99 €');
+  await press(page, 'Top-Anzeige buchen · 4,99 €');
   await visible(page, 'Top-Anzeige gebucht');
   await visible(page, /Top-Anzeige bis/);
   await press(page, /^Beleg Top-Anzeige vom/);
@@ -87,6 +88,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await visible(page, 'Gesuch veröffentlicht');
+  await skipBoost(page);
   await visible(page, 'Preis offen');
   await back(page);
   await logout(page);

@@ -1,7 +1,7 @@
 /* Marktplatz: Filter (Preis, Zustand, Umkreis), Suchauftrag speichern, Benachrichtigung bei neuem Treffer,
  * Kontaktdaten-Hinweis im Marktplatz-Chat */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox, sell } from './helpers';
+import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox, sell, skipBoost } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -58,6 +58,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await fill(page, 'PLZ', '64285');
   await expect(page.getByText('Darmstadt-Bessungen – im Servicegebiet').filter({ visible: true }).last()).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
+  await skipBoost(page);
   await expect(page.getByText('90,00 €').filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await logout(page);
