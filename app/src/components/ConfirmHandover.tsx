@@ -5,11 +5,9 @@ import { router } from 'expo-router';
 import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, T, ErrorText } from './ui';
 import { C } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
-import { useSession } from '@/lib/session';
 import { post, type Order } from '@/lib/api';
 
 export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'delivery' }) {
-  const { me } = useSession();
   const isPick = kind === 'pickup';
   const [code, setCode] = useState('');
   const [photos, setPhotos] = useState<({ id: string; local: string } | null)[]>([null, null]);
@@ -31,7 +29,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
     </Pressable>
   );
   return (
-    <Screen header={<HeaderSub title={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} right={<Bell count={me?.unreadNotifications ?? 0} />} />}>
+    <Screen header={<HeaderSub title={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} right={<Bell />} />}>
       <Chip label={isPick ? 'Am Abholort' : 'Am Lieferort'} tone="blue" dot big wide />
       <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-Code des Kunden eingeben'}</T>
       <CodeInput value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />

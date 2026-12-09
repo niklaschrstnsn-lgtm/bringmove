@@ -18,25 +18,41 @@ export default function Profile() {
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name={me?.role === 'driver' ? 'wheel' : 'user'} size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
-      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell count={me.unreadNotifications} /><Avatar initials={me.initials ?? me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
+      {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell /><Avatar initials={me.initials ?? me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
     </View>
   );
   if (!token || !me) return <Screen header={header}><Empty icon="user" title="Nicht angemeldet" text="Melde dich an, um dein Profil zu sehen."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
   const d = me.driver;
+  // Menü in Gruppen: Postfach, Verlauf & Marktplatz · Einstellungen · Hilfe & Rechtliches · Konto
+  const group = (title: string) => <T w="bold" size={13} color={C.muted} style={{ letterSpacing: 0.6, marginTop: 6, marginBottom: -6 }}>{title.toUpperCase()}</T>;
   const menu = (
-    <List>
-      <Row label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
-      <Row label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
-      <Row label="Passwort" onPress={() => router.push('/password')} />
-      <Row label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />
-      <Row label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
-      <Row label="Hilfe" onPress={() => router.push('/help')} />
-      <Row label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />
-      <Row label="AGB" onPress={() => openLegal('agb')} />
-      <Row label="Impressum" onPress={() => openLegal('impressum')} />
-      <Row label="Abmelden" onPress={() => setSheet('logout')} />
-      <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
-    </List>
+    <>
+      {group(me?.role === 'customer' ? 'Postfach, Verlauf & Marktplatz' : 'Postfach & Marktplatz')}
+      <List>
+        <Row icon="mail" label="Postfach" right={(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0) ? <T w="bold" size={14} color={C.blue}>{(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0)} neu</T> : undefined} onPress={() => router.push('/inbox')} />
+        {me?.role === 'customer' && <Row icon="doc" label="Verlauf" onPress={() => router.push('/customer/past')} />}
+        <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
+        <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
+      </List>
+      {group('Einstellungen')}
+      <List>
+        <Row icon="bell" label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />
+        <Row icon="lock" label="Passwort" onPress={() => router.push('/password')} />
+        <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
+      </List>
+      {group('Hilfe & Rechtliches')}
+      <List>
+        <Row icon="headset" label="Hilfe & Support" onPress={() => router.push('/help')} />
+        <Row icon="doc" label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />
+        <Row label="AGB" onPress={() => openLegal('agb')} />
+        <Row label="Impressum" onPress={() => openLegal('impressum')} />
+      </List>
+      {group('Konto')}
+      <List>
+        <Row icon="logout" label="Abmelden" onPress={() => setSheet('logout')} />
+        <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
+      </List>
+    </>
   );
   async function changePhoto(source: 'camera' | 'library') {
     setSheet(null); setPhotoBusy(true);

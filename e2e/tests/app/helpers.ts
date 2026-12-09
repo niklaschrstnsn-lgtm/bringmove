@@ -134,7 +134,13 @@ export async function logout(page: Page) {
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
 export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string } = {}) {
-  await page.getByText('Jetzt Lieferung buchen', { exact: true }).first().click();
+  // Übersicht („Transport anfragen“) oder Landingpage („Jetzt Lieferung buchen“) – nur das tatsächlich klickbare Element
+  const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
+  let done = false;
+  for (const el of all) {
+    if (await el.click({ trial: true, timeout: 1500 }).then(() => true, () => false)) { await el.click(); done = true; break; }
+  }
+  if (!done) throw new Error('Kein Buchungseinstieg gefunden');
   await fillRequest(page, title, opts);
 }
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
@@ -186,4 +192,18 @@ export async function itemBasics(page: Page, condition = 'Gut', size = 'Mittel')
 /** Buchung: Zeitfenster ist nicht vorausgewählt – erstes freies wählen */
 export async function pickSlot(page: Page) {
   await page.getByRole('button', { name: /^\d\d:\d\d–\d\d:\d\d$/, disabled: false }).filter({ visible: true }).first().click();
+}
+
+/** Postfach oben rechts öffnen und Bereich wählen (Nachrichten oder Benachrichtigungen) */
+export async function inbox(page: Page, part: 'Nachrichten' | 'Benachrichtigungen') {
+  await page.getByRole('button', { name: /^Postfach/ }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: new RegExp(`^${part}( \\(\\d+\\))?$`) }).filter({ visible: true }).last().click();
+}
+
+/** Kunden: zur Übersicht – aktiven Punkt der Leiste erneut antippen (auf der Übersicht ist keiner aktiv) */
+export async function home(page: Page) {
+  const on = page.getByRole('tab', { selected: true });
+  await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
+  if (await on.count()) await on.last().click();
+  await expect(page.getByText('Marktplatz entdecken').filter({ visible: true }).first()).toBeInViewport();
 }

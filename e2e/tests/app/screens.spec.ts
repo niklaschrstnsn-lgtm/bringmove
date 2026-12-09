@@ -1,6 +1,6 @@
 /* Durchlauf der übrigen Bildschirme: Profil, Datenschutz/Datenauskunft, Benachrichtigungen, Hilfe, Support-Chat, Stornieren, Fahrer-Unterseiten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, tap, back, createRequest } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, tap, back, createRequest, inbox, home } from './helpers';
 
 const heading = (page: Page, text: string) => expect(page.getByText(text, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 const tab = (page: Page, name: string) => page.getByText(name, { exact: true }).filter({ visible: true }).last().click();
@@ -10,6 +10,13 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await open(page);
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('kunde') });
   await verifyCustomer(page);
+
+  // Plus in der Leiste: Auswahl Transport oder Verkauf
+  await btn(page, 'Anfragen: Transport oder Verkauf').click();
+  await expect(page.getByText('Was möchtest du machen?').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Transport anfragen').click();
+  await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
+  await back(page);
 
   await tab(page, 'Profil');
   await tap(page, 'Datenschutz & meine Daten');
@@ -29,7 +36,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await tap(page, 'Sicherheit & Sitzungen');
   await heading(page, 'Aktive Sitzungen');
   await back(page);
-  await tap(page, 'Hilfe');
+  await tap(page, 'Hilfe & Support');
   await tap(page, 'Bezahlung');
   await back(page);
   await btn(page, 'Problem melden').click();
@@ -37,12 +44,12 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await back(page);
   await back(page);
 
-  await page.getByRole('button', { name: 'Benachrichtigungen', exact: true }).filter({ visible: true }).last().click();
+  // Postfach oben rechts: Benachrichtigungen
+  await inbox(page, 'Benachrichtigungen');
   await heading(page, 'Keine Benachrichtigungen');
   await back(page);
-
-  // Support-Chat: keine Schnellantworten für Lieferungen („Bitte klingeln“)
-  await tab(page, 'Nachrichten');
+  // Support-Chat über „Nachrichten“ in der Leiste: keine Schnellantworten für Lieferungen („Bitte klingeln“)
+  await page.getByRole('tab', { name: /^Nachrichten/ }).filter({ visible: true }).last().click();
   await tap(page, 'BringMove Support');
   await expect(page.getByRole('button', { name: 'Bitte klingeln.' })).toHaveCount(0);
   await page.getByPlaceholder('Nachricht schreiben …').filter({ visible: true }).fill('Hallo, kurze Frage');
@@ -50,8 +57,9 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await expect(page.getByText('Hallo, kurze Frage').filter({ visible: true })).toBeVisible();
   await back(page);
 
-  // Offene Anfrage ohne Angebote zurückziehen
-  await tab(page, 'Start');
+  // Offene Anfrage ohne Angebote zurückziehen – von der Übersicht aus (Nachrichten erneut antippen)
+  await home(page);
+  await expect(page.getByText('Marktplatz entdecken').filter({ visible: true })).toBeVisible();
   await createRequest(page, 'Regal');
   await btn(page, 'Anfrage veröffentlichen').click();
   await page.getByText('Regal', { exact: true }).filter({ visible: true }).last().click();
@@ -60,6 +68,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await btn(page, 'Stornieren').click();
   await expect(page.getByText('Anfrage zurückgezogen').filter({ visible: true }).first()).toBeVisible();
   await tab(page, 'Aufträge');
+  await btn(page, 'Vergangen').click();
   await expect(page.getByText('Storniert', { exact: true }).filter({ visible: true }).last()).toBeVisible();
   expect(errors).toEqual([]);
 });
