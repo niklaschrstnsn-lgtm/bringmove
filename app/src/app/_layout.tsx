@@ -13,12 +13,14 @@ import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesq
 import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, queryClient, useSession, useNotificationToasts } from '@/lib/session';
 import { Intro } from '@/components/Intro';
+import { useWebUpdates } from '@/lib/update';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Root() {
   const { ready } = useSession();
   useNotificationToasts();
+  useWebUpdates();
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, BricolageGrotesque_700Bold });
   const [intro, setIntro] = useState(true);
   const done = useCallback(() => setIntro(false), []);

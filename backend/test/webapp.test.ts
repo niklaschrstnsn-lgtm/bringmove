@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 // Web-App unter /app/: Startseite, Rückfall auf index.html für App-Routen, Manifest, Sicherheits-Header
 const dir = mkdtempSync(join(tmpdir(), 'bm-webapp-'));
-writeFileSync(join(dir, 'index.html'), '<!doctype html><html><head><title>BringMove</title></head><body><div id="root"></div></body></html>');
+writeFileSync(join(dir, 'index.html'), '<!doctype html><html><head><title>BringMove</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js" defer></script></body></html>');
 mkdirSync(join(dir, '_expo/static/js/web'), { recursive: true });
 writeFileSync(join(dir, '_expo/static/js/web/entry-abc.js'), 'console.log(1)');
 process.env.DB_PATH = ':memory:';
@@ -25,6 +25,14 @@ test('Web-App wird unter /app/ ausgeliefert, App-Routen fallen auf index.html zu
   r = await app.inject({ url: '/app/_expo/static/js/web/entry-abc.js' }); assert.equal(r.statusCode, 200); assert.match(String(r.headers['cache-control']), /immutable/);
   r = await app.inject({ url: '/app/manifest.webmanifest' }); assert.equal(r.json().start_url, '/app/');
   assert.equal((await app.inject({ url: '/api/gibtsnicht' })).statusCode, 404);
+});
+
+test('Alte App-Versionen: HTML nie zwischenspeichern, aktuelles JS-Paket in /api/meta', async () => {
+  for (const url of ['/app/', '/app/customer/order/o_1', '/app/market']) {
+    const r = await app.inject({ url }); assert.equal(r.statusCode, 200); assert.equal(r.headers['cache-control'], 'no-store', url);
+  }
+  const meta = (await app.inject({ url: '/api/meta' })).json();
+  assert.equal(meta.webBundle, '/_expo/static/js/web/entry-abc.js');
 });
 
 test('Mit Web-App führt der Bestätigungslink in die App (/app/email-confirm)', async () => {

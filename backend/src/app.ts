@@ -52,9 +52,11 @@ function homeAddress(uid: string) {
 }
 
 let webAppFallback: ((reply: any) => any) | null = null;
+/** Aktuelles JS-Paket der Web-App (z. B. /app/_expo/static/js/web/entry-abc.js) – alte, noch offene App-Versionen laden sich damit neu (app/src/lib/update.ts) */
+let webBundle: string | null = null;
 
 export async function buildApp(): Promise<FastifyInstance> {
-  webAppFallback = null;
+  webAppFallback = null; webBundle = null;
   const app = Fastify({ trustProxy: config.trustProxy, logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
@@ -72,7 +74,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null }));
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, webBundle }));
 
   /* ================= Konto ================= */
   function me(uid: string) {
@@ -672,7 +674,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8').replace('</head>',
       '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1E40AF"><meta name="apple-mobile-web-app-capable" content="yes">' +
       '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="/app/apple-touch-icon.png"></head>');
-    const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(indexHtml); };
+    webBundle = /\/_expo\/static\/js\/web\/[^"']+\.js/.exec(indexHtml)?.[0] ?? null;
+    // no-store: Browser dürfen die Startseite auch beim Zurückblättern nicht aus dem Speicher holen (sonst startet eine alte Version)
+    const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(indexHtml); };
     app.get('/app', async (_req, reply) => reply.redirect('/app/'));
     // Groß-/Kleinschreibung: /App, /APP/… → /app/… (sonst 404)
     app.addHook('onRequest', async (req, reply) => {
@@ -686,7 +690,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));
     await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,
-      setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=300'); } });
+      setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : /\.html$/.test(path) ? 'no-store' : 'public, max-age=300'); } });
     webAppFallback = sendIndex;
   }
 
