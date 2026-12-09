@@ -1,7 +1,7 @@
 /* Marktplatz: Filter (Preis, Zustand, Umkreis), Suchauftrag speichern, Benachrichtigung bei neuem Treffer,
  * Kontaktdaten-Hinweis im Marktplatz-Chat */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics } from './helpers';
+import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -59,7 +59,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
 
   // Käuferin: Benachrichtigung → gespeicherte Suche mit Filtern → Inserat → Chat mit Telefonnummer
   await login(page, sucher);
-  await page.getByRole('button', { name: 'Benachrichtigungen', exact: true }).filter({ visible: true }).last().click();
+  await inbox(page, 'Benachrichtigungen');
   await tap(page, 'Neuer Treffer für „sofa“');
   await expect(page.getByText('1 Inserat').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Filter (2)').filter({ visible: true })).toBeVisible();

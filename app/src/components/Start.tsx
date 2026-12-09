@@ -4,7 +4,7 @@ import { LEGAL_LABEL, openLegal } from '@/lib/legal';
 import { Image, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui';
+import { Bell, Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui';
 import { FadeIn } from './anim';
 import { C, shadow } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
@@ -13,7 +13,7 @@ import { useNow } from '@/lib/hooks';
 import { hm, short, greeting } from '@/lib/format';
 
 export const LOGO = require('@/assets/images/brand/logo-full.png');
-const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
+export const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
 const CAR = require('@/assets/images/brand/promo-car.jpg');
 export const LOGO_RATIO = 1200 / 269;
 
@@ -35,9 +35,7 @@ export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: stri
         <Pressable onPress={onMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, justifyContent: 'center' }}><Icon name="menu" size={28} /></Pressable>
         <Logo height={Math.min(46, w * 0.115)} />
         <View style={{ width: 40, alignItems: 'flex-end' }}>
-          {me ? <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel="Benachrichtigungen">
-            <Icon name="bell" size={27} />{me.unreadNotifications > 0 && <View style={{ position: 'absolute', top: -1, right: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#E5322D', borderWidth: 2, borderColor: '#fff' }} />}
-          </Pressable> : null}
+          {me ? <Bell /> : null}
         </View>
       </View>
       <View style={{ paddingHorizontal: 22, paddingTop: Math.max(4, h * 0.03) }}>
@@ -206,7 +204,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
   ];
   const user = [
     item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
-    item('msg', 'Nachrichten', () => router.push('/customer/messages')), item('bell', 'Benachrichtigungen', () => router.push('/notifications')),
+    item('msg', 'Nachrichten', () => router.push({ pathname: '/inbox', params: { tab: 'messages' } })), item('bell', 'Benachrichtigungen', () => router.push({ pathname: '/inbox', params: { tab: 'notifications' } })),
     item('user', 'Profil', () => router.push('/customer/profile')), item('headset', 'Hilfe', () => router.push('/help')),
     item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),
   ];

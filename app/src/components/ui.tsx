@@ -46,14 +46,21 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   if (!token) return <View style={st.header}>{left}<Pressable onPress={() => router.push(`/login?role=${role}`)} style={st.pillBtn}><T w="semibold" size={16} color="#fff">Anmelden</T></Pressable></View>;
   return (
     <View style={st.header}>{left}
-      <View style={[st.row, { gap: 14 }]}><Bell count={me?.unreadNotifications ?? 0} />
+      <View style={[st.row, { gap: 14 }]}><Bell />
         <Pressable onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
       </View>
     </View>
   );
 }
-export function Bell({ count }: { count: number }) {
-  return <Pressable onPress={() => router.push('/notifications')} accessibilityRole="button" accessibilityLabel="Benachrichtigungen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={26} />{count > 0 && <View style={st.bellDot} />}</Pressable>;
+/** Postfach oben rechts. Kunden haben „Nachrichten“ unten in der Leiste → hier nur Benachrichtigungen; Fahrer: alles Ungelesene. `count` wird nicht mehr gebraucht. */
+export function Bell(_: { count?: number }) {
+  const { me } = useSession();
+  const customer = me?.role === 'customer';
+  const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
+  return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={n ? `Postfach, ${n} neu` : 'Postfach'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name="mail" size={26} />
+    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
+  </Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
   return (

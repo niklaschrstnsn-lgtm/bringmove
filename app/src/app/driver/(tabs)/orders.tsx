@@ -32,7 +32,7 @@ export default function DriverOrders() {
   if (filter === 'Storniert') hist = hist.filter(o => o.status === 'cancelled');
   if (filter === 'Problem/Klärung') hist = hist.filter(o => cases.data?.some(c => c.orderId === o.id));
   return (
-    <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell count={me?.unreadNotifications ?? 0} />} />} onRefresh={refreshAll}>
+    <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: 'In der Nähe' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Fahrten' }]} />
       {seg === 'near' && <>
         <Pressable onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>

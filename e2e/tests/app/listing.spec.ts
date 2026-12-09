@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, fillRequest } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, fillRequest, inbox } from './helpers';
 
 test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer bestätigt', async ({ page }) => {
   const errors = watchErrors(page);
@@ -40,8 +40,9 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
 
   // Fahrer: Nachricht lesen, Buchung bestätigen
   await login(page, fahrer);
-  await tap(page, 'Nachrichten');
+  await inbox(page, 'Nachrichten');
   await expect(page.getByText(/Passt mein Gegenstand\?/).filter({ visible: true }).first()).toBeVisible();
+  await back(page);
   await page.getByText('Start', { exact: true }).filter({ visible: true }).last().click();
   await btn(page, 'Online gehen').click();
   await page.getByText('Stehlampe', { exact: true }).filter({ visible: true }).last().click();

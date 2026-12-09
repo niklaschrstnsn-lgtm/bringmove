@@ -1,16 +1,16 @@
 /*
- * Startseite für angemeldete Kunden (mit Tab-Leiste).
- * Kompakter Kopf (Logo, Benachrichtigungen, Profilbild) statt der Landingpage für Gäste:
- * Begrüßung · Hauptaktion · nächste Aufgabe · laufende Aufträge · Fahrer mit Festpreis · Hilfe.
+ * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
+ * Kopf (Logo + Satz, Postfach, Profilbild) · Begrüßungsbild · die zwei Bereiche Transport und Marktplatz
+ * · nächste Aufgabe · laufende Aufträge · Fahrer mit Festpreis.
  */
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ImageBackground, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Icon, IconFill, NumSteps, Sheet, T, Task, ToastView, MAX_W } from './ui';
+import { Avatar, Bell, Button, Card, Icon, IconFill, Sheet, T, Task, ToastView, MAX_W } from './ui';
 import { FadeIn } from './anim';
-import { BookButton, Logo, RunningOrders } from './Start';
+import { HERO, Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
 import { C, shadow } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
@@ -98,12 +98,11 @@ function Header() {
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
       <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 }}>
-        <Logo height={30} />
-        <View style={{ flex: 1 }} />
-        <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Benachrichtigungen">
-          <Icon name="bell" size={26} />
-          {!!me?.unreadNotifications && <View style={{ position: 'absolute', top: -1, right: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: '#E5322D', borderWidth: 2, borderColor: '#fff' }} />}
-        </Pressable>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Logo height={28} />
+          <T size={12} color={C.navySoft} numberOfLines={1}>Du kaufst etwas. Wir bringen es zu dir.</T>
+        </View>
+        <Bell />
         <Pressable onPress={() => router.push('/customer/profile')} hitSlop={6} accessibilityLabel="Profil">
           <Avatar initials={me?.initials ?? ''} uri={me?.avatarUrl} size={36} />
         </Pressable>
@@ -112,14 +111,27 @@ function Header() {
   );
 }
 
-function Shortcut({ icon, label, onPress }: { icon: 'doc' | 'msg' | 'headset' | 'box'; label: string; onPress: () => void }) {
+/** Begrüßung auf dem Startbild (Himmel oben, Text dunkel) */
+function Welcome({ title }: { title: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => [{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, ...shadow }, pressed && { opacity: 0.7 }]}>
-      <Icon name={icon} size={26} color={C.blue} /><T w="semibold" size={13.5} color={C.navy} center>{label}</T>
-    </Pressable>
+    <ImageBackground source={HERO} resizeMode="cover" accessibilityRole="header" style={{ height: 190, borderRadius: 22, overflow: 'hidden', padding: 18, ...shadow }} imageStyle={{ borderRadius: 22 }}>
+      <T w="extrabold" size={25} color={C.navy} style={{ letterSpacing: -0.5 }}>{title}</T>
+      <T w="semibold" size={15} color={C.navy} style={{ marginTop: 2 }}>Transportieren. Kaufen. Verkaufen.</T>
+    </ImageBackground>
   );
 }
+
+/** Einer der zwei Bereiche: großer Einstieg mit Symbol */
+function Area({ icon, title, text, onPress }: { icon: 'truck' | 'tag'; title: string; text: string; onPress: () => void }) {
+  return (
+    <Card onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
+      <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={32} color={C.blue} /></View>
+      <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17.5} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
+      <Icon name="right" size={22} color={C.blue} />
+    </Card>
+  );
+}
+
 
 export function CustomerHome() {
   const { me, logout } = useSession();
@@ -136,22 +148,20 @@ export function CustomerHome() {
     <View style={{ flex: 1, backgroundColor: BG }}>
       <Header />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
-        <FadeIn>
-          <T w="extrabold" size={26} color={C.navy} style={{ letterSpacing: -0.5 }}>{greeting(now, me.firstName)}</T>
-          <T size={15} color={C.muted} style={{ marginTop: 2 }}>{running.length ? `${running.length} laufende${running.length === 1 ? 'r Auftrag' : ' Aufträge'}` : 'Was dürfen wir für dich transportieren?'}</T>
+        <FadeIn><Welcome title={greeting(now, me.firstName)} /></FadeIn>
+        <FadeIn delay={60} style={{ gap: 12 }}>
+          <Area icon="truck" title="Transport anfragen" text="Geprüfte Fahrer holen ab und liefern – auch deine Einkäufe." onPress={book} />
+          <Area icon="tag" title="Marktplatz entdecken" text="Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung." onPress={() => router.navigate(marketPath(me) as any)} />
         </FadeIn>
 
         {me.registration.done < me.registration.steps && (
-          <Card padded style={{ alignItems: 'center', gap: 10, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
-            <IconFill name="info" size={26} /><T w="bold" size={18} color={C.navy}>Registrierung abschließen</T>
-            <T center>Bestätige noch deine Handynummer,{'\n'}damit du Transporte anfragen kannst.</T>
-            <View style={{ width: '80%' }}><NumSteps labels={Array.from({ length: me.registration.steps }, () => '')} done={me.registration.done - 1} /></View>
-            <T size={13} color={C.muted}>{me.registration.done} von {me.registration.steps} Schritten erledigt</T>
-            <Button label="Jetzt abschließen" onPress={() => router.push('/customer/verify')} style={{ alignSelf: 'stretch' }} />
+          <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
+            <IconFill name="info" size={24} />
+            <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy}>Registrierung abschließen</T><T size={13.5} color={C.muted}>Handynummer bestätigen · {me.registration.done} von {me.registration.steps} erledigt</T></View>
+            <T w="semibold" size={14} color={C.blue}>Weiter</T><Icon name="right" size={18} color={C.blue} />
           </Card>
         )}
 
-        <FadeIn delay={80}><BookButton onPress={book} /></FadeIn>
         <NextTask active={running} unrated={unrated} />
         {running.length ? <RunningOrders orders={running} /> : (
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
@@ -160,13 +170,7 @@ export function CustomerHome() {
           </Card>
         )}
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Shortcut icon="doc" label="Verlauf" onPress={() => router.push('/customer/past')} />
-          <Shortcut icon="msg" label="Nachrichten" onPress={() => router.push('/customer/messages')} />
-          <Shortcut icon="headset" label="Hilfe" onPress={() => router.push('/help')} />
-        </View>
 
-        <FadeIn delay={140}><MarketEntry /></FadeIn>
         <FadeIn delay={160}><ListingsPreview /></FadeIn>
 
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>

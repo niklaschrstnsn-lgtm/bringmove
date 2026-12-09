@@ -76,6 +76,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   // Kunde: Übergabe bestätigt → bewerten → Beleg mit Endpreis (Fahrerpreis + 2 € Servicepauschale)
   await login(page, kunde);
   await page.getByText('Aufträge', { exact: true }).last().click();
+  await page.getByRole('button', { name: 'Vergangen' }).filter({ visible: true }).last().click();
   await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   await expect(page.getByText(/Zugestellt|Übergabe bestätigt/).filter({ visible: true }).first()).toBeVisible();
   const rate = page.getByRole('button', { name: /bewerten/ }).filter({ visible: true });
