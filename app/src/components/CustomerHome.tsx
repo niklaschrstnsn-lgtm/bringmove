@@ -1,16 +1,16 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
- * Kopf (Logo + Satz, Postfach, Profilbild) · Begrüßungsbild · die zwei Bereiche Transport und Marktplatz
+ * Kopf (Logo, Postfach, Profilbild) · blaue Begrüßungskarte · die zwei Bereiche Transport und Marktplatz
  * · nächste Aufgabe · laufende Aufträge · Fahrer mit Festpreis.
  */
 import { useState } from 'react';
-import { ImageBackground, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Bell, Button, Card, Icon, IconFill, Sheet, T, Task, ToastView, MAX_W } from './ui';
 import { FadeIn } from './anim';
-import { HERO, Logo, RunningOrders } from './Start';
+import { Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
 import { C, shadow } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
@@ -98,10 +98,8 @@ function Header() {
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
       <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Logo height={28} />
-          <T size={12} color={C.navySoft} numberOfLines={1}>Du kaufst etwas. Wir bringen es zu dir.</T>
-        </View>
+        <Logo height={30} />
+        <View style={{ flex: 1 }} />
         <Bell />
         <Pressable onPress={() => router.push('/customer/profile')} hitSlop={6} accessibilityLabel="Profil">
           <Avatar initials={me?.initials ?? ''} uri={me?.avatarUrl} size={36} />
@@ -111,13 +109,15 @@ function Header() {
   );
 }
 
-/** Begrüßung auf dem Startbild (Himmel oben, Text dunkel) */
+/** Begrüßung: blaue Karte mit dezenten Kreisen (ohne Foto) */
 function Welcome({ title }: { title: string }) {
   return (
-    <ImageBackground source={HERO} resizeMode="cover" accessibilityRole="header" style={{ height: 190, borderRadius: 22, overflow: 'hidden', padding: 18, ...shadow }} imageStyle={{ borderRadius: 22 }}>
-      <T w="extrabold" size={25} color={C.navy} style={{ letterSpacing: -0.5 }}>{title}</T>
-      <T w="semibold" size={15} color={C.navy} style={{ marginTop: 2 }}>Transportieren. Kaufen. Verkaufen.</T>
-    </ImageBackground>
+    <View accessibilityRole="header" style={{ borderRadius: 22, overflow: 'hidden', padding: 20, paddingVertical: 24, backgroundColor: C.blue, ...shadow }}>
+      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -50, width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.10)' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: 50, bottom: -70, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.07)' }} />
+      <T w="extrabold" size={25} color="#fff" style={{ letterSpacing: -0.5 }}>{title}</T>
+      <T w="semibold" size={15} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>Transportieren. Kaufen. Verkaufen.</T>
+    </View>
   );
 }
 
