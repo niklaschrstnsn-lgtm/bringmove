@@ -58,7 +58,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 ## 5. Technik-Hinweise für ein neues Konto
 - **GitHub:** Das andere Konto braucht Zugriff auf `niklaschrstnsn-lgtm/bringmove`, also dasselbe GitHub-Konto verbinden bzw. die Claude-GitHub-App auf das Repo lassen. Ohne Zugriff kann die Sitzung nicht pushen.
 - **Branch:** Jede Sitzung bekommt ihren eigenen Arbeitsbranch. Darauf committen, PR nach `main` öffnen und selbst mergen (siehe 1.).
-- **Demo-Artifact:** Die bisherigen Demo-Artifacts gehören dem alten Konto und lassen sich aus einem neuen Konto **nicht** ändern.
+- **Demo-Artifact:** Erledigt 09.12.2026: neues Artifact „BringMove App“ https://claude.ai/artifact/59RuLSV7o6174ZSXBJ1DCB (Slug `2191d9f5-c3d6-4628-86b7-65d2d9c94e88`) – ab jetzt dorthin veröffentlichen. Die älteren Demo-Artifacts gehören anderen Konten und lassen sich von dort aus **nicht** ändern. Falls auch dieses nicht erreichbar ist:
   - Im neuen Konto einmal mit `node demo/build.mjs` (im Hauptordner) bauen.
   - Mit `publish_files` (ohne Slug, alle Dateien aus `demo/dist`) ein **neues** Artifact „BringMove App“ anlegen.
   - Den neuen Link und Slug in `CLAUDE.md` eintragen und dem Eigentümer den Link schicken. Danach immer mit diesem Slug neu veröffentlichen (`publish_files` mit `base_version`, neue `js/entry-*.js` hochladen, die alte entfernen).
