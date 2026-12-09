@@ -18,6 +18,8 @@ export const config = {
   publicUrl: (env.PUBLIC_URL ?? `http://localhost:${env.PORT ?? 4000}`).replace(/\/$/, ''),
   dbPath: env.DB_PATH ?? 'data/bringmove.db',
   uploadDir: env.UPLOAD_DIR ?? 'data/uploads',
+  /** Tägliche Datensicherung neben der Datenbank: so viele Tage aufheben (0 = aus) */
+  backupDays: Number(env.BACKUP_DAYS ?? 7),
   jwtSecret: env.JWT_SECRET ?? (env.NODE_ENV === 'production' ? '' : devSecret()),
   tokenTtlDays: Number(env.TOKEN_TTL_DAYS ?? 30),
   /** Entwicklungsmodus: SMS landen im Outbox-Log, Prüfungen können automatisch bestätigt werden */

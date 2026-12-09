@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
+import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
@@ -137,6 +138,8 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.post('/api/auth/register', async req => {
     const b = B(req);
+    // Massen-Registrierung bremsen (nur im Betrieb – Tests und Demo legen viele Konten von einer Adresse an)
+    if (!config.dev) throttle('register:' + req.ip, 10, 60 * 60_000, 'Von deinem Anschluss wurden gerade sehr viele Konten angelegt. Bitte versuche es in einer Stunde noch einmal.');
     const email = str(b, 'email', { max: 120 }).toLowerCase(); if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
     if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'BringMove ist noch in der Testphase. Bitte gib einen gültigen Einladungscode ein.');
     if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
@@ -331,6 +334,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Fotos ================= */
   app.post('/api/uploads', async req => {
     const a = requireAuth(req);
+    throttle('upload:' + a.userId, 120, 60 * 60_000, 'Du hast in der letzten Stunde sehr viele Fotos hochgeladen. Bitte warte etwas.');
     const file = await req.file() ?? fail(400, 'no_file', 'Keine Datei gesendet.');
     if (!/^image\/(jpeg|png|webp|heic)$/.test(file!.mimetype)) fail(400, 'type', 'Nur Fotos (JPG, PNG, WEBP, HEIC) sind erlaubt.');
     const name = `${randomBytes(16).toString('hex')}${extname(file!.filename || '') || '.jpg'}`;
@@ -543,6 +547,14 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     const body = str(B(req), 'body', { max: 1000 });
+    // Spam-Schutz: Support-Chat ausgenommen (dort soll niemand ausgebremst werden)
+    if (!thread.startsWith('support:')) {
+      throttle('msgmin:' + a.userId, 20, 60_000, 'Du schreibst gerade sehr schnell. Bitte warte einen Moment.');
+      throttle('msgday:' + a.userId, 400, 24 * 60 * 60_000, 'Du hast heute sehr viele Nachrichten geschrieben. Morgen geht es weiter – bei Fragen hilft dir der Support.');
+      // neue Unterhaltungen zu Inseraten: höchstens 30 pro Tag (typisches Spam-Muster)
+      if ((thread.startsWith('item:') || thread.startsWith('listing:')) && !one('SELECT 1 FROM messages WHERE thread = ? AND sender_id = ?', thread, a.userId))
+        throttle('msgnew:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Anbieter angeschrieben. Bitte versuche es morgen noch einmal.');
+    }
     const lt = listingThreadAccess(a.userId, thread);
     if (lt) notify(lt.other, { type: 'message', title: userNameSafe(a.userId), body: `Zu „${lt.listing.title}“: ${body.slice(0, 100)}`, link: { screen: 'chat', params: { thread } } });
     const it = itemThreadAccess(a.userId, thread);
@@ -649,6 +661,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
   registerJob('documents.cleanup', 'Datenschutz: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen', 6 * 3600_000, () => cleanupDocuments());
   registerJob('locations.cleanup', 'Datenschutz: alte Fahrer-Standorte ohne laufende Fahrt löschen', 3600_000, () => O.cleanupLocations());
+  if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
   // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf
   if (!process.env.NODE_TEST_CONTEXT) app.addHook('onResponse', async () => { pokeJobs(); });
