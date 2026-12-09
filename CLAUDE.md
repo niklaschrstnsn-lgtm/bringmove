@@ -71,6 +71,8 @@ Neue Abläufe als Klicktest in `e2e/` ergänzen. Achtung: Klicks testen, nicht n
 
 - **Löschfristen + Buchungsknopf (08.12.2026):** Job `documents.cleanup` (`cleanupDocuments` in `documents.ts`) löscht `id_back`/`license_front`/`license_back` 30 Tage nach Freigabe (`drivers.verified_at`); `id_front` (Selfie-Abgleich), `selfie`, `trade_license` bleiben. Fahrer-Standort: `forgetLocation` (Listener auf delivered/cancelled in `orders.ts`) + Job `locations.cleanup` (24 h ohne laufende Fahrt). Demo-Shim hat `unlinkSync`. Verbindlicher Knopf heißt „Zahlungspflichtig buchen“ (Angebot: „Angebot wählen“ → Sheet „Buchung abschließen“; Festpreis-Direktbuchung letzter Schritt). Tests `backend/test/privacy-cleanup.test.ts`.
 
+- **Intro (09.12.2026):** `components/Intro.tsx` auf weißem Grund, Logo als Vektor nachgezeichnet und Stück für Stück aufgebaut (Striche → Paket → Route mit Wegpunkt → Nadel + Ring → Schriftzug), ein Zeitwert per `requestAnimationFrame` steuert alles; natives Startbild weiß (`splash-blank.png`).
+
 - **Marktplatz-Suchleiste (08.12.2026):** `screens/Market.tsx` hat oben einen festen Suchkopf (`SearchHeader`: Live-Suche nach 350 ms, Ort/Umkreis-Knopf öffnet Filter, Glocke/Etikett), „Zuletzt gesucht“ (lokal, `bringmove.market.recent`), Schnellfilter-Chips (Filter, Mit Lieferung, Zu verschenken, Gesuche), Kategorie-Kacheln (`CatTile`, Symbole `CAT_ICON`, Kurznamen `CAT_SHORT`), Vorschläge beim Tippen `GET /api/market/suggest?q=` (`suggest` in `market.ts`: echte Titel + Kategorien). Bestätigungs-Mail führt mit `WEBAPP_DIR` nach `/app/email-confirm` (`app/email-confirm.tsx`).
 
 ## Zusammenarbeit mit dem Website-Chat
