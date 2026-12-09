@@ -38,7 +38,7 @@
     const isJson = (res.headers.get('content-type') || '').includes('json');
     const data = isJson ? await res.json() : await res.text();
     if (res.status === 401 && path !== '/staff/login') { logout(true); throw new Error('Bitte melde dich erneut an.'); }
-    if (!res.ok) throw new Error((data && data.message) || 'Fehler ' + res.status);
+    if (!res.ok) { const e = new Error((data && data.message) || 'Fehler ' + res.status); e.code = data && data.error; throw e; }
     return data;
   }
   /** Führt eine Aktion aus, zeigt Erfolg oder Fehler und lädt die Ansicht neu */
@@ -85,6 +85,42 @@
   function logout(expired) { if (!expired && token) api('POST', '/staff/logout').catch(() => {}); token = null; me = null; store.set('bm-staff', null); loginMsg = expired ? 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' : ''; if (location.hash && location.hash !== '#') location.hash = ''; else renderLogin(); }
 
   /* ---------- Anmeldung ---------- */
+  /** Karte „Zwei-Faktor-Anmeldung“ auf „Mein Zugang“ */
+  async function twoFactorCard() {
+    const st = await api('GET', '/staff/me');
+    const err = el('p', { class: 'error', role: 'alert' });
+    const card = el('div', { class: 'card', style: 'max-width:520px' });
+    const pwIn = el('input', { id: 'tfp', type: 'password', autocomplete: 'current-password' });
+    const codeIn = el('input', { id: 'tfc', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '123456' });
+    const fail = x => { err.textContent = x.message; };
+    if (st.twoFactor) {
+      card.append(el('h2', {}, 'Zwei-Faktor-Anmeldung ', pill('eingeschaltet', 'green')),
+        el('p', { class: 'muted small' }, 'Bei jeder Anmeldung fragt die Konsole zusätzlich nach dem Code aus deiner Authenticator-App.'),
+        el('details', {}, el('summary', { class: 'small' }, 'Ausschalten'),
+          el('label', { for: 'tfp' }, 'Passwort'), pwIn, el('label', { for: 'tfc' }, 'Aktueller Code'), codeIn, err,
+          el('button', { class: 'danger', onclick: async () => { err.textContent = ''; try { await api('POST', '/staff/me/2fa/disable', { password: pwIn.value, code: codeIn.value }); toast('Zwei-Faktor-Anmeldung ausgeschaltet'); render(); } catch (x) { fail(x); } } }, 'Ausschalten')));
+      return card;
+    }
+    const step2 = el('div');
+    card.append(el('h2', {}, 'Zwei-Faktor-Anmeldung ', pill('aus', 'orange')),
+      el('p', { class: 'small' }, 'Schützt die Konsole, auch wenn jemand dein Passwort kennt. Du brauchst eine Authenticator-App auf dem Handy (z. B. Google Authenticator, Microsoft Authenticator oder 1Password). Empfohlen für alle Zugänge, besonders für Inhaber.'),
+      el('label', { for: 'tfp' }, 'Passwort zur Bestätigung'), pwIn, err,
+      el('button', { onclick: async () => {
+        err.textContent = '';
+        try {
+          const r = await api('POST', '/staff/me/2fa/setup', { password: pwIn.value });
+          step2.replaceChildren(
+            el('p', { class: 'small', style: 'margin-top:14px' }, '1. Öffne die App und füge ein Konto hinzu – am Handy reicht ein Tipp auf den Link, sonst den Schlüssel von Hand eingeben:'),
+            el('p', {}, el('a', { href: r.url }, 'In Authenticator-App öffnen')),
+            el('p', { class: 'mono', style: 'font-size:16px;letter-spacing:1px;word-break:break-all' }, r.secret.replace(/(.{4})/g, '$1 ').trim()),
+            el('label', { for: 'tfc' }, '2. Code aus der App eingeben'), codeIn,
+            el('button', { onclick: async () => { err.textContent = ''; try { await api('POST', '/staff/me/2fa/enable', { code: codeIn.value }); toast('Zwei-Faktor-Anmeldung eingeschaltet'); render(); } catch (x) { fail(x); } } }, 'Einschalten'),
+            el('p', { class: 'muted small' }, 'Danach sind deine anderen Geräte abgemeldet. Handy verloren? Ein Inhaber kann die Zwei-Faktor-Anmeldung unter „Team“ zurücksetzen.'));
+          step2.append(err); codeIn.focus();
+        } catch (x) { fail(x); }
+      } }, 'Einrichten'), step2);
+    return card;
+  }
   // Hinweis für die nächste Login-Ansicht (übersteht den Seitenwechsel beim Abmelden)
   let loginMsg = '';
   function renderLogin(msg = loginMsg) {
@@ -93,13 +129,16 @@
     const email = el('input', { type: 'email', id: 'email', autocomplete: 'username', required: true });
     const pw = el('input', { type: 'password', id: 'pw', autocomplete: 'current-password', required: true });
     const keep = el('input', { type: 'checkbox', id: 'keep' });
+    // Zwei-Faktor: Codefeld erscheint, sobald der Server nach dem Code fragt
+    const code = el('input', { id: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '123456' });
+    const codeBox = el('div', { hidden: true }, el('label', { for: 'code' }, 'Code aus deiner Authenticator-App'), code);
     const form = el('form', { class: 'card login', onsubmit: async e => {
       e.preventDefault(); err.textContent = '';
-      try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value }); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
-      catch (x) { err.textContent = x.message; }
+      try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value, code: codeBox.hidden ? undefined : code.value.trim() }); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
+      catch (x) { if (x.code === 'code_required') { codeBox.hidden = false; code.focus(); } else if (x.code === 'invalid_code') code.select(); err.textContent = x.message; }
     } },
       el('div', { class: 'logo' }, 'BringMove'), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
-      el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw,
+      el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw, codeBox,
       el('label', { for: 'keep', class: 'row small', style: 'gap:8px;margin-top:12px;font-weight:500' }, keep, 'Auf diesem Gerät angemeldet bleiben (nur eigenes Handy)'),
       el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')), err);
     $app.replaceChildren(form); email.focus();
@@ -118,7 +157,7 @@
       el('div', { class: 'brand' }, 'BringMove', el('small', {}, 'Support-Konsole')),
       NAV.filter(([, , p]) => !p || can(p)).map(([href, label]) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => side.classList.remove('open') }, label,
         counts && counts[href] ? el('span', { class: 'badge-n' }, counts[href]) : null)),
-      el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0' }, 'Passwort ändern') : null, el('button', { onclick: () => logout() }, 'Abmelden')));
+      el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0' }, 'Mein Zugang') : null, el('button', { onclick: () => logout() }, 'Abmelden')));
     const menu = el('button', { class: 'secondary menu-btn', onclick: () => side.classList.toggle('open'), 'aria-label': 'Menü öffnen' }, '☰ Menü');
     $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, menu, content)));
   }
@@ -590,10 +629,11 @@
       const list = await api('GET', '/staff/team');
       const ROLES = [['owner', 'Inhaber'], ['admin', 'Administration'], ['support', 'Support'], ['viewer', 'Nur lesen']];
       const manage = can('staff.manage');
-      const out = [el('h1', {}, 'Team'), el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Offene Tickets', ''].map(h => el('th', {}, h)))),
+      const out = [el('h1', {}, 'Team'), el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', '2FA', 'Offene Tickets', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, list.map(s => el('tr', {}, el('td', {}, s.name, s.id === me.id ? el('span', { class: 'muted small' }, ' (du)') : null), el('td', {}, s.email),
           el('td', {}, manage && s.id !== me.id && s.active ? el('select', { 'aria-label': 'Rolle von ' + s.name, onchange: e => act(() => api('PATCH', '/staff/team/' + s.id, { role: e.target.value }), 'Rolle geändert') },
             ROLES.map(([v, l]) => el('option', { value: v, selected: v === s.role }, l))) : pill(s.roleLabel, s.active ? 'blue' : 'red')),
+          el('td', {}, s.twoFactor ? pill('an', 'green') : pill('aus', ''), manage && s.twoFactor && s.id !== me.id ? el('button', { class: 'secondary', style: 'margin-left:6px', onclick: () => { if (confirm(`Zwei-Faktor-Anmeldung von ${s.name} zurücksetzen (z. B. Handy verloren)? Laufende Sitzungen enden.`)) act(() => api('POST', `/staff/team/${s.id}/2fa-reset`), '2FA zurückgesetzt'); } }, 'Zurücksetzen') : null),
           el('td', {}, s.openTickets),
           el('td', {}, manage && s.id !== me.id ? (s.active ? el('button', { class: 'danger', onclick: () => { if (confirm(`Zugang von ${s.name} entziehen? Laufende Sitzungen enden sofort.`)) act(() => api('PATCH', '/staff/team/' + s.id, { active: false }), 'Zugang entzogen'); } }, 'Zugang entziehen')
             : el('button', { class: 'secondary', onclick: () => act(() => api('PATCH', '/staff/team/' + s.id, { active: true }), 'Zugang wieder aktiv') }, 'Reaktivieren')) : null))))))];
@@ -615,7 +655,7 @@
         password: el('input', { id: 'pn', type: 'password', autocomplete: 'new-password', required: true }),
         repeat: el('input', { id: 'pr', type: 'password', autocomplete: 'new-password', required: true }) };
       const err = el('p', { class: 'error', role: 'alert' });
-      return [el('h1', {}, 'Passwort ändern'),
+      return [el('h1', {}, 'Mein Zugang'), await twoFactorCard(), el('h2', { style: 'margin-top:24px' }, 'Passwort ändern'),
         el('form', { class: 'card', style: 'max-width:520px', onsubmit: async e => {
           e.preventDefault(); err.textContent = '';
           if (f.password.value !== f.repeat.value) { err.textContent = 'Die beiden neuen Passwörter stimmen nicht überein.'; return; }

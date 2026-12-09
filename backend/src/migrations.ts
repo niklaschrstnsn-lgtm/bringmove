@@ -220,6 +220,10 @@ export const MIGRATIONS: Migration[] = [
     // Kaufablauf: Zahlungsfrist (Erinnerung), Erinnerung vor dem automatischen Abschluss, Teilerstattung im Streitfall
     id: '2026-12-10-02-purchase-flow',
     up: db => { addCols(db, 'purchases', ['pay_reminder_at INTEGER', 'confirm_reminder_at INTEGER', 'partial_refund_cents INTEGER']); },
+  },  {
+    // Zwei-Faktor-Anmeldung (TOTP) für Mitarbeitende der Konsole; Schlüssel verschlüsselt (payouts.ts encrypt)
+    id: '2026-12-10-03-staff-2fa',
+    up: db => { addCols(db, 'users', ['totp_secret TEXT', 'totp_pending TEXT', 'totp_enabled_at INTEGER', 'totp_last_step INTEGER']); },
   },
 ];
 
