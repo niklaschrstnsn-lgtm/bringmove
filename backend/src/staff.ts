@@ -13,6 +13,8 @@ import { resolve } from 'node:path';
 import { companyReviewData, listCompanyIds } from './company.ts';
 import { assertTradeReady, tradeOut } from './trade.ts';
 import { reviewSelfie } from './documents.ts';
+import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
+import { encrypt, decrypt } from './payouts.ts';
 import { listPayments, refundOrder } from './payments.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
@@ -107,7 +109,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const u = one('SELECT id, email, first_name, last_name, created_at FROM users WHERE id = ?', uid)!;
     const role = staffRoleOf(uid);
     const s = one('SELECT active FROM staff WHERE user_id = ?', uid);
-    return { id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, role: role ?? one('SELECT staff_role FROM staff WHERE user_id = ?', uid)?.staff_role, roleLabel: role ? ROLE_LABEL[role] : 'Deaktiviert', active: s ? !!s.active : true, createdAt: u.created_at };
+    const tf = one('SELECT totp_enabled_at FROM users WHERE id = ?', uid);
+    return { id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, role: role ?? one('SELECT staff_role FROM staff WHERE user_id = ?', uid)?.staff_role, roleLabel: role ? ROLE_LABEL[role] : 'Deaktiviert', active: s ? !!s.active : true, createdAt: u.created_at, twoFactor: !!tf?.totp_enabled_at };
   };
 
   /* ===== Anmeldung ===== */
@@ -117,6 +120,13 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const u = one(`SELECT * FROM users WHERE email = ? AND deleted_at IS NULL`, email);
     if (!u || u.role !== 'admin' || !verifyPassword(String(b.password ?? ''), u.password_hash)) { failedAttempt(email); fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.'); }
     const role = staffRoleOf(u!.id) ?? fail(403, 'staff_inactive', 'Dein Mitarbeiterzugang ist deaktiviert.');
+    // Zwei-Faktor: nach richtigem Passwort zusätzlich der Code aus der Authenticator-App
+    if (u!.totp_enabled_at) {
+      if (b.code === undefined || b.code === '') fail(401, 'code_required', 'Bitte gib den 6-stelligen Code aus deiner Authenticator-App ein.');
+      const step = verifyCode(decrypt(u!.totp_secret), b.code, u!.totp_last_step ?? -1);
+      if (step === null) { failedAttempt(email); fail(401, 'invalid_code', 'Der Code stimmt nicht oder wurde schon benutzt. Nimm den aktuellen Code aus der App.'); }
+      run('UPDATE users SET totp_last_step = ? WHERE id = ?', step, u!.id);
+    }
     clearHits('stafflogin:' + email);
     const s = createSession(u!.id, 'admin', 'Support-Konsole');
     audit({ userId: u!.id, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Anmeldung', null, null);
@@ -138,6 +148,35 @@ export function registerStaffRoutes(app: FastifyInstance) {
     run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), s.userId);
     run('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', s.userId, req.auth!.sid);
     audit(s, 'Passwort geändert', null, null);
+    return { ok: true };
+  });
+  /* Zwei-Faktor-Anmeldung einrichten / abschalten (eigener Zugang) */
+  const ownUser = (req: FastifyRequest) => { const s = requireStaff(req); if (!s.userId) fail(400, 'no_account', 'Mit dem Admin-Schlüssel gibt es keine Zwei-Faktor-Anmeldung.'); return { s, u: one('SELECT * FROM users WHERE id = ?', s.userId)! }; };
+  app.post('/api/staff/me/2fa/setup', async req => {
+    const { u } = ownUser(req);
+    if (!verifyPassword(String(B(req).password ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Das Passwort stimmt nicht.');
+    if (u.totp_enabled_at) fail(409, 'enabled', 'Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.');
+    const secret = newSecret();
+    run('UPDATE users SET totp_pending = ? WHERE id = ?', encrypt(secret), u.id);
+    return { secret, url: otpauthUrl(secret, u.email) };
+  });
+  app.post('/api/staff/me/2fa/enable', async req => {
+    const { s, u } = ownUser(req);
+    if (!u.totp_pending) fail(409, 'state', 'Bitte starte die Einrichtung zuerst.');
+    const secret = decrypt(u.totp_pending), step = verifyCode(secret, B(req).code);
+    if (step === null) fail(400, 'invalid_code', 'Der Code stimmt nicht. Prüfe, ob die Uhrzeit deines Handys stimmt, und nimm den aktuellen Code.');
+    run('UPDATE users SET totp_secret = ?, totp_pending = NULL, totp_enabled_at = ?, totp_last_step = ? WHERE id = ?', u.totp_pending, now(), step, u.id);
+    run('UPDATE sessions SET revoked = 1 WHERE user_id = ? AND id != ?', u.id, req.auth!.sid);
+    audit(s, 'Zwei-Faktor-Anmeldung eingeschaltet', null, null);
+    return { ok: true };
+  });
+  app.post('/api/staff/me/2fa/disable', async req => {
+    const { s, u } = ownUser(req); const b = B(req);
+    if (!u.totp_enabled_at) return { ok: true };
+    if (!verifyPassword(String(b.password ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Das Passwort stimmt nicht.');
+    if (verifyCode(decrypt(u.totp_secret), b.code, u.totp_last_step ?? -1) === null) fail(400, 'invalid_code', 'Der Code stimmt nicht.');
+    run('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?', u.id);
+    audit(s, 'Zwei-Faktor-Anmeldung ausgeschaltet', null, null);
     return { ok: true };
   });
   app.post('/api/staff/logout', async req => { const s = requireStaff(req); if (s.userId) run('UPDATE sessions SET revoked = 1 WHERE id = ?', req.auth!.sid); return { ok: true }; });
@@ -516,6 +555,16 @@ export function registerStaffRoutes(app: FastifyInstance) {
       if (!active) { run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid); run('UPDATE cases SET assignee_id = NULL WHERE assignee_id = ? AND step < 4', uid); }
     });
     audit(s, active ? 'Mitarbeiterrolle geändert' : 'Mitarbeiterzugang entzogen', uid, ROLE_LABEL[role]);
+    return staffOut(uid);
+  });
+  /** Handy verloren: Inhaber setzt die Zwei-Faktor-Anmeldung eines anderen Zugangs zurück (beendet dessen Sitzungen) */
+  app.post('/api/staff/team/:uid/2fa-reset', async req => {
+    const s = requireStaff(req, 'staff.manage'); const uid = P(req).uid;
+    one(`SELECT 1 FROM users WHERE id = ? AND role = 'admin'`, uid) ?? fail(404, 'not_found', 'Mitarbeiter nicht gefunden.');
+    if (uid === s.userId) fail(400, 'validation', 'Deine eigene Zwei-Faktor-Anmeldung schaltest du unter „Mein Zugang“ ab.');
+    run('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?', uid);
+    run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid);
+    audit(s, 'Zwei-Faktor-Anmeldung zurückgesetzt', uid, null);
     return staffOut(uid);
   });
 }

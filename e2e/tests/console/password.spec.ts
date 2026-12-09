@@ -1,4 +1,4 @@
-/* Konsole: eigenes Passwort ändern (Seitenleiste → „Passwort ändern“) */
+/* Konsole: eigenes Passwort ändern (Seitenleiste → „Mein Zugang“) */
 import { test, expect } from '@playwright/test';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
@@ -18,8 +18,8 @@ test('Mitarbeiter ändert sein Passwort und meldet sich neu an', async ({ page }
   };
   await page.goto('/console/');
   await signIn(start);
-  await page.getByRole('link', { name: 'Passwort ändern' }).click();
-  await expect(page.getByRole('heading', { name: 'Passwort ändern', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Mein Zugang' }).click();
+  await expect(page.getByRole('heading', { name: 'Passwort ändern', level: 2 })).toBeVisible();
   await page.getByLabel('Aktuelles Passwort').fill(start);
   await page.getByLabel(/^Neues Passwort \(/).fill(NEW_PW);
   await page.getByLabel('Neues Passwort wiederholen').fill('anders!123456');
@@ -33,6 +33,6 @@ test('Mitarbeiter ändert sein Passwort und meldet sich neu an', async ({ page }
   await signIn(start);
   await expect(page.getByText('E-Mail oder Passwort ist falsch')).toBeVisible();
   await signIn(NEW_PW);
-  await expect(page.getByRole('link', { name: 'Passwort ändern' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mein Zugang' })).toBeVisible();
   expect(errors).toEqual([]);
 });

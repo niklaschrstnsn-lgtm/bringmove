@@ -21,7 +21,7 @@ export function validIban(iban: string) {
 }
 export const maskIban = (iban: string) => `${iban.slice(0, 4)} •••• •••• ${iban.slice(-4)}`;
 const key = () => createHash('sha256').update(config.payoutKey).digest();
-function encrypt(text: string) {
+export function encrypt(text: string) {
   const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', key(), iv);
   const enc = Buffer.concat([c.update(text, 'utf8'), c.final()]);
   return [iv, c.getAuthTag(), enc].map(b => b.toString('base64url')).join('.');
