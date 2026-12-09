@@ -45,10 +45,10 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   };
   return (
     <>
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingTop: 8, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
-        const color = off ? C.disabled : on ? C.blue : C.navySoft;
+        const color = off ? C.disabled : on ? C.blue : C.navy;
         if (i === 2) {
           const idle = role === 'driver' && (midIdle || off) && !on;
           return (
@@ -67,7 +67,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
               {on && it.fill ? <IconFill name={it.fill} size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
-            <T w="medium" size={11.5} color={color} numberOfLines={1}>{it.label}</T>
+            <T w={on ? 'bold' : 'semibold'} size={12.5} color={color} numberOfLines={1} style={{ letterSpacing: -0.2 }}>{it.label}</T>
           </Pressable>
         );
       })}
