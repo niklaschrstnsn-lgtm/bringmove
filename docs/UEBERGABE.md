@@ -1,4 +1,4 @@
-# Übergabe an die nächste Claude-Code-Sitzung (Stand 08.12.2026)
+# Übergabe an die nächste Claude-Code-Sitzung (Stand 09.12.2026, abends)
 
 Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/PROJECT_STATUS.md`.
 
@@ -21,36 +21,39 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **Kostenpflichtige Werkzeuge** (z. B. das aicut-Video-Tool) nur nach Kostenangebot und ausdrücklichem Ja. Bisher: **nicht benutzen**.
 
 ## 2. Was ist live, was ist fertig
-- **bringmove.de** läuft auf Render im **Vorstart** (`LAUNCH_MODE=waitlist`): nur Website, Warteliste und Support-Konsole (`/console/`). Impressum und Datenschutz sind fertig.
-- **E-Mail** über Brevo (Absender hallo@bringmove.de) läuft. Wartelisten-Mails kommen an.
-- **Render:** Dienst `srv-dcbhu8e1egvs7394r3g0`. **autoDeploy ist aus**: Nach jedem Merge muss der Eigentümer auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“ klicken. Sag ihm das nach jedem Merge.
-- **App** (Expo, Web-App unter `/app`) ist funktional fertig: Kunde, Fahrer, Unternehmen mit Team, Marktplatz, Konsole. Sie ist noch nicht live, das kommt erst nach den Punkten in 4.
-- **Neu am 08.12.2026:**
-  - **SMS über Brevo** (`SMS_PROVIDER=brevo`, steht in `render.yaml`): Es fehlt nur SMS-Guthaben bei Brevo. Schutz gegen SMS-Missbrauch ist eingebaut.
-  - **Kunden brauchen keine Ausweisprüfung mehr**, nur die Handynummer (Entscheidung des Eigentümers).
-  - **Fahrer und Unternehmen** prüft das Team zum Start **manuell** in der Konsole (Prüfungen). Kein Ident-Dienst.
-  - **Neue Bilder:** App-Startbild (Transporter), Fahrer-Kachel (Kombi), Website-Kategorien (`website/src/assets/img/kategorien/k-*.webp`).
+- **bringmove.de** läuft auf Render. Die Website ist weiter im **Vorstart** (`LAUNCH_MODE=waitlist`: Website, Warteliste, Konsole `/console/`). Impressum und Datenschutz sind fertig.
+- **Geschlossene Testphase der App seit 09.12.2026:** Die Web-App läuft unter **https://bringmove.de/app** (`WEBAPP_DIR=../app/dist`). Registrieren geht nur mit Einladungscode (`BETA_CODE` in Render, den Code kennt nur der Eigentümer – nie im Chat erfragen). `/App` in anderer Schreibweise leitet um.
+- **E-Mail** über Brevo (Absender hallo@bringmove.de) läuft: Wartelisten-Mails und Bestätigungs-Mails der App kommen an. Der Bestätigungslink gilt 48 Stunden und mehrfach.
+- **SMS** über Brevo ist eingebaut (`SMS_PROVIDER=brevo`), es fehlt nur **SMS-Guthaben** bei Brevo. Ohne Guthaben bricht die Handy-Bestätigung ab.
+- **Render:** Dienst `srv-dcbhu8e1egvs7394r3g0`. **autoDeploy ist aus**: Nach jedem Merge muss der Eigentümer auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“ → „Deploy latest commit“ klicken. Sag ihm das nach jedem Merge.
+- **App** ist funktional fertig: Kunde, Fahrer, Unternehmen mit Team, Marktplatz, Konsole. Kunden brauchen nur die Handynummer, Fahrer/Unternehmen prüft das Team manuell in der Konsole.
 
-## 3. Woran gerade gearbeitet wurde
-- **Design-Prüfung** von Website und App ist erledigt (08.12.2026, PR #50 Website, PR #51 App). Bewusst offen gelassen: Anfrage Schritt 1 startet weiter mit Vorauswahl (Möbel, Mittel), Kunden-Startseite am Computer noch nicht in der 720er-Spalte, Tab-Leisten-Beschriftung. Ein echter Designer ist geplant (`docs/DESIGNER_BRIEFING.md`).
-- **Werbevideo** ist fertig (`marketing/werbevideo/`). Die MP4-Dateien (`export/bringmove-30s.mp4`, `bringmove-15s.mp4`) sind **nicht im Repo**, der Eigentümer hat sie auf dem Handy. Er postet sie gerade auf TikTok und Instagram.
+## 3. Was zuletzt gebaut wurde (08.–09.12.2026, PR #52–#73)
+- Passwortfelder mit Auge zum Anzeigen, „Passwort wiederholen“ bei Registrierung und Passwort ändern.
+- **Neue Navigation für Kunden:** Übersicht beim Öffnen (Darmstadt-Bild des Eigentümers mit Welle, „Transport anfragen“ / „Marktplatz entdecken“), Leiste Aufträge · Markt · **+ Anfragen** (Sheet: Transport anfragen / Artikel verkaufen / Gesuch aufgeben) · Nachrichten · Profil, Postfach-Umschlag oben rechts. Verlauf und „Hilfe & Support“ im Profil. Leisten-Schrift größer und dunkler.
+- **Marktplatz:** feste Suchleiste mit Live-Suche, „Zuletzt gesucht“, Vorschläge beim Tippen, Kategorie-Kacheln mit Symbolen, eigene Seite „Standort & Umkreis“ mit Karte und Schieberegler. Am 09.12. aufgeräumt: Sortierung im Filter, keine Fußknöpfe für Kunden.
+- **Intro** neu: weißer Grund, Logo baut sich Stück für Stück auf (Striche → Paket → Route → Nadel → Schriftzug).
+- **Preis-Richtwert** für Kunden vor dem Veröffentlichen („Richtwert: ca. X – Y €“).
+- **AGB in der Testphase (Entscheidung Eigentümer 09.12.2026):** Keine AGB-Links, stattdessen „Ich nehme an der Testphase teil …“. Zum offiziellen Start erscheinen AGB automatisch wieder (`LAUNCH_MODE` entfernen) – **dann müssen alle Testkonten den AGB noch zustimmen** (noch nicht gebaut).
+- Ein externer Testbericht (09.12.) wurde abgearbeitet. Bewusst **nicht** umgesetzt: Beispiel-Inserate oder Beispiel-Bewertungen (keine Fake-Daten), öffentliche Testkonten.
+- Ein Backend-Test schlägt selten einmal fehl (Uhrzeit-abhängig), danach erneut laufen lassen.
 
 ## 4. Offene Aufgaben des Eigentümers (an diese erinnern)
-1. **Render „Manual Deploy“** nach den letzten Merges, damit die Website-Bilder online gehen.
-2. **Geheimnisse neu erzeugen:** Auf einem Screenshot waren Werte aus Render zu sehen (ADMIN_KEY, JWT_SECRET, OWNER_PASSWORD, PAYOUT_ENCRYPTION_KEY). Diese Werte **nie wiederholen**. Der Eigentümer soll sie in Render neu setzen und in der Konsole über „Passwort ändern“ ein neues Passwort vergeben. Noch nicht bestätigt.
-   - Achtung PAYOUT_ENCRYPTION_KEY: Nur ändern, solange noch keine IBANs gespeichert sind (im Vorstart ist das so).
-3. **Video posten und Werbung in Darmstadt testen** (Plan siehe 6.). Nach 3–4 Tagen will er die Zahlen besprechen.
-4. **Vor dem App-Start:**
+1. **Render „Manual Deploy“** nach dem letzten Merge (PR #73), falls noch nicht gemacht.
+2. **Geheimnisse neu erzeugen:** Auf einem früheren Screenshot waren Werte aus Render zu sehen (ADMIN_KEY, JWT_SECRET, OWNER_PASSWORD, PAYOUT_ENCRYPTION_KEY). Diese Werte **nie wiederholen**. Der Eigentümer soll sie in Render neu setzen und in der Konsole ein neues Passwort vergeben. Noch nicht bestätigt.
+   - PAYOUT_ENCRYPTION_KEY nur ändern, solange noch keine IBANs gespeichert sind (in der Testphase ohne echte Fahrer ist das so).
+   - Achtung: ein neues JWT_SECRET meldet alle Testkonten ab, das ist in Ordnung.
+3. **SMS-Guthaben bei Brevo kaufen** (sonst keine Handy-Bestätigung).
+4. **Video posten und Werbung in Darmstadt testen** (Plan siehe 6.). Nach 3–4 Tagen will er die Zahlen besprechen.
+5. **Vor dem offiziellen Start:**
    - Stripe-Konto (Kundenzahlung)
-   - SMS-Guthaben bei Brevo
-   - ~~Gewerbeanmeldung~~ erledigt 08.12.2026; offen: Fragebogen zur steuerlichen Erfassung (ELSTER), Kleinunternehmer ja/nein
-   - AGB (anwaltlich prüfen)
+   - Fragebogen zur steuerlichen Erfassung (ELSTER), Kleinunternehmer ja/nein (Gewerbe ist angemeldet)
+   - AGB anwaltlich prüfen lassen, dann AGB-Zustimmung für Testkonten bauen
    - Transportversicherung
-   - App auf einem echten Handy testen
-   - Datenschutzerklärung für die App (Entwurf schreiben wir)
+   - App auf einem echten Handy testen (bisher nur Web)
+   - Optional: Google-Anmeldung (`GOOGLE_CLIENT_ID`)
 
    Details stehen in `HUMAN_TASKS.md` und `docs/STARTANLEITUNG.md`.
-5. **Angebot an ihn, noch offen:** Entwürfe für AGB und App-Datenschutzerklärung vorbereiten.
 
 ## 5. Technik-Hinweise für ein neues Konto
 - **GitHub:** Das andere Konto braucht Zugriff auf `niklaschrstnsn-lgtm/bringmove`, also dasselbe GitHub-Konto verbinden bzw. die Claude-GitHub-App auf das Repo lassen. Ohne Zugriff kann die Sitzung nicht pushen.
@@ -58,7 +61,8 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **Demo-Artifact:** Die bisherigen Demo-Artifacts gehören dem alten Konto und lassen sich aus einem neuen Konto **nicht** ändern.
   - Im neuen Konto einmal mit `node demo/build.mjs` (im Hauptordner) bauen.
   - Mit `publish_files` (ohne Slug, alle Dateien aus `demo/dist`) ein **neues** Artifact „BringMove App“ anlegen.
-  - Den neuen Link und Slug in `CLAUDE.md` eintragen.
+  - Den neuen Link und Slug in `CLAUDE.md` eintragen und dem Eigentümer den Link schicken. Danach immer mit diesem Slug neu veröffentlichen (`publish_files` mit `base_version`, neue `js/entry-*.js` hochladen, die alte entfernen).
+- **Memory:** Das alte Konto hatte nur eine Notiz (Bilder per ChatGPT-Prompt), sie steht oben in 1. Alles Wichtige steht im Repo.
 - **Prüfen vor jedem Merge:** siehe `CLAUDE.md` → „Vor dem Abschluss jeder Änderung“. Ein Werbe-Test in `backend/test/listing.test.ts` hängt selten von der Uhrzeit ab und schlägt dann einmal fehl. In dem Fall einfach erneut laufen lassen.
 - **Website-Vorschau lokal:** `cd website && LAUNCH_MODE=waitlist WEB_APP_URL= node build.mjs`, dann `dist/` mit `python3 -m http.server 4399 -d dist` ausliefern.
 - Die Live-Seite bringmove.de ist aus der Cloud-Umgebung meist **nicht erreichbar** (Proxy). Live-Prüfungen macht der Eigentümer auf seinem Handy.
