@@ -1,11 +1,11 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
- * Kopf (Logo, Postfach, Profilbild) · Begrüßung mit gezeichneter Route · die zwei Bereiche Transport und Marktplatz
+ * Kopf (Logo, Postfach, Profilbild) · Darmstadt-Bild mit Gruß und Welle · die zwei Bereiche Transport und Marktplatz
  * · nächste Aufgabe · laufende Aufträge · Fahrer mit Festpreis.
  */
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import { Image, Pressable, ScrollView, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -110,45 +110,26 @@ function Header() {
   );
 }
 
-/** Begrüßung: gezeichnete Stadtkarte mit Route (Transporter → Ziel mit Umkreis), darunter der Gruß – keine Fotos */
+/** Begrüßung: Darmstadt-Bild über die ganze Breite, links heller Verlauf für den Gruß, unten eine Welle in den Seitenhintergrund */
+const WELCOME = require('@/assets/images/brand/welcome-darmstadt.jpg');
 function Welcome({ title }: { title: string }) {
-  const street = 'rgba(255,255,255,0.95)';
   return (
-    <View accessibilityRole="header" style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: '#E6EEFC' }}>
-      <Svg width="100%" height={130} viewBox="0 0 340 130" preserveAspectRatio="xMidYMid slice" accessible={false}>
-        <Rect x={0} y={0} width={340} height={130} fill="#E6EEFC" />
-        {/* Straßen */}
-        <G fill="none" stroke={street} strokeLinecap="round">
-          <Path d="M-10 40 C 80 30, 160 55, 350 20" strokeWidth={7} />
-          <Path d="M-10 105 C 90 95, 200 120, 350 92" strokeWidth={6} />
-          <Path d="M60 -10 C 70 50, 40 90, 55 140" strokeWidth={5} />
-          <Path d="M200 -10 C 190 40, 215 90, 200 140" strokeWidth={4} />
-          <Path d="M300 -10 L 320 140" strokeWidth={3} />
-          <Path d="M120 -10 L 135 140" strokeWidth={2.5} />
-        </G>
-        {/* Ziel mit Umkreis */}
-        <Circle cx={270} cy={82} r={44} fill={C.blue} fillOpacity={0.1} />
-        <Circle cx={270} cy={82} r={24} fill={C.blue} fillOpacity={0.16} />
-        <Circle cx={270} cy={82} r={6} fill={C.blue} />
-        {/* Route */}
-        <Path d="M112 72 C 160 70, 175 100, 215 98 S 255 86, 270 82" fill="none" stroke={C.blue} strokeWidth={3.5} strokeLinecap="round" />
-        {/* Transporter */}
-        <G x={78} y={52}>
-          <Path d="M2 10 Q2 4 8 4 H30 Q34 4 36 8 L41 15 Q44 16 44 20 V26 Q44 28 42 28 H2 Q0 28 0 26 V12 Z" fill={C.blue} />
-          <Path d="M31 8 L37 16 H31 Z" fill="#DCE7FB" />
-          <Rect x={6} y={8} width={21} height={9} rx={2} fill="#DCE7FB" />
-          <Circle cx={11} cy={28} r={5} fill={C.navy} stroke="#fff" strokeWidth={2} />
-          <Circle cx={34} cy={28} r={5} fill={C.navy} stroke="#fff" strokeWidth={2} />
-        </G>
-        {/* Standort-Nadel */}
-        <G x={255} y={14}>
-          <Path d="M15 0 C 6.7 0 0 6.5 0 14.6 C 0 25 15 42 15 42 C 15 42 30 25 30 14.6 C 30 6.5 23.3 0 15 0 Z" fill={C.blue} />
-          <Circle cx={15} cy={14.5} r={6} fill="#fff" />
-        </G>
+    <View accessibilityRole="header" style={{ marginHorizontal: -18, marginTop: -18, height: 250, overflow: 'hidden' }}>
+      <Image source={WELCOME} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />
+      <Svg width="100%" height="100%" style={{ position: 'absolute' }} preserveAspectRatio="none" viewBox="0 0 100 100" accessible={false}>
+        <Defs>
+          <LinearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor="#F5F8FE" stopOpacity={0.92} />
+            <Stop offset="0.45" stopColor="#F5F8FE" stopOpacity={0.55} />
+            <Stop offset="0.7" stopColor="#F5F8FE" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x={0} y={0} width={100} height={100} fill="url(#fade)" />
+        <Path d="M0 86 C 25 76, 55 98, 100 82 L 100 101 L 0 101 Z" fill={BG} />
       </Svg>
-      <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 20 }}>
-        <T w="extrabold" size={25} color={C.navy} style={{ letterSpacing: -0.5 }}>{title}</T>
-        <T size={15.5} color={C.navySoft} style={{ marginTop: 3 }}>Was dürfen wir für dich tun?</T>
+      <View style={{ paddingHorizontal: 20, paddingTop: 26, maxWidth: 260 }}>
+        <T w="extrabold" size={27} color={C.navy} style={{ letterSpacing: -0.5, lineHeight: 32 }}>{title}</T>
+        <T w="medium" size={15.5} color={C.navy} style={{ marginTop: 6 }}>Was dürfen wir für dich tun?</T>
       </View>
     </View>
   );
