@@ -26,6 +26,7 @@ import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 import { isApprovedBusiness, businessPublic } from './business.ts';
+import { throttle } from './ratelimit.ts';
 import { payPurchase, releasePayout, refundPurchase, partialRefund, marketPaymentOut, feeFor } from './marketpay.ts';
 import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
@@ -840,6 +841,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   app.post('/api/market/items', async req => {
     const a = requireAuth(req); requirePhone(a.userId, 'Artikel zu verkaufen');
     const f = parseItem(a.userId, B(req));
+    throttle('itemday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Inserate aufgegeben. Morgen geht es weiter.');
     const active = one(`SELECT COUNT(*) n FROM items WHERE seller_id = ? AND status IN ('active','review','reserved') AND deleted_at IS NULL`, a.userId)!.n;
     if (active >= MAX_ACTIVE_ITEMS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_ITEMS} Inserate gleichzeitig haben.`);
     const today = one('SELECT COUNT(*) n FROM items WHERE seller_id = ? AND created_at > ?', a.userId, now() - 86400_000)!.n;
@@ -937,6 +939,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   /* Preisvorschläge */
   app.post('/api/market/items/:iid/offers', async req => {
     const a = requireAuth(req); requirePhone(a.userId, 'Preisvorschläge zu machen');
+    throttle('offerday:' + a.userId, 40, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Preisvorschläge gemacht. Morgen geht es weiter.');
     const i = getItem(P(req).iid)!;
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
     if (!isLive(i)) fail(409, 'unavailable', 'Dieses Inserat ist gerade nicht verfügbar.');
@@ -979,6 +982,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   /* Kaufanfrage (private Zahlung) */
   app.post('/api/market/items/:iid/buy', async req => {
     const a = requireAuth(req); requirePhone(a.userId, 'Kaufanfragen zu senden');
+    throttle('buyday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Kaufanfragen gesendet. Morgen geht es weiter.');
     const i = getItem(P(req).iid)!, b = B(req);
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
     if (i.kind === 'wanted') fail(400, 'wanted', 'Das ist ein Gesuch – schreib eine Nachricht, wenn du den Artikel hast.');

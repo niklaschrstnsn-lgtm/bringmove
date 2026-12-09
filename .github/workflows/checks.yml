@@ -1,0 +1,40 @@
+# Automatische Prüfung bei jedem Push und Pull Request (gleiche Prüfkette wie in CLAUDE.md, ohne Klicktests)
+name: Prüfungen
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  backend:
+    name: Backend (Tests + Typprüfung)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+  app:
+    name: App (Lint + Typprüfung) und Demo-Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            backend/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: backend
+      - run: npm run lint && npm run typecheck
+        working-directory: app
+      - run: node demo/build.mjs /tmp/demo.js
+        working-directory: backend
