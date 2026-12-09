@@ -1,10 +1,11 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
- * Kopf (Logo, Postfach, Profilbild) · blaue Begrüßungskarte · die zwei Bereiche Transport und Marktplatz
+ * Kopf (Logo, Postfach, Profilbild) · Begrüßung mit gezeichneter Route · die zwei Bereiche Transport und Marktplatz
  * · nächste Aufgabe · laufende Aufträge · Fahrer mit Festpreis.
  */
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -12,7 +13,7 @@ import { Avatar, Bell, Button, Card, Icon, IconFill, Sheet, T, Task, ToastView, 
 import { FadeIn } from './anim';
 import { Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
-import { C, shadow } from '@/lib/theme';
+import { C } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName, greeting } from '@/lib/format';
@@ -109,20 +110,52 @@ function Header() {
   );
 }
 
-/** Begrüßung: blaue Karte mit dezenten Kreisen (ohne Foto) */
+/** Begrüßung: gezeichnete Stadtkarte mit Route (Transporter → Ziel mit Umkreis), darunter der Gruß – keine Fotos */
 function Welcome({ title }: { title: string }) {
+  const street = 'rgba(255,255,255,0.95)';
   return (
-    <View accessibilityRole="header" style={{ borderRadius: 22, overflow: 'hidden', padding: 20, paddingVertical: 24, backgroundColor: C.blue, ...shadow }}>
-      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -50, width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.10)' }} />
-      <View pointerEvents="none" style={{ position: 'absolute', right: 50, bottom: -70, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.07)' }} />
-      <T w="extrabold" size={25} color="#fff" style={{ letterSpacing: -0.5 }}>{title}</T>
-      <T w="semibold" size={15} color="rgba(255,255,255,0.88)" style={{ marginTop: 4 }}>Transportieren. Kaufen. Verkaufen.</T>
+    <View accessibilityRole="header" style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: '#E6EEFC' }}>
+      <Svg width="100%" height={130} viewBox="0 0 340 130" preserveAspectRatio="xMidYMid slice" accessible={false}>
+        <Rect x={0} y={0} width={340} height={130} fill="#E6EEFC" />
+        {/* Straßen */}
+        <G fill="none" stroke={street} strokeLinecap="round">
+          <Path d="M-10 40 C 80 30, 160 55, 350 20" strokeWidth={7} />
+          <Path d="M-10 105 C 90 95, 200 120, 350 92" strokeWidth={6} />
+          <Path d="M60 -10 C 70 50, 40 90, 55 140" strokeWidth={5} />
+          <Path d="M200 -10 C 190 40, 215 90, 200 140" strokeWidth={4} />
+          <Path d="M300 -10 L 320 140" strokeWidth={3} />
+          <Path d="M120 -10 L 135 140" strokeWidth={2.5} />
+        </G>
+        {/* Ziel mit Umkreis */}
+        <Circle cx={270} cy={82} r={44} fill={C.blue} fillOpacity={0.1} />
+        <Circle cx={270} cy={82} r={24} fill={C.blue} fillOpacity={0.16} />
+        <Circle cx={270} cy={82} r={6} fill={C.blue} />
+        {/* Route */}
+        <Path d="M112 72 C 160 70, 175 100, 215 98 S 255 86, 270 82" fill="none" stroke={C.blue} strokeWidth={3.5} strokeLinecap="round" />
+        {/* Transporter */}
+        <G x={78} y={52}>
+          <Path d="M2 10 Q2 4 8 4 H30 Q34 4 36 8 L41 15 Q44 16 44 20 V26 Q44 28 42 28 H2 Q0 28 0 26 V12 Z" fill={C.blue} />
+          <Path d="M31 8 L37 16 H31 Z" fill="#DCE7FB" />
+          <Rect x={6} y={8} width={21} height={9} rx={2} fill="#DCE7FB" />
+          <Circle cx={11} cy={28} r={5} fill={C.navy} stroke="#fff" strokeWidth={2} />
+          <Circle cx={34} cy={28} r={5} fill={C.navy} stroke="#fff" strokeWidth={2} />
+        </G>
+        {/* Standort-Nadel */}
+        <G x={255} y={14}>
+          <Path d="M15 0 C 6.7 0 0 6.5 0 14.6 C 0 25 15 42 15 42 C 15 42 30 25 30 14.6 C 30 6.5 23.3 0 15 0 Z" fill={C.blue} />
+          <Circle cx={15} cy={14.5} r={6} fill="#fff" />
+        </G>
+      </Svg>
+      <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 20 }}>
+        <T w="extrabold" size={25} color={C.navy} style={{ letterSpacing: -0.5 }}>{title}</T>
+        <T size={15.5} color={C.navySoft} style={{ marginTop: 3 }}>Was dürfen wir für dich tun?</T>
+      </View>
     </View>
   );
 }
 
 /** Einer der zwei Bereiche: großer Einstieg mit Symbol */
-function Area({ icon, title, text, onPress }: { icon: 'truck' | 'tag'; title: string; text: string; onPress: () => void }) {
+function Area({ icon, title, text, onPress }: { icon: 'truck' | 'store'; title: string; text: string; onPress: () => void }) {
   return (
     <Card onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
       <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={32} color={C.blue} /></View>
@@ -151,7 +184,7 @@ export function CustomerHome() {
         <FadeIn><Welcome title={greeting(now, me.firstName)} /></FadeIn>
         <FadeIn delay={60} style={{ gap: 12 }}>
           <Area icon="truck" title="Transport anfragen" text="Geprüfte Fahrer holen ab und liefern – auch deine Einkäufe." onPress={book} />
-          <Area icon="tag" title="Marktplatz entdecken" text="Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung." onPress={() => router.navigate(marketPath(me) as any)} />
+          <Area icon="store" title="Marktplatz entdecken" text="Gebrauchte Dinge kaufen oder verkaufen – mit Lieferung." onPress={() => router.navigate(marketPath(me) as any)} />
         </FadeIn>
 
         {me.registration.done < me.registration.steps && (
