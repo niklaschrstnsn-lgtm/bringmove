@@ -12,7 +12,7 @@ import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady } from './trade.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd } from './domain.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
@@ -32,6 +32,7 @@ import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
 import { registerCockpit } from './cockpit.ts';
 import { registerCampaigns } from './campaigns.ts';
+import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
@@ -297,10 +298,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req);
     const active = one(`SELECT 1 FROM orders WHERE (customer_id = ? OR driver_id = ?) AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`, a.userId, a.userId);
     if (active) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange ein Auftrag läuft. Schließe zuerst deinen aktiven Auftrag ab.');
+    const open = openSellerMoney(a.userId);
+    if (open) fail(409, 'open_sales', `Konto löschen ist noch nicht möglich: ${money(open)} aus Verkäufen sind noch nicht bei dir angekommen. Schließe laufende Verkäufe ab und richte dein Auszahlungskonto ein (Marktplatz → Verkaufserlöse).`);
     tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       onAccountDeleted(a.userId);
+      onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
@@ -632,6 +636,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerServiceAreaRoutes(app);
   registerCockpit(app);
   registerCampaigns(app);
+  registerSellerPayoutRoutes(app);
 
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());

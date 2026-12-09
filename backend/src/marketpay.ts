@@ -14,10 +14,10 @@ import { all, one, run, id, now, type Row } from './db.ts';
 import { fail } from './domain.ts';
 import { provider, paymentOut } from './payments.ts';
 import { marketFeeCents, MARKET_FEE_PERCENT } from './pricing.ts';
+import { payoutState, payoutLabel, payeeOf } from './sellerpay.ts';
 
 export type MarketPayStatus = 'captured' | 'refunded';
 export type PayoutStatus = 'held' | 'released' | 'refunded';
-const PAYOUT_LABEL: Record<PayoutStatus, string> = { held: 'Zurückgehalten bis zum Erhalt', released: 'Freigegeben', refunded: 'Erstattet an den Käufer' };
 
 const latest = (pid: string) => one('SELECT * FROM market_payments WHERE purchase_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', pid);
 export const feeFor = marketFeeCents;
@@ -37,12 +37,12 @@ export function payPurchase(p: Row) {
   run('UPDATE purchases SET paid_at = ?, fee_cents = ? WHERE id = ?', t, fee, p.id);
   return { total, fee, test: prov.test };
 }
-/** Kauf abgeschlossen → Auszahlung an den Verkäufer freigeben */
-export function releasePayout(pid: string) {
+/** Kauf abgeschlossen → Auszahlung an den Verkäufer freigeben (Überweisung: sellerpay.ts `payOut`). Gibt die Zahlungs-ID zurück. */
+export function releasePayout(pid: string): string | false {
   const pay = latest(pid);
   if (!pay || pay.status !== 'captured' || pay.payout_status !== 'held') return false;
   run(`UPDATE market_payments SET payout_status = 'released', payout_released_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay.id);
-  return true;
+  return pay.id as string;
 }
 /** Storno/Team-Entscheidung → komplette Erstattung an den Käufer */
 export function refundPurchase(pid: string) {
@@ -67,7 +67,12 @@ export function marketPaymentOut(p: Row, viewer: 'buyer' | 'seller' | 'staff') {
     if (t) lines.push({ kind: 'transport', label: 'Transport mit BringMove', amount: t.amount, status: t.label });
   }
   const base = { test: pay ? !!pay.test : provider().test, status: pay ? (pay.status as MarketPayStatus) : null, paidAt: pay?.captured_at ?? null, refundedAt: pay?.refunded_at ?? null };
-  if (viewer === 'seller') return { ...base, lines: lines.filter(l => l.kind === 'item'), payout: { amount: p.price_cents / 100, status: (pay?.payout_status ?? null) as PayoutStatus | null, label: pay ? PAYOUT_LABEL[pay.payout_status as PayoutStatus] : 'Wartet auf Zahlung des Käufers', releasedAt: pay?.payout_released_at ?? null } };
+  if (viewer === 'seller') {
+    const acc = payeeOf(p.seller_id);
+    return { ...base, lines: lines.filter(l => l.kind === 'item'), payout: { amount: p.price_cents / 100, status: pay ? payoutState(pay) : null,
+      label: pay ? payoutLabel(pay) : 'Wartet auf Zahlung des Käufers', releasedAt: pay?.payout_released_at ?? null, paidOutAt: pay?.paid_out_at ?? null,
+      account: acc?.status === 'active' ? acc.iban_masked as string : null } };
+  }
   return { ...base, lines, total: lines.reduce((s, l) => s + l.amount, 0), itemTotal: (p.price_cents + fee) / 100,
-    payout: viewer === 'staff' && pay ? { status: pay.payout_status as PayoutStatus, label: PAYOUT_LABEL[pay.payout_status as PayoutStatus] } : undefined };
+    payout: viewer === 'staff' && pay ? { status: payoutState(pay), label: payoutLabel(pay), paidOutAt: pay.paid_out_at ?? null } : undefined };
 }

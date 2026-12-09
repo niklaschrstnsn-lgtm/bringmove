@@ -1,7 +1,7 @@
 # Aufgaben für den Eigentümer
 
 > **Neu (06.12.2026): Schnellstart als Web-App.** Niklas will so schnell wie möglich online – als Web-App unter bringmove.de/app auf Render, **mit** Zahlungsanbieter (Stripe) und **mit** SMS-Dienst (Twilio). Schritt-für-Schritt: [`docs/STARTANLEITUNG.md`](docs/STARTANLEITUNG.md).
-> **Für den Start nötig, in dieser Reihenfolge:** H-07/H-08 Rechtliches (Impressum, Datenschutz, AGB) · H-02 Render · H-03 Twilio · H-04 Brevo + DNS · H-01 Stripe · H-09 Versicherung. Weiter zurückgestellt: H-05 (Push/App-Stores), H-12 (Ident-Prüfung), Routing-Schlüssel, KI.
+> **Für den Start nötig, in dieser Reihenfolge:** H-07/H-08 Rechtliches (Impressum, Datenschutz, AGB) · H-02 Render · H-03 Twilio · H-04 Brevo + DNS · H-01 Mollie · H-09 Versicherung. Weiter zurückgestellt: H-05 (Push/App-Stores), H-12 (Ident-Prüfung), Routing-Schlüssel, KI.
 
 Hier stehen **nur** Dinge, die du persönlich erledigen oder entscheiden musst (Konten, Kosten, Verträge, Recht). Alles andere erledigt die CEO-Sitzung selbst.
 Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht mehr notwendig
@@ -10,15 +10,14 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ---
 
-### H-01 · Zahlungsanbieter: Stripe einrichten (entschieden 06.12.2026: Start mit Zahlungsanbieter)
-- **Priorität:** hoch (blockiert Pilotstart mit echtem Geld)
-- **Warum:** Kunden können noch nicht bezahlen. Kundengeld anzunehmen und an Fahrer weiterzuleiten ist rechtlich heikel (siehe `docs/LEGAL_CHECKLIST.md` R-6) – deshalb über einen Anbieter mit Marktplatz-Funktion.
-- **Optionen (Kosten vorher selbst prüfen):** Stripe Connect, Mollie Connect, PayPal für Marktplätze. Empfehlung für den Start: **Stripe Connect** (Express-Konten für Fahrer, Auszahlung automatisch, gute Doku).
-- **Schritte:** 1) Rechtsform/Gewerbe klären (H-07). 2) Beim Anbieter ein Geschäftskonto anlegen und die Identitätsprüfung durchführen. 3) Testmodus-Schlüssel erzeugen. 4) Mir Bescheid geben – den Schlüssel trägst du als Netzwerk-Geheimnis in der Umgebung ein (ich frage dann gezielt danach).
-- **Was ich brauche:** deine Entscheidung + Testmodus-Zugang.
-- **Blockiert:** Bezahlung, Erstattung bei Storno, Rechnungen, automatische Auszahlung.
-- **Läuft weiter:** alles andere; Fahrer-Auszahlung per SEPA-Datei funktioniert schon.
-- **Status:** Wartet auf Eigentümer – für den Start nötig (siehe docs/STARTANLEITUNG.md)
+### H-01 · Zahlungsanbieter: Mollie Connect for Marketplaces (entschieden 10.12.2026 – Stripe hat abgelehnt)
+- **Priorität:** hoch (blockiert Start mit echtem Geld)
+- **Warum:** BringMove darf Kundengeld nicht selbst annehmen und weiterleiten (ZAG, `docs/LEGAL_CHECKLIST.md` R-6). Mollie Connect for Marketplaces teilt Zahlungen auf (Plattform / Verkäufer / Fahrer) und hält den Anteil bis zum Erhalt zurück („Delayed routing“, bis 90 Tage). Verkäufer und Fahrer richten ihr Konto bei Mollie ein (Identität + IBAN liegen bei Mollie).
+- **Schritte:** 1) Auf mollie.com ein Geschäftskonto anlegen und die Prüfung abschließen. 2) Bei Mollie „Connect for Marketplaces“ und „Delayed routing“ beantragen (Formular bzw. Ansprechpartner bei Mollie). 3) Mir Bescheid geben – den **Test**-API-Schlüssel trägst du über das sichere Formular ein, das ich dir dann zeige (nie in den Chat).
+- **Optional:** Bei Stripe nach dem Grund der Ablehnung fragen.
+- **Was ich brauche:** Freischaltung von Connect for Marketplaces + Testzugang.
+- **Schon fertig (Testmodus):** Zahlung, Zurückhalten bis zum Erhalt, Erstattung, Verkäufer-Auszahlungskonto und Auszahlung (`sellerpay.ts`), Fahrerverdienst. Mit Mollie wird nur der Anbieter getauscht (`PAYMENT_PROVIDER=mollie`).
+- **Status:** Wartet auf Eigentümer
 
 ### H-02 · Hosting: Render.com (entschieden 06.12.2026)
 - **Priorität:** hoch

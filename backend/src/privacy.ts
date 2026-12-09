@@ -89,6 +89,7 @@ export function exportUserData(uid: string) {
       id: c.id, art: c.type, beschreibung: c.description, auftrag: c.order_id, rueckfrage: c.question, antwort: c.answer, erstellt: iso(c.created_at),
       verlauf: all('SELECT text, created_at FROM case_events WHERE case_id = ? ORDER BY id', c.id).map(e => ({ text: e.text, am: iso(e.created_at) })),
     })),
+    auszahlungskontoMarktplatz: (() => { const p = one('SELECT holder, iban_masked, updated_at FROM payee_accounts WHERE user_id = ?', uid); return p ? { inhaber: p.holder, iban: p.iban_masked, geaendert: iso(p.updated_at) } : null; })(),
     auszahlungskonto: (() => { const p = one('SELECT holder, iban_masked, updated_at FROM payout_accounts WHERE user_id = ?', uid); return p ? { inhaber: p.holder, iban: p.iban_masked, geaendert: iso(p.updated_at) } : null; })(),
     auszahlungen: all('SELECT amount_cents, status, iban_masked, reference, created_at, paid_at FROM payouts WHERE user_id = ? ORDER BY created_at', uid)
       .map(p => ({ betrag: euro(p.amount_cents), status: p.status, iban: p.iban_masked, verwendungszweck: p.reference, beantragt: iso(p.created_at), bezahlt: iso(p.paid_at) })),

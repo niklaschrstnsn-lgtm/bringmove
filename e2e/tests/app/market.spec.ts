@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell, skipBoost } from './helpers';
+import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell, skipBoost, PASSWORD } from './helpers';
 
 /** Klick mit Wiederholung: während des Screen-Wechsels kann noch die Karte des darunterliegenden Screens gefunden werden */
 async function press(page: Page, name: string | RegExp) {
@@ -311,5 +311,25 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await btn(page, 'Ja, erhalten').click();
   await expect(page.getByText('Wie war der Verkäufer?').filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/Auszahlung an den Verkäufer freigegeben/).filter({ visible: true })).toBeVisible();
+  await back(page);
+  await back(page);
+  await logout(page);
+
+  // Verkäufer: Geld wartet, Auszahlungskonto einrichten → wird ausgezahlt
+  await login(page, verkaeufer);
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  await btn(page, 'Mein Marktplatz').click();
+  await btn(page, 'Verkäufe').click();
+  await btn(page, 'Verkaufserlöse & Auszahlungskonto').click();
+  await expect(page.getByText('40,00 € warten auf dich.').filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Schallplattenregal Nussbaum, 40,00 €, Wartet auf dein Auszahlungskonto/ }).filter({ visible: true })).toBeVisible();
+  await fill(page, 'IBAN', 'DE89370400440532013000');
+  await expect(page.getByText('IBAN gültig').filter({ visible: true })).toBeVisible();
+  await fill(page, 'Passwort zur Bestätigung', PASSWORD);
+  await btn(page, 'Konto speichern').click();
+  await expect(page.getByText('DE89 •••• •••• 3000', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Schallplattenregal Nussbaum, 40,00 €, Ausgezahlt/ }).filter({ visible: true })).toBeVisible();
+  await press(page, /Schallplattenregal Nussbaum, 40,00 €/);
+  await expect(page.getByText(/Überwiesen am .* an DE89 •••• •••• 3000/).filter({ visible: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

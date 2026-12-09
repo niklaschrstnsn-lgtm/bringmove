@@ -447,7 +447,7 @@ test('Plattformzahlung (Testmodus): 5 % Gebühr mind. 0,50 €, Geld bis zum Erh
   assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'held', 'nur Verkäufer bestätigt → weiter zurückgehalten');
   const done = (await call('POST', `/market/purchases/${p.id}/received`, k.token)).body;
   assert.equal(done.status, 'completed');
-  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'released');
+  assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.payment.payout.status, 'waiting', 'freigegeben, wartet auf Auszahlungskonto');
   assert.ok(done.history.some((h: any) => /Auszahlung an den Verkäufer freigegeben/.test(h.text)));
 
   // Storno nach Zahlung → komplette Erstattung, Artikel wieder frei

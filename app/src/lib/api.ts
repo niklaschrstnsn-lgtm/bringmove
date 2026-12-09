@@ -223,7 +223,11 @@ export type Purchase = {
 };
 export type MarketPayment = { test: boolean; status: 'captured' | 'refunded' | null; paidAt: number | null; refundedAt: number | null;
   lines: { kind: 'item' | 'buyer_fee' | 'transport'; label: string; amount: number; status?: string }[]; total?: number; itemTotal?: number;
-  payout?: { amount?: number; status: 'held' | 'released' | 'refunded' | null; label: string; releasedAt?: number | null } };
+  payout?: { amount?: number; status: PayoutState | null; label: string; releasedAt?: number | null; paidOutAt?: number | null; account?: string | null } };
+export type PayoutState = 'held' | 'waiting' | 'paid' | 'refunded';
+export type PayeeAccount = { holder: string; iban: string | null; status: 'pending' | 'active'; test: boolean; updatedAt: number };
+export type SellerEarnings = { account: PayeeAccount | null; provider: string; test: boolean; totals: { held: number; waiting: number; paid: number };
+  sales: { purchaseId: string; itemId: string; title: string; amount: number; state: PayoutState; label: string; paidAt: number; paidOutAt: number | null; test: boolean }[] };
 /** Suchauftrag: gespeicherte Marktplatz-Suche mit Benachrichtigung bei neuen Treffern */
 export type MarketQuery = Partial<Record<'q' | 'kind' | 'cat' | 'cond' | 'min' | 'max' | 'free' | 'bringmove' | 'sellerType' | 'zip' | 'radius', string>>;
 export type SavedSearch = { id: string; name: string; query: MarketQuery; summary: string; notify: boolean; createdAt: number; newCount: number };
