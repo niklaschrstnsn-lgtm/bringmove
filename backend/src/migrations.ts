@@ -216,6 +216,10 @@ export const MIGRATIONS: Migration[] = [
         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
       addCols(db, 'market_payments', ['payout_ref TEXT', 'paid_out_at INTEGER']);
     },
+  },  {
+    // Kaufablauf: Zahlungsfrist (Erinnerung), Erinnerung vor dem automatischen Abschluss, Teilerstattung im Streitfall
+    id: '2026-12-10-02-purchase-flow',
+    up: db => { addCols(db, 'purchases', ['pay_reminder_at INTEGER', 'confirm_reminder_at INTEGER', 'partial_refund_cents INTEGER']); },
   },
 ];
 

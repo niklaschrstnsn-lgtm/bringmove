@@ -45,8 +45,10 @@ export const payeeOf = (uid: string) => one('SELECT * FROM payee_accounts WHERE 
 const payeeOut = (p: Row | undefined) => p ? { holder: p.holder, iban: p.iban_masked, status: p.status as 'pending' | 'active', test: !!p.test, updatedAt: p.updated_at } : null;
 
 const title = (purchaseId: string) => one('SELECT i.title FROM purchases p JOIN items i ON i.id = p.item_id WHERE p.id = ?', purchaseId)?.title ?? 'Artikel';
-const itemCents = (pay: Row) => (one(`SELECT amount_cents FROM payment_lines WHERE payment_id = ? AND kind = 'item'`, pay.id)?.amount_cents as number | undefined)
-  ?? (one('SELECT price_cents FROM purchases WHERE id = ?', pay.purchase_id)!.price_cents as number);
+/** Betrag für den Verkäufer: Artikelpreis abzüglich einer Teilerstattung im Streitfall */
+const itemCents = (pay: Row) => ((one(`SELECT amount_cents FROM payment_lines WHERE payment_id = ? AND kind = 'item'`, pay.id)?.amount_cents as number | undefined)
+  ?? (one('SELECT price_cents FROM purchases WHERE id = ?', pay.purchase_id)!.price_cents as number))
+  + (one(`SELECT COALESCE(SUM(amount_cents), 0) n FROM payment_lines WHERE payment_id = ? AND kind = 'partial_refund'`, pay.id)!.n as number);
 const event = (pid: string, text: string) => run('INSERT INTO purchase_events (purchase_id, text, created_at) VALUES (?,?,?)', pid, text, now());
 
 /** Freigegebene Zahlung an den Verkäufer auszahlen. Ohne aktives Konto: Hinweis an den Verkäufer, Betrag wartet. */

@@ -26,7 +26,7 @@ import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 import { isApprovedBusiness, businessPublic } from './business.ts';
-import { payPurchase, releasePayout, refundPurchase, marketPaymentOut, feeFor } from './marketpay.ts';
+import { payPurchase, releasePayout, refundPurchase, partialRefund, marketPaymentOut, feeFor } from './marketpay.ts';
 import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
 import { provider } from './payments.ts';
@@ -102,6 +102,7 @@ const REPORTS_FOR_REVIEW = 3;          // verschiedene angemeldete Melder
 const MAX_REPORTS_PER_HOUR = 10;
 export const RESERVE_DAYS = 7;          // Reservierung ohne Bestätigung
 export const CONFIRM_DAYS = 3;          // Einspruchsfrist nach einseitiger Bestätigung
+export const PAY_HOURS = 48;            // Plattformzahlung: so lange hat der Käufer nach dem Annehmen Zeit zu bezahlen
 const EXPIRY_NOTICE_DAYS = 3;           // Erinnerung vor Ablauf eines Inserats
 const DAY = 86400_000;
 
@@ -310,6 +311,39 @@ export function promotionReceipt(pid: string, uid: string) {
     note: 'Dieser Beleg bestätigt deinen Kauf. Er ist keine Rechnung im steuerlichen Sinn – Rechnungen gibt es, sobald echte Zahlungen laufen.',
   };
 }
+/** z. B. „12.12.2026, 18:30 Uhr“ (deutsche Zeit) */
+const fmtDateTime = (t: number) => new Date(t).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+/** Kaufbeleg gibt es für abgeschlossene Käufe und für jede Plattformzahlung (auch erstattet) */
+const hasReceipt = (p: Row) => p.status === 'completed' || !!p.paid_at;
+/** Kaufbeleg für Käufer und Verkäufer (Quittung über den Kauf zwischen Privatleuten bzw. beim Händler; keine Rechnung im steuerlichen Sinn) */
+export function purchaseReceipt(pid: string, uid: string) {
+  const p = getPurchase(pid);
+  if (!p || (p.buyer_id !== uid && p.seller_id !== uid) || !hasReceipt(p)) fail(404, 'not_found', 'Beleg nicht gefunden.');
+  const i = one('SELECT id, title, is_business FROM items WHERE id = ?', p!.item_id)!;
+  const full = (u: string) => { const r = one('SELECT first_name, last_name FROM users WHERE id = ?', u); return r ? `${r.first_name} ${r.last_name}`.trim() : 'Gelöschtes Konto'; };
+  const biz = i.is_business ? one(`SELECT company_name name, legal_form, street, zip, city FROM business_sellers WHERE user_id = ? AND status = 'approved'`, p!.seller_id) : null;
+  const pay = p!.paid_at ? one('SELECT * FROM market_payments WHERE purchase_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', p!.id) : null;
+  const isSeller = p!.seller_id === uid, partial = (p!.partial_refund_cents ?? 0) as number, fee = pay ? (p!.fee_cents ?? 0) as number : 0;
+  const lines: { label: string; amount: number }[] = [{ label: 'Artikel', amount: p!.price_cents / 100 }];
+  if (!isSeller && fee) lines.push({ label: 'Servicegebühr BringMove', amount: fee / 100 });
+  if (partial) lines.push({ label: 'Teilerstattung', amount: -partial / 100 });
+  const refunded = pay?.status === 'refunded';
+  return {
+    number: `BM-K-${new Date(p!.created_at).getFullYear()}-${String(p!.id).replace(/^pu_?/, '').slice(0, 8).toUpperCase()}`,
+    role: isSeller ? 'seller' : 'buyer', at: p!.completed_at ?? p!.paid_at, status: p!.status as string,
+    itemId: i.id, itemTitle: i.title,
+    seller: biz ? `${biz.name}${biz.legal_form ? ` ${biz.legal_form}` : ''}, ${biz.street}, ${biz.zip} ${biz.city}` : full(p!.seller_id), business: !!biz,
+    buyer: full(p!.buyer_id),
+    handover: p!.handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung beim Verkäufer',
+    payment: p!.payment_mode === 'platform' ? 'Über BringMove' : 'Privat zwischen Käufer und Verkäufer',
+    lines, total: refunded ? 0 : lines.reduce((s, l) => s + l.amount, 0),
+    refunded: refunded ? pay!.amount_cents / 100 : 0, refundedAt: refunded ? pay!.refunded_at : null,
+    paidOut: isSeller && pay?.paid_out_at ? { at: pay.paid_out_at, amount: (p!.price_cents - partial) / 100 } : null,
+    test: !!pay?.test,
+    note: biz ? 'Kaufbeleg über deinen Kauf beim Händler. Eine Rechnung stellt der Händler aus. Die Servicegebühr ist eine Leistung von BringMove; dieser Beleg ist keine Rechnung im steuerlichen Sinn.'
+      : 'Kaufbeleg über einen Kauf zwischen Privatpersonen, vermittelt über BringMove. Keine Rechnung im steuerlichen Sinn.',
+  };
+}
 function staffPromotions() {
   const rows = all(`SELECT p.*, i.title, u.first_name, u.last_name FROM item_promotions p JOIN items i ON i.id = p.item_id JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 300`);
   const since = now() - 30 * DAY;
@@ -364,6 +398,8 @@ function purchaseOut(p: Row, viewer: string) {
     // Plattformzahlung (Testmodus): Positionen, Status, Auszahlung an den Verkäufer
     payment: marketPaymentOut(p, isSeller ? 'seller' : 'buyer'), paid: !!p.paid_at,
     mustPay: !isSeller && p.payment_mode === 'platform' && p.status === 'accepted' && !p.paid_at,
+    payUntil: p.payment_mode === 'platform' && p.status === 'accepted' && !p.paid_at && p.accepted_at ? p.accepted_at + PAY_HOURS * 3600_000 : null,
+    hasReceipt: hasReceipt(p),
     canDispute: p.status === 'accepted',
     dispute: p.disputed_at ? { at: p.disputed_at, byMe: p.disputed_by === viewer, reason: p.disputed_by === viewer ? p.dispute_reason : null, resolvedAt: p.resolved_at, resolution: p.resolution } : null,
     completedBy: p.completed_by,
@@ -637,7 +673,7 @@ function completePurchase(pid: string, how: 'both' | 'auto' | 'staff') {
   run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), p.item_id);
   event(p.id, how === 'both' ? 'Beide haben bestätigt – verkauft' : how === 'auto' ? `Ohne Einspruch nach ${CONFIRM_DAYS} Tagen abgeschlossen – verkauft` : 'Vom BringMove-Team abgeschlossen – verkauft');
   const released = releasePayout(p.id);
-  if (released) { event(p.id, `Auszahlung an den Verkäufer freigegeben: ${money(p.price_cents)}`); payOut(released); }
+  if (released) { event(p.id, `Auszahlung an den Verkäufer freigegeben: ${money(p.price_cents - (p.partial_refund_cents ?? 0))}`); payOut(released); }
   notifyWatchers(p.item_id, 'sold', [p.buyer_id]);
 }
 /** Wer den Artikel gemerkt hat, erfährt, dass er verkauft bzw. nicht mehr verfügbar ist (Käufer/Verkäufer ausgenommen) */
@@ -665,6 +701,22 @@ let lastTick = 0;
 export function marketTick(force = false) {
   const t = now();
   if (!force && t - lastTick < 30_000) return; lastTick = t;
+  // Plattformzahlung: Käufer bezahlt nicht rechtzeitig → Erinnerung nach der Hälfte der Frist, danach Storno (Artikel wieder frei)
+  for (const p of all(`SELECT * FROM purchases WHERE status = 'accepted' AND payment_mode = 'platform' AND paid_at IS NULL AND accepted_at < ?`, t - PAY_HOURS * 3600_000)) {
+    const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
+    tx(() => {
+      run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, t, 'Nicht rechtzeitig bezahlt', p.id);
+      run(`UPDATE items SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'`, t, p.item_id);
+      event(p.id, `Nicht innerhalb von ${PAY_HOURS} Stunden bezahlt – Reservierung aufgehoben`);
+    });
+    notify(p.buyer_id, { type: 'market', link: { screen: 'market/purchase', params: { id: p.id } }, title: 'Reservierung aufgehoben', body: `Du hast „${title}“ nicht innerhalb von ${PAY_HOURS} Stunden bezahlt. Die Reservierung ist aufgehoben – es wurde nichts abgebucht.` });
+    notify(p.seller_id, { type: 'market', important: true, link: { screen: 'market/item', params: { id: p.item_id } }, title: 'Käufer hat nicht bezahlt', body: `„${title}“: Der Käufer hat nicht rechtzeitig bezahlt. Dein Inserat ist wieder sichtbar.` });
+  }
+  for (const p of all(`SELECT * FROM purchases WHERE status = 'accepted' AND payment_mode = 'platform' AND paid_at IS NULL AND pay_reminder_at IS NULL AND accepted_at < ?`, t - PAY_HOURS / 2 * 3600_000)) {
+    run('UPDATE purchases SET pay_reminder_at = ? WHERE id = ?', t, p.id);
+    const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
+    notify(p.buyer_id, { type: 'market', important: true, link: { screen: 'market/purchase', params: { id: p.id } }, title: 'Bitte bezahle deinen Kauf', body: `„${title}“ ist für dich reserviert. Bezahle bis ${fmtDateTime(p.accepted_at + PAY_HOURS * 3600_000)} – sonst wird die Reservierung aufgehoben.` });
+  }
   for (const p of all(`SELECT * FROM purchases WHERE status = 'accepted' AND seller_confirmed_at IS NULL AND buyer_confirmed_at IS NULL AND reserved_until IS NOT NULL AND reserved_until < ?`, t)) {
     if (p.transport_order_id && one(`SELECT 1 FROM orders WHERE id = ? AND status IN ('open','confirmed','at_pickup','in_transit','at_dropoff')`, p.transport_order_id)) continue;
     const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
@@ -680,6 +732,16 @@ export function marketTick(force = false) {
     run('UPDATE purchases SET reminder_at = ? WHERE id = ?', t, p.id);
     const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
     for (const u of [p.buyer_id, p.seller_id]) notify(u, { type: 'market', title: 'Reservierung läuft bald ab', body: `„${title}“: Bitte bestätigt die Übergabe bis ${new Date(p.reserved_until).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })} – sonst wird die Reservierung aufgehoben.`, link: { screen: 'market/purchase', params: { id: p.id } } });
+  }
+  // Einen Tag vor dem automatischen Abschluss: wer noch nicht bestätigt hat, wird erinnert (letzte Chance für „Problem melden“)
+  for (const p of all(`SELECT * FROM purchases WHERE status = 'accepted' AND confirm_reminder_at IS NULL AND ((seller_confirmed_at IS NOT NULL AND buyer_confirmed_at IS NULL AND seller_confirmed_at < ?) OR (buyer_confirmed_at IS NOT NULL AND seller_confirmed_at IS NULL AND buyer_confirmed_at < ?))`, t - (CONFIRM_DAYS - 1) * DAY, t - (CONFIRM_DAYS - 1) * DAY)) {
+    run('UPDATE purchases SET confirm_reminder_at = ? WHERE id = ?', t, p.id);
+    const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
+    const buyerMissing = !p.buyer_confirmed_at, at = fmtDateTime((p.seller_confirmed_at ?? p.buyer_confirmed_at) + CONFIRM_DAYS * DAY);
+    notify(buyerMissing ? p.buyer_id : p.seller_id, { type: 'market', important: true, link: { screen: 'market/purchase', params: { id: p.id } },
+      title: buyerMissing ? 'Hast du den Artikel erhalten?' : 'Bitte bestätige die Übergabe',
+      body: buyerMissing ? `„${title}“ gilt am ${at} als erhalten${p.payment_mode === 'platform' && p.paid_at ? ' und das Geld geht an den Verkäufer' : ''}. Stimmt etwas nicht, melde jetzt ein Problem.`
+        : `„${title}“ gilt am ${at} als abgeschlossen. Stimmt etwas nicht, melde jetzt ein Problem.` });
   }
   for (const p of all(`SELECT * FROM purchases WHERE status = 'accepted' AND ((seller_confirmed_at IS NOT NULL AND buyer_confirmed_at IS NULL AND seller_confirmed_at < ?) OR (buyer_confirmed_at IS NOT NULL AND seller_confirmed_at IS NULL AND buyer_confirmed_at < ?))`, t - CONFIRM_DAYS * DAY, t - CONFIRM_DAYS * DAY)) {
     tx(() => completePurchase(p.id, 'auto'));
@@ -828,6 +890,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     return itemDetail(getItem(i.id)!, a.userId);
   });
   app.get('/api/market/promotions/:pid/receipt', async req => promotionReceipt(P(req).pid, requireAuth(req).userId));
+  app.get('/api/market/purchases/:pid/receipt', async req => purchaseReceipt(P(req).pid, requireAuth(req).userId));
   /* Werbung kaufen */
   app.post('/api/market/items/:iid/promote', async req => { const a = requireAuth(req); const b = B(req); const r = promoteItem(a.userId, P(req).iid, String(b.kind ?? ''), b.confirm); return { ...r, item: itemDetail(getItem(P(req).iid)!, a.userId) }; });
   /* Anderweitig verkauft */
@@ -972,7 +1035,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
           event(p.id, `Verkäufer hat angenommen – Artikel ist ${RESERVE_DAYS} Tage reserviert`);
           declineOthers(i.id, p.id, 'Der Artikel ist an jemand anderen reserviert.');
         });
-        notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage angenommen', body: `„${i.title}“ ist ${RESERVE_DAYS} Tage für dich reserviert. ${p.payment_mode === 'platform' ? 'Bezahle jetzt über BringMove.' : p.handover === 'bringmove' ? 'Buche jetzt den Transport.' : 'Vereinbare die Abholung im Chat.'}`, link, important: true });
+        notify(p.buyer_id, { type: 'market', title: 'Kaufanfrage angenommen', body: `„${i.title}“ ist ${RESERVE_DAYS} Tage für dich reserviert. ${p.payment_mode === 'platform' ? `Bitte bezahle innerhalb von ${PAY_HOURS} Stunden über BringMove.` : p.handover === 'bringmove' ? 'Buche jetzt den Transport.' : 'Vereinbare die Abholung im Chat.'}`, link, important: true });
       } else {
         const reason = str(b, 'reason', { optional: true, max: 200 }) || 'Der Verkäufer hat abgelehnt.';
         run(`UPDATE purchases SET status = 'declined', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), reason, p.id); event(p.id, `Abgelehnt: ${reason}`);
@@ -1146,13 +1209,18 @@ export function staffPurchases(status: string) {
   });
 }
 /** Team entscheidet einen Streitfall: abschließen (verkauft) oder stornieren (Artikel wieder aktiv) */
-export function resolvePurchase(pid: string, outcome: string, note: string, staffLabel: string) {
+export function resolvePurchase(pid: string, outcome: string, note: string, staffLabel: string, refundCents = 0) {
   const p = getPurchase(pid)!;
   if (p.status !== 'disputed') fail(409, 'state', 'Nur gemeldete Käufe werden vom Team entschieden.');
-  if (outcome !== 'complete' && outcome !== 'cancel') fail(400, 'validation', 'Bitte wähle „abschließen“ oder „stornieren“.');
+  if (outcome !== 'complete' && outcome !== 'cancel' && outcome !== 'partial') fail(400, 'validation', 'Bitte wähle „abschließen“, „Teilerstattung“ oder „stornieren“.');
+  if (outcome === 'partial' && p.payment_mode !== 'platform') fail(409, 'state', 'Bei privater Zahlung kann BringMove nichts erstatten.');
   tx(() => {
     run('UPDATE purchases SET resolved_at = ?, resolved_by = ?, resolution = ? WHERE id = ?', now(), staffLabel, outcome, p.id);
-    if (outcome === 'complete') completePurchase(p.id, 'staff');
+    if (outcome === 'partial') {
+      const c = partialRefund(p.id, refundCents);
+      event(p.id, `Teilerstattung an den Käufer: ${money(c)} (Entscheidung BringMove-Team)`);
+      completePurchase(p.id, 'staff');
+    } else if (outcome === 'complete') completePurchase(p.id, 'staff');
     else {
       run(`UPDATE purchases SET status = 'cancelled', cancelled_at = ?, cancel_reason = ? WHERE id = ?`, now(), `Vom BringMove-Team storniert: ${note}`, p.id);
       run(`UPDATE items SET status = 'active', updated_at = ? WHERE id = ? AND status = 'reserved'`, now(), p.item_id);
@@ -1162,8 +1230,8 @@ export function resolvePurchase(pid: string, outcome: string, note: string, staf
   });
   const title = one('SELECT title FROM items WHERE id = ?', p.item_id)?.title ?? '';
   for (const u of [p.buyer_id, p.seller_id]) notify(u, { type: 'market', important: true, link: { screen: 'market/purchase', params: { id: p.id } },
-    title: outcome === 'complete' ? 'Kauf vom Team abgeschlossen' : 'Kauf vom Team storniert',
-    body: `„${title}“: ${note} Die Entscheidung hat ein Mensch getroffen. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` });
+    title: outcome === 'complete' ? 'Kauf vom Team abgeschlossen' : outcome === 'partial' ? 'Teilerstattung vom Team' : 'Kauf vom Team storniert',
+    body: `„${title}“: ${outcome === 'partial' ? `Der Käufer erhält ${money(refundCents)} zurück, der Kauf ist abgeschlossen. ` : ''}${note} Die Entscheidung hat ein Mensch getroffen. Wenn du nicht einverstanden bist, schreib uns im Support-Chat.` });
 }
 /** Gemeldete Nutzer (offene Meldungen, gruppiert) */
 export function staffUserReports() {
@@ -1188,7 +1256,9 @@ export function registerMarketStaffRoutes(app: FastifyInstance) {
   app.get('/api/staff/market/purchases', async req => { requireStaff(req, 'market.read'); marketTick(); return staffPurchases(Q(req).status || 'disputed'); });
   app.post('/api/staff/market/purchases/:pid/resolve', async req => {
     const s = requireStaff(req, 'market.moderate'); const b = B(req); const note = str(b, 'note', { min: 5, max: 500 });
-    resolvePurchase(P(req).pid, String(b.outcome), note, s.label); audit(s, b.outcome === 'complete' ? 'Kauf abgeschlossen (Streitfall)' : 'Kauf storniert (Streitfall)', P(req).pid, note); return { ok: true };
+    const refundCents = Math.round(Number(String(b.refund ?? '0').replace(',', '.')) * 100);
+    resolvePurchase(P(req).pid, String(b.outcome), note, s.label, refundCents);
+    audit(s, b.outcome === 'complete' ? 'Kauf abgeschlossen (Streitfall)' : b.outcome === 'partial' ? `Teilerstattung ${money(refundCents)} (Streitfall)` : 'Kauf storniert (Streitfall)', P(req).pid, note); return { ok: true };
   });
   app.get('/api/staff/market/user-reports', async req => { requireStaff(req, 'market.read'); return staffUserReports(); });
   app.post('/api/staff/market/user-reports/:uid/close', async req => {

@@ -67,9 +67,10 @@ export default function PurchaseScreen() {
         ? <Info>{p.iConfirmed
           ? `Du hast bestätigt. Wir warten auf ${seller ? 'den Käufer' : 'den Verkäufer'}. Ohne Einspruch gilt der Kauf am ${until(p.autoCompleteAt)} als abgeschlossen.`
           : `${seller ? 'Der Käufer hat den Erhalt' : platform ? 'Der Verkäufer hat die Übergabe' : 'Der Verkäufer hat Übergabe und Bezahlung'} bestätigt. Bitte bestätige auch – oder melde ein Problem. Ohne Rückmeldung gilt der Kauf am ${until(p.autoCompleteAt)} als abgeschlossen.`}</Info>
+        : p.payUntil ? <Info>{seller ? `Der Käufer bezahlt jetzt über BringMove. Zahlt er nicht bis ${until(p.payUntil)}, wird die Reservierung aufgehoben und dein Inserat ist wieder sichtbar.` : `Bitte bezahle bis ${until(p.payUntil)}. Danach wird die Reservierung aufgehoben.`}</Info>
         : p.status === 'accepted' && p.reservedUntil ? <T size={13.5} color={C.muted}>Reserviert bis {until(p.reservedUntil)}. Bestätigt ihr die Übergabe bis dahin nicht, wird die Reservierung aufgehoben.</T> : null}
       {p.status === 'completed' && p.completedBy === 'auto' && <T size={13.5} color={C.muted}>Automatisch abgeschlossen – es gab keinen Einspruch.</T>}
-      {p.status === 'completed' && p.completedBy === 'staff' && <T size={13.5} color={C.muted}>Vom BringMove-Team abgeschlossen.</T>}
+      {p.status === 'completed' && p.completedBy === 'staff' && <T size={13.5} color={C.muted}>{p.dispute?.resolution === 'partial' ? 'Vom BringMove-Team mit einer Teilerstattung an den Käufer abgeschlossen.' : 'Vom BringMove-Team abgeschlossen.'}</T>}
 
       <Card padded style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>Preis</T><T w="extrabold" size={18} color={C.navy}>{money(p.price)}</T></View>
@@ -121,6 +122,7 @@ export default function PurchaseScreen() {
       {!seller && p.status === 'accepted' && p.handover === 'pickup' && <Info>Der Artikel ist für dich reserviert. Vereinbare im Chat, wann du ihn abholst.</Info>}
 
       <Button label="Nachricht schreiben" kind="outline" onPress={chat} />
+      {p.hasReceipt && <LinkBtn label="Kaufbeleg ansehen" icon="doc" onPress={() => router.push(`/market/kaufbeleg/${p.id}`)} />}
 
       {p.canRate && <Card padded style={{ gap: 10 }}>
         <T w="bold" size={17} color={C.navy}>{seller ? 'Wie war der Käufer?' : 'Wie war der Verkäufer?'}</T>
@@ -132,6 +134,7 @@ export default function PurchaseScreen() {
 
       <T w="bold" size={17} color={C.navy}>Verlauf</T>
       {p.history.map((h, n) => <View key={n} style={{ flexDirection: 'row', gap: 10 }}><T size={13} color={C.muted} style={{ width: 92 }}>{dmy(h.at)}, {hm(h.at)}</T><T size={14} style={{ flex: 1 }}>{h.text}</T></View>)}
+      {p.status === 'completed' && <T size={13.5} color={C.muted}>Nach dem Abschluss noch ein Problem? Schreib uns unter Profil → „Hilfe & Support“.</T>}
       {p.canDispute && <LinkBtn label="Problem melden" icon="flag" color={C.muted} size={14} onPress={() => openSheet('problem')} />}
       {p.canCancel && <LinkBtn label={seller ? 'Verkauf stornieren' : 'Kauf stornieren'} color={C.red} size={14} onPress={() => openSheet('cancel')} />}
       <ErrorText>{error}</ErrorText>

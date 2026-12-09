@@ -191,6 +191,10 @@ export type MarketCard = {
 export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
 export type MarketPromotion = { highlightUntil: number | null; topUntil: number | null; bumpedAt: number | null; nextBumpAt: number | null; canPromote: boolean;
   history: { id: string; kind: string; label: string; amount: number; refunded: number; test: boolean; at: number; until: number | null }[] };
+/** Kaufbeleg im Marktplatz (keine Rechnung im steuerlichen Sinn) */
+export type PurchaseReceipt = { number: string; role: 'buyer' | 'seller'; at: number; status: PurchaseStatus; itemId: string; itemTitle: string;
+  seller: string; business: boolean; buyer: string; handover: string; payment: string; lines: { label: string; amount: number }[]; total: number;
+  refunded: number; refundedAt: number | null; paidOut: { at: number; amount: number } | null; test: boolean; note: string };
 export type PromotionReceipt = { number: string; at: number; customer: string; itemId: string; itemTitle: string; label: string; days: number; until: number | null;
   amount: number; refunded: number; refundedAt: number | null; test: boolean; note: string };
 export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number; business: string | null };
@@ -213,13 +217,17 @@ export type Purchase = {
   history: { text: string; at: number }[]; canRate: boolean; rated: boolean; transport: { from: number; to: number } | null;
   reservedUntil: number | null; sellerConfirmedAt: number | null; buyerConfirmedAt: number | null; iConfirmed: boolean; otherConfirmed: boolean; autoCompleteAt: number | null;
   canCancel: boolean; canConfirm: boolean; canDispute: boolean; completedBy: 'both' | 'auto' | 'staff' | 'seller' | null;
-  dispute: { at: number; byMe: boolean; reason: string | null; resolvedAt: number | null; resolution: 'complete' | 'cancel' | null } | null;
+  dispute: { at: number; byMe: boolean; reason: string | null; resolvedAt: number | null; resolution: 'complete' | 'cancel' | 'partial' | null } | null;
   /** Abholadresse, die der Verkäufer für den BringMove-Transport freigegeben hat */
   pickup: { street: string; floor: number; elevator: boolean; sharedAt: number } | null;
   transportOrder: { id: string; status: string; statusLabel: string; date: string; slot: string; driver: string | null } | null;
   canBookTransport: boolean; canSharePickup: boolean;
   /** Zahlung über BringMove (Testmodus) – null bei privater Zahlung */
   payment: MarketPayment | null; paid: boolean; mustPay: boolean;
+  /** Plattformzahlung: bis dann muss der Käufer bezahlen, sonst wird die Reservierung aufgehoben */
+  payUntil: number | null;
+  /** Kaufbeleg verfügbar (abgeschlossen oder über BringMove bezahlt) */
+  hasReceipt: boolean;
 };
 export type MarketPayment = { test: boolean; status: 'captured' | 'refunded' | null; paidAt: number | null; refundedAt: number | null;
   lines: { kind: 'item' | 'buyer_fee' | 'transport'; label: string; amount: number; status?: string }[]; total?: number; itemTotal?: number;

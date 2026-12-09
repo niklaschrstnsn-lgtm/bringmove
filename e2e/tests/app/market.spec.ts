@@ -283,6 +283,7 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await btn(page, 'Mein Marktplatz').click();
   await page.getByRole('button', { name: 'Käufe', exact: true }).filter({ visible: true }).click();
   await press(page, /Schallplattenregal/);
+  await expect(page.getByText(/Bitte bezahle bis .* Uhr\. Danach wird die Reservierung aufgehoben\./).filter({ visible: true })).toBeVisible();
   await btn(page, 'Jetzt bezahlen · 42,00 € (Test)').click();
   await btn(page, 'Bezahlen · 42,00 €').click();
   await expect(page.getByText(/BringMove hält das Geld zurück/).filter({ visible: true })).toBeVisible();
@@ -311,6 +312,12 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await btn(page, 'Ja, erhalten').click();
   await expect(page.getByText('Wie war der Verkäufer?').filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/Auszahlung an den Verkäufer freigegeben/).filter({ visible: true })).toBeVisible();
+  // Kaufbeleg für den Käufer: Artikel + Servicegebühr
+  await btn(page, 'Kaufbeleg ansehen').click();
+  await expect(page.getByText('Servicegebühr BringMove').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Gesamt', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('42,00 €', { exact: true }).filter({ visible: true })).toBeVisible();
+  await back(page);
   await back(page);
   await back(page);
   await logout(page);
@@ -331,5 +338,8 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await expect(page.getByRole('button', { name: /Schallplattenregal Nussbaum, 40,00 €, Ausgezahlt/ }).filter({ visible: true })).toBeVisible();
   await press(page, /Schallplattenregal Nussbaum, 40,00 €/);
   await expect(page.getByText(/Überwiesen am .* an DE89 •••• •••• 3000/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Kaufbeleg ansehen').click();
+  await expect(page.getByText('Dein Erlös').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/^Ausgezahlt am /).filter({ visible: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

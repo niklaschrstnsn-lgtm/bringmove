@@ -52,6 +52,19 @@ export function refundPurchase(pid: string) {
   run(`UPDATE market_payments SET status = 'refunded', payout_status = 'refunded', refunded_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay.id);
   return pay.amount_cents as number;
 }
+/** Streitfall: Teil des Artikelpreises an den Käufer zurück (Käufer behält den Artikel). Der Verkäufer erhält entsprechend weniger,
+ *  die Servicegebühr bleibt. Danach wird der Kauf abgeschlossen (completePurchase). */
+export function partialRefund(pid: string, cents: number) {
+  const pay = latest(pid);
+  if (!pay || pay.status !== 'captured' || pay.payout_status !== 'held') fail(409, 'state', 'Teilerstattung geht nur bei einer bezahlten, noch nicht ausgezahlten Plattformzahlung.');
+  const item = one(`SELECT amount_cents FROM payment_lines WHERE payment_id = ? AND kind = 'item'`, pay!.id)!.amount_cents as number;
+  if (!Number.isInteger(cents) || cents <= 0 || cents >= item) fail(400, 'validation', `Die Teilerstattung muss zwischen 0,01 € und ${(item / 100 - 0.01).toFixed(2).replace('.', ',')} € liegen. Für alles: „Stornieren“.`);
+  provider().refund(pay!.provider_ref, cents);
+  run('INSERT INTO payment_lines (payment_id, kind, label, amount_cents) VALUES (?,?,?,?)', pay!.id, 'partial_refund', 'Teilerstattung (Entscheidung BringMove-Team)', -cents);
+  run('UPDATE market_payments SET updated_at = ? WHERE id = ?', now(), pay!.id);
+  run('UPDATE purchases SET partial_refund_cents = ? WHERE id = ?', cents, pid);
+  return cents;
+}
 export const isPaid = (pid: string) => latest(pid)?.status === 'captured';
 
 /** Zahlungsübersicht für Käufer/Verkäufer/Konsole */
@@ -69,7 +82,7 @@ export function marketPaymentOut(p: Row, viewer: 'buyer' | 'seller' | 'staff') {
   const base = { test: pay ? !!pay.test : provider().test, status: pay ? (pay.status as MarketPayStatus) : null, paidAt: pay?.captured_at ?? null, refundedAt: pay?.refunded_at ?? null };
   if (viewer === 'seller') {
     const acc = payeeOf(p.seller_id);
-    return { ...base, lines: lines.filter(l => l.kind === 'item'), payout: { amount: p.price_cents / 100, status: pay ? payoutState(pay) : null,
+    return { ...base, lines: lines.filter(l => l.kind === 'item' || l.kind === 'partial_refund'), payout: { amount: (p.price_cents - (p.partial_refund_cents ?? 0)) / 100, status: pay ? payoutState(pay) : null,
       label: pay ? payoutLabel(pay) : 'Wartet auf Zahlung des Käufers', releasedAt: pay?.payout_released_at ?? null, paidOutAt: pay?.paid_out_at ?? null,
       account: acc?.status === 'active' ? acc.iban_masked as string : null } };
   }
