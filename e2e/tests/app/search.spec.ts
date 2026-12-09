@@ -26,8 +26,13 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await expect(page.getByText('Nichts gefunden').filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Filter', exact: true }).filter({ visible: true }).last().click();
   await fill(page, 'bis', '100');
-  await fill(page, 'Von PLZ aus', '64283');
+  // Standort & Umkreis auf eigener Seite mit Karte
+  await btn(page, 'Ort und Umkreis').click();
+  await page.getByLabel('PLZ oder Ort').filter({ visible: true }).last().fill('64283');
   await page.getByRole('button', { name: '5 km', exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByLabel(/Karte: 5 Kilometer Umkreis um Darmstadt-Mitte/).filter({ visible: true }).last()).toBeVisible();
+  await btn(page, 'Anwenden').click();
+  await expect(btn(page, 'Ort und Umkreis')).toContainText('64283 · 5 km');
   await expect(btn(page, 'Nähe')).toBeVisible();
   await btn(page, 'Suche speichern').click();
   await expect(page.getByText('Suchauftrag gespeichert').filter({ visible: true }).first()).toBeVisible();

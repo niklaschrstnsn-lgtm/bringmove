@@ -38,11 +38,15 @@ test('Marktplatz: Umkreis um eine PLZ mit Karte', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
-  await page.getByRole('button', { name: 'Filter', exact: true }).filter({ visible: true }).last().click();
-  await fill(page, 'Von PLZ aus', '64283');
-  await see(page, 'Darmstadt-Mitte – im Servicegebiet');
+  // Eigene Seite „Standort & Umkreis“: Ort per Name suchen, Umkreis wählen, Kreis wächst mit
+  await btn(page, 'Ort und Umkreis').click();
+  await see(page, 'Standort & Umkreis');
+  await page.getByLabel('PLZ oder Ort').filter({ visible: true }).last().fill('Darmst');
+  await page.getByRole('button', { name: /^Darmstadt, Hessen/ }).filter({ visible: true }).first().click();
   await btn(page, '25 km').click();
-  await see(page, /25 km um Darmstadt-Mitte · \d+ Orte im Umkreis/);
+  await see(page, /25 km um Darmstadt.* · \d+ Orte im Umkreis/);
+  await btn(page, 'Anwenden').click();
+  await expect(btn(page, 'Ort und Umkreis')).toContainText('25 km');
   await expect(btn(page, 'Nähe')).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -30,7 +30,8 @@ function pickLabels(places: (MapPlace & { x: number; y: number })[], width: numb
   return out;
 }
 
-export function RadiusMap({ zip, km, height = 260 }: { zip: string; km: number; height?: number }) {
+/** `grow`: Zoom in Stufen statt passend zum Kreis – beim Vergrößern des Radius wächst der Kreis sichtbar mit (Seite „Standort & Umkreis“) */
+export function RadiusMap({ zip, km, height = 260, grow }: { zip: string; km: number; height?: number; grow?: boolean }) {
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const q = usePlaceMap(zip, km);
@@ -40,7 +41,8 @@ export function RadiusMap({ zip, km, height = 260 }: { zip: string; km: number; 
   const c = m.center;
   // Stufenloser Zoom: der Kreis füllt die Karte mit etwas Rand; Kacheln der nächsten ganzen Zoomstufe, passend skaliert
   const target = Math.max(60, Math.min(width || 300, height) - 44);
-  const zf = Math.min(16, Math.max(4, Math.log2(target / (2 * km * pxPerKm(c.lat, 0)))));
+  const fitKm = grow ? 2 ** Math.ceil(Math.log2(Math.max(km, 1)) + 0.0001) : km;
+  const zf = Math.min(16, Math.max(4, Math.log2(target / (2 * fitKm * pxPerKm(c.lat, 0)))));
   const z = Math.floor(zf), scale = 2 ** (zf - z), TS = TILE * scale;
   const C0 = project(c, z), left = C0.x * scale - width / 2, top = C0.y * scale - height / 2;
   const at = (p: Pt) => { const s = project(p, z); return { x: s.x * scale - left, y: s.y * scale - top }; };

@@ -3,20 +3,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, ChoiceChips, Empty, Field, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
+import { Button, Empty, Field, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { ItemGrid } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { get, post, storage, type MarketCard, type MarketQuery, type SavedSearch } from '@/lib/api';
-import { useMarketMeta } from '@/lib/market';
+import { setMarketPlace, useMarketMeta, useMarketPlace } from '@/lib/market';
 import { zipOk } from '@/lib/places';
-import { ZipField } from '@/components/ZipField';
-import { RadiusMap } from '@/components/RadiusMap';
 
 type Sort = 'new' | 'price_asc' | 'price_desc' | 'near';
-const RADII = ['2', '5', '10', '25', '50', '100'];
 
 function CatChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff' }}>
@@ -86,8 +83,10 @@ export default function Market({ tab }: { tab?: boolean }) {
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const [cond, setCond] = useState<string[]>([]);
-  const [zip, setZip] = useState('');
-  const [radius, setRadius] = useState('');
+  // Standort & Umkreis: eigene Seite /market/location, gemeinsam gespeichert
+  const { zip, radius } = useMarketPlace();
+  const setZip = (v: string) => setMarketPlace({ zip: v });
+  const setRadius = (v: string) => setMarketPlace({ radius: v });
   const [focused, setFocused] = useState(false);
   // Vorschläge erst kurz nach dem Verlassen des Felds ausblenden (sonst geht der Tipp darauf verloren); neuer Fokus bricht das ab
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -135,7 +134,7 @@ export default function Market({ tab }: { tab?: boolean }) {
   return (
     <Screen header={<SearchHeader tab={tab} text={text} onText={setText} onSubmit={() => submit()} onClear={() => { setText(''); setQ(''); }}
         onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setFocused(true); }} onBlur={() => { blurTimer.current = setTimeout(() => setFocused(false), 200); }}
-        place={zipOk(zip) ? `${zip}${radius ? ` · ${radius} km` : ''}` : 'Überall'} onPlace={() => setMore(true)}
+        place={zipOk(zip) ? `${zip}${radius ? ` · ${radius} km` : ''}` : 'Überall'} onPlace={() => router.push('/market/location')}
         right={token ? <>
           <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={24} /></Pressable>
           <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
@@ -190,11 +189,12 @@ export default function Market({ tab }: { tab?: boolean }) {
         </View>
         <T w="bold" size={15} color={C.navy}>Zustand</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(meta.data?.conditions ?? {}).map(([k, label]) => <CatChip key={k} label={label} on={cond.includes(k)} onPress={() => toggleCond(k)} />)}</View>
-        <T w="bold" size={15} color={C.navy}>Entfernung</T>
-        <ZipField label="Von PLZ aus" icon="pin" value={zip} mode="any" source="market" onChange={v => { setZip(v); if (!v) setRadius(''); else if (sort === 'new') setSort('near'); }} />
-        {zipOk(zip) && <><T size={13.5} color={C.muted}>Umkreis</T>
-          <ChoiceChips options={[{ value: '', label: 'Egal' }, ...RADII.map(r => ({ value: r, label: `${r} km` }))]} value={radius} onChange={setRadius} />
-          {!!radius && <RadiusMap zip={zip} km={Number(radius)} height={220} />}</>}
+        <T w="bold" size={15} color={C.navy}>Standort & Umkreis</T>
+        <Pressable onPress={() => router.push('/market/location')} accessibilityRole="button" accessibilityLabel="Standort und Umkreis ändern"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+          <Icon name="pin" size={20} color={C.blue} /><T w="semibold" size={15} color={C.navy} style={{ flex: 1 }}>{zipOk(zip) ? `${zip}${radius ? ` · ${radius} km Umkreis` : ' · ganzer Ort'}` : 'Überall'}</T>
+          <T w="semibold" size={14} color={C.blue}>Ändern</T><Icon name="right" size={18} color={C.blue} />
+        </Pressable>
       </View>}
       {filtered && <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <LinkBtn label="Suche speichern" icon="bell" size={15} onPress={busy ? () => undefined : save} />
