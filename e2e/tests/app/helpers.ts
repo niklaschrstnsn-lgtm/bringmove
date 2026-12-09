@@ -209,3 +209,11 @@ export async function home(page: Page) {
   if (await on.count()) await on.last().click();
   await expect(page.getByText('Marktplatz entdecken').filter({ visible: true }).first()).toBeInViewport();
 }
+
+/** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */
+export async function sell(page: Page, label: 'Artikel verkaufen' | 'Gesuch aufgeben' = 'Artikel verkaufen') {
+  const direct = page.getByRole('button', { name: label === 'Gesuch aufgeben' ? /Gesuch aufgeben$/ : label, exact: label !== 'Gesuch aufgeben' }).filter({ visible: true });
+  if (await direct.count()) { await direct.last().click(); return; }
+  await btn(page, 'Anfragen: Transport oder Verkauf').click();
+  await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last().click();
+}

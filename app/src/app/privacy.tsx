@@ -1,5 +1,5 @@
 import { Platform, Share } from 'react-native';
-import { openLegal } from '@/lib/legal';
+import { openLegal, useTermsLive } from '@/lib/legal';
 import { Card, HeaderSub, List, Row, Screen, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
@@ -24,13 +24,13 @@ async function downloadMyData() {
 }
 
 export default function Privacy() {
-  const { token } = useSession(); const { run } = useAction();
+  const { token } = useSession(); const { run } = useAction(); const termsLive = useTermsLive();
   return <Screen header={<HeaderSub title="Datenschutz" />}>
     <T size={14.5} color={C.muted}>Das Wichtigste in Kürze. Verbindlich ist die vollständige Datenschutzerklärung.</T>
     <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card>
     <List>
       <Row label="Datenschutzerklärung (vollständig)" onPress={() => openLegal('datenschutz')} />
-      <Row label="AGB" onPress={() => openLegal('agb')} />
+      {termsLive && <Row label="AGB" onPress={() => openLegal('agb')} />}
       <Row label="Impressum" onPress={() => openLegal('impressum')} />
     </List>
     {token && <>

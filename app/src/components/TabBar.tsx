@@ -21,7 +21,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   const { showToast, me } = useSession();
   const active = state.routes[state.index]?.name;
   const [pick, setPick] = useState(false);
-  const choose = (path: '/customer/request' | '/market/sell') => { setPick(false); router.push(path); };
+  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted') => { setPick(false); router.push(path); };
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     { name: 'orders', label: 'Aufträge', icon: 'box' },
     { name: 'market', label: 'Markt', icon: 'store' },
@@ -76,6 +76,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
       <T color={C.muted}>Wähle aus, wie BringMove dir helfen soll.</T>
       <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – geprüfte Fahrer holen es ab und liefern." onPress={() => choose('/customer/request')} />
       <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
+      <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
     </Sheet>
     </>
   );

@@ -1,7 +1,7 @@
 /* Anzeigen-Ausbau: mehrere Fotos auf einmal, Foto bearbeiten (drehen, zuschneiden, Titelbild), Angaben je Kategorie,
  * Anzahl, Gewicht, Werbung (Top-Anzeige, Testzahlung), Gesuch aufgeben und beantworten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics } from './helpers';
+import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics, sell } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -21,7 +21,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   // Marktplatz ist ein Tab: die untere Leiste bleibt sichtbar
   await expect(page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Profil' }).filter({ visible: true })).toBeVisible();
-  await btn(page, 'Artikel verkaufen').click();
+  await sell(page);
 
   // Zwei Fotos auf einmal auswählen
   const chooser = page.waitForEvent('filechooser');
@@ -77,7 +77,7 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await back(page);
 
   // Gesuch aufgeben (ohne Foto, ohne Budget)
-  await page.getByRole('button', { name: /Gesuch aufgeben/ }).filter({ visible: true }).last().click();
+  await sell(page, 'Gesuch aufgeben');
   await visible(page, 'Ich suche');
   await fill(page, 'Titel', 'Suche Kinderbett 70 × 140');
   await press(page, /Kategorie/);

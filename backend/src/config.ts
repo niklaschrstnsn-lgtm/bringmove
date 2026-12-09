@@ -76,6 +76,8 @@ export const config = {
   paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),
+  /** AGB veröffentlicht? Im Vorstart (LAUNCH_MODE=waitlist) gibt es noch keine AGB-Seite → Testphasen-Zustimmung statt AGB */
+  termsLive: env.LAUNCH_MODE !== 'waitlist',
   /** „Mit Google anmelden“: OAuth-Client-ID (Typ Webanwendung) aus der Google Cloud Console; leer = aus */
   googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
