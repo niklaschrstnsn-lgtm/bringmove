@@ -47,6 +47,7 @@ test('Marktplatz: Umkreis um eine PLZ mit Karte', async ({ page }) => {
   await see(page, /25 km um Darmstadt.* · \d+ Orte im Umkreis/);
   await btn(page, 'Anwenden').click();
   await expect(btn(page, 'Ort und Umkreis')).toContainText('25 km');
+  await page.getByRole('button', { name: 'Filter', exact: true }).filter({ visible: true }).first().click();
   await expect(btn(page, 'Nähe')).toBeVisible();
   expect(errors).toEqual([]);
 });

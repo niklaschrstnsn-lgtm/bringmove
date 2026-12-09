@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, Field, Info, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
+import { Button, Empty, Field, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { ItemGrid } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
@@ -67,7 +67,9 @@ const priceParam = (v: string) => { const n = Number(v.replace(',', '.')); retur
 
 /** tab: als Tab in der unteren Leiste (ohne Zurück-Pfeil); sonst eigene Seite (Gäste, Links von außen) */
 export default function Market({ tab }: { tab?: boolean }) {
-  const { token } = useSession();
+  const { token, me } = useSession();
+  // Kunden verkaufen über „Anfragen“ in der Leiste – dort kein eigener Knopf unten (aufgeräumt)
+  const ownSell = me?.role !== 'customer';
   const { run, busy } = useAction();
   const meta = useMarketMeta();
   const { search } = useLocalSearchParams<{ search?: string }>();
@@ -140,7 +142,7 @@ export default function Market({ tab }: { tab?: boolean }) {
           <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
         </> : undefined} />}
       onRefresh={() => list.refetch()} refreshing={list.isRefetching}
-      footer={<View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => sell()} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}>
+      footer={ownSell ? <Button label="Artikel verkaufen" onPress={() => sell()} /> : undefined}>
       {focused && !text && recent.length > 0 && <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={15} color={C.navy}>Zuletzt gesucht</T><LinkBtn label="Löschen" size={14} color={C.muted} onPress={clearRecent} /></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.map(r => <Pressable key={r} onPress={() => submit(r)} accessibilityRole="button" accessibilityLabel={`Zuletzt gesucht: ${r}`}
@@ -173,8 +175,9 @@ export default function Market({ tab }: { tab?: boolean }) {
         {meta.data?.categories.map(c => <CatTile key={c.id} label={CAT_SHORT[c.id] ?? c.name} icon={CAT_ICON[c.id] ?? 'box'} on={cat === c.id} onPress={() => setCat(cat === c.id ? '' : c.id)} />)}
         <View style={{ width: 14 }} />
       </ScrollView>
-      <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
       {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
+        <T w="bold" size={15} color={C.navy}>Sortieren</T>
+        <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
         <T w="bold" size={15} color={C.navy}>Anzeigen</T>
         <Segmented options={[{ value: '' as const, label: 'Alles' }, { value: 'offer' as const, label: 'Angebote' }, { value: 'wanted' as const, label: 'Gesuche' }]} value={kind} onChange={setKind} />
         <Segmented options={[{ value: '' as const, label: 'Alle Anbieter' }, { value: 'private' as const, label: 'Privat' }, { value: 'business' as const, label: 'Händler' }]} value={sellerType} onChange={setSellerType} />
@@ -201,9 +204,10 @@ export default function Market({ tab }: { tab?: boolean }) {
         <LinkBtn label="Filter zurücksetzen" size={15} color={C.muted} onPress={reset} />
       </View>}
       {!list.data ? <Loading /> : list.data.items.length === 0
-        ? <Empty icon="search" title={filtered ? 'Nichts gefunden' : 'Noch keine Inserate'} text={filtered ? 'Versuch es mit anderen Suchbegriffen oder weniger Filtern – oder speichere die Suche, dann melden wir neue Treffer.' : 'Sei die oder der Erste: Stell deinen ersten Artikel ein – kostenlos.'} />
+        ? <Empty icon="search" title={filtered ? 'Nichts gefunden' : 'Noch keine Inserate'} text={filtered ? 'Versuch es mit anderen Suchbegriffen oder weniger Filtern – oder speichere die Suche, dann melden wir neue Treffer.' : 'Sei die oder der Erste: Stell deinen ersten Artikel ein – kostenlos.'}>
+            {!filtered && <View style={{ alignSelf: 'stretch', gap: 2, marginTop: 8 }}>{!ownSell && <Button label="Artikel verkaufen" onPress={() => sell()} />}<LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => sell('wanted')} /></View>}
+          </Empty>
         : <><T size={13.5} color={C.muted}>{list.data.total} {list.data.total === 1 ? 'Inserat' : 'Inserate'}</T><ItemGrid items={list.data.items} onOpen={i => router.push(`/market/item/${i.id}`)} /></>}
-      <Info tone="grey">Bezahlen kannst du privat beim Verkäufer oder über BringMove (Geld wird bis zum Erhalt zurückgehalten, aktuell im Testmodus). Auf Wunsch liefert ein BringMove-Fahrer.</Info>
     </Screen>
   );
 }

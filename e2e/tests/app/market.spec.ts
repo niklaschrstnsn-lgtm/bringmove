@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot } from './helpers';
+import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell } from './helpers';
 
 /** Klick mit Wiederholung: während des Screen-Wechsels kann noch die Karte des darunterliegenden Screens gefunden werden */
 async function press(page: Page, name: string | RegExp) {
@@ -20,7 +20,7 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await verifyCustomer(page, '0151 33334444');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await expect(page.getByText('Noch keine Inserate').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Artikel verkaufen').click();
+  await sell(page);
   await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await expect(page.getByText('Titelbild').filter({ visible: true })).toBeVisible();
   await fill(page, 'Titel', 'Eichenkommode mit drei Schubladen');
@@ -134,7 +134,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await register(page, 'customer', { first: 'Tina', last: 'Teller', email: verkaeufer });
   await verifyCustomer(page, '0151 44445555');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
-  await btn(page, 'Artikel verkaufen').click();
+  await sell(page);
   await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await fill(page, 'Titel', 'Bücherregal aus Kiefer');
   await press(page, /Kategorie/);
@@ -237,7 +237,7 @@ test('Marktplatz: Zahlung über BringMove (Testmodus) – bezahlen, übergeben, 
   await register(page, 'customer', { first: 'Pia', last: 'Platte', email: verkaeufer });
   await verifyCustomer(page, '0151 12121212');
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
-  await btn(page, 'Artikel verkaufen').click();
+  await sell(page);
   await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await fill(page, 'Titel', 'Schallplattenregal Nussbaum');
   await press(page, /Kategorie/);

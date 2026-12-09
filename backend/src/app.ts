@@ -70,7 +70,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, googleClientId: googleEnabled() ? config.googleClientId : null }));
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null }));
 
   /* ================= Konto ================= */
   function me(uid: string) {

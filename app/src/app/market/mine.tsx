@@ -37,7 +37,7 @@ export default function Mine() {
   const refetch = () => { void items.refetch(); void buying.refetch(); void selling.refetch(); void favs.refetch(); };
   return (
     <Screen header={<HeaderSub title="Mein Marktplatz" />} onRefresh={refetch} refreshing={false}
-      footer={tab === 'items' ? <Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /> : undefined}>
+      footer={tab === 'items' ? <View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => router.push({ pathname: '/market/sell', params: { kind: 'wanted' } })} /></View> : undefined}>
       <Segmented options={[{ value: 'items' as const, label: 'Inserate' }, { value: 'buying' as const, label: 'Käufe' }, { value: 'selling' as const, label: 'Verkäufe' }, { value: 'favorites' as const, label: 'Gemerkt' }]} value={tab} onChange={setTab} />
       {tab === 'items' && <LinkBtn label="Gewerblich verkaufen? Händlerprofil" icon="doc" size={14} onPress={() => router.push('/market/business')} />}
       {tab === 'favorites' && <LinkBtn label="Meine Suchaufträge" icon="bell" size={14} onPress={() => router.push('/market/searches')} />}

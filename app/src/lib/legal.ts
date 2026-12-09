@@ -1,6 +1,8 @@
 /* Rechtstexte (AGB, Datenschutzerklärung, Impressum) stehen auf der Website und werden von dort geöffnet,
  * damit es nur eine gültige Fassung gibt. Web-App unter bringmove.de/app → gleiche Domain. */
 import { Linking, Platform } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { get } from '@/lib/api';
 
 function siteUrl() {
   const fromEnv = process.env.EXPO_PUBLIC_SITE_URL;
@@ -18,4 +20,10 @@ export function openLegal(page: LegalPage) {
   const url = SITE_URL + LEGAL[page];
   if (Platform.OS === 'web' && typeof window !== 'undefined') { window.open(url, '_blank', 'noopener'); return; }
   void Linking.openURL(url);
+}
+
+/** Sind die AGB schon veröffentlicht? In der Testphase (Vorstart) nicht – dann keine AGB-Links und Testphasen-Zustimmung. */
+export function useTermsLive() {
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ terms?: boolean }>('/meta'), staleTime: 3600_000 });
+  return meta.data?.terms !== false;
 }

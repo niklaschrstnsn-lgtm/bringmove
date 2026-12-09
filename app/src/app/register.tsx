@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Button, Check, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
-import { openLegal } from '@/lib/legal';
+import { openLegal, useTermsLive } from '@/lib/legal';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { ApiError, get } from '@/lib/api';
@@ -26,6 +26,7 @@ function KindIcon({ kind, on }: { kind: Kind; on: boolean }) {
 export default function Register() {
   const params = useLocalSearchParams<{ role?: string; google?: string }>();
   const { register, google, showToast } = useSession();
+  const termsLive = useTermsLive();
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
   const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
   const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' ? params.role : 'customer');
@@ -41,7 +42,7 @@ export default function Register() {
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Wiederholung', !terms && 'Zustimmung zu AGB und Datenschutz', beta && !betaCode.trim() && 'Einladungscode',
+    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Wiederholung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zur Testphase'), beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
   async function submit() {
@@ -100,9 +101,10 @@ export default function Register() {
       {beta && (codeOpen || betaCode
         ? <Field icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} autoCapitalize="none" error={tried && missing.includes('Einladungscode') ? 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.' : undefined} />
         : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
-      <Check on={terms} onPress={() => setTerms(!terms)} label="Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen." />
+      <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich nehme an der Testphase teil und habe die Datenschutzerklärung gelesen.'} />
+      {!termsLive && <T size={13} color={C.muted}>In der Testphase gibt es noch keine echten Zahlungen. Zum offiziellen Start bitten wir dich, unseren AGB zuzustimmen.</T>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
-        <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />
+        {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
         <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
       </View>
       <ErrorText>{err}</ErrorText>

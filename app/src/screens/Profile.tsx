@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { openLegal } from '@/lib/legal';
+import { openLegal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
@@ -12,6 +12,7 @@ import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Profile() {
   const { token, me, logout } = useSession();
+  const termsLive = useTermsLive();
   const { run, busy, error } = useAction();
   const [sheet, setSheet] = useState<'logout' | 'delete' | 'avatar' | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -44,7 +45,7 @@ export default function Profile() {
       <List>
         <Row icon="headset" label="Hilfe & Support" onPress={() => router.push('/help')} />
         <Row icon="doc" label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />
-        <Row label="AGB" onPress={() => openLegal('agb')} />
+        {termsLive && <Row label="AGB" onPress={() => openLegal('agb')} />}
         <Row label="Impressum" onPress={() => openLegal('impressum')} />
       </List>
       {group('Konto')}

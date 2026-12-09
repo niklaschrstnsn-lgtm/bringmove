@@ -1,7 +1,7 @@
 /* Marktplatz: Filter (Preis, Zustand, Umkreis), Suchauftrag speichern, Benachrichtigung bei neuem Treffer,
  * Kontaktdaten-Hinweis im Marktplatz-Chat */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox } from './helpers';
+import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox, sell } from './helpers';
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {
@@ -47,7 +47,7 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await register(page, 'customer', { first: 'Volker', last: 'Verkauf', email: verkaeufer });
   await verifyCustomer(page, '0151 99990000');
   await marketplace(page);
-  await btn(page, 'Artikel verkaufen').click();
+  await sell(page);
   await withPhoto(page, () => btn(page, 'Fotos hinzufügen').click());
   await expect(page.getByText('Titelbild').filter({ visible: true })).toBeVisible();
   await fill(page, 'Titel', 'Sofa grau, drei Sitze');
