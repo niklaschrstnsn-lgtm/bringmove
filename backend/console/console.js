@@ -780,13 +780,18 @@
     const list = await api('GET', '/staff/market/purchases?status=' + (st === 'disputes' ? 'disputed' : 'open'));
     const mod = can('market.moderate');
     const resolve = (p, outcome) => {
-      const note = prompt(outcome === 'complete' ? 'Begründung für den Abschluss (sehen Käufer und Verkäufer, mind. 5 Zeichen):' : 'Begründung für die Stornierung (sehen Käufer und Verkäufer, mind. 5 Zeichen):');
-      if (note && note.trim().length >= 5) act(() => api('POST', `/staff/market/purchases/${p.id}/resolve`, { outcome, note: note.trim() }), outcome === 'complete' ? 'Kauf abgeschlossen' : 'Kauf storniert');
+      let refund;
+      if (outcome === 'partial') {
+        refund = prompt(`Wie viel bekommt der Käufer zurück? (in €, weniger als ${euro(Math.round(p.price * 100))}; den Rest erhält der Verkäufer)`);
+        if (!refund) return;
+      }
+      const note = prompt(outcome === 'complete' ? 'Begründung für den Abschluss (sehen Käufer und Verkäufer, mind. 5 Zeichen):' : outcome === 'partial' ? 'Begründung für die Teilerstattung (sehen Käufer und Verkäufer, mind. 5 Zeichen):' : 'Begründung für die Stornierung (sehen Käufer und Verkäufer, mind. 5 Zeichen):');
+      if (note && note.trim().length >= 5) act(() => api('POST', `/staff/market/purchases/${p.id}/resolve`, { outcome, note: note.trim(), refund }), outcome === 'complete' ? 'Kauf abgeschlossen' : outcome === 'partial' ? 'Teilerstattung veranlasst' : 'Kauf storniert');
       else if (note) toast('Bitte eine Begründung mit mindestens 5 Zeichen angeben.');
     };
     const who = u => can('users.read') ? el('a', { href: '#/users/' + u.id }, u.name) : u.name;
     return [el('h1', {}, 'Marktplatz'), marketTabs(st),
-      el('p', { class: 'muted small' }, 'Streitfälle: Käufer oder Verkäufer haben ein Problem gemeldet. Vor der Entscheidung den Chat ansehen (Nutzerprofil) und beide anhören. Zahlung läuft privat – BringMove erstattet nichts.'),
+      el('p', { class: 'muted small' }, 'Streitfälle: Käufer oder Verkäufer haben ein Problem gemeldet. Vor der Entscheidung den Chat ansehen (Nutzerprofil) und beide anhören. Bei privater Zahlung erstattet BringMove nichts; bei Zahlung über BringMove wird das Geld bis zur Entscheidung zurückgehalten.'),
       list.length ? list.map(p => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, p.item ? p.item.title : '–'),
           el('div', { class: 'muted small' }, `${euro(Math.round(p.price * 100))} · ${p.handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · Zahlung ${p.paymentMode === 'private' ? 'privat' : 'über BringMove'} · angefragt ${fmt(p.createdAt)}`)),
@@ -796,10 +801,11 @@
         p.dispute ? el('p', {}, pill(`Problem (${p.dispute.by}, ${fmt(p.dispute.at)})`, 'red'), ' ', p.dispute.reason) : null,
         p.payment ? el('div', { class: 'small' }, p.payment.test ? pill('Testzahlung', 'orange') : null, ' ',
           p.payment.status ? `${p.payment.status === 'refunded' ? 'erstattet' : 'bezahlt'} ${fmt(p.payment.paidAt)} · ${p.payment.lines.map(l => `${l.label} ${euro(Math.round(l.amount * 100))}`).join(' + ')}${p.payment.payout ? ' · Auszahlung: ' + p.payment.payout.label : ''}` : 'noch nicht bezahlt',
-          p.status === 'disputed' && p.payment.status === 'captured' ? el('div', { class: 'muted' }, '„Abschließen“ gibt die Auszahlung an den Verkäufer frei, „Stornieren“ erstattet dem Käufer alles.') : null) : null,
+          p.status === 'disputed' && p.payment.status === 'captured' ? el('div', { class: 'muted' }, '„Abschließen“ gibt die Auszahlung an den Verkäufer frei, „Teilerstattung“ gibt dem Käufer einen Teil zurück (Rest an den Verkäufer), „Stornieren“ erstattet dem Käufer alles.') : null) : null,
         el('details', {}, el('summary', { class: 'small' }, 'Verlauf'), el('ul', { class: 'small' }, p.history.map(h => el('li', {}, `${fmt(h.at)} – ${h.text}`)))),
         mod && p.status === 'disputed' ? el('div', { class: 'row', style: 'margin-top:10px' },
           el('button', { onclick: () => resolve(p, 'complete') }, 'Als verkauft abschließen'),
+          p.payment && p.payment.status === 'captured' ? el('button', { onclick: () => resolve(p, 'partial') }, 'Teilerstattung') : null,
           el('button', { class: 'danger', onclick: () => resolve(p, 'cancel') }, 'Stornieren (Artikel wieder frei)')) : null))
         : empty(st === 'disputes' ? 'Keine Streitfälle. 🎉' : 'Keine laufenden Käufe.')];
   }
