@@ -13,7 +13,7 @@ import { useNow } from '@/lib/hooks';
 import { hm, short, greeting } from '@/lib/format';
 
 export const LOGO = require('@/assets/images/brand/logo-full.png');
-export const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
+const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
 const CAR = require('@/assets/images/brand/promo-car.jpg');
 export const LOGO_RATIO = 1200 / 269;
 
