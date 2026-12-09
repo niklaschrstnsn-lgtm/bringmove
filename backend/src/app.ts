@@ -34,7 +34,7 @@ import { registerCockpit } from './cockpit.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
-import { customerCents } from './pricing.ts';
+import { customerCents, serviceCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie, cleanupDocuments } from './documents.ts';
@@ -337,6 +337,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   /* ================= Aufträge (Kunde) ================= */
+  /** Preis-Richtwert im Buchungsassistenten – auch für Gäste, nichts wird gespeichert */
+  app.post('/api/orders/estimate', async req => O.estimateFor(B(req), serviceCents()));
   app.post('/api/orders', async req => {
     const a = requireAuth(req, 'customer'); const b = B(req);
     // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
@@ -665,6 +667,11 @@ export async function buildApp(): Promise<FastifyInstance> {
       '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="/app/apple-touch-icon.png"></head>');
     const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(indexHtml); };
     app.get('/app', async (_req, reply) => reply.redirect('/app/'));
+    // Groß-/Kleinschreibung: /App, /APP/… → /app/… (sonst 404)
+    app.addHook('onRequest', async (req, reply) => {
+      const m = /^\/app(?=\/|\?|$)/i.exec(req.url);
+      if (m && m[0] !== '/app') return reply.redirect('/app' + req.url.slice(4), 301);
+    });
     app.get('/app/', async (_req, reply) => sendIndex(reply));
     app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
       name: 'BringMove', short_name: 'BringMove', description: 'Transporte in Darmstadt – geprüfte Fahrer bringen deine Einkäufe.',

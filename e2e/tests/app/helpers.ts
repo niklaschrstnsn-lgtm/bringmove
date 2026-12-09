@@ -142,6 +142,8 @@ export async function createRequest(page: Page, title: string, opts: { helpers?:
   }
   if (!done) throw new Error('Kein Buchungseinstieg gefunden');
   await fillRequest(page, title, opts);
+  // Preis-Orientierung für Kunden vor dem Veröffentlichen
+  await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
 }
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
 export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string } = {}) {

@@ -188,6 +188,18 @@ export function minPriceFor(o: Row, helpers = o.helpers ?? 0): number {
   return Math.max(5, Math.round(PRICE_HINT[o.size][0] * 0.6) + helpers * 8 + assemblySides(o) * ASSEMBLY_MIN_EUR);
 }
 
+/** Richtwert für Kunden vor dem Veröffentlichen (ohne Anmeldung): gleiche Rechnung wie für Fahrer, als Endpreis in Cent
+ *  (Fahrerpreis + Servicepauschale). Unvollständige Angaben (z. B. noch keine PLZ) zählen einfach nicht mit. */
+export function estimateFor(b: Record<string, any>, serviceCents: number) {
+  const size = SIZES.includes(b.size) ? b.size : 'M';
+  const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
+  const a = String(b.assembly ?? 'none');
+  const o = { size, helpers: n(b.helpers, 2), pickup_floor: n(b.pickupFloor, 30), drop_floor: n(b.dropFloor, 30), pickup_elevator: b.pickupElevator ? 1 : 0, drop_elevator: b.dropElevator ? 1 : 0,
+    pickup_zip: String(b.pickupZip ?? ''), drop_zip: String(b.dropZip ?? ''), assembly: ASSEMBLY[a] && b.category === 'Möbel' ? a : 'none' };
+  const [lo, hi] = priceHintFor(o);
+  return { min: lo * 100 + serviceCents, max: hi * 100 + serviceCents, km: tripKm(o) };
+}
+
 export function createOrder(auth: Auth, b: Record<string, any>) {
   // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
   const u = one('SELECT phone_verified FROM users WHERE id = ?', auth.userId)!;

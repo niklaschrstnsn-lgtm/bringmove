@@ -9,7 +9,7 @@ import { ApiError, type Listing, type MarketItem, type Order, type Purchase } fr
 import { pickAndUpload } from '@/lib/hooks';
 import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
-import { get } from '@/lib/api';
+import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
 import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
@@ -98,6 +98,10 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
+  // Grobe Preisspanne vor dem Veröffentlichen (Kundenpreis inkl. Servicepauschale; Fahrer nennen ihren eigenen Preis)
+  const estBody = { size: r.size, category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
+    dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
+  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number }>('/orders/estimate', estBody), enabled: !listing, staleTime: 60_000 });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
@@ -259,6 +263,11 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
+        {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
+          <Icon name="tag" size={22} color={C.blue} />
+          <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
+            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Fahrer nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T></View>
+        </View>}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Fahrer nicht, wird deine Anfrage für alle Fahrer sichtbar.` : 'Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
       </>}
