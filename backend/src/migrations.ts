@@ -4,6 +4,7 @@
  * nie einen bestehenden Eintrag ändern. Jede Migration läuft genau einmal (Tabelle `schema_migrations`)
  * und in einer Transaktion. Die älteren Ad-hoc-Anpassungen in `openDb()` bleiben, wie sie sind.
  * Läuft auch im Browser (sql.js): keine node:*-Module, nur db.exec / db.prepare. */
+import { normalizeSource, normalizeTag } from './utm.ts';
 import { DISTRICTS } from './domain.ts';
 type Db = { exec(sql: string): void; prepare(sql: string): { get(...p: unknown[]): unknown; all(...p: unknown[]): unknown[]; run(...p: unknown[]): unknown } };
 type Migration = { id: string; up: (db: Db) => void };
@@ -190,6 +191,22 @@ export const MIGRATIONS: Migration[] = [
     // Datenschutz: Freigabezeitpunkt merken, damit Ausweis-Rückseite/Führerschein 30 Tage danach gelöscht werden
     id: '2026-12-08-03-driver-verified-at',
     up: db => { addCols(db, 'drivers', ['verified_at INTEGER']); },
+  },
+  {
+    // Werbe-Auswertung (campaigns.ts): anonyme Zählung der Wartelisten-Eintragungen je Quelle (bleibt, auch wenn der
+    // Eintrag später gelöscht wird – ohne E-Mail/Name/PLZ) und eingetragene Werbeausgaben
+    id: '2026-12-09-01-campaigns',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS waitlist_signups (id TEXT PRIMARY KEY, role TEXT NOT NULL, source TEXT NOT NULL, medium TEXT,
+        campaign TEXT, content TEXT, in_area INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, confirmed_at INTEGER)`);
+      db.exec('CREATE INDEX IF NOT EXISTS waitlist_signups_time ON waitlist_signups(created_at)');
+      db.exec(`CREATE TABLE IF NOT EXISTS ad_spend (id TEXT PRIMARY KEY, source TEXT NOT NULL, campaign TEXT, day TEXT NOT NULL,
+        cents INTEGER NOT NULL, note TEXT, created_by TEXT, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS ad_spend_day ON ad_spend(day)');
+      const rows = db.prepare('SELECT id, role, utm_source, utm_medium, utm_campaign, utm_content, in_area, created_at, confirmed_at FROM waitlist').all() as Record<string, any>[];
+      const ins = db.prepare('INSERT OR IGNORE INTO waitlist_signups (id, role, source, medium, campaign, content, in_area, created_at, confirmed_at) VALUES (?,?,?,?,?,?,?,?,?)');
+      for (const r of rows) ins.run(r.id, r.role, normalizeSource(r.utm_source), normalizeTag(r.utm_medium), normalizeTag(r.utm_campaign), normalizeTag(r.utm_content), r.in_area ? 1 : 0, r.created_at, r.confirmed_at ?? null);
+    },
   },
 ];
 

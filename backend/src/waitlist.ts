@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { all, one, run, id, now } from './db.ts';
 import { fail, str, isEmail, place, zipServiced } from './domain.ts';
 import { requireAdmin } from './auth.ts';
+import { recordSignup, recordConfirm } from './campaigns.ts';
 import { createToken, consumeToken, readUnsubscribeToken, sendSafe, templates } from './email.ts';
 
 /* Tabelle „waitlist“: siehe SCHEMA in db.ts */
@@ -83,6 +84,7 @@ export function registerWaitlist(app: FastifyInstance) {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         wid, role, email, firstName || null, companyName || null, zip, inArea, vehicle, CONSENT_VERSION, t,
         utmVal(u.source), utmVal(u.medium), utmVal(u.campaign), utmVal(u.content), utmVal(u.term), page, t, t);
+      recordSignup(wid, role, u, !!inArea, t);
     }
     // Double-Opt-in: Wir schreiben erst nach Klick auf den Bestätigungslink. Bereits bestätigte Adressen bekommen keine neue Mail.
     if (!existing?.confirmed_at) {
@@ -97,6 +99,7 @@ export function registerWaitlist(app: FastifyInstance) {
     const tk = consumeToken('waitlist_confirm', ((req.body ?? {}) as any).token);
     const row = one('SELECT id, role FROM waitlist WHERE id = ?', tk.ref) ?? fail(410, 'gone', 'Diese Anmeldung gibt es nicht mehr.');
     run('UPDATE waitlist SET confirmed_at = COALESCE(confirmed_at, ?), updated_at = ? WHERE id = ?', now(), now(), row!.id);
+    recordConfirm(row!.id);
     return { ok: true, role: row!.role };
   });
   /** Abmelden (Seite /abmelden/) – löscht den Eintrag vollständig */
