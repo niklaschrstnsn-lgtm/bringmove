@@ -77,10 +77,10 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 **Einstellungen**
 - Ziel „Mehr Websitebesuche“.
-- Instagram-Link `https://bringmove.de/?utm_source=instagram&utm_campaign=start`, TikTok entsprechend mit `utm_source=tiktok`. Die Website wertet die UTM-Parameter noch nicht aus.
+- Instagram-Link `https://bringmove.de/?utm_source=instagram&utm_campaign=start`, TikTok entsprechend mit `utm_source=tiktok`. Links am besten in der Konsole unter „Werbung“ → „Werbe-Link erstellen“ bauen (auch für den Bio-Link, Art „Link in der Bio“). Auswertung dort: Einträge je Plattform, Ausgaben eintragen → Kosten pro Eintrag (seit 09.12.2026).
 - Zielgruppe: Ort Darmstadt (kleinster Umkreis), Alter 18–45, keine Interessen.
 - „KI-generiert“ anhaken.
-- Bio-Link `https://bringmove.de/#app`.
+- Bio-Link `https://bringmove.de/?utm_source=instagram&utm_medium=bio` (bzw. `tiktok`), sonst zählt er als „direkt“.
 
 **Videos:** Die 30-Sekunden-Fassung normal posten, die 15-Sekunden-Fassung für die bezahlte Werbung.
 

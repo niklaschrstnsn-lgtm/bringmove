@@ -75,6 +75,8 @@ Neue Abläufe als Klicktest in `e2e/` ergänzen. Achtung: Klicks testen, nicht n
 
 - **Intro (09.12.2026):** `components/Intro.tsx` auf weißem Grund, Logo als Vektor nachgezeichnet und Stück für Stück aufgebaut (Striche → Paket → Route mit Wegpunkt → Nadel + Ring → Schriftzug), ein Zeitwert per `requestAnimationFrame` steuert alles; natives Startbild weiß (`splash-blank.png`).
 
+- **Werbe-Auswertung (09.12.2026):** Konsole `#/campaigns` „Werbung“ (Recht `stats.read`, auch im Cockpit-Schnellzugriff): Wartelisten-Einträge je `utm_source`/`utm_campaign`, Werbeausgaben eintragen (Tabelle `ad_spend`, Audit), Kosten pro Eintrag mit Einschätzung nach Werbeplan (≤ 3 € gut, > 5 € zu teuer), Link-Baukasten. `backend/src/campaigns.ts` (`recordSignup`/`recordConfirm` aus `waitlist.ts`), anonyme Zählung `waitlist_signups` (ohne E-Mail/Name/PLZ, bleibt bei Löschung des Eintrags), Quellen vereinheitlicht in `utm.ts` (`ig`→`instagram`, leer → `direkt`). Keine Besuchszählung/kein Tracking. Tests `backend/test/campaigns.test.ts`, `e2e/tests/console/campaigns.spec.ts`.
+
 - **Marktplatz-Suchleiste (08.12.2026):** `screens/Market.tsx` hat oben einen festen Suchkopf (`SearchHeader`: Live-Suche nach 350 ms, Ort/Umkreis-Knopf öffnet Filter, Glocke/Etikett), „Zuletzt gesucht“ (lokal, `bringmove.market.recent`), Schnellfilter-Chips (Filter, Mit Lieferung, Zu verschenken, Gesuche), Kategorie-Kacheln (`CatTile`, Symbole `CAT_ICON`, Kurznamen `CAT_SHORT`), Vorschläge beim Tippen `GET /api/market/suggest?q=` (`suggest` in `market.ts`: echte Titel + Kategorien). Bestätigungs-Mail führt mit `WEBAPP_DIR` nach `/app/email-confirm` (`app/email-confirm.tsx`).
 
 ## Zusammenarbeit mit dem Website-Chat

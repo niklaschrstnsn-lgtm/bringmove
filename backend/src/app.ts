@@ -31,6 +31,7 @@ import { stripMetadata } from './images.ts';
 import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
 import { registerCockpit } from './cockpit.ts';
+import { registerCampaigns } from './campaigns.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
@@ -630,6 +631,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerSnippetRoutes(app);
   registerServiceAreaRoutes(app);
   registerCockpit(app);
+  registerCampaigns(app);
 
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());

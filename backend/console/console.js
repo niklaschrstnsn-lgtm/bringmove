@@ -109,7 +109,7 @@
   const NAV = [
     ['#/cockpit', 'Cockpit', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
-    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
+    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
   function shell(content, counts) {
@@ -194,7 +194,7 @@
         el('div', { class: 'card' }, el('h2', {}, 'Schnellzugriff'),
           el('div', { class: 'quick' },
             [['#/verify', 'Prüfungen', 'drivers.read'], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/market', 'Marktplatz', 'market.read'],
-              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read']]
+              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read']]
               .filter(([, , p]) => can(p)).map(([href, label]) => el('a', { class: 'btn-link', href }, label)),
             sys ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', '/staff/jobs/run', {}), 'Alle Aufgaben ausgeführt') }, 'Hintergrundaufgaben ausführen') : null)),
         el('div', { class: 'card' }, el('h2', {}, 'Was gerade passiert'),
@@ -489,6 +489,77 @@
             el('td', { class: 'small' }, i.utm_source || '–'), el('td', { class: 'small' }, fmt(i.created_at)),
             el('td', {}, i.notified_at ? pill('benachrichtigt', 'green') : i.confirmed_at ? pill('bestätigt', 'blue') : pill('unbestätigt', 'orange')),
             el('td', {}, el('button', { class: 'ghost', 'aria-label': 'Eintrag löschen', onclick: () => { if (confirm(`Eintrag ${i.email} endgültig löschen (z. B. Löschanfrage nach DSGVO)?`)) act(() => api('DELETE', '/admin/waitlist', { id: i.id }), 'Eintrag gelöscht'); } }, 'Löschen'))))))) : empty('Noch keine Einträge.')];
+    },
+
+    async campaigns() {
+      const days = views.campaigns.days ?? 7;
+      const c = await api('GET', '/staff/campaigns?days=' + days);
+      const tab = (d, l) => el('button', { class: days === d ? 'on' : null, 'aria-pressed': String(days === d), onclick: () => { views.campaigns.days = d; render(); } }, l);
+      const tile = (n, l) => el('div', { class: 'tile' }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
+      const SRC = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', whatsapp: 'WhatsApp', youtube: 'YouTube', google: 'Google', flyer: 'Flyer', direkt: 'Direkt / ohne Kampagnen-Link' };
+      const name = s => SRC[s] || s;
+      const day = d => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(2, 4)}`;
+      const t = c.total;
+      const verdict = v => v ? pill(v.text, v.tone) : null;
+
+      // Werbeausgabe eintragen
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+      const sp = { source: el('input', { id: 'ad-source', list: 'ad-sources', maxlength: 40, placeholder: 'instagram', 'aria-label': 'Plattform' }),
+        campaign: el('input', { id: 'ad-campaign', maxlength: 60, placeholder: 'start', 'aria-label': 'Kampagne (optional)' }),
+        day: el('input', { id: 'ad-day', type: 'date', value: today, max: today, 'aria-label': 'Tag' }),
+        euros: el('input', { id: 'ad-euros', inputmode: 'decimal', placeholder: '5,00', 'aria-label': 'Betrag in Euro' }) };
+      const spendForm = el('form', { class: 'card', onsubmit: e => { e.preventDefault();
+          act(() => api('POST', '/staff/campaigns/spend', { source: sp.source.value, campaign: sp.campaign.value, day: sp.day.value, euros: sp.euros.value }), 'Ausgabe eingetragen'); } },
+        el('h3', { style: 'margin-top:0' }, 'Werbeausgabe eintragen'),
+        el('p', { class: 'muted small' }, 'Trag ein, was die Plattform abgebucht hat – am einfachsten einmal pro Tag oder einmal für die ganze Testwoche. Daraus rechnen wir die Kosten pro Eintrag.'),
+        el('datalist', { id: 'ad-sources' }, ['instagram', 'tiktok', 'facebook', 'flyer'].map(v => el('option', { value: v }))),
+        el('div', { class: 'grid' }, el('div', {}, el('label', { for: 'ad-source' }, 'Plattform'), sp.source), el('div', {}, el('label', { for: 'ad-campaign' }, 'Kampagne (optional)'), sp.campaign),
+          el('div', {}, el('label', { for: 'ad-day' }, 'Tag'), sp.day), el('div', {}, el('label', { for: 'ad-euros' }, 'Betrag (€)'), sp.euros)),
+        el('div', { style: 'margin-top:12px' }, el('button', { type: 'submit' }, 'Eintragen')));
+
+      // Link-Baukasten
+      const lk = { page: el('select', { id: 'lk-page', 'aria-label': 'Zielseite' }, el('option', { value: '/' }, 'Startseite (Kunden)'), el('option', { value: '/fahrer/' }, 'Fahrer-Seite')),
+        source: el('select', { id: 'lk-source', 'aria-label': 'Plattform' }, ['instagram', 'tiktok', 'facebook', 'whatsapp', 'flyer'].map(v => el('option', { value: v }, name(v)))),
+        medium: el('select', { id: 'lk-medium', 'aria-label': 'Art' }, el('option', { value: 'paid' }, 'Bezahlte Werbung'), el('option', { value: 'post' }, 'Normaler Beitrag'), el('option', { value: 'bio' }, 'Link in der Bio'), el('option', { value: 'print' }, 'Flyer / Aushang (QR-Code)')),
+        campaign: el('input', { id: 'lk-campaign', maxlength: 40, value: 'start', 'aria-label': 'Kampagne' }) };
+      const linkOut = el('input', { id: 'lk-url', readonly: true, 'aria-label': 'Fertiger Link', style: 'width:100%' });
+      const build = () => {
+        const u = new URL('https://bringmove.de' + lk.page.value);
+        u.searchParams.set('utm_source', lk.source.value); u.searchParams.set('utm_medium', lk.medium.value);
+        const camp = lk.campaign.value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+        if (camp) u.searchParams.set('utm_campaign', camp);
+        linkOut.value = u.toString();
+      };
+      Object.values(lk).forEach(x => x.addEventListener(x.tagName === 'INPUT' ? 'input' : 'change', build)); build();
+      const copy = async () => { try { await navigator.clipboard.writeText(linkOut.value); toast('Link kopiert'); } catch { linkOut.select(); toast('Bitte markierten Link kopieren'); } };
+      const linkCard = el('div', { class: 'card' }, el('h3', { style: 'margin-top:0' }, 'Werbe-Link erstellen'),
+        el('p', { class: 'muted small' }, 'Nimm für jede Anzeige und jeden Bio-Link einen eigenen Link – nur dann siehst du oben, woher die Einträge kommen.'),
+        el('div', { class: 'grid' }, el('div', {}, el('label', { for: 'lk-page' }, 'Zielseite'), lk.page), el('div', {}, el('label', { for: 'lk-source' }, 'Plattform'), lk.source),
+          el('div', {}, el('label', { for: 'lk-medium' }, 'Art'), lk.medium), el('div', {}, el('label', { for: 'lk-campaign' }, 'Kampagne'), lk.campaign)),
+        el('div', { class: 'row', style: 'margin-top:12px;gap:8px' }, linkOut, el('button', { type: 'button', onclick: copy }, 'Kopieren')));
+
+      const srcCard = s => el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('strong', {}, name(s.source)), verdict(s.verdict)),
+        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers}`, 'Kunden / Fahrer'),
+          tile(euro(s.spendCents || null), 'ausgegeben'), tile(euro(s.costPerSignupCents), 'pro Eintrag'), tile(euro(s.costPerConfirmedCents), 'pro bestätigtem')),
+        s.direct ? el('p', { class: 'muted small' }, 'Leute, die ohne Kampagnen-Link kamen (z. B. Bio-Link ohne Zusatz, Weitererzählen, Google).') : null);
+      const series = c.daily.map(d => ({ date: d.day, n: d.total }));
+      return [el('h1', {}, 'Werbung'),
+        el('div', { class: 'tabs' }, tab(7, '7 Tage'), tab(14, '14 Tage'), tab(30, '30 Tage'), tab(0, 'Alles')),
+        el('p', { class: 'muted small' }, `Wartelisten-Einträge nach Herkunft (${day(c.from)} – ${day(c.to)}). Gut: bis ${euro(c.thresholds.goodCents)} pro Eintrag · über ${euro(c.thresholds.badCents)} anderes Video oder anderen Text testen. Klicks und Reichweite zeigt dir Instagram/TikTok selbst – wir zählen nur Einträge, ohne Tracking.`),
+        el('div', { class: 'grid mini' }, tile(t.signups, 'Einträge'), tile(t.confirmed, 'E-Mail bestätigt'), tile(t.inArea, 'im Servicegebiet'), tile(euro(t.spendCents || null), 'ausgegeben'), tile(euro(t.costPerSignupCents), 'pro Eintrag'), tile(euro(t.costPerConfirmedCents), 'pro bestätigtem')),
+        series.length ? barChart('Einträge pro Tag', series, 'n', v => `${v} ${v === 1 ? 'Eintrag' : 'Einträge'}`) : null,
+        el('h3', {}, 'Nach Plattform'),
+        c.sources.length ? c.sources.map(srcCard) : empty('In diesem Zeitraum noch keine Einträge.'),
+        c.campaigns.some(x => x.campaign) ? [el('h3', {}, 'Nach Kampagne'),
+          el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Plattform', 'Kampagne', 'Einträge', 'bestätigt', 'ausgegeben', 'pro Eintrag', ''].map(h => el('th', {}, h)))),
+            el('tbody', {}, c.campaigns.map(x => el('tr', {}, el('td', {}, name(x.source)), el('td', {}, x.campaign || '–'), el('td', {}, x.signups), el('td', {}, x.confirmed),
+              el('td', {}, euro(x.spendCents || null)), el('td', {}, euro(x.costPerSignupCents)), el('td', {}, verdict(x.verdict)))))))] : null,
+        spendForm,
+        c.spend.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Tag', 'Plattform', 'Kampagne', 'Betrag', ''].map(h => el('th', {}, h)))),
+          el('tbody', {}, c.spend.map(x => el('tr', {}, el('td', {}, day(x.day)), el('td', {}, name(x.source)), el('td', {}, x.campaign || '–'), el('td', {}, euro(x.cents)),
+            el('td', {}, el('button', { class: 'ghost', 'aria-label': `Ausgabe vom ${day(x.day)} löschen`, onclick: () => { if (confirm('Diese Ausgabe löschen?')) act(() => api('DELETE', '/staff/campaigns/spend/' + x.id), 'Ausgabe gelöscht'); } }, 'Löschen'))))))) : null,
+        linkCard];
     },
 
     async snippets() {
