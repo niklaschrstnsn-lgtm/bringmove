@@ -27,6 +27,7 @@ import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 import { isApprovedBusiness, businessPublic } from './business.ts';
 import { payPurchase, releasePayout, refundPurchase, marketPaymentOut, feeFor } from './marketpay.ts';
+import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
 import { provider } from './payments.ts';
 
@@ -613,7 +614,7 @@ export function closeItem(itemId: string, reason: string) {
 }
 /** Konto wird gelöscht: Inserate entfernen, offene Käufe beenden */
 export function onAccountDeleted(uid: string) {
-  for (const i of all('SELECT id FROM items WHERE seller_id = ? AND deleted_at IS NULL', uid)) { closeItem(i.id, 'Der Verkäufer hat sein Konto gelöscht.'); run('UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?', now(), now(), i.id); }
+  for (const i of all('SELECT id, status FROM items WHERE seller_id = ? AND deleted_at IS NULL', uid)) { closeItem(i.id, 'Der Verkäufer hat sein Konto gelöscht.'); if (!['sold', 'removed'].includes(i.status)) notifyWatchers(i.id, 'gone'); run('UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?', now(), now(), i.id); }
   for (const p of all(`SELECT * FROM purchases WHERE buyer_id = ? AND status IN ('requested','accepted','paid','disputed')`, uid)) cancelPurchase(p, uid, 'Der Käufer hat sein Konto gelöscht.');
   run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE buyer_id = ? AND status = 'pending'`, now(), uid);
   run('DELETE FROM favorites WHERE user_id = ?', uid);
@@ -635,7 +636,23 @@ function completePurchase(pid: string, how: 'both' | 'auto' | 'staff') {
   run(`UPDATE purchases SET status = 'completed', completed_at = ?, completed_by = ? WHERE id = ?`, now(), how, p.id);
   run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), p.item_id);
   event(p.id, how === 'both' ? 'Beide haben bestätigt – verkauft' : how === 'auto' ? `Ohne Einspruch nach ${CONFIRM_DAYS} Tagen abgeschlossen – verkauft` : 'Vom BringMove-Team abgeschlossen – verkauft');
-  if (releasePayout(p.id)) event(p.id, `Auszahlung an den Verkäufer freigegeben: ${money(p.price_cents)}`);
+  const released = releasePayout(p.id);
+  if (released) { event(p.id, `Auszahlung an den Verkäufer freigegeben: ${money(p.price_cents)}`); payOut(released); }
+  notifyWatchers(p.item_id, 'sold', [p.buyer_id]);
+}
+/** Wer den Artikel gemerkt hat, erfährt, dass er verkauft bzw. nicht mehr verfügbar ist (Käufer/Verkäufer ausgenommen) */
+export function notifyWatchers(itemId: string, kind: 'sold' | 'gone', except: string[] = []) {
+  const i = one('SELECT id, title, seller_id FROM items WHERE id = ?', itemId); if (!i) return 0;
+  const skip = new Set([i.seller_id, ...except]);
+  let n = 0;
+  for (const f of all('SELECT f.user_id FROM favorites f JOIN users u ON u.id = f.user_id WHERE f.item_id = ? AND u.deleted_at IS NULL', itemId)) {
+    if (skip.has(f.user_id)) continue;
+    notify(f.user_id, kind === 'sold'
+      ? { type: 'market', title: 'Gemerkter Artikel verkauft', body: `„${i.title}“ ist leider schon verkauft. Schau dir ähnliche Angebote im Marktplatz an.`, link: { screen: 'market/item', params: { id: i.id } } }
+      : { type: 'market', title: 'Gemerkter Artikel nicht mehr verfügbar', body: `„${i.title}“ ist nicht mehr im Marktplatz. Schau dir ähnliche Angebote an.`, link: { screen: 'market' } });
+    n++;
+  }
+  return n;
 }
 /** Plattformzahlung bei Storno erstatten (Ereignis im Verlauf) */
 function refundIfPaid(pid: string) { const c = refundPurchase(pid); if (c) event(pid, `Zahlung erstattet: ${money(c)}`); return c; }
@@ -819,14 +836,14 @@ export function registerMarketRoutes(app: FastifyInstance) {
     if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
     if (!['active', 'reserved'].includes(i.status)) fail(409, 'not_active', 'Dieses Inserat ist nicht aktiv.');
     if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND status IN ('accepted','paid','disputed')`, i.id)) fail(409, 'reserved', 'Für dieses Inserat läuft ein Kauf. Schließe ihn in der Kaufanfrage ab.');
-    tx(() => { closeItem(i.id, 'Der Artikel wurde bereits verkauft.'); run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), i.id); });
+    tx(() => { closeItem(i.id, 'Der Artikel wurde bereits verkauft.'); run(`UPDATE items SET status = 'sold', sold_at = ?, updated_at = ? WHERE id = ?`, now(), now(), i.id); notifyWatchers(i.id, 'sold'); });
     return itemDetail(getItem(i.id)!, a.userId);
   });
   app.delete('/api/market/items/:iid', async req => {
     const a = requireAuth(req); const i = getItem(P(req).iid)!;
     if (i.seller_id !== a.userId) fail(404, 'not_found', 'Inserat nicht gefunden.');
     if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND status IN ('accepted','paid','disputed')`, i.id)) fail(409, 'reserved', 'Für dieses Inserat läuft ein Kauf. Storniere ihn zuerst.');
-    tx(() => { closeItem(i.id, 'Der Verkäufer hat das Inserat gelöscht.'); run('UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?', now(), now(), i.id); });
+    tx(() => { closeItem(i.id, 'Der Verkäufer hat das Inserat gelöscht.'); if (i.status !== 'sold') notifyWatchers(i.id, 'gone'); run('UPDATE items SET deleted_at = ?, updated_at = ? WHERE id = ?', now(), now(), i.id); });
     return { ok: true };
   });
 
@@ -972,7 +989,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
       if (b.confirm !== true) fail(400, 'confirm', 'Bitte bestätige die Zahlung.');
       let paid = { total: 0, fee: 0, test: true };
       tx(() => { paid = payPurchase(p); event(p.id, `Käufer hat ${money(paid.total)} über BringMove bezahlt${paid.test ? ' (Testzahlung – es fließt kein Geld)' : ''}. Das Geld wird bis zum Erhalt zurückgehalten.`); });
-      notify(p.seller_id, { type: 'market', important: true, link, title: 'Kauf bezahlt', body: `„${i.title}“ ist bezahlt${paid.test ? ' (Testzahlung)' : ''}. Übergib den Artikel – du erhältst ${money(p.price_cents)}, sobald der Käufer den Erhalt bestätigt.` });
+      notify(p.seller_id, { type: 'market', important: true, link, title: 'Kauf bezahlt', body: `„${i.title}“ ist bezahlt${paid.test ? ' (Testzahlung)' : ''}. Übergib den Artikel – du erhältst ${money(p.price_cents)}, sobald der Käufer den Erhalt bestätigt.${payeeOf(p.seller_id)?.status === 'active' ? '' : ' Richte schon jetzt dein Auszahlungskonto ein (Marktplatz → Verkaufserlöse).'}` });
     } else if (action === 'complete' || action === 'received') {
       if (p.payment_mode === 'platform' && !p.paid_at && p.status === 'accepted') fail(409, 'not_paid', 'Der Käufer hat noch nicht bezahlt. Übergib den Artikel erst nach der Zahlung.');
       // Verkäufer: „übergeben und bezahlt“ · Käufer: „erhalten“
@@ -1082,6 +1099,7 @@ export function removeItem(iid: string, reason: string, staffLabel: string) {
   if (i.status === 'removed') fail(409, 'state', 'Dieses Inserat ist schon entfernt.');
   tx(() => {
     closeItem(i.id, 'Das Inserat wurde vom BringMove-Team entfernt.');
+    if (i.status !== 'sold') notifyWatchers(i.id, 'gone');
     run(`UPDATE items SET status = 'removed', removed_reason = ?, updated_at = ? WHERE id = ?`, reason, now(), i.id);
     closeReports(i.id, 'actioned', `Inserat entfernt von ${staffLabel}: ${reason}`);
   });

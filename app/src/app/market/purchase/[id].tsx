@@ -86,6 +86,8 @@ export default function PurchaseScreen() {
         <T size={13.5} color={pay.status === 'refunded' ? C.green : C.muted}>{seller
           ? `${pay.payout?.label ?? ''}${pay.payout?.status === 'held' ? ' – du erhältst den vollen Preis, sobald der Käufer den Erhalt bestätigt (oder 3 Tage nach der Übergabe ohne Einspruch).' : ''}`
           : pay.status === 'refunded' ? `Erstattet am ${dmy(pay.refundedAt ?? 0)}.` : pay.status === 'captured' ? `Bezahlt am ${dmy(pay.paidAt ?? 0)}. BringMove hält das Geld zurück, bis du den Erhalt bestätigst.` : 'Du bezahlst, sobald der Verkäufer zugesagt hat.'}</T>
+        {seller && pay.payout?.status === 'paid' && pay.payout.account && <T size={13.5} color={C.green}>Überwiesen{pay.payout.paidOutAt ? ` am ${dmy(pay.payout.paidOutAt)}` : ''} an {pay.payout.account}.</T>}
+        {seller && pay.status !== 'refunded' && pay.payout?.status !== 'paid' && <LinkBtn label={pay.payout?.account ? 'Verkaufserlöse ansehen' : 'Auszahlungskonto einrichten'} icon="card" size={14} onPress={() => router.push('/market/payouts')} />}
         {pay.test && <T size={12.5} color={C.muted}>Testmodus: Es fließt noch kein echtes Geld.</T>}
       </Card>}
       {open && !platform && <Info icon="alert">{seller

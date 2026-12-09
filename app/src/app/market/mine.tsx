@@ -40,6 +40,7 @@ export default function Mine() {
       footer={tab === 'items' ? <View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => router.push({ pathname: '/market/sell', params: { kind: 'wanted' } })} /></View> : undefined}>
       <Segmented options={[{ value: 'items' as const, label: 'Inserate' }, { value: 'buying' as const, label: 'Käufe' }, { value: 'selling' as const, label: 'Verkäufe' }, { value: 'favorites' as const, label: 'Gemerkt' }]} value={tab} onChange={setTab} />
       {tab === 'items' && <LinkBtn label="Gewerblich verkaufen? Händlerprofil" icon="doc" size={14} onPress={() => router.push('/market/business')} />}
+      {tab === 'selling' && <LinkBtn label="Verkaufserlöse & Auszahlungskonto" icon="card" size={14} onPress={() => router.push('/market/payouts')} />}
       {tab === 'favorites' && <LinkBtn label="Meine Suchaufträge" icon="bell" size={14} onPress={() => router.push('/market/searches')} />}
       {tab === 'items' && (!items.data ? <Loading /> : items.data.length
         ? <><ItemGrid items={items.data} onOpen={open} showStatus />{items.data.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>

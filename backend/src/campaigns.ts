@@ -6,7 +6,7 @@
  * Werbeausgaben trägt der Inhaber selbst ein (`ad_spend`) – daraus ergeben sich die Kosten pro Eintrag.
  * Besuche/Klicks zählen wir nicht (kein Tracking) – die zeigt die Werbeplattform selbst. */
 import type { FastifyInstance } from 'fastify';
-import { all, one, run, id, now } from './db.ts';
+import { all, one, run, id, now, type Row } from './db.ts';
 import { fail, str, berlinDate, addDays } from './domain.ts';
 import { requireStaff, audit } from './staff.ts';
 import { normalizeSource, normalizeTag, DIRECT } from './utm.ts';
@@ -43,7 +43,7 @@ export function campaignStats(days: number, t = now()) {
   const today = berlinDate(t);
   const fromDay = days > 0 ? addDays(today, -(days - 1)) : '0000-00-00';
   const rows = all('SELECT role, source, campaign, in_area, created_at, confirmed_at FROM waitlist_signups WHERE created_at >= ? ORDER BY created_at',
-    days > 0 ? t - (days + 1) * 86_400_000 : 0).map(r => ({ ...r, day: berlinDate(r.created_at) })).filter(r => r.day >= fromDay);
+    days > 0 ? t - (days + 1) * 86_400_000 : 0).map(r => ({ ...r, day: berlinDate(r.created_at) }) as Row & { day: string }).filter(r => r.day >= fromDay);
   const spend = all('SELECT * FROM ad_spend WHERE day >= ? AND day <= ? ORDER BY day DESC, created_at DESC', fromDay, today);
 
   const sources = new Map<string, Bucket>(), camps = new Map<string, Bucket & { source: string; campaign: string | null }>(), total = empty();

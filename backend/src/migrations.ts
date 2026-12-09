@@ -207,6 +207,15 @@ export const MIGRATIONS: Migration[] = [
       const ins = db.prepare('INSERT OR IGNORE INTO waitlist_signups (id, role, source, medium, campaign, content, in_area, created_at, confirmed_at) VALUES (?,?,?,?,?,?,?,?,?)');
       for (const r of rows) ins.run(r.id, r.role, normalizeSource(r.utm_source), normalizeTag(r.utm_medium), normalizeTag(r.utm_campaign), normalizeTag(r.utm_content), r.in_area ? 1 : 0, r.created_at, r.confirmed_at ?? null);
     },
+  },  {
+    // Auszahlung an Verkäufer (sellerpay.ts): Auszahlungskonto beim Zahlungsanbieter je Nutzer, Auszahlung je Marktplatz-Zahlung
+    id: '2026-12-10-01-seller-payouts',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS payee_accounts (user_id TEXT PRIMARY KEY REFERENCES users(id), provider TEXT NOT NULL, provider_ref TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending','active')), holder TEXT NOT NULL, iban_masked TEXT, test INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      addCols(db, 'market_payments', ['payout_ref TEXT', 'paid_out_at INTEGER']);
+    },
   },
 ];
 
