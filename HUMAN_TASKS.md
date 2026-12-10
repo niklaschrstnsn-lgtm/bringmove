@@ -110,6 +110,16 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Die Karten (Live-Verfolgung, Umkreis) laden Kacheln direkt von OpenStreetMap. Das ist nur für kleine Mengen erlaubt. Vor dem großen Start einen Kartendienst wählen (z. B. eigener Kachelserver oder ein EU-Anbieter mit Schlüssel) – ich baue ihn dann ein. Quellen und Namensnennung: `docs/DATENQUELLEN.md`.
 - **Status:** Offen
 
+### H-19 · Zwei-Faktor-Anmeldung für deinen Konsolen-Zugang einschalten (2 Minuten)
+- **Priorität:** hoch, sobald der nächste Deploy live ist
+- **Schritte:** Authenticator-App aufs Handy (z. B. Google Authenticator). Konsole → links unten „Mein Zugang“ → Passwort eingeben → „Einrichten“ → am Handy „In Authenticator-App öffnen“ tippen (oder Schlüssel abtippen) → 6-stelligen Code eingeben → „Einschalten“. Danach fragt die Konsole bei jeder Anmeldung nach dem Code. Das Cockpit erinnert dich, bis es erledigt ist.
+- **Status:** Offen
+
+### H-20 · Datensicherung zusätzlich außerhalb des Servers
+- **Priorität:** mittel (vor vielen Nutzern)
+- **Schritte:** Der Server sichert die Datenbank jetzt täglich (7 Tage, im selben Speicher auf Render). Gegen den Ausfall des ganzen Speichers hilft nur eine Kopie woanders: in Render prüfen, ob für die Disk Snapshots aktiv sind (Dashboard → Dienst → Disks), oder später einen EU-Speicher wählen (H-15) – ich baue das Hochladen dann ein.
+- **Status:** Offen
+
 ---
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

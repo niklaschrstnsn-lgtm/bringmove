@@ -58,7 +58,7 @@ function feed(limit = 25): Ev[] {
   return ev.filter(e => e.at).sort((a, b) => b.at - a.at).slice(0, limit);
 }
 
-export function cockpit(perms: string[]) {
+export function cockpit(perms: string[], userId: string | null = null) {
   const t = now(), today = berlinMidnight(t);
   const todo = [
     { label: 'Fahrer warten auf Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), href: '#/verify', perm: 'drivers.read' },
@@ -70,6 +70,10 @@ export function cockpit(perms: string[]) {
     { label: 'Gemeldete Inserate', n: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open'`), href: '#/market', perm: 'market.read' },
     { label: 'Streitfälle im Marktplatz', n: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), href: '#/market', perm: 'market.read' },
     { label: 'Auszahlungen beantragt', n: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`), href: '#/payouts', perm: 'payouts.manage' },
+    // Hintergrundaufgaben, deren letzter Lauf gescheitert ist (z. B. Datensicherung, Fristen) – Details unter Statistik → Betrieb
+    { label: 'Hintergrundaufgaben mit Fehler', n: n('SELECT COUNT(*) n FROM job_runs WHERE last_error IS NOT NULL'), href: '#/stats', perm: 'stats.read' },
+    // eigener Zugang ohne Zwei-Faktor-Anmeldung (nicht beim Admin-Schlüssel)
+    { label: 'Zwei-Faktor-Anmeldung für deinen Zugang einschalten', n: userId && !one('SELECT totp_enabled_at FROM users WHERE id = ?', userId)?.totp_enabled_at ? 1 : 0, href: '#/konto', perm: 'stats.read', hint: true },
     { label: 'Anfragen ohne Angebot seit über 2 Std.', n: n(`SELECT COUNT(*) n FROM orders o WHERE status = 'open' AND created_at < ? AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.order_id = o.id)`, t - 2 * 3600_000), href: '#/orders', perm: 'orders.read' },
   ].filter(x => x.n > 0 && perms.includes(x.perm)).map(({ perm: _p, ...x }) => x);
   return {
@@ -95,5 +99,5 @@ export function cockpit(perms: string[]) {
 }
 
 export function registerCockpit(app: FastifyInstance) {
-  app.get('/api/staff/cockpit', async req => { const s = requireStaff(req, 'stats.read'); return cockpit(permissionsOf(s.role)); });
+  app.get('/api/staff/cockpit', async req => { const s = requireStaff(req, 'stats.read'); return cockpit(permissionsOf(s.role), s.userId ?? null); });
 }
