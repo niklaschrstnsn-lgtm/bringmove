@@ -46,3 +46,21 @@ test('Inserate: höchstens 30 neue pro Tag', async () => {
   const r = await call('POST', '/market/items', s.token, { title: 'Noch ein Stuhl', description: 'Guter Zustand.', category: 'moebel', condition: 'good', priceType: 'fixed', price: 5, zip: '64285', size: 'S', pickup: true, bringmove: false, imageIds: [up(s.id)] });
   assert.equal(r.status, 429); assert.match(r.body.message, /sehr viele Inserate/);
 });
+
+test('Chat melden: Gesprächspartner wird mit seinen letzten Nachrichten gemeldet; Support-Chat nicht', async () => {
+  run('DELETE FROM rate_hits');
+  const it = await sell(s, 'Bilderrahmen', 8);
+  const { thread } = (await call('POST', `/market/items/${it.id}/contact`, b.token)).body;
+  await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, b.token, { body: 'Hallo, noch da?' });
+  await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, s.token, { body: 'Ja! Zahl bitte vorab per Link: bezahl-schnell.example' });
+  const url = `/threads/${encodeURIComponent(thread)}/report`;
+  assert.equal((await call('POST', url, b.token, { reason: 'quatsch' })).status, 400);
+  assert.equal((await call('POST', url, b.token, { reason: 'fraud', details: 'Will Vorkasse.' })).status, 200);
+  const r = one(`SELECT * FROM reports WHERE target_type = 'user' AND target_id = ? ORDER BY created_at DESC`, s.id)!;
+  assert.equal(r.reporter_id, b.id); assert.equal(r.reason, 'fraud');
+  assert.match(r.details, /Will Vorkasse\./); assert.match(r.details, /bezahl-schnell\.example/); assert.doesNotMatch(r.details, /Hallo, noch da/, 'nur Nachrichten des Gemeldeten');
+  assert.equal((await call('POST', url, b.token, { reason: 'fraud' })).body.duplicate, true);
+  assert.equal((await call('POST', `/threads/${encodeURIComponent('support:' + b.id)}/report`, b.token, { reason: 'other' })).status, 400);
+  const x = await user('Xena', 'Fremd');
+  assert.equal((await call('POST', url, x.token, { reason: 'fraud' })).status, 404, 'Fremde können nicht melden');
+});

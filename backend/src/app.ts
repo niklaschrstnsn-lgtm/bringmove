@@ -43,7 +43,7 @@ import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './
 import { addDocument, reviewSelfie, cleanupDocuments } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions } from './market.ts';
+import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions, REPORT_REASONS } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -571,6 +571,28 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Kontaktdaten vor Kauf/Auftrag: Nachricht geht raus, der Absender bekommt einen Hinweis (contact.ts)
     const found = warnsInThread(thread) ? contactFindings(body) : [];
     return found.length ? { ok: true, warning: { found, text: CONTACT_WARNING } } : { ok: true };
+  });
+
+  /** Gesprächspartner melden (Belästigung, Betrugsversuch, Spam). Landet in der Konsole unter Marktplatz → „Gemeldete Nutzer“,
+   *  mit den letzten Nachrichten des Gemeldeten als Beleg. Support-Chats kann man nicht melden. */
+  app.post('/api/threads/:thread/report', async req => {
+    const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
+    const b = B(req);
+    let other: string | null = null;
+    if (thread.startsWith('item:')) other = itemThreadAccess(a.userId, thread)?.other ?? null;
+    else if (thread.startsWith('listing:')) other = listingThreadAccess(a.userId, thread)?.other ?? null;
+    else { const m = thread.match(/^order:(.+)$/); const o = m && O.getOrder(m[1]); if (o) other = o.customer_id === a.userId ? (o.assigned_driver_id ?? o.driver_id) : o.customer_id; }
+    if (!other) fail(400, 'validation', 'In diesem Chat kannst du niemanden melden.');
+    const reason = String(b.reason ?? ''); if (!REPORT_REASONS[reason]) fail(400, 'validation', 'Bitte wähle einen Grund.');
+    throttle('chatreport:' + a.userId, 10, 60 * 60_000, 'Zu viele Meldungen. Bitte versuche es später erneut.');
+    if (one(`SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = 'user' AND target_id = ? AND status = 'open'`, a.userId, other)) return { ok: true, duplicate: true };
+    const note = str(b, 'details', { optional: true, max: 1000 });
+    const proof = all('SELECT body, created_at FROM messages WHERE thread = ? AND sender_id = ? ORDER BY created_at DESC LIMIT 10', thread, other).reverse()
+      .map(m => `${new Date(m.created_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}: ${String(m.body).slice(0, 300)}`);
+    const details = [note, `Chat: ${thread}`, proof.length ? 'Letzte Nachrichten des Gemeldeten:\n' + proof.join('\n') : 'Keine Nachrichten des Gemeldeten in diesem Chat.'].filter(Boolean).join('\n\n');
+    run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,?,?,?,?,?,'open',?)`, id('rp'), 'user', other, a.userId, reason, details.slice(0, 5000), now());
+    notify(a.userId, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft den Chat (${REPORT_REASONS[reason]}). Antworte nicht auf Zahlungsaufforderungen oder Links.` });
+    return { ok: true };
   });
 
   /* ================= Support-Fälle ================= */

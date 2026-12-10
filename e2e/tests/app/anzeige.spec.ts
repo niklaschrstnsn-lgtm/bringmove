@@ -104,5 +104,15 @@ test('Inserat mit mehreren Fotos, Bearbeiten, Angaben und Top-Anzeige; Gesuch au
   await press(page, /Suche Kinderbett/);
   await press(page, 'Ich habe das – Nachricht schreiben');
   await expect(page.getByLabel('Nachricht schreiben').filter({ visible: true }).last()).toBeVisible();
+  // Gesprächspartner melden (Fahne oben rechts)
+  await page.getByLabel('Nachricht schreiben').filter({ visible: true }).last().fill('Hallo, ich hätte ein Bett.');
+  await page.getByRole('button', { name: 'Senden' }).filter({ visible: true }).last().click();
+  await press(page, 'Gesprächspartner melden');
+  await page.getByRole('radio', { name: 'Spam oder Werbung' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Melden', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByText(/Gemeldet – danke!/).filter({ visible: true })).toBeVisible();
+  // Schnellantworten passen zum Marktplatz (keine Transport-Sätze wie „Bitte klingeln.“)
+  await expect(page.getByRole('button', { name: 'Ist das noch aktuell?' }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bitte klingeln.' }).filter({ visible: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

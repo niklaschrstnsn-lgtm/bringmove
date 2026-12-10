@@ -866,7 +866,9 @@
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, can('users.read') ? el('a', { href: '#/users/' + x.user.id }, x.user.name) : x.user.name),
           el('div', { class: 'muted small' }, [x.user.email, ROLE[x.user.role]].filter(Boolean).join(' · '))), x.user.blocked ? pill('gesperrt', 'red') : pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange')),
-        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, `${r.reason}${r.details ? ' – „' + r.details + '“' : ''} (${r.by}, ${fmt(r.at)})`))),
+        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, `${r.reason} (${r.by}, ${fmt(r.at)})`,
+          // Meldungen aus dem Chat enthalten die letzten Nachrichten des Gemeldeten als Beleg (mehrzeilig)
+          r.details ? el('div', { class: 'muted', style: 'white-space:pre-wrap;margin:4px 0 8px' }, r.details) : null))),
         mod ? el('div', { class: 'row' },
           el('button', { onclick: () => act(() => api('POST', `/staff/market/user-reports/${x.user.id}/close`, { status: 'dismissed' }), 'Meldungen geschlossen') }, 'Kein Verstoß'),
           el('button', { class: 'danger', onclick: () => { const n = prompt('Welche Maßnahme? (intern, z. B. „Konto gesperrt“)'); if (n !== null) act(() => api('POST', `/staff/market/user-reports/${x.user.id}/close`, { status: 'actioned', note: n }), 'Meldungen geschlossen'); } }, 'Maßnahme ergriffen')) : null))
