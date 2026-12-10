@@ -5,3 +5,4 @@ node_modules/
 marketing/werbevideo/clips/
 marketing/werbevideo/export/
 marketing/screenshots/
+__pycache__/
