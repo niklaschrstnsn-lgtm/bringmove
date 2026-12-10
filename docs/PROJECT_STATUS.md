@@ -131,6 +131,7 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | B-4 | Ausweis-, Selfie- und Gewerbenachweis-Fotos waren nicht gespeichert bzw. öffentlich abrufbar → Prüfung war blind. | hoch | **Erledigt 30.11.2026:** Zuordnung (PR #2), Kunden-Ausweisfotos ebenfalls gespeichert, öffentlicher Abruf gesperrt (404), Anzeige nur ab Administration über `/api/staff/files/:id`, Abruf im Audit; getestet |
 
 ## Verlauf
+- **10.12.2026 (CEO-Chat, 7, Nacht)** – Bildschirm-Rundgang (Kunde, Fahrer, Marktplatz, 390 px). Behoben: 30 klickbare Elemente ohne Button-Rolle (Screenreader, u. a. Profil „Ändern“, Filter-Chips, Fotos entfernen, Sheet schließen – jetzt mit Beschriftung bzw. Auswahlstatus), lange E-Mail-Adressen brachen im Profil mitten im Wort um, Verkaufen-Hinweis nannte nur private Zahlung. Klicktests 30/30.
 - **10.12.2026 (CEO-Chat, 6, Nacht)** – Gesprächspartner im Chat melden (mit Nachrichten als Beleg für das Team). Behoben: Senden-Knopf im Chat ohne Button-Rolle (Screenreader), Marktplatz-Chat zeigte Transport-Schnellantworten („Bitte klingeln.“). Backend 137/137, Klicktests 29/29.
 - **10.12.2026 (CEO-Chat, 5, Nacht)** – Zwei-Faktor-Anmeldung für die Konsole (Authenticator-App, freiwillig, Inhaber kann zurücksetzen). Backend 136/136, Klicktests 29/29.
 - **10.12.2026 (CEO-Chat, 4, Nacht)** – Spam-Schutz (Nachrichten, Uploads, Inserate, Preisvorschläge, Kaufanfragen, Registrierung), tägliche Datensicherung der Datenbank (7 Tage), automatische Prüfungen bei GitHub. Backend 133/133, Klicktests 28/28.

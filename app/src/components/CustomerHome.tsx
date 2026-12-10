@@ -102,7 +102,7 @@ function Header() {
         <Logo height={30} />
         <View style={{ flex: 1 }} />
         <Bell />
-        <Pressable onPress={() => router.push('/customer/profile')} hitSlop={6} accessibilityLabel="Profil">
+        <Pressable accessibilityRole="button" onPress={() => router.push('/customer/profile')} hitSlop={6} accessibilityLabel="Profil">
           <Avatar initials={me?.initials ?? ''} uri={me?.avatarUrl} size={36} />
         </Pressable>
       </View>

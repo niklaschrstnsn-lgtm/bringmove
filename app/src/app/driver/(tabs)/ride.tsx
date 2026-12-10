@@ -82,5 +82,5 @@ export default function Ride() {
   );
 }
 function Mini({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line }}><Icon name={icon} size={20} /><T w="semibold" size={12.5} color={C.navy} center style={{ lineHeight: 15 }}>{label}</T></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 14, backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line }}><Icon name={icon} size={20} /><T w="semibold" size={12.5} color={C.navy} center style={{ lineHeight: 15 }}>{label}</T></Pressable>;
 }

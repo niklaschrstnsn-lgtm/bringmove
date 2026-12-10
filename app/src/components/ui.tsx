@@ -43,11 +43,11 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   const left = role === 'customer'
     ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Darmstadt</T></View></View>
     : <View style={[st.row, { gap: 8 }]}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Fahrerbereich</T></View>;
-  if (!token) return <View style={st.header}>{left}<Pressable onPress={() => router.push(`/login?role=${role}`)} style={st.pillBtn}><T w="semibold" size={16} color="#fff">Anmelden</T></Pressable></View>;
+  if (!token) return <View style={st.header}>{left}<Pressable accessibilityRole="button" onPress={() => router.push(`/login?role=${role}`)} style={st.pillBtn}><T w="semibold" size={16} color="#fff">Anmelden</T></Pressable></View>;
   return (
     <View style={st.header}>{left}
       <View style={[st.row, { gap: 14 }]}><Bell />
-        <Pressable onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
       </View>
     </View>
   );
@@ -106,7 +106,7 @@ export function Info({ children, tone = 'blue', onClose, plain, icon }: { childr
     <View style={[st.info, plain && { backgroundColor: 'transparent', padding: 0 }]}>
       <IconFill name={icon ?? 'info'} size={22} color={tone === 'grey' ? C.slate : C.blue} />
       <View style={{ flex: 1 }}>{isText(children) ? <T size={15}>{children}</T> : children}</View>
-      {onClose && <Pressable onPress={onClose} hitSlop={10}><Icon name="x" size={22} /></Pressable>}
+      {onClose && <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} hitSlop={10}><Icon name="x" size={22} /></Pressable>}
     </View>
   );
 }
@@ -179,7 +179,7 @@ export function StatusSteps({ labels, current }: { labels: string[]; current: nu
 }
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return <View style={[st.row, { justifyContent: 'space-between', marginTop: 4 }]}><T w="bold" size={19} color={C.navy}>{title}</T>
-    {action && <Pressable onPress={onAction} style={[st.row, { gap: 2 }]}><T w="semibold" size={14} color={C.blue}>{action}</T><Icon name="right" size={14} color={C.blue} /></Pressable>}</View>;
+    {action && <Pressable accessibilityRole="button" onPress={onAction} style={[st.row, { gap: 2 }]}><T w="semibold" size={14} color={C.blue}>{action}</T><Icon name="right" size={14} color={C.blue} /></Pressable>}</View>;
 }
 export function Row({ icon, label, value, onPress, right, top }: { icon?: IconName; label: ReactNode; value?: ReactNode; onPress?: () => void; right?: ReactNode; top?: boolean }) {
   const body = <>
