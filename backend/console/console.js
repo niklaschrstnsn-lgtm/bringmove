@@ -222,7 +222,7 @@
             kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
           el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicepauschale zugestellter Aufträge, Marktplatz-Gebühren und Werbung (noch Testzahlungen). Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
         el('div', { class: 'card' }, el('h2', {}, 'Wartet auf dich'),
-          c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
+          c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), x.hint ? el('span', { class: 'muted small' }, 'empfohlen') : el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
         el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Servicegebiete'), el('a', { href: '#/areas' }, 'Neue Stadt …')),
           c.areas.map(a => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
             el('div', {}, el('strong', {}, a.name), ' ', a.active ? pill('aktiv', 'green') : pill('pausiert', 'orange'), el('div', { class: 'muted small' }, `${a.zipCount} PLZ`)),

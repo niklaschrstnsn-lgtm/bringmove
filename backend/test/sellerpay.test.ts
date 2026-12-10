@@ -102,3 +102,17 @@ test('Gelöschtes Inserat: Merkliste erfährt „nicht mehr verfügbar“', asyn
   assert.equal((await call('DELETE', '/me', s.token)).status, 200);
   assert.equal(one('SELECT 1 FROM payee_accounts WHERE user_id = ?', s.id), undefined);
 });
+
+test('Preis gesenkt: Merkliste wird benachrichtigt (einmal am Tag), Preiserhöhung nicht', async () => {
+  const v = await user('Vera', 'Senk');
+  const it = await sell(v, 'Wandregal Buche', 50);
+  await call('PUT', `/market/favorites/${it.id}`, w.token);
+  const drops = async () => (await notes(w.token)).filter(x => x.title === 'Preis gesenkt' && /Wandregal Buche/.test(x.body));
+  assert.equal((await call('PATCH', `/market/items/${it.id}`, v.token, { price: 60 })).status, 200);
+  assert.equal((await drops()).length, 0, 'Erhöhung meldet nichts');
+  assert.equal((await call('PATCH', `/market/items/${it.id}`, v.token, { price: 45 })).status, 200);
+  const d = await drops();
+  assert.equal(d.length, 1); assert.match(d[0].body, /jetzt 45,00 € statt 60,00 €/);
+  await call('PATCH', `/market/items/${it.id}`, v.token, { price: 40 });
+  assert.equal((await drops()).length, 1, 'höchstens einmal am Tag');
+});

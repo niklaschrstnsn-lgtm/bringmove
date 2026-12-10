@@ -26,7 +26,7 @@ import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 import { isApprovedBusiness, businessPublic } from './business.ts';
-import { throttle } from './ratelimit.ts';
+import { throttle, hitsFor, recordHit } from './ratelimit.ts';
 import { payPurchase, releasePayout, refundPurchase, partialRefund, marketPaymentOut, feeFor } from './marketpay.ts';
 import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
@@ -878,7 +878,14 @@ export function registerMarketRoutes(app: FastifyInstance) {
       if (review && i.status === 'active') run(`UPDATE items SET status = 'review', review_reason = ? WHERE id = ?`, review, i.id);
       else if (!review && i.status === 'review' && i.review_reason && !i.review_reason.startsWith('Meldungen')) run(`UPDATE items SET status = 'active', review_reason = NULL WHERE id = ?`, i.id);
     });
-    return itemDetail(getItem(i.id)!, a.userId);
+    // Preis gesenkt: wer das Inserat gemerkt hat, erfährt es (höchstens einmal am Tag pro Inserat)
+    const after = getItem(i.id)!;
+    if ('price_cents' in f && after.status === 'active' && i.price_cents > 0 && after.price_cents < i.price_cents && after.price_type !== 'free' && after.kind !== 'wanted' && !hitsFor('pricedrop:' + i.id, DAY)) {
+      recordHit('pricedrop:' + i.id);
+      for (const w of all('SELECT f.user_id FROM favorites f JOIN users u ON u.id = f.user_id WHERE f.item_id = ? AND u.deleted_at IS NULL AND f.user_id != ?', i.id, i.seller_id))
+        notify(w.user_id, { type: 'market', title: 'Preis gesenkt', body: `„${after.title}“ kostet jetzt ${money(after.price_cents)} statt ${money(i.price_cents)}.`, link: { screen: 'market/item', params: { id: i.id } } });
+    }
+    return itemDetail(after, a.userId);
   });
 
   /* Verlängern (nach Ablauf oder kurz davor) */
