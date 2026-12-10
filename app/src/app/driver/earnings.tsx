@@ -42,7 +42,7 @@ export default function EarningsScreen() {
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
           <CountUp value={e.available} format={money} style={{ fontFamily: F.extrabold, fontSize: 40, color: '#fff', letterSpacing: -1 }} />
           {e.held > 0 && <T size={13} color="#DCE6FF">{money(e.held)} zurückgehalten wegen offener Klärung</T>}
-          <Pressable disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
           {!e.account ? <T size={13} color="#DCE6FF" center>Verbinde zuerst dein Bankkonto.</T>
@@ -63,9 +63,9 @@ export default function EarningsScreen() {
       <FadeIn delay={160}>
         <Card padded style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Pressable onPress={() => setWeek(week + 1)} hitSlop={10} accessibilityLabel="Vorherige Woche"><Icon name="back" size={22} /></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setWeek(week + 1)} hitSlop={10} accessibilityLabel="Vorherige Woche"><Icon name="back" size={22} /></Pressable>
             <T w="semibold" color={C.navy}>{week === 0 ? 'Diese Woche' : week === 1 ? 'Letzte Woche' : `Woche ab ${isoToDmy(e.week.start).slice(0, 6)}`}</T>
-            <Pressable disabled={week === 0} onPress={() => setWeek(week - 1)} hitSlop={10} accessibilityLabel="Nächste Woche" style={{ opacity: week === 0 ? 0.25 : 1 }}><Icon name="arrow" size={22} /></Pressable>
+            <Pressable accessibilityRole="button" disabled={week === 0} onPress={() => setWeek(week - 1)} hitSlop={10} accessibilityLabel="Nächste Woche" style={{ opacity: week === 0 ? 0.25 : 1 }}><Icon name="arrow" size={22} /></Pressable>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
             <T w="extrabold" size={30} color={C.navy}>{money(e.week.total)}</T>

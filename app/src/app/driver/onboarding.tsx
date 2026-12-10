@@ -99,7 +99,7 @@ export default function Onboarding() {
         <Field icon="car" label="Anzahl Fahrzeuge" value={c.fleetSize} onChangeText={setc('fleetSize')} keyboardType="number-pad" />
         <Check on={c.heavyVehicles} onPress={() => setc('heavyVehicles')(!c.heavyVehicles)} label="Wir setzen auch Fahrzeuge über 3,5 t ein" />
         {c.heavyVehicles && <Field icon="doc" label="Nr. der Güterkraftverkehrserlaubnis / EU-Lizenz" value={c.licenseNo} onChangeText={setc('licenseNo')} />}
-        <Pressable onPress={async () => { const up = await run(() => pickAndUpload('library')); if (up) setTrade(up); }}
+        <Pressable accessibilityRole="button" onPress={async () => { const up = await run(() => pickAndUpload('library')); if (up) setTrade(up); }}
           style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: trade ? C.green : C.line, borderRadius: 16, padding: 14 }}>
           {trade ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung hochladen' : 'Handelsregisterauszug hochladen'}</T><T size={13} color={C.muted}>{trade ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan, nicht älter als 6 Monate'}</T></View>

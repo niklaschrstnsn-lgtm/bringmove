@@ -78,7 +78,7 @@ export default function Profile() {
               {photoBusy ? <T size={11} w="bold" color="#fff">…</T> : <Icon name="camera" size={17} color="#fff" />}
             </View>
           </Pressable>
-          <Pressable onPress={() => setSheet('avatar')} hitSlop={8}><T w="semibold" size={14} color={C.blue}>{me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'}</T></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setSheet('avatar')} hitSlop={8}><T w="semibold" size={14} color={C.blue}>{me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'}</T></Pressable>
         </View>
       )}
       <EmailVerifyHint me={me} />
@@ -86,9 +86,9 @@ export default function Profile() {
       {!d ? <>
         <List>
           {nameRow}
-          <Row icon="userPlus" label={me.middleName || 'Zweiter Vorname (optional)'} right={<Pressable onPress={() => router.push('/edit/middleName')}><T w="semibold" size={14} color={C.blue}>{me.middleName ? 'Ändern' : 'Hinzufügen'}</T></Pressable>} />
-          <Row icon="mail" label={me.email} right={<Pressable onPress={() => router.push('/edit/email')}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
-          <Row icon="phone" label={me.phone ?? 'Keine Handynummer'} right={<Pressable onPress={() => router.push('/edit/phone')}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
+          <Row icon="userPlus" label={me.middleName || 'Zweiter Vorname (optional)'} right={<Pressable onPress={() => router.push('/edit/middleName')} accessibilityRole="button" accessibilityLabel={me.middleName ? 'Zweiten Vornamen ändern' : 'Zweiten Vornamen hinzufügen'} hitSlop={8}><T w="semibold" size={14} color={C.blue}>{me.middleName ? 'Ändern' : 'Hinzufügen'}</T></Pressable>} />
+          <Row icon="mail" label={<T size={15.5} numberOfLines={1} ellipsizeMode="middle">{me.email}</T>} right={<Pressable onPress={() => router.push('/edit/email')} accessibilityRole="button" accessibilityLabel="E-Mail-Adresse ändern" hitSlop={8}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
+          <Row icon="phone" label={me.phone ?? 'Keine Handynummer'} right={<Pressable onPress={() => router.push('/edit/phone')} accessibilityRole="button" accessibilityLabel="Handynummer ändern" hitSlop={8}><T w="semibold" size={14} color={C.blue}>Ändern</T></Pressable>} />
         </List>
         <T w="bold" size={18} color={C.navy}>Meine Lieferadresse</T>
         {me.homeAddress ? <Card onPress={() => router.push('/address/home')}>
@@ -96,7 +96,7 @@ export default function Profile() {
               <T size={13} color={C.muted}>{floorLabel(me.homeAddress.floor)}{me.homeAddress.floor > 0 ? (me.homeAddress.elevator ? ' · mit Aufzug' : ' · ohne Aufzug') : ''}</T></View></View>}
               right={<T w="semibold" size={14} color={C.blue}>Ändern</T>} />
           </Card>
-          : <Pressable onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
+          : <Pressable accessibilityRole="button" onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
         <T size={13} color={C.muted}>Wird bei neuen Anfragen automatisch als Ziel eingetragen. Die Abholadresse gibst du bei jedem Auftrag neu an.</T>
       </> : <>
         <List>{nameRow}{me.birthDate ? <Row icon="cal" label="Geburtsdatum" value={me.birthDate} /> : null}</List>
@@ -144,7 +144,7 @@ export default function Profile() {
           <Row icon="car" label="Fahrzeug" value={d.vehicle.name && d.vehicle.name !== d.vehicle.type ? `${d.vehicle.name}\n${d.vehicle.type ?? ''}` : d.vehicle.type ?? '–'} />
           <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.cargo || d.vehicle.area || '–'} /></View>
           <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="id" label="Kennzeichen" value={d.vehicle.plate ?? '–'} /></View>
-          <Pressable onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
         </Card>
         <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
         {!me.employer && <>

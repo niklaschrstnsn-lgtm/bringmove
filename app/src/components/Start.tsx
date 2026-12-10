@@ -160,7 +160,7 @@ export function RunningOrders({ orders }: { orders: Order[] }) {
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <T w="bold" size={19} color={C.navy}>Laufende Aufträge</T>
-        <Pressable onPress={() => router.push('/customer/orders')} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><T w="semibold" size={14} color={C.blue}>Alle anzeigen</T><Icon name="right" size={14} color={C.blue} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/customer/orders')} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><T w="semibold" size={14} color={C.blue}>Alle anzeigen</T><Icon name="right" size={14} color={C.blue} /></Pressable>
       </View>
       {orders.map((o, i) => {
         const st = o.status === 'open' && o.offerCount ? { label: `${o.offerCount} Angebot${o.offerCount > 1 ? 'e' : ''}`, tone: 'green' as const } : STATUS[o.status];

@@ -35,7 +35,7 @@ export default function DriverOrders() {
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: 'In der Nähe' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Fahrten' }]} />
       {seg === 'near' && <>
-        <Pressable onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Pressable onPress={() => setEverywhere(!everywhere)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: everywhere ? C.line : C.blue, backgroundColor: everywhere ? '#fff' : C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
             <T w="medium" color={everywhere ? C.navy : C.blue}>{everywhere ? 'Alle Aufträge' : `Umkreis ${area?.radiusKm ?? 10} km`}</T></Pressable>

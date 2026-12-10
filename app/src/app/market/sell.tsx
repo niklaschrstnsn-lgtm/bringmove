@@ -167,7 +167,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
       {!wanted && <ChoiceChips options={[{ value: 'fixed' as const, label: 'Festpreis' }, { value: 'negotiable' as const, label: 'Verhandelbar (VB)' }, { value: 'free' as const, label: 'Zu verschenken' }]} value={f.priceType} onChange={set('priceType')} />}
       {f.priceType !== 'free' && <Field label={wanted ? 'Budget bis (optional)' : 'Preis'} value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />}
       <Check label={wanted ? 'Tausch möglich – ich biete auch etwas zum Tausch' : 'Tausch möglich'} on={f.trade} onPress={() => set('trade')(!f.trade)} />
-      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos. Käufer bezahlen dich zum Start privat, z. B. bar bei der Übergabe.</T>}
+      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos – du erhältst den vollen Preis. Käufer zahlen bar bei der Übergabe oder über BringMove.</T>}
 
       <T w="bold" size={16} color={C.navy}>{wanted ? 'Wo bist du?' : 'Wo steht der Artikel?'}</T>
       <ZipField label="PLZ" icon="pin" value={f.zip} onChange={set('zip')} source="market" />

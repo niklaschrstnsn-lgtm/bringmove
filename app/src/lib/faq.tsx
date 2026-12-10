@@ -14,6 +14,6 @@ export const FAQ: Record<string, [string, string][]> = {
 export const FAQ_ICONS: Record<string, any> = { 'Anfrage & Angebote': 'chat', 'Abholung & Lieferung': 'truck', 'Bezahlung': 'card', 'Konto & Sicherheit': 'shield', 'Schäden & Probleme': 'warn', 'Bewertungen': 'star' };
 export function FaqItem({ q, a, open: initial }: { q: string; a: string; open?: boolean }) {
   const [open, setOpen] = useState(!!initial);
-  return <Card><Pressable onPress={() => setOpen(!open)} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, padding: 14, paddingHorizontal: 16 }}><T w="semibold" color={C.navy} style={{ flex: 1 }}>{q}</T><Icon name={open ? 'up' : 'down'} size={18} /></Pressable>
+  return <Card><Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, padding: 14, paddingHorizontal: 16 }}><T w="semibold" color={C.navy} style={{ flex: 1 }}>{q}</T><Icon name={open ? 'up' : 'down'} size={18} /></Pressable>
     {open && <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}><T>{a}</T></View>}</Card>;
 }
