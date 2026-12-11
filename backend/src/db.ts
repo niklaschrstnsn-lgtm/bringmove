@@ -211,7 +211,7 @@ CREATE TABLE IF NOT EXISTS case_events (
 /* Warteliste der Website (siehe waitlist.ts) */
 CREATE TABLE IF NOT EXISTS waitlist (
   id TEXT PRIMARY KEY,
-  role TEXT NOT NULL CHECK (role IN ('driver','customer','company')),
+  role TEXT NOT NULL CHECK (role IN ('driver','customer','company','market')),
   email TEXT NOT NULL COLLATE NOCASE,
   first_name TEXT,
   company_name TEXT,

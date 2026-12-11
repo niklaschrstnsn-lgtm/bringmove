@@ -497,7 +497,7 @@
     async waitlist() {
       const role = views.waitlist.role || '';
       const data = await api('GET', '/admin/waitlist' + (role ? '?role=' + role : ''));
-      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen' };
+      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz' };
       const tab = (v, l) => el('button', { class: role === v ? 'on' : null, onclick: () => { views.waitlist.role = v; render(); } }, l);
       async function csv() {
         try {
@@ -507,7 +507,7 @@
         } catch (e) { toast(e.message); }
       }
       async function notifyAll() {
-        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Fahrer, Kunden oder Unternehmen).'); return; }
+        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Kunden, Fahrer, Unternehmen oder Marktplatz).'); return; }
         try {
           const dry = await api('POST', '/admin/waitlist/notify', { role, dryRun: true });
           if (!dry.wouldSend) { toast('Keine bestätigten, noch nicht benachrichtigten Einträge.'); return; }
@@ -518,7 +518,11 @@
       }
       const items = data.items;
       return [el('div', { class: 'row between' }, el('h1', {}, 'Warteliste'), el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: csv }, 'CSV exportieren'), el('button', { onclick: notifyAll }, 'Start-Mail senden …'))),
-        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('customer', 'Kunden')),
+        data.byRole ? el('div', { class: 'grid mini', style: 'margin-bottom:12px' }, ['customer', 'driver', 'company', 'market'].map(r => {
+          const b = data.byRole[r] || { total: 0, confirmed: 0 };
+          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Fahrer', company: 'Unternehmen', market: 'Marktplatz' }[r]} · ${b.confirmed} bestätigt`));
+        })) : null,
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('market', 'Marktplatz')),
         el('div', { class: 'grid' }, el('div', { class: 'tile' }, el('div', { class: 'n' }, items.length), el('div', { class: 'l' }, 'Einträge')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.confirmed_at).length), el('div', { class: 'l' }, 'E-Mail bestätigt')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.in_area).length), el('div', { class: 'l' }, 'im Servicegebiet')),
@@ -579,7 +583,7 @@
 
       const srcCard = s => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('strong', {}, name(s.source)), verdict(s.verdict)),
-        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers}`, 'Kunden / Fahrer'),
+        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers} / ${s.companies} / ${s.market}`, 'Kunden / Fahrer / Firmen / Markt'),
           tile(euro(s.spendCents || null), 'ausgegeben'), tile(euro(s.costPerSignupCents), 'pro Eintrag'), tile(euro(s.costPerConfirmedCents), 'pro bestätigtem')),
         s.direct ? el('p', { class: 'muted small' }, 'Leute, die ohne Kampagnen-Link kamen (z. B. Bio-Link ohne Zusatz, Weitererzählen, Google).') : null);
       const series = c.daily.map(d => ({ date: d.day, n: d.total }));

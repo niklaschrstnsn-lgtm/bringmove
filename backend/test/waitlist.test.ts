@@ -54,6 +54,34 @@ test('Kunden brauchen keinen Namen; Honeypot wird verworfen', async () => {
   assert.equal(one('SELECT 1 x FROM waitlist WHERE email = ?', 'bot@example.de'), undefined);
 });
 
+test('Vierte Gruppe Marktplatz: getrennt gezählt, ohne Namen, mit Bestätigungs-Mail', async () => {
+  const r = await post({ role: 'market', email: 'markt@example.de', zip: '64289', consent: true, utm: { source: 'fb', campaign: 'markt' } });
+  assert.equal(r.status, 200);
+  const row = one(`SELECT role, first_name FROM waitlist WHERE email = 'markt@example.de'`) as any;
+  assert.equal(row.role, 'market');
+  assert.equal(row.first_name, null);
+  const firma = await post({ role: 'company', email: 'firma@example.de', firstName: 'Ana', companyName: 'Ana Transporte', zip: '64283', consent: true });
+  assert.equal(firma.status, 200);
+  const list = (await app.inject({ method: 'GET', url: '/api/admin/waitlist' })).json();
+  assert.equal(list.byRole.market.total, 1);
+  assert.equal(list.byRole.company.total, 1);
+  assert.ok(list.byRole.customer.total >= 1);
+  assert.ok(list.byRole.driver.total >= 1);
+  assert.equal(list.byRole.market.confirmed, 0);
+});
+
+test('Migration: alte Warteliste bekommt die Gruppe Marktplatz, Einträge bleiben', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { MIGRATIONS } = await import('../src/migrations.ts');
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE waitlist (id TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('driver','customer','company')), email TEXT NOT NULL COLLATE NOCASE, UNIQUE (role, email))`);
+  db.exec(`INSERT INTO waitlist VALUES ('a', 'driver', 'a@example.de')`);
+  MIGRATIONS.find(m => m.id === '2026-12-11-01-waitlist-market')!.up(db as any);
+  db.exec(`INSERT INTO waitlist VALUES ('b', 'market', 'a@example.de')`);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM waitlist').get() as any).n, 2);
+  assert.throws(() => db.exec(`INSERT INTO waitlist VALUES ('c', 'admin', 'c@example.de')`));
+});
+
 test('Drosselung greift nach zu vielen Versuchen', async () => {
   resetThrottle();
   let last = 0;

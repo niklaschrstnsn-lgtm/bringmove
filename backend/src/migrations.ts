@@ -225,6 +225,18 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-10-03-staff-2fa',
     up: db => { addCols(db, 'users', ['totp_secret TEXT', 'totp_pending TEXT', 'totp_enabled_at INTEGER', 'totp_last_step INTEGER']); },
   },
+  {
+    // Warteliste: vierte Gruppe „Marktplatz“ (Kaufen & Verkaufen) – SQLite kann CHECK nur über eine neue Tabelle ändern
+    id: '2026-12-11-01-waitlist-market',
+    up: db => {
+      const sql = String((db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'waitlist'").get() as { sql?: string } | undefined)?.sql ?? '');
+      if (!sql || sql.includes("'market'")) return;
+      db.exec(sql.replace("'company')", "'company','market')").replace(/CREATE TABLE (IF NOT EXISTS )?"?waitlist"?/, 'CREATE TABLE waitlist_new'));
+      db.exec('INSERT INTO waitlist_new SELECT * FROM waitlist');
+      db.exec('DROP TABLE waitlist');
+      db.exec('ALTER TABLE waitlist_new RENAME TO waitlist');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

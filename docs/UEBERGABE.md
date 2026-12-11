@@ -98,8 +98,9 @@ Bald in Darmstadt – trag dich jetzt auf die Warteliste ein (Link in der Bio).
 
 ### Meta-Start (ab 11.12.2026, mit dem Eigentümer besprochen)
 - **2 Kampagnen, je 1 Anzeigengruppe, je 2 Anzeigen (Video + Bild):**
-  1. „Kunden Darmstadt“ – Ziel „Traffic“ (Link-Klicks), 7 €/Tag, Darmstadt + 15 km, 18–55, keine Interessen. Anzeigen `bringmove-sofa.mp4` (9:16) und `bild-kunden-4x5.jpg`. Link `https://bringmove.de/?utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=kunden-start&utm_content={{ad.name}}`.
-  2. „Fahrer & Firmen Darmstadt“ – 3 €/Tag, Sonderkategorie „Beschäftigung“ (Meta verlangt sie für Fahrer-Gesuche; Alter/Umkreis dann fest). Anzeigen `bringmove-fahrer.mp4` und `bild-fahrer-4x5.jpg`. Link `https://bringmove.de/fahrer/?utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=fahrer-start&utm_content={{ad.name}}`.
+  1. „Kunden Darmstadt“ – Ziel „Traffic“ (Link-Klicks), 7 €/Tag, Darmstadt + 15 km, 18–55, keine Interessen. Anzeigen `bringmove-sofa.mp4` (9:16) und `bild-kunden-4x5.jpg`. Link `https://bringmove.de/?rolle=kunde&utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=kunden-start&utm_content={{ad.name}}`.
+  2. „Fahrer & Firmen Darmstadt“ – 3 €/Tag, Sonderkategorie „Beschäftigung“ (Meta verlangt sie für Fahrer-Gesuche; Alter/Umkreis dann fest). Anzeigen `bringmove-fahrer.mp4` und `bild-fahrer-4x5.jpg`. Link `https://bringmove.de/fahrer/?utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=fahrer-start&utm_content={{ad.name}}` (für eine reine Firmen-Anzeige `?rolle=firma`).
+  - **Warteliste mit vier Gruppen (11.12.2026):** Kunde, Fahrer, Transportunternehmen, Marktplatz – getrennt gespeichert (`waitlist.role`), Zahlen je Gruppe in der Konsole (Warteliste, Werbung). Vorauswahl per Link: `?rolle=kunde|fahrer|firma|marktplatz`. Marktplatz-Anzeigen erst kurz vor dem Start, vorher höchstens klein testen (`utm_campaign=markt-start`, Link `https://bringmove.de/?rolle=marktplatz&…`).
 - Kein Meta-Pixel (Entscheidung: kein Tracking) → Auswertung nur über die Konsole „Werbung“ (Einträge je Quelle/Kampagne, Ausgaben täglich eintragen).
 - Marktplatz bekommt erst zum App-Start eine eigene Kampagne (Masterplan: erst Transport).
 - Nach 3–4 Tagen: schwächere Anzeige je Kampagne aus, Ziel ≤ 3 € pro Wartelisten-Eintrag.
