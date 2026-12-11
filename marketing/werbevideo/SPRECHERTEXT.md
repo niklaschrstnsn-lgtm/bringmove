@@ -46,6 +46,8 @@ Aufträge in deiner Nähe, deinen Preis bestimmst du selbst – und das Geld kom
 Fahrer und Firmen gesucht. Jetzt vormerken: bringmove Punkt D E Schrägstrich Fahrer.
 ```
 
+> **Aufnahme vom 11.12.2026 (Fahrer, „Marcus“)**: eigener Schnitt `fahrer_stimme.py` (25 s) → `export/bringmove-fahrer-stimme.mp4`. Gemeinsame Mischung (Ducking, Stummschalten von Störgeräuschen) in `stimme.py`.
+
 ## Stimme
 - Warm, freundlich, eher jung, Deutsch, „conversational“ – kein Marktschreier. Eine Stimme für beide Videos (Wiedererkennung).
 - ElevenLabs: Modell Multilingual v2 (oder neuer), Stabilität ca. 50 %, Ähnlichkeit ca. 75 %, Stil 0–20 %, Tempo normal.

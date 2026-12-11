@@ -8,10 +8,9 @@ Die Zeiten passen zur ElevenLabs-Aufnahme vom 11.12.2026 (Stimme „Marcus“), 
   Du entscheidest, wer deinen Auftrag übernimmt. | Geprüfte Fahrer aus Darmstadt bringen deine Sachen zu dir. |
   Abgeholt. Gebracht. Fertig! | BringMove – bald in Darmstadt. Jetzt auf die Warteliste eintragen. bringmove Punkt D E.
 Bei einer neuen Aufnahme PLAN/APP an die Sprechpausen anpassen (Stimme beginnt bei OFFSET Sekunden)."""
-import subprocess
 import sys
-import numpy as np
 import spot2 as s
+import stimme
 
 OFFSET = 0.3  # Stimme setzt kurz nach dem ersten Bild ein
 
@@ -34,45 +33,5 @@ s.APP = [
 ]
 
 
-def load_voice(path):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(s.SR), '-f', 's16le', '-'],
-                         check=True, capture_output=True).stdout
-    return np.frombuffer(raw, np.int16).astype(np.float64) / 32768
-
-
-def place(sig, dur):
-    out = np.zeros(int(dur * s.SR))
-    a = int(OFFSET * s.SR)
-    n = min(len(sig), len(out) - a)
-    out[a:a + n] = sig[:n]
-    return out
-
-
-def duck(voice):
-    """Musik unter der Stimme um ca. 12 dB absenken, weich ein- und ausblenden."""
-    env = np.abs(voice)
-    k = int(0.25 * s.SR)
-    env = np.convolve(env, np.ones(k) / k, 'same')
-    on = np.clip(env / 0.02, 0, 1)
-    k = int(0.3 * s.SR)
-    on = np.convolve(on, np.ones(k) / k, 'same')
-    return 1 - 0.75 * np.clip(on, 0, 1)
-
-
-VOICE = load_voice(sys.argv[2])
-_music, _sfx = s.music, s.sfx
-
-
-def music(dur, with_drums=True):
-    v = place(VOICE, dur)
-    return _music(dur, with_drums) * duck(v)
-
-
-def sfx(dur):
-    v = place(VOICE, dur)
-    # Stimme deutlich über Musik und Effekten; build() mischt Effekte mit 0.8
-    return _sfx(dur) * 0.5 + v * (2.2 / 0.8)
-
-
-s.music, s.sfx = music, sfx
+stimme.use_voice(sys.argv[2], OFFSET)
 s.build(sys.argv[1])
