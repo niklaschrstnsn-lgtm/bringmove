@@ -41,6 +41,9 @@ PLAN = [
     ('clip', 2.0, 23.4, [(['Fertig.'], 0, 0.1, 2.0)]),
     ('end', 5.5, 25.0, []),
 ]
+END = ('Bald in Darmstadt.', 'Jetzt auf die Warteliste:', 'bringmove.de')  # Schlussbild
+NAME = 'bringmove-sofa'  # Dateiname der Ausgabe
+NOTE = None  # kleiner Hinweis über dem Handy, z. B. 'Beispielansicht'
 APP = [  # Bildschirm, Schritt, Überschrift, ab (s im App-Teil), Tipp (x, y relativ, Zeitpunkt)
     ('02-anfrage.png', '1', ['Foto machen,', 'Anfrage stellen'], 0.0, None),
     ('03-angebote.png', '2', ['Fahrer schicken', 'dir Angebote'], 1.5, (0.5, 0.525, 3.6)),
@@ -152,7 +155,7 @@ def app_assets():
 
 def app_frame(t, A):
     bg, screens, body, shadow, heads, bez = A
-    frame = zoom(bg, 1 + 0.03 * t / 5.5).convert('RGBA')
+    frame = zoom(bg, 1 + 0.03 * t / 6).convert('RGBA')
     # Handy fährt am Anfang von unten herein
     rise = ease_out(t / 0.45)
     px = (W - body.width) // 2
@@ -181,6 +184,13 @@ def app_frame(t, A):
         r2 = 30 * (1 - 0.3 * q)
         od.ellipse((cx - r2, cy - r2, cx + r2, cy + r2), fill=(255, 255, 255, int(170 * (1 - q))))
         frame.alpha_composite(ov)
+    if NOTE:
+        nf = font(30, False); lay = Image.new('RGBA', frame.size, (0, 0, 0, 0)); od = ImageDraw.Draw(lay)
+        b = od.textbbox((0, 0), NOTE, font=nf)
+        x0, y0 = W - (b[2] - b[0]) - 60, py - 58
+        od.rounded_rectangle((x0 - 18, y0 - 8, x0 + b[2] - b[0] + 18, y0 + 40), 22, fill=(255, 255, 255, 60))
+        od.text((x0 - b[0], y0 + 16 - (b[3] - b[1]) // 2 - b[1]), NOTE, font=nf, fill=WHITE)
+        frame.alpha_composite(lay)
     # Überschrift mit Schrittnummer (Pop beim Wechsel)
     hk = (t - APP[idx][3]) / 0.3
     head = heads[idx]
@@ -202,15 +212,18 @@ def end_assets(src, at):
     def txt(t, f, col):
         d = ImageDraw.Draw(Image.new('RGBA', (1, 1))); b = d.textbbox((0, 0), t, font=f)
         im = Image.new('RGBA', (b[2] - b[0] + 4, b[3] - b[1] + 8), (0, 0, 0, 0)); ImageDraw.Draw(im).text((-b[0] + 2, -b[1] + 2), t, font=f, fill=col); return im
-    l1 = txt('Bald in Darmstadt.', font(86), NAVY)
-    l2 = txt('Jetzt auf die Warteliste:', font(52, False), (79, 91, 125))
-    f = font(80); b = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textbbox((0, 0), 'bringmove.de', font=f)
+    size = 86
+    while ImageDraw.Draw(Image.new('RGBA', (1, 1))).textlength(END[0], font=font(size)) > 940:
+        size -= 2
+    l1 = txt(END[0], font(size), NAVY)
+    l2 = txt(END[1], font(52, False), (79, 91, 125))
+    f = font(80); b = ImageDraw.Draw(Image.new('RGBA', (1, 1))).textbbox((0, 0), END[2], font=f)
     bw, bh = b[2] - b[0] + 130, 168
     btn = Image.new('RGBA', (bw + 80, bh + 80), (0, 0, 0, 0)); bd = ImageDraw.Draw(btn)
     sh_ = Image.new('RGBA', btn.size, (0, 0, 0, 0)); ImageDraw.Draw(sh_).rounded_rectangle((40, 56, 40 + bw, 56 + bh), bh // 2, fill=(37, 99, 235, 120))
     btn.alpha_composite(sh_.filter(ImageFilter.GaussianBlur(20))); bd = ImageDraw.Draw(btn)
     bd.rounded_rectangle((40, 40, 40 + bw, 40 + bh), bh // 2, fill=BRIGHT)
-    bd.text((40 + (bw - (b[2] - b[0])) // 2 - b[0], 40 + (bh - (b[3] - b[1])) // 2 - b[1]), 'bringmove.de', font=f, fill=WHITE)
+    bd.text((40 + (bw - (b[2] - b[0])) // 2 - b[0], 40 + (bh - (b[3] - b[1])) // 2 - b[1]), END[2], font=f, fill=WHITE)
     return bg, [(logo, 600, 0.0), (l1, 880, 0.35), (l2, 1030, 0.7), (btn, 1080, 1.0)]
 
 
@@ -242,7 +255,7 @@ def music(dur, with_drums=True):
     note = lambda n: 440 * 2 ** ((n - 69) / 12)
     chords = [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]]  # C – Am – F – G
     bar = 4 * beat
-    drums_from, drums_to = 2.5, 18.5
+    tl = timeline(); drums_from = tl[0][2]; drums_to = next(x[1] for x in tl if x[0] == 'end')
     kick_env = np.zeros_like(t)
     for i in range(int(dur / bar) + 1):
         ch = chords[i % 4]
@@ -301,6 +314,13 @@ def music(dur, with_drums=True):
     return out * fade
 
 
+def timeline():
+    t, out = 0.0, []
+    for p in PLAN:
+        out.append((p[0], t, p[1], p[3])); t += p[1]
+    return out
+
+
 def sfx(dur):
     out = np.zeros(int(dur * SR))
     def add(at, sig):
@@ -318,11 +338,20 @@ def sfx(dur):
     def pop():
         ts = np.arange(int(0.09 * SR)) / SR; f = 300 + 500 * np.exp(-ts * 40)
         return 0.25 * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-ts * 35)
-    for at in (4.3, 18.3):
-        add(at, whoosh())
-    add(6.05, ding()); add(9.6 + 0.0, tap()); add(8.1, tap()); add(9.55, ding())
-    for at in (0.15, 2.5, 10.1, 11.6, 14.6, 16.6, 18.5, 18.85, 19.2, 19.5):
-        add(at, pop())
+    for kind, t0, d, caps in timeline():
+        if kind in ('app', 'end'):
+            add(max(0, t0 - 0.2), whoosh())
+        if kind == 'app':
+            for i, a in enumerate(APP):
+                if i:
+                    add(t0 + a[3], ding() if i == 1 else pop())
+                if a[4]:
+                    add(t0 + a[4][2], tap())
+        if kind == 'end':
+            for k in (0.0, 0.35, 0.7, 1.0):
+                add(t0 + k, pop())
+        for c in caps:
+            add(t0 + c[2], pop())
     return out
 
 
@@ -364,7 +393,7 @@ def build(src):
         print(f'  {kind} {dur}s fertig', flush=True)
     enc.stdin.close(); enc.wait()
     fx = sfx(total)
-    for name, mus in (('bringmove-sofa.mp4', music(total)), ('bringmove-sofa-ohne-musik.mp4', None)):
+    for name, mus in ((NAME + '.mp4', music(total)), (NAME + '-ohne-musik.mp4', None)):
         wav = os.path.join(OUT, 'tmp.wav')
         write_wav(wav, (mus * 1.0 + fx * 0.8) if mus is not None else fx)
         sh('-i', silent, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
