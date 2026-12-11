@@ -4,7 +4,7 @@
  * 2. Das Paket fällt ein und federt kurz nach.
  * 3. Die Route zeichnet sich vom Paket zum Kunden, der Wegpunkt leuchtet auf, wenn die Linie ihn erreicht.
  * 4. Die Standort-Nadel fällt auf das Ziel, der Ring darunter breitet sich aus.
- * 5. „BringMove“ erscheint Buchstabe für Buchstabe, dann blendet das Intro aus.
+ * 5. „BRINGMOVE“ erscheint Buchstabe für Buchstabe, dann blendet das Intro aus.
  * Das Logo ist hier als Vektor nachgezeichnet (keine Bilddatei), damit jedes Teil einzeln animiert werden kann.
  * Ein einziger Fortschrittswert (0 … DURATION ms) steuert alles – läuft gleich auf Web, iOS und Android.
  */
@@ -15,7 +15,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { C, F } from '@/lib/theme';
 import { useReducedMotion } from './anim';
 
-const WORD = 'BringMove';
+const WORD = 'BRINGMOVE';
 const DURATION = 3000;
 
 /* Zeitplan in ms */
@@ -116,7 +116,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         <View style={{ flexDirection: 'row', marginTop: 6 }} accessibilityLabel="BringMove">
           {[...WORD].map((ch, i) => {
             const p = letterP(i);
-            return <Text key={i} style={{ fontFamily: F.extrabold, fontSize: 42, color: C.navy, letterSpacing: -0.8, lineHeight: 50, opacity: p, transform: [{ translateY: (1 - p) * 14 }] }}>{ch}</Text>;
+            return <Text key={i} style={{ fontFamily: F.logo, fontSize: 36, color: C.navy, letterSpacing: 0.4, lineHeight: 50, opacity: p, transform: [{ translateY: (1 - p) * 14 }] }}>{ch}</Text>;
           })}
         </View>
       </View>

@@ -137,7 +137,7 @@
       try { const r = await api('POST', '/staff/login', { email: email.value, password: pw.value, code: codeBox.hidden ? undefined : code.value.trim() }); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
       catch (x) { if (x.code === 'code_required') { codeBox.hidden = false; code.focus(); } else if (x.code === 'invalid_code') code.select(); err.textContent = x.message; }
     } },
-      el('div', { class: 'logo' }, 'BringMove'), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
+      el('div', { class: 'logo' }, 'BRINGMOVE'), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
       el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw, codeBox,
       el('label', { for: 'keep', class: 'row small', style: 'gap:8px;margin-top:12px;font-weight:500' }, keep, 'Auf diesem Gerät angemeldet bleiben (nur eigenes Handy)'),
       el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')), err);
@@ -154,7 +154,7 @@
   function shell(content, counts) {
     const cur = '#/' + (location.hash.slice(2).split('/')[0] || '');
     const side = el('nav', { class: 'side', 'aria-label': 'Hauptnavigation' },
-      el('div', { class: 'brand' }, 'BringMove', el('small', {}, 'Support-Konsole')),
+      el('div', { class: 'brand' }, 'BRINGMOVE', el('small', {}, 'Support-Konsole')),
       NAV.filter(([, , p]) => !p || can(p)).map(([href, label]) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => side.classList.remove('open') }, label,
         counts && counts[href] ? el('span', { class: 'badge-n' }, counts[href]) : null)),
       el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0' }, 'Mein Zugang') : null, el('button', { onclick: () => logout() }, 'Abmelden')));

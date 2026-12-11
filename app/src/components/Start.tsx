@@ -15,7 +15,7 @@ import { hm, short, greeting } from '@/lib/format';
 export const LOGO = require('@/assets/images/brand/logo-full.png');
 const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
 const CAR = require('@/assets/images/brand/promo-car.jpg');
-export const LOGO_RATIO = 1200 / 269;
+export const LOGO_RATIO = 1423 / 269;
 
 export function Logo({ height = 40 }: { height?: number }) {
   return <Image source={LOGO} style={{ height, width: height * LOGO_RATIO }} resizeMode="contain" accessibilityLabel="BringMove" />;
