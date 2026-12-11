@@ -58,10 +58,10 @@ export default function Profile() {
   async function changePhoto(source: 'camera' | 'library') {
     setSheet(null); setPhotoBusy(true);
     try {
-      const up = await pickAndUpload(source, true, true);
+      // Fehler beim Hochladen sichtbar machen (früher still verschluckt)
+      const up = await run(() => pickAndUpload(source, true, true));
       if (up) await run(() => post('/me/avatar', { uploadId: up.id }), { title: 'Profilbild gespeichert' });
-    } catch { /* Fehler zeigt useAction bzw. Abbruch durch den Nutzer */ }
-    finally { setPhotoBusy(false); }
+    } finally { setPhotoBusy(false); }
   }
   async function removePhoto() {
     setSheet(null); setPhotoBusy(true);

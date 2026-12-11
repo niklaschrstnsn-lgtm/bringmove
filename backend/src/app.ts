@@ -762,7 +762,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 /** Web-App: React Native Web nutzt Inline-Styles; Karte lädt Kacheln von OpenStreetMap; Kamera und Standort erlaubt. */
 export const WEBAPP_HEADERS: Record<string, string> = {
   // accounts.google.com/gsi: Knopf „Mit Google anmelden“ (google.ts)
-  'content-security-policy': "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'content-security-policy': "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; font-src 'self' data:; connect-src 'self' blob: data: https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(self), geolocation=(self), microphone=(), interest-cohort=()',
