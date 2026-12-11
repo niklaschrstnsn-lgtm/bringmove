@@ -74,6 +74,14 @@ export const del = <T = any>(p: string) => api<T>('DELETE', p);
 export const put = <T = any>(p: string, b: any = {}) => api<T>('PUT', p, b);
 
 /** Lädt ein lokales Foto (uri) hoch und liefert die Upload-ID */
+function dataUrlToBlob(url: string): Blob {
+  const [head, data] = url.split(',', 2);
+  const mime = /^data:([^;,]+)/.exec(head)?.[1] ?? 'image/jpeg';
+  const bin = head.includes(';base64') ? atob(data) : decodeURIComponent(data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
 export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob): Promise<{ id: string; url: string }> {
   if (isDemo()) {
     const dataUrl = file ? await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(file); }) : uri;
@@ -81,7 +89,8 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob)
   }
   const fd = new FormData();
   if (Platform.OS === 'web') {
-    const blob = await (await fetch(uri)).blob();
+    // data:-URLs selbst umwandeln: fetch(data:…) verbietet die Content-Security-Policy (connect-src 'self')
+    const blob = file ?? (uri.startsWith('data:') ? dataUrlToBlob(uri) : await (await fetch(uri)).blob());
     fd.append('file', blob, 'foto.jpg');
   } else {
     fd.append('file', { uri, name: 'foto.jpg', type: mime } as any);

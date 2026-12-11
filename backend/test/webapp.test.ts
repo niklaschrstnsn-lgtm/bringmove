@@ -20,6 +20,8 @@ test('Web-App wird unter /app/ ausgeliefert, App-Routen fallen auf index.html zu
   r = await app.inject({ url: '/app/' }); assert.equal(r.statusCode, 200);
   assert.match(r.body, /rel="manifest" href="\/app\/manifest.webmanifest"/);
   assert.match(String(r.headers['content-security-policy']), /tile\.openstreetmap\.org/);
+  // Fotos werden im Browser als data:/blob: eingelesen, bevor sie hochgeladen werden (Profilbild, Inserate)
+  assert.match(String(r.headers['content-security-policy']), /connect-src 'self' blob: data:/);
   assert.match(String(r.headers['permissions-policy']), /geolocation=\(self\)/);
   r = await app.inject({ url: '/app/customer/order/o_123' }); assert.equal(r.statusCode, 200); assert.match(r.body, /id="root"/);
   r = await app.inject({ url: '/app/_expo/static/js/web/entry-abc.js' }); assert.equal(r.statusCode, 200); assert.match(String(r.headers['cache-control']), /immutable/);
