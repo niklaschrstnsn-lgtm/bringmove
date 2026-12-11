@@ -95,4 +95,14 @@ Bald in Darmstadt – trag dich jetzt auf die Warteliste ein (Link in der Bio).
 - TikTok: `#darmstadt #kleinanzeigen #möbeltransport #umzug #fyp`
 - Instagram: `#darmstadt #darmstadtcity #kleinanzeigen #möbeltransport #umzug #tudarmstadt #studentenleben #rheinmain`
 
+
+### Meta-Start (ab 11.12.2026, mit dem Eigentümer besprochen)
+- **2 Kampagnen, je 1 Anzeigengruppe, je 2 Anzeigen (Video + Bild):**
+  1. „Kunden Darmstadt“ – Ziel „Traffic“ (Link-Klicks), 7 €/Tag, Darmstadt + 15 km, 18–55, keine Interessen. Anzeigen `bringmove-sofa.mp4` (9:16) und `bild-kunden-4x5.jpg`. Link `https://bringmove.de/?utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=kunden-start&utm_content={{ad.name}}`.
+  2. „Fahrer & Firmen Darmstadt“ – 3 €/Tag, Sonderkategorie „Beschäftigung“ (Meta verlangt sie für Fahrer-Gesuche; Alter/Umkreis dann fest). Anzeigen `bringmove-fahrer.mp4` und `bild-fahrer-4x5.jpg`. Link `https://bringmove.de/fahrer/?utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=fahrer-start&utm_content={{ad.name}}`.
+- Kein Meta-Pixel (Entscheidung: kein Tracking) → Auswertung nur über die Konsole „Werbung“ (Einträge je Quelle/Kampagne, Ausgaben täglich eintragen).
+- Marktplatz bekommt erst zum App-Start eine eigene Kampagne (Masterplan: erst Transport).
+- Nach 3–4 Tagen: schwächere Anzeige je Kampagne aus, Ziel ≤ 3 € pro Wartelisten-Eintrag.
+- Material neu erzeugen: `python3 marketing/werbevideo/spot2.py <clip>`, `fahrer_spot.py <clip>`, `bilder.py` (Bildschirme vorher mit `e2e/werbung`).
+
 **Später:** eigene Fahrer-Anzeige (Link `https://bringmove.de/fahrer/`, Alter 18–55), sobald ca. 50 Kunden auf der Warteliste sind. **App-Start**, wenn ca. 100 Kunden und 10 Fahrer auf der Warteliste stehen.
