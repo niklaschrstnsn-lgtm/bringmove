@@ -1,40 +1,67 @@
-# Sprechertext für ElevenLabs (TikTok + Instagram, gleiches Video)
+# Sprechertexte für die Meta-Werbung (Stand 11.12.2026)
 
-Ziel des Spots: Leute auf **bringmove.de** in die **Warteliste** bringen (App ist noch nicht gestartet → „bald in Darmstadt“, nicht „jetzt“).
+Ziel: Leute auf **bringmove.de** auf die **Warteliste** bringen (App startet bald → „bald in Darmstadt“, nicht „jetzt“).
+Die Texte sind auf die Schnitte der fertigen Videos abgestimmt (Zeiten in Sekunden). Leerzeile = kurze Pause.
 
-## 30-Sekunden-Fassung (ca. 55 Wörter, ruhig gesprochen ≈ 26 s)
+## Kunden-Video `bringmove-sofa.mp4` (24 s)
+
+| Zeit | Bild | Stimme |
+|---|---|---|
+| 0,0–4,5 | Sofa gefunden, Frage | Neues Sofa gefunden? Aber wie kommt es nach Hause? |
+| 4,5–10,0 | App: Anfrage, Angebote, Buchen | Mach ein Foto, stell deine Anfrage – Fahrer schicken dir Angebote, und du wählst. |
+| 10,0–11,5 | Fahrer | Geprüfte Fahrer aus Darmstadt. |
+| 11,5–18,5 | Abgeholt / Gebracht / Fertig | Abgeholt. Gebracht. Fertig. |
+| 18,5–24,0 | Schlussbild | BringMove – bald in Darmstadt. Trag dich jetzt ein: bringmove Punkt D E. |
+
+Zum Einsprechen am Stück:
 ```
-Sessel gekauft. Aber wie kommt der jetzt nach Hause?
+Neues Sofa gefunden? Aber wie kommt es nach Hause?
 
-Mit BringMove stellst du einfach eine Anfrage. Geprüfte Fahrer aus deiner Nähe schicken dir Angebote – und du wählst das passende.
+Mach ein Foto, stell deine Anfrage – Fahrer schicken dir Angebote, und du wählst.
 
-Abgeholt. Gebracht. Fertig.
+Geprüfte Fahrer aus Darmstadt.
 
-BringMove startet bald in Darmstadt. Trag dich jetzt auf bringmove Punkt D E in die Warteliste ein – und sei von Anfang an dabei.
+Abgeholt. <break time="1.2s" /> Gebracht. <break time="1.2s" /> Fertig.
+
+BringMove – bald in Darmstadt. Trag dich jetzt ein: bringmove Punkt D E.
 ```
 
-## 15-Sekunden-Fassung (ca. 30 Wörter)
+## Fahrer-Video `bringmove-fahrer.mp4` (15 s)
+
+| Zeit | Bild | Stimme |
+|---|---|---|
+| 0,0–2,0 | Fahrer mit Auto | Du hast ein großes Auto? |
+| 2,0–3,5 | Fahrer | Fahr für BringMove in Darmstadt. |
+| 3,5–9,5 | App: Aufträge, Preis, Verdienst | Aufträge in deiner Nähe, deinen Preis bestimmst du selbst – und das Geld kommt aufs Konto. |
+| 9,5–15,0 | Schlussbild | Fahrer und Firmen gesucht. Jetzt vormerken: bringmove Punkt D E Schrägstrich Fahrer. |
+
+Zum Einsprechen am Stück:
 ```
-Sessel gekauft – aber kein Auto, das passt?
+Du hast ein großes Auto? Fahr für BringMove in Darmstadt.
 
-Mit BringMove machen dir geprüfte Fahrer aus deiner Nähe Angebote. Abgeholt. Gebracht. Fertig.
+Aufträge in deiner Nähe, deinen Preis bestimmst du selbst – und das Geld kommt aufs Konto.
 
-Bald in Darmstadt. Jetzt auf bringmove Punkt D E in die Warteliste eintragen.
+Fahrer und Firmen gesucht. Jetzt vormerken: bringmove Punkt D E Schrägstrich Fahrer.
 ```
 
-## Einstellungen
-- Stimme: warm, freundlich, eher jung (Erzählerin oder Erzähler, Deutsch, „conversational“), kein Werbe-Marktschreier.
-- Modell: Multilingual v2 (oder neuer), Sprache Deutsch.
-- Stabilität ca. 45–55 %, Ähnlichkeit ca. 75 %, Stil niedrig (0–20 %), Tempo normal.
-- „bringmove Punkt D E“ so schreiben, sonst liest die KI die Domain oft falsch. Falls „BringMove“ deutsch klingt („Bring-Mo-we“): als „Bring Muuv“ schreiben.
-- Leerzeilen = kurze Pause. Wenn eine Pause zu kurz ist: `<break time="0.6s" />` einfügen.
-- Export: MP3 oder WAV, je Fassung eine Datei, ohne Musik.
+## Stimme
+- Warm, freundlich, eher jung, Deutsch, „conversational“ – kein Marktschreier. Eine Stimme für beide Videos (Wiedererkennung).
+- ElevenLabs: Modell Multilingual v2 (oder neuer), Stabilität ca. 50 %, Ähnlichkeit ca. 75 %, Stil 0–20 %, Tempo normal.
+- „bringmove Punkt D E“ so schreiben, sonst liest die KI die Domain falsch. Klingt „BringMove“ deutsch („Bring-Mo-we“), als „Bring Muuv“ schreiben.
+- Die Stimme wird ins Video gemischt, die Musik dabei leiser gezogen (Ducking).
 
-## Musik
-Leise Hintergrundmusik lege ich unter die Stimme, wenn du mir eine lizenzfreie Datei gibst (z. B. ElevenLabs Music oder YouTube-Audiomediathek).
-Alternativ: Video ohne Musik hochladen und in TikTok/Instagram einen freigegebenen Song **leise** darunterlegen (Stimme bleibt im Video).
+## Anzeigentexte (Meta)
+**Kunden**
+- Primärer Text: „Gekauft – aber kein Auto, das groß genug ist? 🛋️ Mit BringMove holen geprüfte Fahrer aus Darmstadt dein Sofa, deinen Schrank oder deine Waschmaschine ab und bringen sie zu dir. Du bekommst Angebote und wählst selbst. Bald geht's los – trag dich jetzt unverbindlich auf die Warteliste ein.“
+- Überschrift: „Bald in Darmstadt: BringMove“
+- Beschreibung: „Unverbindlich auf die Warteliste“
+- Knopf: „Registrieren“ (oder „Mehr dazu“)
 
-## Beitrag (gleich für TikTok und Instagram)
-- Text: „Gekauft, aber kein Auto, das groß genug ist? 🛋️ BringMove bringt's – geprüfte Fahrer aus Darmstadt machen dir Angebote. Bald geht's los: Trag dich jetzt in die Warteliste ein, Link in der Bio. #darmstadt #kleinanzeigen #umzug #transport“
-- Kennzeichnung: „KI-generierte Inhalte“ einschalten (TikTok: „KI-generiert“, Instagram: „KI-Info“).
-- Link in der Bio: `https://bringmove.de/#app` (direkt zum Warteliste-Formular).
+**Fahrer & Firmen**
+- Primärer Text: „Du hast einen Kombi oder Transporter? 🚐 Fahr für BringMove in Darmstadt: Aufträge in deiner Nähe, deinen Preis bestimmst du selbst, Auszahlung aufs Konto. Auch Transportunternehmen sind willkommen. Jetzt unverbindlich vormerken.“
+- Überschrift: „Fahrer & Firmen in Darmstadt gesucht“
+- Beschreibung: „Nebenverdienst mit deinem Auto“
+- Knopf: „Registrieren“
+
+## Kennzeichnung
+Die Videos enthalten KI-Bilder (und ggf. eine KI-Stimme): bei Meta „KI-Info“ einschalten.
