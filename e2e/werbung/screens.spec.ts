@@ -130,6 +130,8 @@ test('Werbe-Screenshots', async ({ page }) => {
   await api(page, 'POST', `/threads/${thread}/messages`, sellers[0], { body: 'Hi Lena, ja, ist noch da 😊' });
   await api(page, 'POST', `/threads/${thread}/messages`, lena, { body: 'Super! Ich würde es nehmen und den Transport über BringMove buchen. Passt dir Samstag?' });
   await api(page, 'POST', `/threads/${thread}/messages`, sellers[0], { body: 'Samstag passt perfekt, ab 10 Uhr bin ich da.' });
+  await api(page, 'PUT', '/me/bio', sellers[0], { bio: 'Wir ziehen um und verkaufen gut erhaltene Möbel aus unserem Nichtraucher-Haushalt. Abholung in Darmstadt-Mitte oder Lieferung über BringMove.' });
+  const juliaId = (await api(page, 'GET', '/me', sellers[0])).id;
   // Eine neue Anfrage, die Tarek als Fahrer sieht
   await api(page, 'PUT', '/driver/payout-account', tarek, { holder: 'Tarek Sahin', iban: 'DE89 3704 0044 0532 0130 00', password: PASSWORD }); // Beispiel-IBAN aus der Norm
   for (const t of [tarek, jonas, mira]) await api(page, 'POST', '/notifications/read-all', t);
@@ -162,6 +164,9 @@ test('Werbe-Screenshots', async ({ page }) => {
   await go(page, `/chat/${encodeURIComponent(thread)}`);
   await expect(page.getByText(/Samstag passt perfekt/).filter({ visible: true }).first()).toBeVisible();
   await shot(page, '09-chat');
+  await go(page, `/market/seller/${juliaId}`);
+  await expect(page.getByText(/Nichtraucher-Haushalt/).filter({ visible: true }).first()).toBeVisible();
+  await shot(page, '14-verkaeufer');
 
   // Anfrage stellen (Schritt 1 mit Foto)
   await go(page, '/customer/request');

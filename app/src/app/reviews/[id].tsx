@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Avatar, Card, HeaderSub, Info, Loading, Screen, Stars, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { get, type DriverPublic } from '@/lib/api';
-import { dmy, rating } from '@/lib/format';
+import { dmy, monthYear, rating } from '@/lib/format';
 
 export default function Reviews() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -13,7 +13,8 @@ export default function Reviews() {
   const { driver: d, reviews } = q.data;
   return (
     <Screen header={<HeaderSub title="Bewertungen" />}>
-      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Avatar initials={d.initials} size={56} color={C.blue} /><T w="bold" size={26} color={C.navy}>{d.name}</T></View>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Avatar initials={d.initials} size={64} color={C.blue} uri={d.avatarUrl} /><View style={{ flex: 1 }}><T w="bold" size={26} color={C.navy}>{d.name}</T>{d.company ? <T color={C.blue}>{d.company}</T> : null}{d.memberSince ? <T size={13} color={C.muted}>Aktiv seit {monthYear(d.memberSince)}</T> : null}</View></View>
+      {d.bio ? <Card padded style={{ gap: 2 }}><T w="bold" color={C.navy}>Über mich</T><T>{d.bio}</T></Card> : null}
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><T w="extrabold" size={44} color={C.navy} style={{ lineHeight: 52 }}>{d.rating ? rating(d.rating) : '–'}</T><Stars value={d.rating ?? 0} size={30} /></View>
       <T center>{d.rides} abgeschlossene Fahrten</T>
       <T w="bold" size={18} color={C.navy}>Letzte geprüfte Kommentare</T>

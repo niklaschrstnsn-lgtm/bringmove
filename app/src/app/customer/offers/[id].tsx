@@ -39,7 +39,7 @@ export default function Offers() {
           {list.map((f, i) => (
             <Card key={f.id} style={{ padding: 14, gap: 12 }}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-                <Avatar initials={f.driver.initials} />
+                <Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} />
                 <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
                   <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
@@ -47,6 +47,7 @@ export default function Offers() {
                 <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
                   {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>
+              {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
               {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
             </Card>

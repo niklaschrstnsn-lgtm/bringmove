@@ -42,6 +42,7 @@ import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehic
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie, cleanupDocuments } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
+import { setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions, REPORT_REASONS } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
@@ -86,6 +87,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       emailVerified: !!u!.email_verified,
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
+      bio: u!.bio ?? null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       registration: { steps: 2, done: 1 + (u!.phone_verified ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
@@ -310,23 +312,28 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       onAccountDeleted(a.userId);
       onPayeeAccountDeleted(a.userId);
-      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
+      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
     });
     return { ok: true };
   });
 
-  /* ================= Profilbild (Kunden) ================= */
+  /* ================= Profilbild + Über mich (alle Konten, profile.ts) ================= */
+  app.put('/api/me/bio', async req => {
+    const a = requireAuth(req);
+    setBio(a.userId, B(req).bio);
+    return me(a.userId);
+  });
   app.post('/api/me/avatar', async req => {
-    const a = requireAuth(req, 'customer');
+    const a = requireAuth(req);
     const uploadId = str(B(req), 'uploadId', { max: 60 });
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', uploadId, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
     run('UPDATE users SET avatar_upload = ? WHERE id = ?', uploadId, a.userId);
     return me(a.userId);
   });
   app.delete('/api/me/avatar', async req => {
-    const a = requireAuth(req, 'customer');
+    const a = requireAuth(req);
     run('UPDATE users SET avatar_upload = NULL WHERE id = ?', a.userId);
     return me(a.userId);
   });

@@ -118,3 +118,7 @@ export function contactHint(text: string): string[] {
   return found;
 }
 export const CONTACT_WARNING = 'Bleib für deinen Schutz in BringMove: Wer dich aus der App lockt (Telefon, Messenger, Vorkasse per Überweisung oder PayPal Freunde), will oft betrügen. Bezahl am besten über BringMove oder bar bei Übergabe.';
+
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** „Aktiv seit März 2026“ */
+export const monthYear = (ts: number) => { const d = new Date(ts); return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
