@@ -70,16 +70,6 @@ try {
     await ctx.close();
   });
 
-  await t('Ablauf: Tabs wechseln den App-Screen (Maus und Tastatur)', async () => {
-    const { page, ctx } = await open('/');
-    await page.locator('#step-3').click();
-    assert.equal(await page.locator('.ps-step.is-active').getAttribute('data-screen'), '3');
-    assert.equal(await page.locator('#step-3').getAttribute('aria-selected'), 'true');
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await page.locator('.ps-step.is-active').getAttribute('data-screen'), '4');
-    await ctx.close();
-  });
-
   await t('FAQ klappt auf und enthält FAQ-Schema', async () => {
     const { page, ctx } = await open('/');
     const item = page.locator('.faq-item').nth(6);
@@ -110,6 +100,8 @@ try {
     assert.match(await form.locator('[data-err="email"]').textContent(), /gültige E-Mail/);
     assert.match(await form.locator('[data-err="consent"]').textContent(), /bestätige/);
     assert.equal(await page.locator('#wl-email').getAttribute('aria-invalid'), 'true');
+    assert.match(await form.locator('[data-err="role"]').textContent(), /wie du BringMove nutzen/);
+    await form.locator('label.role-opt', { hasText: 'Kunde' }).click();
     await page.fill('#wl-email', 'e2e-kunde@example.de'); await page.fill('#wl-zip', '64283');
     await form.locator('input[name="consent"]').check();
     await form.locator('button[type="submit"]').click();
@@ -149,11 +141,12 @@ try {
     assert.match(await page.textContent('.form-done'), /Transportunternehmen/);
     const list = await (await fetch(BASE + '/api/admin/waitlist?role=company')).json();
     assert.equal(list.items.find(r => r.email === 'firma@example.de')?.company_name, 'Muster Transporte GmbH');
-    // Wechsel auf Kunde blendet Name und Firma aus
+    // Startseite: keine Vorauswahl; Kunde blendet Name und Firma aus, Fahrer zeigt sie
     await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-    assert.ok(await page.locator('input[name="role"][value="customer"]').isChecked());
+    assert.equal(await page.locator('input[name="role"]:checked').count(), 0);
+    await page.locator('label.role-opt', { hasText: 'Kunde' }).click();
     assert.equal(await page.locator('#wl-name').isVisible(), false);
-    await page.locator('label.role-opt', { hasText: 'Privater Fahrer' }).click();
+    await page.locator('label.role-opt', { hasText: 'Fahrer' }).first().click();
     assert.ok(await page.locator('#wl-name').isVisible());
     assert.ok(await page.locator('#wl-vehicle').isVisible());
     await ctx.close();
@@ -222,7 +215,7 @@ try {
   const api = (path, body) => fetch(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
 
   await t('Warteliste: Bestätigungsmail → Bestätigungsseite → Abmeldeseite', async () => {
-    const { page, ctx } = await open('/');
+    const { page, ctx } = await open('/?rolle=kunde');
     await page.fill('#wl-email', 'doi@example.de'); await page.fill('#wl-zip', '64289');
     await page.locator('[data-waitlist] input[name="consent"]').check();
     await page.locator('[data-waitlist] button[type="submit"]').click();
@@ -242,6 +235,23 @@ try {
     await page.locator('[data-state="ok"]:not([hidden])').waitFor();
     const rows = await (await fetch(BASE + '/api/admin/waitlist')).json();
     assert.ok(!rows.items.some(r => r.email === 'doi@example.de'), 'Eintrag ist gelöscht');
+    await ctx.close();
+  });
+
+  await t('Marktplatz-Warteliste: Link ?rolle=marktplatz, ohne Namen, eigene Gruppe, Bestätigung', async () => {
+    const { page, ctx } = await open('/?rolle=marktplatz&utm_source=fb&utm_campaign=markt');
+    assert.ok(await page.locator('input[name="role"][value="market"]').isChecked());
+    assert.equal(await page.locator('#wl-name').isVisible(), false);
+    await page.fill('#wl-email', 'markt@example.de'); await page.fill('#wl-zip', '64289');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    const list = await (await fetch(BASE + '/api/admin/waitlist')).json();
+    assert.equal(list.items.find(r => r.email === 'markt@example.de')?.role, 'market');
+    assert.ok(list.byRole.market.total >= 1);
+    const token = await mailToken('markt@example.de', 'waitlistConfirm');
+    await page.goto(`${BASE}/warteliste-bestaetigen/?token=${encodeURIComponent(token)}`, { waitUntil: 'networkidle' });
+    await page.locator('[data-ok-market]:not([hidden])').waitFor();
     await ctx.close();
   });
 

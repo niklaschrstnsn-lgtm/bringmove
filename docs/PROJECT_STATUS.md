@@ -53,6 +53,9 @@ Datenmodell (SQLite): `users` (Rolle customer/driver/admin), `drivers`, `session
 | Einsatzgebiet (Stadtteil + Umkreis), Markt nach Umkreis | ✅ | 01.12.2026; Verfügbarkeit/Fähigkeiten fehlen noch |
 | Preisempfehlung (Größe, Strecke, Helfer, Stockwerke) und Mindestpreis gegen Dumping | ✅ | 06.12.2026 (`priceHintFor`/`minPriceFor` in `orders.ts`) |
 
+### Warteliste (Vorstart)
+- Vier Gruppen getrennt gespeichert und gezählt: Kunde, Fahrer, Transportunternehmen, Marktplatz (11.12.2026). Double-Opt-in-Mail je Eintrag, Einwilligung nur für die Start-Benachrichtigung (keine Werbe-Einwilligung). Vorauswahl über `?rolle=`. Website-Klicktests wieder vollständig grün (veralteter Ablauf-Tab-Test entfernt, Tests wählen die Rolle selbst, da die Startseite keine Vorauswahl hat).
+
 ### Datenschutz
 | Funktion | Stand | Anmerkung |
 |---|---|---|

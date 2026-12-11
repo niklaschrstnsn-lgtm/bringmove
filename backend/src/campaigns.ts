@@ -25,8 +25,8 @@ export function recordConfirm(wid: string, t = now()) {
   run('UPDATE waitlist_signups SET confirmed_at = COALESCE(confirmed_at, ?) WHERE id = ?', t, wid);
 }
 
-type Bucket = { signups: number; confirmed: number; customers: number; drivers: number; inArea: number; spendCents: number };
-const empty = (): Bucket => ({ signups: 0, confirmed: 0, customers: 0, drivers: 0, inArea: 0, spendCents: 0 });
+type Bucket = { signups: number; confirmed: number; customers: number; drivers: number; companies: number; market: number; inArea: number; spendCents: number };
+const empty = (): Bucket => ({ signups: 0, confirmed: 0, customers: 0, drivers: 0, companies: 0, market: 0, inArea: 0, spendCents: 0 });
 const per = (cents: number, n: number) => cents > 0 && n > 0 ? Math.round(cents / n) : null;
 /** Einschätzung nach dem Werbeplan */
 export function verdict(b: Bucket) {
@@ -50,7 +50,7 @@ export function campaignStats(days: number, t = now()) {
   const src = (k: string) => { let b = sources.get(k); if (!b) sources.set(k, b = empty()); return b; };
   const camp = (s: string, c: string | null) => { const k = s + '|' + (c ?? ''); let b = camps.get(k); if (!b) camps.set(k, b = { ...empty(), source: s, campaign: c }); return b; };
   for (const r of rows) for (const b of [total, src(r.source), camp(r.source, r.campaign)]) {
-    b.signups++; if (r.confirmed_at) b.confirmed++; if (r.role === 'customer') b.customers++; else b.drivers++; if (r.in_area) b.inArea++;
+    b.signups++; if (r.confirmed_at) b.confirmed++; if (r.role === 'customer') b.customers++; else if (r.role === 'company') b.companies++; else if (r.role === 'market') b.market++; else b.drivers++; if (r.in_area) b.inArea++;
   }
   for (const s of spend) for (const b of [total, src(s.source), camp(s.source, s.campaign)]) b.spendCents += s.cents;
 

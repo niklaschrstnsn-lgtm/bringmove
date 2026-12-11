@@ -18,7 +18,9 @@ import { createToken, consumeToken, readUnsubscribeToken, sendSafe, templates } 
 /** Version des Einwilligungstexts im Formular – bei Textänderung erhöhen (Nachweis nach Art. 7 Abs. 1 DSGVO) */
 export const CONSENT_VERSION = '2026-11-30';
 export const VEHICLE_TYPES = ['Kleinwagen', 'Kombi', 'Van', 'Transporter'];
-export type WaitlistRole = 'driver' | 'customer' | 'company';
+export type WaitlistRole = 'driver' | 'customer' | 'company' | 'market';
+export const WAITLIST_ROLES: WaitlistRole[] = ['customer', 'driver', 'company', 'market'];
+const isRole = (v: unknown): v is WaitlistRole => WAITLIST_ROLES.includes(v as WaitlistRole);
 
 /* ---- einfache Drosselung pro Client (nur im Speicher, gehasht, nicht persistiert) ---- */
 const WINDOW = 10 * 60_000, LIMIT = 20;
@@ -50,13 +52,13 @@ export function registerWaitlist(app: FastifyInstance) {
     if (typeof b.website === 'string' && b.website.trim()) return { ok: true, inArea: false };
     throttle(req.ip);
 
-    const role: WaitlistRole = b.role === 'customer' || b.role === 'driver' || b.role === 'company' ? b.role : fail(400, 'validation', 'Bitte wähle aus, ob du Kunde, privater Fahrer oder Unternehmen bist.');
+    const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', 'Bitte wähle aus, wie du BringMove nutzen möchtest.');
     const email = str(b, 'email', { max: 160 }).toLowerCase();
     if (!isEmail(email)) fail(400, 'email', 'Bitte gib eine gültige E-Mail-Adresse ein.');
     const zip = str(b, 'zip', { max: 5 });
     if (!/^\d{5}$/.test(zip)) fail(400, 'zip', 'Bitte gib eine gültige fünfstellige PLZ ein.');
     const firstName = str(b, 'firstName', { optional: true, max: 60 });
-    if (role !== 'customer' && firstName.length < 2) fail(400, 'first_name', role === 'company' ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
+    if ((role === 'driver' || role === 'company') && firstName.length < 2) fail(400, 'first_name', role === 'company' ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
     const companyName = role === 'company' ? str(b, 'companyName', { optional: true, max: 120 }) : '';
     if (role === 'company' && companyName.length < 2) fail(400, 'company_name', 'Bitte gib den Namen deines Unternehmens ein.');
     let vehicle: string | null = null;
@@ -116,18 +118,23 @@ export function registerWaitlist(app: FastifyInstance) {
     const q = req.query as Record<string, string>;
     const where = [q.role ? 'role = ?' : '', q.confirmed === '1' ? 'confirmed_at IS NOT NULL' : q.confirmed === '0' ? 'confirmed_at IS NULL' : ''].filter(Boolean);
     const rows = all(`SELECT * FROM waitlist ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`, ...(q.role ? [q.role] : []));
-    if (q.format !== 'csv') return { count: rows.length, items: rows };
+    if (q.format !== 'csv') {
+      // Übersicht je Gruppe (unabhängig vom Filter): so viele Kunden, Fahrer, Unternehmen, Marktplatz-Interessenten
+      const byRole: Record<string, { total: number; confirmed: number }> = Object.fromEntries(WAITLIST_ROLES.map(r => [r, { total: 0, confirmed: 0 }]));
+      for (const r of all('SELECT role, COUNT(*) n, SUM(confirmed_at IS NOT NULL) c FROM waitlist GROUP BY role')) byRole[r.role] = { total: Number(r.n), confirmed: Number(r.c ?? 0) };
+      return { count: rows.length, items: rows, byRole };
+    }
     const cols = ['id', 'role', 'email', 'first_name', 'company_name', 'zip', 'in_area', 'vehicle_type', 'consent_version', 'consent_at', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_path', 'created_at', 'confirmed_at', 'notified_at'];
     const cell = (v: any) => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
     reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="bringmove-warteliste.csv"');
     return [cols.join(';'), ...rows.map(r => cols.map(c => cell(r[c])).join(';'))].join('\n');
   });
   /** Start-Benachrichtigung an alle bestätigten, noch nicht benachrichtigten Einträge einer Rolle.
-   *  { role: 'driver' | 'customer', dryRun?: true } – dryRun zählt nur. */
+   *  { role: WaitlistRole, dryRun?: true } – dryRun zählt nur. */
   app.post('/api/admin/waitlist/notify', async req => {
     requireAdmin(req);
     const b = (req.body ?? {}) as Record<string, any>;
-    const role: WaitlistRole = b.role === 'driver' || b.role === 'customer' || b.role === 'company' ? b.role : fail(400, 'validation', 'role muss driver, customer oder company sein.');
+    const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', 'role muss customer, driver, company oder market sein.');
     const rows = all('SELECT id, email, first_name FROM waitlist WHERE role = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL', role);
     if (b.dryRun) return { ok: true, wouldSend: rows.length };
     let sent = 0;

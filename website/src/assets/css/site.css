@@ -767,14 +767,14 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .role-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .role-opt span { display: grid; gap: 2px; padding: 12px 14px 12px 44px; border-radius: 10px; border: 1.5px solid rgb(255 255 255 / .22); background: rgb(255 255 255 / .06); color: #fff; transition: border-color .2s, background-color .2s; position: relative; }
 .role-opt span::before { content: ""; position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .55); background: transparent; transition: border-color .2s, box-shadow .2s; }
-.role-opt b { font-weight: 650; }
+.role-opt b { font-weight: 650; overflow-wrap: anywhere; hyphens: auto; }
 .role-opt small { color: #c9d0ea; font-size: .82rem; }
 .role-opt input:checked + span { border-color: #fff; background: rgb(255 255 255 / .14); }
 .role-opt input:checked + span::before { border-color: #fff; box-shadow: inset 0 0 0 4px var(--navy), inset 0 0 0 10px #fff; }
 .role-opt input:focus-visible + span { outline: 3px solid var(--sky); outline-offset: 2px; }
 .waitlist [hidden] { display: none !important; }
 .waitlist .field-err[data-err="role"]:empty { display: none; }
-@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .role-pick legend { grid-column: 1 / -1; } }
+@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .role-pick legend { grid-column: 1 / -1; } }
 .app-cta .waitlist { max-width: 680px; }
 
 /* Fahrer-Seite: Unternehmen */
