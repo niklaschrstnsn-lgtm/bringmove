@@ -26,6 +26,8 @@ Abgeholt. <break time="1.2s" /> Gebracht. <break time="1.2s" /> Fertig.
 BringMove – bald in Darmstadt. Trag dich jetzt ein: bringmove Punkt D E.
 ```
 
+> **Aufnahme vom 11.12.2026 (ElevenLabs „Marcus“, v4)** hat einen etwas längeren Text (u. a. „Ganz einfach mit BringMove.“, „Du entscheidest, wer deinen Auftrag übernimmt.“, „Jetzt auf die Warteliste eintragen.“). Dafür gibt es den eigenen Schnitt `sofa_stimme.py` (28 s): `python3 marketing/werbevideo/sofa_stimme.py <clip.mp4> <stimme.mp3>` → `export/bringmove-sofa-stimme.mp4` (+ `-ohne-musik`).
+
 ## Fahrer-Video `bringmove-fahrer.mp4` (15 s)
 
 | Zeit | Bild | Stimme |
