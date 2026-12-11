@@ -12,6 +12,7 @@ import { bookEarning } from './payouts.ts';
 import { authorizeOrder, captureOrder, releaseOrder, paymentOut } from './payments.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
+import { avatarUrlOf, bioOf } from './profile.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { fitsSchedule } from './availability.ts';
 import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
@@ -54,7 +55,7 @@ export function driverPublic(uid: string) {
   const rated = employerOf(uid) ?? uid;
   const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, rated)!;
   const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, rated)!.n;
-  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(rated), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type, vehicleType: u.vehicle_type, cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides };
+  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(rated), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type, vehicleType: u.vehicle_type, cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides, avatarUrl: avatarUrlOf(uid), bio: bioOf(uid), memberSince: one('SELECT created_at FROM users WHERE id = ?', uid)!.created_at as number };
 }
 
 /** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */

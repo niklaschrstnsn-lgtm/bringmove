@@ -237,6 +237,13 @@ export const MIGRATIONS: Migration[] = [
       db.exec('ALTER TABLE waitlist_new RENAME TO waitlist');
     },
   },
+  {
+    id: '2026-12-11-02-user-bio',
+    up: db => {
+      const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name);
+      if (!cols.includes('bio')) db.exec('ALTER TABLE users ADD COLUMN bio TEXT');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

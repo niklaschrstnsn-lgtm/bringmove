@@ -48,6 +48,7 @@ export function exportUserData(uid: string) {
       email: u.email, emailBestaetigt: !!u.email_verified, vorname: u.first_name, zweiterVorname: u.middle_name, nachname: u.last_name,
       telefon: u.phone, telefonBestaetigt: !!u.phone_verified, geburtsdatum: u.birth_date, identitaet: u.identity_status,
       profilbild: u.avatar_upload ? uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u.avatar_upload)?.file) : null,
+      ueberMich: u.bio ?? null,
       einstellungen: JSON.parse(u.settings || '{}'), agbAkzeptiert: iso(u.terms_accepted_at), angelegt: iso(u.created_at), gesperrt: iso(u.blocked_at),
     },
     adressen: all('SELECT label, street, zip, district, floor, elevator FROM addresses WHERE user_id = ?', uid)

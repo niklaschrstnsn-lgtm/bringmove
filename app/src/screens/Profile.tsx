@@ -70,7 +70,7 @@ export default function Profile() {
   const nameRow = <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft2 }}><Icon name="lock" size={22} /><View><T w="bold" size={16} color={C.navy}>{me.firstName} {me.lastName}</T><T size={13} color={C.muted}>Änderung nur über den Support</T></View></View>;
   return (
     <Screen header={header}>
-      {d ? <View style={{ alignSelf: 'center' }}><Avatar initials={me.initials} size={92} /></View> : (
+      {(
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Pressable onPress={() => setSheet('avatar')} accessibilityRole="button" accessibilityLabel={me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'} style={{ width: 92, height: 92 }}>
             <Avatar initials={me.initials} size={92} uri={me.avatarUrl} />
@@ -81,6 +81,11 @@ export default function Profile() {
           <Pressable accessibilityRole="button" onPress={() => setSheet('avatar')} hitSlop={8}><T w="semibold" size={14} color={C.blue}>{me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'}</T></Pressable>
         </View>
       )}
+      <Card onPress={() => router.push('/bio')} accessibilityLabel={me.bio ? 'Über mich ändern' : 'Über mich hinzufügen'}>
+        <Row top label={<View style={{ gap: 2 }}><T w="bold" color={C.navy}>Über mich</T>
+          <T size={14} color={me.bio ? C.ink : C.muted} numberOfLines={3}>{me.bio || (d ? 'Erzähl Kunden kurz, wer du bist – das schafft Vertrauen.' : 'Erzähl kurz etwas über dich – andere sehen es im Marktplatz.')}</T></View>}
+          right={<T w="semibold" size={14} color={C.blue}>{me.bio ? 'Ändern' : 'Hinzufügen'}</T>} />
+      </Card>
       <EmailVerifyHint me={me} />
       <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
       {!d ? <>

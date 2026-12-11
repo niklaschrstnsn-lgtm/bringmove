@@ -95,8 +95,10 @@ export type Me = {
   homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
-  /** Profilbild (nur Kunden), sonst null */
+  /** Profilbild (alle Konten), sonst null */
   avatarUrl?: string | null;
+  /** „Über mich“ (öffentlich), sonst null */
+  bio?: string | null;
   company?: Company | null;
   /** Teamfahrer: für welches Unternehmen */
   employer?: { id: string; name: string } | null;
@@ -111,7 +113,7 @@ export type Company = {
   insuranceConfirmed: boolean; tradeLicenseUploaded: boolean; submitted: boolean;
 };
 export type Address = { id: string; label: string; street: string; zip: string; district: string };
-export type DriverPublic = { id: string; name: string; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number };
+export type DriverPublic = { id: string; name: string; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string; plate: string; rating: number | null; ratingCount: number; rides: number; avatarUrl?: string | null; bio?: string | null; memberSince?: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
   id: string; title: string; category: string; size: 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
@@ -197,7 +199,10 @@ export type PurchaseReceipt = { number: string; role: 'buyer' | 'seller'; at: nu
   refunded: number; refundedAt: number | null; paidOut: { at: number; amount: number } | null; test: boolean; note: string };
 export type PromotionReceipt = { number: string; at: number; customer: string; itemId: string; itemTitle: string; label: string; days: number; until: number | null;
   amount: number; refunded: number; refundedAt: number | null; test: boolean; note: string };
-export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number; business: string | null };
+export type MarketSeller = { id: string; name: string; initials: string; memberSince: number; phoneVerified: boolean; identityVerified: boolean; rating: number | null; ratingCount: number; sales: number; business: string | null;
+  avatarUrl?: string | null; bio?: string | null;
+  /** Vertrauens-Merkmale (profile.ts im Backend) */
+  satisfaction?: 'top' | 'ok' | 'low' | null; friendly?: boolean; reliable?: boolean; replyMinutes?: number | null; replyLabel?: string | null; activeItems?: number };
 /** Pflichtangaben eines Händlers (Impressum, Widerrufsbelehrung) */
 export type BusinessInfo = { name: string; legalForm: string; street: string; zip: string; city: string; email: string; phone: string; representative: string;
   registerCourt: string | null; registerNo: string | null; vatId: string | null; smallBusiness: boolean; withdrawal: string; terms: string | null };

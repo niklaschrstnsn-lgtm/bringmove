@@ -11,7 +11,8 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { del, get, post, put, type MarketItem, type MarketOffer } from '@/lib/api';
-import { dmy, marketFee, money, rating, weightLabel } from '@/lib/format';
+import { dmy, marketFee, money, monthYear, rating, weightLabel } from '@/lib/format';
+import { TrustBadges } from '@/components/Trust';
 import { useMarketMeta } from '@/lib/market';
 import { Impressum, SellerTypeNote } from '@/components/BusinessInfo';
 
@@ -36,14 +37,12 @@ function SellerCard({ i }: { i: MarketItem }) {
   const s = i.seller; if (!s) return null;
   return (
     <Card onPress={() => router.push(`/market/seller/${s.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
-      <Avatar initials={s.initials} size={46} />
+      <Avatar initials={s.initials} size={50} uri={s.avatarUrl} />
       <View style={{ flex: 1, gap: 2 }}>
         <T w="bold" size={16} color={C.navy}>{s.business ?? s.name}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{s.rating != null ? <><Stars value={s.rating} size={14} /><T size={13} color={C.muted}>{rating(s.rating)} ({s.ratingCount})</T></> : <T size={13} color={C.muted}>Noch keine Bewertungen</T>}</View>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
-          {s.phoneVerified && <Badge label="Telefon bestätigt" tone="green" />}{s.identityVerified && <Badge label="Identität geprüft" tone="green" />}
-          <Badge label={`Dabei seit ${dmy(s.memberSince).slice(3)}`} tone="grey" />
-        </View>
+        <View style={{ marginTop: 2 }}><TrustBadges s={s} /></View>
+        <T size={13} color={C.muted}>Aktiv seit {monthYear(s.memberSince)}{s.replyLabel ? ` · ${s.replyLabel}` : ''}</T>
       </View>
       <Icon name="right" size={20} />
     </Card>

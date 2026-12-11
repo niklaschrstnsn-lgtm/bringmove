@@ -31,6 +31,7 @@ import { payPurchase, releasePayout, refundPurchase, partialRefund, marketPaymen
 import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
 import { provider } from './payments.ts';
+import { avatarUrlOf, bioOf, trustOf } from './profile.ts';
 
 export const MARKET_CATEGORIES = [
   { id: 'moebel', name: 'Möbel & Wohnen' }, { id: 'haushalt', name: 'Haushaltsgeräte' }, { id: 'elektronik', name: 'Elektronik' },
@@ -216,6 +217,7 @@ export function sellerOut(uid: string) {
     rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n,
     sales: one(`SELECT COUNT(*) n FROM purchases WHERE seller_id = ? AND status = 'completed'`, uid)!.n,
     business: isApprovedBusiness(uid) ? businessPublic(uid)!.name as string : null,
+    avatarUrl: u.deleted_at ? null : avatarUrlOf(uid), bio: u.deleted_at ? null : bioOf(uid), ...trustOf(uid),
   };
 }
 /** erstes Bild eines Inserats als Unterabfrage (vermeidet eine Abfrage pro Karte); erwartet Alias `i` */

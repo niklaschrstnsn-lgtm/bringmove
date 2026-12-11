@@ -7,7 +7,8 @@ import { Avatar, Button, Card, Empty, ErrorText, Field, HeaderSub, LinkBtn, Load
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { useMarketMeta } from '@/lib/market';
-import { Badge, ItemGrid } from '@/components/ItemCard';
+import { ItemGrid } from '@/components/ItemCard';
+import { TrustBadges, TrustFacts } from '@/components/Trust';
 import { C } from '@/lib/theme';
 import { get, post, type BusinessInfo, type MarketCard, type MarketSeller } from '@/lib/api';
 import { Impressum } from '@/components/BusinessInfo';
@@ -31,14 +32,15 @@ export default function SellerScreen() {
   return (
     <Screen header={<HeaderSub title="Verkäufer" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ alignItems: 'center', gap: 6 }}>
-        <Avatar initials={s.initials} size={72} />
+        <Avatar initials={s.initials} size={84} uri={s.avatarUrl} />
         <T w="extrabold" size={24} color={C.navy}>{s.business ?? s.name}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{s.rating != null ? <><Stars value={s.rating} /><T color={C.muted}>{rating(s.rating)} · {s.ratingCount} Bewertung{s.ratingCount === 1 ? '' : 'en'}</T></> : <T color={C.muted}>Noch keine Bewertungen</T>}</View>
-        <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {s.business && <Badge label="Händler" tone="orange" />}{s.phoneVerified && <Badge label="Telefon bestätigt" tone="green" />}{s.identityVerified && <Badge label="Identität geprüft" tone="green" />}
-          <Badge label={`${s.sales} Verkauf${s.sales === 1 ? '' : 'e'}`} tone="grey" /><Badge label={`Dabei seit ${dmy(s.memberSince)}`} tone="grey" />
-        </View>
+        <TrustBadges s={s} center />
       </View>
+      <Card padded style={{ gap: 10 }}>
+        {s.bio ? <View style={{ gap: 2 }}><T w="bold" color={C.navy}>Über mich</T><T>{s.bio}</T></View> : null}
+        <TrustFacts s={s} />
+      </Card>
       {q.data.businessInfo && <Impressum b={q.data.businessInfo} />}
       <T w="bold" size={18} color={C.navy}>Aktive Inserate ({items.length})</T>
       {items.length ? <ItemGrid items={items} onOpen={i => router.push(`/market/item/${i.id}`)} /> : <Empty icon="tag" title="Keine aktiven Inserate" text="Gerade bietet diese Person nichts an." />}

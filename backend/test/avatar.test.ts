@@ -37,7 +37,7 @@ test('Kunde setzt, wechselt und entfernt sein Profilbild', async () => {
   assert.equal(d.status, 200); assert.equal(d.body.avatarUrl, null);
 });
 
-test('Fremde Fotos und Fahrerkonten werden abgelehnt', async () => {
+test('Fremde Fotos werden abgelehnt, Fahrer dürfen ein Profilbild setzen', async () => {
   const a = await register('customer', 'a-bild@example.de');
   const b = await register('customer', 'b-bild@example.de');
   const fremd = await upload(b);
@@ -46,7 +46,8 @@ test('Fremde Fotos und Fahrerkonten werden abgelehnt', async () => {
   assert.equal((await call('POST', '/me/avatar', undefined, { uploadId: fremd.id })).status, 401);
   const f = await register('driver', 'fahrer-bild@example.de', { phone: '0151 2345678' });
   const fu = await upload(f);
-  assert.equal((await call('POST', '/me/avatar', f, { uploadId: fu.id })).status, 403);
+  const r = await call('POST', '/me/avatar', f, { uploadId: fu.id });
+  assert.equal(r.status, 200); assert.equal(r.body.avatarUrl, fu.url);
 });
 
 test('Beim Löschen des Kontos wird das Profilbild entfernt', async () => {

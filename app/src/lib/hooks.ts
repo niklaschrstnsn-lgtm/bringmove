@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { get, uploadPhoto, ApiError, type Order, type Offer } from './api';
+import { renderPhoto, NO_EDIT } from './photos';
 import { refreshAll, useSession } from './session';
 
 export const useOrders = (scope: 'active' | 'past' | 'all' = 'all', enabled = true) =>
@@ -33,8 +34,11 @@ export async function pickAndUpload(source: 'camera' | 'library' = 'camera', fro
   } else res = await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.[0]) return null;
   const a = res.assets[0];
-  const up = await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', (a as any).file);
-  return { ...up, local: a.uri };
+  // Im Browser kommen Handyfotos unverkleinert (oft > 8 MB) → vorher verkleinern; scheitert das, geht das Original hoch
+  let small: string | null = null;
+  try { small = await renderPhoto(a.uri, square ? { ...NO_EDIT, aspect: '1:1' } : NO_EDIT); } catch { small = null; }
+  const up = small ? await uploadPhoto(small, 'image/jpeg') : await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', (a as any).file);
+  return { ...up, local: small ?? a.uri };
 }
 
 /** aktuelle Zeit als State (für relative Zeitangaben), aktualisiert sich regelmäßig */
