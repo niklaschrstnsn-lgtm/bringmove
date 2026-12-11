@@ -34,6 +34,7 @@ export const F = {
   semibold: 'InstrumentSans_600SemiBold',
   bold: 'InstrumentSans_700Bold',
   extrabold: 'BricolageGrotesque_700Bold', // große Überschriften
+  logo: 'Montserrat_700Bold', // nur Schriftzug BRINGMOVE (Logo)
 };
 
 export const R = { card: 16, field: 12, pill: 12, chip: 10 };

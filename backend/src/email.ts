@@ -124,7 +124,7 @@ ${m.steps.map((t, i) => `<tr><td width="28" valign="top" style="width:28px;paddi
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="background:${B.navy};border-radius:20px 20px 0 0;padding:18px 30px" class="bm-pad"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="padding-right:10px;vertical-align:middle">${logo}</td>
-<td style="vertical-align:middle;font:800 21px/1 ${FONT};color:#ffffff;letter-spacing:-.4px">Bring<span style="color:#8DB0FF">Move</span></td></tr></table></td></tr>
+<td style="vertical-align:middle;font:700 21px/1 Montserrat,${FONT};color:#ffffff;letter-spacing:.6px">BRING<span style="color:#8DB0FF">MOVE</span></td></tr></table></td></tr>
 <tr><td style="height:4px;background:${tone.bar};font-size:0;line-height:0">&nbsp;</td></tr>
 <tr><td style="background:#ffffff;border:1px solid ${B.line};border-top:0;border-radius:0 0 20px 20px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:30px 30px 8px" class="bm-pad">
