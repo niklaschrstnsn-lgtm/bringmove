@@ -25,6 +25,17 @@
     }
   }
 
+  /* ---------- Besucher aus Werbung: Wartelisten-Formular direkt unter den Kopfbereich ----------
+   * Mit Kampagnen-Link (utm_* oder ?rolle=) muss niemand bis ans Seitenende scrollen. */
+  if (Object.keys(utm).length || params.get('rolle')) {
+    const hero = $('[data-hero]'), formSection = $('[data-waitlist]')?.closest('section');
+    if (hero && formSection && formSection !== hero) {
+      const after = hero.nextElementSibling?.classList.contains('strip-wrap') ? hero.nextElementSibling : hero;
+      after.after(formSection);
+      for (const el of $$('.reveal', formSection)) el.classList.add('is-in');
+    }
+  }
+
   /* ---------- Einwilligung & Tracking ---------- */
   const T = CFG.tracking || {};
   const trackingConfigured = !!(T.metaPixelId || T.tiktokPixelId || T.ga4Id);

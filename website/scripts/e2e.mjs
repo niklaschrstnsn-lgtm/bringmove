@@ -238,6 +238,17 @@ try {
     await ctx.close();
   });
 
+  await t('Werbe-Link: Formular steht am Handy direkt unter dem Kopfbereich', async () => {
+    const top = async path => {
+      const { page, ctx } = await open(path, { ...devices['iPhone 13'] });
+      const y = await page.locator('[data-waitlist]').first().evaluate(e => e.getBoundingClientRect().top + scrollY);
+      const h = page.viewportSize().height; await ctx.close(); return y / h;
+    };
+    const ad = await top('/?rolle=kunde&utm_source=facebook&utm_campaign=kunden');
+    assert.ok(ad < 4, `Formular erst nach ${ad.toFixed(1)} Bildschirmen`);
+    assert.ok(await top('/') > ad, 'ohne Werbe-Link bleibt das Formular unten');
+  });
+
   await t('Marktplatz-Warteliste: Link ?rolle=marktplatz, ohne Namen, eigene Gruppe, Bestätigung', async () => {
     const { page, ctx } = await open('/?rolle=marktplatz&utm_source=fb&utm_campaign=markt');
     assert.ok(await page.locator('input[name="role"][value="market"]').isChecked());
