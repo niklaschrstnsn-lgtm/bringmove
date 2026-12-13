@@ -41,7 +41,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
 export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   const { me, token } = useSession();
   const left = role === 'customer'
-    ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Darmstadt</T></View></View>
+    ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Deutschland</T></View></View>
     : <View style={[st.row, { gap: 8 }]}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Fahrerbereich</T></View>;
   if (!token) return <View style={st.header}>{left}<Pressable accessibilityRole="button" onPress={() => router.push(`/login?role=${role}`)} style={st.pillBtn}><T w="semibold" size={16} color="#fff">Anmelden</T></Pressable></View>;
   return (

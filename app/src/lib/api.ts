@@ -104,6 +104,8 @@ export type Me = {
   homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
+  /** AGB müssen (noch einmal) bestätigt werden – TermsGate */
+  termsRequired?: boolean;
   /** Profilbild (alle Konten), sonst null */
   avatarUrl?: string | null;
   /** „Über mich“ (öffentlich), sonst null */

@@ -244,6 +244,16 @@ export const MIGRATIONS: Migration[] = [
       if (!cols.includes('bio')) db.exec('ALTER TABLE users ADD COLUMN bio TEXT');
     },
   },
+  {
+    // Welcher Fassung der AGB (oder der Testphase) das Konto zugestimmt hat – terms.ts
+    id: '2026-12-13-01-terms-version',
+    up: db => {
+      const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(c => c.name);
+      if (!cols.includes('terms_version')) db.exec('ALTER TABLE users ADD COLUMN terms_version TEXT');
+      // Alle Konten bis hierher stammen aus der Testphase (Zustimmung zur Testphase, nicht zu AGB)
+      db.exec("UPDATE users SET terms_version = 'testphase' WHERE terms_version IS NULL AND role <> 'admin'");
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

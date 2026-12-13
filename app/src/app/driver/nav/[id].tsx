@@ -14,7 +14,7 @@ export default function Nav() {
   const t = useQuery({ queryKey: ['track', id], queryFn: () => get<Track>(`/orders/${id}/track`), refetchInterval: 5000 });
   if (!q.data) return <Screen header={<HeaderSub title="Navigation" />}><Loading /></Screen>;
   const o = q.data; const toDrop = o.status === 'in_transit'; const a = toDrop ? o.drop : o.pickup;
-  const dest = encodeURIComponent(`${a.street}, ${a.zip} Darmstadt`);
+  const dest = encodeURIComponent(`${a.street}, ${a.zip} ${a.district ?? ''}`.trim());
   const open = () => Linking.openURL(Platform.OS === 'ios' ? `maps://?daddr=${dest}` : Platform.OS === 'android' ? `google.navigation:q=${dest}` : `https://www.google.com/maps/dir/?api=1&destination=${dest}`).catch(() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${dest}`));
   const arrive = async () => { if (await run(() => post(`/orders/${id}/${toDrop ? 'arrive-dropoff' : 'arrive-pickup'}`))) router.replace(`/driver/${toDrop ? 'drop' : 'pickup'}/${id}`); };
   return (

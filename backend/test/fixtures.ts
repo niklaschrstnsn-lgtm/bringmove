@@ -1,6 +1,7 @@
 /* Nur für Tests: geprüfte Konten (Kunde, Fahrer, Firma) mit neutralen Namen und fertige Aufträge.
  * Wird nie in App, Demo oder Produktion verwendet. */
 import { one, run, tx, id, now } from '../src/db.ts';
+import { termsStamp } from '../src/terms.ts';
 import { hashPassword } from '../src/auth.ts';
 
 export const TEST_PASSWORD = 'Sicher!Passwort1';
@@ -18,8 +19,8 @@ export function createTestAccounts() {
     if (one('SELECT 1 FROM users WHERE email = ?', a.email)) return;
     const uid = id('u'), t = now();
     tx(() => {
-      run(`INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, phone_verified, identity_status, email_verified, birth_date, created_at)
-           VALUES (?,?,?,?,?,?,?,1,'verified',1,'01.01.1990',?)`, uid, a.kind === 'customer' ? 'customer' : 'driver', a.email, pw, ['Kunde', 'Fahrer', 'Firma'][i], 'Test', `+4915100000${i + 1}0`, t);
+      run(`INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, phone_verified, identity_status, email_verified, birth_date, terms_version, created_at)
+           VALUES (?,?,?,?,?,?,?,1,'verified',1,'01.01.1990',?,?)`, uid, a.kind === 'customer' ? 'customer' : 'driver', a.email, pw, ['Kunde', 'Fahrer', 'Firma'][i], 'Test', `+4915100000${i + 1}0`, termsStamp(), t);
       if (a.kind !== 'customer') run(`INSERT INTO drivers (user_id, verification, selfie_status, last_selfie_at, online, vehicle_type, vehicle_plate, vehicle_area, account_type)
            VALUES (?, 'verified', 'ok', ?, 0, ?, ?, ?, ?)`, uid, t, a.kind === 'company' ? 'Transporter' : 'Kombi', `DA-T ${i}`, 'ca. 1,7 m × 1,0 m', a.kind === 'company' ? 'company' : 'individual');
       if (a.kind === 'company') run(`INSERT INTO companies (user_id, name, legal_form, street, zip, city, tax_no, fleet_size, heavy_vehicles, insurance_confirmed, submitted_at, created_at)

@@ -21,6 +21,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { fail, str, street, zipServiced, areaState, place, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
+import { requireTerms } from './terms.ts';
 import { notify, postMessage } from './messaging.ts';
 import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
@@ -841,7 +842,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   });
 
   app.post('/api/market/items', async req => {
-    const a = requireAuth(req); requirePhone(a.userId, 'Artikel zu verkaufen');
+    const a = requireAuth(req); requireTerms(a.userId); requirePhone(a.userId, 'Artikel zu verkaufen');
     const f = parseItem(a.userId, B(req));
     throttle('itemday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Inserate aufgegeben. Morgen geht es weiter.');
     const active = one(`SELECT COUNT(*) n FROM items WHERE seller_id = ? AND status IN ('active','review','reserved') AND deleted_at IS NULL`, a.userId)!.n;
@@ -990,7 +991,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
 
   /* Kaufanfrage (private Zahlung) */
   app.post('/api/market/items/:iid/buy', async req => {
-    const a = requireAuth(req); requirePhone(a.userId, 'Kaufanfragen zu senden');
+    const a = requireAuth(req); requireTerms(a.userId); requirePhone(a.userId, 'Kaufanfragen zu senden');
     throttle('buyday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Kaufanfragen gesendet. Morgen geht es weiter.');
     const i = getItem(P(req).iid)!, b = B(req);
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');

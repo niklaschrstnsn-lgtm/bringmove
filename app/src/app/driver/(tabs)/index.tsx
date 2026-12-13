@@ -133,7 +133,7 @@ export default function DriverHome() {
       <Button label="Jetzt Fahrer werden" onPress={() => router.push({ pathname: '/register', params: { role: 'driver' } })} />
       <LinkBtn label="Ich habe schon ein Konto" onPress={() => router.push({ pathname: '/login', params: { role: 'driver' } })} />
       <LinkBtn label="Spedition, Kurier oder Umzugsfirma? Als Unternehmen registrieren" size={14} onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} />
-      <Soft style={{ flexDirection: 'row' }}>{([['shield', 'Geprüft\nund sicher', C.blue], ['car', 'Aufträge\nselbst\nauswählen', C.navy], ['pin', 'Nur in\nDarmstadt\nund Umgebung', C.navy]] as const).map(([i, t, c]) => <View key={t} style={{ flex: 1, alignItems: 'center', gap: 6 }}><Icon name={i} size={30} color={c} /><T w="medium" size={13.5} color={C.navy} center>{t}</T></View>)}</Soft>
+      <Soft style={{ flexDirection: 'row' }}>{([['shield', 'Geprüft\nund sicher', C.blue], ['car', 'Preis\nselbst\nbestimmen', C.navy], ['pin', 'Aufträge\nin deiner\nNähe', C.navy]] as const).map(([i, t, c]) => <View key={t} style={{ flex: 1, alignItems: 'center', gap: 6 }}><Icon name={i} size={30} color={c} /><T w="medium" size={13.5} color={C.navy} center>{t}</T></View>)}</Soft>
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;

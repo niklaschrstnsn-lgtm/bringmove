@@ -67,7 +67,7 @@ function Editor({ l }: { l?: Listing }) {
         <PhotoPick label="Dein Fahrzeug" sub="Am besten mit offener Ladefläche" pic={vehiclePic} onPick={() => pick(false, setVehiclePic)} />
       </View>
       <T size={13} color={C.muted}>So sehen Kunden vor der Buchung, wer kommt und ob ihr Gegenstand ins Fahrzeug passt.</T>
-      <Field icon="doc" label="Titel" value={f.title} onChangeText={set('title')} placeholder="z. B. Kleintransport in Darmstadt" />
+      <Field icon="doc" label="Titel" value={f.title} onChangeText={set('title')} placeholder="z. B. Kleintransport in der Stadt" />
       <Field icon="doc" label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder="Was transportierst du, was ist inklusive, worauf sollen Kunden achten?" />
       <Field label="Festpreis" value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />
       {price >= 5 && <T size={13} color={C.muted}>Du erhältst {money(price * 0.9)} nach 10 % Vermittlungsprovision.</T>}
