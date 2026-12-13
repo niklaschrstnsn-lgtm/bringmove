@@ -4,7 +4,7 @@
       <div class="footer-brand">
         <a class="brand brand--light" href="/" title="Zur Startseite">{{> logo-white}}</a>
         <p>Die App, die Kunden mit privaten Fahrern und Transportunternehmen aus der Region verbindet – für alles, was du gekauft hast und nicht selbst abholen kannst.</p>
-        <p class="footer-area"><bm-icon name="pin" size="18"></bm-icon> Wir starten in Darmstadt und Umgebung.</p>
+        <p class="footer-area"><bm-icon name="pin" size="18"></bm-icon> {{#waitlist}}Bald in ganz Deutschland – zuerst dort, wo sich die meisten eintragen.{{else}}Wir starten in Darmstadt und Umgebung.{{/waitlist}}</p>
         {{socialLinks}}
       </div>
       <nav class="footer-nav" aria-label="Fußzeile">
@@ -39,7 +39,7 @@
     </div>
     <div class="footer-bottom">
       <p>© {{year}} BringMove</p>
-      <p>BringMove vermittelt Abholungen und Lieferungen an geprüfte private Fahrer und Transportunternehmen in Darmstadt und Umgebung.</p>
+      <p>BringMove vermittelt Abholungen und Lieferungen an geprüfte private Fahrer und Transportunternehmen.</p>
     </div>
   </div>
 </footer>

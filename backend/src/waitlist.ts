@@ -135,14 +135,17 @@ export function registerWaitlist(app: FastifyInstance) {
     requireAdmin(req);
     const b = (req.body ?? {}) as Record<string, any>;
     const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', 'role muss customer, driver, company oder market sein.');
-    const rows = all('SELECT id, email, first_name FROM waitlist WHERE role = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL', role);
-    if (b.dryRun) return { ok: true, wouldSend: rows.length };
+    // Bundesweite Warteliste: Start-Mail nur an Einträge aus Gebieten, die gerade freigeschaltet sind
+    const open = all('SELECT id, email, first_name, zip FROM waitlist WHERE role = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL', role);
+    const rows = open.filter(r => zipServiced(r.zip));
+    const outside = open.length - rows.length;
+    if (b.dryRun) return { ok: true, wouldSend: rows.length, outside };
     let sent = 0;
     for (const r of rows) {
       const status = await sendSafe(r.email, 'launch', templates.launch(role, r.first_name ?? '', r.id));
       if (!String(status).startsWith('error')) { run('UPDATE waitlist SET notified_at = ? WHERE id = ?', now(), r.id); sent++; }
     }
-    return { ok: true, sent, failed: rows.length - sent };
+    return { ok: true, sent, failed: rows.length - sent, outside };
   });
   /** Löschung auf Anfrage (Art. 17 DSGVO) – per E-Mail-Adresse oder ID */
   app.delete('/api/admin/waitlist', async req => {

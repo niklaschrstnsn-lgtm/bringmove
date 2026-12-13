@@ -1,7 +1,7 @@
 <!--{
-  "title": "BringMove – Kleinanzeigen-Käufe abholen lassen in Darmstadt",
-  "ogTitle": "Du kaufst etwas. Wir bringen es zu dir. – BringMove Darmstadt",
-  "description": "Sofa, Regal oder Waschmaschine gekauft, aber kein Auto? Mit der BringMove-App holen Fahrer aus Darmstadt deinen Einkauf ab und bringen ihn zu dir.",
+  "title": "BringMove – Kleinanzeigen-Käufe abholen und liefern lassen",
+  "ogTitle": "Du kaufst etwas. Wir bringen es zu dir. – BringMove",
+  "description": "Sofa, Regal oder Waschmaschine gekauft, aber kein Auto? Mit BringMove holen geprüfte Fahrer aus deiner Region deinen Einkauf ab und bringen ihn zu dir. Bald in ganz Deutschland – trag dich jetzt auf die Warteliste ein.",
   "schema": ["org", "website"],
   "priority": 1.0,
   "ogImage": "og-home.png"
@@ -15,7 +15,7 @@
     {{> hero-bg}}
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>Startet in Darmstadt &amp; Umgebung</p>
+        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Bald in ganz Deutschland{{else}}Startet in Darmstadt &amp; Umgebung{{/waitlist}}</p>
         <h1 id="hero-title" class="display"><span class="line"><span>Du kaufst etwas.</span></span> <span class="line"><span class="hl">Wir bringen es zu dir.</span></span></h1>
         <p class="lead">Sofa, Regal oder Waschmaschine gekauft, aber kein Auto? <strong>Geprüfte Fahrer aus deiner Region</strong> holen es beim Verkäufer ab und bringen es zu dir – zum Festpreis, den du vorher kennst.</p>
         <div class="cta-row">
@@ -38,7 +38,7 @@
     <ul class="strip" aria-label="BringMove auf einen Blick">
       <li><span class="strip-ic"><bm-icon name="shield" size="26"></bm-icon></span><span><b>Geprüfte Fahrer</b><small>Ausweis und Führerschein geprüft</small></span></li>
       <li><span class="strip-ic"><bm-icon name="euro" size="26"></bm-icon></span><span><b>Festpreis vorher</b><small>Endpreis vor der Buchung</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="pin" size="26"></bm-icon></span><span><b>Aus Darmstadt</b><small>Fahrer aus deiner Region</small></span></li>
+      <li><span class="strip-ic"><bm-icon name="pin" size="26"></bm-icon></span><span><b>Aus deiner Region</b><small>Fahrer aus deiner Nähe</small></span></li>
       <li><span class="strip-ic"><bm-icon name="bag" size="26"></bm-icon></span><span><b>Bald: Marktplatz</b><small>Kaufen und liefern lassen</small></span></li>
     </ul>
   </div>
@@ -89,11 +89,11 @@
       <div class="market-copy reveal">
         <p class="kicker">{{#waitlist}}Bald dabei: Marktplatz{{else}}Neu: Marktplatz{{/waitlist}}</p>
         <h2 id="markt-title" class="h2">Kaufen, verkaufen – und die Lieferung gleich dazu.</h2>
-        <p class="sub">Auf dem BringMove-Marktplatz findest du Möbel, Geräte und mehr von Menschen aus Darmstadt. Was dir gefällt, kaufst du – und buchst den Transport mit einem Tipp dazu.</p>
+        <p class="sub">Auf dem BringMove-Marktplatz findest du Möbel, Geräte und mehr von Menschen aus deiner Gegend. Was dir gefällt, kaufst du – und buchst den Transport mit einem Tipp dazu.</p>
         <ul class="market-points">
           <li><span class="mp-ic"><bm-icon name="camera" size="22"></bm-icon></span><div><b>Inserat in zwei Minuten</b><span>Fotos, Preis, fertig. Inserieren kostet nichts.</span></div></li>
           <li><span class="mp-ic"><bm-icon name="van" size="22"></bm-icon></span><div><b>Artikel und Lieferung in einer Zahlung</b><span>Kein Schleppen, kein Abstimmen mit drei Leuten.</span></div></li>
-          <li><span class="mp-ic"><bm-icon name="shield" size="22"></bm-icon></span><div><b>Aus deiner Nachbarschaft</b><span>Möbel, Geräte und mehr von Menschen aus Darmstadt und Umgebung.</span></div></li>
+          <li><span class="mp-ic"><bm-icon name="shield" size="22"></bm-icon></span><div><b>Aus deiner Nachbarschaft</b><span>Möbel, Geräte und mehr von Menschen aus deiner Umgebung.</span></div></li>
         </ul>
       </div>
       <div class="market-visual reveal" aria-hidden="true">
@@ -150,25 +150,32 @@
   <section class="section" id="region" aria-labelledby="region-title">
     <div class="container region">
       <div class="region-copy reveal">
-        <p class="kicker">Startgebiet</p>
-        <h2 id="region-title" class="h2">Wir fangen bewusst klein an: in Darmstadt und Umgebung.</h2>
-        <p class="sub">Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.</p>
+        <p class="kicker">{{#waitlist}}Wo geht’s los?{{else}}Startgebiet{{/waitlist}}</p>
+        <h2 id="region-title" class="h2">{{#waitlist}}Bald in ganz Deutschland – zuerst da, wo ihr seid.{{else}}Wir fangen bewusst klein an: in Darmstadt und Umgebung.{{/waitlist}}</h2>
+        <p class="sub">{{#waitlist}}Trag dich mit deiner PLZ auf die Warteliste ein – als Kunde, Fahrer oder Unternehmen. Wo die meisten Kunden und Fahrer zusammenkommen, startet BringMove zuerst. Jeder Eintrag bringt deine Stadt nach vorn.{{else}}Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.{{/waitlist}}</p>
         <form class="zipcheck" data-zipcheck novalidate>
-          <label for="zip-check">Liegt deine PLZ im Startgebiet?</label>
+          <label for="zip-check">{{#waitlist}}Wo wohnst du?{{else}}Liegt deine PLZ im Startgebiet?{{/waitlist}}</label>
           <div class="zipcheck-row">
-            <input id="zip-check" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="z. B. 64283" aria-describedby="zip-result">
+            <input id="zip-check" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="Deine PLZ" aria-describedby="zip-result">
             <button class="btn btn--dark" type="submit">Prüfen</button>
           </div>
           <p class="zipcheck-result" id="zip-result" role="status" aria-live="polite"></p>
         </form>
-        <ul class="districts m-chips" aria-label="Postleitzahlen im Startgebiet">{{districtList}}</ul>
+        {{#waitlist}}{{else}}<ul class="districts m-chips" aria-label="Postleitzahlen im Startgebiet">{{districtList}}</ul>{{/waitlist}}
       </div>
-      <div class="region-map reveal">
+{{#waitlist}}      <div class="region-steps reveal">
+        <ol class="rs-list">
+          <li><span class="rs-n">1</span><div><b>Du trägst dich ein</b><span>Mit deiner PLZ – kostenlos und unverbindlich.</span></div></li>
+          <li><span class="rs-n">2</span><div><b>Wir sehen, wo es passt</b><span>Wo genug Kunden und Fahrer zusammenkommen, geht es los.</span></div></li>
+          <li><span class="rs-n">3</span><div><b>Du bekommst Bescheid</b><span>Per E-Mail, sobald BringMove in deiner Region startet.</span></div></li>
+        </ol>
+      </div>
+{{else}}      <div class="region-map reveal">
         {{areaMap}}
         <span class="map-chip"><bm-icon name="pin" size="18"></bm-icon>Unser Startgebiet</span>
         <div class="map-card"><span class="map-card-ic"><bm-icon name="check" size="18"></bm-icon></span><div><b>Darmstadt &amp; Umgebung</b><small>{{districtCount}} Postleitzahlen · Abholung und Lieferung</small></div></div>
       </div>
-    </div>
+{{/waitlist}}    </div>
   </section>
 
   <!-- ============ FAHRER-BANNER ============ -->
@@ -202,7 +209,7 @@
         <details class="faq-item"><summary>Wie werden Fahrer ausgewählt?</summary><div class="faq-a"><p>Du wählst selbst: Zu jedem Angebot siehst du Preis, Bewertungen und Fahrzeug. Bevor Fahrer überhaupt Angebote abgeben können, prüfen wir Ausweis, Führerschein und Fahrzeugdaten, bei Transportunternehmen auch die Firmendaten. Im Angebot siehst du, ob ein Privatfahrer oder ein Unternehmen fährt.</p></div></details>
         <details class="faq-item"><summary>Was kostet BringMove?</summary><div class="faq-a"><p>Den Preis legt der Fahrer in seinem Angebot fest. Vor der Buchung siehst du den Endpreis inklusive Abholung und Lieferung und entscheidest, ob du annimmst. Im Endpreis ist eine Servicepauschale von {{serviceFee}} für die Vermittlung enthalten. Du zahlst genau diesen Betrag – es kommen keine weiteren Kosten dazu.</p></div></details>
         <details class="faq-item"><summary>Wie funktioniert die Zahlung?</summary><div class="faq-a"><p>Du bezahlst in der App. Nimmst du ein Angebot an, wird der Endpreis nur vorgemerkt – abgebucht wird er erst, wenn du die Übergabe mit deinem Code bestätigt hast. Stornierst du vor der Abholung, wird nichts berechnet. Welche Zahlungsarten es gibt, nennen wir hier, sobald sie feststehen.</p></div></details>
-        <details class="faq-item"><summary>Wo ist BringMove verfügbar?</summary><div class="faq-a"><p>Wir starten in Darmstadt und Umgebung: {{districtNames}}. Abholadresse und Lieferadresse müssen beide im Startgebiet liegen. Weitere Städte sollen folgen.</p></div></details>
+        <details class="faq-item"><summary>Wo ist BringMove verfügbar?</summary><div class="faq-a"><p>{{#waitlist}}BringMove kommt nach und nach in ganz Deutschland. Wir starten zuerst in den Regionen, in denen sich die meisten Kunden und Fahrer auf die Warteliste eintragen. Trag dich mit deiner PLZ ein – wir melden uns, sobald es bei dir losgeht. Abholung und Lieferung müssen dann jeweils in einem freigeschalteten Gebiet liegen.{{else}}Wir starten in Darmstadt und Umgebung: {{districtNames}}. Abholadresse und Lieferadresse müssen beide im Startgebiet liegen. Weitere Städte sollen folgen.{{/waitlist}}</p></div></details>
         <details class="faq-item"><summary>Welche Gegenstände können geliefert werden?</summary><div class="faq-a"><p>Möbel, Elektrogeräte, Kartons und Kisten, Fahrräder und Sportgeräte sowie Sonstiges. Nicht erlaubt sind {{prohibitedList}}. Ob ein Gegenstand ins Auto passt, entscheidet der Fahrer anhand deiner Angaben und Fotos.</p></div></details>
         <details class="faq-item"><summary>Was passiert, wenn es Probleme bei einer Lieferung gibt?</summary><div class="faq-a"><p>Melde das Problem direkt in der App und füge Fotos hinzu – bei einer Beschädigung sind Fotos Pflicht. Du kannst den Stand deines Falls verfolgen und mit dem Support chatten. Erscheint ein Fahrer nicht, wird deine Anfrage wieder geöffnet und du kannst ein anderes Angebot wählen. Bis zur Abholung kannst du kostenlos stornieren.</p></div></details>
       </div>
@@ -215,8 +222,8 @@
       <div class="app-cta reveal">
         <div class="app-cta-copy">
           <p class="kicker kicker--light">{{#waitlist}}Warteliste{{else}}Die App{{/waitlist}}</p>
-          <h2 id="app-title" class="h2">{{#waitlist}}Sei dabei, wenn’s in Darmstadt losgeht.{{else}}Dein nächster Fund kommt zu dir.{{/waitlist}}</h2>
-          <p class="app-cta-soon">{{#waitlist}}Wir starten bald in Darmstadt. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
+          <h2 id="app-title" class="h2">{{#waitlist}}Sei dabei, wenn’s bei dir losgeht.{{else}}Dein nächster Fund kommt zu dir.{{/waitlist}}</h2>
+          <p class="app-cta-soon">{{#waitlist}}Wir starten bald – zuerst dort, wo sich die meisten eintragen. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
           {{#waitlist}}{{else}}<div class="cta-row app-cta-web"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="app_section">BringMove im Browser öffnen <bm-icon name="arrowRight" size="20"></bm-icon></a></div>{{/waitlist}}
           <p class="app-cta-soon app-cta-note">Apps für iPhone und Android folgen. Trag dich ein, dann sagen wir dir Bescheid.</p>
           <p class="app-cta-live">Lade dir die App, erstelle deine erste Anfrage und vergleiche die Angebote von Fahrern aus der Region.</p>

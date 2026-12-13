@@ -12,6 +12,7 @@ import { chromium, devices } from './pw.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4300 + Math.floor(Math.random() * 500);
 const BASE = `http://localhost:${PORT}`;
+const WAITLIST = process.env.LAUNCH_MODE === 'waitlist'; // Vorstart: bundesweite Warteliste, keine AGB
 const SHOTS = join(ROOT, 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
 
@@ -43,7 +44,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 
 try {
   await t('Seiten liefern Status 200 bzw. 404', async () => {
-    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', '/agb/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', ...(WAITLIST ? [] : ['/agb/']), '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
     assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
   });
 
@@ -80,7 +81,20 @@ try {
     await ctx.close();
   });
 
-  await t('PLZ-Check erkennt Startgebiet und markiert die Karte', async () => {
+  if (WAITLIST) await t('Vorstart: PLZ-Check bundesweit, PLZ wird ins Formular übernommen', async () => {
+    const { page, ctx } = await open('/');
+    assert.equal(await page.locator('.region-map').count(), 0);
+    await page.fill('#zip-check', '10115'); await page.click('[data-zipcheck] button');
+    await page.waitForFunction(() => /Berlin/.test(document.querySelector('#zip-result')?.textContent || ''));
+    assert.match(await page.textContent('#zip-result'), /10115 Berlin.*Trag dich ein/);
+    assert.equal(await page.inputValue('#wl-zip'), '10115');
+    await page.fill('#zip-check', '00000'); await page.click('[data-zipcheck] button');
+    await page.waitForFunction(() => /kennen wir nicht/.test(document.querySelector('#zip-result')?.textContent || ''));
+    await page.locator('#region').screenshot({ path: join(SHOTS, 'region-bundesweit.png') });
+    await ctx.close();
+  });
+
+  if (!WAITLIST) await t('PLZ-Check erkennt Startgebiet und markiert die Karte', async () => {
     const { page, ctx } = await open('/');
     await page.fill('#zip-check', '64285'); await page.click('[data-zipcheck] button');
     assert.match(await page.textContent('#zip-result'), /Bessungen liegt im Startgebiet/);
