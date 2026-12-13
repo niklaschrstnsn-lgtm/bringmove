@@ -201,9 +201,9 @@ export const templates = {
         ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Fahrer gleich mitbuchen.']
       : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis, Führerschein, Live-Selfie und Fahrzeug einreichen.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
     lines: [role === 'driver'
-      ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Fahrer und übernimm nach der Prüfung deine ersten Aufträge in Darmstadt und Umgebung.'
+      ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Fahrer und übernimm nach der Prüfung deine ersten Aufträge in deiner Region.'
       : role === 'company'
-        ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App „Als Transportunternehmen“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in Darmstadt und Umgebung.'
+        ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App „Als Transportunternehmen“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
         : role === 'market'
           ? 'Der BringMove-Marktplatz ist verfügbar. Kauf und verkauf gebrauchte Möbel und Geräte in deiner Region – die Lieferung buchst du gleich mit.'
           : 'Die BringMove-App ist verfügbar. Lade sie herunter und lass dir deinen nächsten Einkauf von einem Fahrer aus der Region bringen.'],

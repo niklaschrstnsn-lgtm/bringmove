@@ -1,7 +1,7 @@
 {
   "name": "BringMove",
   "short_name": "BringMove",
-  "description": "Private Abholung und Lieferung in Darmstadt – über die BringMove-App.",
+  "description": "Private Abholung und Lieferung – über die BringMove-App.",
   "lang": "de",
   "start_url": "/",
   "display": "browser",

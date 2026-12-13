@@ -71,7 +71,7 @@ export function placeInfo(zip: string) {
 
 /** Nachfrage je Ort: Warteliste, Fahrer mit Standort dort, PLZ-Abfragen in der App (letzte 90 Tage) */
 export function demand() {
-  type D = { town: string; state: string; zips: Set<string>; waitCustomers: number; waitDrivers: number; waitCompanies: number; confirmed: number; drivers: number; lookups: number; serviced: boolean; paused: boolean };
+  type D = { town: string; state: string; zips: Set<string>; waitCustomers: number; waitDrivers: number; waitCompanies: number; waitMarket: number; confirmed: number; drivers: number; lookups: number; serviced: boolean; paused: boolean };
   const by = new Map<string, D>();
   const add = (zip: string | null) => {
     if (!zip) return null;
@@ -79,18 +79,18 @@ export function demand() {
     if (!p) return null;
     const key = x ? x.town + '|' + x.state : 'Darmstadt|HE';
     let d = by.get(key);
-    if (!d) { const st = areaStateOf(zip); d = { town: x?.town ?? 'Darmstadt', state: x ? STATES[x.state] ?? x.state : 'Hessen', zips: new Set(), waitCustomers: 0, waitDrivers: 0, waitCompanies: 0, confirmed: 0, drivers: 0, lookups: 0, serviced: st === 'active', paused: st === 'paused' }; by.set(key, d); }
+    if (!d) { const st = areaStateOf(zip); d = { town: x?.town ?? 'Darmstadt', state: x ? STATES[x.state] ?? x.state : 'Hessen', zips: new Set(), waitCustomers: 0, waitDrivers: 0, waitCompanies: 0, waitMarket: 0, confirmed: 0, drivers: 0, lookups: 0, serviced: st === 'active', paused: st === 'paused' }; by.set(key, d); }
     d.zips.add(zip);
     return d;
   };
   for (const w of all('SELECT role, zip, confirmed_at FROM waitlist')) {
     const d = add(w.zip); if (!d) continue;
-    if (w.role === 'customer') d.waitCustomers++; else if (w.role === 'company') d.waitCompanies++; else d.waitDrivers++;
+    if (w.role === 'customer') d.waitCustomers++; else if (w.role === 'company') d.waitCompanies++; else if (w.role === 'market') d.waitMarket++; else d.waitDrivers++;
     if (w.confirmed_at) d.confirmed++;
   }
   for (const r of all("SELECT base_zip FROM drivers WHERE base_zip IS NOT NULL AND COALESCE(account_type, 'private') != 'employee'")) { const d = add(r.base_zip); if (d) d.drivers++; }
   for (const r of all('SELECT zip, COUNT(*) AS n FROM area_interest WHERE created_at > ? GROUP BY zip', now() - 90 * 86_400_000)) { const d = add(r.zip); if (d) d.lookups += r.n; }
-  const rows = [...by.values()].map(d => ({ ...d, zips: [...d.zips].sort(), score: d.waitCustomers + d.lookups + 2 * (d.waitDrivers + d.waitCompanies + d.drivers) }));
+  const rows = [...by.values()].map(d => ({ ...d, zips: [...d.zips].sort(), score: d.waitCustomers + d.waitMarket + d.lookups + 2 * (d.waitDrivers + d.waitCompanies + d.drivers) }));
   return {
     outside: rows.filter(r => !r.serviced).sort((a, b) => b.score - a.score),
     inside: rows.filter(r => r.serviced).sort((a, b) => b.score - a.score),

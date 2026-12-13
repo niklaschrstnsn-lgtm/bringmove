@@ -109,10 +109,14 @@ test('Warteliste: Double-Opt-in, Bestätigung, Start-Mail nur an Bestätigte, Ab
   await sign('lea@example.de');
   assert.equal(one("SELECT COUNT(*) n FROM email_outbox WHERE to_email = 'lea@example.de'")!.n, before);
 
-  assert.deepEqual((await call('POST', '/admin/waitlist/notify', { role: 'driver', dryRun: true })).body, { ok: true, wouldSend: 1 });
+  // Eintrag außerhalb freigeschalteter Gebiete (bundesweite Warteliste) bekommt keine Start-Mail
+  await call('POST', '/waitlist', { role: 'driver', email: 'ben@example.de', firstName: 'Ben', zip: '10115', consent: true });
+  assert.equal((await call('POST', '/waitlist/confirm', { token: lastMail('ben@example.de', 'waitlistConfirm').token })).status, 200);
+  assert.deepEqual((await call('POST', '/admin/waitlist/notify', { role: 'driver', dryRun: true })).body, { ok: true, wouldSend: 1, outside: 1 });
   const sent = await call('POST', '/admin/waitlist/notify', { role: 'driver' });
   assert.equal(sent.body.sent, 1);
   assert.equal(one("SELECT COUNT(*) n FROM email_outbox WHERE to_email = 'tom@example.de' AND template = 'launch'")!.n, 0);
+  assert.equal(one("SELECT COUNT(*) n FROM email_outbox WHERE to_email = 'ben@example.de' AND template = 'launch'")!.n, 0);
   assert.equal((await call('POST', '/admin/waitlist/notify', { role: 'driver' })).body.sent, 0, 'niemand bekommt die Start-Mail doppelt');
 
   const launch = lastMail('lea@example.de', 'launch');

@@ -186,7 +186,7 @@ if (!config.siteUrl) todos.push('SITE_URL fehlt: Canonical-URLs, Sitemap und Soc
 
 /* ---------------- Seiten rendern ---------------- */
 const partial = n => read(join(SRC, 'partials', n + '.html'));
-const runtimeConfig = JSON.stringify({ apiBase: config.apiBase, tracking: config.tracking, appsLive, districts: D.districts.map(d => [d.zip, d.name]) });
+const runtimeConfig = JSON.stringify({ apiBase: config.apiBase, tracking: config.tracking, appsLive, waitlist: WAITLIST, districts: D.districts.map(d => [d.zip, d.name]) });
 const pages = [];
 
 function render(html, page) {
@@ -224,7 +224,7 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
   let body = render(raw.slice(m[0].length), page);
 
   const schemas = [];
-  if (meta.schema?.includes('org')) schemas.push({ '@context': 'https://schema.org', '@type': 'Organization', name: 'BringMove', ...(config.siteUrl ? { url: config.siteUrl + '/', logo: config.siteUrl + '/icon-512.png' } : {}), areaServed: { '@type': 'City', name: 'Darmstadt' }, ...(social.length ? { sameAs: social.map(([, u]) => u) } : {}), description: meta.description });
+  if (meta.schema?.includes('org')) schemas.push({ '@context': 'https://schema.org', '@type': 'Organization', name: 'BringMove', ...(config.siteUrl ? { url: config.siteUrl + '/', logo: config.siteUrl + '/icon-512.png' } : {}), areaServed: WAITLIST ? { '@type': 'Country', name: 'Deutschland' } : { '@type': 'City', name: 'Darmstadt' }, ...(social.length ? { sameAs: social.map(([, u]) => u) } : {}), description: meta.description });
   if (meta.schema?.includes('website') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'BringMove', url: config.siteUrl + '/', inLanguage: 'de-DE' });
   const faq = faqSchema(body); if (faq) schemas.push(faq);
   if (meta.breadcrumb && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'BringMove', item: config.siteUrl + '/' }, { '@type': 'ListItem', position: 2, name: meta.breadcrumb, item: absUrl(path) }] });
@@ -236,7 +236,7 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
     canonicalTag: config.siteUrl && !noindex ? `<link rel="canonical" href="${page.canonical}">` : '',
     ogUrl: config.siteUrl ? `<meta property="og:url" content="${page.canonical}">` : '',
     ogImage: og,
-    ogImageAlt: esc(meta.ogImageAlt || 'BringMove – private Abholung und Lieferung in Darmstadt'),
+    ogImageAlt: esc(meta.ogImageAlt || 'BringMove – private Abholung und Lieferung'),
     title: esc(meta.title), description: esc(meta.description),
     schemaTags: schemas.map(s => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n'),
     runtimeConfig: runtimeConfig.replace(/</g, '\\u003c'),

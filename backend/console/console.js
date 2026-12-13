@@ -275,9 +275,9 @@
       };
       const modeBtn = (m, label) => el('button', { class: f.mode === m ? 'on' : null, 'aria-pressed': String(f.mode === m), onclick: () => { remember(); f.mode = m; render(); } }, label);
       const n = x => x || el('span', { class: 'muted' }, '0');
-      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
+      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Warteliste Markt', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, rows.slice(0, 40).map(r => el('tr', {}, el('td', {}, el('strong', {}, r.town), el('div', { class: 'muted small' }, `${r.state} · ${r.zips.slice(0, 4).join(', ')}${r.zips.length > 4 ? ' …' : ''}`), r.paused ? pill('pausiert', 'orange') : null),
-          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
+          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n(r.waitMarket || 0)), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
           el('td', {}, !r.serviced && sys ? el('button', { class: 'secondary', onclick: () => { remember(); Object.assign(f, { mode: 'town', town: r.town, name: r.town }); render(); setTimeout(() => document.getElementById('area-town')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); } }, 'Als Gebiet vormerken') : null)))))) : empty(emptyText);
       return [el('h1', {}, 'Gebiete & Nachfrage'),
         el('p', { class: 'muted' }, 'BringMove kennt alle deutschen PLZ. Aufträge und Inserate sind nur in aktiven Gebieten möglich – neue Städte schaltest du hier frei.'),
@@ -510,8 +510,9 @@
         if (!role) { toast('Bitte zuerst eine Gruppe wählen (Kunden, Fahrer, Unternehmen oder Marktplatz).'); return; }
         try {
           const dry = await api('POST', '/admin/waitlist/notify', { role, dryRun: true });
-          if (!dry.wouldSend) { toast('Keine bestätigten, noch nicht benachrichtigten Einträge.'); return; }
-          if (!confirm(`Start-Mail jetzt an ${dry.wouldSend} bestätigte ${R[role]}-Einträge senden? Das lässt sich nicht rückgängig machen.`)) return;
+          const rest = dry.outside ? ` ${dry.outside} weitere warten außerhalb der freigeschalteten Gebiete und bekommen noch nichts.` : '';
+          if (!dry.wouldSend) { toast('Keine bestätigten, noch nicht benachrichtigten Einträge in freigeschalteten Gebieten.' + rest); return; }
+          if (!confirm(`Start-Mail jetzt an ${dry.wouldSend} bestätigte ${R[role]}-Einträge in freigeschalteten Gebieten senden?${rest} Das lässt sich nicht rückgängig machen.`)) return;
           const r = await api('POST', '/admin/waitlist/notify', { role });
           toast(`${r.sent} gesendet${r.failed ? `, ${r.failed} fehlgeschlagen` : ''}`); render();
         } catch (e) { toast(e.message); }

@@ -1,6 +1,12 @@
-# Sprechertexte für die Meta-Werbung (Stand 11.12.2026)
+# Sprechertexte für die Meta-Werbung (Stand 13.12.2026)
 
-Ziel: Leute auf **bringmove.de** auf die **Warteliste** bringen (App startet bald → „bald in Darmstadt“, nicht „jetzt“).
+Ziel: Leute auf **bringmove.de** auf die **Warteliste** bringen (App startet bald, nicht „jetzt“).
+
+> **Seit 13.12.2026 bundesweite Warteliste** (Entscheidung Eigentümer): BringMove startet zuerst dort, wo sich die meisten
+> eintragen. Neue Anzeigen nennen **keine Stadt** („bald in deiner Stadt/Region“). Fertige bundesweite Videos aus den
+> vorhandenen Aufnahmen (ohne Neuaufnahme): `sofa_stimme.py … bundesweit` → `export/bringmove-sofa-bundesweit.mp4` (25,8 s),
+> `fahrer_stimme.py … bundesweit` → `export/bringmove-fahrer-bundesweit.mp4` (21,8 s). Die Darmstadt-Fassungen darunter
+> bleiben nur für Anzeigen, die auf Darmstadt zielen.
 Die Texte sind auf die Schnitte der fertigen Videos abgestimmt (Zeiten in Sekunden). Leerzeile = kurze Pause.
 
 ## Kunden-Video `bringmove-sofa.mp4` (24 s)
@@ -54,7 +60,22 @@ Fahrer und Firmen gesucht. Jetzt vormerken: bringmove Punkt D E Schrägstrich Fa
 - „bringmove Punkt D E“ so schreiben, sonst liest die KI die Domain falsch. Klingt „BringMove“ deutsch („Bring-Mo-we“), als „Bring Muuv“ schreiben.
 - Die Stimme wird ins Video gemischt, die Musik dabei leiser gezogen (Ducking).
 
-## Anzeigentexte (Meta)
+## Anzeigentexte (Meta) – bundesweit (ab 13.12.2026)
+**Kunden**
+- Primärer Text: „Gekauft – aber kein Auto, das groß genug ist? 🛋️ Mit BringMove holen geprüfte Fahrer aus deiner Region dein Sofa, deinen Schrank oder deine Waschmaschine ab und bringen sie zu dir. Du bekommst Angebote und wählst selbst. Wir starten zuerst da, wo sich die meisten eintragen – trag dich jetzt unverbindlich mit deiner PLZ ein.“
+- Überschrift: „Bald in deiner Stadt: BringMove“
+- Beschreibung: „Unverbindlich auf die Warteliste“
+- Knopf: „Registrieren“
+
+**Fahrer & Firmen**
+- Primärer Text: „Du hast einen Kombi oder Transporter? 🚐 Fahr mit BringMove: Aufträge in deiner Nähe, deinen Preis bestimmst du selbst, Auszahlung aufs Konto. Auch Transportunternehmen sind willkommen. Wir starten zuerst in den Regionen mit den meisten Eintragungen – jetzt unverbindlich vormerken.“
+- Überschrift: „Fahrer & Firmen gesucht“
+- Beschreibung: „Nebenverdienst mit deinem Auto“
+- Knopf: „Registrieren“
+
+**Zielgebiet:** Lieber 3–5 große Städte (jeweils + 20 km) als „ganz Deutschland“ – bei kleinem Budget verteilt sich sonst alles zu dünn. Je Stadt eigenen Link-Wert `utm_campaign`, dann zeigt die Konsole (Werbung, Gebiete & Nachfrage), wo es zieht.
+
+## Anzeigentexte (Meta) – Darmstadt (bis 12.12.2026)
 **Kunden**
 - Primärer Text: „Gekauft – aber kein Auto, das groß genug ist? 🛋️ Mit BringMove holen geprüfte Fahrer aus Darmstadt dein Sofa, deinen Schrank oder deine Waschmaschine ab und bringen sie zu dir. Du bekommst Angebote und wählst selbst. Bald geht's los – trag dich jetzt unverbindlich auf die Warteliste ein.“
 - Überschrift: „Bald in Darmstadt: BringMove“

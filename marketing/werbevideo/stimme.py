@@ -4,12 +4,21 @@ import numpy as np
 import spot2 as s
 
 
-def load_voice(path, mute=()):
+def load_voice(path, mute=(), cut=()):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(s.SR), '-f', 's16le', '-'],
                          check=True, capture_output=True).stdout
     v = np.frombuffer(raw, np.int16).astype(np.float64) / 32768
     for lo, hi in mute:  # Störgeräusche (z. B. Klicken) stummschalten
         v[int(lo * s.SR):int(hi * s.SR)] = 0
+    # Stellen herausschneiden (z. B. „aus Darmstadt“ für die bundesweite Fassung), Übergang 20 ms weich
+    fade = int(0.02 * s.SR)
+    for lo, hi in sorted(cut, reverse=True):
+        a, b = int(lo * s.SR), int(hi * s.SR)
+        head, tail = v[:a].copy(), v[b:].copy()
+        ramp = np.linspace(0, 1, fade)
+        head[-fade:] *= 1 - ramp
+        tail[:fade] *= ramp
+        v = np.concatenate([head, tail])
     return v
 
 
@@ -32,9 +41,9 @@ def duck(voice):
     return 1 - 0.75 * np.clip(on, 0, 1)
 
 
-def use_voice(path, offset, mute=()):
+def use_voice(path, offset, mute=(), cut=()):
     """Stimme in music()/sfx() von spot2 einhängen – beide Exporte (mit/ohne Musik) bekommen sie."""
-    voice = load_voice(path, mute)
+    voice = load_voice(path, mute, cut)
     _music, _sfx = s.music, s.sfx
 
     def music(dur, with_drums=True):

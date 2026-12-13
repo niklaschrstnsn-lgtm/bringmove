@@ -7,7 +7,11 @@ Die Zeiten passen zur ElevenLabs-Aufnahme vom 11.12.2026 (Stimme „Marcus“), 
   Mach ein Foto, stell deine Transportanfrage und erhalte Angebote von Fahrern aus deiner Nähe. |
   Du entscheidest, wer deinen Auftrag übernimmt. | Geprüfte Fahrer aus Darmstadt bringen deine Sachen zu dir. |
   Abgeholt. Gebracht. Fertig! | BringMove – bald in Darmstadt. Jetzt auf die Warteliste eintragen. bringmove Punkt D E.
-Bei einer neuen Aufnahme PLAN/APP an die Sprechpausen anpassen (Stimme beginnt bei OFFSET Sekunden)."""
+Bei einer neuen Aufnahme PLAN/APP an die Sprechpausen anpassen (Stimme beginnt bei OFFSET Sekunden).
+
+Bundesweite Fassung (ohne „Darmstadt“, gleiche Aufnahme): drittes Argument `bundesweit`
+→ export/bringmove-sofa-bundesweit.mp4. Herausgeschnitten werden „aus Darmstadt“ und „Bald in Darmstadt.“ –
+Stimme: „… Geprüfte Fahrer bringen deine Sachen zu dir. … BringMove! Jetzt auf die Warteliste eintragen …“"""
 import sys
 import spot2 as s
 import stimme
@@ -33,5 +37,14 @@ s.APP = [
 ]
 
 
-stimme.use_voice(sys.argv[2], OFFSET)
+CUT = ()
+if sys.argv[3:] == ['bundesweit']:
+    # Zeiten in der Aufnahme: „aus Darmstadt“ 16,05–16,83 s, „Bald in Darmstadt.“ 22,02–23,42 s
+    CUT = [(16.05, 16.83), (22.02, 23.42)]
+    s.NAME = 'bringmove-sofa-bundesweit'
+    s.END = ('Bald in deiner Stadt.', 'Jetzt auf die Warteliste:', 'bringmove.de')
+    s.PLAN[4] = ('clip', 2.67, 13.4, [(['Geprüfte Fahrer', 'bringen es zu dir'], 1, 0.1, 2.67)])
+    s.PLAN[8] = ('end', 5.25, 25.0, [])
+
+stimme.use_voice(sys.argv[2], OFFSET, cut=CUT)
 s.build(sys.argv[1])

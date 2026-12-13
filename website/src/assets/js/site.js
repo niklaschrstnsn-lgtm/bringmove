@@ -239,7 +239,17 @@
       out.className = 'zipcheck-result';
       if (!/^\d{5}$/.test(zip)) { out.textContent = 'Bitte gib eine fünfstellige PLZ ein.'; out.classList.add('no'); input.setAttribute('aria-invalid', 'true'); input.focus(); return; }
       input.removeAttribute('aria-invalid');
-      if (DISTRICTS.has(zip)) {
+      if (CFG.waitlist) {
+        const show = name => {
+          out.innerHTML = `✓ ${zip}${name ? ' ' + esc(name) : ''}: <a href="#app">Trag dich ein</a> – je mehr aus deiner Gegend mitmachen, desto früher starten wir bei dir.`; out.classList.add('ok');
+          const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) wz.value = zip;
+        };
+        if (CFG.preview) show(DISTRICTS.get(zip));
+        else fetch(`${CFG.apiBase}/api/places/${zip}?source=website`).then(r => r.ok ? r.json() : null).then(p => {
+          if (p && p.known === false) { out.textContent = 'Diese PLZ kennen wir nicht. Bitte prüfe sie noch einmal.'; out.classList.add('no'); }
+          else show(p?.name || DISTRICTS.get(zip));
+        }).catch(() => show(DISTRICTS.get(zip)));
+      } else if (DISTRICTS.has(zip)) {
         out.innerHTML = `✓ ${zip} ${DISTRICTS.get(zip)} liegt im Startgebiet. <a href="#app">Jetzt eintragen</a> und zum Start Bescheid bekommen.`; out.classList.add('ok');
         const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) wz.value = zip;
         $(`.map-pt[data-zip="${zip}"]`)?.classList.add('is-hit');
@@ -325,7 +335,10 @@
           return;
         }
         const name = body.firstName ? `, ${esc(body.firstName)}` : '';
-        const area = data.inArea
+        const town = data.district ? ` (${esc(data.district)})` : '';
+        const area = CFG.waitlist
+          ? `Deine PLZ: ${esc(body.zip)}${town}. Je mehr Leute sich aus deiner Gegend eintragen, desto früher starten wir dort.`
+          : data.inArea
           ? `Die PLZ ${esc(body.zip)} liegt im Startgebiet${data.district ? ` (${esc(data.district)})` : ''}.`
           : `Die PLZ ${esc(body.zip)} liegt noch nicht im Startgebiet – wir melden uns trotzdem, sobald BringMove dorthin kommt.`;
         const what = { driver: 'sobald die Fahrer-Registrierung in der App startet', company: 'sobald sich Transportunternehmen in der App registrieren können', customer: 'sobald du die App nutzen kannst', market: 'sobald der Marktplatz in deiner Region startet' }[r];
