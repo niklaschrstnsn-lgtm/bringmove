@@ -12,7 +12,7 @@ export function TradeGuide() {
   return (
     <View style={{ gap: 6 }}>
       <T w="bold" color={C.navy}>So meldest du ein Kleingewerbe an</T>
-      {['Online beim Gewerbeamt deiner Stadt (in Darmstadt über das Serviceportal der Stadt) oder vor Ort.',
+      {['Online beim Gewerbeamt deiner Stadt oder Gemeinde (meist über deren Serviceportal) oder vor Ort.',
         'Als Tätigkeit z. B. „Transport- und Kurierdienstleistungen mit eigenem Pkw/Transporter (bis 3,5 t)“.',
         'Dauert etwa 15 Minuten, die Gebühr liegt meist bei 20–60 €.',
         'Danach schickt dir das Finanzamt einen Fragebogen. Als Kleinunternehmer musst du keine Umsatzsteuer berechnen.'].map((t, i) =>

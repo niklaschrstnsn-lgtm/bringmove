@@ -80,6 +80,8 @@ export const config = {
   betaCode: (env.BETA_CODE ?? '').trim(),
   /** AGB veröffentlicht? Im Vorstart (LAUNCH_MODE=waitlist) gibt es noch keine AGB-Seite → Testphasen-Zustimmung statt AGB */
   termsLive: env.LAUNCH_MODE !== 'waitlist',
+  /** Aktuelle AGB-Fassung: bei geänderten AGB hochzählen → alle Konten stimmen beim nächsten Öffnen neu zu (terms.ts) */
+  termsVersion: (env.TERMS_VERSION ?? '1').trim() || '1',
   /** „Mit Google anmelden“: OAuth-Client-ID (Typ Webanwendung) aus der Google Cloud Console; leer = aus */
   googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */

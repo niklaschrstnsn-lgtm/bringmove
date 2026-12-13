@@ -11,6 +11,7 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady } from './trade.ts';
+import { termsStamp, termsRequired, requireTerms, acceptTerms } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
@@ -94,6 +95,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       homeAddress: homeAddress(uid),
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
       unreadMessages: unreadMessages(uid),
+      termsRequired: termsRequired(u!),
     };
     if (d) {
       const pub = O.driverPublic(uid)!;
@@ -126,8 +128,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (kind !== 'customer' && !b.phone) fail(400, 'phone', 'Bitte gib eine Handynummer an, damit Kunden dich bei der Übergabe erreichen.');
     const phone = b.phone ? normPhone(String(b.phone)) : null;
     tx(() => {
-      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-        uid, role, opts.email, opts.passwordHash, opts.firstName, opts.lastName, phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now(), now());
+      run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, terms_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        uid, role, opts.email, opts.passwordHash, opts.firstName, opts.lastName, phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now(), termsStamp(), now());
       if (opts.googleSub) run('UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?', opts.googleSub, uid);
       if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
       if (kind === 'company') createCompany(uid, b);
@@ -187,6 +189,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/auth/logout', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE id = ?', a.sid); return { ok: true }; });
 
   app.get('/api/me', async req => me(requireAuth(req).userId));
+  /** AGB-Zustimmung nachholen (Testkonten zum offiziellen Start, neue AGB-Fassung) */
+  app.post('/api/me/terms', async req => {
+    const a = requireAuth(req);
+    if (B(req).accept !== true) fail(400, 'terms', 'Bitte stimme den AGB zu.');
+    acceptTerms(a.userId);
+    return me(a.userId);
+  });
   app.patch('/api/me', async req => {
     const a = requireAuth(req), b = B(req);
     if ('middleName' in b) run('UPDATE users SET middle_name = ? WHERE id = ?', str(b, 'middleName', { optional: true, max: 60 }) || null, a.userId);
@@ -358,7 +367,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /** Preis-Richtwert im Buchungsassistenten – auch für Gäste, nichts wird gespeichert */
   app.post('/api/orders/estimate', async req => O.estimateFor(B(req), serviceCents()));
   app.post('/api/orders', async req => {
-    const a = requireAuth(req, 'customer'); const b = B(req);
+    const a = requireAuth(req, 'customer'); const b = B(req); requireTerms(a.userId);
     // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
     const pid = b.purchaseId ? String(b.purchaseId) : null;
     if (pid) { Object.assign(b, transportFor(pid, a.userId)); delete b.listingId; }
@@ -381,7 +390,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: customerCents(f.price_cents) / 100, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
-  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
+  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
@@ -474,7 +483,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
   app.post('/api/orders/:oid/direct/decline', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.declineDirect(a, (req.params as any).oid, B(req)), a); });
-  app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); return O.makeOffer(a, (req.params as any).oid, B(req)); });
+  app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); requireTerms(a.userId); return O.makeOffer(a, (req.params as any).oid, B(req)); });
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
     app.post(`/api/orders/:oid/${path}`, async req => { const a = requireAuth(req, 'driver'); return O.orderView(fn(a, (req.params as any).oid, B(req)), a); });
@@ -727,7 +736,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
     app.get('/app/', async (_req, reply) => sendIndex(reply));
     app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
-      name: 'BringMove', short_name: 'BringMove', description: 'Transporte in Darmstadt – geprüfte Fahrer bringen deine Einkäufe.',
+      name: 'BringMove', short_name: 'BringMove', description: 'Transporte und Marktplatz – geprüfte Fahrer bringen deine Einkäufe.',
       start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1E40AF', lang: 'de',
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));

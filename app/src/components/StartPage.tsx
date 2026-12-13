@@ -40,7 +40,7 @@ export function StartPage() {
               <View style={{ backgroundColor: C.greenBg, flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, paddingHorizontal: 16 }}><IconFill name="ok" size={22} color={C.green} /><T w="bold" size={16} color={C.green}>Deine Anfrage ist gespeichert</T></View>
               <View style={{ flexDirection: 'row', gap: 14, padding: 14, alignItems: 'center' }}>
                 <Thumb uri={draft.photos?.[0]?.local ?? draft.photos?.[0]?.url} size={72} />
-                <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{draft.title || 'Dein Gegenstand'}</T><T size={13.5}>{DISTRICTS[draft.pickupZip] ?? 'Darmstadt'} → {DISTRICTS[draft.dropZip] ?? 'Darmstadt'}</T></View>
+                <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{draft.title || 'Dein Gegenstand'}</T><T size={13.5}>{DISTRICTS[draft.pickupZip] ?? (draft.pickupZip || 'Abholung')} → {DISTRICTS[draft.dropZip] ?? (draft.dropZip || 'Lieferung')}</T></View>
               </View>
               <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}>
                 <Button label="Anmelden und veröffentlichen" onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} />

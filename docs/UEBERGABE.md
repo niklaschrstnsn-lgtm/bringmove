@@ -34,7 +34,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **Marktplatz:** feste Suchleiste mit Live-Suche, „Zuletzt gesucht“, Vorschläge beim Tippen, Kategorie-Kacheln mit Symbolen, eigene Seite „Standort & Umkreis“ mit Karte und Schieberegler. Am 09.12. aufgeräumt: Sortierung im Filter, keine Fußknöpfe für Kunden.
 - **Intro** neu: weißer Grund, Logo baut sich Stück für Stück auf (Striche → Paket → Route → Nadel → Schriftzug).
 - **Preis-Richtwert** für Kunden vor dem Veröffentlichen („Richtwert: ca. X – Y €“).
-- **AGB in der Testphase (Entscheidung Eigentümer 09.12.2026):** Keine AGB-Links, stattdessen „Ich nehme an der Testphase teil …“. Zum offiziellen Start erscheinen AGB automatisch wieder (`LAUNCH_MODE` entfernen) – **dann müssen alle Testkonten den AGB noch zustimmen** (noch nicht gebaut).
+- **AGB in der Testphase (Entscheidung Eigentümer 09.12.2026):** Keine AGB-Links, stattdessen „Ich nehme an der Testphase teil …“. Zum offiziellen Start erscheinen AGB automatisch wieder (`LAUNCH_MODE` entfernen) – **dann müssen alle Testkonten den AGB noch zustimmen** – seit 13.12.2026 gebaut: die App fragt automatisch beim nächsten Öffnen (`terms.ts`, `TermsGate.tsx`).
 - Ein externer Testbericht (09.12.) wurde abgearbeitet. Bewusst **nicht** umgesetzt: Beispiel-Inserate oder Beispiel-Bewertungen (keine Fake-Daten), öffentliche Testkonten.
 - Ein Backend-Test schlägt selten einmal fehl (Uhrzeit-abhängig), danach erneut laufen lassen.
 
@@ -48,7 +48,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 5. **Vor dem offiziellen Start:**
    - Stripe-Konto (Kundenzahlung)
    - Fragebogen zur steuerlichen Erfassung (ELSTER), Kleinunternehmer ja/nein (Gewerbe ist angemeldet)
-   - AGB anwaltlich prüfen lassen, dann AGB-Zustimmung für Testkonten bauen
+   - AGB anwaltlich prüfen lassen (die Zustimmung der Testkonten holt die App danach selbst ein)
    - Transportversicherung
    - App auf einem echten Handy testen (bisher nur Web)
    - Optional: Google-Anmeldung (`GOOGLE_CLIENT_ID`)

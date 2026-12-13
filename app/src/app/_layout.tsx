@@ -14,6 +14,7 @@ import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
 import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, queryClient, useSession, useNotificationToasts } from '@/lib/session';
 import { Intro } from '@/components/Intro';
+import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -28,6 +29,7 @@ function Root() {
   if (!ready || !fonts) return null; // natives Startbild bleibt sichtbar
   return <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#fff' }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+    <TermsGate />
     {intro && <Intro onDone={done} />}
     <StatusBar style={intro ? 'light' : 'dark'} />
   </>;

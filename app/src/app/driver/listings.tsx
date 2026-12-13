@@ -20,7 +20,7 @@ export default function MyListings() {
         <T size={16}>Biete dich zu einem festen Preis an. Kunden buchen dich direkt oder schreiben dich vorher an. Du bestätigst jede Buchung selbst.</T></View>
       {!verified && <Info>Angebote kannst du nach erfolgreicher Prüfung veröffentlichen.</Info>}
       {!q.data ? <Loading /> : q.data.length === 0
-        ? <Empty icon="truck" title="Noch keine Angebote" text="Zum Beispiel: „Kleintransport in Darmstadt, bis Größe M, 25 €“." />
+        ? <Empty icon="truck" title="Noch keine Angebote" text="Zum Beispiel: „Kleintransport in der Stadt, bis Größe M, 25 €“." />
         : q.data.map(l => <ListingCard key={l.id} l={l} showStatus onPress={() => router.push({ pathname: '/driver/listing', params: { id: l.id } })} />)}
       {active >= 5 && <Info tone="grey">Du hast 5 aktive Angebote. Pausiere eines, um ein neues zu veröffentlichen.</Info>}
       <Info tone="grey">Vom Festpreis geht wie bei jedem Auftrag die Vermittlungsprovision von 10 % ab.</Info>
