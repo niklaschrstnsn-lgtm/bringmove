@@ -52,11 +52,11 @@ def kunden():
     d = ImageDraw.Draw(im)
     y = headline(d, ['Gekauft – aber', 'kein Transporter?'], 610, 82, 1)
     f = s.font(40, False)
-    for t in ['Geprüfte Fahrer aus Darmstadt holen', 'es ab und bringen es zu dir.', 'Festpreis, den du vorher kennst.']:
+    for t in ['Geprüfte Fahrer aus deiner Region holen', 'es ab und bringen es zu dir.', 'Festpreis, den du vorher kennst.']:
         d.text((70, y + 10), t, font=f, fill=(219, 228, 255)); y += 54
     p = phone(os.path.join(s.SHOTS, '03-angebote.png'), 330)
     im.paste(p, (W - p.width - 40, 1020), p) if False else None
-    pill(im, 'Bald in Darmstadt · bringmove.de', 1170, 50)
+    pill(im, 'Bald in deiner Stadt · bringmove.de', 1170, 50)
     logo = Image.open(s.LOGO).convert('RGBA'); logo = logo.resize((360, int(logo.height * 360 / logo.width)))
     white = Image.new('RGBA', logo.size, (255, 255, 255, 255)); white.putalpha(logo.getchannel('A'))
     im.paste(white, (60, 50), white)
@@ -72,7 +72,7 @@ def fahrer():
     d = ImageDraw.Draw(im)
     y = headline(d, ['Dein Auto. Deine Zeit.', 'Dein Nebenverdienst.'], 660, 80, 1)
     f = s.font(40, False)
-    for t in ['Fahrer & Transportunternehmen gesucht:', 'Aufträge in Darmstadt, du machst den Preis.']:
+    for t in ['Fahrer & Transportunternehmen gesucht:', 'Aufträge in deiner Nähe, du machst den Preis.']:
         d.text((70, y + 10), t, font=f, fill=(219, 228, 255)); y += 54
     pill(im, 'Jetzt vormerken · bringmove.de/fahrer', 1170, 48)
     logo = Image.open(s.LOGO).convert('RGBA'); logo = logo.resize((360, int(logo.height * 360 / logo.width)))
