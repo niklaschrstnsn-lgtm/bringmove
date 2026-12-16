@@ -90,6 +90,45 @@ export function adLinkOk(raw: string) {
   try { const h = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`).hostname.toLowerCase(); return AD_DOMAINS.some(d => h === d || h.endsWith(`.${d}`)); } catch { return false; }
 }
 
+/** Name des Marktplatzes zum Link (für „Link von Kleinanzeigen erkannt“) */
+export function adSiteName(raw: string): string | null {
+  try {
+    const h = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`).hostname.toLowerCase();
+    const names: [string, string][] = [['kleinanzeigen.de', 'Kleinanzeigen'], ['ebay-kleinanzeigen.de', 'Kleinanzeigen'], ['ebay.de', 'eBay'], ['ebay.com', 'eBay'], ['facebook.com', 'Facebook Marketplace'], ['fb.com', 'Facebook Marketplace'], ['vinted.de', 'Vinted'], ['markt.de', 'markt.de']];
+    return names.find(([d]) => h === d || h.endsWith(`.${d}`))?.[1] ?? null;
+  } catch { return null; }
+}
+
+// Stichwörter → Kategorie und ungefähre Größe (nur Vorschlag, der Kunde prüft)
+const GUESS: [RegExp, string, 'XS' | 'S' | 'M' | 'L'][] = [
+  [/\b(sofa|couch|ecksofa|schlafsofa|kleiderschrank|schrank|bett|boxspring|matratze|wohnwand|sideboard|vitrine)/, 'Möbel', 'L'],
+  [/\b(kommode|sessel|tisch|esstisch|schreibtisch|regal|stuhl|st(ue|ü)hle|hocker|nachttisch|couchtisch|spiegel|lampe)/, 'Möbel', 'M'],
+  [/\b(waschmaschine|trockner|k(ue|ü)hlschrank|gefrierschrank|sp(ue|ü)lmaschine|geschirrsp(ue|ü)ler|herd|backofen)/, 'Elektrogeräte', 'L'],
+  [/\b(fernseher|tv|monitor|mikrowelle|staubsauger|drucker|kaffeemaschine|pc|computer|lautsprecher|receiver)/, 'Elektrogeräte', 'M'],
+  [/\b(iphone|handy|smartphone|kopfh(oe|ö)rer|airpods|tablet|ipad|kamera|uhr|smartwatch|konsole|controller|buch|schl(ue|ü)ssel)/, 'Sonstiges', 'XS'],
+  [/\b(e-?bike|fahrrad|mountainbike|rennrad|kinderrad|laufband|ergometer|crosstrainer|hantel|kinderwagen)/, 'Fahrrad & Sport', 'M'],
+  [/\b(karton|kartons|kisten|umzugskarton)/, 'Kartons & Kisten', 'S'],
+];
+/** Vorschlag aus dem Anzeigen-Link: nur aus der Adresse selbst (Titel im Pfad), die Anzeige wird NICHT abgerufen */
+export function adGuess(raw: string): { site: string; title: string | null; category: string | null; size: 'XS' | 'S' | 'M' | 'L' | null } | null {
+  const site = adSiteName(raw); if (!site) return null;
+  let path = '';
+  try { path = decodeURIComponent(new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`).pathname); } catch { return { site, title: null, category: null, size: null }; }
+  const parts = path.split('/').filter(Boolean);
+  // Kleinanzeigen: /s-anzeige/<titel>/<id>-… · eBay: /itm/<titel>/<id> · Vinted: /items/<id>-<titel> · markt.de: …/<titel>/a/<id>
+  let slug = '';
+  const at = (k: string) => { const i = parts.indexOf(k); return i >= 0 ? parts[i + 1] ?? '' : ''; };
+  if (site === 'Kleinanzeigen') slug = at('s-anzeige');
+  else if (site === 'eBay') slug = at('itm');
+  else if (site === 'Vinted') slug = at('items').replace(/^\d+-?/, '');
+  else if (site === 'markt.de') slug = parts.find(x => /[a-z]-[a-z]/i.test(x) && !/^\d+$/.test(x)) ?? '';
+  const words = /^\d+$/.test(slug) ? '' : slug.replace(/[-_+]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const title = words.length >= 3 ? (words[0].toUpperCase() + words.slice(1)).slice(0, 80) : null;
+  const low = (words || '').toLowerCase();
+  const hit = low ? GUESS.find(([re]) => re.test(low)) : undefined;
+  return { site, title, category: hit?.[1] ?? null, size: hit?.[2] ?? null };
+}
+
 /** Begrüßung nach Uhrzeit in Darmstadt: Guten Morgen (5–11), Guten Tag (11–18), Guten Abend (18–23), nachts „Hallo“ */
 export function greeting(ts: number, name?: string | null) {
   const h = Number(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).formatToParts(ts).find(x => x.type === 'hour')?.value ?? 12);
