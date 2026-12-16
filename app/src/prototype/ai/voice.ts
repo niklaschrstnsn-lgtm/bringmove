@@ -17,6 +17,9 @@ let tts: any = null;
 let browserRec: any = null;
 let state: State = 'off';
 let sink: Sink | null = null;
+/** bereits fest erkannte Sätze des laufenden Diktats (onFinal liefert sie einzeln) */
+let acc = '';
+const join = (a: string, b: string) => [a, b].map(x => x.trim()).filter(Boolean).join(' ');
 const watchers = new Set<() => void>();
 const notify = () => watchers.forEach(w => w());
 const setState = (s: State) => { const was = state; state = s; notify(); if (was === 'listening' && s !== 'listening') { const k = sink; sink = null; k?.onEnd(); } };
@@ -30,8 +33,8 @@ function boot() {
     g.claude.use('dictation').then((d: any) => {
       if (!d) return;
       dictation = d;
-      d.onPartial(({ text }: { text: string }) => sink?.onText(text, false));
-      d.onFinal(({ text }: { text: string }) => sink?.onText(text, true));
+      d.onPartial(({ text }: { text: string }) => sink?.onText(join(acc, text), false));
+      d.onFinal(({ text }: { text: string }) => { acc = join(acc, text); sink?.onText(acc, true); });
       d.onState(({ state: s }: { state: string }) => setState(s === 'listening' ? 'listening' : 'idle'));
       setState('idle');
     }).catch(() => {});
@@ -45,8 +48,15 @@ export function useVoice() {
   useEffect(() => { boot(); const w = () => bump(n => n + 1); watchers.add(w); Promise.resolve().then(w); return () => { watchers.delete(w); }; }, []);
   const s = state;
   const start = (target: Sink) => {
-    sink = target;
-    if (dictation) { dictation.start().catch(() => { sink = null; setState('idle'); }); return; }
+    sink = target; acc = '';
+    if (dictation) {
+      dictation.start().catch((e: any) => {
+        sink = null;
+        // „nein“ der Person: Diktat nicht erneut anbieten
+        if (e?.code === 'not_granted') { dictation = null; setState(g.SpeechRecognition || g.webkitSpeechRecognition ? 'idle' : 'off'); } else setState('idle');
+      });
+      return;
+    }
     const BrowserSR = g.SpeechRecognition || g.webkitSpeechRecognition;
     if (!BrowserSR) return;
     const rec = new BrowserSR();

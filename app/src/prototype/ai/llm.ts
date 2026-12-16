@@ -70,7 +70,9 @@ export async function understand(text: string, ctx: { intent: Intent | null; slo
     const intent = INTENTS.find(i => i.id === u.intentId);
     if (intent) for (const [k, v] of Object.entries(extract(text, intent))) if (u.slots[k] == null) u.slots[k] = v;
     return u;
-  } catch {
+  } catch (e: any) {
+    // abgelehnt: nicht mehr fragen, die Regeln übernehmen
+    if (e?.code === 'not_granted') sample = null;
     return null;
   } finally { clearTimeout(timer); }
 }
