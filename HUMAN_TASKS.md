@@ -120,6 +120,12 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Der Server sichert die Datenbank jetzt täglich (7 Tage, im selben Speicher auf Render). Gegen den Ausfall des ganzen Speichers hilft nur eine Kopie woanders: in Render prüfen, ob für die Disk Snapshots aktiv sind (Dashboard → Dienst → Disks), oder später einen EU-Speicher wählen (H-15) – ich baue das Hochladen dann ein.
 - **Status:** Offen
 
+### H-21 · Erstattungen: Regeln für die Verantwortung festlegen und Fahrerklausel prüfen lassen
+- **Priorität:** hoch (vor Echtgeldbetrieb)
+- **Warum:** Die Technik für Transport-Erstattungen (PR „Transport-Erstattungen“) ordnet jede Erstattung zunächst neutral als „ungeklärt“ zu. Wann ein Fahrer haften soll, wie Teilerstattungen verteilt werden und wie Rückforderungen (Widerspruch, Frist, Verrechnung nur mit Zustimmung) in den Fahrerbedingungen stehen, musst du entscheiden und anwaltlich prüfen lassen (`docs/LEGAL_CHECKLIST.md` R-14).
+- **Außerdem:** Altfälle (Erstattungen vor dem Update) stehen in der Konsole unter „Rückforderungen“ / Cockpit als „Altfall“ – einmal ansehen und, falls nötig, neu zuordnen.
+- **Status:** Wartet auf Eigentümer
+
 ---
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

@@ -6,6 +6,7 @@ import { all, one, now } from './db.ts';
 import { berlinDate, money, place } from './domain.ts';
 import { requireStaff, permissionsOf } from './staff.ts';
 import { serviceAreas } from './serviceareas.ts';
+import { orderMoney, refundStats } from './refunds.ts';
 
 /** Mitternacht in Berlin (heute) als Zeitstempel */
 export function berlinMidnight(ts = now()) {
@@ -18,8 +19,12 @@ const n = (sql: string, ...p: any[]) => (one(sql, ...p)?.n as number) ?? 0;
 const short = (u: { first_name?: string; last_name?: string } | undefined) => u ? `${u.first_name ?? ''} ${(u.last_name ?? '').charAt(0)}.`.trim() : 'Jemand';
 
 function period(since: number) {
-  const d = one(`SELECT COUNT(*) n, COALESCE(SUM(price_cents + COALESCE(service_cents, 0)), 0) gmv, COALESCE(SUM(COALESCE(fee_cents, 0) + COALESCE(service_cents, 0)), 0) earn
-    FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since)!;
+  // Nach Erstattungen (refunds.ts): Umsatz minus erstattete Beträge, Einnahme = Provision netto + Pauschale netto − selbst getragene Erstattungen
+  const d = { n: 0, gmv: 0, earn: 0 };
+  for (const o of all(`SELECT id, price_cents, service_cents, fee_cents, driver_earning_cents FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since)) {
+    const m = orderMoney(o);
+    d.n++; d.gmv += (o.price_cents ?? 0) + (o.service_cents ?? 0) - m.refundedCents; d.earn += m.platformNetCents;
+  }
   const marketFees = n(`SELECT COALESCE(SUM(fee_cents), 0) n FROM purchases WHERE paid_at >= ? AND status != 'cancelled'`, since);
   const promotions = n(`SELECT COALESCE(SUM(amount_cents), 0) n FROM item_promotions WHERE created_at >= ? AND status != 'refunded'`, since);
   return {
@@ -27,6 +32,7 @@ function period(since: number) {
     delivered: d.n as number, gmvCents: d.gmv as number,
     cancelled: n(`SELECT COUNT(*) n FROM orders WHERE status = 'cancelled' AND cancelled_at >= ?`, since),
     earningsCents: (d.earn as number) + marketFees + promotions, marketFeeCents: marketFees, promotionCents: promotions,
+    refundCents: Math.round(refundStats(since).amount * 100),
     newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND created_at >= ?`, since),
     newDrivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND created_at >= ?`, since),
     purchases: n('SELECT COUNT(*) n FROM purchases WHERE created_at >= ?', since),
@@ -75,6 +81,11 @@ export function cockpit(perms: string[], userId: string | null = null) {
     // eigener Zugang ohne Zwei-Faktor-Anmeldung (nicht beim Admin-Schlüssel)
     { label: 'Zwei-Faktor-Anmeldung für deinen Zugang einschalten', n: userId && !one('SELECT totp_enabled_at FROM users WHERE id = ?', userId)?.totp_enabled_at ? 1 : 0, href: '#/konto', perm: 'stats.read', hint: true },
     { label: 'Anfragen ohne Angebot seit über 2 Std.', n: n(`SELECT COUNT(*) n FROM orders o WHERE status = 'open' AND created_at < ? AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.order_id = o.id)`, t - 2 * 3600_000), href: '#/orders', perm: 'orders.read' },
+    // Transport-Erstattungen (refunds.ts): Rückforderungen brauchen immer eine menschliche Entscheidung
+    { label: 'Rückforderungen in Prüfung / mit Widerspruch', n: n(`SELECT COUNT(*) n FROM driver_claims WHERE status IN ('review','disputed')`), href: '#/claims', perm: 'payouts.manage' },
+    { label: 'Bestätigte Rückforderungen seit über 14 Tagen offen', n: n(`SELECT COUNT(*) n FROM driver_claims WHERE status = 'confirmed' AND decided_at < ?`, t - 14 * 86400_000), href: '#/claims', perm: 'payouts.manage' },
+    { label: 'Erstattungen mit ungeklärter Verantwortung', n: n(`SELECT COUNT(*) n FROM order_refunds WHERE liability = 'unclear'`), href: '#/claims', perm: 'payouts.manage' },
+    { label: 'Altfälle: Erstattung vor der Korrektur prüfen', n: n(`SELECT COUNT(*) n FROM order_refunds WHERE liability = 'legacy'`), href: '#/claims', perm: 'payouts.manage' },
   ].filter(x => x.n > 0 && perms.includes(x.perm)).map(({ perm: _p, ...x }) => x);
   return {
     at: t,

@@ -230,6 +230,15 @@ const EVENT_MAIL: Record<string, EventCfg> = {
   code_locked: { kicker: 'Sicherheitssperre', tone: 'red', icon: '!', warn: true, button: 'Auftrag ansehen', after: 'Zu deiner Sicherheit ist die Code-Eingabe gesperrt, bis unser Team den Fall geprüft hat.' },
   delivered: { kicker: 'Erledigt', tone: 'green', icon: '✓', button: 'Öffnen', price: true, after: 'Den Beleg findest du in der App beim Auftrag.' },
   refund: { kicker: 'Erstattung', tone: 'green', icon: '€', button: 'Auftrag ansehen', after: 'Die Gutschrift erscheint je nach Bank in wenigen Werktagen auf deinem Konto.' },
+  // Transport-Erstattungen für Fahrer/Unternehmen (refunds.ts) – nichts wird ohne Zustimmung verrechnet
+  refund_info: { kicker: 'Erstattung an den Kunden', tone: 'blue', icon: '€', button: 'Verdienst ansehen' },
+  claim_review: { kicker: 'Rückforderung in Prüfung', tone: 'orange', icon: '!', button: 'Ansehen und antworten',
+    steps: ['Lies die Begründung in der App unter „Verdienst“.', 'Bist du nicht einverstanden, tippe auf „Widersprechen“ und schreib, was passiert ist.', 'Ein Mensch aus unserem Team entscheidet – erst danach ist etwas offen.'] },
+  claim_confirmed: { kicker: 'Rückforderung bestätigt', tone: 'orange', icon: '!', button: 'Ansehen', after: 'Ohne deine ausdrückliche Zustimmung wird nichts mit deinen Auszahlungen verrechnet.' },
+  claim_waived: { kicker: 'Rückforderung erlassen', tone: 'green', icon: '✓', button: 'Verdienst ansehen' },
+  claim_settled: { kicker: 'Rückforderung erledigt', tone: 'green', icon: '✓', button: 'Verdienst ansehen' },
+  payout_adjusted: { kicker: 'Auszahlung angepasst', tone: 'orange', icon: '!', button: 'Verdienst ansehen' },
+  payout_offset: { kicker: 'Verrechnung', tone: 'blue', icon: '€', button: 'Verdienst ansehen' },
   // Konto und Prüfung
   verified: { kicker: 'Prüfung bestanden', tone: 'green', icon: '✓', button: 'BringMove öffnen',
     steps: ['Lege fest, wann du fährst (Profil → Verfügbarkeit).', 'Geh online – neue Anfragen in deiner Nähe erscheinen auf der Startseite.', 'Gib ein Angebot ab. Nimmt der Kunde an, bekommst du sofort Bescheid.'] },
@@ -266,6 +275,7 @@ const DEFAULT_TARGET: Record<string, string> = {
   verified: '/driver', rejected: '/driver/onboarding', suspended: '/driver', identity_ok: '/customer/request', identity_rejected: '/help', selfie_due: '/driver/selfie',
   payout_paid: '/driver/earnings', payout_failed: '/driver/payout-account', payout_account: '/driver/payout-account', team_removed: '/driver', cancelled: '/driver',
   offer_accepted: '/driver/ride', ride_assigned: '/driver/ride', rescheduled: '/driver/ride', direct_booking: '/driver',
+  refund_info: '/driver/earnings', claim_review: '/driver/earnings', claim_confirmed: '/driver/earnings', claim_waived: '/driver/earnings', claim_settled: '/driver/earnings', payout_adjusted: '/driver/earnings', payout_offset: '/driver/earnings',
 };
 
 export function eventMail(type: string, title: string, body: string, orderId?: string | null, forUserId?: string, link?: { screen: string; params?: Record<string, string> } | null): Mail | null {
