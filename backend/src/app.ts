@@ -47,6 +47,7 @@ import { registerPrivacyRoutes } from './privacy.ts';
 import { setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions, REPORT_REASONS } from './market.ts';
+import { registerReferrals, attachReferral, meReferral, referralTick } from './referrals.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
@@ -97,6 +98,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
+      referral: meReferral(uid, u!.role), // Empfehlungsprogramm: null, solange es aus ist
     };
     if (d) {
       const pub = O.driverPublic(uid)!;
@@ -134,6 +136,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (opts.googleSub) run('UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?', opts.googleSub, uid);
       if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
       if (kind === 'company') createCompany(uid, b);
+      attachReferral(uid, role, b.referralCode); // nur Kunden, nur wenn das Programm aktiv ist; ungültige Codes werden ignoriert
       postMessage(`support:${uid}`, null, kind === 'company' ? 'Willkommen bei BringMove! Bei Fragen zur Prüfung deines Unternehmens sind wir hier für dich da.' : 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
     });
     if (!opts.googleSub) await sendVerification(uid);
@@ -719,6 +722,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerSellerPayoutRoutes(app);
 
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
+  registerReferrals(app);
+  registerJob('referrals.tick', 'Empfehlungen: Gutschriften nach Wartefrist, Ablauf, Verfall', 60 * 60_000, () => referralTick());
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());

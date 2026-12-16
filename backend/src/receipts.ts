@@ -31,6 +31,8 @@ export function receipt(orderId: string, userId: string) {
     // Kunde: Endpreis inkl. Servicepauschale; Anbieter: sein Preis
     price: role === 'customer' ? orderCustomerCents(o!)! / 100 : price,
     ...(role === 'customer' && service > 0 ? { serviceFee: service } : {}),
+    // Guthaben (Empfehlungsprogramm) auf die Servicepauschale angerechnet; der Fahrerpreis bleibt gleich
+    ...(role === 'customer' && (o!.credit_cents ?? 0) > 0 ? { credit: o!.credit_cents / 100, paid: (orderCustomerCents(o!)! - o!.credit_cents) / 100 } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
     ...(role === 'provider' ? { fee, feePercent: config.platformFeePercent, net: Math.round((price - fee) * 100) / 100 } : {}),
     payment: role === 'customer' ? paymentOut(o!.id) : null,

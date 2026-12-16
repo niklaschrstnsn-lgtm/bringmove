@@ -88,6 +88,11 @@ export const config = {
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */
   serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
+  /** Empfehlungsprogramm (referrals.ts): serverseitiger Hauptschalter, Standard AUS. Wirkt nur mit echtem Zahlungsanbieter. */
+  referralsEnv: env.REFERRALS === 'on',
+  /** Geschätzte Zahlungsgebühr (nur zur Margen-Sicherung bei Guthaben-Einlösung) – echte Werte aus dem Anbietervertrag eintragen */
+  paymentFeeFixedCents: Number(env.PAYMENT_FEE_FIXED_CENTS ?? 30),
+  paymentFeePercent: Number(env.PAYMENT_FEE_PERCENT ?? 1.5),
   minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),
   /** Schlüssel zum Verschlüsseln gespeicherter IBANs (Standard: abgeleitet vom JWT_SECRET) */
   payoutKey: env.PAYOUT_ENCRYPTION_KEY ?? '',

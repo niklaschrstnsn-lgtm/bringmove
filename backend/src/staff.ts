@@ -17,6 +17,7 @@ import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
 import { encrypt, decrypt } from './payouts.ts';
 import { driverModes, MODE_LABEL } from './modes.ts';
 import { listPayments, refundOrder } from './payments.ts';
+import { onOrderRefund } from './referrals.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -26,7 +27,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 
 const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read', 'market.read'],
   support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate', 'market.moderate'],
-  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage', 'market.business'],
+  admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage', 'market.business', 'referrals.manage'],
   owner: ['staff.manage', 'system.manage'],
 };
 export function permissionsOf(role: StaffRole) {
@@ -514,7 +515,10 @@ export function registerStaffRoutes(app: FastifyInstance) {
   app.post('/api/staff/payments/:oid/refund', async req => {
     const s = requireStaff(req, 'payouts.manage'); const oid = P(req).oid;
     const reason = str(B(req), 'reason', { min: 5, max: 200 });
+    const b = B(req);
     const cents = refundOrder(oid);
+    // Empfehlungsprogramm: qualifizierender Auftrag erstattet → Reklamation (nur nicht eingelöstes Guthaben) oder Missbrauch
+    onOrderRefund(oid, { kind: b.referralCase === 'abuse' ? 'abuse' : 'complaint', reason: `Erstattung: ${reason}`, actor: s });
     const o = one('SELECT customer_id, title FROM orders WHERE id = ?', oid)!;
     notify(o.customer_id, { orderId: oid, type: 'refund', title: 'Zahlung erstattet', body: `Für „${o.title}“ wurden ${(cents / 100).toFixed(2).replace('.', ',')} € erstattet.`, important: true });
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', oid, 'Zahlung erstattet (Support)', now());

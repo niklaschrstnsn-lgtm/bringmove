@@ -277,6 +277,60 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Empfehlungsprogramm „Freunde werben Freunde“ (referrals.ts) – standardmäßig AUS.
+    // Guthabenbuch (credit_ledger) wird nie geändert, nur ergänzt; eindeutiger Schlüssel verhindert Doppelbuchungen.
+    id: '2026-12-16-02-referrals',
+    up: db => {
+      const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map(c => c.name);
+      if (!cols('users').includes('referral_code')) db.exec('ALTER TABLE users ADD COLUMN referral_code TEXT');
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code) WHERE referral_code IS NOT NULL');
+      if (!cols('orders').includes('credit_cents')) db.exec('ALTER TABLE orders ADD COLUMN credit_cents INTEGER NOT NULL DEFAULT 0');
+      db.exec(`CREATE TABLE IF NOT EXISTS referrals (
+        id TEXT PRIMARY KEY,
+        referrer_id TEXT NOT NULL REFERENCES users(id),
+        referee_id TEXT NOT NULL UNIQUE REFERENCES users(id),
+        code TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending','waiting','budget','review','granted','rejected','expired','reversed')),
+        order_id TEXT REFERENCES orders(id),
+        delivered_at INTEGER, due_at INTEGER, granted_at INTEGER, closed_at INTEGER,
+        flag TEXT, reason TEXT,
+        test INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals(referrer_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_referrals_status ON referrals(status)');
+      db.exec(`CREATE TABLE IF NOT EXISTS credit_ledger (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        kind TEXT NOT NULL CHECK (kind IN ('bonus','redeem','return','reversal','expire')),
+        amount_cents INTEGER NOT NULL,
+        budget_cents INTEGER NOT NULL DEFAULT 0,
+        lot_id TEXT NOT NULL,
+        expires_at INTEGER,
+        order_id TEXT, referral_id TEXT,
+        uniq TEXT NOT NULL UNIQUE,
+        note TEXT, actor TEXT,
+        test INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_credit_user ON credit_ledger(user_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_credit_lot ON credit_ledger(lot_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_credit_order ON credit_ledger(order_id)');
+      db.exec(`CREATE TABLE IF NOT EXISTS referral_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        enabled INTEGER NOT NULL DEFAULT 0,
+        referrer_cents INTEGER NOT NULL DEFAULT 500,
+        referee_cents INTEGER NOT NULL DEFAULT 500,
+        budget_cents INTEGER NOT NULL DEFAULT 15000,
+        updated_at INTEGER, updated_by TEXT
+      )`);
+      db.exec('INSERT OR IGNORE INTO referral_settings (id, enabled) VALUES (1, 0)');
+      db.exec('CREATE TABLE IF NOT EXISTS referral_blocks (user_id TEXT PRIMARY KEY REFERENCES users(id), reason TEXT NOT NULL, actor TEXT, created_at INTEGER NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS referral_phone_hashes (hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL)');
+      db.exec('CREATE TABLE IF NOT EXISTS credit_reminders (lot_id TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

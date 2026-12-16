@@ -38,6 +38,9 @@ const stripeProvider: Provider = {
 };
 export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : testProvider);
 
+/** Wer auf Freigabe/Erstattung reagieren muss (z. B. Guthaben zurückgeben, referrals.ts) – ohne Importkreis */
+export const paymentListeners: ((orderId: string, what: 'released' | 'refunded') => void)[] = [];
+const emitPayment = (orderId: string, what: 'released' | 'refunded') => { for (const l of paymentListeners) { try { l(orderId, what); } catch (e) { console.error('paymentListener:', (e as Error).message); } } };
 const latest = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
 
 /** Bei Bestätigung eines Auftrags: Kundenbetrag vormerken (vor dem Bestätigen aufrufen – scheitert es, bleibt der Auftrag offen) */
@@ -61,6 +64,7 @@ export function releaseOrder(orderId: string) {
   if (!pay || pay.status !== 'authorized') return;
   provider().release(pay.provider_ref);
   run(`UPDATE payments SET status = 'released', updated_at = ? WHERE id = ?`, now(), pay.id);
+  emitPayment(orderId, 'released');
 }
 /** Support: eingezogene Zahlung erstatten (ganz) */
 export function refundOrder(orderId: string) {
@@ -68,6 +72,7 @@ export function refundOrder(orderId: string) {
   if (pay!.status !== 'captured') fail(409, 'state', 'Erstattet werden kann nur eine eingezogene Zahlung.');
   provider().refund(pay!.provider_ref, pay!.amount_cents);
   run(`UPDATE payments SET status = 'refunded', refunded_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay!.id);
+  emitPayment(orderId, 'refunded');
   return pay!.amount_cents;
 }
 
@@ -79,6 +84,8 @@ export function paymentOut(orderId: string) {
   return { status: p.status as PaymentStatus, label: LABEL[p.status as PaymentStatus], amount: p.amount_cents / 100, test: !!p.test, provider: p.provider, at: p.updated_at };
 }
 /** Ist der Verdienst aus diesem Auftrag schon „echt“? Alte Aufträge ohne Zahlung zählen wie bisher. */
+/** Letzte Zahlung eines Auftrags (für die Prüfung „echt bezahlt?“ im Empfehlungsprogramm) */
+export const latestPayment = (orderId: string) => latest(orderId);
 export const earningReleased = (orderId: string) => { const p = latest(orderId); return !p || p.status === 'captured'; };
 
 export function listPayments(status?: string) {

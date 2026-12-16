@@ -10,6 +10,7 @@ import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { authorizeOrder, captureOrder, releaseOrder, paymentOut } from './payments.ts';
+import { creditFor, redeemForOrder } from './referrals.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { avatarUrlOf, bioOf } from './profile.ts';
@@ -116,6 +117,8 @@ export function orderView(o: Row, auth: Auth) {
       pickupPhotos: photos(o.id, 'pickup'), deliveryPhotos: photos(o.id, 'delivery'),
       thread: o.driver_id ? `order:${o.id}` : null,
       payment: paymentOut(o.id),
+      // Guthaben aus dem Empfehlungsprogramm (mindert nur die Servicepauschale); zu zahlen = price − credit
+      credit: (o.credit_cents ?? 0) / 100,
     });
   } else if (isDriver) {
     Object.assign(base, {
@@ -269,7 +272,9 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
 
 /** Auftrag mit einem Angebot bestätigen: übrige Angebote ablehnen, Chat starten, Abholcode an den Verkäufer */
 function confirmWithOffer(o: Row, f: Row, eventText: string) {
-  authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents)); // Zahlung vormerken (scheitert sie, bleibt alles offen)
+  // Guthaben (Empfehlungsprogramm): mindert nur die Servicepauschale – Fahrerpreis und Fahrerverdienst bleiben unverändert
+  const credit = creditFor(o.customer_id, f.price_cents, serviceCents());
+  authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents) - credit); // Zahlung vormerken (scheitert sie, bleibt alles offen)
   const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
@@ -277,6 +282,7 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
     // Vereinbart ist die Helferzahl aus dem Angebot
     if (f.helpers != null) run('UPDATE orders SET helpers = ? WHERE id = ?', f.helpers, o.id);
     run('UPDATE orders SET mode = ? WHERE id = ?', f.mode ?? 'car', o.id);
+    if (credit > 0 && redeemForOrder(o.customer_id, o.id, credit, id('ck')) !== credit) fail(409, 'credit_changed', 'Dein Guthaben hat sich gerade geändert. Bitte versuche es noch einmal.');
     event(o.id, eventText);
     // Andere offene Angebote des Fahrers im selben Zeitfenster zurückziehen (keine Doppelbuchung)
     if (slotTaken(f.driver_id, o.win_date, o.win_slot)) for (const x of all(`SELECT f.id, f.order_id FROM offers f JOIN orders o2 ON o2.id = f.order_id WHERE f.driver_id = ? AND f.status = 'pending' AND f.order_id != ? AND o2.win_date = ? AND o2.win_slot = ?`, f.driver_id, o.id, o.win_date, o.win_slot)) {
