@@ -53,3 +53,31 @@ Tests: `e2e/tests/prototype/rules.spec.ts` (Matching, Tageslimit, Preisregel, Na
 
 ## Wichtige Dateien
 `store.tsx` (Zustand, Abläufe, Simulation) · `adapter.ts` (Schnittstelle, Rückfragen, Antwortzuordnung) · `ai/intents.ts` (Absichten) · `ai/proposals.ts` (Vorschläge, Selbstabholung) · `ai/reasoning.ts` (Abwägen) · `ai/network.ts` + `data/capabilities.ts` (gegenseitiges Matching) · `project.ts` (Projekte, Teile, Belege) · `ai/voice.ts`, `ai/llm.ts` (Sprechen, Verstehen) · `screens/*` (Bildschirme).
+
+## Offene Punkte aus der Prüfung vom 16.12.2026
+Gefunden, noch **nicht** behoben. Behebung erst nach Freigabe des Verbesserungsplans (`docs/PROTOTYP_VERBESSERUNGSPLAN.md`).
+
+| Nr. | Bereich | Befund |
+|---|---|---|
+| D1 | Datenschutz | Auf Start und im Assistenten kein Hinweis vor der ersten Nutzung von Mikrofon bzw. Claude; Quelle erst während des Zuhörens, „verstanden mit Claude“ erst danach. |
+| D2 | Datenschutz | Der Senior-Schalter „Spracheingabe erlauben“ gilt nur in der Senior-Ansicht. |
+| D3 | Datenschutz | Wer das Diktat-Audio verarbeitet und ob es gespeichert wird, ist nicht dokumentiert (offene Frage). |
+| D4 | Datenschutz | An Claude gehen alle bisherigen Angaben mit (auch Adresse, Grußkartentext); Vorlesen kann die Adresse enthalten. |
+| D5 | Datenschutz | Adressen und Grußkartentexte bleiben ohne Frist im Browser, bis „Demo zurücksetzen“. |
+| S1 | Simulation | Selbst abgegebene Angebote (Anbieter-Rolle) haben im Projekt kein „Simuliert“-Etikett. |
+| S2 | Simulation | Erfolgsmeldung „… haben den Auftrag jetzt in ihrem Anbieterbereich“ klingt nach echter Benachrichtigung. |
+| S3 | Simulation | „N Fahrer können heute liefern“ klingt nach echter Verfügbarkeit und stimmt nicht, wenn „Morgen“ gewählt ist. |
+| Z1 | Aufträge/Zahlung | Keine Stornierung, Teilerstattung, Absage nach Buchung oder Ersatzanbieter. |
+| Z2 | Aufträge/Zahlung | Belegkarten tragen selbst keinen Vermerk „Test – keine Zahlung“. |
+| Z3 | Aufträge/Zahlung | Der Kauf-Teil wird nie ein Auftrag mit Status. |
+| Z4 | Aufträge/Zahlung | Montage: Gebühr (Annahme 12 %, **nicht beschlossen**) steckt im Monteurpreis und ist für die Kundin nicht als eigener Bestandteil sichtbar. |
+| Z5 | Aufträge/Zahlung | Die Simulation läuft immer erfolgreich durch, kein Störfall. |
+| M1 | Matching | Regeltext „zweite Welle nach 30 Minuten“, Code lädt erst nach, wenn alle geantwortet haben. |
+| M2 | Matching | Einladungen der zweiten Welle zählen nicht zum Tageslimit und werden nicht neu geprüft (Pause, Kapazität). |
+| M3 | Matching | Gewichtung (Nähe 30, Bewertung 25 …) ist eine unbegründete Annahme. |
+| B1 | Bedienbarkeit | Bekommt ein Teil kein Angebot, bleibt das Projekt hängen (kein Weglassen, keine neue Suche). |
+| B2 | Bedienbarkeit | Nach der Buchung kein Fahrer- oder Monteurwechsel. |
+| B3 | Bedienbarkeit | Viel Schrift in 12–12,5 pt, Fachbegriffe („Welle“, „Matching“, „Servicepauschale“). |
+| T1 | Technik | Die Prototyp-Seiten laden über `ui.tsx`/`Start.tsx` das echte Anmeldemodul mit (fragt `/me` nur mit Anmeldung). |
+| T2 | Technik | Bei einem Merge käme der Prototyp-Code ins Bundle der regulären App (nur per Weiterleitung gesperrt). |
+| T3 | Technik | Nicht automatisch getestet: Claude, Diktat, Vorlesen, Strecken-Fahrer, zweite Welle im Klickablauf, Senior-Ansicht mit Angehörigen. |
