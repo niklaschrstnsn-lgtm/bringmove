@@ -248,8 +248,10 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
     run(`INSERT INTO order_refunds (id, order_id, payment_id, amount_cents, price_part_cents, service_part_cents, liability, case_id, reason, actor, idem_key, created_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rid, orderId, pay!.id, amount, split.pricePart, split.servicePart, liability, caseId, reason, staff?.label ?? 'System', idemKey, now(), now());
     run('INSERT INTO refund_liability_log (refund_id, from_liability, to_liability, reason, actor, created_at) VALUES (?, NULL, ?, ?, ?, ?)', rid, liability, liabilityNote, staff?.label ?? 'System', now());
-    run(`UPDATE payments SET refunded_cents = refunded_cents + ?, status = ?, refunded_at = ?, updated_at = ? WHERE id = ?`,
-      amount, full ? 'refunded' : 'captured', now(), now(), pay!.id);
+    // Schutz gegen parallele oder doppelte Erstattungen: nur buchen, wenn seit der Prüfung niemand anderes erstattet hat
+    const upd = run(`UPDATE payments SET refunded_cents = refunded_cents + ?, status = ?, refunded_at = ?, updated_at = ? WHERE id = ? AND refunded_cents = ? AND status = 'captured'`,
+      amount, full ? 'refunded' : 'captured', now(), now(), pay!.id, pay!.refunded_cents ?? 0);
+    if (!upd.changes) fail(409, 'refund_conflict', 'Für diese Zahlung wurde gerade eine andere Erstattung gebucht. Bitte lade die Seite neu und prüfe den Betrag.');
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId,
       `${full ? 'Zahlung erstattet' : 'Teilerstattung'}: ${money(amount)} (Verantwortung: ${LIABILITY_LABEL[liability]})`, now());
     notify(o!.customer_id, { orderId, type: 'refund', title: full ? 'Zahlung erstattet' : 'Teilbetrag erstattet', important: true,

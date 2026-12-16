@@ -372,3 +372,37 @@ test('Belege zeigen Original und tatsächlichen Stand nach Teilerstattung (Kunde
   assert.equal(f2.current.fee, 7, '10 % von 70 € verbleibendem Preis'); assert.equal(f2.current.net, 63); assert.equal(f2.current.inReview, 0);
   checkBalance(a);
 });
+
+test('Parallele Erstattungen: gleichzeitige Anfragen buchen nie mehr als bezahlt, keine doppelte Erstattung', async () => {
+  const d = await newDriver();
+  const a = delivered(d.uid, 5000);
+  const full = await Promise.all([1, 2, 3].map(() => refund(a, { reason: 'Doppelklick in der Konsole', liability: 'unclear' })));
+  assert.deepEqual(full.map(r => r.status).sort(), [200, 409, 409]);
+  assert.equal(one('SELECT COUNT(*) n FROM order_refunds WHERE order_id = ?', a)!.n, 1);
+  assert.equal(one('SELECT refunded_cents FROM payments WHERE order_id = ?', a)!.refunded_cents, 5200);
+  // Zwei Teilerstattungen gleichzeitig, zusammen mehr als der Rest: die zweite wird abgelehnt
+  const b = delivered(d.uid, 5000);
+  const part = await Promise.all([refund(b, { amount: 30, reason: 'Teil A', liability: 'unclear' }), refund(b, { amount: 30, reason: 'Teil B', liability: 'unclear' })]);
+  assert.deepEqual(part.map(r => r.status).sort(), [200, 400]);
+  assert.equal(one('SELECT refunded_cents FROM payments WHERE order_id = ?', b)!.refunded_cents, 3000);
+  checkBalance(a); checkBalance(b);
+});
+
+test('Zuordnung zu Auszahlungen: jede Auszahlung genau gedeckt, je Fahrt nie mehr als ihr Verdienst, Erstattungen ändern bezahlte Positionen nicht', async () => {
+  const d = await newDriver();
+  const a = delivered(d.uid, 10000), b = delivered(d.uid, 4000), c = delivered(d.uid, 6000);
+  await refund(b, { amount: 20, reason: 'Teil ungeklärt', liability: 'unclear' });
+  const p1 = (await call('POST', '/driver/payouts', d.token)).body; await call('POST', `/admin/payouts/${p1.id}/paid`, 'KEY');
+  assert.equal(p1.amount, 180);
+  const items = (pid: string) => all('SELECT * FROM payout_items WHERE payout_id = ?', pid);
+  assert.equal(items(p1.id).reduce((s, i) => s + i.amount_cents, 0), 18000);
+  for (const [oid, e] of [[a, 9000], [b, 3600], [c, 5400]] as const)
+    assert.equal(one(`SELECT COALESCE(SUM(amount_cents),0) s FROM payout_items WHERE order_id = ? AND kind = 'earning'`, oid)!.s, e);
+  // Nach der Auszahlung: Erstattung mit Verantwortung Fahrer → nur Forderung, die gebuchten Positionen bleiben
+  const snap = JSON.stringify(items(p1.id));
+  await refund(c, { reason: 'Verlust', liability: 'driver', liabilityNote: 'Zustellung nicht nachgewiesen' });
+  assert.equal(JSON.stringify(items(p1.id)), snap);
+  assert.equal((await earnings(d.token)).available, 0);
+  assert.equal(claimOf(c).amount_cents, 5400);
+  for (const o of [a, b, c]) checkBalance(o);
+});

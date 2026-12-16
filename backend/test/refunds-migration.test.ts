@@ -11,7 +11,7 @@ process.env.ADMIN_KEY = 'k';
 const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, testAccountId } = await import('./fixtures.ts');
 const { db, one, all, run, id, now } = await import('../src/db.ts');
-const { MIGRATIONS } = await import('../src/migrations.ts');
+const { MIGRATIONS, runMigrations } = await import('../src/migrations.ts');
 const { balance } = await import('../src/payouts.ts');
 const { orderMoney } = await import('../src/refunds.ts');
 await buildApp();
@@ -96,4 +96,39 @@ test('Altfall prüfen: Team ordnet die Verantwortung neu zu – erst dann änder
   setLiability(null, r.id, { liability: 'platform', note: 'Altfall geprüft: Fahrer nicht verantwortlich' });
   assert.equal(balance(a).available, 4500, 'stille Verrechnung aus der Zeit vor der Korrektur aufgehoben');
   assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND type = 'refund_info'`, a));
+});
+
+test('Abbruch mitten in der Migration: alles zurückgerollt, Kontostände unverändert; danach sauber wiederholbar', () => {
+  const ID = '2026-12-17-01-transport-refunds';
+  const drivers = all(`SELECT DISTINCT driver_id FROM orders WHERE driver_id IS NOT NULL`).map(r => r.driver_id as string);
+  // Stand „vor der Migration“ wirklich herstellen: neue Tabellen und Spalte weg, Eintrag in schema_migrations weg
+  for (const t of ['payout_items', 'driver_claims', 'refund_liability_log', 'order_refunds']) db.exec(`DROP TABLE ${t}`);
+  db.exec('ALTER TABLE payments DROP COLUMN refunded_cents');
+  run('DELETE FROM schema_migrations WHERE id = ?', ID);
+  // Altlast ohne Betrag darf die Migration nicht stoppen
+  const z = driver('Zoe'); const zo = order(z, 0, 'refunded'); run('UPDATE payments SET amount_cents = 0 WHERE order_id = ?', zo);
+  const before = drivers.map(oldAvailable);
+  const cols = () => all('PRAGMA table_info(payments)').map(c => c.name as string);
+  const tables = () => all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('order_refunds','refund_liability_log','driver_claims','payout_items')`).length;
+
+  // Abbruch erzwingen: die Migration scheitert beim Buchen des ersten Altfalls
+  db.exec(`CREATE TEMP TRIGGER mig_abort BEFORE UPDATE ON payments BEGIN SELECT RAISE(ABORT, 'Testabbruch'); END`);
+  assert.throws(() => runMigrations(db as any), /2026-12-17-01-transport-refunds fehlgeschlagen: Testabbruch/);
+  assert.equal(tables(), 0, 'keine halb angelegten Tabellen');
+  assert.ok(!cols().includes('refunded_cents'), 'Spalte zurückgerollt');
+  assert.equal(one('SELECT COUNT(*) n FROM schema_migrations WHERE id = ?', ID)!.n, 0, 'nicht als erledigt markiert');
+  assert.deepEqual(drivers.map(oldAvailable), before, 'Kontostände unverändert');
+
+  // Ursache behoben → Migration läuft beim nächsten Start vollständig
+  db.exec('DROP TRIGGER mig_abort');
+  runMigrations(db as any);
+  assert.equal(tables(), 4);
+  assert.equal(one('SELECT COUNT(*) n FROM schema_migrations WHERE id = ?', ID)!.n, 1);
+  assert.deepEqual(drivers.map(u => balance(u).available), before, 'Kontostände nach der Migration wie vorher');
+  assert.equal(one('SELECT COUNT(*) n FROM order_refunds WHERE order_id = ?', zo)!.n, 0, 'Zahlung ohne Betrag übersprungen');
+  const n = one('SELECT COUNT(*) n FROM order_refunds')!.n;
+  runMigrations(db as any); // läuft kein zweites Mal
+  assert.equal(one('SELECT COUNT(*) n FROM order_refunds')!.n, n);
+  for (const p of all(`SELECT * FROM payouts WHERE status != 'failed'`))
+    assert.equal(one('SELECT SUM(amount_cents) s FROM payout_items WHERE payout_id = ?', p.id)!.s, p.amount_cents);
 });

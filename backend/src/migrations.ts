@@ -338,6 +338,7 @@ export const MIGRATIONS: Migration[] = [
         const at = p.refunded_at ?? p.updated_at ?? t;
         const rid = `rf_legacy_${p.id}`;
         if (db.prepare('SELECT 1 FROM order_refunds WHERE payment_id = ?').get(p.id)) continue; // schon übernommen
+        if (!(p.amount_cents > 0)) continue; // Zahlung ohne Betrag: nichts zu übernehmen (CHECK amount_cents > 0)
         db.prepare(`INSERT OR IGNORE INTO order_refunds (id, order_id, payment_id, amount_cents, price_part_cents, service_part_cents, liability, fee_reversal_cents, earning_reversal_cents, reason, actor, created_at, updated_at)
           VALUES (?,?,?,?,?,?, 'legacy', ?,?, ?, 'Migration', ?, ?)`).run(rid, p.order_id, p.id, p.amount_cents, price, p.amount_cents - price, p.fee_cents ?? 0, p.driver_earning_cents ?? 0,
           'Erstattung vor der Korrektur (Altfall) – Verantwortung nicht dokumentiert', at, t);
