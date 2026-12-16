@@ -18,7 +18,8 @@ function asText(r: Receipt) {
   const lines = [`BringMove – Beleg ${r.number}`, `Zugestellt am ${dmy(r.deliveredAt)}`, '',
     `${r.service.title} (${r.service.category}, Größe ${r.service.size}${r.service.helpers ? `, inkl. ${r.service.helpers} Helfer` : ''})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
     `Anbieter: ${r.provider.name}${r.provider.company?.address ? `, ${r.provider.company.address}` : ''}`, `Kunde: ${r.customer.name}`, '',
-    `Auftragspreis: ${money(r.price)}${r.serviceFee ? ` (inkl. ${money(r.serviceFee)} Servicepauschale)` : ''}`];
+    `Auftragspreis: ${money(r.price)}${r.serviceFee ? ` (inkl. ${money(r.serviceFee)} Servicepauschale)` : ''}`,
+    ...(r.credit ? [`Guthaben: − ${money(r.credit)}`, `Bezahlt: ${money(r.paid ?? r.price - r.credit)}`] : [])];
   if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
   if (r.role === 'provider') lines.push(`Vermittlungsprovision (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
   lines.push('', r.note);
@@ -50,6 +51,8 @@ export default function ReceiptScreen() {
         <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
         <Line label="Auftragspreis" value={money(r.price)} strong={r.role === 'customer'} />
         {!!r.serviceFee && <T size={13} color={C.muted}>inkl. {money(r.serviceFee)} Servicepauschale</T>}
+        {!!r.credit && <Line label="Guthaben (auf die Servicepauschale)" value={`− ${money(r.credit)}`} />}
+        {!!r.credit && <Line label="Bezahlt" value={money(r.paid ?? r.price - r.credit)} strong />}
         {r.payment && <Line label={r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'} value={r.payment.label} />}
         {r.role === 'provider' && <>
           <Line label={`Vermittlungsprovision (${r.feePercent} %)`} value={`−${money(r.fee)}`} />

@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
+import { useMe } from '@/lib/session';
 import { get, post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
 
@@ -22,6 +23,9 @@ export default function Offers() {
   const setPick = (f: Offer | null) => { setChosen(f); setFromPush(false); };
   const [cancel, setCancel] = useState(false);
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
+  // Guthaben (Empfehlungsprogramm): wird nur auf die Servicepauschale angerechnet, höchstens perOrderMax je Auftrag
+  const me = useMe();
+  const credit = Math.max(0, Math.min(me?.referral?.credit ?? 0, me?.referral?.perOrderMax ?? 0));
   if (!o.data) return <Screen header={<HeaderSub title="Fahrerangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
@@ -59,6 +63,7 @@ export default function Offers() {
       <Sheet visible={!!pick} onClose={() => setPick(null)} title="Buchung abschließen" actions={<><Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
+          {credit > 0 && <View style={{ gap: 2 }}><T center color={C.green} w="semibold">− {money(credit)} Guthaben</T><T center w="bold" color={C.navy}>Zu zahlen: {money(pick.price - credit)}</T></View>}
           <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. {termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
           {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
       </Sheet>

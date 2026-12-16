@@ -8,7 +8,7 @@ import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
-import { dmy, floorLabel } from '@/lib/format';
+import { dmy, floorLabel, money } from '@/lib/format';
 import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Profile() {
@@ -35,6 +35,7 @@ export default function Profile() {
         {me?.role === 'customer' && <Row icon="doc" label="Verlauf" onPress={() => router.push('/customer/past')} />}
         <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
         <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
+        {me?.referral && <Row icon="gift" label={me.referral.active ? 'Freunde werben' : 'Mein Guthaben'} right={me.referral.credit > 0 ? <T w="bold" size={14} color={C.green}>{money(me.referral.credit)}</T> : undefined} onPress={() => router.push('/referrals')} />}
       </List>
       {group('Einstellungen')}
       <List>

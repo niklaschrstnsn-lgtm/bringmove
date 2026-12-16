@@ -106,6 +106,8 @@ export type Me = {
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
   /** AGB müssen (noch einmal) bestätigt werden – TermsGate */
   termsRequired?: boolean;
+  /** Empfehlungsprogramm (nur Kunden, nur wenn serverseitig freigeschaltet): Bereich sichtbar + einlösbares Guthaben in € */
+  referral?: { active: boolean; credit: number; perOrderMax: number } | null;
   /** Profilbild (alle Konten), sonst null */
   avatarUrl?: string | null;
   /** „Über mich“ (öffentlich), sonst null */
@@ -135,6 +137,8 @@ export type Order = {
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
   payment?: Payment | null;
+  /** Guthaben aus dem Empfehlungsprogramm, das bei diesem Auftrag angerechnet wurde (€) */
+  credit?: number;
   issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
@@ -185,7 +189,7 @@ export type Receipt = {
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
-  price: number; serviceFee?: number; payment?: Payment | null; fee?: number; feePercent?: number; net?: number; note: string;
+  price: number; serviceFee?: number; credit?: number; paid?: number; payment?: Payment | null; fee?: number; feePercent?: number; net?: number; note: string;
 };
 
 /** Fahrzeugkatalog (GET /api/vehicles) */
@@ -264,4 +268,13 @@ export type Team = {
   company: string; capacity: number; self: { id: string; name: string };
   members: TeamMember[]; invites: { code: string; name: string; createdAt: number }[];
   rides: { id: string; title: string; status: string; date: string; slot: string; from: string; to: string; assignedTo: { id: string; name: string } | null }[];
+};
+
+/** Empfehlungsprogramm „Freunde werben Freunde“ – GET /referrals */
+export type ReferralInfo = {
+  active: boolean; code: string; link: string; referrerReward: number; refereeReward: number;
+  rules: { minOrder: number; waitDays: number; signupDays: number; expiryMonths: number; perOrderMax: number };
+  referrals: { firstName: string; status: string; label: string; at: number; grantedAt: number | null }[];
+  stats: { open: number; successful: number };
+  credit: { balance: number; redeemable: number; lots: { rest: number; expiresAt: number }[]; ledger: { kind: string; label: string; amount: number; note: string | null; orderId: string | null; at: number }[] };
 };

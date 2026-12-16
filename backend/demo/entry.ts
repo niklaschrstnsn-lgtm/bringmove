@@ -27,6 +27,11 @@ const ready = (async () => {
   const dbMod = await import('../src/db.ts');
   resetDb = dbMod.resetDb; // keine Beispieldaten: die Demo startet leer wie der Echtbetrieb
   app = await appMod.buildApp();
+  // Empfehlungsprogramm: Testschalter nur für Klicktests (localStorage-Schalter). Ohne ihn bleibt das Programm in der Demo aus.
+  // Der Schalter ist in Produktion technisch gesperrt (referrals.ts → isProductionEnv).
+  try {
+    if (g.localStorage?.getItem('bringmove.demo.referrals') === '1') (await import('../src/referrals.ts')).enableReferralTestMode({ activate: true });
+  } catch (e) { console.error('Empfehlungsprogramm-Testschalter:', (e as Error).message); }
 })();
 
 let timer: any;
