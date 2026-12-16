@@ -1,6 +1,7 @@
 /*
  * Austauschbare Schnittstelle zwischen Prototyp-Oberfläche und „Plattform“.
- * Heute: MockBackend – alles lokal, deterministisch, ohne Netzwerk.
+ * Heute: MockBackend – Daten nur lokal (localStorage), keine BringMove-API. Freie Sätze kann im Artifact
+ * zusätzlich Claude einordnen (ai/llm.ts); Sprache und Vorlesen laufen über ai/voice.ts.
  * Später: ein ApiBackend könnte dieselben Funktionen über neue, getrennte Endpunkte (z. B. /api/aio/*) anbieten
  * und die KI über einen Backend-Proxy an ein Sprachmodell anbinden. Das ist bewusst NICHT aktiviert.
  */

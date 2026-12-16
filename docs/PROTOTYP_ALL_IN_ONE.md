@@ -25,7 +25,15 @@ Planung, Wirtschaft und Recht: `docs/ALL_IN_ONE_{KONZEPT,MARKTSTART,WIRTSCHAFT,R
 - **Spracheingabe** (`ai/voice.ts`): Im Claude-Artifact die Diktierfunktion der Seite (`claude.use('dictation')`, fragt beim ersten Mal nach Erlaubnis). Im normalen Browser die eingebaute Spracherkennung (Chrome/Edge schicken das Audio an ihren Sprachdienst). Gibt es beides nicht, setzt der Knopf auf Start ein Beispiel ein.
 - **Verstehen im Hintergrund** (`ai/llm.ts`): Im Artifact ordnet Claude (`claude.use('sample')`, im Konto der Person, die den Prototyp öffnet) freie oder gesprochene Sätze einer Absicht und den Angaben zu. Neben der Nachricht steht dann „verstanden mit Claude“. Claude ordnet nur ein. Läden, Produkte, Preise und Anbieter kommen weiter nur aus den Beispieldaten, und die Antwort wird gegen erlaubte Werte geprüft (`clean()`). Ohne Claude übernehmen die Regeln (`ai/intents.ts`, `adapter.ts`).
 - **Vorlesen** über `claude.use('tts')`, nur im Artifact, standardmäßig aus.
-- Senior-Modus: Spracheingabe standardmäßig aus, mit Hinweis, wohin das Audio geht.
+- Senior-Modus: Spracheingabe standardmäßig aus, mit Hinweis, wohin das Audio geht. Der Schalter gilt nur für die Senior-Ansicht; die Mikrofone auf Start und im Assistenten sind davon unabhängig.
+
+### Welche Daten wohin gehen
+| Was | Wohin | Wann |
+|---|---|---|
+| Getippter oder diktierter Satz, dazu die bisherigen Angaben des Gesprächs (z. B. Adresse, Empfänger, Grußkartentext, Budget, Menge), die offene Frage und die Liste der Absichten | Claude (`claude.use('sample')`) im Konto der Person, die das Artifact öffnet | Nur im Artifact, bei jeder frei geschriebenen oder gesprochenen Nachricht; nicht beim Antippen eines Knopfs. Beim ersten Mal fragt Claude nach Erlaubnis. |
+| Gesprochene Sprache (Audio) | Artifact: Diktierfunktion der Claude-Seite. Normaler Browser: Spracherkennung des Browsers (Chrome/Edge: Sprachdienst von Google bzw. Microsoft) | Nur nach Tipp auf das Mikrofon. Wer die Audiodaten verarbeitet und ob sie dort gespeichert werden, ist uns für die Diktierfunktion nicht dokumentiert – **offene Frage**. Der Prototyp selbst speichert keine Aufnahmen. |
+| Antworttexte zum Vorlesen | Claude (`claude.use('tts')`) | Nur im Artifact und nur, wenn der Lautsprecher eingeschaltet ist. |
+| Bestellungen, Projekte, Anbieter-Einstellungen, Adressen, Grußkartentexte | Bleiben im Browser (`localStorage`) | Bis „Demo zurücksetzen“. Kein Server, keine Datenbank, keine echten Anbieter. |
 
 ## Regeln, die der Prototyp einhält
 - Preise nur aus der Preisregel des Anbieters (`data/capabilities.ts`, `ai/network.ts`), nie aus dem Budget der Kundin.
@@ -41,7 +49,7 @@ node demo/build-prototype.mjs                       # baut demo/prototype-dist (
 node e2e/scripts/serve-prototype.mjs 4320           # http://localhost:4320/prototype/all-in-one
 cd e2e && npx playwright test -c prototype.config.ts --trace off   # Regeltests + Klicktests (Port 4320)
 ```
-Tests: `e2e/tests/prototype/rules.spec.ts` (Matching, Tageslimit, Preisregel, Nachweise, Selbstabholung, Antwortzuordnung) und `flows.spec.ts` (Rosen mit Selbstabholung, Umentscheiden, automatische Beteiligte, Projekt mit getrennten Verträgen, Einladung annehmen und absagen, Status-Etiketten). Alle Tests prüfen, dass keine Anfrage das Gerät verlässt.
+Tests: `e2e/tests/prototype/rules.spec.ts` (Matching, Tageslimit, Preisregel, Nachweise, Selbstabholung, Antwortzuordnung) und `flows.spec.ts` (Rosen mit Selbstabholung, Umentscheiden, automatische Beteiligte, Projekt mit getrennten Verträgen, Einladung annehmen und absagen, Status-Etiketten). Die Klicktests prüfen, dass der Prototyp selbst keine Anfragen an fremde Server stellt. Sie laufen in einem Browser **ohne** Claude-Anbindung: Verstehen mit Claude, Diktat und Vorlesen werden dort nicht ausgeführt und sind nicht getestet (siehe „Welche Daten wohin gehen“).
 
 ## Wichtige Dateien
 `store.tsx` (Zustand, Abläufe, Simulation) · `adapter.ts` (Schnittstelle, Rückfragen, Antwortzuordnung) · `ai/intents.ts` (Absichten) · `ai/proposals.ts` (Vorschläge, Selbstabholung) · `ai/reasoning.ts` (Abwägen) · `ai/network.ts` + `data/capabilities.ts` (gegenseitiges Matching) · `project.ts` (Projekte, Teile, Belege) · `ai/voice.ts`, `ai/llm.ts` (Sprechen, Verstehen) · `screens/*` (Bildschirme).

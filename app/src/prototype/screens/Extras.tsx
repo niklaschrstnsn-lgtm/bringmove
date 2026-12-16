@@ -83,7 +83,7 @@ export function Senior() {
           <T w="semibold" size={18} style={{ flex: 1 }}>Spracheingabe erlauben</T>
           <Toggle value={voiceOn} onChange={setVoiceOn} label="Spracheingabe erlauben" />
         </View>
-        <T size={15} color={C.muted}>Standardmäßig aus. Wenn du sie einschaltest, wird deine Stimme zum Verstehen an einen Sprachdienst geschickt ({voice.available ? voice.source : 'auf diesem Gerät nicht verfügbar'}). Im Prototyp wird nichts gespeichert.</T>
+        <T size={15} color={C.muted}>Standardmäßig aus. Wenn du sie einschaltest, wird deine Stimme zum Verstehen an einen Sprachdienst geschickt ({voice.available ? voice.source : 'auf diesem Gerät nicht verfügbar'}). Der Prototyp selbst speichert keine Aufnahmen. Diese Einstellung gilt nur hier, nicht für das Mikrofon auf der Startseite.</T>
         {voiceOn && voice.available && <Button label="Jetzt sprechen" onPress={() => router.push(p('/assistant'))} />}
       </Card>
 

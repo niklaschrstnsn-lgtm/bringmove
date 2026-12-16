@@ -158,7 +158,7 @@ export function Home() {
       </ScrollView>
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Prototyp"
         actions={<><Button label="Demo zurücksetzen" kind="outline" onPress={() => { reset(); setMenu(false); }} /><Button label="Schließen" kind="link" onPress={() => setMenu(false)} /></>}>
-        <T>Interner Testprototyp der BringMove All-in-One-Plattform. Alle Geschäfte, Anbieter, Preise und Bestellungen sind Beispieldaten. Es wird nichts bestellt, gebucht oder bezahlt, und keine Daten verlassen dieses Gerät.</T>
+        <T>Interner Testprototyp der BringMove All-in-One-Plattform. Alle Geschäfte, Anbieter, Preise und Bestellungen sind Beispieldaten. Es wird nichts bestellt, gebucht oder bezahlt. Deine Eingaben bleiben in diesem Browser – außer: Frei geschriebene oder gesprochene Sätze schickt der Prototyp im Claude-Artifact zum Verstehen an Claude (mit den bisherigen Angaben, z. B. Adresse), gesprochene Sprache geht an den Sprachdienst, und vorgelesene Antworten gehen an Claude.</T>
         <T color={C.muted}>„Demo zurücksetzen“ löscht alle im Prototyp angelegten Bestellungen und Änderungen.</T>
         <View style={{ gap: 6 }}>
           {MENU.map(m => <Button key={m.path} small kind="outline" label={m.label} onPress={() => { setMenu(false); router.push(p(m.path)); }} />)}

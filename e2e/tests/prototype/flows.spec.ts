@@ -1,5 +1,8 @@
 /* Klicktests für den All-in-One-Prototyp: Rosen mit Selbstabholung, Meinung ändern, Projekt mit Matching in beide Richtungen,
- * Bestätigungspflicht, Status-Etiketten – und dass keine Anfrage das Gerät verlässt. */
+ * Bestätigungspflicht, Status-Etiketten – und dass der Prototyp selbst keine Anfragen an fremde Server stellt.
+ * Achtung: In dieser Testumgebung gibt es kein `window.claude`. Claude (Verstehen), Diktat und Vorlesen laufen hier
+ * also gar nicht – diese Prüfung sagt nichts darüber, was im Claude-Artifact an Claude übertragen wird
+ * (siehe docs/PROTOTYP_ALL_IN_ONE.md, „Welche Daten wohin gehen“). */
 import { expect, test, type Page } from '@playwright/test';
 
 const BASE = '/prototype/all-in-one';
@@ -17,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   outside = [];
   page.on('request', r => { if (!r.url().startsWith('http://localhost:4320')) outside.push(r.url()); });
 });
-test.afterEach(() => { expect(outside, 'keine Anfragen nach außen').toEqual([]); });
+test.afterEach(() => { expect(outside, 'keine Anfragen an fremde Server (ohne Claude/Diktat, die hier nicht verfügbar sind)').toEqual([]); });
 
 test('Rosen: KI fragt nach Selbstabholung, dann ohne Fahrer und erst nach Bestätigung bestellt', async ({ page }) => {
   await start(page, `/assistant?q=${encodeURIComponent(ROSE)}`);
