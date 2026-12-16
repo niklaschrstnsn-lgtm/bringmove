@@ -1,6 +1,6 @@
 /* Zustimmung zu KI und Sprache – in einfacher Sprache, mit gleichwertigem „Ohne KI“-Weg. Widerruf im Menü „Datenschutz & KI“. */
 import { View } from 'react-native';
-import { Button, Card, Sheet, T, Toggle } from '@/components/ui';
+import { Button, Card, Sheet, T, Toggle } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { claudePresent, setConsent, useConsent } from '../ai/consent';
 import { RETENTION_DAYS } from '../persist';

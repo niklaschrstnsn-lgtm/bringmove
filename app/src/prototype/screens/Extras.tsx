@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Button, Card, Chip, Info, SectionHeader, T, Toggle } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Info, SectionHeader, T, Toggle } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { p } from '../config';

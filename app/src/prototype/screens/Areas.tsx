@@ -1,6 +1,6 @@
 /* Bereichsseiten „Lieferungen“ und „Dienstleistungen“: Kategorien als Einstieg in den Assistenten + Beispiel-Anbieter. */
 import { View } from 'react-native';
-import { Card, Chip, Info, SectionHeader, T } from '@/components/ui';
+import { Card, Chip, Info, SectionHeader, T } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { areaOf, categoriesOf, SKILL_LABEL, type AreaId } from '../data/categories';

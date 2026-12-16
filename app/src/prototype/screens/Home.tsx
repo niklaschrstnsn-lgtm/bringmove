@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, TextInput, View, Platform } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
-import { Card, Sheet, Button, T, MAX_W } from '@/components/ui';
+import { Card, Sheet, Button, T, MAX_W } from '@/prototype/kit/ui';
 import { FadeIn } from '@/components/anim';
 import { C, F, shadow } from '@/lib/theme';
 import { greeting } from '@/lib/format';

@@ -1,7 +1,7 @@
 /* „Ein Vorgang – drei Perspektiven“: dieselbe Bestellung aus Sicht von Kundin, Geschäft und Fahrer – mit Schritt-Knöpfen je Rolle. */
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Avatar, Button, Card, Chip, Info, T } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Info, T } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { p } from '../config';

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /*
  * Baut den isolierten All-in-One-Prototyp nach demo/prototype-dist/:
- *  1. Web-Export der Expo-App mit EXPO_PUBLIC_PROTOTYPE=1 (nur dann ist /prototype/all-in-one erreichbar)
+ *  1. Web-Export mit eigenem Routen-Ordner app/src/prototype-root (BRINGMOVE_PROTOTYPE_ROOT=1, siehe app/app.config.ts):
+ *     eigenes Wurzel-Layout ohne Anmeldemodul, die Seiten der regulären App sind NICHT im Paket. Dazu EXPO_PUBLIC_PROTOTYPE=1.
  *  2. Pfade relativ machen (wie demo/build.mjs), Startpfad /prototype/all-in-one
  *
  * Bewusst OHNE Backend-Bundle (demo-api.js): Der Prototyp arbeitet nur mit Beispieldaten im Browser.
+ * API-Adresse im Bau: http://api.invalid (nirgends erreichbar), siehe unten.
  * Die bestehende Demo (demo/build.mjs, demo/dist) bleibt unverändert.
  *
  * Aufruf (im Hauptordner):  node demo/build-prototype.mjs
@@ -18,7 +20,11 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'demo/prototype-dist');
 const web = join(root, 'demo/.web-prototype');
-const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: 'inherit', env: { ...process.env, EXPO_OFFLINE: '1', CI: '1', EXPO_PUBLIC_PROTOTYPE: '1' } });
+// Zusätzliche Schutzmaßnahme (keine alleinige Garantie): API-Adresse auf die reservierte, nirgends erreichbare
+// Domain api.invalid (RFC 2606). Seit dem eigenen Routen-Ordner enthält das Paket kein Modul, das diese Adresse nutzt;
+// sollte doch einmal eines hineingeraten, erreicht es keinen BringMove-Server. Geprüft wird das zusätzlich per Netzwerküberwachung in e2e/tests/prototype.
+const PROTOTYPE_API_URL = 'http://api.invalid';
+const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: 'inherit', env: { ...process.env, EXPO_OFFLINE: '1', CI: '1', EXPO_PUBLIC_PROTOTYPE: '1', BRINGMOVE_PROTOTYPE_ROOT: '1', EXPO_BASE_URL: '', EXPO_PUBLIC_API_URL: PROTOTYPE_API_URL } });
 
 rmSync(dist, { recursive: true, force: true }); rmSync(web, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });

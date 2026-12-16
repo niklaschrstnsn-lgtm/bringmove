@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Chip, Info, Row, Sheet, T, MAX_W } from '@/components/ui';
+import { Button, Card, Chip, Info, Row, Sheet, T, MAX_W } from '@/prototype/kit/ui';
 import { FadeIn } from '@/components/anim';
 import { C, F } from '@/lib/theme';
 import { money } from '@/lib/format';

@@ -1,9 +1,9 @@
 # Verbesserungsplan Prototyp „BringMove All-in-One“ (Entwurf, 16.12.2026)
 
-**Status: Vorschlag. Nichts davon ist umgesetzt.** Grundlage sind die offenen Punkte in `docs/PROTOTYP_ALL_IN_ONE.md`.
+**Status:** Grundlage sind die offenen Punkte in `docs/PROTOTYP_ALL_IN_ONE.md`. Reihenfolge laut Entscheidung des Eigentümers (16.12.2026): 1 Simulationskennzeichnung · 2 Datenschutz/KI-Zustimmung · 3 technische Trennung vom Anmeldemodul + Tests · 4 Matching und zweite Runde · 5 Buchungsabläufe/Storno/Ersatz/Teilerstattung · 6 Seniorenfreundlichkeit. **Umgesetzt: 1, 2, 3** (Stand in der Tabelle „Offene Punkte“). Die Abschnitte unten sind nach Themen geordnet, nicht nach dieser Reihenfolge.
 
 ## Rahmen für die gesamte Umsetzung
-- Änderungen nur in Prototyp-Dateien (`app/src/prototype/`, `app/src/app/prototype/`, `e2e/tests/prototype/`, Prototyp-Doku).
+- Änderungen nur in Prototyp-Dateien (`app/src/prototype/`, seit Phase 3 `app/src/prototype-root/` statt `app/src/app/prototype/`, `e2e/tests/prototype/`, `demo/build-prototype.mjs`, Prototyp-Doku). Einzige freigegebene Ausnahme: eine Schalter-Zeile in `app/app.config.ts` (Phase 3, C1), ohne Schalter wirkungslos.
 - Kein Eingriff in Backend, Zahlungen, Rollen, Migrationen, Tabellen, APIs oder die reguläre App.
 - Kein Merge, kein Deployment.
 - **Keine Gebührenentscheidung.** Gebühren außerhalb des Transports bleiben als „Annahme – nicht beschlossen“ gekennzeichnet; Stornoregeln ebenso.

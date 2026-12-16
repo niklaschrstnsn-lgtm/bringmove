@@ -35,9 +35,9 @@ const sent = (page: Page) => page.evaluate(() => (window as any).__sent as strin
 let outside: string[] = [];
 test.beforeEach(async ({ page }) => {
   outside = [];
-  page.on('request', r => { if (!r.url().startsWith('http://localhost:4320')) outside.push(r.url()); });
+  page.on('request', r => { const u = r.url(); if (!u.startsWith('http://localhost:4320/') || new URL(u).pathname.startsWith('/api') || u.includes('api.invalid')) outside.push(u); });
 });
-test.afterEach(() => { expect(outside, 'keine Anfragen an fremde Server (ohne Claude/Diktat, die hier nicht verfügbar sind)').toEqual([]); });
+test.afterEach(() => { expect(outside, 'keine Anfragen an fremde Server, /api oder api.invalid (ohne Claude/Diktat, die hier nicht verfügbar sind)').toEqual([]); });
 
 test('Rosen: KI fragt nach Selbstabholung, dann ohne Fahrer und erst nach Bestätigung bestellt', async ({ page }) => {
   await start(page, `/assistant?q=${encodeURIComponent(ROSE)}`);

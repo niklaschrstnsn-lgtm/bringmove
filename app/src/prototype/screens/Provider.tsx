@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Avatar, Button, Card, Chip, ChoiceChips, Empty, Field, HeaderTitle, Info, Row, SectionHeader, Sheet, Soft, T, Task, Toggle } from '@/components/ui';
+import { Avatar, Button, Card, Chip, ChoiceChips, Empty, Field, HeaderTitle, Info, Row, SectionHeader, Sheet, Soft, T, Task, Toggle } from '@/prototype/kit/ui';
 import { CountUp, GrowBar, PulseDot } from '@/components/anim';
 import { C, F } from '@/lib/theme';
 import { money, hm } from '@/lib/format';

@@ -1,7 +1,7 @@
 /*
  * BringMove All-in-One – interner Prototyp (nur Beispieldaten, kein Backend).
- * Erreichbar nur, wenn beim Build/Start EXPO_PUBLIC_PROTOTYPE=1 gesetzt ist. Ohne Schalter leitet /prototype/* auf / um,
- * damit der Prototyp in der Live-Web-App (bringmove.de/app) nie erscheint.
+ * Gebaut nur über demo/build-prototype.mjs (BRINGMOVE_PROTOTYPE_ROOT=1 → eigener Routen-Ordner src/prototype-root, dazu EXPO_PUBLIC_PROTOTYPE=1).
+ * Die reguläre App (src/app) enthält keine Prototyp-Seiten; ohne Schalter zeigt der Prototyp-Einstieg nur einen Hinweis.
  */
 export const PROTOTYPE_ENABLED = process.env.EXPO_PUBLIC_PROTOTYPE === '1';
 

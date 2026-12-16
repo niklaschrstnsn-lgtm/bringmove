@@ -1,7 +1,7 @@
 /* Karten des Prototyps: Angebote, Preisaufstellung, Geschäfte, Anbieter, Ablauf-Zeitleiste */
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { Avatar, Card, Chip, IconFill, Stars, T } from '@/components/ui';
+import { Avatar, Card, Chip, IconFill, Stars, T } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { money, hm } from '@/lib/format';
 import type { Offer, Line } from '../ai/proposals';

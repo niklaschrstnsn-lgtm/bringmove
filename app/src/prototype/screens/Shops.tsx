@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Card, Empty, Info, Row, SectionHeader, Stars, T } from '@/components/ui';
+import { Button, Card, Empty, Info, Row, SectionHeader, Stars, T } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { p } from '../config';

@@ -1,7 +1,7 @@
 /* Bestätigung vor jeder Testbestellung: vollständiger Endpreis, Adresse, ausdrücklicher Knopf. Nichts wird ohne Tippen ausgelöst. */
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Info, Sheet, T } from '@/components/ui';
+import { Button, Info, Sheet, T } from '@/prototype/kit/ui';
 import { C } from '@/lib/theme';
 import { p } from '../config';
 import type { Offer } from '../ai/proposals';

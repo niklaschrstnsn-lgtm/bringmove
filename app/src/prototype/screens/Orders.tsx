@@ -1,7 +1,7 @@
 /* Kundensicht: Aufträge (laufend, Anfragen mit Angeboten, abgeschlossen) und Bestellzusammenfassung mit Live-Status */
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Avatar, Button, Card, Empty, HeaderTitle, Info, MapSvg, Row, SectionHeader, T } from '@/components/ui';
+import { Avatar, Button, Card, Empty, HeaderTitle, Info, MapSvg, Row, SectionHeader, T } from '@/prototype/kit/ui';
 import { FadeIn, SuccessCheck } from '@/components/anim';
 import { C } from '@/lib/theme';
 import { money, hm } from '@/lib/format';

@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Avatar, Button, Card, Chip, Empty, Field, Info, SectionHeader, Sheet, T, Toggle } from '@/components/ui';
+import { Avatar, Button, Card, Chip, Empty, Field, Info, SectionHeader, Sheet, T, Toggle } from '@/prototype/kit/ui';
 import { FadeIn } from '@/components/anim';
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';

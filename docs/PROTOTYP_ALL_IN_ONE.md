@@ -3,12 +3,13 @@
 Interner, klickbarer Prototyp unter `/prototype/all-in-one`. Nur Beispieldaten, nichts wird bestellt, gebucht oder bezahlt.
 Planung, Wirtschaft und Recht: `docs/ALL_IN_ONE_{KONZEPT,MARKTSTART,WIRTSCHAFT,RECHT}.md`.
 
-## Isolation (Phase 5)
-- Code nur in neuen Ordnern: `app/src/prototype/` (Logik, Bildschirme) und `app/src/app/prototype/all-in-one/` (dünne Routen).
-- Sichtbar nur mit `EXPO_PUBLIC_PROTOTYPE=1` (sonst Umleitung auf `/`). Der normale App-Build enthält ihn nicht.
-- Keine Imports von `lib/api`, `lib/session` oder `lib/hooks`: keine Verbindung zum Backend, zu Tabellen, Zahlungen oder Konten.
-- Daten nur im Browser (`localStorage`, Schlüssel `bringmove.prototype.v1`), „Demo zurücksetzen“ im Menü löscht sie.
-- Spätere Anbindung über die Schnittstelle `PrototypeBackend` (`adapter.ts`). Heute gibt es nur `MockBackend`, eine Verbindung ist nicht aktiviert.
+## Isolation (Phase 5, technische Trennung seit Phase 3 des Verbesserungsplans)
+- **Eigener Einstieg:** Der Prototyp wird mit eigenem Routen-Ordner `app/src/prototype-root/` gebaut (Schalter `BRINGMOVE_PROTOTYPE_ROOT=1`, nur in `demo/build-prototype.mjs`, ausgewertet in `app/app.config.ts`). Er hat ein eigenes Wurzel-Layout (`prototype-root/_layout.tsx`: Schriften, Safe-Area, Prototyp-Speicher) – **ohne** Wurzel-Layout der regulären App, ohne Anmeldemodul (`SessionProvider`), Nutzungsbedingungen-Sperre, Update-Prüfung, Push und API. Die Seiten der regulären App sind nicht im Prototyp-Paket.
+- **Reguläre App unverändert:** `app/src/app/` enthält keine Prototyp-Seiten mehr. Ohne Schalter ist die Expo-Konfiguration unverändert; Schalter zusammen mit `EXPO_BASE_URL` (Produktions-Build) bricht ab.
+- Code nur in neuen Ordnern: `app/src/prototype/` (Logik, Bildschirme, eigenes Kit `kit/ui.tsx` + `kit/Logo.tsx`) und `app/src/prototype-root/` (Wurzel-Layout + dünne Routen). Erlaubte App-Module: nur `lib/theme`, `lib/format`, `components/anim`, `components/Icon` (geprüft in `isolation.spec.ts`).
+- Zusätzlich `EXPO_PUBLIC_PROTOTYPE=1` (sonst zeigt der Einstieg nur einen Hinweis) und `EXPO_PUBLIC_API_URL=http://api.invalid` als zweite Sicherung (keine Garantie; heute nutzt kein Modul im Paket diese Adresse).
+- Daten nur im Browser (`localStorage`, Schlüssel `bringmove.prototype.v1`, Zustimmungen `bringmove.prototype.consent.v1`), „Demo zurücksetzen“ im Menü löscht sie.
+- Spätere Anbindung über die Schnittstelle `PrototypeBackend` (`adapter.ts`). Heute gibt es nur `MockBackend`, eine Verbindung ist nicht aktiviert. Die spätere echte KI-Anbindung läuft weiter über `ai/llm.ts`/`ai/voice.ts` (heute `window.claude` im Artifact, nur nach Zustimmung).
 
 ## Was man ausprobieren kann
 | Bereich | Wo | Ausbaustufe |
@@ -52,6 +53,7 @@ node e2e/scripts/serve-prototype.mjs 4320           # http://localhost:4320/prot
 cd e2e && npx playwright test -c prototype.config.ts --trace off   # Regeltests + Klicktests (Port 4320)
 ```
 Tests: `e2e/tests/prototype/rules.spec.ts` (Matching, Tageslimit, Preisregel, Nachweise, Selbstabholung, Antwortzuordnung, offene Gebühr, Speicherfrist, Speichern ohne Hausnummer und Grußtext, Datensparsamkeit gegenüber Claude) und `flows.spec.ts` (Rosen mit Selbstabholung, Umentscheiden, automatische Beteiligte, Projekt mit getrennten Verträgen, Einladung annehmen und absagen, Status-Etiketten, KI-Zustimmung, Sprach-Zustimmung). Die Klicktests prüfen, dass der Prototyp selbst keine Anfragen an fremde Server stellt. Echte Claude-Aufrufe, echtes Diktat und Vorlesen laufen in den Tests nicht. Zwei Tests nutzen eine Nachbildung von `window.claude` und prüfen damit: ohne Zustimmung kein Aufruf, keine Adresse und kein Grußkartentext im gesendeten Text, Widerruf wirkt, Mikrofon erst nach Zustimmung.
+Dazu (Phase 3): `isolation.spec.ts` – Importgrenze (alle erreichbaren Dateien), Paketprüfung (kein `bringmove.token`, `/api`, Google, Kartenkacheln, Push), Browser-Rundgang über alle 23 Seiten ohne und mit **künstlichem** Test-Token mit Netzwerküberwachung aller Anfragearten (nur der eigene Testserver erlaubt, kein `/api`, kein `api.invalid`) und Speicherprüfung (nur `bringmove.prototype.*`, Token bleibt unangetastet und landet nirgends). `prodguard.spec.ts` – nur das Prototyp-Bauskript setzt die Schalter, die reguläre App enthält und importiert keine Prototyp-Dateien, Expo-Konfiguration ohne Schalter unverändert, und ein echter Web-Export mit dem Befehl aus `scripts/build-prod.sh` enthält keine Prototyp-Spur. Alle Klicktests schlagen auch bei `/api`- oder `api.invalid`-Anfragen fehl.
 
 ## Wichtige Dateien
 `store.tsx` (Zustand, Abläufe, Simulation) · `adapter.ts` (Schnittstelle, Rückfragen, Antwortzuordnung) · `ai/intents.ts` (Absichten) · `ai/proposals.ts` (Vorschläge, Selbstabholung) · `ai/reasoning.ts` (Abwägen) · `ai/network.ts` + `data/capabilities.ts` (gegenseitiges Matching) · `project.ts` (Projekte, Teile, Belege) · `ai/voice.ts`, `ai/llm.ts` (Sprechen, Verstehen) · `screens/*` (Bildschirme).
@@ -80,6 +82,6 @@ Gefunden; Stand je Zeile. Nicht als erledigt markierte Punkte sind offen. Behebu
 | B1 | Bedienbarkeit | Bekommt ein Teil kein Angebot, bleibt das Projekt hängen (kein Weglassen, keine neue Suche). |
 | B2 | Bedienbarkeit | Nach der Buchung kein Fahrer- oder Monteurwechsel. |
 | B3 | Bedienbarkeit | Viel Schrift in 12–12,5 pt, Fachbegriffe („Welle“, „Matching“, „Servicepauschale“). |
-| T1 | Technik | Die Prototyp-Seiten laden über `ui.tsx`/`Start.tsx` das echte Anmeldemodul mit (fragt `/me` nur mit Anmeldung). |
-| T2 | Technik | Bei einem Merge käme der Prototyp-Code ins Bundle der regulären App (nur per Weiterleitung gesperrt). |
+| T1 | Technik | Die Prototyp-Seiten laden über `ui.tsx`/`Start.tsx` das echte Anmeldemodul mit (fragt `/me` nur mit Anmeldung). **Erledigt (Phase 3):** eigenes Kit und eigener Einstieg `app/src/prototype-root/` ohne Wurzel-Layout der App; geprüft mit künstlichem Token und Netzwerküberwachung. |
+| T2 | Technik | Bei einem Merge käme der Prototyp-Code ins Bundle der regulären App (nur per Weiterleitung gesperrt). **Entschärft (Phase 3):** Prototyp-Seiten liegen nicht mehr in `app/src/app`; der Produktions-Export enthält nachweislich keine Prototyp-Spur (`prodguard.spec.ts`). Regel bleibt: kein Merge nach `main` ohne Entscheidung. |
 | T3 | Technik | Nicht automatisch getestet: Claude, Diktat, Vorlesen, Strecken-Fahrer, zweite Welle im Klickablauf, Senior-Ansicht mit Angehörigen. |

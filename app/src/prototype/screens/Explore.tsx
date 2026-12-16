@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { Card, HeaderTitle, T } from '@/components/ui';
+import { Card, HeaderTitle, T } from '@/prototype/kit/ui';
 import { C, F } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { p } from '../config';
