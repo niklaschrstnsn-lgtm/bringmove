@@ -88,6 +88,9 @@ export const config = {
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */
   serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
+  /** Frist zur Stellungnahme bei Rückforderungen (Tage). Kein fester Standard: bis zur anwaltlichen Festlegung (H-21) gibt das Team
+   *  die Frist je Fall an; ist CLAIM_STATEMENT_DAYS gesetzt, wird sie vorgeschlagen. 0 = nicht gesetzt. */
+  claimStatementDays: Math.max(0, Math.round(Number(env.CLAIM_STATEMENT_DAYS ?? 0)) || 0),
   minPayoutCents: Math.round(Number(env.MIN_PAYOUT_EUR ?? 10) * 100),
   /** Schlüssel zum Verschlüsseln gespeicherter IBANs (Standard: abgeleitet vom JWT_SECRET) */
   payoutKey: env.PAYOUT_ENCRYPTION_KEY ?? '',

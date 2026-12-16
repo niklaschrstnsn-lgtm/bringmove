@@ -277,6 +277,115 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Transport-Erstattungen (refunds.ts): Teil- und Vollerstattung mit dokumentierter Verantwortung,
+    // Zuordnung jeder Auszahlung zu Fahrten, Rückforderungen mit Prüfung und Widerspruch – keine stille Verrechnung.
+    // Nur neue Tabellen/Spalten; payments.status und alle festgeschriebenen Auftragswerte bleiben unverändert.
+    id: '2026-12-17-01-transport-refunds',
+    up: db => {
+      addCols(db, 'payments', ['refunded_cents INTEGER NOT NULL DEFAULT 0']);
+      db.exec(`CREATE TABLE IF NOT EXISTS order_refunds (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id),
+        payment_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        price_part_cents INTEGER NOT NULL DEFAULT 0,
+        service_part_cents INTEGER NOT NULL DEFAULT 0,
+        liability TEXT NOT NULL CHECK (liability IN ('unclear','platform','driver','customer','goodwill','legacy')),
+        fee_reversal_cents INTEGER NOT NULL DEFAULT 0,
+        earning_reversal_cents INTEGER NOT NULL DEFAULT 0,
+        case_id TEXT, reason TEXT NOT NULL, actor TEXT,
+        idem_key TEXT UNIQUE,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_order_refunds_order ON order_refunds(order_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_order_refunds_created ON order_refunds(created_at)');
+      // Jede Entscheidung über die Verantwortung einzeln (auch die erste „ungeklärt“)
+      db.exec(`CREATE TABLE IF NOT EXISTS refund_liability_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        refund_id TEXT NOT NULL REFERENCES order_refunds(id),
+        from_liability TEXT, to_liability TEXT NOT NULL, reason TEXT NOT NULL, actor TEXT, created_at INTEGER NOT NULL)`);
+      db.exec(`CREATE TABLE IF NOT EXISTS driver_claims (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        order_id TEXT NOT NULL REFERENCES orders(id),
+        refund_id TEXT NOT NULL UNIQUE REFERENCES order_refunds(id),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+        withheld_cents INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL CHECK (status IN ('review','disputed','confirmed','settled_order','settled_transfer','settled_offset','waived')),
+        statement_due_at INTEGER,
+        reason TEXT NOT NULL, evidence TEXT, decision_note TEXT, decided_by TEXT, decided_at INTEGER,
+        dispute_text TEXT, disputed_at INTEGER,
+        offset_consent_at INTEGER, offset_consent_text TEXT,
+        settled_at INTEGER, settled_by TEXT,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_driver_claims_user ON driver_claims(user_id, status)');
+      // Stellungnahmen des Fahrers (Text + eigene Fotos als Belege) und lückenloser Verlauf jeder Rückforderung
+      db.exec(`CREATE TABLE IF NOT EXISTS claim_statements (
+        id TEXT PRIMARY KEY,
+        claim_id TEXT NOT NULL REFERENCES driver_claims(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        text TEXT NOT NULL, photo_ids TEXT NOT NULL DEFAULT '[]',
+        after_decision INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_claim_statements_claim ON claim_statements(claim_id)');
+      db.exec(`CREATE TABLE IF NOT EXISTS claim_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        claim_id TEXT NOT NULL REFERENCES driver_claims(id),
+        kind TEXT NOT NULL, actor TEXT, text TEXT,
+        created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_claim_events_claim ON claim_events(claim_id)');
+      db.exec(`CREATE TABLE IF NOT EXISTS payout_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        payout_id TEXT NOT NULL REFERENCES payouts(id),
+        order_id TEXT, claim_id TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('earning','claim_offset','unassigned')),
+        amount_cents INTEGER NOT NULL,
+        created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_payout_items_payout ON payout_items(payout_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_payout_items_order ON payout_items(order_id)');
+
+      const t = Date.now();
+      // 1) Altfälle: Erstattungen vor dieser Korrektur bilden ihr bisheriges Verhalten exakt nach
+      //    (Verdienst und Provision zählten nicht mehr) – so ändert sich kein Guthaben durch die Migration.
+      const refunded = db.prepare(`SELECT p.id, p.order_id, p.amount_cents, p.refunded_at, p.updated_at, o.price_cents, o.fee_cents, o.driver_earning_cents
+        FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.status = 'refunded'`).all() as Record<string, any>[];
+      for (const p of refunded) {
+        const price = Math.min(p.price_cents ?? 0, p.amount_cents);
+        const at = p.refunded_at ?? p.updated_at ?? t;
+        const rid = `rf_legacy_${p.id}`;
+        if (db.prepare('SELECT 1 FROM order_refunds WHERE payment_id = ?').get(p.id)) continue; // schon übernommen
+        if (!(p.amount_cents > 0)) continue; // Zahlung ohne Betrag: nichts zu übernehmen (CHECK amount_cents > 0)
+        db.prepare(`INSERT OR IGNORE INTO order_refunds (id, order_id, payment_id, amount_cents, price_part_cents, service_part_cents, liability, fee_reversal_cents, earning_reversal_cents, reason, actor, created_at, updated_at)
+          VALUES (?,?,?,?,?,?, 'legacy', ?,?, ?, 'Migration', ?, ?)`).run(rid, p.order_id, p.id, p.amount_cents, price, p.amount_cents - price, p.fee_cents ?? 0, p.driver_earning_cents ?? 0,
+          'Erstattung vor der Korrektur (Altfall) – Verantwortung nicht dokumentiert', at, t);
+        db.prepare(`INSERT INTO refund_liability_log (refund_id, from_liability, to_liability, reason, actor, created_at) VALUES (?, NULL, 'legacy', ?, 'Migration', ?)`)
+          .run(rid, 'Übernommen aus der Zeit vor der Korrektur; Guthaben unverändert', t);
+        db.prepare('UPDATE payments SET refunded_cents = amount_cents WHERE id = ?').run(p.id);
+      }
+      // 2) Bestehende Auszahlungen den Fahrten zuordnen (chronologisch, mit dem ursprünglichen Verdienst).
+      //    Nicht zuordenbare Reste werden als „unassigned“ festgehalten, damit Summen exakt bleiben.
+      const payouts = db.prepare(`SELECT id, user_id, amount_cents, created_at FROM payouts WHERE status != 'failed' ORDER BY user_id, created_at`).all() as Record<string, any>[];
+      const used = new Map<string, number>();
+      for (const po of payouts) {
+        if (db.prepare('SELECT 1 FROM payout_items WHERE payout_id = ?').get(po.id)) continue; // schon zugeordnet
+        let rest = po.amount_cents as number;
+        const orders = db.prepare(`SELECT o.id, o.driver_earning_cents e FROM orders o
+          WHERE o.driver_id = ? AND o.status = 'delivered' AND o.driver_earning_cents IS NOT NULL AND o.delivered_at <= ?
+            AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status NOT IN ('captured','refunded')
+              AND p.rowid = (SELECT p2.rowid FROM payments p2 WHERE p2.order_id = o.id ORDER BY p2.created_at DESC, p2.rowid DESC LIMIT 1))
+          ORDER BY o.delivered_at, o.id`).all(po.user_id, po.created_at) as Record<string, any>[];
+        for (const o of orders) {
+          if (rest <= 0) break;
+          const free = (o.e as number) - (used.get(o.id) ?? 0);
+          if (free <= 0) continue;
+          const take = Math.min(free, rest);
+          db.prepare(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) VALUES (?,?, 'earning', ?, ?)`).run(po.id, o.id, take, t);
+          used.set(o.id, (used.get(o.id) ?? 0) + take); rest -= take;
+        }
+        if (rest !== 0) db.prepare(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) VALUES (?, NULL, 'unassigned', ?, ?)`).run(po.id, rest, t);
+      }
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

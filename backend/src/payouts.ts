@@ -7,7 +7,7 @@ import { verifyPassword, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { uploadUrl } from './orders.ts';
 import { companyName } from './company.ts';
-import { earningReleased } from './payments.ts';
+import { earningCounts, earningForBalance, orderMoney, consentedOffsets, settleOffsets, reopenOffsets, claimsOf, payoutParts } from './refunds.ts';
 
 /* ---------- IBAN ---------- */
 export function normIban(raw: string) { return raw.replace(/\s+/g, '').toUpperCase(); }
@@ -41,19 +41,26 @@ export function bookEarning(orderId: string) {
   return o.price_cents - fee;
 }
 
-/** Verdienst ist zurückgehalten, solange zu dem Auftrag ein Support-Fall offen ist */
+/** Verdienst ist zurückgehalten, solange zu dem Auftrag ein Support-Fall offen ist.
+ *  Erstattungen (refunds.ts) ändern die festgeschriebenen Werte nie; `net` ist der Verdienst nach Altfall-Rücknahmen und
+ *  zurückgehaltenen Anteilen aus Rückforderungen. Bereits ausgezahlte Beträge werden nie nachträglich vom Guthaben abgezogen. */
 function earningsRows(uid: string) {
-  return all(`SELECT o.id, o.title, o.image, o.price_cents, o.fee_cents, o.driver_earning_cents, o.delivered_at,
+  return all(`SELECT o.id, o.title, o.image, o.price_cents, o.fee_cents, o.service_cents, o.driver_earning_cents, o.delivered_at,
       EXISTS (SELECT 1 FROM cases c WHERE c.order_id = o.id AND c.step < 4) AS held
     FROM orders o WHERE o.driver_id = ? AND o.status = 'delivered' AND o.driver_earning_cents IS NOT NULL ORDER BY o.delivered_at DESC`, uid)
-    .filter(r => earningReleased(r.id)); // nur Aufträge mit eingezogener Zahlung (bzw. alte ohne Zahlungsdatensatz)
+    .filter(r => earningCounts(r.id)) // eingezogen oder (teil)erstattet; alte Aufträge ohne Zahlungsdatensatz zählen wie bisher
+    .map((r): Row => { const e = earningForBalance(r); return { ...r, net: e.net, inReview: e.inReview }; });
 }
+/** Mit Zustimmung verrechnete Beträge aus Auszahlungen, die nicht fehlgeschlagen sind */
+const offsetTotal = (uid: string) => one(`SELECT COALESCE(SUM(i.amount_cents), 0) s FROM payout_items i JOIN payouts p ON p.id = i.payout_id
+  WHERE p.user_id = ? AND p.status != 'failed' AND i.kind = 'claim_offset'`, uid)!.s as number;
 export function balance(uid: string) {
   const rows = earningsRows(uid);
-  const earned = rows.filter(r => !r.held).reduce((s, r) => s + r.driver_earning_cents, 0);
-  const held = rows.filter(r => r.held).reduce((s, r) => s + r.driver_earning_cents, 0);
+  const earned = rows.filter(r => !r.held).reduce((s, r) => s + r.net, 0);
+  const held = rows.filter(r => r.held).reduce((s, r) => s + r.net, 0);
+  const inReview = rows.reduce((s, r) => s + r.inReview, 0);
   const paidOut = one(`SELECT COALESCE(SUM(amount_cents), 0) s FROM payouts WHERE user_id = ? AND status != 'failed'`, uid)!.s;
-  return { available: earned - paidOut, held, rows };
+  return { available: earned - paidOut - offsetTotal(uid), held, inReview, rows };
 }
 const payoutOut = (p: Row) => ({ id: p.id, amount: p.amount_cents / 100, status: p.status, iban: p.iban_masked, reference: p.reference, createdAt: p.created_at, paidAt: p.paid_at, failReason: p.fail_reason });
 export function account(uid: string) {
@@ -62,7 +69,7 @@ export function account(uid: string) {
 }
 
 export function earningsOverview(auth: Auth, weekOffset = 0) {
-  const { available, held, rows } = balance(auth.userId);
+  const { available, held, inReview, rows } = balance(auth.userId);
   // aktuelle Woche (Mo–So, Berliner Zeit)
   const today = berlinDate();
   const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
@@ -70,15 +77,24 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
   const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), amount: 0, rides: 0 }));
   for (const r of rows) {
     const d = berlinDate(r.delivered_at); const slot = days.find(x => x.date === d);
-    if (slot) { slot.amount += r.driver_earning_cents / 100; slot.rides++; }
+    if (slot) { slot.amount += r.net / 100; slot.rides++; }
   }
   const lastWeekStart = addDays(monday, -7);
-  const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.driver_earning_cents, 0) / 100;
+  const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
   return {
-    available: available / 100, held: held / 100, minPayout: config.minPayoutCents / 100, feePercent: config.platformFeePercent,
+    available: available / 100, held: held / 100, inReview: inReview / 100,
+    // Mit ausdrücklicher Zustimmung zur Verrechnung vorgemerkt (wird bei der nächsten Auszahlung abgezogen)
+    offsetPending: consentedOffsets(auth.userId).reduce((s, x) => s + x.open, 0) / 100, minPayout: config.minPayoutCents / 100, feePercent: config.platformFeePercent,
     week: { start: monday, offset: weekOffset, days, total: Math.round(days.reduce((s, d) => s + d.amount, 0) * 100) / 100, rides: days.reduce((s, d) => s + d.rides, 0), lastWeek },
-    totalEarned: rows.reduce((s, r) => s + r.driver_earning_cents, 0) / 100,
-    items: rows.slice(0, 30).map(r => ({ orderId: r.id, title: r.title, image: uploadUrl(r.image), price: r.price_cents / 100, fee: r.fee_cents / 100, earning: r.driver_earning_cents / 100, at: r.delivered_at, held: !!r.held })),
+    totalEarned: rows.reduce((s, r) => s + r.net, 0) / 100,
+    items: rows.slice(0, 30).map(r => {
+      const m = orderMoney(r);
+      // Ursprüngliche Werte bleiben sichtbar; Erstattungen stehen als eigene Zeilen dabei
+      return { orderId: r.id, title: r.title, image: uploadUrl(r.image), price: r.price_cents / 100, fee: m.feeNetCents / 100, earning: m.earningNetCents / 100,
+        original: { fee: r.fee_cents / 100, earning: r.driver_earning_cents / 100 }, inReview: m.earningInReviewCents / 100,
+        refunds: m.refunds.map(x => ({ at: x.at, amount: x.amount, liability: x.liability, liabilityLabel: x.liabilityLabel, claim: x.claim })), at: r.delivered_at, held: !!r.held };
+    }),
+    claims: claimsOf(auth.userId),
     payouts: all('SELECT * FROM payouts WHERE user_id = ? ORDER BY created_at DESC LIMIT 20', auth.userId).map(payoutOut),
     account: account(auth.userId),
   };
@@ -109,13 +125,37 @@ export function requestPayout(auth: Auth) {
   const acc = one('SELECT * FROM payout_accounts WHERE user_id = ?', auth.userId) ?? fail(400, 'no_account', 'Bitte verbinde zuerst dein Auszahlungskonto.');
   return tx(() => {
     if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Es läuft bereits eine Auszahlung.');
-    const { available } = balance(auth.userId);
-    if (available < config.minPayoutCents) fail(400, 'too_low', `Auszahlungen sind ab ${money(config.minPayoutCents)} möglich.`);
+    const { available, rows } = balance(auth.userId);
+    // Nur Rückforderungen, denen der Fahrer ausdrücklich zugestimmt hat, werden verrechnet – nie automatisch
+    const offsets: { id: string; cents: number }[] = [];
+    let room = Math.max(0, available);
+    for (const x of consentedOffsets(auth.userId)) { const c = Math.min(x.open, room); if (c > 0) { offsets.push({ id: x.claim.id, cents: c }); room -= c; } }
+    const offset = offsets.reduce((s, x) => s + x.cents, 0);
+    let amount = available - offset;
+    // Rest unter der Mindestauszahlung bei vereinbarter Verrechnung: nur verrechnen, Rest bleibt im Guthaben
+    if (amount < config.minPayoutCents && offset > 0) amount = 0;
+    if (amount < config.minPayoutCents && offset === 0) fail(400, 'too_low', `Auszahlungen sind ab ${money(config.minPayoutCents)} möglich.`);
     const pid = id('po');
     const reference = `BringMove ${berlinDate().replace(/-/g, '')}-${pid.slice(-6).toUpperCase()}`;
-    run(`INSERT INTO payouts (id, user_id, amount_cents, status, iban_masked, holder, iban_enc, reference, created_at) VALUES (?,?,?, 'requested', ?,?,?,?,?)`,
-      pid, auth.userId, available, acc!.iban_masked, acc!.holder, acc!.iban_enc, reference, now());
-    notify(auth.userId, { type: 'payout_requested', title: 'Auszahlung beantragt', body: `${money(available)} gehen in 1–2 Werktagen auf ${acc!.iban_masked}.` });
+    const offsetOnly = amount === 0;
+    run(`INSERT INTO payouts (id, user_id, amount_cents, status, iban_masked, holder, iban_enc, reference, created_at, paid_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      pid, auth.userId, amount, offsetOnly ? 'paid' : 'requested', acc!.iban_masked, acc!.holder, acc!.iban_enc, offsetOnly ? `Verrechnung ${reference}` : reference, now(), offsetOnly ? now() : null);
+    // Zuordnung der Auszahlung zu Fahrten (älteste zuerst) – Grundlage dafür, dass spätere Erstattungen nur die betroffene Fahrt berühren
+    let rest = amount + offset;
+    for (const r of [...rows].filter(r => !r.held).sort((a, b) => a.delivered_at - b.delivered_at)) {
+      if (rest <= 0) break;
+      const parts = payoutParts(r.id);
+      const free = r.net - parts.paid - parts.requested;
+      if (free <= 0) continue;
+      const take = Math.min(free, rest);
+      run(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) VALUES (?,?, 'earning', ?, ?)`, pid, r.id, take, now());
+      rest -= take;
+    }
+    if (rest !== 0) run(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) VALUES (?, NULL, 'unassigned', ?, ?)`, pid, rest, now());
+    for (const x of offsets) run(`INSERT INTO payout_items (payout_id, order_id, claim_id, kind, amount_cents, created_at) VALUES (?, (SELECT order_id FROM driver_claims WHERE id = ?), ?, 'claim_offset', ?, ?)`, pid, x.id, x.id, x.cents, now());
+    settleOffsets(auth.userId);
+    if (offsetOnly) notify(auth.userId, { type: 'payout_offset', title: 'Rückforderung verrechnet', body: `${money(offset)} wurden wie von dir vereinbart mit deinem Verdienst verrechnet. Es wird nichts überwiesen.`, important: true });
+    else notify(auth.userId, { type: 'payout_requested', title: 'Auszahlung beantragt', body: `${money(amount)} gehen in 1–2 Werktagen auf ${acc!.iban_masked}.${offset ? ` Mit deiner Zustimmung verrechnet: ${money(offset)}.` : ''}` });
     return payoutOut(one('SELECT * FROM payouts WHERE id = ?', pid)!);
   });
 }
@@ -125,6 +165,7 @@ export function setPayoutStatus(pid: string, status: 'processing' | 'paid' | 'fa
   const p = one('SELECT * FROM payouts WHERE id = ?', pid) ?? fail(404, 'not_found', 'Auszahlung nicht gefunden.');
   if (['paid', 'failed'].includes(p!.status)) fail(409, 'state', 'Diese Auszahlung ist bereits abgeschlossen.');
   run('UPDATE payouts SET status = ?, paid_at = ?, fail_reason = ? WHERE id = ?', status, status === 'paid' ? now() : null, reason ?? null, pid);
+  if (status === 'failed') reopenOffsets(pid); // darin verrechnete Rückforderungen sind wieder offen
   if (status === 'paid') notify(p!.user_id, { type: 'payout_paid', title: 'Auszahlung überwiesen', body: `${money(p!.amount_cents)} wurden auf ${p!.iban_masked} überwiesen.`, important: true });
   if (status === 'failed') notify(p!.user_id, { type: 'payout_failed', title: 'Auszahlung fehlgeschlagen', body: reason || 'Bitte prüfe dein Auszahlungskonto. Der Betrag ist wieder verfügbar.', important: true });
   return payoutOut(one('SELECT * FROM payouts WHERE id = ?', pid)!);

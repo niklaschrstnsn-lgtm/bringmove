@@ -23,6 +23,7 @@ import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChange
 import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
+import { registerRefundRoutes } from './refunds.ts';
 import { recordPosition, liveTrack } from './tracking.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { setAvailability, availabilityOut, availabilityOf, availabilitySummary } from './availability.ts';
@@ -711,6 +712,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);
   registerReceiptRoutes(app);
+  registerRefundRoutes(app); // Transport-Erstattungen und Rückforderungen
   registerPrivacyRoutes(app);
   registerSnippetRoutes(app);
   registerServiceAreaRoutes(app);

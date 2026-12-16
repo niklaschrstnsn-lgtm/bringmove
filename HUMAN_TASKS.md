@@ -120,6 +120,13 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Der Server sichert die Datenbank jetzt täglich (7 Tage, im selben Speicher auf Render). Gegen den Ausfall des ganzen Speichers hilft nur eine Kopie woanders: in Render prüfen, ob für die Disk Snapshots aktiv sind (Dashboard → Dienst → Disks), oder später einen EU-Speicher wählen (H-15) – ich baue das Hochladen dann ein.
 - **Status:** Offen
 
+### H-21 · Erstattungen: Regeln für die Verantwortung festlegen und Fahrerklausel prüfen lassen
+- **Priorität:** hoch (vor Echtgeldbetrieb)
+- **Warum:** Die Technik für Transport-Erstattungen (PR „Transport-Erstattungen“) ordnet jede Erstattung zunächst neutral als „ungeklärt“ zu. Wann ein Fahrer haften soll, wie Teilerstattungen verteilt werden und wie Rückforderungen (Widerspruch, Frist, Verrechnung nur mit Zustimmung) in den Fahrerbedingungen stehen, musst du entscheiden und anwaltlich prüfen lassen (`docs/LEGAL_CHECKLIST.md` R-14).
+- **Frist für die Stellungnahme (16.12.2026):** Betrifft eine Rückforderung den Fahrer, wird er über Fall, Betrag und Begründung informiert und kann bis zu einer Frist Stellung nehmen und Fotos als Belege einreichen; erst danach entscheidet das Team (mit Begründung und Zeitstempel), gegen die Entscheidung kann er widersprechen → erneute Prüfung. **Eine feste Frist gibt es bewusst noch nicht:** Das Team trägt sie je Fall ein (1–90 Tage). Sobald der Anwalt eine angemessene Frist nennt, trag sie in Render als `CLAIM_STATEMENT_DAYS` ein (wird dann vorgeschlagen) und in die Fahrerbedingungen. Ob es nach einer Entscheidung eine Widerspruchsfrist gibt, gehört ebenfalls in die Klausel.
+- **Außerdem:** Altfälle (Erstattungen vor dem Update) stehen in der Konsole unter „Rückforderungen“ / Cockpit als „Altfall“ – einmal ansehen und, falls nötig, neu zuordnen.
+- **Status:** Wartet auf Eigentümer
+
 ---
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

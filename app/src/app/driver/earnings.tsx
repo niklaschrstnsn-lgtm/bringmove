@@ -4,27 +4,99 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Chip, HeaderSub, Icon, IconFill, Info, Loading, Screen, SectionHeader, Sheet, Soft, T, Thumb } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Field, HeaderSub, Icon, IconFill, Info, Loading, Screen, SectionHeader, Sheet, Soft, T, Thumb } from '@/components/ui';
 import { CountUp, FadeIn, GrowBar } from '@/components/anim';
 import { C, F } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
-import { get, post, type Earnings, type Payout } from '@/lib/api';
+import { get, post, type Claim, type ClaimStatus, type Earnings, type Payout } from '@/lib/api';
 import { dmy, isoToDmy, money } from '@/lib/format';
+import { pickPhotos, preparePhoto } from '@/lib/photos';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export const PAYOUT_STATUS: Record<Payout['status'], { label: string; tone: 'green' | 'blue' | 'grey' | 'orange' }> = {
   requested: { label: 'Beantragt', tone: 'blue' }, processing: { label: 'In Bearbeitung', tone: 'blue' }, paid: { label: 'Überwiesen', tone: 'green' }, failed: { label: 'Fehlgeschlagen', tone: 'orange' },
 };
+const CLAIM_TONE: Record<ClaimStatus, 'green' | 'blue' | 'grey' | 'orange'> = {
+  review: 'orange', disputed: 'blue', confirmed: 'orange', settled_order: 'grey', settled_transfer: 'green', settled_offset: 'green', waived: 'green',
+};
+const OFFSET_TEXT = 'Ich stimme zu, dass diese Rückforderung mit meiner nächsten Auszahlung verrechnet wird. Diese Zustimmung gilt nur für diese eine Forderung.';
+
+/** Rückforderung nach einer Erstattung: Begründung, Stand und die Wege des Fahrers (Widerspruch, Überweisung, Verrechnung nur mit Zustimmung) */
+const CLAIM_EVENT: Record<string, string> = { opened: 'Du wurdest informiert', statement: 'Deine Stellungnahme', objection: 'Dein Widerspruch', decision: 'Entscheidung des Teams', decision_again: 'Erneute Entscheidung', waived: 'Erlassen', transfer: 'Überweisung erhalten', offset_consent: 'Verrechnung zugestimmt' };
+/** Vor der Entscheidung: Stellungnahme (auch nach Fristablauf, solange nicht entschieden), danach: Widerspruch → erneute Prüfung */
+const claimAction = (c: Claim) => (c.status === 'review' || c.status === 'disputed') && !c.decidedAt ? 'statement'
+  : (c.status === 'confirmed' && !c.offsetConsentAt) || c.status === 'settled_order' ? 'objection' : null;
+
+function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void; onOffset: () => void }) {
+  const action = claimAction(c);
+  return (
+    <Card padded style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{c.title}</T><T size={13} color={C.muted}>Rückforderung {money(c.amount)} · {dmy(c.createdAt)}</T></View>
+        <Chip label={c.statusLabel} tone={CLAIM_TONE[c.status]} dot={['review', 'disputed', 'confirmed'].includes(c.status)} />
+      </View>
+      <T size={14}>Begründung: {c.reason}</T>
+      {c.withheld > 0 && <T size={13} color={C.muted}>{money(c.withheld)} aus dem noch nicht ausgezahlten Verdienst dieser Fahrt{c.status === 'review' || c.status === 'disputed' ? ' werden bis zur Entscheidung zurückgehalten.' : '.'}</T>}
+      {c.decisionNote && <T size={13} color={C.muted}>Entscheidung: {c.decisionNote}</T>}
+      {c.statementDueAt && !c.decidedAt && <T size={13} w="semibold" color={C.navy}>Stellungnahme möglich bis {dmy(c.statementDueAt)}</T>}
+      {(c.statements ?? []).map(s => <T key={s.id} size={13} color={C.muted}>{s.afterDecision ? 'Dein Widerspruch' : 'Deine Stellungnahme'} ({dmy(s.at)}): {s.text}{s.photos.length ? ` · ${s.photos.length} Foto${s.photos.length === 1 ? '' : 's'}` : ''}</T>)}
+      {!(c.statements ?? []).length && c.disputeText && <T size={13} color={C.muted}>Dein Widerspruch: {c.disputeText}</T>}
+      {c.status === 'confirmed' && c.open > 0 && <>
+        <T w="semibold" color={C.navy}>Offen: {money(c.open)}</T>
+        {c.offsetConsentAt ? <T size={13} color={C.muted}>Du hast zugestimmt: wird mit deiner nächsten Auszahlung verrechnet.</T>
+          : <T size={13} color={C.muted}>Nichts wird ohne deine Zustimmung verrechnet. Du kannst überweisen (Bankverbindung und Verwendungszweck nennt dir der Support-Chat) oder der Verrechnung zustimmen.</T>}
+      </>}
+      {c.status === 'review' && <T size={13} color={C.muted}>Bevor unser Team entscheidet, kannst du schreiben, was passiert ist, und Fotos als Belege mitschicken. Vorher wird nichts endgültig einbehalten.</T>}
+      {c.status === 'disputed' && <T size={13} color={C.muted}>Ein Mensch aus unserem Team prüft deine Angaben{c.decidedAt ? ' erneut' : ''}. Der Betrag bleibt bis dahin nur zurückgehalten.</T>}
+      {c.status === 'settled_order' && <T size={13} color={C.muted}>Mit deinem Verdienst aus dieser Fahrt ausgeglichen. Bist du nicht einverstanden, kannst du widersprechen – dann wird erneut geprüft.</T>}
+      {!!c.history?.length && <T size={12} color={C.muted}>Verlauf: {c.history.map(h => `${dmy(h.at)} ${CLAIM_EVENT[h.kind] ?? h.kind}`).join(' · ')}</T>}
+      <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
+        {action === 'statement' && <Button label="Stellung nehmen" kind="outline" onPress={onDispute} />}
+        {action === 'objection' && <Button label="Widersprechen" kind="outline" onPress={onDispute} />}
+        {c.status === 'confirmed' && !c.offsetConsentAt && c.open > 0 && <Button label="Mit Auszahlung verrechnen" kind="outline" onPress={onOffset} />}
+      </View>
+    </Card>
+  );
+}
 
 export default function EarningsScreen() {
   const [week, setWeek] = useState(0);
   const q = useQuery({ queryKey: ['earnings', week], queryFn: () => get<Earnings>(`/driver/earnings?week=${week}`), refetchInterval: 15000 });
   const { run, busy } = useAction();
   const [confirm, setConfirm] = useState(false);
+  const [dispute, setDispute] = useState<Claim | null>(null);
+  const [offset, setOffset] = useState<Claim | null>(null);
+  const [text, setText] = useState('');
+  const [photos, setPhotos] = useState<{ id: string; uri: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const addPhotos = async () => {
+    setUploading(true); act.setError(null);
+    try {
+      for (const p of await pickPhotos(5 - photos.length)) { const up = await preparePhoto(p); setPhotos(ps => [...ps, { id: up.id, uri: up.uri }].slice(0, 5)); }
+    } catch (err) { act.setError(err instanceof Error ? err.message : 'Foto konnte nicht hochgeladen werden.'); }
+    finally { setUploading(false); }
+  };
+  const act = useAction();
   if (!q.data) return <Screen header={<HeaderSub title="Verdienst & Auszahlung" />}><Loading /></Screen>;
   const e = q.data, max = Math.max(1, ...e.week.days.map(d => d.amount));
   const running = e.payouts.find(p => ['requested', 'processing'].includes(p.status));
-  const canPayout = !!e.account && !running && e.available >= e.minPayout;
+  // Mit Zustimmung vereinbarte Verrechnung darf auch kleinere Beträge ausgleichen (es wird dann nichts überwiesen)
+  const canPayout = !!e.account && !running && (e.available >= e.minPayout || (e.offsetPending > 0 && e.available > 0));
+  const payNow = Math.max(0, e.available - e.offsetPending);
+  const openClaims = (e.claims ?? []).filter(c => ['review', 'disputed', 'confirmed'].includes(c.status));
+  const doneClaims = (e.claims ?? []).filter(c => !['review', 'disputed', 'confirmed'].includes(c.status));
+  const disputeKind = dispute ? claimAction(dispute) : null;
+  const sendDispute = async () => {
+    if (!dispute) return;
+    const r = await act.run(() => post(`/driver/claims/${dispute.id}/dispute`, { text: text.trim(), photoIds: photos.map(p => p.id) }),
+      disputeKind === 'objection' ? { title: 'Widerspruch gesendet', text: 'Unser Team prüft den Fall erneut.' } : { title: 'Stellungnahme gesendet', text: 'Unser Team berücksichtigt sie bei der Entscheidung.' });
+    if (r) { setDispute(null); setText(''); setPhotos([]); }
+  };
+  const sendOffset = async () => {
+    if (!offset) return;
+    const r = await act.run(() => post(`/driver/claims/${offset.id}/offset`, { confirm: true }), { title: 'Zustimmung gespeichert', text: 'Wird mit deiner nächsten Auszahlung verrechnet.' });
+    if (r) setOffset(null);
+  };
   const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const diff = e.week.offset === 0 && e.week.lastWeek > 0 ? Math.round((e.week.total / e.week.lastWeek - 1) * 100) : null;
   const payout = async () => {
@@ -42,6 +114,8 @@ export default function EarningsScreen() {
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
           <CountUp value={e.available} format={money} style={{ fontFamily: F.extrabold, fontSize: 40, color: '#fff', letterSpacing: -1 }} />
           {e.held > 0 && <T size={13} color="#DCE6FF">{money(e.held)} zurückgehalten wegen offener Klärung</T>}
+          {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
+          {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
           <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
@@ -49,6 +123,12 @@ export default function EarningsScreen() {
             : !running && e.available < e.minPayout ? <T size={13} color="#DCE6FF" center>Auszahlungen ab {money(e.minPayout)} möglich.</T> : null}
         </View>
       </FadeIn>
+
+      {/* Rückforderungen nach Erstattungen */}
+      {!!openClaims.length && <>
+        <SectionHeader title="Rückforderungen" />
+        {openClaims.map(c => <ClaimCard key={c.id} c={c} onDispute={() => { setText(''); setPhotos([]); act.setError(null); setDispute(c); }} onOffset={() => { act.setError(null); setOffset(c); }} />)}
+      </>}
 
       {/* Konto */}
       <FadeIn delay={80}>
@@ -101,12 +181,29 @@ export default function EarningsScreen() {
         <Pressable key={it.orderId} accessibilityRole="button" accessibilityLabel={`Beleg für ${it.title}`} onPress={() => router.push(`/receipt/${it.orderId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
           <Thumb uri={it.image} size={48} radius={10} />
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Provision</T></View>
-          <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{it.held ? <T size={11} color={C.orange}>zurückgehalten</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
+          <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{it.held ? <T size={11} color={C.orange}>zurückgehalten</T>
+            : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T> : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
         </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
-      <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben.`}</Info>
+      {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
+      <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
 
-      <Sheet visible={confirm} onClose={() => setConfirm(false)} title="Guthaben auszahlen?" actions={<><Button label={`${money(e.available)} auszahlen`} loading={busy} onPress={payout} /><Button label="Abbrechen" kind="link" onPress={() => setConfirm(false)} /></>}>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name="info" size={22} /><T style={{ flex: 1 }}>Wir überweisen <T w="bold">{money(e.available)}</T> per SEPA auf {e.account?.iban}. Das dauert meist 1–2 Werktage.</T></View>
+      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
+        <T>{disputeKind === 'objection' ? 'Schreib, warum du mit der Entscheidung nicht einverstanden bist (mind. 10 Zeichen). Der Fall wird dann erneut geprüft.' : 'Schreib, was passiert ist (mind. 10 Zeichen). Unser Team entscheidet erst danach.'}</T>
+        <Field label={disputeKind === 'objection' ? 'Dein Widerspruch' : 'Deine Stellungnahme'} value={text} onChangeText={setText} multiline />
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {photos.map(p => <Thumb key={p.id} uri={p.uri} size={56} radius={10} />)}
+          {photos.length < 5 && <Button label={uploading ? 'Lädt …' : 'Fotos als Belege anfügen'} kind="outline" disabled={uploading} onPress={addPhotos} />}
+        </View>
+        <ErrorText>{act.error}</ErrorText>
+      </Sheet>
+      <Sheet visible={!!offset} onClose={() => setOffset(null)} title="Verrechnung zustimmen?" actions={<><Button label="Ja, ich stimme zu" loading={act.busy} onPress={sendOffset} /><Button label="Abbrechen" kind="link" onPress={() => setOffset(null)} /></>}>
+        <T>{OFFSET_TEXT}</T>
+        {offset && <T w="semibold" color={C.navy}>Betrag: {money(offset.open)}</T>}
+        <ErrorText>{act.error}</ErrorText>
+      </Sheet>
+
+      <Sheet visible={confirm} onClose={() => setConfirm(false)} title="Guthaben auszahlen?" actions={<><Button label={payNow >= e.minPayout ? `${money(payNow)} auszahlen` : 'Verrechnung ausführen'} loading={busy} onPress={payout} /><Button label="Abbrechen" kind="link" onPress={() => setConfirm(false)} /></>}>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name="info" size={22} /><T style={{ flex: 1 }}>{payNow >= e.minPayout ? <>Wir überweisen <T w="bold">{money(payNow)}</T> per SEPA auf {e.account?.iban}. Das dauert meist 1–2 Werktage.</> : <>Es wird nichts überwiesen.</>}{e.offsetPending > 0 ? ` Mit deiner Zustimmung verrechnet: ${money(Math.min(e.offsetPending, e.available))}.` : ''}</T></View>
       </Sheet>
     </Screen>
   );
