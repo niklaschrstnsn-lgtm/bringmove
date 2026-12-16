@@ -82,21 +82,34 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
   await expect(page.getByRole('alert').filter({ hasText: /begründe die Zuordnung/ })).toBeVisible();
   await page.getByLabel(/Begründung der Zuordnung/).fill('Abholfotos ohne Schaden, Zustellfotos mit Kratzer');
+  // Frist für die Stellungnahme: keine feste Vorgabe (noch anwaltlich zu klären) – ohne Angabe abgelehnt
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
-  await expect(page.getByText('Rückforderung: In Prüfung')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /Tage der Fahrer Zeit für eine Stellungnahme/ })).toBeVisible();
+  await page.getByLabel(/Frist für die Stellungnahme/).last().fill('14');
+  await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
+  await expect(page.getByText('Rückforderung: In Prüfung – Stellungnahme möglich')).toBeVisible();
   await expect(page.getByText(/Noch erstattbar/).locator('xpath=following-sibling::dd[1]')).toHaveText('0,00 €');
 
   // Fahrer: nur sein Anteil am 80-€-Preisteil (90 % = 72 €) wird zurückgehalten, die ungeklärten 20 € nicht; kein negativer Stand; er widerspricht
   let e = await ok(request.get('/api/driver/earnings', { headers: driver }));
   expect(e.available).toBe(18); expect(e.inReview).toBe(72); expect(e.claims[0].amount).toBe(72); expect(e.claims[0].status).toBe('review');
+  expect(e.claims[0].statementOpen).toBe(true);
+
+  // Vor der Stellungnahme (und vor Fristablauf) kann das Team nicht entscheiden
+  await nav(page, /^Rückforderungen/).click();
+  const before = page.locator('.card.claim', { hasText: 'Kommode Eiche' });
+  await expect(before.getByText(/Entscheidung erst nach der Stellungnahme des Fahrers/)).toBeVisible();
+  await expect(before.getByText('Nach Prüfung entscheiden')).toHaveCount(0);
   await ok(request.post(`/api/driver/claims/${e.claims[0].id}/dispute`, { headers: driver, data: { text: 'Der Kratzer war schon bei der Abholung da.' } }));
 
   // Konsole: Rückforderungen – Bestätigen nur mit Belegen, Betrag reduziert
-  await nav(page, /^Rückforderungen/).click();
+  await page.getByRole('button', { name: 'Offen' }).click();
   const card = page.locator('.card.claim', { hasText: 'Kommode Eiche' });
-  await expect(card.getByText('Widerspruch – wird geprüft')).toBeVisible();
-  await expect(card.getByText('Der Kratzer war schon bei der Abholung da.')).toBeVisible();
-  await card.getByText('Nach Prüfung bestätigen').click();
+  await expect(card.getByText('Stellungnahme liegt vor – wird geprüft')).toBeVisible();
+  await expect(card.getByText('Der Kratzer war schon bei der Abholung da.', { exact: true })).toBeVisible();
+  await card.getByText(/^Verlauf/).click();
+  await expect(card.getByText(/Stellungnahme des Fahrers/).last()).toBeVisible();
+  await card.getByText('Nach Prüfung entscheiden').click();
   await card.getByLabel(/Belege/).fill('Abholfotos 10:02 ohne Kratzer, Zustellfotos 11:40 mit Kratzer');
   await card.getByLabel(/Begründung der Entscheidung/).fill('Schaden entstand beim Transport, Betrag wegen Widerspruch halbiert');
   await card.getByLabel(/Betrag in €/).fill('40,50');

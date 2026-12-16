@@ -312,12 +312,28 @@ export const MIGRATIONS: Migration[] = [
         amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
         withheld_cents INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL CHECK (status IN ('review','disputed','confirmed','settled_order','settled_transfer','settled_offset','waived')),
+        statement_due_at INTEGER,
         reason TEXT NOT NULL, evidence TEXT, decision_note TEXT, decided_by TEXT, decided_at INTEGER,
         dispute_text TEXT, disputed_at INTEGER,
         offset_consent_at INTEGER, offset_consent_text TEXT,
         settled_at INTEGER, settled_by TEXT,
         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
       db.exec('CREATE INDEX IF NOT EXISTS idx_driver_claims_user ON driver_claims(user_id, status)');
+      // Stellungnahmen des Fahrers (Text + eigene Fotos als Belege) und lückenloser Verlauf jeder Rückforderung
+      db.exec(`CREATE TABLE IF NOT EXISTS claim_statements (
+        id TEXT PRIMARY KEY,
+        claim_id TEXT NOT NULL REFERENCES driver_claims(id),
+        user_id TEXT NOT NULL REFERENCES users(id),
+        text TEXT NOT NULL, photo_ids TEXT NOT NULL DEFAULT '[]',
+        after_decision INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_claim_statements_claim ON claim_statements(claim_id)');
+      db.exec(`CREATE TABLE IF NOT EXISTS claim_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        claim_id TEXT NOT NULL REFERENCES driver_claims(id),
+        kind TEXT NOT NULL, actor TEXT, text TEXT,
+        created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_claim_events_claim ON claim_events(claim_id)');
       db.exec(`CREATE TABLE IF NOT EXISTS payout_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         payout_id TEXT NOT NULL REFERENCES payouts(id),

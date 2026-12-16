@@ -7,8 +7,11 @@
  *  - Verantwortung wird je Erstattung dokumentiert: ungeklärt (Standard, neutral), BringMove, Fahrer, Kunde, Kulanz
  *    (+ „Altfall“ für Erstattungen vor dieser Korrektur). Jede Änderung steht in refund_liability_log.
  *  - Der Fahrerverdienst bleibt unverändert, außer das Team ordnet die Verantwortung dem Fahrer zu. Dann entsteht eine
- *    Rückforderung (driver_claims) im Status „in Prüfung“ – sie ist keine endgültige Schuld: Bestätigung nur mit Belegen
- *    und Begründung, der Fahrer kann widersprechen.
+ *    Rückforderung (driver_claims) im Status „in Prüfung“ – sie ist keine endgültige Schuld. Der Fahrer wird über Fall, Betrag
+ *    und Begründung informiert und kann innerhalb einer Frist (statement_due_at, je Fall vom Team festgelegt – noch keine
+ *    feste Frist, siehe H-21) Stellung nehmen und Belege einreichen. Erst nach seiner Stellungnahme oder nach Fristablauf darf
+ *    das Team entscheiden (mit Belegen, Begründung, Zeitstempel). Gegen eine Entscheidung kann er widersprechen → erneute Prüfung.
+ *    Nach Fristablauf passiert nichts automatisch.
  *  - Keine stille Verrechnung: Bereits ausgezahlte Beträge werden nie vom Guthaben abgezogen (kein negativer Kontostand).
  *    Eine Verrechnung mit späteren Auszahlungen gibt es nur nach ausdrücklicher Zustimmung des Fahrers für genau diese
  *    Forderung. Noch nicht ausgezahlter Verdienst DERSELBEN Fahrt wird während der Prüfung zurückgehalten.
@@ -17,6 +20,7 @@
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { fail, money } from './domain.ts';
+import { config } from './config.ts';
 import { notify } from './messaging.ts';
 import { provider } from './payments.ts';
 import { requireAuth, type Auth } from './auth.ts';
@@ -28,11 +32,26 @@ export const LIABILITY_LABEL: Record<Liability, string> = {
   unclear: 'Ungeklärt', platform: 'BringMove', driver: 'Fahrer/Unternehmen', customer: 'Kunde', goodwill: 'Kulanz', legacy: 'Altfall (vor der Korrektur)',
 };
 export const CLAIM_LABEL: Record<string, string> = {
-  review: 'In Prüfung', disputed: 'Widerspruch – wird geprüft', confirmed: 'Bestätigt – offen',
+  review: 'In Prüfung – Stellungnahme möglich', disputed: 'Stellungnahme liegt vor – wird geprüft', confirmed: 'Bestätigt – offen',
   settled_order: 'Mit dem Verdienst dieser Fahrt verrechnet', settled_transfer: 'Überweisung erhalten', settled_offset: 'Mit deiner Zustimmung verrechnet', waived: 'Erlassen',
 };
 const OPEN_CLAIM = ['review', 'disputed'];          // noch nicht entschieden
 const SETTLED_PAID = ['settled_transfer', 'settled_offset']; // Geld ist geflossen – nicht mehr rückgängig zu machen
+const DAY = 86_400_000;
+/** Technische Obergrenze der Frist; die eigentliche Frist ist noch anwaltlich festzulegen (H-21) */
+export const STATEMENT_DAYS_MAX = 90;
+const dateDe = (ts: number) => new Date(ts).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
+/** Frist zur Stellungnahme aus der Anfrage des Teams (oder dem gesetzten Vorschlag CLAIM_STATEMENT_DAYS) – nie ein erfundener Standard */
+function statementDays(b: { statementDays?: unknown }) {
+  const raw = b.statementDays ?? (config.claimStatementDays || null);
+  const d = Math.round(Number(raw));
+  if (raw == null || raw === '' || !Number.isFinite(d) || d < 1 || d > STATEMENT_DAYS_MAX)
+    fail(400, 'statement_days', `Bitte lege fest, wie viele Tage der Fahrer Zeit für eine Stellungnahme hat (1–${STATEMENT_DAYS_MAX}).`);
+  return d;
+}
+function claimEvent(claimId: string, kind: string, actor: string | null, text: string | null) {
+  run('INSERT INTO claim_events (claim_id, kind, actor, text, created_at) VALUES (?,?,?,?,?)', claimId, kind, actor, text, now());
+}
 export const OFFSET_CONSENT_TEXT = 'Ich stimme zu, dass diese Rückforderung mit meiner nächsten Auszahlung verrechnet wird. Diese Zustimmung gilt nur für diese eine Forderung.';
 
 const latestPayment = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
@@ -127,7 +146,13 @@ export function refundOut(r: Row, c?: Row) {
 export function claimOut(c: Row) {
   const offset = one(`SELECT COALESCE(SUM(i.amount_cents), 0) n FROM payout_items i JOIN payouts p ON p.id = i.payout_id WHERE i.claim_id = ? AND i.kind = 'claim_offset' AND p.status != 'failed'`, c.id)!.n as number;
   const open = ['confirmed'].includes(c.status) ? Math.max(0, c.amount_cents - c.withheld_cents - offset) : 0;
+  const statementOpen = c.status === 'review' && !!c.statement_due_at && now() < c.statement_due_at;
+  const statements = all('SELECT * FROM claim_statements WHERE claim_id = ? ORDER BY created_at, rowid', c.id).map(s => ({
+    id: s.id, at: s.created_at, text: s.text, afterDecision: !!s.after_decision,
+    photos: (JSON.parse(s.photo_ids || '[]') as string[]).map(pid => one('SELECT file FROM uploads WHERE id = ?', pid)?.file).filter(Boolean).map(f => `${config.publicUrl}/uploads/${f}`) }));
+  const history = all('SELECT * FROM claim_events WHERE claim_id = ? ORDER BY id', c.id).map(e => ({ at: e.created_at, kind: e.kind, actor: e.actor, text: e.text }));
   return { id: c.id, orderId: c.order_id, refundId: c.refund_id, status: c.status, statusLabel: CLAIM_LABEL[c.status], amount: c.amount_cents / 100,
+    statementDueAt: c.statement_due_at ?? null, statementOpen, canDecide: OPEN_CLAIM.includes(c.status) && !statementOpen, statements, history,
     withheld: c.withheld_cents / 100, paidPart: (c.amount_cents - c.withheld_cents) / 100, open: open / 100, offset: offset / 100,
     reason: c.reason, evidence: c.evidence, decisionNote: c.decision_note, decidedAt: c.decided_at,
     disputeText: c.dispute_text, disputedAt: c.disputed_at, offsetConsentAt: c.offset_consent_at, settledAt: c.settled_at, createdAt: c.created_at };
@@ -172,7 +197,7 @@ function reducePayoutFor(staff: Staff | null, o: Row, cents: number, why: string
 }
 
 /** Setzt Provision/Verdienst-Rücknahme an der Erstattung und legt die Rückforderung (Status „in Prüfung“) an */
-function openClaim(staff: Staff | null, o: Row, r: Row, note: string, adjustPayout: boolean) {
+function openClaim(staff: Staff | null, o: Row, r: Row, note: string, adjustPayout: boolean, days: number) {
   const rev = driverReversal(o, r);
   run('UPDATE order_refunds SET fee_reversal_cents = ?, earning_reversal_cents = ?, updated_at = ? WHERE id = ?', rev.fee, rev.earning, now(), r.id);
   if (rev.earning <= 0) return null;
@@ -181,22 +206,24 @@ function openClaim(staff: Staff | null, o: Row, r: Row, note: string, adjustPayo
   // Gab es zu dieser Erstattung schon eine (erlassene) Rückforderung, wird sie neu geprüft – nie eine zweite angelegt
   const prev = claimOfRefund(r.id);
   const cid = prev?.id ?? id('cl');
+  const due = now() + days * DAY;
   if (prev) run(`UPDATE driver_claims SET amount_cents = ?, withheld_cents = ?, status = 'review', reason = ?, evidence = NULL, decision_note = NULL, decided_by = NULL, decided_at = NULL,
-      dispute_text = NULL, disputed_at = NULL, offset_consent_at = NULL, offset_consent_text = NULL, settled_at = NULL, settled_by = NULL, updated_at = ? WHERE id = ?`, rev.earning, plan.withheld, note, now(), cid);
-  else run(`INSERT INTO driver_claims (id, user_id, order_id, refund_id, amount_cents, withheld_cents, status, reason, created_at, updated_at) VALUES (?,?,?,?,?,?, 'review', ?, ?, ?)`,
-    cid, o.driver_id, o.id, r.id, rev.earning, plan.withheld, note, now(), now());
+      dispute_text = NULL, disputed_at = NULL, offset_consent_at = NULL, offset_consent_text = NULL, settled_at = NULL, settled_by = NULL, statement_due_at = ?, updated_at = ? WHERE id = ?`, rev.earning, plan.withheld, note, due, now(), cid);
+  else run(`INSERT INTO driver_claims (id, user_id, order_id, refund_id, amount_cents, withheld_cents, status, reason, statement_due_at, created_at, updated_at) VALUES (?,?,?,?,?,?, 'review', ?, ?, ?, ?)`,
+    cid, o.driver_id, o.id, r.id, rev.earning, plan.withheld, note, due, now(), now());
+  claimEvent(cid, 'opened', staff?.label ?? 'System', `${money(rev.earning)} · ${note} · Stellungnahme bis ${dateDe(due)} (${days} Tage)`);
   const paidPart = rev.earning - plan.withheld;
   notify(o.driver_id, { orderId: o.id, type: 'claim_review', title: 'Erstattung: Prüfung einer Rückforderung', important: true, link: { screen: 'driver/earnings' },
     body: `Zu „${o.title}“ wurde dem Kunden Geld erstattet. Das Team prüft, ob du dafür verantwortlich bist (${money(rev.earning)}). Begründung: ${note}. `
       + (plan.withheld ? `${money(plan.withheld)} aus dieser Fahrt werden bis zur Entscheidung zurückgehalten. ` : '')
       + (paidPart ? `${money(paidPart)} wurden schon ausgezahlt – davon wird nichts automatisch verrechnet. ` : '')
-      + 'Du kannst in der App widersprechen.' });
+      + `Du kannst bis zum ${dateDe(due)} in der App Stellung nehmen und Belege (z. B. Fotos) einreichen. Vorher entscheidet das Team nicht.` });
   return cid;
 }
 
 /* ---------- Erstattung ausführen ---------- */
 
-type RefundInput = { amountCents?: number; amount?: number | string; liability?: string; reason?: string; liabilityNote?: string; caseId?: string; adjustPayout?: boolean; idemKey?: string };
+type RefundInput = { amountCents?: number; amount?: number | string; liability?: string; reason?: string; liabilityNote?: string; caseId?: string; adjustPayout?: boolean; idemKey?: string; statementDays?: number | string };
 
 /** Pflichttext mit verständlicher Fehlermeldung (für Konsole und App) */
 function text(b: Record<string, any>, k: string, min: number, max: number, msg: string) {
@@ -233,6 +260,7 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
   const split = refundSplit(o!, pay!, amount);
 
   // Vorab prüfen, ob eine beantragte Auszahlung betroffen ist – bevor beim Zahlungsanbieter etwas passiert
+  const days = liability === 'driver' ? statementDays(b) : 0;
   if (liability === 'driver') {
     const probe = { id: '__probe', price_part_cents: split.pricePart } as Row;
     const rev = driverReversal(o!, probe);
@@ -256,7 +284,7 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
       `${full ? 'Zahlung erstattet' : 'Teilerstattung'}: ${money(amount)} (Verantwortung: ${LIABILITY_LABEL[liability]})`, now());
     notify(o!.customer_id, { orderId, type: 'refund', title: full ? 'Zahlung erstattet' : 'Teilbetrag erstattet', important: true,
       body: `Für „${o!.title}“ wurden ${money(amount)} erstattet.` });
-    if (liability === 'driver') openClaim(staff, o!, one('SELECT * FROM order_refunds WHERE id = ?', rid)!, liabilityNote, !!b.adjustPayout);
+    if (liability === 'driver') openClaim(staff, o!, one('SELECT * FROM order_refunds WHERE id = ?', rid)!, liabilityNote, !!b.adjustPayout, days);
     else if (o!.driver_id) notify(o!.driver_id, { orderId, type: 'refund_info', title: 'Erstattung an den Kunden', link: { screen: 'driver/earnings' },
       body: `Zu „${o!.title}“ wurden dem Kunden ${money(amount)} erstattet. Verantwortung: ${LIABILITY_LABEL[liability]}. Dein Verdienst aus dieser Fahrt bleibt unverändert.`
         + (liability === 'unclear' ? ' Sollte sich das nach Prüfung ändern, wirst du vorher informiert und kannst widersprechen.' : '') });
@@ -267,10 +295,11 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
 }
 
 /** Verantwortung einer Erstattung (neu) festlegen – z. B. „ungeklärt“ → „Fahrer“ nach Prüfung. Jede Änderung wird protokolliert. */
-export function setLiability(staff: Staff | null, refundId: string, b: { liability?: string; note?: string; adjustPayout?: boolean }) {
+export function setLiability(staff: Staff | null, refundId: string, b: { liability?: string; note?: string; adjustPayout?: boolean; statementDays?: number | string }) {
   const to = String(b.liability ?? '') as Liability;
   if (!(LIABILITIES as readonly string[]).includes(to)) fail(400, 'liability', 'Unbekannte Verantwortung.');
   const note = text(b, 'note', 5, 300, 'Bitte begründe die Änderung (mind. 5 Zeichen).');
+  const days = to === 'driver' ? statementDays(b) : 0;
   return tx(() => {
     const r = one('SELECT * FROM order_refunds WHERE id = ?', refundId) ?? fail(404, 'not_found', 'Erstattung nicht gefunden.');
     if (r!.liability === to) fail(409, 'same', 'Diese Verantwortung ist bereits eingetragen.');
@@ -279,13 +308,16 @@ export function setLiability(staff: Staff | null, refundId: string, b: { liabili
     const c = claimOfRefund(refundId);
     if (c) {
       if (SETTLED_PAID.includes(c.status) || claimOut(c).offset > 0) fail(409, 'claim_settled', 'Die Rückforderung ist bereits beglichen. Eine Rückzahlung an den Fahrer muss gesondert geklärt werden.');
-      if (c.status !== 'waived') run(`UPDATE driver_claims SET status = 'waived', decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
-        `Verantwortung geändert: ${note}`, staff?.label ?? 'System', now(), now(), c.id);
+      if (c.status !== 'waived') {
+        run(`UPDATE driver_claims SET status = 'waived', decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
+          `Verantwortung geändert: ${note}`, staff?.label ?? 'System', now(), now(), c.id);
+        claimEvent(c.id, 'waived', staff?.label ?? 'System', `Verantwortung geändert: ${note}`);
+      }
     }
     run('UPDATE order_refunds SET liability = ?, fee_reversal_cents = 0, earning_reversal_cents = 0, updated_at = ? WHERE id = ?', to, now(), refundId);
     run('INSERT INTO refund_liability_log (refund_id, from_liability, to_liability, reason, actor, created_at) VALUES (?,?,?,?,?,?)', refundId, r!.liability, to, note, staff?.label ?? 'System', now());
     if (to === 'driver') {
-      openClaim(staff, o, one('SELECT * FROM order_refunds WHERE id = ?', refundId)!, note, !!b.adjustPayout);
+      openClaim(staff, o, one('SELECT * FROM order_refunds WHERE id = ?', refundId)!, note, !!b.adjustPayout, days);
     } else if (r!.liability === 'driver' || r!.liability === 'legacy') {
       notify(o.driver_id, { orderId: o.id, type: 'refund_info', title: 'Erstattung neu eingeordnet', important: true, link: { screen: 'driver/earnings' },
         body: `Die Erstattung zu „${o.title}“ wurde neu eingeordnet (Verantwortung: ${LIABILITY_LABEL[to]}). Grund: ${note}. Dein Verdienst aus dieser Fahrt zählt wieder voll.` });
@@ -306,6 +338,10 @@ export function confirmClaim(staff: Staff | null, claimId: string, b: { evidence
   return tx(() => {
     const c = one('SELECT * FROM driver_claims WHERE id = ?', claimId) ?? fail(404, 'not_found', 'Rückforderung nicht gefunden.');
     if (!OPEN_CLAIM.includes(c!.status)) fail(409, 'state', 'Diese Rückforderung ist bereits entschieden.');
+    // Erst nach Stellungnahme des Fahrers oder nach Ablauf seiner Frist – nie vorher
+    if (c!.status === 'review' && c!.statement_due_at && now() < c!.statement_due_at)
+      fail(409, 'statement_pending', `Der Fahrer kann noch bis zum ${dateDe(c!.statement_due_at)} Stellung nehmen. Vorher kann nicht entschieden werden – erlassen ist jederzeit möglich.`);
+    const again = !!c!.decided_at; // erneute Prüfung nach Widerspruch
     let amount = c!.amount_cents;
     if (b.amountCents != null) {
       const a = Math.round(Number(b.amountCents));
@@ -321,8 +357,9 @@ export function confirmClaim(staff: Staff | null, claimId: string, b: { evidence
       body: `Zu „${o.title}“: ${money(amount)}. Begründung: ${note}. `
         + (withheld ? `${money(withheld)} werden mit dem noch nicht ausgezahlten Verdienst dieser Fahrt verrechnet. ` : '')
         + (amount - withheld > 0 ? `Offen: ${money(amount - withheld)}. Du kannst überweisen oder einer Verrechnung mit deiner nächsten Auszahlung ausdrücklich zustimmen. Nichts wird ohne deine Zustimmung verrechnet. ` : '')
-        + 'Wenn du nicht einverstanden bist, kannst du widersprechen.' });
-    audit(staff, 'Rückforderung bestätigt', claimId, `${money(amount)} · ${note}`);
+        + 'Wenn du nicht einverstanden bist, kannst du widersprechen – dann wird der Fall erneut geprüft.' });
+    claimEvent(claimId, again ? 'decision_again' : 'decision', staff?.label ?? 'System', `Bestätigt: ${money(amount)} · Begründung: ${note} · Belege: ${evidence}`);
+    audit(staff, again ? 'Rückforderung nach erneuter Prüfung bestätigt' : 'Rückforderung bestätigt', claimId, `${money(amount)} · ${note}`);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });
 }
@@ -333,6 +370,7 @@ export function waiveClaim(staff: Staff | null, claimId: string, b: { note?: str
     const c = one('SELECT * FROM driver_claims WHERE id = ?', claimId) ?? fail(404, 'not_found', 'Rückforderung nicht gefunden.');
     if (c!.status === 'waived' || SETTLED_PAID.includes(c!.status) || claimOut(c!).offset > 0) fail(409, 'state', 'Diese Rückforderung kann nicht mehr erlassen werden.');
     run(`UPDATE driver_claims SET status = 'waived', decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`, note, staff?.label ?? 'System', now(), now(), claimId);
+    claimEvent(claimId, 'waived', staff?.label ?? 'System', note);
     const o = one('SELECT id, title FROM orders WHERE id = ?', c!.order_id)!;
     notify(c!.user_id, { orderId: o.id, type: 'claim_waived', title: 'Rückforderung erlassen', important: true, link: { screen: 'driver/earnings' },
       body: `Die Rückforderung zu „${o.title}“ wurde erlassen. ${note} Zurückgehaltene Beträge sind wieder verfügbar.` });
@@ -349,6 +387,7 @@ export function confirmTransfer(staff: Staff | null, claimId: string, b: { note?
     run(`UPDATE driver_claims SET status = 'settled_transfer', settled_at = ?, settled_by = ?, decision_note = COALESCE(decision_note, '') || ?, updated_at = ? WHERE id = ?`,
       now(), staff?.label ?? 'System', ` · Überweisung: ${note}`, now(), claimId);
     notify(c!.user_id, { orderId: c!.order_id, type: 'claim_settled', title: 'Überweisung erhalten', link: { screen: 'driver/earnings' }, body: 'Danke – deine Überweisung ist eingegangen. Die Rückforderung ist erledigt.' });
+    claimEvent(claimId, 'transfer', staff?.label ?? 'System', note);
     audit(staff, 'Rückforderung: Überweisung erhalten', claimId, note);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });
@@ -361,15 +400,23 @@ const ownClaim = (auth: Auth, claimId: string) => {
   if (!c || c.user_id !== auth.userId) fail(404, 'not_found', 'Rückforderung nicht gefunden.');
   return c!;
 };
-export function disputeClaim(auth: Auth, claimId: string, b: { text?: string }) {
+/** Stellungnahme des Fahrers (vor der Entscheidung) bzw. Widerspruch (nach der Entscheidung → erneute Prüfung), jeweils mit eigenen Fotos als Belege */
+export function disputeClaim(auth: Auth, claimId: string, b: { text?: string; photoIds?: unknown }) {
   const msg = text(b, 'text', 10, 1000, 'Bitte beschreibe kurz, was passiert ist (mind. 10 Zeichen).');
+  const photoIds = Array.isArray(b.photoIds) ? b.photoIds.map(String) : [];
+  if (photoIds.length > 5) fail(400, 'photos', 'Bitte höchstens 5 Fotos anhängen.');
+  for (const pid of photoIds) if (!one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId)) fail(400, 'upload', 'Foto nicht gefunden.');
   return tx(() => {
     const c = ownClaim(auth, claimId);
-    if (!['review', 'confirmed'].includes(c.status)) fail(409, 'state', 'Gegen diese Rückforderung ist kein Widerspruch (mehr) möglich.');
+    if (!['review', 'disputed', 'confirmed', 'settled_order'].includes(c.status)) fail(409, 'state', 'Zu dieser Rückforderung ist keine Stellungnahme (mehr) möglich.');
     if (c.status === 'confirmed' && c.offset_consent_at) fail(409, 'state', 'Du hast der Verrechnung bereits zugestimmt. Bitte wende dich an den Support.');
-    run(`UPDATE driver_claims SET status = 'disputed', dispute_text = ?, disputed_at = ?, updated_at = ? WHERE id = ?`, msg, now(), now(), claimId);
-    run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', c.order_id, 'Fahrer hat der Rückforderung widersprochen', now());
-    audit(null, 'Widerspruch gegen Rückforderung', claimId, msg);
+    const afterDecision = ['confirmed', 'settled_order'].includes(c.status);
+    run('INSERT INTO claim_statements (id, claim_id, user_id, text, photo_ids, after_decision, created_at) VALUES (?,?,?,?,?,?,?)', id('cs'), claimId, auth.userId, msg, JSON.stringify(photoIds), afterDecision ? 1 : 0, now());
+    // Nach einer Entscheidung: zurück in die Prüfung (zurückgehaltener Verdienst bleibt zurückgehalten, nichts wird verrechnet)
+    run(`UPDATE driver_claims SET status = 'disputed', dispute_text = ?, disputed_at = ?, settled_at = CASE WHEN status = 'settled_order' THEN NULL ELSE settled_at END, updated_at = ? WHERE id = ?`, msg, now(), now(), claimId);
+    claimEvent(claimId, afterDecision ? 'objection' : 'statement', 'Fahrer', msg + (photoIds.length ? ` (${photoIds.length} Foto${photoIds.length > 1 ? 's' : ''})` : ''));
+    run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', c.order_id, afterDecision ? 'Fahrer hat der Entscheidung zur Rückforderung widersprochen – erneute Prüfung' : 'Fahrer hat zur Rückforderung Stellung genommen', now());
+    audit(null, afterDecision ? 'Widerspruch gegen Rückforderung' : 'Stellungnahme zur Rückforderung', claimId, msg);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });
 }
@@ -380,6 +427,7 @@ export function consentOffset(auth: Auth, claimId: string, b: { confirm?: boolea
     if (c.status !== 'confirmed') fail(409, 'state', 'Einer Verrechnung kannst du nur bei einer bestätigten, offenen Rückforderung zustimmen.');
     if (c.offset_consent_at) fail(409, 'state', 'Du hast bereits zugestimmt.');
     run('UPDATE driver_claims SET offset_consent_at = ?, offset_consent_text = ?, updated_at = ? WHERE id = ?', now(), OFFSET_CONSENT_TEXT, now(), claimId);
+    claimEvent(claimId, 'offset_consent', 'Fahrer', OFFSET_CONSENT_TEXT);
     audit(null, 'Zustimmung zur Verrechnung', claimId, OFFSET_CONSENT_TEXT);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });
@@ -426,6 +474,7 @@ export function registerRefundRoutes(app: FastifyInstance) {
     const pay = latestPayment(o!.id);
     const m = orderMoney(o!);
     return { ...m, refundable: pay && pay.status === 'captured' ? (pay.amount_cents - (pay.refunded_cents ?? 0)) / 100 : 0, payoutParts: payoutParts(o!.id),
+      statementDaysDefault: config.claimStatementDays || null, statementDaysMax: STATEMENT_DAYS_MAX,
       log: all(`SELECT l.* FROM refund_liability_log l JOIN order_refunds r ON r.id = l.refund_id WHERE r.order_id = ? ORDER BY l.id`, o!.id)
         .map(l => ({ refundId: l.refund_id, from: l.from_liability, to: l.to_liability, reason: l.reason, actor: l.actor, at: l.created_at })) };
   });

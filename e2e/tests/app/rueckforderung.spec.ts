@@ -1,4 +1,4 @@
-/* Fahrer-App: Rückforderung nach einer Transport-Erstattung (Plan A) – Anzeige, Widerspruch, Zustimmung zur Verrechnung.
+/* Fahrer-App: Rückforderung nach einer Transport-Erstattung (Plan A) – Anzeige mit Frist, Stellungnahme vor der Entscheidung, Widerspruch danach, Zustimmung zur Verrechnung.
  * Die Browser-Demo hat keine Konsole: Fahrt, Auszahlung und die Schritte des Teams laufen über die Demo-API im Browser.
  * Nur für diesen Test wird dafür in der Demo-Datenbank ein Team-Zugang angelegt (Testzahlung, es fließt kein Geld). */
 import { test, expect, type Page } from '@playwright/test';
@@ -53,7 +53,7 @@ async function setup(page: Page) {
     const po = await R('POST', '/driver/payouts', d.token, {});
     await R('POST', `/admin/payouts/${po.id}/paid`, staff, {});
     // Danach: Erstattung an den Kunden, Verantwortung „Fahrer“ → Rückforderung in Prüfung (kein Abzug, kein Minusstand)
-    await R('POST', `/staff/orders/${o.id}/refunds`, staff, { reason: 'Regal beim Transport beschädigt', liability: 'driver', liabilityNote: 'Zustellfotos zeigen gebrochene Rückwand' });
+    await R('POST', `/staff/orders/${o.id}/refunds`, staff, { reason: 'Regal beim Transport beschädigt', liability: 'driver', liabilityNote: 'Zustellfotos zeigen gebrochene Rückwand', statementDays: 14 });
     return { driverEmail: d.email, staff, orderId: o.id };
   }, { photo, PASSWORD });
 }
@@ -75,18 +75,21 @@ test('Fahrer: Rückforderung sehen, widersprechen, nach Bestätigung der Verrech
   // Anzeige: Forderung in Prüfung, Kontostand nicht negativ
   await expect(page.getByText('Rückforderungen').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Rückforderung 90,00 €', { exact: false }).filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('In Prüfung').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('In Prüfung – Stellungnahme möglich').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/^Stellungnahme möglich bis \d{2}\.\d{2}\.\d{4}/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Begründung: Zustellfotos zeigen gebrochene Rückwand').filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/-\s?90,00 €|−\s?90,00 €/).filter({ visible: true })).toHaveCount(0);
   await expect(btn(page, 'Mit Auszahlung verrechnen')).toHaveCount(0); // vor der Bestätigung keine Verrechnung möglich
 
-  // Widerspruch
-  await btn(page, 'Widersprechen').click();
-  await expect(btn(page, 'Widerspruch senden')).toBeDisabled();
-  await fill(page, 'Dein Widerspruch', 'Die Rückwand war schon beim Abholen lose.');
-  await btn(page, 'Widerspruch senden').click();
-  await expect(page.getByText('Widerspruch gesendet').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('Dein Widerspruch: Die Rückwand war schon beim Abholen lose.').filter({ visible: true })).toBeVisible();
+  // Stellungnahme vor der Entscheidung
+  await btn(page, 'Stellung nehmen').click();
+  await expect(btn(page, 'Stellungnahme senden')).toBeDisabled();
+  await expect(btn(page, 'Fotos als Belege anfügen')).toBeVisible();
+  await fill(page, 'Deine Stellungnahme', 'Die Rückwand war schon beim Abholen lose.');
+  await btn(page, 'Stellungnahme senden').click();
+  await expect(page.getByText('Stellungnahme gesendet').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/^Deine Stellungnahme \(.*\): Die Rückwand war schon beim Abholen lose\./).filter({ visible: true })).toBeVisible();
+  await expect(btn(page, 'Widersprechen')).toHaveCount(0); // vor der Entscheidung gibt es nichts zu widersprechen
 
   // Team bestätigt nach Prüfung mit Belegen (reduzierter Betrag) – die App zeigt die offene Forderung, verrechnet aber nichts von selbst
   const claimId = await page.evaluate(() => (globalThis as any).__BM_DB.exec('SELECT id FROM driver_claims ORDER BY created_at DESC LIMIT 1')[0].values[0][0] as string);
@@ -97,6 +100,11 @@ test('Fahrer: Rückforderung sehen, widersprechen, nach Bestätigung der Verrech
   await expect(page.getByText('Offen: 45,00 €').filter({ visible: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Nichts wird ohne deine Zustimmung verrechnet/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Entscheidung: Schaden beim Transport, wegen Widerspruch auf 45 € reduziert').filter({ visible: true })).toBeVisible();
+
+  // Nach der Entscheidung: Widerspruch möglich (führt zur erneuten Prüfung) – hier nur geöffnet und abgebrochen
+  await btn(page, 'Widersprechen').click();
+  await expect(page.getByText(/Der Fall wird dann erneut geprüft/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Abbrechen').click();
 
   // Zustimmung: nur ausdrücklich, mit Text und Betrag
   await btn(page, 'Mit Auszahlung verrechnen').click();

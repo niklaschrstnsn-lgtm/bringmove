@@ -455,9 +455,15 @@
             el('dt', {}, 'Bereits ausgezahlter Anteil'), el('dd', {}, euro(Math.round(c.paidPart * 100))),
             c.status === 'confirmed' ? [el('dt', {}, 'Offen'), el('dd', {}, euro(Math.round(c.open * 100)), c.offsetConsentAt ? ' · Fahrer hat der Verrechnung zugestimmt' : ' · keine Verrechnung ohne Zustimmung')] : null,
             el('dt', {}, 'Begründung'), el('dd', {}, c.reason),
-            c.disputeText ? [el('dt', {}, 'Widerspruch des Fahrers'), el('dd', {}, c.disputeText, el('div', { class: 'muted small' }, fmt(c.disputedAt)))] : null,
+            c.statementDueAt ? [el('dt', {}, 'Frist für die Stellungnahme'), el('dd', {}, fmt(c.statementDueAt), c.statementOpen ? ' · läuft noch' : ' · abgelaufen')] : null,
+            c.statements.length ? [el('dt', {}, 'Stellungnahmen des Fahrers'), el('dd', {}, c.statements.map(s => el('div', { class: 'statement', style: 'margin-bottom:6px' },
+              el('div', {}, s.text), el('div', { class: 'muted small' }, `${fmt(s.at)}${s.afterDecision ? ' · Widerspruch nach Entscheidung' : ''}`),
+              s.photos.length ? el('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, s.photos.map(u => el('a', { href: u, target: '_blank', rel: 'noopener' }, el('img', { src: u, alt: 'Beleg des Fahrers', style: 'width:64px;height:64px;object-fit:cover;border-radius:6px' })))) : null)))] : null,
             c.evidence ? [el('dt', {}, 'Belege'), el('dd', {}, c.evidence)] : null, c.decisionNote ? [el('dt', {}, 'Entscheidung'), el('dd', {}, c.decisionNote)] : null),
-          ['review', 'disputed'].includes(c.status) ? el('details', {}, el('summary', {}, 'Nach Prüfung bestätigen'),
+          c.history.length ? el('details', {}, el('summary', { class: 'small' }, `Verlauf (${c.history.length})`),
+            el('ul', { class: 'small' }, c.history.map(h => el('li', {}, `${fmt(h.at)} · ${CLAIM_EVENT[h.kind] || h.kind}${h.actor ? ' (' + h.actor + ')' : ''} – ${h.text}`)))) : null,
+          ['review', 'disputed'].includes(c.status) && !c.canDecide ? el('p', { class: 'muted small' }, `Entscheidung erst nach der Stellungnahme des Fahrers oder nach Ablauf der Frist (${fmt(c.statementDueAt)}). Erlassen ist jederzeit möglich.`) : null,
+          ['review', 'disputed'].includes(c.status) && c.canDecide ? el('details', {}, el('summary', {}, c.decidedAt ? 'Erneut prüfen und entscheiden' : 'Nach Prüfung entscheiden'),
             el('label', { for: 'ev-' + c.id }, 'Belege (Fotos, Fall, Nachrichten – was belegt die Verantwortung?)'), ev, el('label', { for: 'dn-' + c.id }, 'Begründung der Entscheidung (sieht der Fahrer)'), dn,
             el('label', { for: 'amt-' + c.id }, 'Betrag in € (optional geringer)'), amt,
             el('button', { onclick: () => go('confirm', { evidence: ev.value.trim(), note: dn.value.trim(), ...(amt.value.trim() ? { amountCents: Math.round(Number(amt.value.replace(',', '.')) * 100) } : {}) }, 'Rückforderung bestätigt') }, 'Bestätigen')) : null,
@@ -468,7 +474,7 @@
           err);
       };
       return [el('h1', {}, 'Rückforderungen'),
-        el('p', { class: 'muted small' }, 'Entstehen nur, wenn bei einer Transport-Erstattung der Fahrer verantwortlich gemacht wird. Eine Rückforderung ist keine endgültige Schuld: Bestätigen nur mit Belegen und Begründung, der Fahrer kann widersprechen. Verrechnet wird nur mit seiner ausdrücklichen Zustimmung. Ungeklärte Erstattungen und Altfälle findest du im jeweiligen Auftrag unter „Zahlung & Erstattungen“.'),
+        el('p', { class: 'muted small' }, 'Entstehen nur, wenn bei einer Transport-Erstattung der Fahrer verantwortlich gemacht wird. Eine Rückforderung ist keine endgültige Schuld: Der Fahrer wird informiert und kann bis zur Frist Stellung nehmen und Belege einreichen. Entschieden wird erst danach, mit Belegen und Begründung; gegen die Entscheidung kann er widersprechen, dann wird erneut geprüft. Nach Fristablauf passiert nichts automatisch. Verrechnet wird nur mit seiner ausdrücklichen Zustimmung. Ungeklärte Erstattungen und Altfälle findest du im jeweiligen Auftrag unter „Zahlung & Erstattungen“.'),
         el('div', { class: 'tabs' }, tab('open', 'Offen'), tab('done', 'Erledigt'), tab('all', 'Alle')),
         shown.length ? shown.map(card) : empty(st === 'open' ? 'Keine offenen Rückforderungen.' : 'Keine Rückforderungen.')];
     },
@@ -975,6 +981,15 @@
   const LIAB = [['unclear', 'Ungeklärt (neutral, Fahrerverdienst bleibt)'], ['platform', 'BringMove'], ['driver', 'Fahrer/Unternehmen (Rückforderung mit Prüfung)'], ['customer', 'Kunde'], ['goodwill', 'Kulanz']];
   const LIAB_COLOR = { unclear: 'orange', platform: 'blue', driver: 'red', customer: '', goodwill: 'green', legacy: '' };
   const CLAIM_COLOR = { review: 'orange', disputed: 'red', confirmed: 'orange', settled_order: 'green', settled_transfer: 'green', settled_offset: 'green', waived: '' };
+  const CLAIM_EVENT = { opened: 'Fahrer informiert', statement: 'Stellungnahme des Fahrers', objection: 'Widerspruch des Fahrers', decision: 'Entscheidung', decision_again: 'Erneute Entscheidung', waived: 'Erlassen', transfer: 'Überweisung erhalten', offset_consent: 'Fahrer stimmt Verrechnung zu' };
+  // Frist für die Stellungnahme: legt das Team je Fall fest (Vorschlag aus CLAIM_STATEMENT_DAYS, sonst leer) – keine feste Frist, bis sie anwaltlich geklärt ist (H-21)
+  const daysBox = (idAttr, d, sel) => {
+    const input = el('input', { id: idAttr, type: 'number', min: 1, max: d.statementDaysMax || 90, inputmode: 'numeric', value: d.statementDaysDefault || '' });
+    const box = el('div', { class: 'days-box', hidden: sel.value === 'driver' ? null : true }, el('label', { for: idAttr }, 'Frist für die Stellungnahme des Fahrers (Tage)'), input,
+      el('div', { class: 'muted small' }, 'Pflicht bei „Fahrer/Unternehmen“. Vorher entscheidet das Team nicht. Die angemessene Frist ist noch anwaltlich zu klären (H-21).'));
+    sel.addEventListener('change', () => { box.hidden = sel.value !== 'driver'; });
+    return { box, value: () => sel.value === 'driver' ? Number(input.value) || undefined : undefined };
+  };
   const liabSelect = (idAttr, val) => el('select', { id: idAttr }, LIAB.map(([v, l]) => el('option', { value: v, selected: v === val ? true : null }, l)));
   const adjustBox = idAttr => el('label', { class: 'row small', style: 'gap:8px;margin-top:8px;font-weight:500' }, el('input', { type: 'checkbox', id: idAttr }), 'Beantragte Auszahlung anpassen (nur nötig, wenn für diese Fahrt eine Auszahlung beantragt ist)');
   function explain(err, e) { err.textContent = e.code === 'payout_pending' ? e.message + ' Setze den Haken „Beantragte Auszahlung anpassen“ und sende erneut.' : e.message; }
@@ -989,30 +1004,30 @@
         el('dt', {}, 'Auszahlung an Fahrer'), el('dd', {}, `ausgezahlt ${euro(d.payoutParts.paid)} · beantragt ${euro(d.payoutParts.requested)}`)));
     for (const r of d.refunds) {
       const err = el('p', { class: 'error', role: 'alert' });
-      const sel = liabSelect('liab-' + r.id, r.liability), note = el('input', { id: 'liabnote-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' }), adj = adjustBox('adj-' + r.id);
+      const sel = liabSelect('liab-' + r.id, r.liability), note = el('input', { id: 'liabnote-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' }), adj = adjustBox('adj-' + r.id), days = daysBox('liabdays-' + r.id, d, sel);
       card.append(el('div', { class: 'refund-row', style: 'border-top:1px solid #e5e7eb;padding:8px 0' },
         el('div', {}, el('strong', {}, euro(Math.round(r.amount * 100))), ' ', pill(r.liabilityLabel, LIAB_COLOR[r.liability]), r.claim ? [' ', pill('Rückforderung: ' + r.claim.statusLabel, CLAIM_COLOR[r.claim.status])] : null,
           el('div', { class: 'muted small' }, `${fmt(r.at)} · ${r.reason}${r.caseId ? ' · Fall ' + r.caseId : ''} · Preisanteil ${euro(Math.round(r.pricePart * 100))}, Pauschale ${euro(Math.round(r.servicePart * 100))}`)),
         el('details', {}, el('summary', { class: 'small' }, 'Verantwortung ändern'),
-          el('label', { for: 'liab-' + r.id }, 'Verantwortung'), sel, el('label', { for: 'liabnote-' + r.id }, 'Begründung'), note, adj, err,
-          el('button', { onclick: async () => { try { await api('POST', `/staff/refunds/${r.id}/liability`, { liability: sel.value, note: note.value.trim(), adjustPayout: adj.querySelector('input').checked }); toast('Verantwortung geändert'); render(); } catch (e) { explain(err, e); } } }, 'Speichern'))));
+          el('label', { for: 'liab-' + r.id }, 'Verantwortung'), sel, el('label', { for: 'liabnote-' + r.id }, 'Begründung'), note, days.box, adj, err,
+          el('button', { onclick: async () => { try { await api('POST', `/staff/refunds/${r.id}/liability`, { liability: sel.value, note: note.value.trim(), statementDays: days.value(), adjustPayout: adj.querySelector('input').checked }); toast('Verantwortung geändert'); render(); } catch (e) { explain(err, e); } } }, 'Speichern'))));
     }
     if (d.log.length) card.append(el('details', {}, el('summary', { class: 'small' }, `Protokoll der Zuordnungen (${d.log.length})`),
       el('ul', { class: 'small' }, d.log.map(l => el('li', {}, `${fmt(l.at)} · ${l.from ? l.from + ' → ' : ''}${l.to} · ${l.reason} (${l.actor || '–'})`)))));
     if (d.refundable > 0) {
       const err = el('p', { class: 'error', role: 'alert' });
       const amount = el('input', { id: 'rf-amount', inputmode: 'decimal', placeholder: `leer = alles (${String(d.refundable.toFixed(2)).replace('.', ',')} €)` });
-      const reason = el('input', { id: 'rf-reason', maxlength: 300 }), sel = liabSelect('rf-liab', 'unclear'), note = el('input', { id: 'rf-note', maxlength: 300 }), adj = adjustBox('rf-adjust');
+      const reason = el('input', { id: 'rf-reason', maxlength: 300 }), sel = liabSelect('rf-liab', 'unclear'), note = el('input', { id: 'rf-note', maxlength: 300 }), adj = adjustBox('rf-adjust'), days = daysBox('rf-days', d, sel);
       const cs = el('select', { id: 'rf-case' }, el('option', { value: '' }, 'kein Support-Fall'), o.tickets.map(t => el('option', { value: t.id }, `${t.id} · ${t.type}`)));
       const idemKey = 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       card.append(el('h3', {}, 'Erstatten'),
-        el('p', { class: 'muted small' }, 'Ohne geklärte Verantwortung bleibt der Fahrerverdienst unverändert. Wird der Fahrer verantwortlich gemacht, entsteht nur eine Rückforderung „in Prüfung“ – der Fahrer wird informiert und kann widersprechen. Nichts wird still verrechnet.'),
+        el('p', { class: 'muted small' }, 'Ohne geklärte Verantwortung bleibt der Fahrerverdienst unverändert. Wird der Fahrer verantwortlich gemacht, entsteht nur eine Rückforderung „in Prüfung“ – der Fahrer wird informiert und kann bis zur Frist Stellung nehmen. Entschieden wird erst danach. Nichts wird still verrechnet.'),
         el('label', { for: 'rf-amount' }, 'Betrag in €'), amount, el('label', { for: 'rf-reason' }, 'Grund der Erstattung (sieht der Fahrer)'), reason,
-        el('label', { for: 'rf-liab' }, 'Verantwortung'), sel, el('label', { for: 'rf-note' }, 'Begründung der Zuordnung (Pflicht außer bei „ungeklärt“)'), note,
+        el('label', { for: 'rf-liab' }, 'Verantwortung'), sel, el('label', { for: 'rf-note' }, 'Begründung der Zuordnung (Pflicht außer bei „ungeklärt“)'), note, days.box,
         el('label', { for: 'rf-case' }, 'Support-Fall'), cs, adj, err,
         el('button', { class: 'danger', style: 'margin-top:10px', onclick: async () => {
           try {
-            await api('POST', `/staff/orders/${encodeURIComponent(o.id)}/refunds`, { amount: amount.value.trim() || undefined, reason: reason.value.trim(), liability: sel.value, liabilityNote: note.value.trim() || undefined, caseId: cs.value || undefined, adjustPayout: adj.querySelector('input').checked, idemKey });
+            await api('POST', `/staff/orders/${encodeURIComponent(o.id)}/refunds`, { amount: amount.value.trim() || undefined, reason: reason.value.trim(), liability: sel.value, liabilityNote: note.value.trim() || undefined, statementDays: days.value(), caseId: cs.value || undefined, adjustPayout: adj.querySelector('input').checked, idemKey });
             toast('Erstattung ausgeführt'); render();
           } catch (e) { explain(err, e); }
         } }, 'Erstattung ausführen'));

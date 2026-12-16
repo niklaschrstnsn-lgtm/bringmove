@@ -70,7 +70,7 @@ test('Altfälle: Guthaben vor und nach der Migration gleich, Altfall dokumentier
   const before = [a, b, c].map(oldAvailable);
   assert.deepEqual(before, [-4500, 0, 0]);
   // Datenstand „vor der Migration“ herstellen und Migration erneut laufen lassen
-  run('DELETE FROM payout_items'); run('DELETE FROM driver_claims'); run('DELETE FROM refund_liability_log'); run('DELETE FROM order_refunds'); run('UPDATE payments SET refunded_cents = 0');
+  run('DELETE FROM payout_items'); run('DELETE FROM claim_events'); run('DELETE FROM claim_statements'); run('DELETE FROM driver_claims'); run('DELETE FROM refund_liability_log'); run('DELETE FROM order_refunds'); run('UPDATE payments SET refunded_cents = 0');
   MIGRATIONS.find(m => m.id === '2026-12-17-01-transport-refunds')!.up(db as any);
 
   assert.deepEqual([a, b, c].map(u => balance(u).available), before, 'kein Guthaben verändert');
@@ -102,14 +102,14 @@ test('Abbruch mitten in der Migration: alles zurückgerollt, Kontostände unver�
   const ID = '2026-12-17-01-transport-refunds';
   const drivers = all(`SELECT DISTINCT driver_id FROM orders WHERE driver_id IS NOT NULL`).map(r => r.driver_id as string);
   // Stand „vor der Migration“ wirklich herstellen: neue Tabellen und Spalte weg, Eintrag in schema_migrations weg
-  for (const t of ['payout_items', 'driver_claims', 'refund_liability_log', 'order_refunds']) db.exec(`DROP TABLE ${t}`);
+  for (const t of ['claim_events', 'claim_statements', 'payout_items', 'driver_claims', 'refund_liability_log', 'order_refunds']) db.exec(`DROP TABLE ${t}`);
   db.exec('ALTER TABLE payments DROP COLUMN refunded_cents');
   run('DELETE FROM schema_migrations WHERE id = ?', ID);
   // Altlast ohne Betrag darf die Migration nicht stoppen
   const z = driver('Zoe'); const zo = order(z, 0, 'refunded'); run('UPDATE payments SET amount_cents = 0 WHERE order_id = ?', zo);
   const before = drivers.map(oldAvailable);
   const cols = () => all('PRAGMA table_info(payments)').map(c => c.name as string);
-  const tables = () => all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('order_refunds','refund_liability_log','driver_claims','payout_items')`).length;
+  const tables = () => all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('order_refunds','refund_liability_log','driver_claims','payout_items','claim_statements','claim_events')`).length;
 
   // Abbruch erzwingen: die Migration scheitert beim Buchen des ersten Altfalls
   db.exec(`CREATE TEMP TRIGGER mig_abort BEFORE UPDATE ON payments BEGIN SELECT RAISE(ABORT, 'Testabbruch'); END`);
@@ -122,7 +122,7 @@ test('Abbruch mitten in der Migration: alles zurückgerollt, Kontostände unver�
   // Ursache behoben → Migration läuft beim nächsten Start vollständig
   db.exec('DROP TRIGGER mig_abort');
   runMigrations(db as any);
-  assert.equal(tables(), 4);
+  assert.equal(tables(), 6);
   assert.equal(one('SELECT COUNT(*) n FROM schema_migrations WHERE id = ?', ID)!.n, 1);
   assert.deepEqual(drivers.map(u => balance(u).available), before, 'Kontostände nach der Migration wie vorher');
   assert.equal(one('SELECT COUNT(*) n FROM order_refunds WHERE order_id = ?', zo)!.n, 0, 'Zahlung ohne Betrag übersprungen');

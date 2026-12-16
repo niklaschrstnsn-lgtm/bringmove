@@ -10,6 +10,7 @@ import { C, F } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { get, post, type Claim, type ClaimStatus, type Earnings, type Payout } from '@/lib/api';
 import { dmy, isoToDmy, money } from '@/lib/format';
+import { pickPhotos, preparePhoto } from '@/lib/photos';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export const PAYOUT_STATUS: Record<Payout['status'], { label: string; tone: 'green' | 'blue' | 'grey' | 'orange' }> = {
@@ -21,8 +22,13 @@ const CLAIM_TONE: Record<ClaimStatus, 'green' | 'blue' | 'grey' | 'orange'> = {
 const OFFSET_TEXT = 'Ich stimme zu, dass diese Rückforderung mit meiner nächsten Auszahlung verrechnet wird. Diese Zustimmung gilt nur für diese eine Forderung.';
 
 /** Rückforderung nach einer Erstattung: Begründung, Stand und die Wege des Fahrers (Widerspruch, Überweisung, Verrechnung nur mit Zustimmung) */
+const CLAIM_EVENT: Record<string, string> = { opened: 'Du wurdest informiert', statement: 'Deine Stellungnahme', objection: 'Dein Widerspruch', decision: 'Entscheidung des Teams', decision_again: 'Erneute Entscheidung', waived: 'Erlassen', transfer: 'Überweisung erhalten', offset_consent: 'Verrechnung zugestimmt' };
+/** Vor der Entscheidung: Stellungnahme (auch nach Fristablauf, solange nicht entschieden), danach: Widerspruch → erneute Prüfung */
+const claimAction = (c: Claim) => (c.status === 'review' || c.status === 'disputed') && !c.decidedAt ? 'statement'
+  : (c.status === 'confirmed' && !c.offsetConsentAt) || c.status === 'settled_order' ? 'objection' : null;
+
 function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void; onOffset: () => void }) {
-  const canDispute = c.status === 'review' || (c.status === 'confirmed' && !c.offsetConsentAt);
+  const action = claimAction(c);
   return (
     <Card padded style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -32,15 +38,21 @@ function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void
       <T size={14}>Begründung: {c.reason}</T>
       {c.withheld > 0 && <T size={13} color={C.muted}>{money(c.withheld)} aus dem noch nicht ausgezahlten Verdienst dieser Fahrt{c.status === 'review' || c.status === 'disputed' ? ' werden bis zur Entscheidung zurückgehalten.' : '.'}</T>}
       {c.decisionNote && <T size={13} color={C.muted}>Entscheidung: {c.decisionNote}</T>}
-      {c.disputeText && <T size={13} color={C.muted}>Dein Widerspruch: {c.disputeText}</T>}
+      {c.statementDueAt && !c.decidedAt && <T size={13} w="semibold" color={C.navy}>Stellungnahme möglich bis {dmy(c.statementDueAt)}</T>}
+      {(c.statements ?? []).map(s => <T key={s.id} size={13} color={C.muted}>{s.afterDecision ? 'Dein Widerspruch' : 'Deine Stellungnahme'} ({dmy(s.at)}): {s.text}{s.photos.length ? ` · ${s.photos.length} Foto${s.photos.length === 1 ? '' : 's'}` : ''}</T>)}
+      {!(c.statements ?? []).length && c.disputeText && <T size={13} color={C.muted}>Dein Widerspruch: {c.disputeText}</T>}
       {c.status === 'confirmed' && c.open > 0 && <>
         <T w="semibold" color={C.navy}>Offen: {money(c.open)}</T>
         {c.offsetConsentAt ? <T size={13} color={C.muted}>Du hast zugestimmt: wird mit deiner nächsten Auszahlung verrechnet.</T>
           : <T size={13} color={C.muted}>Nichts wird ohne deine Zustimmung verrechnet. Du kannst überweisen (Bankverbindung und Verwendungszweck nennt dir der Support-Chat) oder der Verrechnung zustimmen.</T>}
       </>}
-      {c.status === 'review' && <T size={13} color={C.muted}>Ein Mensch aus unserem Team prüft den Fall. Bist du nicht einverstanden, widersprich und schreib, was passiert ist.</T>}
+      {c.status === 'review' && <T size={13} color={C.muted}>Bevor unser Team entscheidet, kannst du schreiben, was passiert ist, und Fotos als Belege mitschicken. Vorher wird nichts endgültig einbehalten.</T>}
+      {c.status === 'disputed' && <T size={13} color={C.muted}>Ein Mensch aus unserem Team prüft deine Angaben{c.decidedAt ? ' erneut' : ''}. Der Betrag bleibt bis dahin nur zurückgehalten.</T>}
+      {c.status === 'settled_order' && <T size={13} color={C.muted}>Mit deinem Verdienst aus dieser Fahrt ausgeglichen. Bist du nicht einverstanden, kannst du widersprechen – dann wird erneut geprüft.</T>}
+      {!!c.history?.length && <T size={12} color={C.muted}>Verlauf: {c.history.map(h => `${dmy(h.at)} ${CLAIM_EVENT[h.kind] ?? h.kind}`).join(' · ')}</T>}
       <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-        {canDispute && <Button label="Widersprechen" kind="outline" onPress={onDispute} />}
+        {action === 'statement' && <Button label="Stellung nehmen" kind="outline" onPress={onDispute} />}
+        {action === 'objection' && <Button label="Widersprechen" kind="outline" onPress={onDispute} />}
         {c.status === 'confirmed' && !c.offsetConsentAt && c.open > 0 && <Button label="Mit Auszahlung verrechnen" kind="outline" onPress={onOffset} />}
       </View>
     </Card>
@@ -55,6 +67,15 @@ export default function EarningsScreen() {
   const [dispute, setDispute] = useState<Claim | null>(null);
   const [offset, setOffset] = useState<Claim | null>(null);
   const [text, setText] = useState('');
+  const [photos, setPhotos] = useState<{ id: string; uri: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const addPhotos = async () => {
+    setUploading(true); act.setError(null);
+    try {
+      for (const p of await pickPhotos(5 - photos.length)) { const up = await preparePhoto(p); setPhotos(ps => [...ps, { id: up.id, uri: up.uri }].slice(0, 5)); }
+    } catch (err) { act.setError(err instanceof Error ? err.message : 'Foto konnte nicht hochgeladen werden.'); }
+    finally { setUploading(false); }
+  };
   const act = useAction();
   if (!q.data) return <Screen header={<HeaderSub title="Verdienst & Auszahlung" />}><Loading /></Screen>;
   const e = q.data, max = Math.max(1, ...e.week.days.map(d => d.amount));
@@ -64,10 +85,12 @@ export default function EarningsScreen() {
   const payNow = Math.max(0, e.available - e.offsetPending);
   const openClaims = (e.claims ?? []).filter(c => ['review', 'disputed', 'confirmed'].includes(c.status));
   const doneClaims = (e.claims ?? []).filter(c => !['review', 'disputed', 'confirmed'].includes(c.status));
+  const disputeKind = dispute ? claimAction(dispute) : null;
   const sendDispute = async () => {
     if (!dispute) return;
-    const r = await act.run(() => post(`/driver/claims/${dispute.id}/dispute`, { text: text.trim() }), { title: 'Widerspruch gesendet', text: 'Unser Team prüft deinen Einwand.' });
-    if (r) { setDispute(null); setText(''); }
+    const r = await act.run(() => post(`/driver/claims/${dispute.id}/dispute`, { text: text.trim(), photoIds: photos.map(p => p.id) }),
+      disputeKind === 'objection' ? { title: 'Widerspruch gesendet', text: 'Unser Team prüft den Fall erneut.' } : { title: 'Stellungnahme gesendet', text: 'Unser Team berücksichtigt sie bei der Entscheidung.' });
+    if (r) { setDispute(null); setText(''); setPhotos([]); }
   };
   const sendOffset = async () => {
     if (!offset) return;
@@ -104,7 +127,7 @@ export default function EarningsScreen() {
       {/* Rückforderungen nach Erstattungen */}
       {!!openClaims.length && <>
         <SectionHeader title="Rückforderungen" />
-        {openClaims.map(c => <ClaimCard key={c.id} c={c} onDispute={() => { setText(''); act.setError(null); setDispute(c); }} onOffset={() => { act.setError(null); setOffset(c); }} />)}
+        {openClaims.map(c => <ClaimCard key={c.id} c={c} onDispute={() => { setText(''); setPhotos([]); act.setError(null); setDispute(c); }} onOffset={() => { act.setError(null); setOffset(c); }} />)}
       </>}
 
       {/* Konto */}
@@ -162,11 +185,15 @@ export default function EarningsScreen() {
             : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T> : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
         </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
       {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
-      <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert und kannst widersprechen.`}</Info>
+      <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
 
-      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title="Widersprechen" actions={<><Button label="Widerspruch senden" loading={act.busy} disabled={text.trim().length < 10} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
-        <T>Schreib kurz, was passiert ist (mind. 10 Zeichen). Ein Mensch aus unserem Team prüft deinen Einwand.</T>
-        <Field label="Dein Widerspruch" value={text} onChangeText={setText} multiline />
+      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
+        <T>{disputeKind === 'objection' ? 'Schreib, warum du mit der Entscheidung nicht einverstanden bist (mind. 10 Zeichen). Der Fall wird dann erneut geprüft.' : 'Schreib, was passiert ist (mind. 10 Zeichen). Unser Team entscheidet erst danach.'}</T>
+        <Field label={disputeKind === 'objection' ? 'Dein Widerspruch' : 'Deine Stellungnahme'} value={text} onChangeText={setText} multiline />
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {photos.map(p => <Thumb key={p.id} uri={p.uri} size={56} radius={10} />)}
+          {photos.length < 5 && <Button label={uploading ? 'Lädt …' : 'Fotos als Belege anfügen'} kind="outline" disabled={uploading} onPress={addPhotos} />}
+        </View>
         <ErrorText>{act.error}</ErrorText>
       </Sheet>
       <Sheet visible={!!offset} onClose={() => setOffset(null)} title="Verrechnung zustimmen?" actions={<><Button label="Ja, ich stimme zu" loading={act.busy} onPress={sendOffset} /><Button label="Abbrechen" kind="link" onPress={() => setOffset(null)} /></>}>

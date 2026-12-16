@@ -8,6 +8,8 @@ import { join } from 'node:path';
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.ADMIN_KEY = 'k';
+// Nur für die Tests: Frist zur Stellungnahme (die echte Frist ist noch anwaltlich festzulegen, H-21)
+const TEST_DAYS = 14;
 const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, testAccountId, TEST_PASSWORD } = await import('./fixtures.ts');
 const { one, all, run, id, now } = await import('../src/db.ts');
@@ -51,7 +53,10 @@ function delivered(driverId: string, priceCents: number, title = 'Testfahrt') {
   return oid;
 }
 const earnings = async (token: string) => (await call('GET', '/driver/earnings', token)).body;
-const refund = (oid: string, body: any) => call('POST', `/staff/orders/${oid}/refunds`, 'KEY', body);
+const refund = (oid: string, body: any) => call('POST', `/staff/orders/${oid}/refunds`, 'KEY', body.liability === 'driver' && !('statementDays' in body) ? { ...body, statementDays: TEST_DAYS } : body);
+/** Frist zur Stellungnahme ist abgelaufen (ohne dass der Fahrer Stellung genommen hat) */
+const expire = (cid: string) => run('UPDATE driver_claims SET statement_due_at = ? WHERE id = ?', now() - 1, cid);
+const confirm = (cid: string, body: any) => { expire(cid); return call('POST', `/staff/claims/${cid}/confirm`, 'KEY', body); };
 const claimOf = (oid: string) => one('SELECT * FROM driver_claims WHERE order_id = ? ORDER BY created_at DESC', oid)!;
 /** Prüfregel: was der Kunde netto bezahlt hat = Fahrerverdienst + Provision + Pauschale (jeweils netto) − Kosten, die BringMove trägt */
 function checkBalance(oid: string) {
@@ -120,8 +125,8 @@ test('Fahrer verantwortlich, noch nicht ausgezahlt: Betrag wird nur zurückgehal
   assert.equal((await call('POST', `/driver/claims/${c.id}/dispute`, d.token, { text: 'kurz' })).status, 400);
   assert.equal((await call('POST', `/driver/claims/${c.id}/dispute`, d.token, { text: 'Der Schaden war schon bei der Abholung da, siehe Abholfotos.' })).body.status, 'disputed');
   // Bestätigen nur mit Belegen und Begründung
-  assert.equal((await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { note: 'bestätigt' })).status, 400);
-  const ok = await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Abholfotos ohne Schaden, Zustellfotos mit Kratzer (Fall-Fotos)', note: 'Schaden entstand beim Transport', amountCents: 6000 });
+  assert.equal((await confirm(c.id, { note: 'bestätigt' })).status, 400);
+  const ok = await confirm(c.id, { evidence: 'Abholfotos ohne Schaden, Zustellfotos mit Kratzer (Fall-Fotos)', note: 'Schaden entstand beim Transport', amountCents: 6000 });
   assert.equal(ok.status, 200); assert.equal(ok.body.status, 'settled_order', 'aus dem nicht ausgezahlten Verdienst derselben Fahrt');
   e = await earnings(d.token);
   assert.equal(e.available, 45 + 30, 'reduzierter Betrag: 30 € werden wieder frei'); assert.equal(e.inReview, 0);
@@ -192,7 +197,7 @@ test('Bereits ausgezahlt: kein negativer Kontostand, keine stille Verrechnung; V
   assert.equal(po2.amount, 45, 'ohne Zustimmung keine Verrechnung');
   await call('POST', `/admin/payouts/${po2.id}/paid`, 'KEY');
   // Prüfung bestätigt → offene Forderung, Fahrer entscheidet
-  assert.equal((await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Kein Zustellfoto, GPS-Spur endet vor Ziel', note: 'Zustellung nicht nachgewiesen' })).body.status, 'confirmed');
+  assert.equal((await confirm(c.id, { evidence: 'Kein Zustellfoto, GPS-Spur endet vor Ziel', note: 'Zustellung nicht nachgewiesen' })).body.status, 'confirmed');
   let list = (await call('GET', '/driver/claims', d.token)).body;
   assert.equal(list[0].open, 90);
   delivered(d.uid, 20000);
@@ -219,7 +224,7 @@ test('Verrechnung kleiner als die Forderung: nur Verrechnung, nichts überwiesen
   const po = (await call('POST', '/driver/payouts', d.token)).body; await call('POST', `/admin/payouts/${po.id}/paid`, 'KEY');
   await refund(a, { reason: 'Verlust', liability: 'driver', liabilityNote: 'Zustellung nicht nachgewiesen' });
   const c = claimOf(a);
-  await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Kein Zustellfoto vorhanden', note: 'Zustellung nicht nachgewiesen' });
+  await confirm(c.id, { evidence: 'Kein Zustellfoto vorhanden', note: 'Zustellung nicht nachgewiesen' });
   await call('POST', `/driver/claims/${c.id}/offset`, d.token, { confirm: true });
   delivered(d.uid, 5000);
   const p = (await call('POST', '/driver/payouts', d.token)).body;
@@ -235,7 +240,7 @@ test('Überweisung durch den Fahrer und Widerspruch nach Bestätigung', async ()
   const po = (await call('POST', '/driver/payouts', d.token)).body; await call('POST', `/admin/payouts/${po.id}/paid`, 'KEY');
   for (const oid of [a, b]) await refund(oid, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Fotos belegen Schaden' });
   const ca = claimOf(a), cb = claimOf(b);
-  for (const c of [ca, cb]) await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Fotos vor und nach dem Transport', note: 'Schaden beim Transport' });
+  for (const c of [ca, cb]) await confirm(c.id, { evidence: 'Fotos vor und nach dem Transport', note: 'Schaden beim Transport' });
   assert.equal((await call('POST', `/staff/claims/${ca.id}/transfer`, 'KEY', { note: 'Eingang 27,00 € am 17.12.' })).body.status, 'settled_transfer');
   assert.equal((await call('POST', `/driver/claims/${cb.id}/dispute`, d.token, { text: 'Ich habe neue Fotos, die das Gegenteil zeigen.' })).body.status, 'disputed');
   assert.equal((await call('POST', `/staff/claims/${ca.id}/waive`, 'KEY', { note: 'zu spät' })).status, 409, 'beglichene Forderung bleibt beglichen');
@@ -280,13 +285,13 @@ test('Verantwortung später ändern: ungeklärt → Fahrer (Prüfung) → BringM
   const r = (await refund(oid, { reason: 'Reklamation' })).body;
   assert.equal((await earnings(d.token)).available, 90);
   assert.equal((await call('POST', `/staff/refunds/${r.id}/liability`, 'KEY', { liability: 'driver' })).status, 400, 'Begründung Pflicht');
-  const toDriver = await call('POST', `/staff/refunds/${r.id}/liability`, 'KEY', { liability: 'driver', note: 'Fahrer hat Schaden eingeräumt' });
+  const toDriver = await call('POST', `/staff/refunds/${r.id}/liability`, 'KEY', { liability: 'driver', statementDays: TEST_DAYS, note: 'Fahrer hat Schaden eingeräumt' });
   assert.equal(toDriver.body.claim.status, 'review');
   assert.equal((await earnings(d.token)).available, 0);
   const toPlatform = await call('POST', `/staff/refunds/${r.id}/liability`, 'KEY', { liability: 'platform', note: 'Doch technischer Fehler der App' });
   assert.equal(toPlatform.body.liability, 'platform'); assert.equal(toPlatform.body.claim.status, 'waived');
   assert.equal((await earnings(d.token)).available, 90);
-  const back = await call('POST', `/staff/refunds/${r.id}/liability`, 'KEY', { liability: 'driver', note: 'Neue Belege zum Schaden' });
+  const back = await call('POST', `/staff/refunds/${r.id}/liability`, 'KEY', { liability: 'driver', statementDays: TEST_DAYS, note: 'Neue Belege zum Schaden' });
   assert.equal(back.status, 200); assert.equal(back.body.claim.status, 'review', 'Forderung wird neu geprüft, keine zweite angelegt');
   assert.equal(one('SELECT COUNT(*) n FROM driver_claims WHERE refund_id = ?', r.id)!.n, 1);
   assert.equal(all('SELECT * FROM refund_liability_log WHERE refund_id = ?', r.id).length, 4);
@@ -313,7 +318,7 @@ test('Statistik, Cockpit und Datenexport geben den Stand nach Erstattungen wiede
   const mid = (await call('GET', '/staff/stats?days=7', 'KEY')).body.totals;
   assert.equal(Math.round((mid.fee - before.fee) * 100), 1000);
   await refund(oid, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Fotos belegen Schaden' });
-  await call('POST', `/staff/claims/${claimOf(oid).id}/confirm`, 'KEY', { evidence: 'Fotos vor/nach Transport', note: 'Schaden beim Transport' });
+  await confirm(claimOf(oid).id, { evidence: 'Fotos vor/nach Transport', note: 'Schaden beim Transport' });
   const after = (await call('GET', '/staff/stats?days=7', 'KEY')).body.totals;
   assert.equal(Math.round((after.fee - before.fee) * 100), 0, 'Provision nach Rücknahme');
   assert.ok(after.refunds.byLiability.driver.count >= 1);
@@ -367,7 +372,7 @@ test('Belege zeigen Original und tatsächlichen Stand nach Teilerstattung (Kunde
   assert.equal(f.current.net, 90, 'Verdienst nicht endgültig gekürzt, nur in Prüfung');
   assert.equal(f.current.inReview, 27);
   const c = claimOf(a);
-  await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Zustellfoto zeigt frischen Kratzer', note: 'Schaden beim Transport' });
+  await confirm(c.id, { evidence: 'Zustellfoto zeigt frischen Kratzer', note: 'Schaden beim Transport' });
   const f2: any = receipt(a, d.uid);
   assert.equal(f2.current.fee, 7, '10 % von 70 € verbleibendem Preis'); assert.equal(f2.current.net, 63); assert.equal(f2.current.inReview, 0);
   checkBalance(a);
@@ -405,4 +410,80 @@ test('Zuordnung zu Auszahlungen: jede Auszahlung genau gedeckt, je Fahrt nie meh
   assert.equal((await earnings(d.token)).available, 0);
   assert.equal(claimOf(c).amount_cents, 5400);
   for (const o of [a, b, c]) checkBalance(o);
+});
+
+test('Stellungnahme vor Entscheidung: Frist muss festgelegt werden (kein erfundener Standard), Fahrer erfährt Fall, Betrag, Begründung und Frist', async () => {
+  const d = await newDriver();
+  const a = delivered(d.uid, 10000, 'Sessel Leder');
+  const before = one('SELECT COUNT(*) n FROM order_refunds')!.n;
+  const r0 = await call('POST', `/staff/orders/${a}/refunds`, 'KEY', { reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss' });
+  assert.equal(r0.status, 400); assert.equal(r0.body.code ?? r0.body.error, 'statement_days');
+  assert.equal(one('SELECT COUNT(*) n FROM order_refunds')!.n, before, 'ohne Frist wird nichts erstattet oder gebucht');
+  for (const bad of [0, 91, 'abc']) assert.equal((await refund(a, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss', statementDays: bad })).status, 400);
+  // Ist ein Vorschlag konfiguriert (CLAIM_STATEMENT_DAYS), gilt er, wenn das Team nichts angibt
+  config.claimStatementDays = 10;
+  try { assert.equal((await call('POST', `/staff/orders/${a}/refunds`, 'KEY', { amount: 20, reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss' })).status, 200); }
+  finally { config.claimStatementDays = 0; }
+  const c = claimOf(a);
+  assert.ok(Math.abs(c.statement_due_at - (now() + 10 * 86400_000)) < 60_000);
+  const n = one(`SELECT * FROM notifications WHERE user_id = ? AND type = 'claim_review' ORDER BY created_at DESC`, d.uid)!;
+  assert.match(n.body, /Sessel Leder/); assert.match(n.body, /18,00 €/); assert.match(n.body, /Zustellfoto zeigt Riss/); assert.match(n.body, /Stellung nehmen/);
+  assert.match(n.body, new RegExp(new Date(c.statement_due_at).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\./g, '\\.')));
+  const out = (await call('GET', '/driver/claims', d.token)).body[0];
+  assert.equal(out.statementOpen, true); assert.equal(out.canDecide, false); assert.equal(out.history[0].kind, 'opened');
+});
+
+test('Vor Fristablauf ohne Stellungnahme keine Entscheidung; nach Fristablauf passiert nichts automatisch', async () => {
+  const d = await newDriver();
+  const a = delivered(d.uid, 10000);
+  await refund(a, { reason: 'Verlust', liability: 'driver', liabilityNote: 'Zustellung nicht nachgewiesen' });
+  const c = claimOf(a);
+  const early = await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Kein Zustellfoto vorhanden', note: 'Zustellung nicht nachgewiesen' });
+  assert.equal(early.status, 409); assert.equal(early.body.code ?? early.body.error, 'statement_pending');
+  assert.equal(claimOf(a).status, 'review');
+  // Frist abgelaufen: Status, Guthaben und Forderung bleiben, wie sie sind – keine automatische Entscheidung oder Verrechnung
+  expire(c.id);
+  const e = await earnings(d.token);
+  assert.equal(claimOf(a).status, 'review'); assert.equal(e.available, 0); assert.equal(e.inReview, 90); assert.equal(e.offsetPending, 0);
+  assert.equal((await call('POST', `/driver/claims/${c.id}/offset`, d.token, { confirm: true })).status, 409, 'keine Verrechnung vor der Entscheidung');
+  // Auch nach Fristablauf kann der Fahrer noch Stellung nehmen, solange nicht entschieden ist
+  assert.equal((await call('POST', `/driver/claims/${c.id}/dispute`, d.token, { text: 'Habe die Ware an den Nachbarn übergeben.' })).status, 200);
+  assert.equal(claimOf(a).status, 'disputed');
+  // Erlassen geht immer (zugunsten des Fahrers)
+  const d2 = await newDriver(); const b = delivered(d2.uid, 5000);
+  await refund(b, { reason: 'Verlust', liability: 'driver', liabilityNote: 'Unklar' });
+  assert.equal((await call('POST', `/staff/claims/${claimOf(b).id}/waive`, 'KEY', { note: 'Nach Rücksprache erlassen' })).status, 200);
+});
+
+test('Stellungnahme mit Belegen → Entscheidung mit Begründung und Zeitstempel → Widerspruch → erneute Prüfung; zurückgehaltener Betrag bleibt bis dahin gesperrt', async () => {
+  const d = await newDriver();
+  const a = delivered(d.uid, 10000);
+  await refund(a, { reason: 'Kratzer am Tisch', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Kratzer' });
+  const c = claimOf(a);
+  const up = id('up'); run(`INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)`, up, d.uid, 'beleg.jpg', 'image/jpeg', now());
+  const foreign = id('up'); run(`INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)`, foreign, customer, 'fremd.jpg', 'image/jpeg', now());
+  assert.equal((await call('POST', `/driver/claims/${c.id}/dispute`, d.token, { text: 'Kratzer war schon bei der Abholung da.', photoIds: [foreign] })).status, 400, 'nur eigene Fotos');
+  assert.equal((await call('POST', `/driver/claims/${c.id}/dispute`, d.token, { text: 'Kratzer war schon bei der Abholung da.', photoIds: [up] })).status, 200);
+  let out = (await call('GET', '/driver/claims', d.token)).body[0];
+  assert.equal(out.status, 'disputed'); assert.equal(out.statements.length, 1); assert.match(out.statements[0].photos[0], /beleg\.jpg$/);
+  // Nach der Stellungnahme darf das Team entscheiden – auch vor Fristablauf
+  const t0 = now();
+  const dec = await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Abholfoto 10:02 ohne Kratzer', note: 'Kratzer entstand beim Transport' });
+  assert.equal(dec.status, 200); assert.equal(dec.body.status, 'settled_order');
+  const row = claimOf(a); assert.ok(row.decided_at >= t0); assert.equal(row.decision_note, 'Kratzer entstand beim Transport'); assert.ok(row.decided_by);
+  assert.equal((await earnings(d.token)).available, 0);
+  // Widerspruch gegen die Entscheidung → erneute Prüfung; der Betrag bleibt zurückgehalten (weder frei noch endgültig verrechnet)
+  assert.equal((await call('POST', `/driver/claims/${c.id}/dispute`, d.token, { text: 'Das Abholfoto ist von der falschen Seite.' })).status, 200);
+  assert.equal(claimOf(a).status, 'disputed');
+  let e = await earnings(d.token); assert.equal(e.available, 0); assert.equal(e.inReview, 90);
+  assert.equal(orderMoney(one('SELECT * FROM orders WHERE id = ?', a)!).earningInReviewCents, 9000, 'Abrechnung zeigt den Betrag wieder als „in Prüfung“');
+  // Erneute Prüfung: Team reduziert
+  const again = await call('POST', `/staff/claims/${c.id}/confirm`, 'KEY', { evidence: 'Zweites Abholfoto geprüft', note: 'Teilweise berechtigt', amountCents: 3000 });
+  assert.equal(again.status, 200);
+  e = await earnings(d.token); assert.equal(e.available, 60); assert.equal(e.inReview, 0);
+  out = (await call('GET', '/driver/claims', d.token)).body[0];
+  assert.deepEqual(out.history.map((h: any) => h.kind), ['opened', 'statement', 'decision', 'objection', 'decision_again']);
+  assert.ok(out.history.every((h: any) => h.at > 0 && h.text));
+  assert.equal(out.statements.length, 2); assert.equal(out.statements[1].afterDecision, true);
+  checkBalance(a);
 });

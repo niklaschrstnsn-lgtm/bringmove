@@ -180,6 +180,9 @@ export type ClaimStatus = 'review' | 'disputed' | 'confirmed' | 'settled_order' 
 export type Claim = {
   id: string; orderId: string; refundId: string; title?: string; status: ClaimStatus; statusLabel: string; amount: number; withheld: number; paidPart: number; open: number; offset: number;
   reason: string; evidence: string | null; decisionNote: string | null; decidedAt: number | null; disputeText: string | null; disputedAt: number | null; offsetConsentAt: number | null; settledAt: number | null; createdAt: number;
+  statementDueAt: number | null; statementOpen: boolean; canDecide: boolean;
+  statements: { id: string; at: number; text: string; afterDecision: boolean; photos: string[] }[];
+  history: { at: number; kind: string; actor: string | null; text: string }[];
 };
 export type RefundLine = { at: number; amount: number; liability: string; liabilityLabel?: string; claim: Claim | { status: string; amount: number } | null };
 export type Earnings = {
