@@ -35,7 +35,7 @@ export function Pilot() {
     { k: 'Gebuchte Projekte', why: 'Passen Preis und Angebot?', goal: 'nach 4 Wochen festlegen', now: projects.length ? pct(booked.length / projects.length) : '–' },
     { k: 'Ohne Problemfall erledigt', why: 'Qualität', goal: '≥ 95 %', now: done ? '100 % (simuliert)' : '–' },
     { k: 'Ø Bewertung beider Seiten', why: 'Vertrauen', goal: '≥ 4,5', now: 'noch keine' },
-    { k: 'Plattform-Umsatz je Projekt', why: 'vor Zahlungs-, Support- und Schadenkosten', goal: 'Deckungsbeitrag > 0', now: booked.length ? money(rev / booked.length) : '–' },
+    { k: 'Plattform-Umsatz je Projekt', why: 'Beispielrechnung vor Zahlungs-, Support- und Schadenkosten; Montage mit angenommenen 12 % – nicht beschlossen', goal: 'Deckungsbeitrag > 0', now: booked.length ? money(rev / booked.length) : '–' },
     { k: 'Aufträge je aktivem Anbieter / Monat', why: 'Bleiben Anbieter?', goal: '≥ 3', now: '–' },
   ];
   return (
@@ -114,7 +114,7 @@ type Rev = { k: string; model: string; value: string; db: string; assumed: boole
 const REVENUE: Rev[] = [
   { k: 'Transport groß', model: '10 % vom Fahrerpreis + 2 € Pauschale (bestehend)', value: 'Fahrerpreis 45 €', db: '≈ 3,30 €', assumed: false, stage: 'start', note: 'Gebühren entschieden; Kosten (Zahlung, Support, Schaden) sind Annahmen' },
   { k: 'Marktplatz privat', model: 'Käufer 5 %, mind. 0,50 € (bestehend)', value: 'Artikel 80 €', db: '≈ 0,70 €', assumed: false, stage: 'start', note: 'Allein kaum tragfähig, Zubringer für Transport und Montage' },
-  { k: 'Montage', model: 'Vorschlag: 12 % vom Monteurpreis', value: '60 €', db: '≈ 3,50 €', assumed: true, stage: 'start', note: 'Gebühr noch nicht entschieden' },
+  { k: 'Montage', model: 'Annahme: 12 % vom Monteurpreis – nicht beschlossen', value: '60 €', db: '≈ 3,50 €', assumed: true, stage: 'start', note: 'Gebühr noch nicht entschieden' },
   { k: 'Kauf + Transport + Montage', model: 'Summe der Teile, keine Doppelgebühr', value: '80 + 45 + 60 €', db: '≈ 10 €', assumed: true, stage: 'start', note: 'Bestes Verhältnis – deshalb Start' },
   { k: 'Kurier klein', model: 'Vorschlag: Mindestpreis statt 10 % + 2 €', value: 'Fahrerpreis 9 €', db: '≈ 1,40 €', assumed: true, stage: 'later', note: 'Nur gebündelt sinnvoll' },
   { k: 'Blumen / Geschenke', model: 'Vorschlag: Shop-Provision 10–15 % + Lieferung', value: 'Ware 35 € + Lieferung 6 €', db: '≈ 4,10 €', assumed: true, stage: 'later', note: 'Zahlungsbereitschaft der Läden unbekannt' },

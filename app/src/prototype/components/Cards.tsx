@@ -25,12 +25,12 @@ export function PriceBreakdown({ lines, total, budget }: { lines: Line[]; total:
       {lines.map((l, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><T size={14.5}>{l.label}</T>{l.note ? <T size={12.5} color={C.muted}>{l.note}</T> : null}</View>
-          <T w="medium" size={14.5}>{money(l.amount)}</T>
+          <T w="medium" size={14.5} color={l.open ? C.muted : undefined}>{l.open ?? money(l.amount)}</T>
         </View>
       ))}
       <View style={{ height: 1, backgroundColor: C.line, marginVertical: 2 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>Gesamt</T>
+        <T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>{lines.some(l => l.open) ? 'Gesamt (ohne noch offene Gebühr)' : 'Gesamt'}</T>
         <T w="extrabold" size={20} color={C.navy}>{money(total)}</T>
       </View>
       {budget != null && <T size={13} color={total <= budget ? C.green : C.orange}>{total <= budget ? `Im Budget – ${money(budget - total)} unter deinen ${money(budget)}` : `${money(total - budget)} über deinem Budget von ${money(budget)}`}</T>}

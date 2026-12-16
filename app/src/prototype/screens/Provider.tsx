@@ -16,7 +16,7 @@ import { KIND_LABEL, MODES, SLOTS, type Mode, type Provider, type Slot } from '.
 import { shopById } from '../data/shops';
 import type { Match } from '../ai/matching';
 import { DECLINE_REASONS } from '../ai/network';
-import { listingOf, PART_LABEL, type Invite, type Part, type Project } from '../project';
+import { FEE_OPEN, listingOf, PART_LABEL, type Invite, type Part, type Project } from '../project';
 import { IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { Kicker, PriceBreakdown, Timeline } from '../components/Cards';
@@ -195,7 +195,7 @@ function InviteCard({ pr, pt, iv, onOffer }: { pr: Project; pt: Part; iv: Invite
       <T size={14}>{iv.text}</T>
       {c && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{c.reasons.map(r => <Chip key={r} label={r} tone="grey" />)}</View>}
       {c && <T size={13} color={C.muted}>{`Preis nach deiner eigenen Preisregel: ${money(c.price)} (${c.priceNote})`}</T>}
-      {mine && <T size={13.5}>{`Dein Angebot: ${money(mine.price)}${mine.simulated ? ' (automatisch simuliert)' : ''}`}</T>}
+      {mine && <T size={13.5}>{`Dein Angebot: ${money(mine.price)} · ${mine.simulated ? 'automatisch simuliert' : 'Test – von dir abgegeben, niemand wurde benachrichtigt'}`}</T>}
       {iv.status === 'invited' && !booked && (decline ? (
         <View style={{ gap: 6 }}>
           <T size={13.5} color={C.muted}>Warum nicht? (hilft, dir künftig Passenderes zu zeigen)</T>
@@ -226,7 +226,7 @@ function InviteSheet({ pr, pt, iv, provider, onClose }: { pr: Project; pt: Part;
       {c && <Soft style={{ flexDirection: 'row', gap: 8, padding: 12 }}><PIcon name="sparkles" size={18} color={C.blue} /><T size={14} style={{ flex: 1 }}>{`Vorschlag aus deiner Preisregel: ${money(c.price)} (${c.priceNote}). Du kannst ihn frei ändern.`}</T></Soft>}
       <Field label="Dein Preis (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix="€" />
       <Field label="Nachricht an die Kundin" value={note} onChangeText={setNote} multiline />
-      <T size={13} color={C.muted}>{pt.kind === 'transport' ? 'Die Kundin zahlt zusätzlich 2,00 € Servicepauschale. Von deinem Preis gehen 10 % Provision an BringMove (Beispielrechnung).' : 'Von deinem Preis gehen 12 % an BringMove (Annahme, noch nicht entschieden).'}</T>
+      <T size={13} color={C.muted}>{pt.kind === 'transport' ? 'Die Kundin zahlt zusätzlich 2,00 € Servicepauschale. Von deinem Preis gehen 10 % Provision an BringMove (Beispielrechnung).' : 'Eine BringMove-Gebühr für Montage ist noch nicht festgelegt. Die Kundin sieht deinen Preis und den Hinweis „Gebühr noch nicht festgelegt“.'}</T>
     </Sheet>
   );
 }
@@ -296,7 +296,7 @@ export function ProviderJob() {
         {o.details.map(d => <Row key={d} icon="task" label={d} />)}
       </Card>
       <Card padded>
-        <PriceBreakdown lines={[{ label: r === 'driver' ? 'Lieferpreis' : r === 'shop' ? 'Warenwert' : 'Auftragswert', amount: Math.round(pay / 0.9 * 100) / 100 }, { label: 'Provision BringMove (10 %)', amount: -Math.round(pay / 9 * 100) / 100 }]} total={pay} />
+        <PriceBreakdown lines={o.feeOpen ? [{ label: 'Auftragswert (dein Preis)', amount: pay }, FEE_OPEN] : [{ label: r === 'driver' ? 'Lieferpreis' : r === 'shop' ? 'Warenwert' : 'Auftragswert', amount: Math.round(pay / 0.9 * 100) / 100 }, { label: 'Provision BringMove (10 %)', amount: -Math.round(pay / 9 * 100) / 100 }]} total={pay} />
       </Card>
       <SectionHeader title="Ablauf (alle Beteiligten)" />
       <Card padded><Timeline o={o} highlight={r} /></Card>

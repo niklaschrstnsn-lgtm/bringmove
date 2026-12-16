@@ -38,10 +38,10 @@ export const INTENTS: Intent[] = [
   {
     id: 'flowers', label: 'Blumen verschicken', icon: 'flower', skill: 'florist', proposal: 'flowers',
     patterns: [/rose/, /blume/, /strauss/, /tulpe/, /bouquet/],
-    plan: 'Ich suche Blumenläden in der Nähe, passende Sträuße und einen Fahrer, der heute liefert.',
+    plan: 'Ich suche in den Beispieldaten Blumenläden in der Nähe, passende Sträuße und einen Fahrer für deinen Wunschtermin.',
     questions: [
       { ...ADDRESS, ask: 'Schön! Wohin sollen die Blumen geliefert werden? (Adresse der Empfängerin)' },
-      { key: 'slot', ask: 'Wann sollen sie heute ankommen?', kind: 'slot' },
+      { key: 'slot', ask: 'Wann sollen sie ankommen?', kind: 'slot' },
       { key: 'card', ask: 'Möchtest du eine Grußkarte beilegen? Schreib einfach den Text.', kind: 'text', optional: true, skip: 'Ohne Grußkarte', suggest: 'Alles Liebe, Mama! Ich denk an dich.', placeholder: 'Text für die Karte' },
     ],
   },

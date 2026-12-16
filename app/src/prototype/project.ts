@@ -30,8 +30,11 @@ export type ProjectInput = { listingId: string; address: string; floor: number; 
 export const listingOf = (pr: Project): Listing => LISTINGS.find(l => l.id === pr.listingId)!;
 /** Käuferschutz 5 %, mind. 0,50 € – wie im bestehenden Marktplatz (nur bei Zahlung über BringMove) */
 export const buyerFee = (price: number) => (price > 0 ? Math.max(0.5, Math.round(price * 5) / 100) : 0);
-/** ANNAHME (nicht entschieden): Provision Montage 12 % vom Monteurpreis, keine zusätzliche Kundenpauschale im Projekt */
+/** ANNAHME – NICHT BESCHLOSSEN: Montage-Gebühr 12 % vom Monteurpreis. Nur für die interne Beispielrechnung
+ * (Pilot-Kennzahlen, Einnahmen je Kategorie). Kundin und Monteur sehen „BringMove-Gebühr: noch nicht festgelegt“. */
 export const ASSEMBLY_COMMISSION = 0.12;
+/** Zeile für eine Gebühr, über die noch nicht entschieden ist – ohne Betrag */
+export const FEE_OPEN: Line = { label: 'BringMove-Gebühr', amount: 0, open: 'noch nicht festgelegt' };
 
 /** Bedarf für Transport und Aufbau aus den Projektangaben */
 export function needsFor(input: ProjectInput, l: Listing, toDistrict: string): Need[] {
@@ -52,7 +55,7 @@ export function partLines(pr: Project, part: Part): Line[] {
   if (!o) return [];
   const name = providerById(o.providerId)?.name ?? 'Anbieter';
   if (part.kind === 'transport') return [{ label: `Transport (${name})`, amount: o.price }, { label: 'Servicepauschale', amount: SERVICE_FEE }];
-  return [{ label: `Aufbau (${name})`, amount: o.price, note: 'BringMove-Gebühr ist im Preis enthalten (Annahme: 12 % vom Monteurpreis)' }];
+  return [{ label: `Aufbau (${name})`, amount: o.price, note: 'Preis des Monteurs' }, FEE_OPEN];
 }
 export const partTotal = (pr: Project, part: Part) => Math.round(partLines(pr, part).reduce((n, l) => n + l.amount, 0) * 100) / 100;
 export const projectTotal = (pr: Project) => Math.round(pr.parts.reduce((n, p) => n + partTotal(pr, p), 0) * 100) / 100;

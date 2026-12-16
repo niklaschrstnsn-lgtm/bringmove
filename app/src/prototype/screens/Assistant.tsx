@@ -225,7 +225,7 @@ export function Assistant() {
     const s = conv.slots;
     postRequest({ title: conv.intent.label + (s.job ? `: ${s.job}` : ''), text: [s.what, s.list, s.freq, s.gsize, s.rooms, s.floor, s.when].filter(Boolean).join(' · ') || 'Anfrage aus dem BringMove-Assistenten', skill: conv.intent.skill, customer: 'Sophie (du)', district: 'Innenstadt', x: 0, y: 0, slot: (s.slot?.replace(/^Morgen /, '') as any) || '14–16 Uhr', hours: 2, budget: undefined, icon: conv.intent.icon, size: s.size === 'Passt in eine Tasche' ? 'XS' : s.size === 'Karton bis 15 kg' ? 'S' : undefined });
     setSent(true);
-    say([{ from: 'ai', kind: 'text', text: 'Deine Anfrage ist raus. Passende Anbieter sehen sie jetzt in ihrem Anbieterbereich und können dir ein eigenes Angebot machen. Du findest die Antworten unter „Aufträge“.' }]);
+    say([{ from: 'ai', kind: 'text', text: 'Deine Test-Anfrage ist angelegt. Passende Beispiel-Anbieter sehen sie im simulierten Anbieterbereich – echte Anbieter werden nicht benachrichtigt. Simulierte Antworten findest du unter „Aufträge“.' }]);
   };
 
   return (
@@ -345,7 +345,7 @@ function AiMessage({ m, conv, onPick, onAsk, onRequest, sent }: { m: AiMsg; conv
     );
     case 'drivers': return (
       <AiBubble>
-        <Bubble text={`${m.drivers.length} Fahrer können heute liefern:`} />
+        <Bubble text={`${m.drivers.length} Beispiel-Fahrer passen zu deinem Wunschtermin (simuliert – niemand wurde angefragt):`} />
         <Card style={{ padding: 12, gap: 12 }}>
           {m.drivers.slice(0, 3).map(d => <ProviderRow key={d.p.id} pr={d.p} sub={`${MODES[d.q.mode].label} · ${eta(d.q.minutes)} Fahrzeit · ${km(d.q.km)}`} right={<T w="bold" size={14.5} color={C.navy}>ab {money(d.q.price)}</T>} />)}
         </Card>

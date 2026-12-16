@@ -50,7 +50,8 @@ test('Rosen: frei getippt liefern lassen und danach umentscheiden', async ({ pag
   await box.fill('Lindenweg 8, 64285 Darmstadt'); await box.press('Enter');
   await btn(page, /Uhr|So schnell/).click();
   await btn(page, 'Ohne Grußkarte').click();
-  await expect(page.getByText(/Fahrer können heute liefern/)).toBeVisible();
+  await expect(page.getByText(/Beispiel-Fahrer passen zu deinem Wunschtermin \(simuliert – niemand wurde angefragt\)/)).toBeVisible();
+  await expect(page.getByText(/können heute liefern/)).toHaveCount(0);
   await box.fill('doch lieber selbst abholen'); await box.press('Enter');
   await expect(page.getByText(/ich passe das an \(Übergabe: Ich hole selbst ab\)/)).toBeVisible();
   await expect(page.getByText(/ich schicke also keinen Fahrer los/)).toBeVisible();
@@ -65,6 +66,8 @@ test('Rosen-Bestellung: Beteiligte reagieren automatisch und schreiben', async (
   await btn(page, /20 rote Rosen/).click();
   await btn(page, 'Testbestellung abschließen').click();
   await expect(page.getByText('Nachrichten', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Es wurde niemand benachrichtigt, nichts bestellt und nichts bezahlt/)).toBeVisible();
+  await expect(page.getByText('Testbeleg – keine Zahlung, kein Vertrag')).toBeVisible();
   await expect(page.getByText(/Wir legen sofort los/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/übernehme die Lieferung/)).toBeVisible({ timeout: 15_000 });
 });
@@ -76,7 +79,7 @@ test('Projekt Kaufen – Liefern – Aufbauen: Einladungen, eigene Wahl, ein Bes
   await expect(page.getByText('Dein Projekt')).toBeVisible();
   const offers = page.getByRole('button', { name: /^Angebot von .* wählen$/ }).filter({ visible: true });
   await expect.poll(() => offers.count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
-  await expect(page.getByText('Simuliert').first()).toBeVisible();
+  await expect(page.getByText('Simuliert (automatisch)').first()).toBeVisible();
   const book = btn(page, /Wähle je Teil ein Angebot/);
   await expect(book).toBeDisabled();
   await btn(page, /Angebot von Sven T\. wählen/).click();
@@ -85,8 +88,12 @@ test('Projekt Kaufen – Liefern – Aufbauen: Einladungen, eigene Wahl, ein Bes
   await expect(page.getByText(/Vertrag 1: Kauf mit Daniel/i)).toBeVisible();
   await expect(page.getByText(/Vertrag 2: Transport mit Sven T\./i)).toBeVisible();
   await expect(page.getByText(/Vertrag 3: Aufbau mit Montage Becker/i)).toBeVisible();
+  // Montage-Gebühr: eigene Zeile ohne Betrag, keine 12 % in der Kundensicht
+  await expect(page.getByText('noch nicht festgelegt').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/12 %/).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Zahlungspflichtig buchen (Test)').click();
-  await expect(page.getByText('Belege je Teil')).toBeVisible();
+  await expect(page.getByText('Testbelege je Teil')).toBeVisible();
+  await expect(page.getByText('Testbeleg – keine Zahlung, kein Vertrag')).toHaveCount(3);
   // Protokoll: aussortierte Anbieter mit Grund (nur für das Team)
   await btn(page, /Warum diese Anbieter/).click();
   await expect(page.getByText(/✗ Kemal/).first()).toBeVisible();
@@ -97,17 +104,22 @@ test('Anbieter: Einladung bekommen, selbst Angebot senden oder mit Grund absagen
   await btn(page, 'Beispieladresse einsetzen').click();
   await btn(page, 'BringMove sucht für dich').click();
   await expect(page.getByText('Dein Projekt')).toBeVisible();
+  const projectUrl = page.url();
   await page.goto(`${BASE}/provider`);
   await btn(page, 'Als Montage Becker ansehen').click();
   await expect(page.getByText('Einladungen', { exact: true })).toBeVisible();
   await expect(page.getByText(/Preis nach deiner eigenen Preisregel/)).toBeVisible();
   await btn(page, 'Angebot senden').click();
+  await expect(page.getByText(/BringMove-Gebühr für Montage ist noch nicht festgelegt/)).toBeVisible();
   await btn(page, 'Angebot senden (Test)').click();
-  await expect(page.getByText(/Dein Angebot: 105,00/)).toBeVisible();
+  await expect(page.getByText(/Dein Angebot: 105,00\s€ · Test – von dir abgegeben, niemand wurde benachrichtigt/)).toBeVisible();
   await btn(page, /Als Kraus/).click();
   await btn(page, 'Kein Interesse').click();
   await btn(page, 'Preis passt nicht').click();
   await expect(page.getByText('Abgesagt')).toBeVisible();
+  // Die Kundin sieht das selbst abgegebene Angebot als Test gekennzeichnet
+  await page.goto(projectUrl);
+  await expect(page.getByText('Test – von dir als Anbieter abgegeben')).toBeVisible();
 });
 
 test('Status-Etiketten trennen Marktstart, später und Zielbild', async ({ page }) => {

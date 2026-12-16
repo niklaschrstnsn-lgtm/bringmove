@@ -106,8 +106,8 @@ export function OrderDetail() {
       {neu && (
         <FadeIn style={{ alignItems: 'center', gap: 4 }}>
           <SuccessCheck size={84} />
-          <T w="extrabold" size={22} color={C.navy} center>{o.intentId === 'flowers' ? 'Deine Rosen sind bestellt!' : 'Erledigt – BringMove kümmert sich.'}</T>
-          <T color={C.muted} center>{people.map(x => x.pr.name).join(' und ')} {people.length > 1 ? 'haben' : 'hat'} den Auftrag jetzt in {people.length > 1 ? 'ihrem' : 'seinem'} Anbieterbereich{pickup ? ' – du holst selbst ab, kein Fahrer nötig' : ''}.</T>
+          <T w="extrabold" size={22} color={C.navy} center>{o.intentId === 'flowers' ? 'Deine Test-Bestellung der Rosen ist angelegt' : 'Test-Bestellung angelegt'}</T>
+          <T color={C.muted} center>{`Die Beispiel-Anbieter ${people.map(x => x.pr.name).join(' und ')} sehen den Auftrag jetzt im simulierten Anbieterbereich. Es wurde niemand benachrichtigt, nichts bestellt und nichts bezahlt.${pickup ? ' Du holst selbst ab – kein Fahrer nötig.' : ''}`}</T>
         </FadeIn>
       )}
       <Card style={{ overflow: 'hidden' }}>
@@ -128,7 +128,7 @@ export function OrderDetail() {
         {o.card && <Row icon="doc" label="Grußkarte" value={`„${o.card}“`} />}
         {o.details.map(d => <Row key={d} icon="task" label={d} />)}
       </Card>
-      <Card padded><PriceBreakdown lines={o.offer.lines} total={o.offer.total} /></Card>
+      <Card padded style={{ gap: 8 }}><T size={13} w="semibold" color={C.orange}>Testbeleg – keine Zahlung, kein Vertrag</T><PriceBreakdown lines={o.offer.lines} total={o.offer.total} /></Card>
 
       <SectionHeader title="Ablauf" />
       <Card padded><Timeline o={o} /></Card>

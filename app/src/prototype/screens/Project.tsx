@@ -150,10 +150,11 @@ export function ProjectDetail() {
         <SectionHeader title="Nachrichten" />
         <AutoSwitch />
         <ChatFeed chat={projectOrders.flatMap(o => o.chat ?? []).sort((a, b) => a.at - b.at)} />
-        <SectionHeader title="Belege je Teil" />
+        <SectionHeader title="Testbelege je Teil" />
         {pr.parts.map(pt => (
           <Card key={pt.id} padded style={{ gap: 6 }}>
-            <Kicker>{`Beleg ${PART_LABEL[pt.kind]} · Vertragspartner: ${partnerName(pr, pt)}`}</Kicker>
+            <Kicker>{`Testbeleg ${PART_LABEL[pt.kind]} · Vertragspartner: ${partnerName(pr, pt)} (Beispiel)`}</Kicker>
+            <T size={13} w="semibold" color={C.orange}>Testbeleg – keine Zahlung, kein Vertrag</T>
             <PriceBreakdown lines={partLines(pr, pt)} total={partTotal(pr, pt)} />
           </Card>
         ))}
@@ -231,7 +232,7 @@ function PartCard({ pr, pt, onChoose, status }: { pr: Project; pt: Part; onChoos
                 </View>
                 <T size={13.5}>„{o.note}“</T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {o.simulated && <Chip label="Simuliert" tone="grey" />}
+                  <Chip label={o.simulated ? 'Simuliert (automatisch)' : 'Test – von dir als Anbieter abgegeben'} tone="grey" />
                   {o.id === cheapest && <Chip label="Günstigste" tone="green" />}
                   {o.id === best && o.id !== cheapest && <Chip label="Beste Bewertung" tone="blue" />}
                   {on && <Chip label="Deine Wahl" tone="blue" dot />}
@@ -239,7 +240,7 @@ function PartCard({ pr, pt, onChoose, status }: { pr: Project; pt: Part; onChoos
               </Card>
             );
           })}
-          {pt.chosen && !pr.bookedAt && <T size={12.5} color={C.muted}>{pt.kind === 'transport' ? 'Preis des Fahrers, im Beleg kommt die Servicepauschale von 2 € dazu.' : 'Preis des Monteurs inkl. BringMove-Gebühr (Annahme 12 %).'}</T>}
+          {pt.chosen && !pr.bookedAt && <T size={12.5} color={C.muted}>{pt.kind === 'transport' ? 'Preis des Fahrers, im Beleg kommt die Servicepauschale von 2 € dazu.' : 'Preis des Monteurs. Eine BringMove-Gebühr ist noch nicht festgelegt.'}</T>}
 
           {pt.run && (
             <View style={{ gap: 6 }}>

@@ -12,7 +12,8 @@ export type Pt = { x: number; y: number };
 /** Lieferort im Prototyp: beim Rosen-Beispiel die Adresse der Mutter, sonst die Kundin selbst */
 export const destFor = (intentId: string): Pt => (intentId === 'flowers' ? { x: -0.6, y: 2.4 } : { x: 0, y: 0 });
 
-export type Line = { label: string; amount: number; note?: string };
+/** open: Betrag steht noch nicht fest (z. B. Gebühr nicht beschlossen) – wird statt des Betrags angezeigt und nicht mitgezählt */
+export type Line = { label: string; amount: number; note?: string; open?: string };
 export type Offer = {
   id: string; kind: 'shop' | 'service' | 'delivery' | 'market';
   title: string; subtitle: string; lines: Line[]; total: number; etaMin: number; rating: number;

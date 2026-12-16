@@ -14,7 +14,7 @@ import { SERVICE_FEE } from './config';
 import type { ProtoIconName } from './components/ProtoIcon';
 import type { Capability } from './data/capabilities';
 import { invitationText, matchNeed } from './ai/network';
-import { capWith, listingOf, needsFor, ASSEMBLY_COMMISSION, type Project, type ProjectInput } from './project';
+import { capWith, listingOf, needsFor, type Project, type ProjectInput } from './project';
 import { LISTINGS } from './data/listings';
 
 export type Who = 'shop' | 'driver' | 'provider' | 'seller';
@@ -30,6 +30,8 @@ export type Order = {
   projectId?: string; waitFor?: { orderId: string; key: string };
   /** Provision vom Anbieterpreis (Standard 10 %) */
   commission?: number;
+  /** Gebühr noch nicht festgelegt (Montage) – Verdienst wird ohne Abzug gezeigt */
+  feeOpen?: boolean;
 };
 export type ProviderOffer = { id: string; requestId: string; providerId: string; price: number; note: string; at: number; status: 'sent' | 'accepted' };
 export type ProfileOverride = Partial<Pick<Provider, 'skills' | 'slots' | 'capacity' | 'radiusKm' | 'modes'>> & { online?: boolean };
@@ -117,7 +119,7 @@ export function earningFor(o: Order, who: Who) {
   const transport = lines.filter(l => /^(Lieferung|Fahrt|Transport)/.test(l.label));
   const sum = (ls: typeof lines) => ls.reduce((n, l) => n + l.amount, 0);
   const gross = who === 'driver' ? sum(transport) : who === 'shop' ? (lines[0]?.amount ?? 0) : sum(lines.filter(l => !transport.includes(l) && !l.label.startsWith('Transporter')));
-  return Math.round(gross * (1 - (o.commission ?? 0.1)) * 100) / 100;
+  return Math.round(gross * (o.feeOpen ? 1 : 1 - (o.commission ?? 0.1)) * 100) / 100;
 }
 
 /* ---------- Was die simulierten Beteiligten schreiben ---------- */
@@ -305,7 +307,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       const transportOrder = made.find(o => o.kind === 'delivery');
       const order: Order = {
         id, kind: offer.kind, title: offer.title, icon: isT ? 'truck' : 'wrench', createdAt: now, offer, address: pr.address, slot: offer.slot!, details: [`Projekt: ${pr.title}`, ...(isT ? [`Abholung: ${l.seller}, ${l.district}`] : ['Anleitung und Schrauben liegen bei'])],
-        steps: stepsFor(offer, false, now, true), projectId: pr.id, commission: isT ? 0.1 : ASSEMBLY_COMMISSION,
+        steps: stepsFor(offer, false, now, true), projectId: pr.id, ...(isT ? { commission: 0.1 } : { feeOpen: true }),
         waitFor: !isT && transportOrder ? { orderId: transportOrder.id, key: 'deliver' } : undefined,
         chat: [{ who: isT ? 'driver' : 'provider', name: p.name, text: off.note, at: now }],
       };

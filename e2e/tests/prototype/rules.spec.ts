@@ -4,7 +4,7 @@ import { matchNeed, priceFor } from '../../../app/src/prototype/ai/network';
 import { CAPABILITIES, capOf } from '../../../app/src/prototype/data/capabilities';
 import { PROVIDERS, providerById } from '../../../app/src/prototype/data/providers';
 import { LISTINGS } from '../../../app/src/prototype/data/listings';
-import { needsFor } from '../../../app/src/prototype/project';
+import { needsFor, partLines, partTotal, type Project } from '../../../app/src/prototype/project';
 import { MockBackend, matchOption } from '../../../app/src/prototype/adapter';
 import { INTENTS } from '../../../app/src/prototype/ai/intents';
 import { HANDOVER_DELIVER, HANDOVER_SELF } from '../../../app/src/prototype/ai/proposals';
@@ -59,4 +59,13 @@ test('Freie Antworten werden der richtigen Auswahl zugeordnet', () => {
   expect(matchOption('ich hol sie selber ab', opts)).toBe(HANDOVER_SELF);
   expect(matchOption('lass sie lieber von einem Fahrer liefern', opts)).toBe(HANDOVER_DELIVER);
   expect(matchOption('keine Ahnung', opts)).toBeNull();
+});
+
+test('Montage: Gebühr als eigene Zeile „noch nicht festgelegt“, ohne Betrag und nicht im Gesamtpreis', () => {
+  const pr = { id: 'pj', title: 't', createdAt: 0, listingId: wardrobe.id, address: 'x', toDistrict: 'Innenstadt', floor: 2, lift: false, day: 'Morgen', selfPickup: false, withAssembly: true,
+    parts: [{ id: 'a', kind: 'assembly', title: 'Aufbau', invites: [], offers: [{ id: 'o', providerId: 'svc-becker', price: 105, note: '', at: 0 }], chosen: 'o' }] } as unknown as Project;
+  const lines = partLines(pr, pr.parts[0]);
+  expect(lines.map(l => l.open ?? l.amount)).toEqual([105, 'noch nicht festgelegt']);
+  expect(lines.some(l => /12/.test(`${l.label} ${l.note ?? ''}`))).toBe(false);
+  expect(partTotal(pr, pr.parts[0])).toBe(105);
 });
