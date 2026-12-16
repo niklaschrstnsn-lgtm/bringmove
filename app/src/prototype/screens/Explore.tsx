@@ -6,10 +6,10 @@ import { Card, HeaderTitle, T } from '@/components/ui';
 import { C, F } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { p } from '../config';
-import { AREAS, CATEGORIES, categoriesOf } from '../data/categories';
+import { AREAS, AREA_STAGE_NOTE, CATEGORIES, categoriesOf, stageOfArea, stageOfCategory } from '../data/categories';
 import { LISTINGS } from '../data/listings';
 import { SHOPS } from '../data/shops';
-import { IconBubble, ProtoScreen } from '../components/Proto';
+import { IconBubble, ProtoScreen, StageTag } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { ask } from './Home';
 
@@ -31,6 +31,7 @@ export function Explore() {
   const items = n ? LISTINGS.filter(l => `${l.title} ${l.category}`.toLowerCase().includes(n)) : [];
   return (
     <ProtoScreen header={<HeaderTitle title="Entdecken" sub="Alles, was BringMove verbindet" />}>
+      <T size={13} color={C.muted}>Die Etiketten zeigen, was zum Marktstart in Darmstadt gehört, was später kommt und was nur das Zielbild zeigt.</T>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, height: 50 }}>
         <PIcon name="search" size={20} color={C.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder="Suche: Rosen, Sofa, Reinigung …" placeholderTextColor="#8E98B3" accessibilityLabel="Alles durchsuchen"
@@ -47,14 +48,15 @@ export function Explore() {
         <View key={a.id} style={{ gap: 8 }}>
           <Card onPress={() => router.push(p(a.route))} accessibilityLabel={a.label} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
             <IconBubble name={a.icon} />
-            <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{a.short}</T><T size={13} color={C.muted}>{a.text}</T></View>
+            <View style={{ flex: 1, gap: 3 }}><T w="bold" size={16} color={C.navy}>{a.short}</T><T size={13} color={C.muted}>{a.text}</T>
+              <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><StageTag stage={stageOfArea(a.id)} small />{AREA_STAGE_NOTE[a.id] && <T size={11.5} color={C.muted}>{AREA_STAGE_NOTE[a.id]}</T>}</View></View>
             <PIcon name="right" size={18} />
           </Card>
           {a.id !== 'market' && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 4 }}>
               {categoriesOf(a.id).map(c => (
                 <Card key={c.id} onPress={() => ask(c.seed)} accessibilityLabel={c.label} style={{ paddingVertical: 7, paddingHorizontal: 11, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <PIcon name={c.icon} size={15} color={C.blue} /><T w="semibold" size={13.5} color={C.navy}>{c.label}</T>
+                  <PIcon name={c.icon} size={15} color={C.blue} /><T w="semibold" size={13.5} color={C.navy}>{c.label}</T><StageTag stage={stageOfCategory(c.id)} small />
                 </Card>
               ))}
             </View>

@@ -71,7 +71,10 @@ export function ItemDetail() {
   const preview = listingOffer(l, heavy);
   return (
     <ProtoScreen header={<SubHeader title={l.title} sub={`${l.seller} · ${l.district}`} />}
-      footer={preview ? <Button label={`Mit Lieferung kaufen · ${money(preview.total)}`} onPress={() => setOffer(preview)} /> : undefined}>
+      footer={preview ? <>
+        <Button label={`Mit Lieferung kaufen · ${money(preview.total)}`} onPress={() => setOffer(preview)} />
+        {l.size === 'L' && l.category === 'Möbel' && !l.mine && <Button label="Liefern und aufbauen lassen" kind="outline" onPress={() => router.push(p(`/project/new?item=${l.id}`))} />}
+      </> : undefined}>
       <View style={{ height: 190, borderRadius: 18, backgroundColor: l.color, alignItems: 'center', justifyContent: 'center' }}>
         <PIcon name={l.icon} size={84} color="#fff" />
       </View>

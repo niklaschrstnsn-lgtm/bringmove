@@ -2,7 +2,7 @@
  * Start des Prototyps: ruhig, eine zentrale KI-Eingabe „Was möchtest du heute erledigen?“, Beispiele als Chips,
  * darunter nur vier Einstiege. Der Kunde muss nicht wissen, ob er einen Shop, Fahrer oder Handwerker braucht.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, TextInput, View, Platform } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
@@ -12,10 +12,12 @@ import { C, F, shadow } from '@/lib/theme';
 import { greeting } from '@/lib/format';
 import { p } from '../config';
 import { AREAS } from '../data/categories';
-import { IconBubble, MainHeader, ProtoBanner } from '../components/Proto';
+import { AutoSwitch, IconBubble, MainHeader, ProtoBanner, StageTag } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { Kicker, StatusChip } from '../components/Cards';
 import { finished, useProto } from '../store';
+import { useVoice } from '../ai/voice';
+import { bootLlm } from '../ai/llm';
 
 export const EXAMPLES = [
   'Ich möchte meiner Mutter 20 rote Rosen schicken.',
@@ -30,6 +32,14 @@ export const ROSE_PROMPT = 'Ich möchte meiner Mutter heute 20 rote Rosen schick
 const WELCOME = require('@/assets/images/brand/welcome-darmstadt.jpg');
 const BG = C.soft2;
 
+const MENU = [
+  { label: 'Kaufen – Liefern – Aufbauen', path: '/project/new' },
+  { label: 'Pilot-Kennzahlen', path: '/pilot' },
+  { label: 'Einnahmen je Kategorie', path: '/revenue' },
+  { label: 'Senior-Modus (Zielbild)', path: '/senior' },
+  { label: 'Konto mit mehreren Rollen (Zielbild)', path: '/account' },
+  { label: 'Ein Vorgang – drei Perspektiven', path: '/flow' },
+];
 export const ask = (q: string) => router.push({ pathname: p('/assistant'), params: { q } });
 
 export function Home() {
@@ -39,6 +49,16 @@ export function Home() {
   const { orders, reset } = useProto();
   const running = orders.filter(o => !finished(o));
   const send = () => { const q = text.trim(); if (!q) return; setText(''); ask(q); };
+  const voice = useVoice();
+  const heard = useRef('');
+  useEffect(() => { bootLlm(); }, []);
+  /** Sprechen: Text erscheint live im Feld und geht nach dem Sprechen an den Assistenten */
+  const mic = () => {
+    if (!voice.available) { setText(ROSE_PROMPT); return; }
+    if (voice.listening) { voice.stop(); return; }
+    heard.current = '';
+    voice.start({ onText: t => { heard.current = t; setText(t); }, onEnd: () => { const q = heard.current.trim(); heard.current = ''; if (q) { setText(''); ask(q); } } });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
@@ -73,8 +93,9 @@ export function Home() {
               accessibilityLabel="Dein Anliegen" onSubmitEditing={send} blurOnSubmit returnKeyType="send"
               style={[{ fontFamily: F.medium, fontSize: 17, color: C.ink, minHeight: 56, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Spracheingabe (im Prototyp simuliert: setzt ein Beispiel ein)" onPress={() => setText(ROSE_PROMPT)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><PIcon name="mic" size={22} color={C.blue} /></Pressable>
-              <View style={{ flex: 1 }} />
+              <Pressable accessibilityRole="button" accessibilityLabel={!voice.available ? 'Spracheingabe nicht verfügbar – setzt ein Beispiel ein' : voice.listening ? 'Zuhören beenden' : 'Sprechen'} accessibilityState={{ selected: voice.listening }} onPress={mic}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: voice.listening ? C.red : C.soft, alignItems: 'center', justifyContent: 'center' }}><PIcon name={voice.listening ? 'stop' : 'mic'} size={22} color={voice.listening ? '#fff' : C.blue} /></Pressable>
+              <View style={{ flex: 1 }}>{voice.listening ? <T size={12.5} color={C.muted}>Ich höre zu …</T> : voice.available ? <T size={12} color={C.muted}>Tippen und einfach sprechen</T> : null}</View>
               <Pressable onPress={send} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Anliegen senden" accessibilityState={{ disabled: !text.trim() }}
                 style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: text.trim() ? C.blue : C.grey, borderRadius: 14, paddingHorizontal: 18, height: 46 }, pressed && { backgroundColor: C.blueDark }]}>
                 <T w="semibold" size={16} color="#fff">Los geht’s</T><PIcon name="send" size={18} color="#fff" />
@@ -118,8 +139,13 @@ export function Home() {
         </FadeIn>
 
         <FadeIn delay={240} style={{ gap: 10 }}>
+          <Card onPress={() => router.push(p('/project/new'))} accessibilityLabel="Kaufen, liefern, aufbauen" style={{ padding: 16, gap: 6, borderColor: C.blue, borderWidth: 2 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Kicker>Marktstart Darmstadt</Kicker><PIcon name="sofa" size={22} color={C.blue} /></View>
+            <T w="extrabold" size={19} color={C.navy}>Kaufen – Liefern – Aufbauen</T>
+            <T size={14} color={C.muted}>Gebrauchten Schrank kaufen, liefern und aufbauen lassen: BringMove lädt passende Fahrer und Monteure ein, du wählst selbst.</T>
+          </Card>
           <Card onPress={() => router.push(p('/flow'))} accessibilityLabel="Rosen-Demo: ein Vorgang, drei Perspektiven" style={{ padding: 16, gap: 6, backgroundColor: C.navy, borderColor: C.navy }}>
-            <Kicker color="#AFC4FF">Demo</Kicker>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Kicker color="#AFC4FF">Demo</Kicker><StageTag stage="later" small /></View>
             <T w="extrabold" size={19} color="#fff">Ein Vorgang – drei Perspektiven</T>
             <T size={14} color="#DCE5FF">Sieh, wie Kundin, Blumenladen und Fahrerin dieselbe Rosen-Bestellung erleben.</T>
           </Card>
@@ -134,6 +160,10 @@ export function Home() {
         actions={<><Button label="Demo zurücksetzen" kind="outline" onPress={() => { reset(); setMenu(false); }} /><Button label="Schließen" kind="link" onPress={() => setMenu(false)} /></>}>
         <T>Interner Testprototyp der BringMove All-in-One-Plattform. Alle Geschäfte, Anbieter, Preise und Bestellungen sind Beispieldaten. Es wird nichts bestellt, gebucht oder bezahlt, und keine Daten verlassen dieses Gerät.</T>
         <T color={C.muted}>„Demo zurücksetzen“ löscht alle im Prototyp angelegten Bestellungen und Änderungen.</T>
+        <View style={{ gap: 6 }}>
+          {MENU.map(m => <Button key={m.path} small kind="outline" label={m.label} onPress={() => { setMenu(false); router.push(p(m.path)); }} />)}
+        </View>
+        <AutoSwitch />
       </Sheet>
     </View>
   );

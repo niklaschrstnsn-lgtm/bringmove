@@ -3,12 +3,14 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Avatar, Screen, T, st } from '@/components/ui';
+import { Avatar, Card, Screen, T, Toggle, st } from '@/components/ui';
 import { Logo } from '@/components/Start';
 import { C } from '@/lib/theme';
 import { p } from '../config';
 import { PIcon, type ProtoIconName } from './ProtoIcon';
-import { finished, useProto } from '../store';
+import { finished, useProto, type ChatMsg, type Who } from '../store';
+import { hm } from '@/lib/format';
+import { STAGE_LABEL, type Stage } from '../data/categories';
 
 /** Gut sichtbarer Hinweis auf jeder Seite */
 export function ProtoBanner() {
@@ -98,4 +100,44 @@ export function ProtoTabBar({ state, navigateToTab }: TabProps) {
 /** Rundes Symbol auf hellblauem Grund (wie die Bereichs-Kacheln der Kundenübersicht) */
 export function IconBubble({ name, size = 44, color = C.blue, bg = C.soft }: { name: ProtoIconName; size?: number; color?: string; bg?: string }) {
   return <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}><PIcon name={name} size={Math.round(size * 0.55)} color={color} /></View>;
+}
+
+/** Schalter: Laden, Fahrer, Monteur und Verkäufer handeln von selbst (nur Prototyp) */
+export function AutoSwitch() {
+  const { auto, setAuto } = useProto();
+  return (
+    <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12 }}>
+      <PIcon name="users" size={22} color={C.blue} />
+      <View style={{ flex: 1 }}>
+        <T w="semibold" size={14.5} color={C.navy}>Beteiligte automatisch simulieren</T>
+        <T size={12.5} color={C.muted}>{auto ? 'Laden, Fahrer und Anbieter reagieren gleich von selbst. Ausschalten, um jeden Schritt selbst zu klicken.' : 'Aus: Du klickst jeden Schritt selbst – hier oder in der Ansicht des Anbieters.'}</T>
+      </View>
+      <Toggle value={auto} onChange={setAuto} label="Beteiligte automatisch simulieren" />
+    </Card>
+  );
+}
+
+const WHO_ICON: Record<Who, ProtoIconName> = { shop: 'store', driver: 'truck', provider: 'wrench', seller: 'tag' };
+/** Nachrichten der simulierten Beteiligten zu einem Auftrag */
+export function ChatFeed({ chat }: { chat?: ChatMsg[] }) {
+  if (!chat?.length) return <T size={13.5} color={C.muted}>Noch keine Nachrichten – sobald jemand reagiert, steht es hier.</T>;
+  return (
+    <View style={{ gap: 8 }}>
+      {chat.map((m, i) => (
+        <View key={`${m.at}-${i}`} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}><PIcon name={WHO_ICON[m.who]} size={15} color={C.blue} /></View>
+          <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, borderTopLeftRadius: 4, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 8, gap: 2 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T w="semibold" size={12.5} color={C.navy}>{m.name}</T><T size={11.5} color={C.muted}>{hm(m.at)} · simuliert</T></View>
+            <T size={14}>{m.text}</T>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Etikett, damit Vision und Startumfang nicht verwechselt werden */
+export function StageTag({ stage, small }: { stage: Stage; small?: boolean }) {
+  const c = { start: { bg: C.soft, fg: C.navy }, later: { bg: C.greyBg, fg: C.greyText }, vision: { bg: '#F3E8FF', fg: '#6B21A8' } }[stage];
+  return <View style={{ alignSelf: 'flex-start', backgroundColor: c.bg, borderRadius: 999, paddingHorizontal: small ? 7 : 9, paddingVertical: small ? 2 : 3 }}><T w="semibold" size={small ? 10.5 : 11.5} color={c.fg}>{STAGE_LABEL[stage]}</T></View>;
 }

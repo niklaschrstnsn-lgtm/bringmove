@@ -1,0 +1,62 @@
+/* Regeln des Prototyps ohne Browser: gegenseitiges Matching, Preise nur aus der eigenen Preisregel, Abwägen vor dem Fahrer. */
+import { expect, test } from '@playwright/test';
+import { matchNeed, priceFor } from '../../../app/src/prototype/ai/network';
+import { CAPABILITIES, capOf } from '../../../app/src/prototype/data/capabilities';
+import { PROVIDERS, providerById } from '../../../app/src/prototype/data/providers';
+import { LISTINGS } from '../../../app/src/prototype/data/listings';
+import { needsFor } from '../../../app/src/prototype/project';
+import { MockBackend, matchOption } from '../../../app/src/prototype/adapter';
+import { INTENTS } from '../../../app/src/prototype/ai/intents';
+import { HANDOVER_DELIVER, HANDOVER_SELF } from '../../../app/src/prototype/ai/proposals';
+
+const wardrobe = LISTINGS.find(l => l.id === 'l-wardrobe')!;
+const input = { listingId: wardrobe.id, address: 'x', floor: 2, lift: false, day: 'Morgen', slot: '14–16 Uhr' as const, assemblySlot: '16–18 Uhr' as const, selfPickup: false, withAssembly: true };
+const [transport, assembly] = needsFor(input, wardrobe, 'Innenstadt');
+const run = (n: typeof transport) => matchNeed(n, PROVIDERS, capOf, () => 0);
+
+test('Transport: nur passende Fahrer, höchstens zwei in der ersten Welle', () => {
+  const r = run(transport);
+  expect(r.invited.length).toBeLessThanOrEqual(2);
+  expect(r.invited.length).toBeGreaterThan(0);
+  for (const c of [...r.invited, ...r.waiting]) expect(providerById(c.providerId)!.kind).toBe('driver');
+  // Rad- und Kurierfahrer ohne Möbeltransport werden mit Grund aussortiert
+  const murat = r.excluded.find(x => x.providerId === 'drv-murat');
+  expect(murat?.reason).toBeTruthy();
+});
+
+test('Tageslimit des Anbieters wird eingehalten', () => {
+  const kemal = run(transport).excluded.find(x => x.providerId === 'drv-kemal');
+  expect(kemal?.reason).toMatch(/limit|Einladungen/i);
+});
+
+test('Preis kommt aus der eigenen Preisregel, nie aus einem Budget', () => {
+  for (const c of [...run(transport).invited, ...run(assembly).invited]) {
+    const cap = CAPABILITIES.find(x => x.providerId === c.providerId)!;
+    const need = providerById(c.providerId)!.kind === 'driver' ? transport : assembly;
+    expect(c.price).toBe(priceFor(cap, providerById(c.providerId)!, need).price);
+  }
+});
+
+test('Montage nur mit Gewerbe- und Haftpflichtnachweis', () => {
+  const r = run(assembly);
+  expect(r.invited.every(c => capOf(c.providerId)!.proofs.trade)).toBe(true);
+  expect(r.excluded.find(x => x.providerId === 'svc-ali')?.reason).toMatch(/Gewerbe|Nachweis/);
+});
+
+test('Blumen: Selbstabholung wird vor der Adresse gefragt und spart Fahrer und Adresse', () => {
+  const flowers = INTENTS.find(i => i.id === 'flowers')!;
+  const slots = { qty: '20', color: 'rot', flower: 'rosen', recipient: 'mutter', budget: '40' };
+  expect(MockBackend.missing(flowers, slots)[0].key).toBe('handover');
+  const self = { ...slots, handover: HANDOVER_SELF };
+  expect(MockBackend.missing(flowers, self).map(q => q.key)).not.toContain('address');
+  const fp = MockBackend.flowers({ ...self, slot: '16–18 Uhr' });
+  expect(fp.bundles.length).toBeGreaterThan(0);
+  expect(fp.bundles.every(b => !b.driverId && !b.lines.some(l => l.label === 'Servicepauschale'))).toBe(true);
+});
+
+test('Freie Antworten werden der richtigen Auswahl zugeordnet', () => {
+  const opts = [HANDOVER_DELIVER, HANDOVER_SELF];
+  expect(matchOption('ich hol sie selber ab', opts)).toBe(HANDOVER_SELF);
+  expect(matchOption('lass sie lieber von einem Fahrer liefern', opts)).toBe(HANDOVER_DELIVER);
+  expect(matchOption('keine Ahnung', opts)).toBeNull();
+});

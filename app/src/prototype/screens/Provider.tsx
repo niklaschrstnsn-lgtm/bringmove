@@ -15,6 +15,8 @@ import { SKILL_LABEL, type Skill } from '../data/categories';
 import { KIND_LABEL, MODES, SLOTS, type Mode, type Provider, type Slot } from '../data/providers';
 import { shopById } from '../data/shops';
 import type { Match } from '../ai/matching';
+import { DECLINE_REASONS } from '../ai/network';
+import { listingOf, PART_LABEL, type Invite, type Part, type Project } from '../project';
 import { IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { Kicker, PriceBreakdown, Timeline } from '../components/Cards';
@@ -22,7 +24,7 @@ import { actionable, earningFor, finished, nextFor, ordersOf, roleIn, useProto, 
 
 /* ---------- Kontowahl ---------- */
 function AccountSwitch() {
-  const { provider, providers, setProvider, orders } = useProto();
+  const { provider, providers, setProvider, orders, projects } = useProto();
   const [open, setOpen] = useState(false);
   const groups: { label: string; list: Provider[] }[] = [
     { label: 'Geschäfte', list: providers.filter(x => x.kind === 'shop') },
@@ -31,7 +33,9 @@ function AccountSwitch() {
   ];
   // Schnellwahl: Beteiligte der letzten Bestellung zuerst
   const last = orders[0];
-  const quick = last ? providers.filter(x => roleIn(last, x.id)) : [];
+  // … und alle, die zum neuesten Projekt eingeladen wurden
+  const invited = new Set(projects[0]?.parts.flatMap(pt => pt.invites.map(iv => iv.providerId)) ?? []);
+  const quick = providers.filter(x => (last && roleIn(last, x.id)) || invited.has(x.id));
   return (
     <>
       <Card onPress={() => setOpen(true)} accessibilityLabel={`Anbieterkonto: ${provider.name}. Wechseln`} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12 }}>
@@ -72,8 +76,11 @@ function AccountSwitch() {
 
 /* ---------- Startseite Anbieter ---------- */
 export function ProviderHome() {
-  const { provider, orders, requests, offers, dismissed, profiles, updateProfile, advance } = useProto();
+  const { provider, orders, requests, offers, dismissed, profiles, updateProfile, advance, projects, capFor } = useProto();
   const [offerFor, setOfferFor] = useState<Match | null>(null);
+  const [inviteFor, setInviteFor] = useState<{ pr: Project; pt: Part; iv: Invite } | null>(null);
+  const invites = projects.flatMap(pr => pr.parts.flatMap(pt => pt.invites.filter(iv => iv.providerId === provider.id).map(iv => ({ pr, pt, iv }))));
+  const cap = capFor(provider.id);
   const mine = ordersOf(orders, provider.id);
   const todo = mine.filter(o => { const r = roleIn(o, provider.id)!; return !!nextFor(o, r); });
   const active = mine.filter(o => !finished(o));
@@ -113,6 +120,14 @@ export function ProviderHome() {
         </Card>
       </View>
 
+ {cap && <>
+        <SectionHeader title="Einladungen" action="Matching-Einstellungen" onAction={() => router.push(p('/provider/matching'))} />
+        <T size={13.5} color={C.muted}>{`Nur Anfragen, die zu deinem Profil passen – heute ${cap.sentToday} von max. ${cap.prefs.maxPerDay}. Du entscheidest selbst, ob du ein Angebot machst.`}</T>
+        {cap.prefs.paused && <Info tone="grey">Einladungen sind pausiert.</Info>}
+        {!invites.length && <T color={C.muted}>Gerade keine Einladung. Starte als Kundin ein Projekt „Kaufen – Liefern – Aufbauen“, dann erscheinen passende Einladungen hier.</T>}
+        {invites.map(x => <InviteCard key={`${x.pr.id}:${x.pt.id}`} {...x} onOffer={() => setInviteFor(x)} />)}
+      </>}
+
       <SectionHeader title="Für dich vorgeschlagen" action="Profil & Fähigkeiten" onAction={() => router.push(p('/provider/profile'))} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><PIcon name="sparkles" size={16} color={C.blue} /><T size={13.5} color={C.muted} style={{ flex: 1 }}>Die BringMove-KI prüft Fähigkeit, Entfernung, Verfügbarkeit und freie Kapazität.</T></View>
       {!online && <Info tone="grey">Du bist offline – Vorschläge werden pausiert.</Info>}
@@ -123,6 +138,7 @@ export function ProviderHome() {
       {!mine.length && <T color={C.muted}>Noch keine Aufträge. Sobald eine Kundin bei dir bestellt, erscheint der Auftrag hier.</T>}
       {mine.map(o => <JobRow key={o.id} o={o} provider={provider} />)}
       {offerFor && <OfferSheet m={offerFor} provider={provider} onClose={() => setOfferFor(null)} />}
+      {inviteFor && <InviteSheet {...inviteFor} provider={provider} onClose={() => setInviteFor(null)} />}
     </ProtoScreen>
   );
 }
@@ -160,9 +176,66 @@ function MatchCard({ m, provider, sent, onOffer }: { m: Match; provider: Provide
   );
 }
 
+/** Einladung aus dem gegenseitigen Matching: Text, Gründe, Preis nach eigener Regel, Angebot oder Absage */
+function InviteCard({ pr, pt, iv, onOffer }: { pr: Project; pt: Part; iv: Invite; onOffer: () => void }) {
+  const { answerInvite } = useProto();
+  const [decline, setDecline] = useState(false);
+  const c = pt.run?.invited.concat(pt.run.waiting).find(x => x.providerId === iv.providerId);
+  const mine = pt.offers.find(o => o.providerId === iv.providerId);
+  const booked = !!pr.bookedAt;
+  const won = booked && pt.chosen === mine?.id;
+  return (
+    <Card padded style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Kicker>{`${PART_LABEL[pt.kind]} · Welle ${iv.wave}`}</Kicker>
+        <View style={{ flex: 1 }} />
+        <Chip label={won ? 'Gebucht' : booked ? 'Vergeben' : iv.status === 'offered' ? 'Angebot gesendet' : iv.status === 'declined' ? 'Abgesagt' : 'Neu'} tone={won ? 'green' : booked || iv.status === 'declined' ? 'grey' : iv.status === 'offered' ? 'green' : 'blue'} />
+      </View>
+      <T w="bold" size={16} color={C.navy}>{listingOf(pr).title}</T>
+      <T size={14}>{iv.text}</T>
+      {c && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{c.reasons.map(r => <Chip key={r} label={r} tone="grey" />)}</View>}
+      {c && <T size={13} color={C.muted}>{`Preis nach deiner eigenen Preisregel: ${money(c.price)} (${c.priceNote})`}</T>}
+      {mine && <T size={13.5}>{`Dein Angebot: ${money(mine.price)}${mine.simulated ? ' (automatisch simuliert)' : ''}`}</T>}
+      {iv.status === 'invited' && !booked && (decline ? (
+        <View style={{ gap: 6 }}>
+          <T size={13.5} color={C.muted}>Warum nicht? (hilft, dir künftig Passenderes zu zeigen)</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {DECLINE_REASONS.map(r => <Button key={r} small kind="outline" label={r} onPress={() => answerInvite(pr.id, pt.id, iv.providerId, { decline: r })} />)}
+          </View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button small label="Angebot senden" onPress={onOffer} style={{ flex: 1 }} />
+          <Button small kind="outline" label="Kein Interesse" onPress={() => setDecline(true)} style={{ flex: 1 }} />
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function InviteSheet({ pr, pt, iv, provider, onClose }: { pr: Project; pt: Part; iv: Invite; provider: Provider; onClose: () => void }) {
+  const { answerInvite } = useProto();
+  const c = pt.run?.invited.concat(pt.run.waiting).find(x => x.providerId === iv.providerId);
+  const [price, setPrice] = useState(String(c?.price ?? ''));
+  const [note, setNote] = useState(pt.kind === 'transport' ? `Ich hole den Schrank ${pt.need?.slot ?? ''} ab und trage ihn hoch.` : `Ich baue den Schrank ${pt.need?.slot ?? ''} auf, Werkzeug bringe ich mit.`);
+  const n = Number(price.replace(',', '.'));
+  return (
+    <Sheet visible onClose={onClose} title="Angebot senden"
+      actions={<><Button label="Angebot senden (Test)" disabled={!(n > 0)} onPress={() => { answerInvite(pr.id, pt.id, provider.id, { price: n, note }); onClose(); }} /><Button label="Abbrechen" kind="link" onPress={onClose} /></>}>
+      <T w="bold" color={C.navy}>{`${PART_LABEL[pt.kind]}: ${listingOf(pr).title}`}</T>
+      {c && <Soft style={{ flexDirection: 'row', gap: 8, padding: 12 }}><PIcon name="sparkles" size={18} color={C.blue} /><T size={14} style={{ flex: 1 }}>{`Vorschlag aus deiner Preisregel: ${money(c.price)} (${c.priceNote}). Du kannst ihn frei ändern.`}</T></Soft>}
+      <Field label="Dein Preis (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix="€" />
+      <Field label="Nachricht an die Kundin" value={note} onChangeText={setNote} multiline />
+      <T size={13} color={C.muted}>{pt.kind === 'transport' ? 'Die Kundin zahlt zusätzlich 2,00 € Servicepauschale. Von deinem Preis gehen 10 % Provision an BringMove (Beispielrechnung).' : 'Von deinem Preis gehen 12 % an BringMove (Annahme, noch nicht entschieden).'}</T>
+    </Sheet>
+  );
+}
+
 function OfferSheet({ m, provider, onClose }: { m: Match; provider: Provider; onClose: () => void }) {
   const { sendOffer } = useProto();
-  const suggested = Math.round((m.request.budget ?? m.earn) * 0.95);
+  // Vorschlag aus der eigenen Preisregel des Anbieters – nicht aus dem Budget der Kundin
+  const own = provider.hourly && m.request.hours ? provider.hourly * m.request.hours : provider.base != null ? provider.base + (provider.perKm ?? 0) * m.km : m.earn;
+  const suggested = Math.round(own);
   const [price, setPrice] = useState(String(suggested));
   const [note, setNote] = useState(provider.kind === 'driver' ? `Ich kann ${m.request.slot} liefern.` : `Gern übernehme ich das – Termin ${m.request.slot} passt.`);
   const n = Number(price.replace(',', '.'));
@@ -170,7 +243,7 @@ function OfferSheet({ m, provider, onClose }: { m: Match; provider: Provider; on
     <Sheet visible onClose={onClose} title="Angebot erstellen"
       actions={<><Button label="Angebot senden (Test)" disabled={!(n > 0)} onPress={() => { sendOffer(m.request.id, provider.id, n, note); onClose(); }} /><Button label="Abbrechen" kind="link" onPress={onClose} /></>}>
       <T w="bold" color={C.navy}>{m.request.title}</T>
-      <Soft style={{ flexDirection: 'row', gap: 8, padding: 12 }}><PIcon name="sparkles" size={18} color={C.blue} /><T size={14} style={{ flex: 1 }}>KI-Preisvorschlag: {money(suggested)} – {m.request.budget ? 'knapp unter dem Budget der Kundin, das erhöht die Chance auf Zusage.' : 'auf Basis deiner Preise und der geschätzten Dauer.'}</T></Soft>
+      <Soft style={{ flexDirection: 'row', gap: 8, padding: 12 }}><PIcon name="sparkles" size={18} color={C.blue} /><T size={14} style={{ flex: 1 }}>KI-Preisvorschlag: {money(suggested)} – aus deinen eigenen Preisen und der geschätzten Dauer bzw. Strecke.{m.request.budget ? ` Budget der Kundin: ${money(m.request.budget)} (nur zur Orientierung).` : ''}</T></Soft>
       <Field label="Dein Preis (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix="€" />
       <Field label="Nachricht an die Kundin" value={note} onChangeText={setNote} multiline />
       <T size={13} color={C.muted}>Die Kundin zahlt zusätzlich 2,00 € Servicepauschale. Von deinem Preis gehen 10 % Provision an BringMove (Beispielrechnung).</T>
@@ -322,4 +395,61 @@ export function ProviderEarnings() {
       <T size={12.5} color={C.muted} center>Keine echten Auszahlungen – alle Beträge sind Beispielwerte.</T>
     </ProtoScreen>
   );
+}
+
+/* ---------- Matching-Einstellungen (eigene Regeln des Anbieters) ---------- */
+export function ProviderMatching() {
+  const { provider, capFor, updateCap } = useProto();
+  const cap = capFor(provider.id);
+  if (!cap) return <ProtoScreen header={<SubHeader title="Matching" />}><Empty icon="search" title="Kein Matching-Profil" text={`${provider.name} nimmt im Prototyp nicht am gegenseitigen Matching teil (nur Fahrer mit Transporter und Monteure).`} /></ProtoScreen>;
+  const pr = cap.price;
+  const setPrice = (patch: Record<string, number>) => updateCap(provider.id, { price: { ...pr, ...patch } as typeof pr });
+  return (
+    <ProtoScreen header={<SubHeader title="Matching-Einstellungen" sub={provider.name} />}>
+      <Info tone="grey">Du bestimmst, wann BringMove dich einlädt. Dein Preis kommt immer aus deiner eigenen Regel – nie aus dem Budget der Kundin.</Info>
+      <SectionHeader title="Deine Preisregel" />
+      <Card padded style={{ gap: 10 }}>
+        {pr.kind === 'transport' ? <>
+          <NumField label="Grundpreis (€)" value={pr.base} onValue={v => setPrice({ base: v })} suffix="€" />
+          <NumField label="Je Kilometer (€)" value={pr.perKm} onValue={v => setPrice({ perKm: v })} suffix="€" />
+          <NumField label="Je Stockwerk ohne Aufzug (€)" value={pr.perFloor} onValue={v => setPrice({ perFloor: v })} suffix="€" />
+        </> : <>
+          <NumField label="Stundensatz (€)" value={pr.hourly} onValue={v => setPrice({ hourly: v })} suffix="€" />
+          <NumField label="Mindestens (Stunden)" value={pr.minHours} onValue={v => setPrice({ minHours: v })} />
+          <NumField label="Anfahrt frei bis (km)" value={pr.freeKm} onValue={v => setPrice({ freeKm: v })} />
+        </>}
+      </Card>
+      <SectionHeader title="Einladungen" />
+      <Card padded style={{ gap: 12 }}>
+        <NumField label="Höchstens pro Tag" value={cap.prefs.maxPerDay} onValue={v => updateCap(provider.id, { prefs: { ...cap.prefs, maxPerDay: Math.round(v) } })} />
+        <NumField label="Nur ab Verdienst (€)" value={cap.prefs.minEarn} onValue={v => updateCap(provider.id, { prefs: { ...cap.prefs, minEarn: v } })} suffix="€" />
+        <T w="semibold" size={14} color={C.navy}>Benachrichtigung</T>
+        <ChoiceChips options={[{ value: 'push', label: 'Sofort' }, { value: 'digest', label: 'Gesammelt (2× am Tag)' }]} value={cap.prefs.channel} onChange={v => updateCap(provider.id, { prefs: { ...cap.prefs, channel: v as 'push' | 'digest' } })} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <T style={{ flex: 1 }}>Einladungen pausieren</T>
+          <Toggle value={cap.prefs.paused} onChange={v => updateCap(provider.id, { prefs: { ...cap.prefs, paused: v } })} label="Einladungen pausieren" />
+        </View>
+        <T size={13} color={C.muted}>{`Heute erhalten: ${cap.sentToday} von ${cap.prefs.maxPerDay}`}</T>
+      </Card>
+      {cap.route && <>
+        <SectionHeader title="Feste Strecke" />
+        <Card padded style={{ gap: 4 }}><T w="semibold" color={C.navy}>{cap.route.label}</T><T size={13.5} color={C.muted}>{`${cap.route.days}, ${cap.route.slot} – Aufträge auf dem Weg bekommst du bevorzugt.`}</T></Card>
+      </>}
+      <SectionHeader title="Nachweise" />
+      <Card padded style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chip label={cap.proofs.id ? 'Identität geprüft' : 'Identität fehlt'} tone={cap.proofs.id ? 'green' : 'orange'} />
+          <Chip label={cap.proofs.trade ? 'Gewerbe nachgewiesen' : 'Gewerbe fehlt'} tone={cap.proofs.trade ? 'green' : 'orange'} />
+          <Chip label={cap.proofs.liability ? 'Betriebshaftpflicht' : 'Haftpflicht fehlt'} tone={cap.proofs.liability ? 'green' : 'orange'} />
+        </View>
+        <T size={13} color={C.muted}>Nachweise prüft das BringMove-Team. Ohne Gewerbe und Haftpflicht gibt es keine Einladungen für Montage.</T>
+      </Card>
+    </ProtoScreen>
+  );
+}
+
+/** Zahlenfeld, das Zwischenstände wie „0,“ beim Tippen erlaubt */
+function NumField({ label, value, onValue, suffix }: { label: string; value: number; onValue: (v: number) => void; suffix?: string }) {
+  const [text, setText] = useState(String(value).replace('.', ','));
+  return <Field label={label} value={text} onChangeText={v => { setText(v); const n = Number(v.replace(',', '.')); if (!Number.isNaN(n)) onValue(n); }} keyboardType="decimal-pad" suffix={suffix} />;
 }

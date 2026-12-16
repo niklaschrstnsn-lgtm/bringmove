@@ -1,0 +1,47 @@
+# BringMove All-in-One – isolierter Prototyp
+
+Interner, klickbarer Prototyp unter `/prototype/all-in-one`. Nur Beispieldaten, nichts wird bestellt, gebucht oder bezahlt.
+Planung, Wirtschaft und Recht: `docs/ALL_IN_ONE_{KONZEPT,MARKTSTART,WIRTSCHAFT,RECHT}.md`.
+
+## Isolation (Phase 5)
+- Code nur in neuen Ordnern: `app/src/prototype/` (Logik, Bildschirme) und `app/src/app/prototype/all-in-one/` (dünne Routen).
+- Sichtbar nur mit `EXPO_PUBLIC_PROTOTYPE=1` (sonst Umleitung auf `/`). Der normale App-Build enthält ihn nicht.
+- Keine Imports von `lib/api`, `lib/session` oder `lib/hooks`: keine Verbindung zum Backend, zu Tabellen, Zahlungen oder Konten.
+- Daten nur im Browser (`localStorage`, Schlüssel `bringmove.prototype.v1`), „Demo zurücksetzen“ im Menü löscht sie.
+- Spätere Anbindung über die Schnittstelle `PrototypeBackend` (`adapter.ts`). Heute gibt es nur `MockBackend`, eine Verbindung ist nicht aktiviert.
+
+## Was man ausprobieren kann
+| Bereich | Wo | Ausbaustufe |
+|---|---|---|
+| KI-Assistent mit Rückfragen, Abwägen („Ich habe kurz nachgedacht“), Meinung ändern im Gespräch | Start → Eingabe oder Beispiel | je nach Anliegen |
+| Rosen-Ablauf: fragt **vor** dem Fahrer, ob du selbst abholst, wenn ein Laden ≤ 2 km entfernt ist; dann ohne Fahrer, Liefergebühr und Servicepauschale | Beispiel „20 rote Rosen …“ | später |
+| **Kaufen – Liefern – Aufbauen** als Projekt: Einladungen an Fahrer und Monteure in Wellen, Angebote, eigene Wahl, ein Bestätigen, getrennte Verträge und Belege | Start → Karte „Marktstart Darmstadt“, Inserat „Liefern und aufbauen lassen“, Menü | Marktstart Darmstadt |
+| Gegenseitiges Matching: Einladungen im Anbieterbereich (Text, Gründe, Preis aus eigener Regel, „Kein Interesse“ mit Grund, Tageslimit), Matching-Einstellungen | Anbieter → Konto wechseln (Schnellwahl zeigt Eingeladene) | Marktstart Darmstadt |
+| Alle Beteiligten simuliert: Laden, Fahrer, Monteur reagieren selbst und schreiben Nachrichten; Schalter „Beteiligte automatisch simulieren“ | Auftrag, Projekt, Perspektiven, Menü | – |
+| Sprechen: Mikrofon auf Start und im Assistenten, Text erscheint live und wird nach dem Sprechen gesendet; „Antworten vorlesen“ | Mikrofon-Knopf, Lautsprecher oben rechts | – |
+| Pilot-Kennzahlen, Einnahmen je Kategorie, Senior-Modus, Konto mit mehreren Rollen | Menü (☰ auf Start) | Marktstart / Zielbild |
+
+## Sprechen und Verstehen (nur im Prototyp)
+- **Spracheingabe** (`ai/voice.ts`): Im Claude-Artifact die Diktierfunktion der Seite (`claude.use('dictation')`, fragt beim ersten Mal nach Erlaubnis). Im normalen Browser die eingebaute Spracherkennung (Chrome/Edge schicken das Audio an ihren Sprachdienst). Gibt es beides nicht, setzt der Knopf auf Start ein Beispiel ein.
+- **Verstehen im Hintergrund** (`ai/llm.ts`): Im Artifact ordnet Claude (`claude.use('sample')`, im Konto der Person, die den Prototyp öffnet) freie oder gesprochene Sätze einer Absicht und den Angaben zu. Neben der Nachricht steht dann „verstanden mit Claude“. Claude ordnet nur ein. Läden, Produkte, Preise und Anbieter kommen weiter nur aus den Beispieldaten, und die Antwort wird gegen erlaubte Werte geprüft (`clean()`). Ohne Claude übernehmen die Regeln (`ai/intents.ts`, `adapter.ts`).
+- **Vorlesen** über `claude.use('tts')`, nur im Artifact, standardmäßig aus.
+- Senior-Modus: Spracheingabe standardmäßig aus, mit Hinweis, wohin das Audio geht.
+
+## Regeln, die der Prototyp einhält
+- Preise nur aus der Preisregel des Anbieters (`data/capabilities.ts`, `ai/network.ts`), nie aus dem Budget der Kundin.
+- Vergleichs-Etiketten („Empfehlung“, „Günstigste“) nur bei mindestens zwei echten Optionen.
+- Harte Prüfungen vor jeder Einladung: Fähigkeit, Fahrzeug, Nachweise (Montage nur mit Gewerbe und Betriebshaftpflicht), Gebiet bzw. Strecke, Zeitfenster, Pause, Kapazität, Tageslimit, Mindestbetrag. Aussortierte Anbieter stehen mit Grund im Protokoll („nur für das Team“).
+- Niemand wird automatisch verpflichtet. Kostenpflichtiges braucht „Zahlungspflichtig buchen (Test)“.
+- Gebühren außerhalb des Transports (z. B. 12 % Montage) sind als **Annahme** gekennzeichnet.
+- Angehörige im Senior-Modus dürfen ansehen und vorschlagen, nie bezahlen oder bestätigen.
+
+## Bauen, ansehen, testen
+```bash
+node demo/build-prototype.mjs                       # baut demo/prototype-dist (braucht npm install in app/)
+node e2e/scripts/serve-prototype.mjs 4320           # http://localhost:4320/prototype/all-in-one
+cd e2e && npx playwright test -c prototype.config.ts --trace off   # Regeltests + Klicktests (Port 4320)
+```
+Tests: `e2e/tests/prototype/rules.spec.ts` (Matching, Tageslimit, Preisregel, Nachweise, Selbstabholung, Antwortzuordnung) und `flows.spec.ts` (Rosen mit Selbstabholung, Umentscheiden, automatische Beteiligte, Projekt mit getrennten Verträgen, Einladung annehmen und absagen, Status-Etiketten). Alle Tests prüfen, dass keine Anfrage das Gerät verlässt.
+
+## Wichtige Dateien
+`store.tsx` (Zustand, Abläufe, Simulation) · `adapter.ts` (Schnittstelle, Rückfragen, Antwortzuordnung) · `ai/intents.ts` (Absichten) · `ai/proposals.ts` (Vorschläge, Selbstabholung) · `ai/reasoning.ts` (Abwägen) · `ai/network.ts` + `data/capabilities.ts` (gegenseitiges Matching) · `project.ts` (Projekte, Teile, Belege) · `ai/voice.ts`, `ai/llm.ts` (Sprechen, Verstehen) · `screens/*` (Bildschirme).

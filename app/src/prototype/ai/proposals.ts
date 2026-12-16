@@ -39,7 +39,8 @@ export function driverQuote(p: Provider, from: Pt, to: Pt, size: 'XS' | 'S' | 'M
 }
 
 export function driversFor(from: Pt, to: Pt, size: 'XS' | 'S' | 'M' | 'L', slot?: string) {
-  return PROVIDERS.filter(p => p.kind === 'driver')
+  // Reine Möbeltransporter nehmen nur Großes an (Fähigkeit „Kurierfahrten“ fehlt)
+  return PROVIDERS.filter(p => p.kind === 'driver' && (p.skills.includes('courier') || size === 'L'))
     .map(p => ({ p, q: driverQuote(p, from, to, size) }))
     .filter((x): x is { p: Provider; q: NonNullable<ReturnType<typeof driverQuote>> } => !!x.q && (!slot || slot === 'So schnell wie möglich' || x.p.slots.includes(cleanSlot(slot) as Slot)))
     .sort((a, b) => a.q.price - b.q.price);
@@ -48,6 +49,21 @@ export function driversFor(from: Pt, to: Pt, size: 'XS' | 'S' | 'M' | 'L', slot?
 /* ---------- Rosen / Blumen ---------- */
 export type FlowerProposal = { shops: (Shop & { km: number })[]; products: (Product & { shop: Shop })[]; drivers: ReturnType<typeof driversFor>; bundles: Offer[]; budget: number | null };
 
+export const HANDOVER_DELIVER = 'Liefern lassen';
+export const HANDOVER_SELF = 'Ich hole selbst ab';
+
+/** Selbstabholung: nur der Strauß, kein Fahrer, keine Liefer- oder Servicepauschale (Gebühr für den Laden wäre eine Annahme) */
+function pickupBundles(products: (Product & { shop: Shop })[], budget: number | null, slot?: string): Offer[] {
+  const home = { x: 0, y: 0 };
+  return products.filter(x => distKm(x.shop, home) <= 4).map(prod => ({
+    id: `pu-${prod.id}`, kind: 'shop' as const, title: prod.title, subtitle: `Abholung bei ${prod.shop.name} · ${distKm(prod.shop, home).toLocaleString('de-DE')} km von dir`,
+    lines: [{ label: prod.title, amount: prod.price }, { label: 'Abholung im Laden', amount: 0, note: 'keine Liefergebühr' }],
+    total: prod.price, etaMin: prod.shop.prepMin, rating: prod.shop.rating, badges: [],
+    inBudget: budget != null ? prod.price <= budget : undefined, overBudget: budget != null ? prod.price > budget : undefined,
+    shopId: prod.shop.id, productId: prod.id, slot: slot ? `Abholung ${slot}` : `Abholung ab ${prod.shop.prepMin} Min.`,
+  })).sort((a, b) => Number(!!a.overBudget) - Number(!!b.overBudget) || a.total - b.total);
+}
+
 export function flowerProposal(s: Slots): FlowerProposal {
   const dest = destFor('flowers');
   const budget = s.budget ? Number(s.budget) : null;
@@ -55,6 +71,11 @@ export function flowerProposal(s: Slots): FlowerProposal {
   const flower = s.flower ?? 'rosen', color = s.color, qty = s.qty ? Number(s.qty) : null;
   const products = PRODUCTS.filter(x => shops.some(sh => sh.id === x.shopId) && x.tags.includes(flower === 'rosen' ? 'rosen' : flower) && (!color || x.tags.includes(color)) && (!qty || x.qty === qty))
     .map(x => ({ ...x, shop: shopById(x.shopId)! })).sort((a, b) => a.price - b.price);
+  if (s.handover === HANDOVER_SELF) {
+    const bundles = pickupBundles(products, budget, s.slot);
+    tagBundles(bundles);
+    return { shops, products, drivers: [], bundles, budget };
+  }
   const allDrivers = new Map<string, ReturnType<typeof driversFor>[number]>();
   const bundles: Offer[] = [];
   for (const prod of products) {
@@ -80,7 +101,8 @@ export function flowerProposal(s: Slots): FlowerProposal {
 function tagBundles(list: Offer[]) {
   const ok = list.filter(b => !b.overBudget);
   const pool = ok.length ? ok : list;
-  if (!pool.length) return;
+  // Vergleichs-Etiketten nur, wenn es wirklich mindestens zwei echte Optionen gibt
+  if (pool.length < 2) return;
   const best = [...pool].sort((a, b) => b.rating - a.rating || a.total - b.total)[0];
   const cheap = [...pool].sort((a, b) => a.total - b.total)[0];
   const fast = [...pool].sort((a, b) => a.etaMin - b.etaMin)[0];
@@ -111,11 +133,11 @@ function shopIntentOffers(intent: Intent, s: Slots): Offer[] {
     const items = (s.list ?? '').split(/[,;\n]| und /).map(x => x.trim()).filter(Boolean).length || 5;
     const est = r2(items * 3.4 + 6);
     return want.map(id => shopOffer({ id: `p-list-${id}`, shopId: id, title: `Einkauf nach Liste (${items} Artikel)`, text: s.list ?? '', price: est, icon: 'cart', tags: [], size: 'M' }, s.slot, undefined, est))
-      .filter((x): x is Offer => !!x).map((o, i) => ({ ...o, badges: i === 0 ? ['Empfehlung'] : [] }));
+      .filter((x): x is Offer => !!x).map((o, i, all) => ({ ...o, badges: i === 0 && all.length > 1 ? ['Empfehlung'] : [] }));
   }
   const wantShops = s.cuisine === 'Italienisch' ? ['shop-piccola'] : s.cuisine === 'Curry & Bowls' ? ['shop-curry'] : ['shop-piccola', 'shop-curry'];
   return PRODUCTS.filter(x => wantShops.includes(x.shopId)).map(x => shopOffer(x, s.slot)).filter((x): x is Offer => !!x)
-    .sort((a, b) => a.total - b.total).map((o, i) => ({ ...o, badges: i === 0 ? ['Empfehlung'] : [] }));
+    .sort((a, b) => a.total - b.total).map((o, i, all) => ({ ...o, badges: i === 0 && all.length > 1 ? ['Empfehlung'] : [] }));
 }
 
 /* ---------- Dienstleistungen ---------- */
@@ -150,7 +172,7 @@ export function serviceOffers(intent: Intent, s: Slots): Offer[] {
     offers.forEach(o => { o.lines.splice(1, 0, { label: `Transporter mit Fahrer (${van.name})`, amount: 89 }); o.total = r2(o.total + 89); o.driverId = van.id; });
   }
   offers.sort((a, b) => b.rating - a.rating || a.total - b.total);
-  if (offers[0]) offers[0].badges.unshift('Empfehlung');
+  if (offers.length > 1) offers[0].badges.unshift('Empfehlung');
   return offers;
 }
 
@@ -159,13 +181,14 @@ export function deliveryOffers(intent: Intent, s: Slots): Offer[] {
   const size = intent.id === 'furniture' ? 'L' : s.size === 'Passt in eine Tasche' ? 'XS' : s.size === 'Karton bis 15 kg' ? 'S' : 'L';
   const from = { x: 1.2, y: -1.4 }, to = { x: 0, y: 0 };
   const heavy = intent.id === 'furniture' && s.floor === '3. Stock ohne Aufzug';
-  return driversFor(from, to, size, s.slot).slice(0, 3).map(({ p, q }, i) => {
+  const found = driversFor(from, to, size, s.slot).slice(0, 3); const n = found.length;
+  return found.map(({ p, q }, i) => {
     const lines: Line[] = [{ label: `Fahrt (${MODES[q.mode].label}, ${q.km.toLocaleString('de-DE')} km)`, amount: q.price }];
     if (heavy) lines.push({ label: 'Zweiter Helfer zum Tragen', amount: 25 });
     lines.push({ label: 'Servicepauschale', amount: SERVICE_FEE });
     return {
       id: `d-${intent.id}-${p.id}`, kind: 'delivery' as const, title: p.name, subtitle: `${MODES[q.mode].label} · ${p.title.split(' · ')[0]}`,
-      lines, total: r2(lines.reduce((n, l) => n + l.amount, 0)), etaMin: q.minutes, rating: p.rating, badges: i === 0 ? ['Empfehlung'] : [],
+      lines, total: r2(lines.reduce((n, l) => n + l.amount, 0)), etaMin: q.minutes, rating: p.rating, badges: i === 0 && n > 1 ? ['Empfehlung'] : [],
       driverId: p.id, mode: q.mode, slot: s.slot ?? firstSlot(p),
     };
   });
@@ -179,7 +202,7 @@ export function marketOffers(s: Slots): Offer[] {
   const pool = items.length ? items : LISTINGS.filter(l => l.size === 'L' && l.category === 'Möbel');
   const heavy = s.floor === '3. Stock ohne Aufzug';
   return pool.map(l => listingOffer(l, heavy, max)).filter((x): x is Offer => !!x)
-    .sort((a, b) => Number(!!a.overBudget) - Number(!!b.overBudget) || a.total - b.total).map((o, i) => ({ ...o, badges: i === 0 ? ['Empfehlung', ...o.badges] : o.badges }));
+    .sort((a, b) => Number(!!a.overBudget) - Number(!!b.overBudget) || a.total - b.total).map((o, i, all) => ({ ...o, badges: i === 0 && all.length > 1 ? ['Empfehlung', ...o.badges] : o.badges }));
 }
 
 export function listingOffer(l: Listing, heavy = false, max = Infinity): Offer | null {

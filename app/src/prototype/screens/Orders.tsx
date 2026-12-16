@@ -9,7 +9,7 @@ import { p } from '../config';
 import { MODES, providerById, type Provider } from '../data/providers';
 import { shopById } from '../data/shops';
 import { LISTINGS } from '../data/listings';
-import { IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
+import { AutoSwitch, ChatFeed, IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { Kicker, PriceBreakdown, StatusChip, Timeline } from '../components/Cards';
 import { customerStatus, finished, isDone, nextAny, participantId, useProto, type Order, type Who } from '../store';
@@ -30,16 +30,25 @@ export function OrderRow({ o }: { o: Order }) {
 }
 
 export function Orders() {
-  const { orders, requests, offers, acceptProviderOffer } = useProto();
+  const { orders, requests, offers, projects, acceptProviderOffer } = useProto();
   const running = orders.filter(o => !finished(o)), done = orders.filter(finished);
   const mine = requests.filter(r => r.own);
   return (
     <ProtoScreen header={<HeaderTitle title="Aufträge" sub="Bestellungen, Buchungen und Anfragen" />}>
-      {!orders.length && !mine.length && (
+      {!orders.length && !mine.length && !projects.length && (
         <Empty icon="box" title="Noch keine Aufträge" text="Beschreib dein Anliegen – BringMove stellt dir die passende Lösung zusammen.">
           <Button label="Anliegen beschreiben" onPress={() => ask('')} style={{ marginTop: 8, alignSelf: 'stretch' }} />
         </Empty>
       )}
+      {projects.length > 0 && <SectionHeader title="Projekte" />}
+      {projects.map(pr => (
+        <Card key={pr.id} onPress={() => router.push(p(`/project/${pr.id}`))} accessibilityLabel={`Projekt ${pr.title} öffnen`} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+          <IconBubble name="layers" />
+          <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy} numberOfLines={1}>{pr.title}</T>
+            <T size={13} color={C.muted}>{pr.bookedAt ? `Gebucht (Test) · ${pr.parts.length} Verträge` : `${pr.parts.reduce((n, x) => n + x.offers.length, 0)} Angebote · BringMove sucht noch`}</T></View>
+          <PIcon name="right" size={18} />
+        </Card>
+      ))}
       {running.length > 0 && <SectionHeader title="Laufend" />}
       {running.map(o => <OrderRow key={o.id} o={o} />)}
       {mine.length > 0 && <SectionHeader title="Deine Anfragen" />}
@@ -86,7 +95,8 @@ export function OrderDetail() {
   const shop = shopById(o.offer.shopId);
   const listing = o.offer.listingId ? LISTINGS.find(l => l.id === o.offer.listingId) : undefined;
   const people: { who: Who; pr: Provider }[] = (['shop', 'provider', 'driver'] as Who[]).map(who => ({ who, pr: providerById(participantId(o, who))! })).filter(x => !!x.pr);
-  const next = nextAny(o);
+  const next = nextAny(o, orders);
+  const pickup = !!shop && !o.offer.driverId && o.kind === 'shop';
   const done = finished(o);
   const openAs = (pr: Provider) => { setProvider(pr.id); router.push(p(`/provider/job/${o.id}`)); };
 
@@ -97,11 +107,11 @@ export function OrderDetail() {
         <FadeIn style={{ alignItems: 'center', gap: 4 }}>
           <SuccessCheck size={84} />
           <T w="extrabold" size={22} color={C.navy} center>{o.intentId === 'flowers' ? 'Deine Rosen sind bestellt!' : 'Erledigt – BringMove kümmert sich.'}</T>
-          <T color={C.muted} center>{people.map(x => x.pr.name).join(' und ')} {people.length > 1 ? 'haben' : 'hat'} den Auftrag jetzt in {people.length > 1 ? 'ihrem' : 'seinem'} Anbieterbereich.</T>
+          <T color={C.muted} center>{people.map(x => x.pr.name).join(' und ')} {people.length > 1 ? 'haben' : 'hat'} den Auftrag jetzt in {people.length > 1 ? 'ihrem' : 'seinem'} Anbieterbereich{pickup ? ' – du holst selbst ab, kein Fahrer nötig' : ''}.</T>
         </FadeIn>
       )}
       <Card style={{ overflow: 'hidden' }}>
-        {o.kind !== 'service' && <MapSvg progress={progressOf(o)} car={!done && isDone(o, 'pickup')} height={150} seed={o.title.length} />}
+        {o.kind !== 'service' && !pickup && <MapSvg progress={progressOf(o)} car={!done && isDone(o, 'pickup')} height={150} seed={o.title.length} />}
         <View style={{ padding: 14, gap: 6 }}>
           <Kicker>Status</Kicker>
           <T w="extrabold" size={21} color={done ? C.green : C.navy}>{customerStatus(o)}</T>
@@ -114,7 +124,7 @@ export function OrderDetail() {
         <Row icon="box" label={o.title} />
         {shop && <Row icon="store" label="Geschäft" value={shop.name} />}
         {listing && <Row icon="tag" label="Verkäufer" value={listing.seller} />}
-        <Row icon="pin" label={o.recipient ? 'Lieferung an' : 'Adresse'} value={o.address} />
+        {pickup ? <Row icon="pin" label="Übergabe" value={`Du holst bei ${shop!.name} ab`} /> : <Row icon="pin" label={o.recipient ? 'Lieferung an' : 'Adresse'} value={o.address} />}
         {o.card && <Row icon="doc" label="Grußkarte" value={`„${o.card}“`} />}
         {o.details.map(d => <Row key={d} icon="task" label={d} />)}
       </Card>
@@ -122,6 +132,10 @@ export function OrderDetail() {
 
       <SectionHeader title="Ablauf" />
       <Card padded><Timeline o={o} /></Card>
+
+      <SectionHeader title="Nachrichten" />
+      <AutoSwitch />
+      <ChatFeed chat={o.chat} />
 
       <SectionHeader title="Beteiligte" />
       <T size={14} color={C.muted}>Ein Vorgang, mehrere Anbieter: Jeder sieht genau seinen Teil. Tippe, um die Ansicht des Anbieters zu öffnen.</T>

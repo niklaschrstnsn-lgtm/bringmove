@@ -59,3 +59,14 @@ export const CATEGORIES: Category[] = [
 
 export const categoriesOf = (area: AreaId) => CATEGORIES.filter(c => c.area === area);
 export const areaOf = (id: AreaId) => AREAS.find(a => a.id === id)!;
+
+/* ---------- Ausbaustufe (Plan v3): was zum Marktstart Darmstadt gehört, was später kommt, was Zielbild ist ---------- */
+export type Stage = 'start' | 'later' | 'vision';
+export const STAGE_LABEL: Record<Stage, string> = { start: 'Marktstart Darmstadt', later: 'später', vision: 'Zielbild' };
+const CAT_STAGE: Record<string, Stage> = { furniture: 'start', assembly: 'start', helpers: 'vision', restaurant: 'vision', supermarket: 'vision', groceries_delivery: 'vision' };
+export const stageOfCategory = (id: string): Stage => CAT_STAGE[id] ?? 'later';
+const AREA_STAGE: Record<AreaId, Stage> = { market: 'start', deliveries: 'start', services: 'start', shops: 'later' };
+export const stageOfArea = (id: AreaId): Stage => AREA_STAGE[id];
+/** Kurztext für Bereiche, die nur teilweise zum Start gehören */
+export const AREA_STAGE_NOTE: Partial<Record<AreaId, string>> = { deliveries: 'zum Start nur Möbel & Großes', services: 'zum Start nur Möbelmontage' };
+export const stageOfSkill = (s: Skill): Stage => (s === 'furniture_transport' || s === 'assembly' ? 'start' : s === 'restaurant' || s === 'grocery_store' || s === 'private_help' || s === 'grocery_delivery' ? 'vision' : 'later');

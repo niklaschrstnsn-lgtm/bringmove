@@ -9,20 +9,20 @@ import { backend } from '../adapter';
 import { providerById, type Provider } from '../data/providers';
 import { shopById } from '../data/shops';
 import { customerStatus, earningFor, finished, nextAny, nextFor, participantId, useProto, type Order, type Who } from '../store';
-import { ProtoScreen, SubHeader } from '../components/Proto';
+import { AutoSwitch, ChatFeed, ProtoScreen, SubHeader } from '../components/Proto';
 import { Kicker, Timeline } from '../components/Cards';
 import { ROSE_PROMPT } from './Home';
 
 const SEES: Record<Who, string> = {
-  shop: 'Sieht: Strauß, Grußkarte, Abholzeit und den Fahrer. Keine Zahlungsdaten der Kundin.',
+  shop: 'Sieht: Strauß, Grußkarte, Abholzeit und ggf. den Fahrer. Keine Zahlungsdaten der Kundin.',
   driver: 'Sieht: Abholung im Laden, Lieferadresse und Zeitfenster – die Adresse nur während des Auftrags.',
   provider: 'Sieht: Auftrag, Termin und Adresse – nur seinen eigenen Teil.',
   seller: 'Sieht: Verkauf und Abholzeit.',
 };
 
 function RoleCard({ o, who, pr }: { o: Order; who: Who; pr: Provider }) {
-  const { advance } = useProto();
-  const n = nextFor(o, who);
+  const { advance, orders } = useProto();
+  const n = nextFor(o, who, orders);
   return (
     <Card padded style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -65,7 +65,8 @@ export function Flow() {
   );
 
   const roles = (['shop', 'provider', 'driver'] as Who[]).map(who => ({ who, pr: providerById(participantId(o, who)) })).filter((x): x is { who: Who; pr: Provider } => !!x.pr);
-  const next = nextAny(o);
+  const next = nextAny(o, orders);
+  const pickup = !o.offer.driverId && o.kind === 'shop';
   return (
     <ProtoScreen header={<SubHeader title="Drei Perspektiven" sub={o.title} />}
       footer={!finished(o) && next ? <Button label={`Nächsten Schritt simulieren: ${next.label}`} kind="outline" onPress={() => simulateNext(o.id)} /> : <Button label="Neues Rosen-Beispiel" kind="outline" onPress={createDemo} />}>
@@ -73,12 +74,15 @@ export function Flow() {
         <Kicker>Kundin · Sophie</Kicker>
         <T w="extrabold" size={20} color={finished(o) ? C.green : C.navy}>{customerStatus(o)}</T>
         <T size={14}>{o.title}{shopById(o.offer.shopId) ? ` · ${shopById(o.offer.shopId)!.name}` : ''}</T>
-        <T size={14}>An: {o.address} · {o.slot}</T>
+        <T size={14}>{pickup ? `Holt selbst ab · ${o.slot}` : `An: ${o.address} · ${o.slot}`}</T>
         {o.card ? <T size={14}>Grußkarte: „{o.card}“</T> : null}
         <View style={{ flexDirection: 'row' }}><T w="bold" style={{ flex: 1 }}>Bezahlt (Test)</T><T w="extrabold" size={18} color={C.navy}>{money(o.offer.total)}</T></View>
         <Button small kind="outline" label="Kundenansicht öffnen" onPress={() => router.push(p(`/order/${o.id}`))} />
       </Card>
+      <AutoSwitch />
       {roles.map(r => <RoleCard key={r.who} o={o} who={r.who} pr={r.pr} />)}
+      <Kicker>Nachrichten an die Kundin</Kicker>
+      <ChatFeed chat={o.chat} />
       <Info tone="grey">Jeder Beteiligte sieht nur seinen Teil. Verträge und Zahlungen bleiben je Leistung getrennt (Geschäft ↔ Kundin, Fahrerin ↔ Kundin). Alle Beträge sind Beispielwerte.</Info>
     </ProtoScreen>
   );
