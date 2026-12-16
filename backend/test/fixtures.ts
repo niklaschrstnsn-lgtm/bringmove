@@ -22,7 +22,7 @@ export function createTestAccounts() {
       run(`INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, phone_verified, identity_status, email_verified, birth_date, terms_version, created_at)
            VALUES (?,?,?,?,?,?,?,1,'verified',1,'01.01.1990',?,?)`, uid, a.kind === 'customer' ? 'customer' : 'driver', a.email, pw, ['Kunde', 'Fahrer', 'Firma'][i], 'Test', `+4915100000${i + 1}0`, termsStamp(), t);
       if (a.kind !== 'customer') run(`INSERT INTO drivers (user_id, verification, selfie_status, last_selfie_at, online, vehicle_type, vehicle_plate, vehicle_area, account_type)
-           VALUES (?, 'verified', 'ok', ?, 0, ?, ?, ?, ?)`, uid, t, a.kind === 'company' ? 'Transporter' : 'Kombi', `DA-T ${i}`, 'ca. 1,7 m × 1,0 m', a.kind === 'company' ? 'company' : 'individual');
+           VALUES (?, 'verified', 'ok', ?, 0, ?, ?, ?, ?)`, uid, t, 'Transporter', `DA-T ${i}`, 'ca. 2,9 m × 1,7 m', a.kind === 'company' ? 'company' : 'individual');
       if (a.kind === 'company') run(`INSERT INTO companies (user_id, name, legal_form, street, zip, city, tax_no, fleet_size, heavy_vehicles, insurance_confirmed, submitted_at, created_at)
            VALUES (?, 'Firma Test GmbH', 'GmbH', 'Teststraße 1', '64283', 'Darmstadt', '000', 1, 0, 1, ?, ?)`, uid, t, t);
     });

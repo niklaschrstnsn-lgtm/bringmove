@@ -25,10 +25,10 @@ const berlinHour = () => Number(new Intl.DateTimeFormat('de-DE', { timeZone: TZ,
 /** Ohne Argument: heutiges Datum in Berlin; mit Argument: Kalenderdatum des übergebenen Date-Objekts */
 export const isoDate = (d?: Date) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date());
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); };
-export const PRICE_HINT: Record<string, [number, number]> = { S: [12, 18], M: [18, 26], L: [28, 40] };
+export const PRICE_HINT: Record<string, [number, number]> = { XS: [8, 12], S: [12, 18], M: [18, 26], L: [28, 40] };
 /** Kurzname der Größe („Mittel“ statt „M“) */
-export const sizeName = (s: string) => ({ S: 'Klein', M: 'Mittel', L: 'Groß' } as Record<string, string>)[s] ?? s;
-export const SIZES: Record<string, string> = { S: 'Klein (z. B. Karton)', M: 'Mittel (z. B. Stuhl)', L: 'Groß (z. B. Waschmaschine)' };
+export const sizeName = (s: string) => ({ XS: 'Sehr klein', S: 'Klein', M: 'Mittel', L: 'Groß' } as Record<string, string>)[s] ?? s;
+export const SIZES: Record<string, string> = { XS: 'Sehr klein (passt in einen Rucksack, bis ca. 5 kg)', S: 'Klein (z. B. Karton)', M: 'Mittel (z. B. Stuhl)', L: 'Groß (z. B. Waschmaschine)' };
 export const CATEGORIES = ['Möbel', 'Elektrogeräte', 'Kartons & Kisten', 'Fahrrad & Sport', 'Sonstiges'];
 export const SLOTS = ['08:00–10:00', '10:00–12:00', '12:00–14:00', '14:00–16:00', '16:00–18:00', '18:00–20:00'];
 export const DISTRICTS: Record<string, string> = {

@@ -144,7 +144,7 @@ test('Fahrer storniert → Anfrage wieder offen, abgelehnte Angebote wieder gül
   const c = (await call('POST', '/auth/login', undefined, { email: 'kunde@test.de', password: PW })).body.token;
   const d = (await call('POST', '/auth/login', undefined, { email: 'fahrer@test.de', password: PW })).body.token;
   const d2 = (await call('POST', '/auth/login', undefined, { email: 'fahrer2@test.de', password: PW })).body.token;
-  const base = { title: 'Kommode', category: 'Möbel', size: 'L', value: 90, pickupStreet: 'Rheinstraße 40', pickupZip: '64283', sellerName: 'Herr Müller', sellerPhone: '0151 9988776', dropStreet: 'Grundstraße 7', dropZip: '64289', date: addDays(berlinDate(), 2), slot: '12:00–14:00' };
+  const base = { title: 'Kommode', category: 'Möbel', size: 'M', value: 90, pickupStreet: 'Rheinstraße 40', pickupZip: '64283', sellerName: 'Herr Müller', sellerPhone: '0151 9988776', dropStreet: 'Grundstraße 7', dropZip: '64289', date: addDays(berlinDate(), 2), slot: '12:00–14:00' };
   const oid = (await call('POST', '/orders', c, base)).body.id;
   await call('POST', `/orders/${oid}/offer`, d, { price: 30 });
   await call('POST', `/orders/${oid}/offer`, d2, { price: 34 });

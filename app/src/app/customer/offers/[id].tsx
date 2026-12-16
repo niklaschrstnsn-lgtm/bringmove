@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -43,7 +44,7 @@ export default function Offers() {
                 <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
                   <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
-                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="car" size={15} color={C.muted} /><T size={13} color={C.muted}>{f.driver.vehicle}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
+                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name={MODE_ICON[f.mode ?? 'car']} size={15} color={C.muted} /><T size={13} color={C.muted}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
                 <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
                   {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>

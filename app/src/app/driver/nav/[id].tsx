@@ -15,7 +15,10 @@ export default function Nav() {
   if (!q.data) return <Screen header={<HeaderSub title="Navigation" />}><Loading /></Screen>;
   const o = q.data; const toDrop = o.status === 'in_transit'; const a = toDrop ? o.drop : o.pickup;
   const dest = encodeURIComponent(`${a.street}, ${a.zip} ${a.district ?? ''}`.trim());
-  const open = () => Linking.openURL(Platform.OS === 'ios' ? `maps://?daddr=${dest}` : Platform.OS === 'android' ? `google.navigation:q=${dest}` : `https://www.google.com/maps/dir/?api=1&destination=${dest}`).catch(() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${dest}`));
+  // Fahrrad und zu Fuß: Route für Rad/Fußweg statt fürs Auto
+  const m = o.mode === 'foot' ? 'walk' : o.mode === 'bike' || o.mode === 'cargobike' ? 'bike' : 'car';
+  const web = `https://www.google.com/maps/dir/?api=1&destination=${dest}${m === 'walk' ? '&travelmode=walking' : m === 'bike' ? '&travelmode=bicycling' : ''}`;
+  const open = () => Linking.openURL(Platform.OS === 'ios' ? `maps://?daddr=${dest}${m === 'walk' ? '&dirflg=w' : m === 'bike' ? '&dirflg=b' : ''}` : Platform.OS === 'android' ? `google.navigation:q=${dest}${m === 'walk' ? '&mode=w' : m === 'bike' ? '&mode=b' : ''}` : web).catch(() => Linking.openURL(web));
   const arrive = async () => { if (await run(() => post(`/orders/${id}/${toDrop ? 'arrive-dropoff' : 'arrive-pickup'}`))) router.replace(`/driver/${toDrop ? 'drop' : 'pickup'}/${id}`); };
   return (
     <Screen header={<HeaderSub title="Navigation" />} padded={false} gap={0}>

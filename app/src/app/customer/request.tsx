@@ -7,6 +7,7 @@ import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
+import { ModeLine, type Mode } from '@/components/Modes';
 import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
@@ -63,7 +64,7 @@ export default function RequestWizard() {
   return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} purchase={p} />;
 }
 
-const RANK: Record<string, number> = { S: 1, M: 2, L: 3 };
+const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
 // Marktplatz-Kategorie → Transport-Kategorie
 const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektrogeräte', elektronik: 'Elektrogeräte', fahrrad: 'Fahrrad & Sport', sport: 'Fahrrad & Sport' };
 
@@ -99,9 +100,9 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
   // Grobe Preisspanne vor dem Veröffentlichen (Kundenpreis inkl. Servicepauschale; Fahrer nennen ihren eigenen Preis)
-  const estBody = { size: r.size, category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
+  const estBody = { size: r.size, weight: r.weight ?? 'unknown', category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
     dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
-  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number }>('/orders/estimate', estBody), enabled: !listing, staleTime: 60_000 });
+  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing, staleTime: 60_000 });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
@@ -266,7 +267,8 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon name="tag" size={22} color={C.blue} />
           <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Fahrer nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T></View>
+            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Fahrer nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T>
+            {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 8, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Fahrer nicht, wird deine Anfrage für alle Fahrer sichtbar.` : 'Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}

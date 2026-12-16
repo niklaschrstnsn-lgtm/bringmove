@@ -91,22 +91,32 @@ export async function login(page: Page, mail: string) {
 }
 
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
-export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 'later') {
+/** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
+export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 'later', modes: string[] = ['Auto']) {
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
   await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
   await btn(page, /^Weiter/).click();
-  for (const doc of ['Ausweis', 'Führerschein']) {
+  // Private Fahrer: „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
+  if (await page.getByText('Wie bist du unterwegs?').filter({ visible: true }).isVisible()) {
+    for (const m of ['Auto', 'Lastenrad', 'Fahrrad', 'Zu Fuß']) if ((m === 'Auto') !== modes.includes(m)) await btn(page, m).click();
+    await btn(page, /^Weiter/).click();
+  }
+  const car = modes.includes('Auto');
+  for (const doc of car ? ['Ausweis', 'Führerschein'] : ['Ausweis']) {
     await withPhoto(page, () => page.getByRole('button', { name: `${doc} Vorderseite fotografieren` }).click());
     await withPhoto(page, () => page.getByRole('button', { name: `${doc} Rückseite fotografieren` }).click());
     await btn(page, /^Weiter/).click();
   }
   await withPhoto(page, () => btn(page, 'Selfie aufnehmen').click());
-  await btn(page, /^Weiter/).click();
-  await page.getByRole('button', { name: /Marke/ }).first().click();
-  await page.getByText('Anderes Fahrzeug', { exact: true }).last().click();
-  await fill(page, 'Marke und Modell', 'Testwagen Kombi');
-  await fill(page, 'Kennzeichen', 'DA-E 2026');
+  if (car) {
+    await btn(page, /^Weiter/).click();
+    await page.getByRole('button', { name: /Marke/ }).first().click();
+    await page.getByText('Anderes Fahrzeug', { exact: true }).last().click();
+    await fill(page, 'Marke und Modell', 'Testwagen Kombi');
+    await fill(page, 'Kennzeichen', 'DA-E 2026');
+  }
   // Private Fahrer: letzter Schritt „Gewerbe & Versicherung“ (Unternehmen reichen direkt ein)
+  await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
   if (await btn(page, /^Weiter/).isVisible()) {
     await btn(page, /^Weiter/).click();
     await expect(page.getByText('Hast du ein Gewerbe angemeldet?').filter({ visible: true })).toBeVisible();
@@ -118,7 +128,7 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 
       await btn(page, 'Noch nicht').click();
       await expect(page.getByText('So meldest du ein Kleingewerbe an').filter({ visible: true })).toBeVisible();
     }
-    await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert/ }).filter({ visible: true }).click();
+    await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert|private Haftpflichtversicherung/ }).filter({ visible: true }).click();
   }
   await btn(page, 'Zur Prüfung einreichen').click();
 }
@@ -133,7 +143,7 @@ export async function logout(page: Page) {
 }
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
-export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string } = {}) {
+export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
   // Übersicht („Transport anfragen“) oder Landingpage („Jetzt Lieferung buchen“) – nur das tatsächlich klickbare Element
   const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
   let done = false;
@@ -146,10 +156,11 @@ export async function createRequest(page: Page, title: string, opts: { helpers?:
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
 }
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
-export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string } = {}) {
+export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Bezeichnung', title);
   if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
+  if (opts.size) { await page.getByRole('button', { name: /Größe \(ca\.\)/ }).filter({ visible: true }).first().click(); await page.getByText(opts.size).last().click(); }
   if (opts.helpers) await tap(page, `${opts.helpers} Helfer`);
   if (opts.assembly) await btn(page, opts.assembly).click();
   await btn(page, /Weiter/).click();

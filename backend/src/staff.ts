@@ -15,6 +15,7 @@ import { assertTradeReady, tradeOut } from './trade.ts';
 import { reviewSelfie } from './documents.ts';
 import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
 import { encrypt, decrypt } from './payouts.ts';
+import { driverModes, MODE_LABEL } from './modes.ts';
 import { listPayments, refundOrder } from './payments.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
@@ -338,7 +339,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       id: u!.id, role: u!.role, name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? u!.phone : maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
       blocked: u!.blocked_at ? { at: u!.blocked_at, reason: u!.blocked_reason } : null,
-      driver: d ? { verification: d.verification, rejectReason: d.reject_reason, selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area },
+      driver: d ? { verification: d.verification, rejectReason: d.reject_reason, selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, modes: driverModes(d).map(m => MODE_LABEL[m]).join(', '),
         rating: one(`SELECT ROUND(AVG(r.stars),1) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid) } : null,
       company: companyPublic(uid, contact),
       orders: all('SELECT * FROM orders WHERE customer_id = ? OR driver_id = ? ORDER BY created_at DESC LIMIT 30', uid, uid).map(orderSummary),
@@ -379,9 +380,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
           (SELECT MAX(x.created_at) FROM driver_documents x WHERE x.user_id = u.id AND x.kind = 'selfie') submitted_at
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.selfie_status = 'checking' AND u.deleted_at IS NULL ORDER BY submitted_at`)
         .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, submittedAt: r.submitted_at, lastOkAt: r.last_selfie_at })),
-      drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.selfie_status, d.user_id, d.account_type, d.trade_status, d.insurance_confirmed_at
+      drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.modes, d.selfie_status, d.user_id, d.account_type, d.trade_status, d.insurance_confirmed_at
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE u.deleted_at IS NULL AND d.verification IN ('pending','suspended','rejected') ORDER BY u.created_at`)
-        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, trade: tradeOut(r), since: r.created_at })),
+        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, modes: driverModes(r).map(m => MODE_LABEL[m]).join(', '), trade: tradeOut(r), since: r.created_at })),
       identities: all(`SELECT id, role, first_name, last_name, email, created_at FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL ORDER BY created_at`)
         .map(r => ({ id: r.id, role: r.role, name: `${r.first_name} ${r.last_name}`, email: r.email, since: r.created_at })),
     };
