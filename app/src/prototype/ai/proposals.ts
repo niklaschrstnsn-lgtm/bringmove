@@ -131,7 +131,7 @@ export function serviceOffers(intent: Intent, s: Slots): Offer[] {
   hours = Math.round(hours * (SIZE_FACTOR[s.gsize ?? s.rooms ?? ''] ?? 1) * (s.floor === '3. Stock ohne Aufzug' ? 1.3 : 1) * 2) / 2;
   const skills = intent.id === 'carry' ? ['assembly', 'carry'] : intent.id === 'moving' ? ['moving'] : [intent.skill];
   const list = PROVIDERS.filter(p => p.kind === 'service' && p.skills.some(k => skills.includes(k)) && distKm(p, dest) <= p.radiusKm);
-  const offers = list.map(p => {
+  const offers: Offer[] = list.map((p): Offer => {
     const work = r2((p.hourly ?? 30) * hours);
     const travel = r2(Math.max(0, distKm(p, dest) - 3) * 1.2);
     const lines: Line[] = [{ label: `Arbeitszeit ca. ${hours.toLocaleString('de-DE')} Std. × ${p.hourly} €`, amount: work }];

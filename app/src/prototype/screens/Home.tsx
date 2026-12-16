@@ -73,7 +73,7 @@ export function Home() {
               accessibilityLabel="Dein Anliegen" onSubmitEditing={send} blurOnSubmit returnKeyType="send"
               style={[{ fontFamily: F.medium, fontSize: 17, color: C.ink, minHeight: 56, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Spracheingabe (im Prototyp ohne Funktion)" onPress={() => setText(ROSE_PROMPT)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><PIcon name="mic" size={22} color={C.blue} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Spracheingabe (im Prototyp simuliert: setzt ein Beispiel ein)" onPress={() => setText(ROSE_PROMPT)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><PIcon name="mic" size={22} color={C.blue} /></Pressable>
               <View style={{ flex: 1 }} />
               <Pressable onPress={send} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Anliegen senden" accessibilityState={{ disabled: !text.trim() }}
                 style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: text.trim() ? C.blue : C.grey, borderRadius: 14, paddingHorizontal: 18, height: 46 }, pressed && { backgroundColor: C.blueDark }]}>

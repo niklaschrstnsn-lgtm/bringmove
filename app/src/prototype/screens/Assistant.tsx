@@ -61,7 +61,7 @@ export function Assistant() {
   const [pick, setPick] = useState<{ offer: Offer; budget: number | null } | null>(null);
   const [sent, setSent] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<any>(null);
   const started = useRef(false);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -76,7 +76,12 @@ export function Assistant() {
 
   const proceed = (intent: Intent, slots: Slots, pre: NewAi[] = []) => {
     const missing = backend.missing(intent, slots);
-    if (missing.length) { setConv({ intent, slots, stage: 'ask' }); say([...pre, { from: 'ai', kind: 'question', q: missing[0] }]); return; }
+    if (missing.length) {
+      let q = missing[0];
+      // Abends gibt es heute keine Zeitfenster mehr: ehrlich sagen statt „heute“ fragen und „morgen“ anbieten
+      if (q.kind === 'slot' && slotOptions(Date.now(), slots.day)[0]?.startsWith('Morgen')) q = { ...q, ask: q.ask.includes('heute') ? 'Heute liefert leider niemand mehr. Wann sollen sie morgen ankommen?' : `${q.ask} Heute ist kein Zeitfenster mehr frei.` };
+      setConv({ intent, slots, stage: 'ask' }); say([...pre, { from: 'ai', kind: 'question', q }]); return;
+    }
     setConv({ intent, slots, stage: 'done' });
     if (intent.proposal === 'flowers') {
       const fp = backend.flowers(slots);
@@ -112,7 +117,7 @@ export function Assistant() {
 
   useEffect(() => {
     if (started.current) return; started.current = true;
-    if (initial) userSays(String(initial));
+    if (initial) { timers.current.push(setTimeout(() => userSays(String(initial)), 0)); return; }
     else say([{ from: 'ai', kind: 'text', text: 'Hallo Sophie! Beschreib mir einfach, was du erledigen möchtest – ich finde die passende Lösung: Geschäft, Fahrer, Handwerker oder Helfer.' }], 400);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim ersten Öffnen
   }, []);

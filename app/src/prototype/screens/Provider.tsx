@@ -3,7 +3,7 @@
  * Kundenanfragen (Fähigkeit · Standort · Verfügbarkeit · Kapazität), Angebote erstellen, Profil und Einnahmen.
  */
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Chip, ChoiceChips, Empty, Field, HeaderTitle, Info, Row, SectionHeader, Sheet, Soft, T, Task, Toggle } from '@/components/ui';
 import { CountUp, GrowBar, PulseDot } from '@/components/anim';
@@ -17,7 +17,7 @@ import { shopById } from '../data/shops';
 import type { Match } from '../ai/matching';
 import { IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
-import { Kicker, PriceBreakdown, Timeline, km } from '../components/Cards';
+import { Kicker, PriceBreakdown, Timeline } from '../components/Cards';
 import { actionable, earningFor, finished, nextFor, ordersOf, roleIn, useProto, type Order } from '../store';
 
 /* ---------- Kontowahl ---------- */
@@ -72,15 +72,14 @@ function AccountSwitch() {
 
 /* ---------- Startseite Anbieter ---------- */
 export function ProviderHome() {
-  const { provider, orders, requests, offers, dismissed, profiles, updateProfile } = useProto();
+  const { provider, orders, requests, offers, dismissed, profiles, updateProfile, advance } = useProto();
   const [offerFor, setOfferFor] = useState<Match | null>(null);
   const mine = ordersOf(orders, provider.id);
   const todo = mine.filter(o => { const r = roleIn(o, provider.id)!; return !!nextFor(o, r); });
   const active = mine.filter(o => !finished(o));
   const load = active.length;
   const online = profiles[provider.id]?.online ?? true;
-  const feed = provider.kind === 'shop' && provider.skills.includes('florist') || provider.kind !== 'shop'
-    ? backend.providerFeed(provider, requests.filter(r => !dismissed.includes(`${provider.id}:${r.id}`)), load) : [];
+  const feed = backend.providerFeed(provider, requests.filter(r => !dismissed.includes(`${provider.id}:${r.id}`)), load);
   const earned = mine.reduce((n, o) => n + earningFor(o, roleIn(o, provider.id)!), 0);
 
   return (
@@ -94,7 +93,7 @@ export function ProviderHome() {
           <Task key={o.id} icon={isNew ? 'alert' : 'task'} kicker={isNew ? 'Neuer Auftrag über BringMove' : 'Nächster Schritt'} title={o.title}
             text={`${r === 'driver' ? `Abholung: ${shopById(o.offer.shopId)?.name ?? 'Verkäufer'} → ${o.address}` : o.card ? `Grußkarte: „${o.card}“` : o.address} · ${o.slot}`}>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <Button small label={n.label} onPress={() => useProtoAdvance(o, n.key)} style={{ flex: 1 }} />
+              <Button small label={n.label} onPress={() => advance(o.id, n.key)} style={{ flex: 1 }} />
               <Button small kind="outline" label="Details" onPress={() => router.push(p(`/provider/job/${o.id}`))} style={{ flex: 1 }} />
             </View>
           </Task>
@@ -128,11 +127,6 @@ export function ProviderHome() {
   );
 }
 
-/* Schritt ausführen – als Komponente-freie Hilfsfunktion über den Store-Singleton */
-let advanceRef: ((id: string, key: string) => void) | null = null;
-function useProtoAdvance(o: Order, key: string) { advanceRef?.(o.id, key); }
-export function AdvanceBinder() { const { advance } = useProto(); advanceRef = advance; return null; }
-
 function MatchCard({ m, provider, sent, onOffer }: { m: Match; provider: Provider; sent: boolean; onOffer: () => void }) {
   const { dismiss } = useProto();
   const r = m.request;
@@ -154,13 +148,13 @@ function MatchCard({ m, provider, sent, onOffer }: { m: Match; provider: Provide
         {m.reasons.map(x => <View key={x} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}><PIcon name="check" size={15} color={C.green} strokeWidth={3} /><T size={13.5} style={{ flex: 1 }}>{x}</T></View>)}
         {m.warnings.map(x => <View key={x} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}><PIcon name="warn" size={15} color={C.orange} /><T size={13.5} color={C.orange} style={{ flex: 1 }}>{x}</T></View>)}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <T size={13.5} color={C.muted} style={{ flex: 1 }}>{r.budget ? `Budget der Kundin: ${money(r.budget)}` : `Möglicher Verdienst: ca. ${money(m.earn)}`}</T>
-        {sent ? <Chip label="Angebot gesendet" /> : <>
+      <T size={13.5} color={C.muted}>{r.budget ? `Budget der Kundin: ${money(r.budget)}` : `Möglicher Verdienst: ca. ${money(m.earn)}`}</T>
+      {sent ? <Chip label="Angebot gesendet" /> : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ flex: 1 }}><Button small label="Angebot erstellen" onPress={onOffer} /></View>
           <Button small kind="link" label="Ausblenden" onPress={() => dismiss(r.id)} />
-          <Button small label="Angebot erstellen" onPress={onOffer} />
-        </>}
-      </View>
+        </View>
+      )}
       {provider.kind === 'shop' && <T size={12} color={C.muted}>Lieferung übernimmt ein BringMove-Fahrer.</T>}
     </Card>
   );
@@ -325,7 +319,7 @@ export function ProviderEarnings() {
       {mine.length > 0 && <SectionHeader title="Aufträge" />}
       {mine.map(o => <Row key={o.id} icon="box" label={o.title} value={money(earningFor(o, roleIn(o, provider.id)!))} onPress={() => router.push(p(`/provider/job/${o.id}`))} />)}
       <View style={{ height: 4 }} />
-      <T size={12.5} color={C.muted} center>{km(0) && ''}Keine echten Auszahlungen – alle Beträge sind Beispielwerte.</T>
+      <T size={12.5} color={C.muted} center>Keine echten Auszahlungen – alle Beträge sind Beispielwerte.</T>
     </ProtoScreen>
   );
 }
