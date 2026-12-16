@@ -86,7 +86,7 @@ function tagBundles(list: Offer[]) {
   const fast = [...pool].sort((a, b) => a.etaMin - b.etaMin)[0];
   best.badges.push('Empfehlung');
   if (cheap !== best) cheap.badges.push('Günstigste');
-  if (fast !== best && fast !== cheap) fast.badges.push('Am schnellsten');
+  if (!fast.slot && fast !== best && fast !== cheap) fast.badges.push('Am schnellsten');
   // Empfehlung nach oben
   list.splice(list.indexOf(best), 1); list.unshift(best);
 }

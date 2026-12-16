@@ -59,7 +59,7 @@ export function OfferCard({ o, onPress, cta = 'Auswählen' }: { o: Offer; onPres
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
-        {o.etaMin > 0 && <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}><PIcon name="clock" size={15} color={C.slate} /><T size={13}>{eta(o.etaMin)}</T></View>}
+        {o.etaMin > 0 && !o.slot && <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}><PIcon name="clock" size={15} color={C.slate} /><T size={13}>{eta(o.etaMin)}</T></View>}
         {o.slot && <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}><PIcon name="cal" size={15} color={C.slate} /><T size={13}>{o.slot}</T></View>}
         <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}><IconFill name="star" size={15} color={C.star} /><T size={13}>{o.rating.toLocaleString('de-DE')}</T></View>
         {o.mode && <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}><PIcon name={MODES[o.mode].icon} size={15} color={C.slate} /><T size={13}>{MODES[o.mode].label}</T></View>}
