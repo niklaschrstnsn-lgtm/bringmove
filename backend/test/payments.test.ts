@@ -41,7 +41,7 @@ test('Testzahlung: vorgemerkt bei Annahme, freigegeben bei Storno durch Kunde od
   assert.equal((await call('GET', `/orders/${o.id}`, k)).body.payment.status, 'released', 'Fahrer-Storno gibt frei');
 });
 
-test('Testzahlung: Einzug bei Übergabe, Verdienst erst danach, Erstattung durch Support nimmt Verdienst zurück', async () => {
+test('Testzahlung: Einzug bei Übergabe, Verdienst erst danach, Erstattung durch Support (Verantwortung ungeklärt) lässt Verdienst unverändert', async () => {
   const o = await confirmedOrder('Kommode', 30);
   assert.equal((await call('GET', '/driver/earnings', f)).body.available, 0);
   await call('POST', `/orders/${o.id}/arrive-pickup`, f);
@@ -59,7 +59,8 @@ test('Testzahlung: Einzug bei Übergabe, Verdienst erst danach, Erstattung durch
   assert.equal((await call('POST', `/staff/payments/${o.id}/refund`, 'KEY', {})).status, 400, 'Grund ist Pflicht');
   assert.equal((await call('POST', `/staff/payments/${o.id}/refund`, 'KEY', { reason: 'Artikel beschädigt angekommen' })).status, 200);
   assert.equal((await call('GET', `/orders/${o.id}`, k)).body.payment.status, 'refunded');
-  assert.equal((await call('GET', '/driver/earnings', f)).body.available, 0, 'Verdienst aus erstatteter Fahrt zählt nicht');
+  // Plan A (17.12.2026): Ohne geklärte Verantwortung des Fahrers bleibt sein Verdienst unverändert (vorher: still auf 0 gesetzt)
+  assert.equal((await call('GET', '/driver/earnings', f)).body.available, 27, 'Verdienst bleibt bei ungeklärter Verantwortung');
   assert.ok((await call('GET', '/staff/payments', 'KEY')).body.some((p: any) => p.orderId === o.id && p.status === 'refunded'));
   assert.equal((await call('POST', `/staff/payments/${o.id}/refund`, 'KEY', { reason: 'nochmal erstatten' })).status, 409);
 });

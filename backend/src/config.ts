@@ -88,6 +88,9 @@ export const config = {
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */
   serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
+  /** Frist zur Stellungnahme bei Rückforderungen (Tage). Kein fester Standard: bis zur anwaltlichen Festlegung (H-21) gibt das Team
+   *  die Frist je Fall an; ist CLAIM_STATEMENT_DAYS gesetzt, wird sie vorgeschlagen. 0 = nicht gesetzt. */
+  claimStatementDays: Math.max(0, Math.round(Number(env.CLAIM_STATEMENT_DAYS ?? 0)) || 0),
   /** Empfehlungsprogramm (referrals.ts): serverseitiger Hauptschalter, Standard AUS. Wirkt nur mit echtem Zahlungsanbieter. */
   referralsEnv: env.REFERRALS === 'on',
   /** Geschätzte Zahlungsgebühr (nur zur Margen-Sicherung bei Guthaben-Einlösung) – echte Werte aus dem Anbietervertrag eintragen */

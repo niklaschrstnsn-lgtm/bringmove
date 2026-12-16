@@ -16,8 +16,8 @@ import { reviewSelfie } from './documents.ts';
 import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
 import { encrypt, decrypt } from './payouts.ts';
 import { driverModes, MODE_LABEL } from './modes.ts';
-import { listPayments, refundOrder } from './payments.ts';
-import { onOrderRefund } from './referrals.ts';
+import { listPayments } from './payments.ts';
+import { refundTransport, orderMoney, refundStats } from './refunds.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -464,7 +464,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const series: Record<string, { date: string; created: number; delivered: number; cancelled: number; revenue: number; fee: number }> = {};
     for (let i = days - 1; i >= 0; i--) { const d = dayKey(now() - i * 86400_000); series[d] = { date: d, created: 0, delivered: 0, cancelled: 0, revenue: 0, fee: 0 }; }
     for (const o of all('SELECT created_at FROM orders WHERE created_at >= ?', since)) { const x = series[dayKey(o.created_at)]; if (x) x.created++; }
-    for (const o of all(`SELECT delivered_at, price_cents, fee_cents FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since)) { const x = series[dayKey(o.delivered_at)]; if (x) { x.delivered++; x.revenue += (o.price_cents ?? 0) / 100; x.fee += (o.fee_cents ?? 0) / 100; } }
+    // Umsatz und Provision nach Erstattungen (refunds.ts): Fahrerpreis abzüglich erstatteter Preisanteile, Provision netto
+    for (const o of all(`SELECT id, delivered_at, price_cents, fee_cents, service_cents, driver_earning_cents FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since)) { const x = series[dayKey(o.delivered_at)]; if (x) { const m = orderMoney(o); x.delivered++; x.revenue += ((o.price_cents ?? 0) - m.pricePartCents) / 100; x.fee += m.feeNetCents / 100; } }
     for (const o of all(`SELECT cancelled_at FROM orders WHERE status = 'cancelled' AND cancelled_at >= ?`, since)) { const x = series[dayKey(o.cancelled_at)]; if (x) x.cancelled++; }
     const list = Object.values(series);
     const sum = (k: 'created' | 'delivered' | 'cancelled' | 'revenue' | 'fee') => Math.round(list.reduce((a, x) => a + x[k], 0) * 100) / 100;
@@ -484,6 +485,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
         newDrivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND created_at >= ?`, since),
         activeDrivers: n(`SELECT COUNT(DISTINCT driver_id) n FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since),
         tickets: n('SELECT COUNT(*) n FROM cases WHERE created_at >= ?', since),
+        refunds: refundStats(since),
+        claimsOpen: n(`SELECT COUNT(*) n FROM driver_claims WHERE status IN ('review','disputed','confirmed')`),
       },
     };
   });
@@ -516,18 +519,11 @@ export function registerStaffRoutes(app: FastifyInstance) {
     // referral: zum Auftrag gehört eine Empfehlung mit Prämie → beim Erstatten Reklamation/Missbrauch abfragen
     return listPayments(Q(req).status || undefined).map(p => ({ ...p, referral: !!one(`SELECT 1 FROM referrals WHERE order_id = ? AND status IN ('waiting','budget','review','granted')`, p.orderId) }));
   });
+  // Erstattung (voll oder teilweise) über refunds.ts: Verantwortung standardmäßig „ungeklärt“, Fahrerverdienst bleibt dann unverändert
   app.post('/api/staff/payments/:oid/refund', async req => {
-    const s = requireStaff(req, 'payouts.manage'); const oid = P(req).oid;
-    const reason = str(B(req), 'reason', { min: 5, max: 200 });
-    const b = B(req);
-    const cents = refundOrder(oid);
-    // Empfehlungsprogramm: qualifizierender Auftrag erstattet → Reklamation (nur nicht eingelöstes Guthaben) oder Missbrauch
-    onOrderRefund(oid, { kind: b.referralCase === 'abuse' ? 'abuse' : 'complaint', reason: `Erstattung: ${reason}`, actor: s });
-    const o = one('SELECT customer_id, title FROM orders WHERE id = ?', oid)!;
-    notify(o.customer_id, { orderId: oid, type: 'refund', title: 'Zahlung erstattet', body: `Für „${o.title}“ wurden ${(cents / 100).toFixed(2).replace('.', ',')} € erstattet.`, important: true });
-    run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', oid, 'Zahlung erstattet (Support)', now());
-    audit(s, 'Zahlung erstattet', oid, reason);
-    return { ok: true };
+    const s = requireStaff(req, 'payouts.manage');
+    const r = refundTransport(s, P(req).oid, B(req));
+    return { ok: true, refund: r };
   });
 
   /* ===== Audit-Protokoll ===== */

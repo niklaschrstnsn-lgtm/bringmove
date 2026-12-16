@@ -16,11 +16,22 @@ import { uploadUrl } from './orders.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { marketExport } from './market.ts';
 import { businessExport } from './business.ts';
+import { orderMoney } from './refunds.ts';
 
 const iso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null);
 const euro = (cents?: number | null) => (cents == null ? null : cents / 100);
 const person = (uid?: string | null) => { if (!uid) return null; const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : null; };
 
+/** Erstattungen und Rückforderungen zu einer Fahrt (nur Felder, wenn es welche gibt) */
+function erstattungFahrer(o: any) {
+  const m = orderMoney(o);
+  if (!m.refunds.length) return {};
+  return { provisionAktuell: euro(m.feeNetCents), verdienstAktuell: euro(m.earningNetCents), verdienstInPruefung: euro(m.earningInReviewCents),
+    erstattungen: m.refunds.map(r => ({ betrag: r.amount, verantwortung: r.liabilityLabel, grund: r.reason, am: iso(r.at),
+      rueckforderung: r.claim ? { betrag: r.claim.amount, status: r.claim.statusLabel, begruendung: r.claim.reason, belege: r.claim.evidence, entscheidung: r.claim.decisionNote,
+        widerspruch: r.claim.disputeText, zustimmungVerrechnung: iso(r.claim.offsetConsentAt) } : null })) };
+}
+const erstattungKunde = (o: any) => { const m = orderMoney(o); return m.refunds.length ? { erstattet: euro(m.refundedCents), erstattungen: m.refunds.map(r => ({ betrag: r.amount, am: iso(r.at) })) } : {}; };
 
 export function exportUserData(uid: string) {
   const u = one('SELECT * FROM users WHERE id = ?', uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
@@ -71,12 +82,12 @@ export function exportUserData(uid: string) {
     } : null,
     auftraegeAlsKunde: asCustomer.map(o => ({
       ...orderCommon(o), verkaeufer: { name: o.seller_name || null, telefon: o.seller_phone || null },
-      preis: euro(orderCustomerCents(o)), fahrer: person(o.driver_id), bewertungen: ratingsFor(o, 'customer'),
+      preis: euro(orderCustomerCents(o)), fahrer: person(o.driver_id), ...erstattungKunde(o), bewertungen: ratingsFor(o, 'customer'),
       zahlungen: all('SELECT amount_cents, status, provider, test, created_at FROM payments WHERE order_id = ? ORDER BY created_at', o.id)
         .map(p => ({ betrag: euro(p.amount_cents), status: p.status, anbieter: p.provider, testzahlung: !!p.test, am: iso(p.created_at) })),
     })),
     auftraegeAlsFahrer: asDriver.map(o => ({
-      ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), bewertungen: ratingsFor(o, 'driver'),
+      ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),
     })),
     angebote: all('SELECT f.order_id, f.price_cents, f.helpers, f.status, f.created_at, o.title FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? ORDER BY f.created_at', uid)
       .map(f => ({ auftrag: f.order_id, gegenstand: f.title, preis: euro(f.price_cents), helfer: f.helpers, status: f.status, am: iso(f.created_at) })),

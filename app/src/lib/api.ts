@@ -179,17 +179,30 @@ export type Track = {
   street: string | null; heading: number | null; speedKmh: number | null; trail: [number, number][]; route: [number, number][];
 };
 export type Payout = { id: string; amount: number; status: 'requested' | 'processing' | 'paid' | 'failed'; iban: string; reference: string; createdAt: number; paidAt: number | null; failReason: string | null };
+/** Rückforderung nach einer Transport-Erstattung (refunds.ts) – keine endgültige Schuld, Widerspruch möglich */
+export type ClaimStatus = 'review' | 'disputed' | 'confirmed' | 'settled_order' | 'settled_transfer' | 'settled_offset' | 'waived';
+export type Claim = {
+  id: string; orderId: string; refundId: string; title?: string; status: ClaimStatus; statusLabel: string; amount: number; withheld: number; paidPart: number; open: number; offset: number;
+  reason: string; evidence: string | null; decisionNote: string | null; decidedAt: number | null; disputeText: string | null; disputedAt: number | null; offsetConsentAt: number | null; settledAt: number | null; createdAt: number;
+  statementDueAt: number | null; statementOpen: boolean; canDecide: boolean;
+  statements: { id: string; at: number; text: string; afterDecision: boolean; photos: string[] }[];
+  history: { at: number; kind: string; actor: string | null; text: string }[];
+};
+export type RefundLine = { at: number; amount: number; liability: string; liabilityLabel?: string; claim: Claim | { status: string; amount: number } | null };
 export type Earnings = {
-  available: number; held: number; minPayout: number; feePercent: number; totalEarned: number;
+  available: number; held: number; inReview: number; offsetPending: number; minPayout: number; feePercent: number; totalEarned: number;
   week: { start: string; offset: number; days: { date: string; amount: number; rides: number }[]; total: number; rides: number; lastWeek: number };
-  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; at: number; held: boolean }[];
-  payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null;
+  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; original: { fee: number; earning: number }; inReview: number; refunds: RefundLine[]; at: number; held: boolean }[];
+  payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null; claims: Claim[];
 };
 export type Receipt = {
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };
   price: number; serviceFee?: number; credit?: number; paid?: number; payment?: Payment | null; fee?: number; feePercent?: number; net?: number; note: string;
+  /** Erstattungen: Originalwerte bleiben oben, der aktuelle Stand steht hier */
+  refunds?: { at: number; amount: number; liability: string; claim: { status: string; amount: number } | null }[]; refunded?: number; paidNet?: number;
+  current?: { fee: number; net: number; inReview: number };
 };
 
 /** Fahrzeugkatalog (GET /api/vehicles) */

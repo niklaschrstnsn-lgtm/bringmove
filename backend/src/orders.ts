@@ -9,6 +9,7 @@ import {
 import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
+import { orderMoney } from './refunds.ts';
 import { authorizeOrder, captureOrder, releaseOrder, paymentOut } from './payments.ts';
 import { creditFor, redeemForOrder } from './referrals.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
@@ -73,6 +74,12 @@ export function expireOrders() {
 const photos = (orderId: string, kind: string) => all(`SELECT u.file FROM order_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.order_id = ? AND p.kind = ? ORDER BY p.created_at`, orderId, kind).map(r => uploadUrl(r.file));
 
 /** Sicht auf einen Auftrag – je nach Rolle unterschiedlich viel Information */
+/** Verdienst einer Fahrt für den Vertragspartner: ursprüngliche Werte + Stand nach Erstattungen (refunds.ts) */
+function earningView(o: Row) {
+  const m = orderMoney(o);
+  return { price: o.price_cents / 100, fee: m.feeNetCents / 100, net: m.earningNetCents / 100, original: { fee: o.fee_cents / 100, net: o.driver_earning_cents / 100 },
+    inReview: m.earningInReviewCents / 100, refunds: m.refunds.map(r => ({ at: r.at, amount: r.amount, liability: r.liabilityLabel, claim: r.claim })) };
+}
 export function orderView(o: Row, auth: Auth) {
   const isOwner = o.customer_id === auth.userId;
   const isDriver = canDrive(o, auth.userId);
@@ -132,7 +139,7 @@ export function orderView(o: Row, auth: Auth) {
       // Firmenkonto: wer fährt? Teamfahrer: für welches Unternehmen?
       assignedTo: isContract && o.assigned_driver_id ? { id: o.assigned_driver_id, name: userName(o.assigned_driver_id) } : null,
       forCompany: !isContract && o.assigned_driver_id === auth.userId ? companyName(o.driver_id) : null,
-      earning: isContract && o.driver_earning_cents != null ? { price: o.price_cents / 100, fee: o.fee_cents / 100, net: o.driver_earning_cents / 100 } : null,
+      earning: isContract && o.driver_earning_cents != null ? earningView(o) : null,
     });
   } else {
     const [lo, hi] = priceHintFor(o);

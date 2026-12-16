@@ -22,6 +22,9 @@ function asText(r: Receipt) {
     ...(r.credit ? [`Guthaben: − ${money(r.credit)}`, `Bezahlt: ${money(r.paid ?? r.price - r.credit)}`] : [])];
   if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
   if (r.role === 'provider') lines.push(`Vermittlungsprovision (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
+  for (const x of r.refunds ?? []) lines.push(`Erstattung am ${dmy(x.at)}: −${money(x.amount)} (Verantwortung: ${x.liability})${x.claim ? `, Rückforderung ${money(x.claim.amount)}: ${x.claim.status}` : ''}`);
+  if (r.refunds?.length && r.role === 'customer') lines.push(`Bezahlt nach Erstattung: ${money(r.paidNet)}`);
+  if (r.current) lines.push(`Provision nach Erstattung: −${money(r.current.fee)}`, `Dein Verdienst nach Erstattung: ${money(r.current.net)}${r.current.inReview ? ` (${money(r.current.inReview)} in Prüfung)` : ''}`);
   lines.push('', r.note);
   return lines.join('\n');
 }
@@ -56,7 +59,20 @@ export default function ReceiptScreen() {
         {r.payment && <Line label={r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'} value={r.payment.label} />}
         {r.role === 'provider' && <>
           <Line label={`Vermittlungsprovision (${r.feePercent} %)`} value={`−${money(r.fee)}`} />
-          <Line label="Dein Verdienst" value={money(r.net)} strong />
+          <Line label="Dein Verdienst" value={money(r.net)} strong={!r.current} />
+        </>}
+        {!!r.refunds?.length && <>
+          <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
+          {r.refunds.map((x, i) => <View key={i}>
+            <Line label={`Erstattung am ${dmy(x.at)}`} value={`−${money(x.amount)}`} />
+            <T size={13} color={C.muted}>Verantwortung: {x.liability}{x.claim ? ` · Rückforderung ${money(x.claim.amount)}: ${x.claim.status}` : ''}</T>
+          </View>)}
+          {r.role === 'customer' && r.paidNet != null && <Line label="Bezahlt nach Erstattung" value={money(r.paidNet)} strong />}
+          {r.current && <>
+            <Line label="Provision nach Erstattung" value={`−${money(r.current.fee)}`} />
+            <Line label="Dein Verdienst nach Erstattung" value={money(r.current.net)} strong />
+            {r.current.inReview > 0 && <T size={13} color={C.orange}>{money(r.current.inReview)} werden geprüft – du kannst unter „Verdienst“ widersprechen.</T>}
+          </>}
         </>}
       </Card>
       <Info tone="grey">{r.note}</Info>

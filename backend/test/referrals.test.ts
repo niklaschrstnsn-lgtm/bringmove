@@ -467,3 +467,21 @@ test('Nur Kunden: Fahrer sehen keinen Bereich; Einschalten nur durch den Inhaber
   assert.throws(() => R.saveSettings(admin, { enabled: true }), /Inhaber/);
   R.disableReferralTestMode();
 });
+
+test('Integration mit refunds.ts: Teil- und Vollerstattung eines Auftrags mit eingelöstem Guthaben – Abrechnung stimmt, Guthaben zurück', async () => {
+  const { orderMoney } = await import('../src/refunds.ts');
+  R.enableReferralTestMode({ activate: true }); resetProgram();
+  const { b } = await grantedPair();
+  const oid = await delivered(b.token, 30); // 30 € Fahrerpreis, 2 € Guthaben auf die Pauschale → Kunde zahlt 30 €
+  const o = () => one('SELECT * FROM orders WHERE id = ?', oid)!;
+  assert.equal(o().credit_cents, 200);
+  const check = () => { const m = orderMoney(o()); assert.equal(m.earningNetCents + m.feeNetCents + m.serviceNetCents - m.borneCents, m.paidCents! - m.refundedCents, JSON.stringify(m)); return m; };
+  check();
+  assert.equal((await call('POST', `/staff/orders/${oid}/refunds`, 'KEY', { amount: 10, reason: 'Teilerstattung Kratzer', liability: 'unclear' })).status, 200);
+  check();
+  const before = balance(b.id);
+  assert.equal((await call('POST', `/staff/orders/${oid}/refunds`, 'KEY', { reason: 'Rest erstattet', liability: 'platform', liabilityNote: 'Kulanz nach Prüfung' })).status, 200);
+  const m = check();
+  assert.equal(m.refundedCents, 3000, 'nie mehr als bezahlt (Guthaben wird nicht ausgezahlt)');
+  assert.equal(balance(b.id) - before, 200, 'eingelöstes Guthaben kommt bei Vollerstattung zurück');
+});

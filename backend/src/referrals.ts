@@ -31,6 +31,7 @@ import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { fail, str, money } from './domain.ts';
 import { notify } from './messaging.ts';
 import { paymentListeners, latestPayment } from './payments.ts';
+import { refundListeners } from './refunds.ts';
 import { orderListeners } from './orders.ts';
 import { requireAuth } from './auth.ts';
 import { requireStaff, audit, type Staff } from './staff.ts';
@@ -442,6 +443,11 @@ export function registerReferrals(app: FastifyInstance) {
   paymentListeners.push((orderId, what) => {
     // Eingelöstes Guthaben zurückgeben; bei Freigabe (Storno vor Abholung) zählt der Auftrag danach ohne Guthaben neu
     if (one(`SELECT 1 FROM credit_ledger WHERE order_id = ? AND kind = 'redeem'`, orderId)) returnCreditForOrder(orderId, what === 'released' ? 'Auftrag storniert' : 'Auftrag erstattet', what === 'released');
+  });
+  // Erstattungen laufen über refunds.ts (voll oder teilweise): bei Vollerstattung Guthaben zurück; Prämie je nach Rest bzw. Missbrauch rückbuchen
+  refundListeners.push(e => {
+    if (e.full && one(`SELECT 1 FROM credit_ledger WHERE order_id = ? AND kind = 'redeem'`, e.orderId)) returnCreditForOrder(e.orderId, 'Auftrag erstattet', false);
+    onOrderRefund(e.orderId, { refundedCents: e.full ? null : e.refundedCents, kind: e.body.referralCase === 'abuse' ? 'abuse' : 'complaint', reason: `Erstattung: ${e.body.reason ?? ''}`.trim(), actor: e.staff });
   });
   const P = (req: any) => req.params as Record<string, string>;
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;

@@ -9,6 +9,7 @@ import { config } from './config.ts';
 import { companyOut } from './company.ts';
 import { paymentOut } from './payments.ts';
 import { orderCustomerCents } from './pricing.ts';
+import { orderMoney } from './refunds.ts';
 
 const name = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? `${u.first_name} ${u.last_name}` : '–'; };
 
@@ -21,6 +22,9 @@ export function receipt(orderId: string, userId: string) {
   const service = (o!.service_cents ?? 0) / 100;
   const fee = (o!.fee_cents ?? Math.round(o!.price_cents * config.platformFeePercent / 100)) / 100;
   const company = companyOut(o!.driver_id);
+  // Erstattungen (refunds.ts): Originalwerte bleiben, der aktuelle Stand steht daneben
+  const m = orderMoney(o!);
+  const refundLines = m.refunds.map(r => ({ at: r.at, amount: r.amount, liability: r.liabilityLabel, claim: r.claim ? { status: r.claim.statusLabel, amount: r.claim.amount } : null }));
   const year = new Date(o!.delivered_at).getFullYear();
   return {
     number: `BM-${year}-${String(o!.id).replace(/^o_/, '').slice(0, 8).toUpperCase()}`,
@@ -35,7 +39,15 @@ export function receipt(orderId: string, userId: string) {
     ...(role === 'customer' && (o!.credit_cents ?? 0) > 0 ? { credit: o!.credit_cents / 100, paid: (orderCustomerCents(o!)! - o!.credit_cents) / 100 } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
     ...(role === 'provider' ? { fee, feePercent: config.platformFeePercent, net: Math.round((price - fee) * 100) / 100 } : {}),
-    payment: role === 'customer' ? paymentOut(o!.id) : null,
+    payment: role === 'customer' ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
+    ...(m.refunds.length ? {
+      refunds: refundLines,
+      refunded: m.refundedCents / 100,
+      ...(role === 'customer' ? { paidNet: ((m.paidCents ?? 0) - m.refundedCents) / 100 } : {
+        // Anbieter: Provision und Verdienst nach Erstattungen; „in Prüfung“ = noch nicht entschiedene Rückforderung
+        current: { fee: m.feeNetCents / 100, net: m.earningNetCents / 100, inReview: m.earningInReviewCents / 100 },
+      }),
+    } : {}),
     note: role === 'customer'
       ? 'Leistung vermittelt über BringMove. Vertragspartner für den Transport ist der genannte Anbieter. Dieser Beleg ist keine Rechnung.'
       : 'Die Vermittlungsprovision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',

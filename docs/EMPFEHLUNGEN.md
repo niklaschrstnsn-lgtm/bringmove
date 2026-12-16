@@ -19,7 +19,7 @@ Stand 16.12.2026: Das Programm ist vollständig gebaut und getestet, aber **ausg
 
 ## Aktivierung – Schritt für Schritt
 1. Echte Zahlung läuft (Mollie angeschlossen, `PAYMENT_PROVIDER=mollie`), mindestens ein echter Auftrag ist sauber durchgelaufen.
-2. Rechtliche Prüfung abgeschlossen (siehe `HUMAN_TASKS.md` H-21); Teilnahmebedingungen und Datenschutz-Abschnitt sind veröffentlicht.
+2. Rechtliche Prüfung abgeschlossen (siehe `HUMAN_TASKS.md` H-22); Teilnahmebedingungen und Datenschutz-Abschnitt sind veröffentlicht.
 3. Optional: echte Zahlungsgebühren eintragen – `PAYMENT_FEE_FIXED_CENTS` (Standard 30) und `PAYMENT_FEE_PERCENT` (Standard 1,5). Sie schützen die Marge bei der Einlösung.
 4. Auf Render unter Environment `REFERRALS` = `on` eintragen, speichern, **Manual Deploy**.
 5. Konsole → **Empfehlungen**: Der Hinweis „Serverseitig gesperrt“ ist weg. Prämien und Budget prüfen (z. B. erst 50 € Budget), „Programm aktiv“ anhaken, speichern.
