@@ -12,6 +12,8 @@ import { customerStatus, earningFor, finished, nextAny, nextFor, participantId, 
 import { AutoSwitch, ChatFeed, ProtoScreen, SubHeader } from '../components/Proto';
 import { Kicker, Timeline } from '../components/Cards';
 import { ROSE_PROMPT } from './Home';
+import { cardLabel } from '../persist';
+
 
 const SEES: Record<Who, string> = {
   shop: 'Sieht: Strauß, Grußkarte, Abholzeit und ggf. den Fahrer. Keine Zahlungsdaten der Kundin.',
@@ -75,7 +77,7 @@ export function Flow() {
         <T w="extrabold" size={20} color={finished(o) ? C.green : C.navy}>{customerStatus(o)}</T>
         <T size={14}>{o.title}{shopById(o.offer.shopId) ? ` · ${shopById(o.offer.shopId)!.name}` : ''}</T>
         <T size={14}>{pickup ? `Holt selbst ab · ${o.slot}` : `An: ${o.address} · ${o.slot}`}</T>
-        {o.card ? <T size={14}>Grußkarte: „{o.card}“</T> : null}
+        {o.card ? <T size={14}>{`Grußkarte: ${cardLabel(o.card)}`}</T> : null}
         <View style={{ flexDirection: 'row' }}><T w="bold" style={{ flex: 1 }}>Bezahlt (Test)</T><T w="extrabold" size={18} color={C.navy}>{money(o.offer.total)}</T></View>
         <Button small kind="outline" label="Kundenansicht öffnen" onPress={() => router.push(p(`/order/${o.id}`))} />
       </Card>

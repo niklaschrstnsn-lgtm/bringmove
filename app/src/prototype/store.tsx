@@ -2,6 +2,7 @@
  * Gemeinsamer Zustand des Prototyps: Bestellungen, Anfragen, Angebote der Anbieter, Anbieter-Profile.
  * Kundin, Geschäft, Fahrer und Dienstleister sehen denselben Vorgang – jede Aktion ist sofort in allen Perspektiven sichtbar.
  * Nur im Browser gespeichert (localStorage „bringmove.prototype.v1“), kein Backend, keine echten Konten oder Zahlungen.
+ * Speicherregeln (persist.ts): 7 Tage nach dem Anlegen automatisch gelöscht, ohne Hausnummern und Grußkartentexte.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
@@ -16,6 +17,8 @@ import type { Capability } from './data/capabilities';
 import { invitationText, matchNeed } from './ai/network';
 import { capWith, listingOf, needsFor, type Project, type ProjectInput } from './project';
 import { LISTINGS } from './data/listings';
+import { forStorage, isExpired } from './persist';
+import { resetConsent } from './ai/consent';
 
 export type Who = 'shop' | 'driver' | 'provider' | 'seller';
 export type Step = { key: string; who: Who; label: string; past: string; after: string[]; done?: number };
@@ -42,13 +45,22 @@ type State = {
   projects: Project[]; caps: Record<string, Partial<Capability>>;
   /** Beteiligte (Laden, Fahrer, Verkäufer, Monteur) handeln automatisch */
   auto: boolean;
+  /** Anlage der Demo-Daten – 7 Tage danach werden sie automatisch gelöscht */
+  createdAt: number;
 };
 const KEY = 'bringmove.prototype.v1';
-const initial = (): State => ({ orders: [], requests: OPEN_REQUESTS, offers: [], profiles: {}, dismissed: [], listings: [], providerId: 'shp-blumenhaus', projects: [], caps: {}, auto: true });
+const initial = (): State => ({ orders: [], requests: OPEN_REQUESTS, offers: [], profiles: {}, dismissed: [], listings: [], providerId: 'shp-blumenhaus', projects: [], caps: {}, auto: true, createdAt: Date.now() });
 
 function load(): State {
   if (Platform.OS !== 'web') return initial();
-  try { const raw = localStorage.getItem(KEY); if (raw) return { ...initial(), ...JSON.parse(raw) }; } catch { /* privat-Modus */ }
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<State>;
+      if (!isExpired(saved.createdAt, Date.now())) return { ...initial(), ...saved };
+      localStorage.removeItem(KEY); // Frist abgelaufen (oder alte Daten ohne Datum): automatisch gelöscht
+    }
+  } catch { /* privat-Modus */ }
   return initial();
 }
 
@@ -178,7 +190,7 @@ const newId = (p: string) => `${p}-${Date.now().toString(36)}${(seq++).toString(
 
 export function PrototypeProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(load);
-  useEffect(() => { if (Platform.OS === 'web') try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* voll */ } }, [state]);
+  useEffect(() => { if (Platform.OS === 'web') try { localStorage.setItem(KEY, JSON.stringify(forStorage(state))); } catch { /* voll */ } }, [state]);
 
   const providers = useMemo(() => PROVIDERS.map(p => ({ ...p, ...state.profiles[p.id] })), [state.profiles]);
   const provider = providers.find(p => p.id === state.providerId) ?? providers[0];
@@ -232,7 +244,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
   }, [state.offers, state.requests]);
   const dismiss = useCallback((requestId: string) => setState(s => ({ ...s, dismissed: [...s.dismissed, `${s.providerId}:${requestId}`] })), []);
   const addListing = useCallback((l: Listing) => setState(s => ({ ...s, listings: [l, ...s.listings] })), []);
-  const reset = useCallback(() => setState(s => ({ ...initial(), auto: s.auto })), []);
+  const reset = useCallback(() => { resetConsent(); setState(s => ({ ...initial(), auto: s.auto })); }, []);
   const setAuto = useCallback((v: boolean) => setState(s => ({ ...s, auto: v })), []);
 
   /* ---------- Projekte & gegenseitiges Matching ---------- */

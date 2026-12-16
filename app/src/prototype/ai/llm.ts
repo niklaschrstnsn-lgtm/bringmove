@@ -4,18 +4,38 @@
  * Claude ordnet nur ein – Läden, Produkte, Preise und Anbieter kommen weiter ausschließlich aus den Beispieldaten.
  * Ist Claude nicht verfügbar oder antwortet nicht, übernimmt die Regel-KI (intents.ts). Nichts davon ist an die
  * BringMove-Plattform angeschlossen.
+ * Datenschutz: Claude wird erst nach ausdrücklicher Zustimmung genutzt (consent.ts). Adressen und Grußkartentexte
+ * gehen nicht im Wortlaut an Claude: Antworten auf Adress- oder Freitextfragen bleiben lokal, bisherige Angaben
+ * werden nur als „angegeben“ genannt, Adressen in der Nachricht werden vorher entfernt (maskPrivate).
  */
 import { INTENTS, extract, type Intent, type Question, type Slots } from './intents';
+import { consent, onConsent } from './consent';
+import { maskPrivate } from '../persist';
 
 const g = globalThis as any;
 let sample: any = null;
 let asked = false;
 /** startet die Verbindung einmal; Ergebnis kommt später (oder nie) */
 export function bootLlm() {
-  if (asked) return; asked = true;
-  if (g.claude?.use) g.claude.use('sample').then((s: any) => { sample = s; }).catch(() => {});
+  if (asked || consent().ai !== true) return; asked = true;
+  if (g.claude?.use) g.claude.use('sample').then((s: any) => { if (consent().ai === true) sample = s; }).catch(() => {});
 }
-export const llmAvailable = () => !!sample;
+// Zustimmung erteilt → verbinden; widerrufen → sofort keine Aufrufe mehr
+onConsent(c => { if (c.ai === true) bootLlm(); else { sample = null; asked = false; } });
+export const llmAvailable = () => !!sample && consent().ai === true;
+
+/** Angaben, die nicht im Wortlaut an Claude gehen (Adressen, freie Texte wie die Grußkarte) */
+const PRIVATE_KINDS = new Set<Question['kind']>(['address', 'text']);
+function privateKeys(intent: Intent | null, active?: Question) {
+  return new Set([...(intent?.questions ?? []), ...(active ? [active] : [])].filter(q => PRIVATE_KINDS.has(q.kind)).map(q => q.key));
+}
+/** Was Claude von den bisherigen Angaben sieht */
+export function shareableSlots(slots: Slots, intent: Intent | null, active?: Question): Slots {
+  const priv = privateKeys(intent, active);
+  return Object.fromEntries(Object.entries(slots).map(([k, v]) => [k, priv.has(k) ? '[angegeben]' : maskPrivate(String(v))]));
+}
+/** Wird diese Antwort überhaupt an Claude geschickt? Nein bei Adress- und Freitextfragen. */
+export const wouldShare = (active?: Question) => !active || !PRIVATE_KINDS.has(active.kind);
 
 export type Understanding = { intentId: string | null; newTopic: boolean; slots: Slots; thoughts: string[] };
 
@@ -38,6 +58,7 @@ function clean(raw: any, current: Intent | null, active: Question | undefined, s
     const q = qs.find(x => x.key === k);
     if (q?.kind === 'choice' && q.options && !q.options.includes(val)) continue;
     if (q?.kind === 'slot' && !slotOpts.includes(val)) continue;
+    if (q && PRIVATE_KINDS.has(q.kind)) continue; // kommt nur aus der lokalen Erkennung
     slots[k] = val;
   }
   const thoughts = Array.isArray(raw.thoughts) ? raw.thoughts.filter((x: unknown) => typeof x === 'string').slice(0, 3).map((x: string) => x.slice(0, 160)) : [];
@@ -45,20 +66,20 @@ function clean(raw: any, current: Intent | null, active: Question | undefined, s
 }
 
 export async function understand(text: string, ctx: { intent: Intent | null; slots: Slots; active?: Question; slotOptions: string[] }): Promise<Understanding | null> {
-  if (!sample) return null;
+  if (!llmAvailable() || !wouldShare(ctx.active)) return null;
   const prompt = [
     'Du bist das Sprachverständnis des BringMove-Assistenten (interner Prototyp mit Beispieldaten, Darmstadt).',
     'Ordne die Nachricht der Kundin ein. Die Nachricht kann gesprochen sein (Diktat) und Füllwörter oder Erkennungsfehler enthalten.',
     'Regeln: Erfinde keine Läden, Produkte, Preise, Anbieter oder Termine. Übernimm nur, was die Kundin sagt.',
     'Für Auswahlfragen (art "choice") nimm exakt eine der Optionen, für Zeitfenster (art "slot") exakt einen der erlaubten Werte – passt nichts, lass den Schlüssel weg.',
-    'Adressen und freie Texte (z. B. Grußkarte) übernimmst du wörtlich, nur offensichtliche Diktatfehler korrigierst du.',
+    'Adressen und freie Texte (z. B. Grußkarte) bekommst du aus Datenschutzgründen nicht zu sehen ([Adresse], [angegeben]). Trage dafür nichts ein.',
     'Zusätzliche Schlüssel, falls genannt: qty (Anzahl), color (rot/weiss/gelb/rosa/bunt), flower (rosen/tulpen/nelken/sonnenblumen), budget (Zahl in Euro), day (heute/morgen), recipient (z. B. mutter, oma, freundin), thing (sofa/sessel/kleiderschrank/bett/tisch/regal), condition ("Neu" oder "Gebraucht ist okay").',
     'thoughts: höchstens 3 kurze Sätze in Du-Form, was du verstanden hast oder abwägst (ohne neue Fakten).',
     'Antworte nur mit JSON: {"intent": "<id oder null>", "newTopic": true|false, "slots": {"<key>": "<wert>"}, "thoughts": ["..."]}',
     '',
     `Mögliche Absichten: ${JSON.stringify(INTENTS.map(describe))}`,
-    `Aktuelles Gespräch: ${JSON.stringify({ absicht: ctx.intent?.id ?? null, angaben: ctx.slots, offeneFrage: ctx.active ? { key: ctx.active.key, frage: ctx.active.ask, art: ctx.active.kind, optionen: ctx.active.options } : null, erlaubteZeitfenster: ctx.slotOptions })}`,
-    `Nachricht der Kundin: ${JSON.stringify(text)}`,
+    `Aktuelles Gespräch: ${JSON.stringify({ absicht: ctx.intent?.id ?? null, angaben: shareableSlots(ctx.slots, ctx.intent, ctx.active), offeneFrage: ctx.active ? { key: ctx.active.key, frage: ctx.active.ask, art: ctx.active.kind, optionen: ctx.active.options } : null, erlaubteZeitfenster: ctx.slotOptions })}`,
+    `Nachricht der Kundin: ${JSON.stringify(maskPrivate(text))}`,
   ].join('\n');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
@@ -72,7 +93,7 @@ export async function understand(text: string, ctx: { intent: Intent | null; slo
     return u;
   } catch (e: any) {
     // abgelehnt: nicht mehr fragen, die Regeln übernehmen
-    if (e?.code === 'not_granted') sample = null;
+    if (e?.code === 'not_granted') { sample = null; asked = true; }
     return null;
   } finally { clearTimeout(timer); }
 }

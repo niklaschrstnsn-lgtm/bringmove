@@ -14,6 +14,8 @@ import { PIcon } from '../components/ProtoIcon';
 import { Kicker, PriceBreakdown, StatusChip, Timeline } from '../components/Cards';
 import { customerStatus, finished, isDone, nextAny, participantId, useProto, type Order, type Who } from '../store';
 import { ask } from './Home';
+import { cardLabel } from '../persist';
+
 
 export function OrderRow({ o }: { o: Order }) {
   return (
@@ -125,7 +127,7 @@ export function OrderDetail() {
         {shop && <Row icon="store" label="Geschäft" value={shop.name} />}
         {listing && <Row icon="tag" label="Verkäufer" value={listing.seller} />}
         {pickup ? <Row icon="pin" label="Übergabe" value={`Du holst bei ${shop!.name} ab`} /> : <Row icon="pin" label={o.recipient ? 'Lieferung an' : 'Adresse'} value={o.address} />}
-        {o.card && <Row icon="doc" label="Grußkarte" value={`„${o.card}“`} />}
+        {o.card && <Row icon="doc" label="Grußkarte" value={cardLabel(o.card)} />}
         {o.details.map(d => <Row key={d} icon="task" label={d} />)}
       </Card>
       <Card padded style={{ gap: 8 }}><T size={13} w="semibold" color={C.orange}>Testbeleg – keine Zahlung, kein Vertrag</T><PriceBreakdown lines={o.offer.lines} total={o.offer.total} /></Card>

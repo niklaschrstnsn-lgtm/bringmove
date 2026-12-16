@@ -19,6 +19,8 @@ import { PIcon, type ProtoIconName } from '../components/ProtoIcon';
 import { Kicker } from '../components/Cards';
 import { ask } from './Home';
 import { useVoice } from '../ai/voice';
+import { setConsent, useConsent } from '../ai/consent';
+import { VOICE_TEXT } from '../components/Consent';
 
 const pct = (n: number) => `${Math.round(n * 100)} %`;
 
@@ -63,7 +65,8 @@ const BIG: { label: string; icon: ProtoIconName; q: string }[] = [
   { label: 'Hilfe zu Hause', icon: 'heart', q: 'Ich brauche jemanden, der mir beim Tragen hilft.' },
 ];
 export function Senior() {
-  const [voiceOn, setVoiceOn] = useState(false);
+  const consent = useConsent();
+  const voiceOn = consent.voice === true;
   const [suggestion, setSuggestion] = useState<'open' | 'kept' | 'dropped'>('open');
   const voice = useVoice();
   return (
@@ -81,9 +84,9 @@ export function Senior() {
       <Card padded style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <T w="semibold" size={18} style={{ flex: 1 }}>Spracheingabe erlauben</T>
-          <Toggle value={voiceOn} onChange={setVoiceOn} label="Spracheingabe erlauben" />
+          <Toggle value={voiceOn} onChange={v => setConsent('voice', v)} label="Spracheingabe erlauben" />
         </View>
-        <T size={15} color={C.muted}>Standardmäßig aus. Wenn du sie einschaltest, wird deine Stimme zum Verstehen an einen Sprachdienst geschickt ({voice.available ? voice.source : 'auf diesem Gerät nicht verfügbar'}). Der Prototyp selbst speichert keine Aufnahmen. Diese Einstellung gilt nur hier, nicht für das Mikrofon auf der Startseite.</T>
+        <T size={15} color={C.muted}>{`Standardmäßig aus. ${VOICE_TEXT} Diese Einstellung gilt für den ganzen Prototyp: Ist sie aus, sind alle Mikrofone ausgeblendet.${voice.available ? '' : ' Auf diesem Gerät gibt es keine Spracherkennung.'}`}</T>
         {voiceOn && voice.available && <Button label="Jetzt sprechen" onPress={() => router.push(p('/assistant'))} />}
       </Card>
 

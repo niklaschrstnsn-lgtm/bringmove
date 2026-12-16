@@ -18,6 +18,7 @@ import { Kicker, StatusChip } from '../components/Cards';
 import { finished, useProto } from '../store';
 import { useVoice } from '../ai/voice';
 import { bootLlm } from '../ai/llm';
+import { PrivacySettings, VoiceConsentSheet } from '../components/Consent';
 
 export const EXAMPLES = [
   'Ich möchte meiner Mutter 20 rote Rosen schicken.',
@@ -51,11 +52,13 @@ export function Home() {
   const send = () => { const q = text.trim(); if (!q) return; setText(''); ask(q); };
   const voice = useVoice();
   const heard = useRef('');
+  const [askVoice, setAskVoice] = useState(false);
   useEffect(() => { bootLlm(); }, []);
   /** Sprechen: Text erscheint live im Feld und geht nach dem Sprechen an den Assistenten */
   const mic = () => {
     if (!voice.available) { setText(ROSE_PROMPT); return; }
     if (voice.listening) { voice.stop(); return; }
+    if (voice.allowed !== true) { setAskVoice(true); return; }
     heard.current = '';
     voice.start({ onText: t => { heard.current = t; setText(t); }, onEnd: () => { const q = heard.current.trim(); heard.current = ''; if (q) { setText(''); ask(q); } } });
   };
@@ -93,9 +96,9 @@ export function Home() {
               accessibilityLabel="Dein Anliegen" onSubmitEditing={send} blurOnSubmit returnKeyType="send"
               style={[{ fontFamily: F.medium, fontSize: 17, color: C.ink, minHeight: 56, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel={!voice.available ? 'Spracheingabe nicht verfügbar – setzt ein Beispiel ein' : voice.listening ? 'Zuhören beenden' : 'Sprechen'} accessibilityState={{ selected: voice.listening }} onPress={mic}
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: voice.listening ? C.red : C.soft, alignItems: 'center', justifyContent: 'center' }}><PIcon name={voice.listening ? 'stop' : 'mic'} size={22} color={voice.listening ? '#fff' : C.blue} /></Pressable>
-              <View style={{ flex: 1 }}>{voice.listening ? <T size={12.5} color={C.muted}>Ich höre zu …</T> : voice.available ? <T size={12} color={C.muted}>Tippen und einfach sprechen</T> : null}</View>
+              {voice.allowed !== false && <Pressable accessibilityRole="button" accessibilityLabel={!voice.available ? 'Spracheingabe nicht verfügbar – setzt ein Beispiel ein' : voice.listening ? 'Zuhören beenden' : 'Sprechen'} accessibilityState={{ selected: voice.listening }} onPress={mic}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: voice.listening ? C.red : C.soft, alignItems: 'center', justifyContent: 'center' }}><PIcon name={voice.listening ? 'stop' : 'mic'} size={22} color={voice.listening ? '#fff' : C.blue} /></Pressable>}
+              <View style={{ flex: 1 }}>{voice.listening ? <T size={12.5} color={C.muted}>{`Ich höre zu … (${voice.source})`}</T> : voice.available && voice.allowed !== false ? <T size={12} color={C.muted}>{voice.allowed ? `Tippen und sprechen · ${voice.source}` : 'Tippen und sprechen (fragt vorher nach Erlaubnis)'}</T> : null}</View>
               <Pressable onPress={send} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Anliegen senden" accessibilityState={{ disabled: !text.trim() }}
                 style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: text.trim() ? C.blue : C.grey, borderRadius: 14, paddingHorizontal: 18, height: 46 }, pressed && { backgroundColor: C.blueDark }]}>
                 <T w="semibold" size={16} color="#fff">Los geht’s</T><PIcon name="send" size={18} color="#fff" />
@@ -158,13 +161,15 @@ export function Home() {
       </ScrollView>
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Prototyp"
         actions={<><Button label="Demo zurücksetzen" kind="outline" onPress={() => { reset(); setMenu(false); }} /><Button label="Schließen" kind="link" onPress={() => setMenu(false)} /></>}>
-        <T>Interner Testprototyp der BringMove All-in-One-Plattform. Alle Geschäfte, Anbieter, Preise und Bestellungen sind Beispieldaten. Es wird nichts bestellt, gebucht oder bezahlt. Deine Eingaben bleiben in diesem Browser – außer: Frei geschriebene oder gesprochene Sätze schickt der Prototyp im Claude-Artifact zum Verstehen an Claude (mit den bisherigen Angaben, z. B. Adresse), gesprochene Sprache geht an den Sprachdienst, und vorgelesene Antworten gehen an Claude.</T>
-        <T color={C.muted}>„Demo zurücksetzen“ löscht alle im Prototyp angelegten Bestellungen und Änderungen.</T>
+        <T>Interner Testprototyp der BringMove All-in-One-Plattform. Alle Geschäfte, Anbieter, Preise und Bestellungen sind Beispieldaten. Es wird nichts bestellt, gebucht oder bezahlt. Deine Eingaben bleiben in diesem Browser. Nur wenn du zustimmst, gehen frei geschriebene oder gesprochene Sätze zum Verstehen an Claude (ohne Adressen und Grußkartentexte), Gesprochenes an einen Sprachdienst und vorgelesene Antworten an Claude.</T>
+        <T color={C.muted}>„Demo zurücksetzen“ löscht alle im Prototyp angelegten Bestellungen, Änderungen und Zustimmungen.</T>
+        <PrivacySettings />
         <View style={{ gap: 6 }}>
           {MENU.map(m => <Button key={m.path} small kind="outline" label={m.label} onPress={() => { setMenu(false); router.push(p(m.path)); }} />)}
         </View>
         <AutoSwitch />
       </Sheet>
+      <VoiceConsentSheet visible={askVoice} onClose={() => setAskVoice(false)} />
     </View>
   );
 }

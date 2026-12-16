@@ -8,6 +8,8 @@ import { needsFor, partLines, partTotal, type Project } from '../../../app/src/p
 import { MockBackend, matchOption } from '../../../app/src/prototype/adapter';
 import { INTENTS } from '../../../app/src/prototype/ai/intents';
 import { HANDOVER_DELIVER, HANDOVER_SELF } from '../../../app/src/prototype/ai/proposals';
+import { CARD_NOT_STORED, RETENTION_MS, forStorage, isExpired, maskPrivate, stripHouseNumbers } from '../../../app/src/prototype/persist';
+import { shareableSlots, wouldShare } from '../../../app/src/prototype/ai/llm';
 
 const wardrobe = LISTINGS.find(l => l.id === 'l-wardrobe')!;
 const input = { listingId: wardrobe.id, address: 'x', floor: 2, lift: false, day: 'Morgen', slot: '14–16 Uhr' as const, assemblySlot: '16–18 Uhr' as const, selfPickup: false, withAssembly: true };
@@ -68,4 +70,28 @@ test('Montage: Gebühr als eigene Zeile „noch nicht festgelegt“, ohne Betrag
   expect(lines.map(l => l.open ?? l.amount)).toEqual([105, 'noch nicht festgelegt']);
   expect(lines.some(l => /12/.test(`${l.label} ${l.note ?? ''}`))).toBe(false);
   expect(partTotal(pr, pr.parts[0])).toBe(105);
+});
+
+test('Speicherfrist: Demo-Daten verfallen nach 7 Tagen, alte Daten ohne Datum sofort', () => {
+  const now = Date.UTC(2026, 11, 16);
+  expect(isExpired(now - RETENTION_MS + 1000, now)).toBe(false);
+  expect(isExpired(now - RETENTION_MS - 1000, now)).toBe(true);
+  expect(isExpired(undefined, now)).toBe(true);
+});
+
+test('Gespeichert wird ohne Hausnummer und ohne Grußkartentext', () => {
+  const st = forStorage({ orders: [{ address: 'Lindenweg 8, 64285 Darmstadt', card: 'Alles Liebe, Mama!', details: ['Abholung: Am Markt 3b, 64283 Darmstadt'] }], projects: [{ address: 'Heinrichstraße 12, 64283 Darmstadt' }] });
+  expect(st.orders[0]).toEqual({ address: 'Lindenweg, 64285 Darmstadt', card: CARD_NOT_STORED, details: ['Abholung: Am Markt, 64283 Darmstadt'] });
+  expect(st.projects[0].address).toBe('Heinrichstraße, 64283 Darmstadt');
+  expect(stripHouseNumbers('Projekt: Kleiderschrank, 3 Türen')).toBe('Projekt: Kleiderschrank, 3 Türen');
+});
+
+test('An Claude: keine Adressen, keine Grußkarte, Adress- und Freitextantworten bleiben lokal', () => {
+  const flowers = INTENTS.find(i => i.id === 'flowers')!;
+  expect(maskPrivate('schick sie an Lindenweg 8, 64285 Darmstadt bitte')).toBe('schick sie an [Adresse] bitte');
+  const slots = shareableSlots({ address: 'Lindenweg 8, 64285 Darmstadt', card: 'Alles Liebe', qty: '20' }, flowers);
+  expect(slots).toEqual({ address: '[angegeben]', card: '[angegeben]', qty: '20' });
+  expect(wouldShare(flowers.questions.find(q => q.key === 'card'))).toBe(false);
+  expect(wouldShare(flowers.questions.find(q => q.kind === 'address'))).toBe(false);
+  expect(wouldShare(flowers.questions.find(q => q.kind === 'choice'))).toBe(true);
 });

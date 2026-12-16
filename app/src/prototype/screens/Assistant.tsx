@@ -15,6 +15,8 @@ import { backend, hintOption } from '../adapter';
 import { extract, intentById, recipientLabel, understood, type Intent, type Question, type Slots } from '../ai/intents';
 import { bootLlm, llmAvailable, understand, type Understanding } from '../ai/llm';
 import { speak, stopSpeaking, useVoice } from '../ai/voice';
+import { claudePresent, useConsent } from '../ai/consent';
+import { AiConsentCard, VoiceConsentSheet } from '../components/Consent';
 import { MODES, SLOTS, providerById } from '../data/providers';
 import { distKm, shopById, type Product, type Shop } from '../data/shops';
 import { HANDOVER_DELIVER, HANDOVER_SELF, listingOffer, type Offer } from '../ai/proposals';
@@ -74,6 +76,8 @@ export function Assistant() {
   const shown = useRef(new Set<string>());
   const seq = useRef(0);
   const voice = useVoice();
+  const consent = useConsent();
+  const [askVoice, setAskVoice] = useState(false);
   const [speakOn, setSpeakOn] = useState(false);
   const speakRef = useRef(false);
   const heard = useRef('');
@@ -191,6 +195,7 @@ export function Assistant() {
   /** Mikrofon: zuhören, Text live ins Feld, nach dem Sprechen automatisch senden */
   const toggleMic = () => {
     if (voice.listening) { voice.stop(); return; }
+    if (voice.allowed !== true) { setAskVoice(true); return; }
     stopSpeaking();
     heard.current = '';
     voice.start({
@@ -244,6 +249,7 @@ export function Assistant() {
       </View>
       <ScrollView ref={scroll} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
+        {claudePresent() && consent.ai === null && <AiConsentCard />}
         {msgs.map(m => m.from === 'user' ? <UserBubble key={m.id} text={m.text} via={m.via} /> : <AiMessage key={m.id} m={m} conv={conv} onPick={(offer, budget) => setPick({ offer, budget })} onAsk={userSays} onRequest={sendRequest} sent={sent} />)}
         {typing && <Typing />}
         {showReplies && active && <Replies q={active} intentId={conv!.intent.id} slots={conv!.slots} now={now} onPick={v => userSays(v, true)} />}
@@ -254,7 +260,7 @@ export function Assistant() {
           <T size={12.5} color={C.muted}>Ich höre zu … ({voice.source}). Wenn du fertig bist, sende ich automatisch.</T>
         </View>}
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end', padding: 10, paddingHorizontal: 14, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
-          {voice.available && (
+          {voice.available && voice.allowed !== false && (
             <Pressable onPress={toggleMic} accessibilityRole="button" accessibilityLabel={voice.listening ? 'Zuhören beenden' : 'Sprechen'} accessibilityState={{ selected: voice.listening }}
               style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: voice.listening ? C.red : C.soft, alignItems: 'center', justifyContent: 'center' }}>
               <PIcon name={voice.listening ? 'stop' : 'mic'} size={21} color={voice.listening ? '#fff' : C.blue} />
@@ -268,6 +274,7 @@ export function Assistant() {
           </Pressable>
         </View>
       </View>
+      <VoiceConsentSheet visible={askVoice} onClose={() => setAskVoice(false)} />
       {pick && conv && <ConfirmSheet pick={pick} intent={conv.intent} slots={conv.slots} onClose={() => setPick(null)} onOrder={order} />}
     </KeyboardAvoidingView>
   );

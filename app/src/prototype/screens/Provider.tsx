@@ -21,6 +21,8 @@ import { IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { Kicker, PriceBreakdown, Timeline } from '../components/Cards';
 import { actionable, earningFor, finished, nextFor, ordersOf, roleIn, useProto, type Order } from '../store';
+import { cardLabel } from '../persist';
+
 
 /* ---------- Kontowahl ---------- */
 function AccountSwitch() {
@@ -98,7 +100,7 @@ export function ProviderHome() {
         const isNew = !o.steps.some(s => s.who === r && s.done);
         return (
           <Task key={o.id} icon={isNew ? 'alert' : 'task'} kicker={isNew ? 'Neuer Auftrag über BringMove' : 'Nächster Schritt'} title={o.title}
-            text={`${r === 'driver' ? `Abholung: ${shopById(o.offer.shopId)?.name ?? 'Verkäufer'} → ${o.address}` : o.card ? `Grußkarte: „${o.card}“` : o.address} · ${o.slot}`}>
+            text={`${r === 'driver' ? `Abholung: ${shopById(o.offer.shopId)?.name ?? 'Verkäufer'} → ${o.address}` : o.card ? `Grußkarte: ${cardLabel(o.card)}` : o.address} · ${o.slot}`}>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
               <Button small label={n.label} onPress={() => advance(o.id, n.key)} style={{ flex: 1 }} />
               <Button small kind="outline" label="Details" onPress={() => router.push(p(`/provider/job/${o.id}`))} style={{ flex: 1 }} />
@@ -291,7 +293,7 @@ export function ProviderJob() {
         <Row icon="pin" label={r === 'driver' ? 'Lieferung an' : 'Lieferadresse'} value={o.address} />
         <Row icon="clock" label="Zeitfenster" value={o.slot} />
         {o.offer.mode && r === 'driver' && <Row icon={MODES[o.offer.mode].icon} label="Verkehrsmittel" value={MODES[o.offer.mode].label} />}
-        {o.card && r !== 'driver' && <Row icon="doc" label="Grußkarte beilegen" value={`„${o.card}“`} />}
+        {o.card && r !== 'driver' && <Row icon="doc" label="Grußkarte beilegen" value={cardLabel(o.card)} />}
         {o.card && r === 'driver' && <Row icon="doc" label="Grußkarte" value="liegt dem Strauß bei" />}
         {o.details.map(d => <Row key={d} icon="task" label={d} />)}
       </Card>

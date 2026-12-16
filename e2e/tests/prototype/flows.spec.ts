@@ -10,10 +10,27 @@ const ROSE = 'Ich möchte meiner Mutter heute 20 rote Rosen schicken. Mein Budge
 
 /** Startzustand: Automatik an oder aus (Standard: aus, damit jeder Schritt geklickt wird) */
 async function start(page: Page, path: string, auto = false) {
-  await page.addInitScript(a => { if (!sessionStorage.getItem('init')) { localStorage.setItem('bringmove.prototype.v1', JSON.stringify({ auto: a })); sessionStorage.setItem('init', '1'); } }, auto);
+  await page.addInitScript(a => { if (!sessionStorage.getItem('init')) { localStorage.setItem('bringmove.prototype.v1', JSON.stringify({ auto: a, createdAt: Date.now() })); sessionStorage.setItem('init', '1'); } }, auto);
   await page.goto(BASE + path);
 }
 const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).first();
+
+/** Nachbildung der Claude-Seite (nur im Test): zeichnet auf, was an Claude ginge – es wird nichts übertragen */
+async function fakeClaude(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__sent = []; w.__started = 0; w.__spoken = [];
+    w.claude = {
+      use: async (cap: string) => {
+        if (cap === 'sample') return { json: async (prompt: string) => { w.__sent.push(prompt); return null; } };
+        if (cap === 'dictation') return { onPartial() {}, onFinal() {}, onState() {}, start: async () => { w.__started++; }, stop: async () => {} };
+        if (cap === 'tts') return { speak: async (t: string) => { w.__spoken.push(t); }, stop() {} };
+        return null;
+      },
+    };
+  });
+}
+const sent = (page: Page) => page.evaluate(() => (window as any).__sent as string[]);
 
 let outside: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -131,4 +148,58 @@ test('Status-Etiketten trennen Marktstart, später und Zielbild', async ({ page 
   await expect(page.getByRole('switch', { name: 'Spracheingabe erlauben' })).toBeVisible();
   await expect(page.getByText(/^Standardmäßig aus\./)).toBeVisible();
   await expect(page.getByText('Bezahlen ✗')).toBeVisible();
+});
+
+test('KI erst nach Zustimmung: ohne Ja nichts an Claude, Adresse und Grußkarte nie, Widerruf wirkt', async ({ page }) => {
+  await fakeClaude(page);
+  await start(page, '/assistant');
+  const box = page.getByLabel('Nachricht an den Assistenten');
+  await expect(page.getByText('Darf Claude deine Sätze verstehen?')).toBeVisible();
+  await box.fill(ROSE); await box.press('Enter');
+  await expect(page.getByText(/oder soll ihn ein Fahrer liefern/)).toBeVisible();
+  expect(await sent(page)).toHaveLength(0);
+  await btn(page, 'Ja, Claude verwenden').click();
+  await expect(page.getByText('Darf Claude deine Sätze verstehen?')).toHaveCount(0);
+  await box.fill('lass sie lieber von einem Fahrer liefern'); await box.press('Enter');
+  await expect(page.getByText(/Wohin sollen die Blumen geliefert werden/)).toBeVisible();
+  expect(await sent(page)).toHaveLength(1);
+  // Antwort auf die Adressfrage und der Grußkartentext bleiben lokal
+  await box.fill('Lindenweg 8, 64285 Darmstadt'); await box.press('Enter');
+  await btn(page, /Uhr|So schnell/).click();
+  await box.fill('Alles Liebe, Mama! Bis Sonntag'); await box.press('Enter');
+  await expect(page.getByText(/Beispiel-Fahrer passen/)).toBeVisible();
+  expect(await sent(page)).toHaveLength(1);
+  await box.fill('doch lieber selbst abholen'); await box.press('Enter');
+  await expect(page.getByText(/ich passe das an/)).toBeVisible();
+  const prompts = await sent(page);
+  expect(prompts).toHaveLength(2);
+  expect(prompts.join('\n')).not.toMatch(/Lindenweg|64285|Alles Liebe/);
+  expect(prompts[1]).toContain('[angegeben]');
+  // Widerruf im Menü „Datenschutz & KI“
+  await page.goto(`${BASE}/`);
+  await btn(page, 'Prototyp-Menü').click();
+  await page.getByRole('switch', { name: 'Claude darf meine Sätze verstehen' }).filter({ visible: true }).click();
+  await page.goto(`${BASE}/assistant`);
+  await expect(page.getByText('Darf Claude deine Sätze verstehen?')).toHaveCount(0);
+  await box.fill('Ich brauche einen Transport für ein Sofa'); await box.press('Enter');
+  await expect(page.getByText(/Sofa|Transport/).last()).toBeVisible();
+  expect(await sent(page)).toHaveLength(0);
+});
+
+test('Spracheingabe erst nach Zustimmung; Nein blendet alle Mikrofone aus, Menü schaltet sie wieder ein', async ({ page }) => {
+  await fakeClaude(page);
+  await start(page, '/');
+  await btn(page, 'Sprechen').click();
+  await expect(page.getByText('Spracheingabe nutzen?')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__started)).toBe(0);
+  await btn(page, 'Nein, lieber tippen').click();
+  await expect(page.getByRole('button', { name: 'Sprechen' }).filter({ visible: true })).toHaveCount(0);
+  await page.goto(`${BASE}/assistant`);
+  await expect(page.getByRole('button', { name: 'Sprechen' }).filter({ visible: true })).toHaveCount(0);
+  await page.goto(`${BASE}/`);
+  await btn(page, 'Prototyp-Menü').click();
+  await page.getByRole('switch', { name: 'Spracheingabe und Vorlesen' }).filter({ visible: true }).click();
+  await btn(page, 'Schließen').click();
+  await btn(page, 'Sprechen').click();
+  expect(await page.evaluate(() => (window as any).__started)).toBe(1);
 });
