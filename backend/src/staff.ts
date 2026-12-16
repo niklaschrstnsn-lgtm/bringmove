@@ -511,7 +511,11 @@ export function registerStaffRoutes(app: FastifyInstance) {
   });
 
   /* ===== Kundenzahlungen (payments.ts) ===== */
-  app.get('/api/staff/payments', async req => { requireStaff(req, 'payouts.manage'); return listPayments(Q(req).status || undefined); });
+  app.get('/api/staff/payments', async req => {
+    requireStaff(req, 'payouts.manage');
+    // referral: zum Auftrag gehört eine Empfehlung mit Prämie → beim Erstatten Reklamation/Missbrauch abfragen
+    return listPayments(Q(req).status || undefined).map(p => ({ ...p, referral: !!one(`SELECT 1 FROM referrals WHERE order_id = ? AND status IN ('waiting','budget','review','granted')`, p.orderId) }));
+  });
   app.post('/api/staff/payments/:oid/refund', async req => {
     const s = requireStaff(req, 'payouts.manage'); const oid = P(req).oid;
     const reason = str(B(req), 'reason', { min: 5, max: 200 });

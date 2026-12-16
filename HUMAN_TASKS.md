@@ -120,6 +120,11 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schritte:** Der Server sichert die Datenbank jetzt täglich (7 Tage, im selben Speicher auf Render). Gegen den Ausfall des ganzen Speichers hilft nur eine Kopie woanders: in Render prüfen, ob für die Disk Snapshots aktiv sind (Dashboard → Dienst → Disks), oder später einen EU-Speicher wählen (H-15) – ich baue das Hochladen dann ein.
 - **Status:** Offen
 
+### H-21 · „Freunde werben Freunde“ einschalten (erst nach echter Zahlung)
+- **Priorität:** niedrig (nach dem Start mit Mollie)
+- **Schritte:** Programm ist fertig gebaut und **aus**. Vorher rechtlich prüfen lassen: Teilnahmebedingungen, Datenschutz-Abschnitt (Empfehlungen, gekürzte Handynummer-Prüfsumme), steuerliche Behandlung des Guthabens, ZAG (nicht auszahlbares Guthaben), Rückbuchung bei Reklamation vs. Missbrauch. Dann Schritt für Schritt nach `docs/EMPFEHLUNGEN.md`.
+- **Status:** Offen – nicht ohne ausdrückliche Freigabe einschalten
+
 ---
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

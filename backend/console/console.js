@@ -148,7 +148,7 @@
   const NAV = [
     ['#/cockpit', 'Cockpit', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'],
-    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
+    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/referrals', 'Empfehlungen', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
   function shell(content, counts) {
@@ -432,7 +432,7 @@
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Kunde', 'Betrag', 'Status', 'Datum', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(p => el('tr', {}, el('td', {}, el('a', { href: '#/orders/' + p.orderId }, p.title)), el('td', {}, p.customer), el('td', {}, euro(Math.round(p.amount * 100))),
             el('td', {}, pill(p.label, C[p.status]), p.test ? el('div', { class: 'muted small' }, 'Testzahlung') : null), el('td', { class: 'small' }, fmt(p.at)),
-            el('td', {}, p.status === 'captured' ? el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Erstattung (steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/payments/${p.orderId}/refund`, { reason: why }), 'Zahlung erstattet'); } }, 'Erstatten') : null)))))) : empty('Noch keine Zahlungen.')];
+            el('td', {}, p.status === 'captured' ? el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Erstattung (steht im Audit-Protokoll):'); if (!why) return; const abuse = p.referral && ['owner', 'admin'].includes(me.role) && confirm('Zu diesem Auftrag gehört eine Empfehlungsprämie. Ist das nachgewiesener Missbrauch? (OK = Missbrauch, volle Rückbuchung + Sperre · Abbrechen = normale Reklamation)'); act(() => api('POST', `/staff/payments/${p.orderId}/refund`, { reason: why, referralCase: abuse ? 'abuse' : 'complaint' }), 'Zahlung erstattet'); } }, 'Erstatten') : null)))))) : empty('Noch keine Zahlungen.')];
     },
 
     async payouts() {
@@ -533,6 +533,76 @@
             el('td', { class: 'small' }, i.utm_source || '–'), el('td', { class: 'small' }, fmt(i.created_at)),
             el('td', {}, i.notified_at ? pill('benachrichtigt', 'green') : i.confirmed_at ? pill('bestätigt', 'blue') : pill('unbestätigt', 'orange')),
             el('td', {}, el('button', { class: 'ghost', 'aria-label': 'Eintrag löschen', onclick: () => { if (confirm(`Eintrag ${i.email} endgültig löschen (z. B. Löschanfrage nach DSGVO)?`)) act(() => api('DELETE', '/admin/waitlist', { id: i.id }), 'Eintrag gelöscht'); } }, 'Löschen'))))))) : empty('Noch keine Einträge.')];
+    },
+
+    /* Empfehlungsprogramm „Freunde werben Freunde“ (referrals.ts) – standardmäßig aus */
+    async referrals() {
+      const o = await api('GET', '/staff/referrals');
+      const st = o.stats, cfg = o.settings, manage = can('referrals.manage');
+      const eur = v => euro(Math.round(v * 100));
+      const tile = (n, l) => el('div', { class: 'tile' }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
+      const TONE = { granted: 'green', pending: '', waiting: 'blue', budget: 'orange', review: 'orange', rejected: '', expired: '', reversed: 'orange' };
+      const ask = (text, min = 5) => { const v = prompt(text); if (v == null) return null; if (v.trim().length < min) { toast(`Bitte mindestens ${min} Zeichen.`); return null; } return v.trim(); };
+      const reverse = (r, kind) => {
+        const why = ask(kind === 'abuse' ? `Missbrauch bei ${r.referee}: Begründung (steht im Audit-Protokoll)` : `Berechtigte Reklamation bei ${r.referee}: Grund`);
+        if (!why) return;
+        const blockReferrer = kind === 'abuse' && confirm(`Auch den Werber ${r.referrer} sperren?`);
+        if (kind === 'abuse' && !confirm('Missbrauch: Beide Prämien werden voll zurückgebucht (Kontostand kann negativ werden), der Neukunde wird gesperrt. Fortfahren?')) return;
+        act(() => api('POST', `/staff/referrals/${r.id}/reverse`, { kind, reason: why, blockReferrer }), 'Rückbuchung gebucht');
+      };
+
+      // Status: serverseitige Sperre + Schalter
+      const lock = !o.unlocked
+        ? el('div', { class: 'card', role: 'status' }, el('strong', {}, 'Serverseitig gesperrt'),
+            el('p', { class: 'muted small' }, `Das Programm lässt sich erst einschalten, wenn auf dem Server REFERRALS=on gesetzt ist und ein echter Zahlungsanbieter läuft (jetzt: ${o.paymentProvider === 'test' ? 'Testzahlung' : o.paymentProvider}). Testzahlungen lösen nie Guthaben aus.`))
+        : o.test ? el('div', { class: 'card', role: 'status' }, pill('Testmodus (nur Demo/Klicktests)', 'orange')) : null;
+
+      const f = { enabled: el('input', { type: 'checkbox', id: 'rf-enabled', style: 'width:auto;margin:0', checked: cfg.enabled, disabled: !manage || (!cfg.enabled && (!o.unlocked || me.role !== 'owner')) }),
+        referrer: el('input', { id: 'rf-referrer', inputmode: 'decimal', value: String(cfg.referrerReward).replace('.', ','), disabled: !manage }),
+        referee: el('input', { id: 'rf-referee', inputmode: 'decimal', value: String(cfg.refereeReward).replace('.', ','), disabled: !manage }),
+        budget: el('input', { id: 'rf-budget', inputmode: 'decimal', value: String(cfg.budget).replace('.', ','), disabled: !manage }) };
+      const num = x => x.value.trim().replace(',', '.');
+      const form = el('form', { class: 'card', onsubmit: e => { e.preventDefault();
+          if (f.enabled.checked && !cfg.enabled && !confirm('Programm wirklich für alle Kunden einschalten? Teilnahmebedingungen und Datenschutz müssen vorher veröffentlicht sein.')) return;
+          act(() => api('PUT', '/staff/referrals/settings', { enabled: f.enabled.checked, referrerReward: num(f.referrer), refereeReward: num(f.referee), budget: num(f.budget) }), 'Gespeichert'); } },
+        el('h3', { style: 'margin-top:0' }, 'Einstellungen'),
+        el('label', { for: 'rf-enabled', class: 'row small', style: 'gap:8px;font-weight:600;display:flex;align-items:center' }, f.enabled, 'Programm aktiv'),
+        el('p', { class: 'muted small' }, 'Einschalten darf nur der Inhaber. Ausschalten stoppt neue Empfehlungen und Gutschriften sofort; vorhandenes Guthaben bleibt einlösbar.'),
+        el('div', { class: 'grid' },
+          el('div', {}, el('label', { for: 'rf-referrer' }, `Prämie Werber (€, max. ${eur(cfg.maxReward)})`), f.referrer),
+          el('div', {}, el('label', { for: 'rf-referee' }, `Prämie Neukunde (€, max. ${eur(cfg.maxReward)})`), f.referee),
+          el('div', {}, el('label', { for: 'rf-budget' }, `Aktionsbudget (€, max. ${eur(cfg.maxBudget)})`), f.budget)),
+        el('p', { class: 'muted small' }, `Regeln: erster Transport ab ${eur(o.rules.minOrder)} innerhalb von ${o.rules.signupDays} Tagen nach der Registrierung · Gutschrift ${o.rules.waitDays} Tage nach der Zustellung · gültig ${o.rules.expiryMonths} Monate · Einlösung nur auf die Servicepauschale.`
+          + (cfg.updatedAt ? ` Zuletzt geändert ${fmt(cfg.updatedAt)} von ${cfg.updatedBy}.` : '')),
+        manage ? el('div', { style: 'margin-top:12px' }, el('button', { type: 'submit' }, 'Speichern')) : null);
+
+      const review = o.referrals.filter(r => r.status === 'review');
+      const row = r => el('tr', {},
+        el('td', {}, r.referrer), el('td', {}, r.referee), el('td', {}, pill(r.label, TONE[r.status]), r.test ? ' ' : null, r.test ? pill('Test', 'orange') : null),
+        el('td', { class: 'small' }, r.flag || r.reason || '–', r.dueAt && ['waiting', 'budget'].includes(r.status) ? el('div', { class: 'muted small' }, `fällig ${fmt(r.dueAt)}`) : null),
+        el('td', { class: 'small' }, fmt(r.createdAt)),
+        el('td', {}, manage ? el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+          r.status === 'review' ? el('button', { 'aria-label': `Empfehlung ${r.referee} freigeben`, onclick: () => act(() => api('POST', `/staff/referrals/${r.id}/approve`), 'Freigegeben') }, 'Freigeben') : null,
+          ['pending', 'waiting', 'budget', 'review'].includes(r.status) ? el('button', { class: 'ghost', 'aria-label': `Empfehlung ${r.referee} ablehnen`, onclick: () => { const why = ask('Grund der Ablehnung'); if (why) act(() => api('POST', `/staff/referrals/${r.id}/reject`, { reason: why }), 'Abgelehnt'); } }, 'Ablehnen') : null,
+          r.status === 'granted' ? el('button', { class: 'ghost', 'aria-label': `Reklamation ${r.referee}`, onclick: () => reverse(r, 'complaint') }, 'Reklamation') : null,
+          r.status === 'granted' && ['owner', 'admin'].includes(me.role) ? el('button', { class: 'danger', 'aria-label': `Missbrauch ${r.referee}`, onclick: () => reverse(r, 'abuse') }, 'Missbrauch') : null) : null));
+      const table = list => el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Werber', 'Neukunde', 'Status', 'Hinweis', 'Seit', ''].map(h => el('th', {}, h)))), el('tbody', {}, list.map(row))));
+
+      return [el('h1', {}, 'Empfehlungen'),
+        el('p', { class: 'muted small' }, '„Freunde werben Freunde“: Beide bekommen nach dem ersten bezahlten Transport des Freundes Guthaben auf die Servicepauschale. Kein Bargeld, nicht für den Marktplatz.'),
+        lock,
+        el('div', { class: 'grid mini' }, tile(st.successful, 'erfolgreiche Empfehlungen'), tile(eur(st.granted), 'gutgeschrieben'), tile(eur(st.redeemed), 'eingelöst'),
+          tile(eur(st.outstanding), 'offene Verpflichtung'), tile(eur(st.expired), 'verfallen'), tile(eur(st.reversed), 'zurückgebucht'),
+          tile(`${eur(st.budgetUsed)} / ${eur(cfg.budget)}`, 'Budget verbraucht'), tile(eur(st.budgetLeft), 'Budget übrig')),
+        form,
+        el('h3', {}, `Zu prüfen (${review.length})`),
+        review.length ? table(review) : empty('Keine Empfehlungen in Prüfung.'),
+        el('h3', {}, 'Alle Empfehlungen'),
+        o.referrals.length ? table(o.referrals) : empty('Noch keine Empfehlungen.'),
+        el('h3', {}, 'Gesperrte Konten'),
+        o.blocks.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Konto', 'Grund', 'Von', 'Seit', ''].map(h => el('th', {}, h)))),
+          el('tbody', {}, o.blocks.map(b => el('tr', {}, el('td', {}, b.name), el('td', { class: 'small' }, b.reason), el('td', { class: 'small' }, b.actor), el('td', { class: 'small' }, fmt(b.at)),
+            el('td', {}, manage ? el('button', { class: 'ghost', 'aria-label': `Sperre ${b.name} aufheben`, onclick: () => { if (confirm(`Sperre für ${b.name} aufheben?`)) act(() => api('DELETE', '/staff/referrals/block/' + b.userId), 'Sperre aufgehoben'); } }, 'Aufheben') : null)))))) : empty('Keine Sperren.')];
     },
 
     async campaigns() {

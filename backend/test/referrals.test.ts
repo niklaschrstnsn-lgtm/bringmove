@@ -426,6 +426,11 @@ test('Prüfung: auffällige Fälle warten auf das Team (schneller Ablauf, gleich
   assert.equal(refOf(b.id)!.status, 'review'); assert.equal(balance(b.id), 0);
   const ov = (await call('GET', '/staff/referrals', 'KEY')).body;
   assert.ok(ov.referrals.some((r: any) => r.status === 'review'));
+  // Konsole: Cockpit meldet die Prüfung, Zahlungsliste markiert den Auftrag (Rückfrage Reklamation/Missbrauch beim Erstatten)
+  const cp = (await call('GET', '/staff/cockpit', 'KEY')).body;
+  assert.ok(cp.todo.some((t: any) => t.label === 'Empfehlungen in Prüfung' && t.n >= 1 && t.href === '#/referrals'));
+  const pays = (await call('GET', '/staff/payments', 'KEY')).body;
+  assert.equal(pays.find((p: any) => p.orderId === refOf(b.id)!.order_id).referral, true);
   assert.equal((await call('POST', `/staff/referrals/${refOf(b.id)!.id}/approve`, 'KEY', {})).status, 200);
   assert.equal(refOf(b.id)!.status, 'granted');
   // Ablehnen braucht einen Grund
