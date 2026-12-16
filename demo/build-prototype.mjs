@@ -42,8 +42,10 @@ const loader = `(function(){var b=location.href.split('#')[0].split('?')[0].repl
 var s=${JSON.stringify(scripts.map(f => 'js/' + f))};
 s.forEach(function(f){var e=document.createElement('script');e.src=b+f;e.async=false;e.charset='utf-8';document.body.appendChild(e);});
 try{if(location.pathname.indexOf('/prototype/all-in-one')<0)history.replaceState(null,'','/prototype/all-in-one');}catch(e){}})();`;
-writeFileSync(join(dist, 'index.html'), `<meta charset="utf-8">
+writeFileSync(join(dist, 'index.html'), `<!DOCTYPE html>
+<meta charset="utf-8">
 <title>BringMove All-in-One – Prototyp</title>
+<meta name="claude:search" content="Klickbarer Handy-Prototyp einer All-in-One-App für Marktplatz, Lieferungen, Dienstleistungen und lokale Shops mit KI-Assistent. Man beschreibt ein Anliegen, beantwortet Rückfragen, vergleicht Angebote mit Gesamtpreis und spielt eine Testbestellung aus Sicht von Kundin, Laden und Fahrerin durch. Alles mit Beispieldaten, nichts wird wirklich bestellt.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>html,body{height:100%;margin:0;background:#F5F8FE}body{overflow:hidden}#root{display:flex;height:100%;flex:1}</style>
 <div id="root"></div>
