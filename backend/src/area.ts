@@ -8,6 +8,7 @@ import { place, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
 import { config } from './config.ts';
 import { fitsSchedule } from './availability.ts';
+import { fittingModes, tripKmOf } from './modes.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25, 50];
@@ -38,6 +39,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
   const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
   for (const d of drivers) {
     if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
+    if (!fittingModes(d, o, tripKmOf(o)).length) continue; // passt nicht zu Transportart/Fahrzeug
     const dist = distanceKm(d, o);
     notify(d.user_id, {
       type: 'new_request',

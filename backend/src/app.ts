@@ -40,6 +40,7 @@ import { sendDigests } from './email.ts';
 import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
 import { customerCents, serviceCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
+import { driverModes, modesFrom, limitsOut, MODE_LABEL, type Mode } from './modes.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie, cleanupDocuments } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
@@ -101,7 +102,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       const pub = O.driverPublic(uid)!;
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
-        online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, workArea: areaOf(d),
+        online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, modes: driverModes(d), workArea: areaOf(d),
         availability: { ...availabilityOf(d), summary: availabilitySummary(availabilityOf(d)) },
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
         accountType: d.account_type, trade: tradeOut(d),
@@ -388,7 +389,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/offers', async req => {
     const a = requireAuth(req, 'customer'); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, price: customerCents(f.price_cents) / 100, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
+    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
   app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
@@ -446,16 +447,24 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
     for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
-    if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
-    for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+    // Transportarten: Auto braucht Führerschein, Fahrzeug und Kennzeichen; Fahrrad und zu Fuß nur Ausweis + Selfie
+    const modes = b.modes == null ? ['car'] as Mode[] : modesFrom(b.modes);
+    const car = modes.includes('car');
+    if (car) {
+      if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
+      for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+    }
     if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b);
-    const veh = vehicleFromBody(b); // Katalogmodell oder „Anderes Fahrzeug“ (alte Felder vehicleType/vehicleArea gehen weiter)
-    const plate0 = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
+    const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
+    const plate0 = car ? str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase() : null;
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
-    tx(() => { addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie'); addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
+    tx(() => {
+      addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie');
+      if (car) { addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); }
+    });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
-    run(`UPDATE drivers SET verification = ?, verified_at = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ? WHERE user_id = ?`,
-      status, status === 'verified' ? now() : null, now(), veh.type, veh.model, veh.custom, plate0, veh.area, a.userId);
+    run(`UPDATE drivers SET verification = ?, verified_at = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?, modes = ? WHERE user_id = ?`,
+      status, status === 'verified' ? now() : null, now(), veh.type, veh.model, veh.custom, plate0, veh.area, modes.join(','), a.userId);
     return me(a.userId);
   });
   app.post('/api/driver/trade', async req => { const a = requireAuth(req, 'driver'); uploadTrade(a.userId, B(req).photoId); return me(a.userId); });
@@ -474,6 +483,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.patch('/api/driver/vehicle', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
+    if (!driverModes(d).includes('car')) fail(409, 'no_car', 'Du bist ohne Auto unterwegs. Ein Auto fügst du unter „Transportarten“ hinzu.');
     const veh = vehicleFromBody(b, { model: 'model', custom: 'custom', type: 'type', area: 'area' });
     const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
     const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
@@ -481,6 +491,24 @@ export async function buildApp(): Promise<FastifyInstance> {
     run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
     return { recheck, user: me(a.userId) };
   });
+  /** Transportarten ändern. Weglassen geht immer; das Auto neu dazunehmen braucht Führerschein + Fahrzeug und eine neue Prüfung */
+  app.patch('/api/driver/modes', async req => {
+    const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
+    const modes = modesFrom(b.modes), before = driverModes(d);
+    const addsCar = modes.includes('car') && !before.includes('car');
+    if (addsCar) {
+      if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du das nicht ändern.');
+      if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Fürs Auto brauchen wir Vorder- und Rückseite deines Führerscheins.');
+      for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+      const veh = vehicleFromBody(b); const plate = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
+      tx(() => { addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
+      run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${d.verification === 'verified' && !config.autoApproveDrivers ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`,
+        veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
+    }
+    run('UPDATE drivers SET modes = ? WHERE user_id = ?', modes.join(','), a.userId);
+    return { recheck: addsCar && d.verification === 'verified' && !config.autoApproveDrivers, user: me(a.userId) };
+  });
+  app.get('/api/modes', async () => ({ labels: MODE_LABEL, limits: limitsOut() }));
   app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
   app.post('/api/orders/:oid/direct/decline', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.declineDirect(a, (req.params as any).oid, B(req)), a); });
   app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); requireTerms(a.userId); return O.makeOffer(a, (req.params as any).oid, B(req)); });

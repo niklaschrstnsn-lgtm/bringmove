@@ -254,6 +254,29 @@ export const MIGRATIONS: Migration[] = [
       db.exec("UPDATE users SET terms_version = 'testphase' WHERE terms_version IS NULL AND role <> 'admin'");
     },
   },
+  {
+    // Transportarten (modes.ts): Fahrer mit Auto/Lastenrad/Fahrrad/zu Fuß, Angebot und Auftrag mit gewählter Transportart
+    id: '2026-12-16-01-transport-modes',
+    up: db => {
+      const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map(c => c.name);
+      if (!cols('drivers').includes('modes')) db.exec("ALTER TABLE drivers ADD COLUMN modes TEXT NOT NULL DEFAULT 'car'");
+      if (!cols('offers').includes('mode')) db.exec('ALTER TABLE offers ADD COLUMN mode TEXT');
+      if (!cols('orders').includes('mode')) db.exec('ALTER TABLE orders ADD COLUMN mode TEXT');
+      // Neue Größe XS („passt in einen Rucksack“): CHECK-Bedingungen von orders.size und listings.max_size erweitern.
+      // SQLite ändert CHECK nur über eine neue Tabelle; Indizes werden danach wiederhergestellt.
+      for (const [table, col] of [['orders', 'size'], ['listings', 'max_size']] as const) {
+        const sql = String((db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql?: string } | undefined)?.sql ?? '');
+        const check = `${col} IN ('S','M','L')`;
+        if (!sql.includes(check)) continue;
+        const indexes = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(table) as { sql: string }[]).map(r => r.sql);
+        db.exec(sql.replace(check, `${col} IN ('XS','S','M','L')`).replace(new RegExp(`CREATE TABLE (IF NOT EXISTS )?"?${table}"?`), `CREATE TABLE ${table}_new`));
+        db.exec(`INSERT INTO ${table}_new SELECT * FROM ${table}`);
+        db.exec(`DROP TABLE ${table}`);
+        db.exec(`ALTER TABLE ${table}_new RENAME TO ${table}`);
+        for (const ix of indexes) db.exec(ix);
+      }
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

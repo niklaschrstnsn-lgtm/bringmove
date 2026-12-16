@@ -5,7 +5,7 @@ import { C } from '@/lib/theme';
 import { money, rating } from '@/lib/format';
 import type { Listing } from '@/lib/api';
 
-export const SIZE_SHORT: Record<string, string> = { S: 'bis Größe S', M: 'bis Größe M', L: 'bis Größe L' };
+export const SIZE_SHORT: Record<string, string> = { XS: 'nur Kleinstes', S: 'bis Größe S', M: 'bis Größe M', L: 'bis Größe L' };
 export const areaLabel = (l: Listing) => l.area === 'all' ? 'Ganzes Einsatzgebiet' : l.area.length <= 3 ? l.area.map(a => a.name).join(', ') : `${l.area.length} Stadtteile`;
 export const helpersLabel = (n: number) => n === 0 ? 'Ohne Tragehilfe' : n === 1 ? '1 Helfer inklusive' : `${n} Helfer inklusive`;
 

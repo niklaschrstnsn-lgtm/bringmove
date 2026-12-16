@@ -12,12 +12,13 @@ import { all, one, run, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
 import { customerCents } from './pricing.ts';
 import { fail, str, num, money, place, SIZES, berlinDate } from './domain.ts';
+import { hasCar } from './modes.ts';
 import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
 
 export const MAX_ACTIVE_LISTINGS = 5;
-const SIZE_RANK: Record<string, number> = { S: 1, M: 2, L: 3 };
+const SIZE_RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
 
 type Body = Record<string, any>;
 
@@ -177,6 +178,8 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
   });
   app.post('/api/driver/listings', async req => {
     const a = requireAuth(req, 'driver'); assertVerified(a.userId);
+    // Festpreis-Angebote zeigen Fahrzeug und Ladefläche – nur mit Auto
+    if (!hasCar(one('SELECT modes FROM drivers WHERE user_id = ?', a.userId) ?? {})) fail(409, 'car_only', 'Festpreis-Angebote gibt es nur mit Auto. Füge im Profil unter „Transportarten“ ein Auto hinzu.');
     const f = parseListing(a.userId, B(req));
     const active = one('SELECT COUNT(*) n FROM listings WHERE driver_id = ? AND active = 1 AND deleted_at IS NULL', a.userId)!.n;
     if (active >= MAX_ACTIVE_LISTINGS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_LISTINGS} aktive Angebote haben.`);

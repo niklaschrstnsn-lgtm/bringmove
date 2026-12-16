@@ -11,7 +11,7 @@ export const priceLabel = (i: { price: number; priceType: string; kind?: string 
   : i.priceType === 'free' ? 'Zu verschenken' : `${money(i.price)}${i.priceType === 'negotiable' ? ' VB' : ''}`;
 export const STATUS_LABEL: Record<MarketStatus, string> = { active: 'Aktiv', review: 'In Prüfung', reserved: 'Reserviert', sold: 'Verkauft', removed: 'Entfernt', expired: 'Abgelaufen' };
 export const PURCHASE_LABEL: Record<PurchaseStatus, string> = { requested: 'Angefragt', accepted: 'Reserviert', paid: 'Bezahlt', disputed: 'Problem gemeldet', completed: 'Abgeschlossen', declined: 'Abgelehnt', cancelled: 'Storniert' };
-export const SIZE_LABEL: Record<string, string> = { S: 'Klein', M: 'Mittel', L: 'Groß' };
+export const SIZE_LABEL: Record<string, string> = { XS: 'Sehr klein', S: 'Klein', M: 'Mittel', L: 'Groß' };
 
 export function Badge({ label, tone = 'blue' }: { label: string; tone?: 'blue' | 'green' | 'orange' | 'grey' }) {
   const bg = { blue: C.soft, green: C.greenBg, orange: C.orangeBg, grey: C.greyBg }[tone];

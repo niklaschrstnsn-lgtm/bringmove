@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MODE_ICON, ModeLine } from '@/components/Modes';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -144,6 +145,13 @@ export default function Profile() {
         <Card onPress={() => router.push('/driver/availability')} accessibilityLabel="Verfügbarkeit bearbeiten">
           <Row icon="cal" label={<View style={{ gap: 2 }}><T size={15.5}>{d.availability?.limited ? 'Feste Zeiten' : 'Immer verfügbar'}</T><T size={13.5} color={C.muted}>{d.availability?.limited ? d.availability.summary : (d.availability?.summary !== 'Immer verfügbar' && d.availability?.summary) || 'Anfragen zu allen Zeiten'}</T></View>} right={<Icon name="right" size={18} />} />
         </Card>
+        {d.accountType === 'individual' && <>
+          <T w="bold" size={18} color={C.navy}>Transportarten</T>
+          <Card onPress={() => router.push('/driver/modes')} accessibilityLabel="Transportarten bearbeiten">
+            <Row icon={MODE_ICON[(d.modes ?? ['car'])[0]]} label={<View style={{ gap: 4 }}><ModeLine modes={d.modes ?? ['car']} color={C.navy} /><T size={13.5} color={C.muted}>Du siehst nur Aufträge, die dazu passen.</T></View>} right={<Icon name="right" size={18} />} />
+          </Card>
+        </>}
+        {(d.modes ?? ['car']).includes('car') && <>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <Card>
           <Row icon="car" label="Fahrzeug" value={d.vehicle.name && d.vehicle.name !== d.vehicle.type ? `${d.vehicle.name}\n${d.vehicle.type ?? ''}` : d.vehicle.type ?? '–'} />
@@ -152,6 +160,7 @@ export default function Profile() {
           <Pressable accessibilityRole="button" onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
         </Card>
         <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
+        </>}
         {!me.employer && <>
           <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
           <List>

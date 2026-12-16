@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card } from '@/components/ui';
+import { MODE_LABEL, type Mode } from '@/components/Modes';
+import { Button, ChoiceChips, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, Sheet, Soft, T, Card } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -22,6 +23,9 @@ function JobBody({ o }: { o: Order }) {
   const [price, setPrice] = useState<number>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? Math.round(lo + hi) / 2; });
   const wanted = o.carry?.helpers ?? 0;
   const [helpers, setHelpers] = useState<number>(() => o.myOffer?.helpers ?? wanted);
+  // Transportart: nur wählbar, wenn mehrere deiner Arten passen (Backend prüft, ob sie zum Auftrag passt)
+  const fit = o.fitModes ?? [];
+  const [mode, setMode] = useState<Mode | undefined>(() => (o.myOffer?.mode && fit.includes(o.myOffer.mode) ? o.myOffer.mode : fit[0]) ?? undefined);
   const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
   // Mindestpreis gegen Dumping (Backend: minPriceFor) – steigt je mitgebrachtem Helfer
   const floor = (o.priceHint?.floor ?? 5) + helpers * (o.priceHint?.floorPerHelper ?? 0);
@@ -33,7 +37,7 @@ function JobBody({ o }: { o: Order }) {
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>
-        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
+        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers, ...(mode ? { mode } : {}) }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
       {o.image && <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
@@ -70,6 +74,9 @@ function JobBody({ o }: { o: Order }) {
             <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr" accessibilityRole="button"><Icon name="plus" size={20} color={C.blue} /></Pressable>
           </Card>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable accessibilityRole="button" accessibilityState={{ selected: p === v }} key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>
+          {fit.length > 1 && <><T w="bold" size={16} color={C.navy}>Womit lieferst du?</T>
+            <ChoiceChips options={fit.map(m => ({ value: m, label: MODE_LABEL[m] }))} value={mode ?? fit[0]} onChange={setMode} /></>}
+          {fit.length === 1 && fit[0] !== 'car' && <Info>{`Du lieferst diesen Auftrag ${fit[0] === 'foot' ? 'zu Fuß' : `mit dem ${MODE_LABEL[fit[0]]}`}.`}</Info>}
           <T w="bold" size={16} color={C.navy}>Helfer, die du mitbringst</T>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => setHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
           {helpers < wanted && <Info tone="grey" icon="alert">{`Der Kunde wünscht ${wanted} Helfer. Er sieht, dass du weniger mitbringst.`}</Info>}
