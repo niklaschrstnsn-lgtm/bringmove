@@ -8,7 +8,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, sizeName } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 
@@ -52,7 +52,7 @@ return (
 }
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string }>();
   const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
   // Direktbuchung über ein Fahrer-Angebot (Festpreis)
   const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
@@ -61,7 +61,7 @@ export default function RequestWizard() {
   const purchase = useQuery({ queryKey: ['market-purchase', params.purchase], queryFn: () => get<Purchase>(`/market/purchases/${params.purchase}`), enabled: !!params.purchase });
   if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} purchase={p} />;
+  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -71,7 +71,16 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 /** Gewicht aus der Anzeige übernehmen; „Schwer“ schlägt wie im Formular 1 Helfer vor */
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
-function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase }) {
+/** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
+function withAd(x: Req, url: string): Req {
+  const g = adGuess(url);
+  if (!g) return { ...x, adUrl: url };
+  // Noch nichts eingetragen – oder der Titel stammt selbst aus dem vorherigen Link (Kunde tippt/korrigiert den Link)
+  const fresh = !x.title.trim() || (!!x.adUrl && x.title === adGuess(x.adUrl)?.title);
+  return { ...x, adUrl: url, ...(fresh && g.title ? { title: g.title } : {}), ...(fresh && g.category ? { category: g.category } : {}), ...(fresh && g.size ? { size: g.size } : {}) };
+}
+
+function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
   // Direktbuchung: nur Zeiten, zu denen der Anbieter fährt
@@ -94,7 +103,8 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
     // Marktplatz-Kauf: Artikel und Stadtteil des Verkäufers übernehmen
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
       value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.`, ...weightFromItem(item.weight, withHome.helpers) };
-    const start = (draft as Req) ?? withHome;
+    // Start mit Anzeigen-Link (z. B. /customer/request?ad=…): neue Anfrage, Vorschlag aus dem Link
+    const start = ad && adGuess(ad) ? withAd(withHome, ad) : (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
@@ -112,6 +122,7 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
+  const [adNote, setAdNote] = useState(() => !!ad && !!adGuess(ad)?.title);
   const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
   const zipPlaces = { pickup: zipOk(r.pickupZip) ? pickupPlace : undefined, drop: zipOk(r.dropZip) ? dropPlace : undefined };
   const zipName = (z: string) => DISTRICTS[z] ?? (z === r.pickupZip ? pickupPlace?.name : dropPlace?.name) ?? z;
@@ -180,6 +191,12 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
       {step === 1 && <>
         <Title t="Gegenstand" s={purchase ? 'Das holt der Fahrer für dich ab.' : 'Was sollen wir für dich transportieren?'} />
+        {!purchase && <Soft style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="cart" size={22} color={C.blue} /><T w="bold" size={16} color={C.navy}>Online gekauft? Link einfügen</T></View>
+          <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={(v: string) => { setAdNote(!!adGuess(v)?.title && (!r.title.trim() || (!!r.adUrl && r.title === adGuess(r.adUrl)?.title))); setR(x => (adGuess(v) ? withAd(x, v) : { ...x, adUrl: v })); }} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />
+          {adGuess(r.adUrl ?? '') ? <T size={13} color={C.green}>{`Link von ${adGuess(r.adUrl ?? '')!.site} erkannt.${adNote ? ' Bezeichnung, Kategorie und Größe haben wir vorgeschlagen – bitte prüfen.' : ''} Der Fahrer sieht Fotos und Maße in der Anzeige.`}</T>
+            : <T size={13} color={C.muted}>Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de. Der Fahrer sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen.</T>}
+        </Soft>}
         {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
         <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
@@ -193,8 +210,6 @@ function Wizard({ step0, from, listing, item, purchase }: { step0: number; from?
         })} />)}</View>
         {r.weight === 'heavy' && (listing ? listing.helpers > 0 : true) && <T size={13} color={C.muted}>Wir haben 1 Helfer vorgeschlagen – unten bei „Tragehilfe“ änderbar.</T>}
         {!purchase && <>
-        <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={set('adUrl')} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />
-        <T size={13} color={C.muted}>Der Fahrer sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen. Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de.</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable accessibilityRole="button" accessibilityLabel="Tipps zu Fotos" onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 12, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
