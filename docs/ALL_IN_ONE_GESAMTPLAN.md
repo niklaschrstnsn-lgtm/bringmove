@@ -2,7 +2,7 @@
 
 **Führende Planungsgrundlage** (Entscheidung des Eigentümers, 17.12.2026). `MASTERPLAN.md` und `KI_ASSISTENT_PLAN.md` verweisen hierher.
 **Stand:** 17.12.2026 (am selben Tag aktualisiert) · Was genau auf welchem Stand untersucht wurde, steht im **Prüfstand** unten.
-**Status:** Planung. Beschlossen sind nur (a) die Entscheidungen des Eigentümers vom 17.12.2026 (Abschnitt 9.1) und (b) die früheren Beschlüsse, auf die dieser Plan aufbaut (Abschnitt 9.2, mit Fundstelle). Alles andere ist Vorschlag; nichts aus diesem Plan ist neu gebaut oder aktiviert.
+**Status:** Planung. Beschlossen sind nur (a) die Entscheidungen des Eigentümers vom 17.12.2026 (Abschnitt 9.1) und (b) die früheren Beschlüsse, auf die dieser Plan aufbaut (Abschnitt 9.2, mit Fundstelle), und (c) das Provisionsmodell vom 17.12.2026 (Abschnitt 9.3). Alles andere ist Vorschlag; nichts aus diesem Plan ist neu gebaut oder aktiviert.
 **Zugehörig:** [Konzept](ALL_IN_ONE_KONZEPT.md) · [Marktstart](ALL_IN_ONE_MARKTSTART.md) · [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md) · [Recht & Sicherheit](ALL_IN_ONE_RECHT.md) · Prototyp: `docs/PROTOTYP_ALL_IN_ONE.md` und `docs/PROTOTYP_VERBESSERUNGSPLAN.md` (nur auf dem Branch `prototype/all-in-one`)
 
 **Kennzeichnung:**
@@ -54,7 +54,7 @@ Vorschlag: Ein Dokument wird führend, die anderen verweisen darauf (siehe Phase
 | Anbieter prüfen | **[Code + Test]** (trade, modes, staff, listings) Ausweis/Selfie (manuelle Freigabe), Führerschein, Kleingewerbe + Versicherungsbestätigung (`trade.ts`), Fahrzeugkatalog, Transportarten Auto/Lastenrad/Rad/Fuß (`modes.ts`) | [Sim] Nachweise Gewerbe/Haftpflicht für Monteure |
 | Gebiet & Zeit | **[Code + Test]** (germany, availability, team) ganz Deutschland per PLZ, Servicegebiete, Einsatzradius, Verfügbarkeit/Abwesenheit, Doppelbuchungsschutz (`slotTaken`), Team-Kapazität | [Sim] Radius, Zeitfenster, Kapazität, feste Strecken |
 | Transport | **[Code + Test]** (flow, listings, assembly, issues, refunds, refunds-migration; für die Live-Ortung `tracking.ts` keine eigene Testdatei gefunden) Anfrage → Angebote → Auswahl → „Zahlungspflichtig buchen“ → Abholung mit Code → Live-Ortung (`tracking.ts`) → Übergabe; Festpreis-Angebote + Direktbuchung (`listings.ts`); Montage als Fahrer-Option (`orders.assembly`); Anzeigen-Link (`adlink.ts`); Probleme am Abhol-/Lieferort (`issues.ts`); Erstattungen mit Verantwortung und Stellungnahme (`refunds.ts`) | [Sim] Transport als Projektteil |
-| Preise | **[Code + Test]** (payments, flow, modes) 10 % Provision + 2 € Servicepauschale, Mindestpreis, Richtwert | [Sim] Preisregel je Anbieter (Grundpreis/km/Stockwerk, Stundensatz) |
+| Preise | **[Code + Test]** (payments, flow, modes) 10 % Provision + 2 € Servicepauschale, Mindestpreis, Richtwert (so rechnet der Code; beschlossen ist seit 17.12.2026 das Provisionsmodell 8 %, Abschnitt 9.3, noch nicht umgesetzt) | [Sim] Preisregel je Anbieter (Grundpreis/km/Stockwerk, Stundensatz) |
 | Marktplatz | **[Code + Test]** (market, purchaseflow, sellerpay, listing, extras, moderation) Biete/Suche, Kauf v2, private Zahlung, Plattformzahlung im **Testmodus**, Verkäufer-Auszahlung, Händler, Werbung, Suchaufträge, Transport aus Kauf | [Sim] Beispiel-Inserate |
 | Zahlung | **[Code + Test, nur Testmodus]** (payments, purchaseflow, sellerpay) `payments.ts`, `marketpay.ts`, Belege; **Mollie Connect nicht angeschlossen** (im Code nachgesehen: `sellerpay.ts` lehnt Auszahlungen mit `PAYMENT_PROVIDER=mollie` ab; `payments.ts` kennt für die Kundenzahlung keinen Mollie-Weg, bei diesem Wert bliebe sie im Testmodus, gekennzeichnet als „Testzahlung“; [Betrieb ungeprüft]) | [Sim] Testbelege, nichts wird bezahlt |
 | Kommunikation | **[Code + Test]** (push, webpush, sms, email, limits; [Betrieb ungeprüft]: ob Nachrichten im Live-Betrieb ankommen, nicht selbst geprüft) Chats, Benachrichtigungen, Push (nativ + Web Push neu), SMS/E-Mail über Brevo, Sammel-E-Mail, Kontaktdaten-Hinweis | [Sim] simulierte Nachrichten |
@@ -207,7 +207,7 @@ Jeder Schritt ist markiert: **[Code]** gibt es im Code auf `main` (ob getestet: 
 2. **Rezept „Blumen schicken“:** Ladenprodukt + Übergabe. Zuerst prüft BringMove, ob ein Laden ≤ 2 km von der Kundin entfernt ist; dann fragt es: „Selbst abholen oder liefern lassen?“ [Sim].
 3. **Laden-Teil:** Nur Läden mit gepflegtem Produkt, Bestand und Öffnungszeit. Preise kommen aus dem Laden, nie erfunden [fehlt: Shop-Katalog].
 4. **Liefer-Teil:** Engine mit Transportarten. XS/S kann Rad oder Lastenrad (`modes.ts` [Code]). Zeitfenster nach der Fertigstellung im Laden [fehlt: Abhängigkeit Laden→Fahrer].
-5. **Wahl + einmal bestätigen:** zwei Posten. Ware → Laden, mit einer noch offenen Ladengebühr. Lieferung → Fahrer, 10 % + 2 € [Code für Transport].
+5. **Wahl + einmal bestätigen:** zwei Posten. Ware → Laden, mit einer noch offenen Ladengebühr; der Warenverkauf ist nicht Teil des 8-%-Modells (9.3). Lieferung → Fahrer, 8 % auf den Fahrerbetrag, keine Servicepauschale (Provisionsmodell, Abschnitt 9.3; der Code rechnet noch 10 % + 2 € [Code für Transport]).
 6. **Ausführung:** Der Laden meldet „fertig“, der Fahrer holt mit Code ab und übergibt an die Empfängerin. Der Grußkartentext wird nicht dauerhaft gespeichert [Sim].
 7. **Fehlerfälle:** Empfängerin nicht da, Strauß welk, Laden ausverkauft → Ersatz oder Teilerstattung je Teil [fehlt, Phase 5].
 8. **Offen:** Empfängerdaten (Telefon nur an den Fahrer?), Haftung für verderbliche Ware, Wirtschaftlichkeit kleiner Aufträge.
@@ -300,22 +300,23 @@ Beispiel: Reinigungsfirma „X“ (Organisation mit 3 Mitarbeitenden).
 ## 6. Geschäftsmodell (bestehende Beschlüsse und neue Optionen)
 
 **Bereits beschlossen** – dieser Plan beschließt hier nichts Neues; Fundstellen in Abschnitt 9:
-- Transport: 10 % vom Fahrerpreis + 2 € Servicepauschale (frühere Beschlüsse, 9.2); bei Projekten einmal je Projekt und nur mit Transport (Entscheidung 5, 9.1).
-- Marktplatz: Käufer zahlt 5 %, mindestens 0,50 €; private Zahlung kostenlos (früherer Beschluss 06.12.2026, 9.2).
-- Werbepakete für Inserate (früherer Beschluss 06.12.2026, ergänzt 07.12.2026, 9.2).
+- Transport, Montage, kombinierte Aufträge und Kurierdienste: **8 % Provision auf den Anbieterbetrag**, auf den Anbieterpreis aufgeschlagen; keine Servicepauschale; bei kombinierten Aufträgen 8 % je Anbieterbetrag (Provisionsmodell vom 17.12.2026, 9.3). Im Code noch nicht umgesetzt.
+  - *Bisheriges Modell, abgelöst:* 10 % vom Fahrerpreis + 2 € Servicepauschale (frühere Beschlüsse, 9.2); bei Projekten 2 € einmal je Projekt und nur mit Transport (Entscheidung 5, 9.1).
+- Marktplatz (unverändert, nicht Teil des 8-%-Modells; gilt auch für gewerbliche Händler und Shops): Käufer zahlt 5 %, mindestens 0,50 €; private Zahlung kostenlos; die bestehenden Regeln für gewerbliche Verkäufer gelten weiter (frühere Beschlüsse 06.12.2026, 9.2).
+- Werbepakete für Inserate (unverändert; früherer Beschluss 06.12.2026, ergänzt 07.12.2026, 9.2).
 
-Alles Weitere in diesem Abschnitt sind Optionen, nichts davon ist festgelegt.
+Alles Weitere in diesem Abschnitt sind Optionen. Weitere neue Dienstleistungskategorien können 8 % als Grundmodell erhalten (9.3), sofern sie nicht zum unveränderten Marktplatzgeschäft gehören; die abweichenden Möglichkeiten unten kommen nur durch eine bewusste Geschäftsentscheidung des Eigentümers in Betracht. Der Verkauf von Waren (Marktplatz, gewerbliche Händler, Shops) ist vom 8-%-Modell ausgenommen.
 
 **Optionen**, alle Zahlen A, Rechenbeispiele in [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md):
 
 | Quelle | Möglichkeit | Fairness-Gedanke |
 |---|---|---|
-| Dienstleistungen (Montage, Reinigung, Garten) | Provision je Kategorie, mit Obergrenze je Auftrag | nur bei Buchung, nie für eine Einladung |
-| Handwerk | Wahl: kleine Provision **oder** Monatsabo ohne Provision | nie beides gleichzeitig (keine Doppelbelastung) |
-| Private Helfer | keine oder sehr geringe Gebühr; ggf. eine kleine Schutzgebühr der Kundin | Private sollen nicht wie Betriebe zahlen |
-| Läden | Provision auf Ware oder Abo; Lieferung wie Transport | der Laden sieht vorher, was er erhält |
+| Dienstleistungen (Montage, Reinigung, Garten) | Grundmodell 8 % auf den Anbieterbetrag (9.3; für Montage beschlossen). Abweichende Provision oder Obergrenze je Auftrag nur per Geschäftsentscheidung | nur bei Buchung, nie für eine Einladung |
+| Handwerk | Grundmodell 8 % (9.3). Alternative nur per Geschäftsentscheidung: Monatsabo ohne Provision | nie beides gleichzeitig (keine Doppelbelastung) |
+| Private Helfer | Grundmodell 8 % (9.3). Geringere Gebühr oder eine kleine Schutzgebühr der Kundin nur per Geschäftsentscheidung | Private sollen nicht wie Betriebe zahlen |
+| Läden | Ware: **nicht Teil des 8-%-Modells**; der Warenverkauf folgt unverändert den bestehenden Marktplatz-Regeln (Käufergebühr 5 %, mindestens 0,50 €; bestehende Regeln für gewerbliche Verkäufer; Werbepakete). Die frühere Option „Provision auf Ware oder Abo“ bleibt eine nicht entschiedene Option. Lieferung über BringMove: 8 % auf den Betrag des Lieferdienstleisters (9.3); das ändert die Gebührenregel für die Ware nicht | der Laden sieht vorher, was er erhält |
 | Unternehmen | Paket mit Team, Belegen, Statistik (Abo) | erst, wenn sie messbar Aufträge bekommen |
-| Projekte | **Beschlossen (Entscheidung 5):** 2 € Servicepauschale **einmal je Projekt**, und nur, wenn ein Transport über BringMove vermittelt wird | Projekt ohne Transport (z. B. Kauf + Selbstabholung + Monteur): keine Servicepauschale |
+| Projekte | **Beschlossen (9.3):** 8 % jeweils auf die betreffenden Anbieterbeträge, keine Servicepauschale; ein Marktplatzkauf im Projekt (auch bei gewerblichen Händlern und Shops) folgt unverändert der Marktplatz-Regel. *Bisher (Entscheidung 5, abgelöst):* 2 € Servicepauschale einmal je Projekt, nur mit Transport | keine doppelte Berechnung aus Provision und Pauschale |
 | Werbung/Hervorhebung | bestehend, später für Anbieterprofile | immer als „Anzeige“ gekennzeichnet; die Rangfolge der Vermittlung ist nicht käuflich |
 
 **Grundsätze für eine nachvollziehbare Preisgestaltung:**
@@ -323,7 +324,7 @@ Alles Weitere in diesem Abschnitt sind Optionen, nichts davon ist festgelegt.
 - Der Anbieter sieht vor seinem Angebot, was er erhält.
 - Keine versteckten Gebühren und keine Gebühr auf Trinkgeld.
 - Gebühren sind versioniert, damit alte Buchungen ihre Regeln behalten.
-- Endgültige Werte erst nach Messung von Kosten (Zahlung, Support, Schäden) und Umgehung.
+- Endgültige Werte erst nach Messung von Kosten (Zahlung, Support, Schäden) und Umgehung. Das gilt für Abweichungen vom 8-%-Grundmodell und für Optionen beim Warenverkauf; das Grundmodell selbst ist eine Geschäftsentscheidung des Eigentümers (9.3), seine rechnerischen Folgen stehen in [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md), Abschnitt 4.
 
 ---
 
@@ -333,7 +334,7 @@ Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln fr
 
 | Phase | Inhalt | Kostentreiber | Risiko |
 |---|---|---|---|
-| **0 Klären** (ohne Code) | ~~führendes Plan-Dokument; VERSCHMELZEN-Regel; Mehrfachrollen; Montage entweder–oder; Servicepauschale je Projekt~~ entschieden am 17.12.2026 (Abschnitt 9.1); offen: Termine mit Anwalt, Steuerberater, Makler | Beratung (Kosten unbekannt) | gering |
+| **0 Klären** (ohne Code) | ~~führendes Plan-Dokument; VERSCHMELZEN-Regel; Mehrfachrollen; Montage entweder–oder; Servicepauschale je Projekt~~ entschieden am 17.12.2026 (Abschnitt 9.1; Servicepauschale inzwischen abgelöst durch das Provisionsmodell, 9.3); offen: Termine mit Anwalt, Steuerberater, Makler | Beratung (Kosten unbekannt) | gering |
 | **1 Transport live** (läuft auf `main`) | Mollie anschließen, Testphase, erste echte Aufträge in einer Stadt | Mollie-Gebühren, SMS | Liquidität |
 | **2 Prototyp fertig validieren** | 4b (nur nach Freigabe), 5 (Storno, Ersatz, Teilerstattung je Teil), 6 (Senioren nach Mockups) | gering | gering |
 | **3 Fundament im Backend** (Schalter aus) | Kategorienbaum, `provider_offerings`, `matching/` mit Transport-Baustein + Paritätstest, `match_invites`, `provider_prefs`; danach Runden und Tageslimit für Transport | Entwicklungszeit | mittel (Migrationen) |
@@ -363,7 +364,7 @@ Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln fr
 
 **Wirtschaftlich riskant:**
 - **Dichte:** Jede Kategorie braucht in jeder Stadt genug Anbieter. Viele Kategorien gleichzeitig verdünnen die Liquidität. Das ist das größte Risiko.
-- **Kleine Aufträge** (Blumen, Kurier) tragen Zahlungs- und Supportkosten kaum.
+- **Kleine Aufträge** (Blumen, Kurier) tragen Zahlungs- und Supportkosten kaum. Mit 8 % ist ein einzelner kleiner Kurierauftrag bei den angenommenen Kosten rechnerisch negativ ([Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md), Abschnitt 4).
 - **Umgehung** bei wiederkehrenden Leistungen (Reinigung, Garten, Alltagshilfe): Nach dem ersten Termin buchen viele direkt.
 - **Support** wächst mit jeder Kategorie, und das Team ist klein.
 
@@ -390,21 +391,45 @@ Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln fr
 | 2 | **Planungsgrundlage:** Die `ALL_IN_ONE`-Dateien mit diesem Gesamtplan sind führend. `MASTERPLAN.md` und `KI_ASSISTENT_PLAN.md` verweisen darauf. |
 | 3 | **Mehrere Rollen pro Konto:** später – erst nach dem tatsächlichen Transport-Start integrieren. Vorher kein Umbau. |
 | 4 | **Montage:** Die Kundschaft wählt zwischen „Fahrer mit Aufbauhilfe“ und „eigenständiger Monteur“. Beide Leistungen dürfen nicht gleichzeitig gebucht und berechnet werden. |
-| 5 | **Servicepauschale:** 2 € einmal pro Projekt, unabhängig von der Anzahl der Teile – und nur, wenn tatsächlich ein Transport über BringMove vermittelt wird. Projekt ohne Transport (z. B. Kauf + Selbstabholung + eigenständiger Monteur): keine Servicepauschale. |
+| 5 | **Servicepauschale:** 2 € einmal pro Projekt, unabhängig von der Anzahl der Teile – und nur, wenn tatsächlich ein Transport über BringMove vermittelt wird. Projekt ohne Transport (z. B. Kauf + Selbstabholung + eigenständiger Monteur): keine Servicepauschale. **Abgelöst durch das Provisionsmodell (9.3):** keine Servicepauschale mehr; bei kombinierten Aufträgen 8 % je Anbieterbetrag. |
 | 6 | **Reihenfolge:** (1) Transport tatsächlich starten · (2) parallel den Prototyp fertigstellen (Phase 4b, 5, 6) · (3) danach das gemeinsame Backend-Fundament · (4) Montage als erste neue Kategorie · (5) weitere Kategorien später. |
 
 ### 9.2 Frühere Beschlüsse, auf die dieser Plan aufbaut
 
-Unverändert gültig; sie werden hier nur aufgeführt, nicht neu beschlossen.
+Gültig, soweit nicht als abgelöst gekennzeichnet; sie werden hier nur aufgeführt, nicht neu beschlossen.
 
 | Datum | Beschluss | Fundstelle |
 |---|---|---|
-| vor 11/2026, 01.12. und 06.12.2026 | Transport: 10 % Vermittlungsprovision vom Fahrerpreis; Servicepauschale 2 € im Kundenpreis | `DECISIONS.md` |
-| 06.12.2026 | Marktplatz mit BringMove-Zahlung: Käufer zahlt 5 % Servicegebühr, mind. 0,50 €; Verkäufer erhält den vollen Preis; private Zahlung gebührenfrei (vom Eigentümer an den CEO-Chat übertragen) | `DECISIONS.md` |
+| vor 11/2026, 01.12. und 06.12.2026 | Transport: 10 % Vermittlungsprovision vom Fahrerpreis; Servicepauschale 2 € im Kundenpreis. **Abgelöst durch das Provisionsmodell (9.3)**; im Code noch aktiv | `DECISIONS.md` |
+| 06.12.2026 | Marktplatz mit BringMove-Zahlung: Käufer zahlt 5 % Servicegebühr, mind. 0,50 €; Verkäufer erhält den vollen Preis; private Zahlung gebührenfrei (vom Eigentümer an den CEO-Chat übertragen). Durch 9.3 ausdrücklich nicht berührt, auch nicht für gewerbliche Händler und Shops | `DECISIONS.md` |
 | 06.12.2026, ergänzt 07.12.2026 | Werbepakete für Inserate (Hochschieben, Hervorheben, Top-Anzeige) mit Erstattungsregeln | `DECISIONS.md` |
 | 06.12.2026 | Kein Mehrfachrollen-Umbau (durch Entscheidung 3 bestätigt: erst nach dem Transport-Start) | `CLAUDE.md` |
 | 17.12.2026 (PR #109) | Senioren-Ansicht: „Sie“, Mockup-Farben, alles läuft über die App, keine Angehörigen-Funktion, keine Telefon-Bestellung | `KI_ASSISTENT_PLAN.md`, Abschnitt 8 |
 
+### 9.3 Provisionsmodell (Beschluss des Eigentümers, 17.12.2026)
+
+Löst die bisherigen Transportgebühren (10 % vom Fahrerpreis + 2,00 € Servicepauschale, 9.2) und Entscheidung 5 (9.1) ab. **Im Code noch nicht umgesetzt:** `backend/src/pricing.ts` rechnet weiter 10 % + 2,00 €. Die Umsetzung braucht einen eigenen Plan und eine eigene Freigabe.
+
+| Punkt | Festlegung |
+|---|---|
+| Grundprinzip | BringMove erhält 8 % Provision auf den Betrag, den der Anbieter erhalten möchte. Die Provision wird automatisch auf den Anbieterpreis aufgeschlagen. |
+| Geltungsbereich | Transport, Montage, kombinierte Aufträge und Kurierdienste. Weitere neue Dienstleistungskategorien können 8 % als Grundmodell erhalten, sofern sie nicht zum unveränderten Marktplatzgeschäft gehören; abweichende Kategorie-Provisionen nur durch eine bewusste Geschäftsentscheidung. |
+| Ausgenommen | Der Verkauf von Waren über den Marktplatz, auch durch gewerbliche Händler und Shops. Dafür gelten unverändert die bestehende Käufergebühr von 5 % (mindestens 0,50 €), die bestehenden Regeln für gewerbliche Verkäufer und die bestehenden Werbepakete (siehe Zeile „Marktplatz“). |
+| Shop mit Lieferung | Bietet ein Shop eine Lieferung über BringMove an, gilt für den Lieferdienstleister die 8-%-Provision auf seinen Betrag. Die Gebührenregel für den Warenverkauf ändert sich dadurch nicht. |
+| Servicepauschale | Entfällt. Die bisherige Servicepauschale von 2,00 € im Transport wird durch die Provision ersetzt. Keine zusätzliche Servicepauschale, keine doppelte Berechnung. |
+| Kombinierte Aufträge | Die Provision wird jeweils auf die betreffenden Anbieterbeträge berechnet (je Teil 8 %). |
+| Transparenz | Der Kunde sieht vor der Buchung den vollständigen Endpreis; beim Bezahlen tauchen keine unerwarteten Zusatzgebühren auf. Der Anbieter sieht vor der Annahme, welchen Betrag er erhält. |
+| Automatische Berechnung | Trägt der Anbieter seinen gewünschten Betrag ein, berechnet BringMove die Provision und zeigt den vollständigen Kunden-Endpreis an. |
+| Marktplatz | **Unverändert, auch für gewerbliche Händler und Shops:** Käufer zahlt 5 %, mindestens 0,50 €; Verkäufer erhält den vollen Preis; private Zahlung gebührenfrei; bestehende Regeln für gewerbliche Verkäufer unverändert; Werbepakete unverändert. |
+
+**Beispiel:** Anbieter möchte erhalten 100,00 € · Provision 8 % = 8,00 € · Kunden-Endpreis 108,00 € · Anbieter erhält 100,00 € · BringMove erhält 8,00 € vor Zahlungsgebühren, Steuern und sonstigen Kosten.
+
+**Beispiel kombinierter Auftrag** (Beträge zur Veranschaulichung): Marktplatzkauf 80 € (Käufer zahlt 84,00 € nach Marktplatz-Regel) + Transport 45 € (Kunde zahlt 48,60 €) + Montage 60 € (Kunde zahlt 64,80 €) = 197,40 € Endpreis. Verkäufer erhält 80 €, Fahrer 45 €, Monteur 60 €.
+
+**Unterschied zum bisherigen Modell:** Bisher wurden 10 % vom Fahrerpreis abgezogen (der Fahrer erhielt 90 %), und der Kunde zahlte zusätzlich 2,00 €. Künftig erhält der Anbieter den vollen gewünschten Betrag, und der Kunde zahlt Anbieterbetrag + 8 %.
+
+**Für die Umsetzung noch festzulegen** (nicht entschieden): Rundung auf Cent, Darstellung auf Belegen, Verhältnis zu den bestehenden Mindestpreisen. Rechnerische Folgen mit den bisherigen Annahmen: [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md), Abschnitt 4.
+
 **Arbeitsregel:** Vor jeder Änderung einen konkreten Arbeitsplan vorlegen und die Freigabe abwarten. Keine eigenmächtigen Umbauten, keine Überschreibung bestehender Funktionen, keine ungefragten Merges oder Deployments.
 
-**Nächste Schritte (jeder einzeln freizugeben):** A – diese Entscheidungen dokumentieren · B – Montage-Wahl und Servicepauschale je Projekt im Prototyp · C – Phase 4b (eine Vermittlungslogik für alle Anbieterarten).
+**Nächste Schritte (jeder einzeln freizugeben):** A – diese Entscheidungen dokumentieren · B – Montage-Wahl und Preisanzeige nach dem 8-%-Modell (Anbieterbetrag, Provision, Endpreis) im Prototyp (bis 17.12.2026: „Servicepauschale je Projekt“, abgelöst durch 9.3) · C – Phase 4b (eine Vermittlungslogik für alle Anbieterarten).

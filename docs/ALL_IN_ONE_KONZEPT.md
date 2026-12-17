@@ -51,7 +51,7 @@ Langfristig umfasst die Plattform alle diese Bereiche. Keiner ist aus der Vision
 | Katalog | Inserate und Shop-Sortiment mit **Quelle und Aktualisierungszeit**. Veraltete Angaben gelten nicht als verfügbar. | `items`, `item_images`, `CATEGORY_ATTRS`, `business_sellers` | Marktplatz privat und gewerblich |
 | Bedarf & Matching | Bedarf → harte Prüfungen → Gewichtung → Einladung in Wellen → Protokoll. Menschliche Aufsicht in der Konsole. | `notifyNearby`, `fitsSchedule`, `fittingModes`, `slotTaken` | Regelbasiert für Fahrer und Monteure, ohne Sprachmodell |
 | Vorgänge & Projekte | Projekt als Klammer und Teile mit Verweis auf bestehende Aufträge, Käufe oder künftige Buchungen. Abhängigkeiten zwischen Teilen. | Transport aus Kauf (`linkTransport`, `purchaseId`) | Kauf + Transport + Montage |
-| Zahlung & Abrechnung | Ein Bezahlvorgang für den Kunden, intern getrennte Zahlungsposten je Teil (Split). Gebührenregeln je Kategorie, versioniert. Belege je Teil. | `payments.ts`, `marketpay.ts` + `payment_lines`, `sellerpay.ts`, `receipts.ts`, `pricing.ts` | Nur bestehende Abläufe |
+| Zahlung & Abrechnung | Ein Bezahlvorgang für den Kunden, intern getrennte Zahlungsposten je Teil (Split). Gebührenregeln je Kategorie, versioniert. Seit 17.12.2026 für Transport, Montage, kombinierte Aufträge, Kurier und weitere neue Dienstleistungskategorien: 8 % Provision auf den Anbieterbetrag, keine Servicepauschale ([Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md), Abschnitt 9.3). Warenverkauf über den Marktplatz, auch durch gewerbliche Händler und Shops, unverändert (5 %, mind. 0,50 €; bestehende Händlerregeln; Werbepakete). Belege je Teil. | `payments.ts`, `marketpay.ts` + `payment_lines`, `sellerpay.ts`, `receipts.ts`, `pricing.ts` | Nur bestehende Abläufe |
 | Kommunikation | Gemeinsame Threads und ein Postfach. Neue Thread-Arten (`need:…`, `project:…`), neue Benachrichtigungstypen, zentrale Drosselung, Nutzer-Einstellungen. | `messages` (Thread-Schlüssel), `notifications`, Push-Kategorien, `email.ts`, `ratelimit.ts` | Bestehend |
 | Vertrauen & Sicherheit | Prüfstufen je Fähigkeit, Nachweise, Meldungen, Fälle, Audit. Sperrliste für regulierte Tätigkeiten. | `documents.ts`, `reports`, `cases`, `audit_log`, `contact.ts` | Bestehend, dazu Prüfregeln für Monteure |
 | KI-Dienst | Serverseitiger Zugang zum Sprachmodell, Werkzeuge nur auf echte Daten, Testkatalog, Protokoll, Kostenbremse je Gespräch | – | **Aus.** Geführtes Formular, KI erst nach Belegen aus Handvermittlung. |
@@ -176,7 +176,7 @@ Vor dem Einsatz eines Sprachmodells braucht es:
 - Jede Teilaufgabe wird bei Buchung ein **eigener Einzelvertrag** mit eigener Zahlung, eigenem Beleg und eigener Stornierung.
 - Fällt ein Teil aus, weist BringMove auf abhängige Teile hin und sucht auf Wunsch Ersatz. Andere Teile werden nicht automatisch storniert.
 - Anbieter sehen nur ihre eigene Teilaufgabe.
-- **Gebühren:** je Teil nach der Regel seiner Kategorie, nie doppelt für dieselbe Leistung. Der Kunde sieht vor der Buchung den Gesamtpreis und die Aufteilung.
+- **Gebühren:** je Teil nach der Regel seiner Kategorie, nie doppelt für dieselbe Leistung. Der Kunde sieht vor der Buchung den Gesamtpreis und die Aufteilung. Seit 17.12.2026: je Teil 8 % auf den betreffenden Anbieterbetrag (Transport, Montage, Kurier), keine Servicepauschale; ein Marktplatzkauf folgt unverändert der Marktplatz-Regel (5 %, mind. 0,50 €), auch bei gewerblichen Händlern und Shops. Liefert ein Shop über BringMove, gilt 8 % für die Lieferung; die Regel für die Ware bleibt.
 
 ---
 
@@ -241,6 +241,6 @@ Jeder Schritt braucht eine eigene Freigabe des Eigentümers:
 
 ## 11. Offene Entscheidungen des Eigentümers
 1. Startablauf „Kaufen – Liefern – Aufbauen“ in Darmstadt.
-2. Gebührenmodelle außerhalb des Transports. Bis zur Messung gelten sie nur als Annahmen.
+2. Gebührenmodelle außerhalb des Transports. Bis zur Messung gelten sie nur als Annahmen. **Entschieden am 17.12.2026:** 8-%-Provisionsmodell für Transport, Montage, kombinierte Aufträge und Kurier, als Grundmodell auch für weitere neue Dienstleistungskategorien ([Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md), Abschnitt 9.3); Abweichungen je Kategorie nur per Geschäftsentscheidung. Nicht für den Warenverkauf über den Marktplatz (privat, gewerbliche Händler, Shops): dort bleibt alles unverändert, Shop-Gebühren für Waren bleiben offen.
 3. Mehrfachrollen: Sie wären eine additive Ergänzung, würden aber die bisherige Festlegung „kein Mehrfachrollen-Umbau“ (`CLAUDE.md`) aufheben. Offen ist auch, wann.
 4. Zeitpunkt und Budget für Makler, Anwalt und Steuerberater.

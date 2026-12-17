@@ -11,7 +11,7 @@
 | Thema | Anforderung | Betrifft |
 |---|---|---|
 | DSGVO | Rechtsgrundlagen, Informationspflichten, Auskunft (vorhanden), Löschfristen (teils vorhanden), Auftragsverarbeitung mit allen Dienstleistern (Mollie, Brevo, Render, künftig KI-Anbieter) (R-8) | alle |
-| Preisangaben | Gesamtpreis einschließlich aller Gebühren vor der Buchung | alle |
+| Preisangaben | Gesamtpreis einschließlich aller Gebühren vor der Buchung (bei Leistungen im Provisionsmodell wie Transport, Montage und Kurier: Anbieterbetrag + 8 %, ohne Zusatzgebühren beim Bezahlen; beim Warenkauf über den Marktplatz unverändert Warenpreis + Käufergebühr 5 %, mind. 0,50 €; [Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md), Abschnitt 9.3) | alle |
 | Fernabsatz | Widerrufsrecht und Belehrung, Button-Lösung „zahlungspflichtig buchen“ (vorhanden) (R-9) | alle B2C |
 | Online-Marktplätze (§ 312l BGB) | angeben, ob der Anbieter Unternehmer oder Privatperson ist; wichtigste Ranking-Kriterien offenlegen (R-13) | Marktplatz, Matching |
 | P2B-Verordnung | Ranking-Kriterien und AGB-Transparenz gegenüber gewerblichen Anbietern | alle gewerblichen Anbieter |
