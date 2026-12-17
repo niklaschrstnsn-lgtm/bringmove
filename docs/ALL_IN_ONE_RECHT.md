@@ -42,7 +42,7 @@
 | O-7 | **Haushaltshilfe:** Wird der Kunde bei privater Reinigung oder Gartenhilfe zum Arbeitgeber (Minijob)? | Pflichten des Kunden, Hinweispflichten |
 | O-8 | **Versicherung privater Anbieter:** Greifen private Haftpflicht und private Kfz-Versicherung bei bezahlten Fahrten und Montagen? (R-4) | ungedeckte Schäden |
 | O-9 | **Empfehlungen:** Haftet BringMove für Bezeichnungen wie „Beste Gesamtlösung“ oder „geprüft“? | Haftung, Werbung |
-| O-10 | **Angehörige:** Reicht eine Einwilligung oder braucht es eine Vollmacht? Wie wird Missbrauch verhindert? | Senior-Funktionen |
+| O-10 | *Entfallen (17.12.2026, PR #109):* keine Angehörigen-Funktion. | – |
 | O-11 | **Unfallversicherung** von Helfern und Monteuren beim Tragen und Aufbauen (R-5) | Personenschäden |
 
 ## 3. Prüfaufträge je Berater (vor echtem Betrieb jeder Kategorie)
@@ -50,7 +50,7 @@
 | Wer | Was |
 |---|---|
 | Anwalt (Plattform- und Arbeitsrecht) | AGB je Rolle und Kategorie; Vermittlervertrag; Gestaltung gegen Scheinselbstständigkeit (Preisfreiheit, keine Weisungen, transparente Regeln) (O-1); Einstufung nach der KI-Verordnung (O-2); DSA und P2B; Positivliste der Montage-Tätigkeiten ohne Meisterpflicht; Regeln für Alkohol, Apotheke und Lebensmittel; Empfehlungsbezeichnungen (O-9) |
-| Datenschutz (Anwalt oder Beauftragter) | Datenschutz-Folgenabschätzung für Matching, Standort und Senior-Funktionen; Auftragsverarbeitungsverträge; Sprachdaten; Art. 22 (O-3); Angehörige (O-10) |
+| Datenschutz (Anwalt oder Beauftragter) | Datenschutz-Folgenabschätzung für Matching, Standort und Senior-Funktionen; Auftragsverarbeitungsverträge; Sprachdaten; Art. 22 (O-3) |
 | Steuerberater | Umsatzsteuer der Gebühren und gebündelter Vorgänge (O-5); Umsetzung von DAC7; Hinweise für private Anbieter (Kleinunternehmer); Belege |
 | Versicherungsmakler | Plattform-Haftpflicht; Deckung für Transport- und Montageschäden, auch bei privaten Anbietern (O-8); Unfall (O-11); Cyber; Prämie je Auftrag als Rechengröße für die Wirtschaftlichkeit |
 | Mollie | Wer trägt Gebühren und Rückbuchungen; Split-Zahlungen je Teil; Auszahlungen an Privatpersonen |

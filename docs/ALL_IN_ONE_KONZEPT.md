@@ -1,7 +1,7 @@
 # BringMove All-in-One – Konzept und Zielarchitektur
 
 **Stand:** 16.12.2026 · **Status:** Entwurf zur Diskussion, nichts davon ist in der bestehenden App aktiviert.
-**Zugehörig:** [Marktstart Darmstadt](ALL_IN_ONE_MARKTSTART.md) · [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md) · [Recht & Sicherheit](ALL_IN_ONE_RECHT.md)
+**Zugehörig:** [Marktstart](ALL_IN_ONE_MARKTSTART.md) · [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md) · [Recht & Sicherheit](ALL_IN_ONE_RECHT.md)
 
 > **Hinweis (17.12.2026):** Führende Planungsgrundlage ist der [Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md) mit den Entscheidungen des Eigentümers (Abschnitt 9) und der beschlossenen Reihenfolge. Dieses Konzept bleibt als Hintergrund gültig; wo es abweicht, gilt der Gesamtplan.
 
@@ -25,7 +25,7 @@ Langfristig umfasst die Plattform alle diese Bereiche. Keiner ist aus der Vision
 | Kunden- und Anbieterassistenz | Anliegen verstehen, passende Angebote zeigen, Anbieter beim Angebot unterstützen |
 | Gegenseitiges Matching | BringMove sucht aktiv für beide Seiten und lädt passende Anbieter ein |
 | Projekte | mehrere Anbieter in einem Vorgang (z. B. Kaufen, Liefern, Aufbauen; Feier) |
-| Barrierefreiheit & Senior-Funktionen | große Schrift, einfache Sprache, Hilfe durch Angehörige mit Einwilligung |
+| Barrierefreiheit & Senior-Funktionen | große Schrift, einfache Sprache, Hilfe innerhalb der App (Support-Chat, KI-Hilfe) |
 
 **Was die Vision nicht ist:** ein bewiesenes Geschäftsmodell. Ob die Bereiche wirtschaftlich tragen, wird je Kategorie gemessen. Neue Bereiche werden nur nach festen Kriterien aktiviert (siehe Marktstart, Abschnitt 6).
 
@@ -44,9 +44,9 @@ Langfristig umfasst die Plattform alle diese Bereiche. Keiner ist aus der Vision
 
 ## 3. Bausteine: Zielbild, heutige Vorbilder, Marktstart
 
-| Baustein | Langfristiges Zielbild | Heute vorhanden (bleibt unverändert) | Zum Marktstart Darmstadt |
+| Baustein | Langfristiges Zielbild | Heute vorhanden (bleibt unverändert) | Zum Marktstart |
 |---|---|---|---|
-| Identität & Rollen | Ein Konto mit mehreren **Fähigkeiten**, je mit Prüfstatus. Rechte über eine zentrale Prüfung `can(nutzer, aktion, objekt)`. Organisationen mit Mitgliedern. | `users.role` (`customer`/`driver`/`admin`), `companies`, `team.ts`. Der Marktplatz steht schon allen Konten offen. | Bestehende Rollen. Mehrfachrollen nur im Konzept (offene Entscheidung, siehe Abschnitt 9). |
+| Identität & Rollen | Ein Konto mit mehreren **Fähigkeiten**, je mit Prüfstatus. Rechte über eine zentrale Prüfung `can(nutzer, aktion, objekt)`. Organisationen mit Mitgliedern. | `users.role` (`customer`/`driver`/`admin`), `companies`, `team.ts`. Der Marktplatz steht schon allen Konten offen. | Bestehende Rollen. Mehrfachrollen erst nach dem tatsächlichen Transport-Start, vorher kein Umbau (entschieden 17.12.2026, [Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md), Abschnitt 9.1, Nr. 3). |
 | Anbieterprofil & Möglichkeiten | Leistungen und Produkte mit eigener Preisregel, Qualifikationen mit Nachweis, Fahrzeuge, Werkzeug, Gebiet, Zeiten, regelmäßige Strecken, Grenzen, Benachrichtigungswünsche | `modes.ts`, `availability.ts`, `vehicles.ts`, `driver_documents`, `trade.ts`, `profile.ts` | Fahrer wie heute. Monteure als neue Anbietergruppe. |
 | Katalog | Inserate und Shop-Sortiment mit **Quelle und Aktualisierungszeit**. Veraltete Angaben gelten nicht als verfügbar. | `items`, `item_images`, `CATEGORY_ATTRS`, `business_sellers` | Marktplatz privat und gewerblich |
 | Bedarf & Matching | Bedarf → harte Prüfungen → Gewichtung → Einladung in Wellen → Protokoll. Menschliche Aufsicht in der Konsole. | `notifyNearby`, `fitsSchedule`, `fittingModes`, `slotTaken` | Regelbasiert für Fahrer und Monteure, ohne Sprachmodell |
@@ -55,7 +55,7 @@ Langfristig umfasst die Plattform alle diese Bereiche. Keiner ist aus der Vision
 | Kommunikation | Gemeinsame Threads und ein Postfach. Neue Thread-Arten (`need:…`, `project:…`), neue Benachrichtigungstypen, zentrale Drosselung, Nutzer-Einstellungen. | `messages` (Thread-Schlüssel), `notifications`, Push-Kategorien, `email.ts`, `ratelimit.ts` | Bestehend |
 | Vertrauen & Sicherheit | Prüfstufen je Fähigkeit, Nachweise, Meldungen, Fälle, Audit. Sperrliste für regulierte Tätigkeiten. | `documents.ts`, `reports`, `cases`, `audit_log`, `contact.ts` | Bestehend, dazu Prüfregeln für Monteure |
 | KI-Dienst | Serverseitiger Zugang zum Sprachmodell, Werkzeuge nur auf echte Daten, Testkatalog, Protokoll, Kostenbremse je Gespräch | – | **Aus.** Geführtes Formular, KI erst nach Belegen aus Handvermittlung. |
-| Barrierefreiheit & Senior | Im Design-System: Schriftgröße, Kontrast, einfache Sprache, große Schaltflächen. Angehörige mit Rechten (ansehen, vorschlagen; nie bezahlen oder bestätigen). | `ui.tsx`, `accessibilityRole` | Grundlagen |
+| Barrierefreiheit & Senior | Im Design-System: Schriftgröße, Kontrast, einfache Sprache, große Schaltflächen. Keine Angehörigen-Funktion (entschieden 17.12.2026, PR #109). | `ui.tsx`, `accessibilityRole` | Grundlagen |
 | Datenschutz | Datenminimierung, Löschfristen, Datenschutz-Folgenabschätzung, „Warum sehe ich das?“ | `privacy.ts`, Löschjobs, `forgetLocation` | Bestehend |
 | Kennzahlen | Liquidität, Deckungsbeitrag und Umgehung je Kategorie | `cockpit.ts`, `campaigns.ts` | Pilot-Kennzahlen |
 
@@ -185,7 +185,7 @@ Vor dem Einsatz eines Sprachmodells braucht es:
 - **Teil derselben App**, kein Extra-Programm. Barrierefreiheit ist Grundlage für alle Nutzer.
 - **Einstellungen:** Schrift größer, Schaltflächen groß, hoher Kontrast, einfache Sprache, eine Frage pro Schritt, Hilfe immer sichtbar.
 - **Sprache:** Spracheingabe und Vorlesen sind optional und standardmäßig aus, mit Hinweis, wohin die Audiodaten gehen. Die eingebaute Spracherkennung mancher Browser sendet Audio an deren Server. Alles bleibt per Tippen bedienbar.
-- **Angehörige:** nur per Einladung durch die Person selbst, mit sichtbaren Rechten (ansehen, vorschlagen). **Bezahlen und Bestätigen nur durch die Person selbst.** Ob dafür eine Vollmacht nötig ist, ist offen.
+- **Keine Angehörigen-Funktion** (entschieden 17.12.2026, PR #109): Alles läuft über die App, Hilfe gibt es über den Support-Chat und die KI-Hilfe (`KI_ASSISTENT_PLAN.md`, Abschnitt 8).
 - **Sicherheit:** Kein Zugang zu Wohnungen durch ungeprüfte Personen. Für Dienste im Haushalt später mit erweitertem Prüfstatus (z. B. Führungszeugnis).
 
 ---
@@ -197,7 +197,7 @@ Skala: ●●● hoch · ●● mittel · ● niedrig. Bei Technik und Recht bed
 **Status**
 - **V** = nur in der Architektur vorbereitet
 - **P** = im Prototyp gezeigt
-- **S** = Marktstart Darmstadt (nach gesonderter Freigabe)
+- **S** = Marktstart (nach gesonderter Freigabe; bundesweit, Start zuerst dort, wo sich die meisten Interessenten eintragen – Entscheidung 13.12.2026)
 - **L** = später, nach den Freigabekriterien
 
 | Kategorie / Funktion | Kundennutzen | Anbieterinteresse | Technik | Recht | Wirtschaft | Abhängig von | Status |
@@ -224,8 +224,8 @@ Skala: ●●● hoch · ●● mittel · ● niedrig. Bei Technik und Recht bed
 | Projekte mit mehreren Anbietern | ●●● | ● | ●●● | ●● | ●●● | Vorgangs-Klammer | P · S (3 Teile) · L |
 | Strecken-Matching | ● | ●● | ●●● | ●● | ● | Dichte, Routing | P · L |
 | Barrierefreiheit (Design-System) | ●●● | – | ●● | ●● (BFSG) | – | – | P · S |
-| Senior-Modus + Angehörige | ●●● | – | ●●● | ●●● | – | Rechtemodell | P · L |
-| Mehrfachrollen | ●● | ●●● | ●●● | ●● | ● | Entscheidung Eigentümer | V · P · L |
+| Senior-Modus (ohne Angehörigen-Funktion) | ●●● | – | ●● | ●● | – | – | P · L |
+| Mehrfachrollen | ●● | ●●● | ●●● | ●● | ● | Transport-Start (entschieden 17.12.2026) | V · P · L |
 | Werbung / Hervorhebungen | ● | ●● | ● (vorhanden) | ●● | ● | Reichweite | V · L |
 | Geschäftspakete (Abo) | – | ●● | ●● | ●● | ●● | belegter Nutzen | V · L |
 
@@ -240,7 +240,7 @@ Jeder Schritt braucht eine eigene Freigabe des Eigentümers:
 4. Aktivierung je Kategorie und Gebiet erst nach den Freigabekriterien ([Marktstart](ALL_IN_ONE_MARKTSTART.md)) und der Rechtsprüfung ([Recht](ALL_IN_ONE_RECHT.md)).
 
 ## 11. Offene Entscheidungen des Eigentümers
-1. Startablauf „Kaufen – Liefern – Aufbauen“ in Darmstadt.
+1. Startablauf „Kaufen – Liefern – Aufbauen“. Das Startgebiet ist dabei nicht offen: BringMove kommt bundesweit, gestartet wird zuerst dort, wo sich die meisten Interessenten eintragen (Entscheidung 13.12.2026).
 2. Gebührenmodelle außerhalb des Transports. Bis zur Messung gelten sie nur als Annahmen. **Entschieden am 17.12.2026:** 8-%-Provisionsmodell für Transport, Montage, kombinierte Aufträge und Kurier, als Grundmodell auch für weitere neue Dienstleistungskategorien ([Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md), Abschnitt 9.3); Abweichungen je Kategorie nur per Geschäftsentscheidung. Nicht für den Warenverkauf über den Marktplatz (privat, gewerbliche Händler, Shops): dort bleibt alles unverändert, Shop-Gebühren für Waren bleiben offen.
-3. Mehrfachrollen: Sie wären eine additive Ergänzung, würden aber die bisherige Festlegung „kein Mehrfachrollen-Umbau“ (`CLAUDE.md`) aufheben. Offen ist auch, wann.
+3. Mehrfachrollen: **Entschieden am 17.12.2026:** erst nach dem tatsächlichen Transport-Start integrieren, vorher kein Umbau; bis dahin gilt die Festlegung „kein Mehrfachrollen-Umbau“ (`CLAUDE.md`) weiter ([Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md), Abschnitt 9.1, Nr. 3).
 4. Zeitpunkt und Budget für Makler, Anwalt und Steuerberater.

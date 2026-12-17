@@ -1,7 +1,8 @@
-# BringMove All-in-One – Marktstart Darmstadt
+# BringMove All-in-One – Marktstart
 
 **Stand:** 16.12.2026 · **Status:** Vorschlag, nicht entschieden, nichts aktiviert.
 **Zugehörig:** [Konzept](ALL_IN_ONE_KONZEPT.md) · [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md) · [Recht & Sicherheit](ALL_IN_ONE_RECHT.md)
+**Startgebiet (Entscheidung 13.12.2026):** BringMove kommt bundesweit; gestartet wird zuerst dort, wo sich die meisten Interessenten eintragen. Dieses Dokument legt keine Stadt fest.
 
 Kennzeichnung: **A** = Annahme, **E** = Einschätzung.
 
@@ -31,7 +32,7 @@ Dazu kommt das **gegenseitige Matching** nur für Fahrer und Monteure: Beide bek
 
 | Gruppe | Ziel (A) | Voraussetzungen |
 |---|---|---|
-| Fahrer (Auto, Transporter, einige Lastenräder) | 15–25 aktiv, verteilt über die Stadtteile | wie heute: Prüfung, Gewerbe, Versicherungsbestätigung |
+| Fahrer (Auto, Transporter, einige Lastenräder) | 15–25 aktiv, verteilt über das Startgebiet | wie heute: Prüfung, Gewerbe, Versicherungsbestätigung |
 | Monteure / handwerklich versierte Helfer | 5–10 | Gewerbe, Betriebshaftpflicht, Positivliste der Tätigkeiten |
 | Gewerbliche Gebraucht- und Möbelhändler | 3–5 | Händlerfreigabe (`business_sellers`), Impressum |
 | Versicherungsmakler | 1 | Deckungskonzept für Transport und Montage, **Voraussetzung** |
@@ -43,7 +44,7 @@ Dazu kommt das **gegenseitige Matching** nur für Fahrer und Monteure: Beide bek
 - Studentische Jobbörsen (nur für Gewerbetreibende)
 
 ## 4. Kunden gewinnen (keine neuen bezahlten Dienste ohne Freigabe)
-- Semesterbeginn und Umzugszeiten an den Darmstädter Hochschulen, Aushänge in Wohnheimen.
+- Semesterbeginn und Umzugszeiten an den Hochschulen im Startgebiet, Aushänge in Wohnheimen.
 - Käufer auf Kleinanzeigen und eBay: „Anzeige gefunden? Link einfügen – wir liefern und bauen auf.“ Das nutzt die vorhandene Funktion.
 - Gebrauchtmöbel-Händler: Flyer oder QR-Code an der Kasse („Lieferung und Aufbau über BringMove“).
 - Bestehende Warteliste, lokale Gruppen.
@@ -95,7 +96,7 @@ Alle Punkte müssen erfüllt sein:
 | 4 | Lokale Geschäfte mit Lieferung (Blumen, Geschenke, Einzelhandel) | Fahrerpool vorhanden; braucht aktuelle Sortimentsdaten |
 | 5 | Wiederkehrende Dienste (Reinigung, Garten) | eigenes Gebührenmodell gegen Umgehung nötig |
 | 6 | Zulassungspflichtiges Handwerk | Nachweisprüfung nötig |
-| 7 | Private Alltagshilfe, Senior-Assistenz mit Angehörigen | hohe Sicherheitsanforderungen |
+| 7 | Private Alltagshilfe, Senior-Assistenz (ohne Angehörigen-Funktion) | hohe Sicherheitsanforderungen |
 | 8 | Restaurants, Lebensmittel | starke Konkurrenz, geringe Marge; eventuell über Partner |
 
 Die Reihenfolge ist ein Vorschlag. Maßgeblich sind die Kennzahlen und die Kriterien in Abschnitt 6.
