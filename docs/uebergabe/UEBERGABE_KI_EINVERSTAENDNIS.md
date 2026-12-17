@@ -66,7 +66,13 @@ Die echte App bekommt **keine** KI. Dafür sind das Codewort VERSCHMELZEN (schre
   - `BRIEFING_CHATGPT_VERSCHMELZEN.md`: die Erklärung für ChatGPT, was VERSCHMELZEN ist.
   - `PLAN_SICHERES_KAUFEN_VARIANTE_B.md`: der Arbeitsplan „Sicheres Kaufen“. Die Entscheidungen E1–E4 des Eigentümers fehlen noch.
 
-## 3. Was noch fehlt (in dieser Reihenfolge)
+## Stand 17.12.2026 (nachmittags): Stufe A erledigt
+- Alle Schritte aus Abschnitt 3 sind umgesetzt und geprüft (Lint, Typprüfung, 49/49 Prototyp-Tests, Backend-Tests, Demo-Build, 34/34 Klicktests der echten Demo). Commit `d1f6fbd` liegt auf `prototype/all-in-one` und `wip/prototyp-ki-einverstaendnis`, **nicht** auf `main`.
+- **Privates Artifact „BringMove All-in-One – Prototyp“:** https://claude.ai/artifact/5s217pAJMUy2rFkGUMAazf (Slug `27605c54-3661-4859-a52f-68170289147c`). Neu veröffentlichen mit `publish_files`, diesem Slug und allen Dateien aus `demo/prototype-dist` (alte `js/entry-*.js` entfernen).
+- Abweichungen vom Plan: `Toggle` im Prototyp-Kit hat zusätzlich `aria-checked` (für Tests und Screenreader); `stripMessage` in `persist.ts` entfernt Hausnummern auch mitten im Satz; eine Vorlage wird nie doppelt gesendet (Prüfung in `sendMessage`).
+- Nächster Schritt: **Stufe B** (nur fragen).
+
+## 3. Was noch fehlt (in dieser Reihenfolge) – erledigt, siehe oben
 Nur in `app/src/prototype/`, `app/src/prototype-root/`, `e2e/tests/prototype/` und `docs/PROTOTYP_ALL_IN_ONE.md` arbeiten.
 
 1. **Vorbereitete Buchung im Assistenten** (`screens/Assistant.tsx`, `ConfirmSheet`, ca. Zeile 397):
