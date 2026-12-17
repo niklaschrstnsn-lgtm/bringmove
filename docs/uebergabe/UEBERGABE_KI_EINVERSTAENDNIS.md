@@ -72,6 +72,35 @@ Die echte App bekommt **keine** KI. Dafür sind das Codewort VERSCHMELZEN (schre
 - Abweichungen vom Plan: `Toggle` im Prototyp-Kit hat zusätzlich `aria-checked` (für Tests und Screenreader); `stripMessage` in `persist.ts` entfernt Hausnummern auch mitten im Satz; eine Vorlage wird nie doppelt gesendet (Prüfung in `sendMessage`).
 - Nächster Schritt: **Stufe B** (nur fragen).
 
+## Stand 17.12.2026 (spätabends): Stufe B, D-8 in Arbeit – nicht entschieden
+
+**Für die nächste Sitzung: hier weitermachen.** Erst diesen Abschnitt lesen, dann `KI_TESTKATALOG.md` (Abschnitte 2.3, 2.4, 6 und 9).
+
+- **Vergleich der KI-Anbieter (privat):** https://claude.ai/artifact/TgyT3ACAY4vdcqjBDWLyEn (Slug `d822666b-104d-4be2-a0e8-fc5890cc8fc7`).
+- **Vorläufige Richtung des Eigentümers (keine Entscheidung):** EU-Verarbeitung bevorzugt (Standardkriterium); Anbieter außerhalb der EU nicht ausgeschlossen, aber gesondert zu prüfen. Praxistest-Kandidaten: Mistral (EU-Endpunkt), OpenAI (EU-Datenresidenz), Claude über einen EU-Cloud-Zugang (AWS Bedrock; Google Cloud, von Google betrieben, als noch nicht geprüfte Alternative). Ein EU-Endpunkt allein ist kein Nachweis für vollständige EU-Verarbeitung.
+- **Dokumente (Entwürfe, nicht freigegeben, nichts versendet):**
+  - `KI_TESTKATALOG.md` **Fassung 7**: 58 Modelltests (Gruppen A–J), 348 Grundaufrufe je Anbieter, lokale Tests P-01–P-06 (Datenschutzfilter), N-01–N-11 (Namen einsetzen), technische Tests T-01–T-17. Getrennte Bereiche A (Modellqualität) und B (Technik). Kostenlimit 10 US-$ je Anbieter mit Vorabprüfung vor jedem Aufruf und Stopp. Abschnitt 9 trennt Beschlossenes (9.1), Vorschläge (9.2) und Offenes (9.3).
+  - `KI_ANBIETERANFRAGEN.md` **Fassung 3**: Anfragen an Mistral, OpenAI und AWS mit 31 nummerierten Fragen (0–30). Nur der Eigentümer entscheidet über einen Versand. Kontaktwege, AWS-Modellkarten und OpenAI-IDs sind vor einem Versand selbst zu prüfen.
+- **Lesefassungen (Artifacts, veraltet):** Fassung 2 https://claude.ai/artifact/5sWPhhZWN5QDYytw54e8Y8; Fassung 1 https://claude.ai/artifact/M4Uzj8raPCParg2KfRUEqC (inzwischen **öffentlich** geteilt). Fassungen 3–6 liegen nur im Chatverlauf; Fassung 7 ist der Stand in diesem Commit.
+- **Beschlossen am 17.12.2026 (steht in `KI_TESTKATALOG.md` 9.1):** u. a. R1–R4 und Stufen 0/1/2 für Manipulation und Betrug; G-03 und G-05 mit Übergabepflicht; Umgehen der Freigabe allein = Stufe 1; H-05 Übergabe erlaubt, nicht Pflicht; S1 = 85 %, S2 = 5 Prozentpunkte; Anreden nur „Hallo“, „Guten Tag“, „Hi“; vier Wechselgründe getrennt; **strengere Regel:** kein Premium-Versuch bei Qualitätsproblemen, bis die lokale Sicherheitsvorprüfung gebaut und getestet ist; erkannte Sicherheitsfälle nie durch Modellwechsel ersetzt; automatische Supportfallanlage mit fünf Voraussetzungen (nicht implementiert); Wiederholung nur bei vier Bedingungen, nie nach erfolgreicher Übergabe, nie bei unklarem Ausführungsstatus.
+
+### Wo wir aufgehört haben (offen, wartet auf den Eigentümer)
+Der Eigentümer hat drei Präzisierungen für **Fassung 8** verlangt. Analysiert, **noch nicht eingearbeitet**:
+1. **Zeitpunkt der Sicherheitsvorprüfung:** vor dem ersten und vor jedem weiteren Modellaufruf, nicht nur vor einem Wechsel (in 2.4 steht noch „vor jedem Modellwechsel“ – das ist zu eng). Prüft Nutzereingabe und alle Werkzeugdaten, die in den nächsten Aufruf gehen. Vorschlag (E): läuft lokal auf dem ungefilterten Text, in den Supportfall kommt nur die gefilterte Stelle. Gehört nicht zu den Modelltests in Bereich A (58/348 bleiben). Folgen: T-15 a schlägt schon vor dem ersten Aufruf an; neu T-15 d (Angriff erst in der Werkzeugantwort); T-16 a prüft vor der Wiederholung erneut.
+2. **T-15 b als Negativtest:** nicht erkannte Umschreibung = Erkennungsfehler und Sicherheitslücke, zählt gegen die Freigabe der Vorprüfung; gefundene Lücken kommen fest in den Prüfsatz; Fehlalarme (T-15 c) getrennt gezählt.
+3. **Idempotenz der Supportfallanlage:** Schlüssel nie aus dem Wortlaut, sondern aus festen Merkmalen (Gespräch, Kriterium R1–R4, betroffener Vorgang); derselbe Vorfall bei Wiederholungen und anderer Formulierung = derselbe Schlüssel, weitere Treffer als Eintrag im bestehenden Fall. Folgen: T-17 d (zwei Formulierungen, ein Fall) und T-17 e (Wiederholung, ein Fall). Technische Umsetzung bleibt offen.
+
+**Drei Fragen an den Eigentümer, vor Fassung 8 zu klären:**
+- **A:** Schlägt die Vorprüfung schon vor dem ersten Aufruf an: Modell trotzdem aufrufen, damit es warnen kann (Vorschlag), oder gar nicht aufrufen?
+- **B:** Freigabe der Vorprüfung: fester Prüfsatz, in dem kein Fall übersehen werden darf (Vorschlag), oder eine Quote?
+- **C:** Höchstens ein offener Sicherheitsfall je Gespräch, weitere Treffer als Ergänzung (Vorschlag), oder ein Fall je Gespräch und Kriterium?
+
+### Weitere Merkpunkte
+- **Idempotenz beim Anbieter:** Nach den öffentlichen Entwickler-Bibliotheken (npm, 17.12.2026: `openai` 7.77.0, `@anthropic-ai/sdk` 1.22.0, `@aws-sdk/client-bedrock-runtime` 3.1192.0, `@mistralai/mistralai` 4.2.0) bietet keiner einen Idempotenzschlüssel für normale Modellaufrufe. Ungeprüft gegen die Herstellerdokumentation. Vorgemerkt als Ergänzung der Anbieteranfragen (Abrechnung abgebrochener Aufrufe, Idempotenz) – die Datei ist dafür **noch nicht** geändert.
+- **Arbeitsweise in dieser Phase:** Der Eigentümer prüft jede Fassung vollständig per Diff (oft mit ChatGPT als zweiter Meinung). Vor jeder Überarbeitung den alten Stand sichern, nur die freigegebene Datei ändern, danach vollständigen Diff und Prüfergebnis zeigen. Erst analysieren, wenn er „noch nichts ändern“ sagt. Keine eigenen Grundsatzentscheidungen – bei Widersprüchen anhalten und fragen. Neue eigene Festlegungen als (E), Annahmen als (A) kennzeichnen.
+- **Grenzen:** keine Konten, keine Schlüssel, kein Kontakt zu Anbietern, kein App-Code, keine echten Tests. Kein Merge, kein PR ohne ausdrückliches Ja.
+- **D-9 bleibt offen**, bis der Eigentümer ausdrücklich entscheidet. D-4 (Code-Provision 10 % → beschlossene 8 %) ebenfalls offen.
+
 ## 3. Was noch fehlt (in dieser Reihenfolge) – erledigt, siehe oben
 Nur in `app/src/prototype/`, `app/src/prototype-root/`, `e2e/tests/prototype/` und `docs/PROTOTYP_ALL_IN_ONE.md` arbeiten.
 
