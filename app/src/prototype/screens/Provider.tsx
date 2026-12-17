@@ -16,7 +16,7 @@ import { KIND_LABEL, MODES, SLOTS, type Mode, type Provider, type Slot } from '.
 import { shopById } from '../data/shops';
 import type { Match } from '../ai/matching';
 import { DECLINE_REASONS } from '../ai/network';
-import { FEE_OPEN, listingOf, PART_LABEL, type Invite, type Part, type Project } from '../project';
+import { FEE_OPEN, providerView, type Invite, type Part, type Project } from '../project';
 import { IconBubble, ProtoScreen, SubHeader } from '../components/Proto';
 import { PIcon } from '../components/ProtoIcon';
 import { Kicker, PriceBreakdown, Timeline } from '../components/Cards';
@@ -178,27 +178,37 @@ function MatchCard({ m, provider, sent, onOffer }: { m: Match; provider: Provide
   );
 }
 
-/** Einladung aus dem gegenseitigen Matching: Text, Gründe, Preis nach eigener Regel, Angebot oder Absage */
+/** Einladung aus dem gegenseitigen Matching: nur das, was der Anbieter vor der Buchung sehen darf (providerView) */
 function InviteCard({ pr, pt, iv, onOffer }: { pr: Project; pt: Part; iv: Invite; onOffer: () => void }) {
-  const { answerInvite } = useProto();
+  const { answerInvite, simTime } = useProto();
   const [decline, setDecline] = useState(false);
-  const c = pt.run?.invited.concat(pt.run.waiting).find(x => x.providerId === iv.providerId);
+  const v = providerView(pr, pt, iv);
+  const overdue = simTime > v.due;
   const mine = pt.offers.find(o => o.providerId === iv.providerId);
   const booked = !!pr.bookedAt;
-  const won = booked && pt.chosen === mine?.id;
+  const won = booked && !!mine && !pt.skipped && pt.chosen === mine.id;
+  const closed = iv.status === 'closed' || (iv.status === 'invited' && pt.skipped);
+  const status = won ? 'Gebucht' : booked && mine ? 'Nicht gewählt' : closed ? 'Nicht mehr benötigt' : booked ? 'Vergeben' : iv.status === 'offered' ? (iv.late ? 'Angebot gesendet (verspätet)' : 'Angebot gesendet') : iv.status === 'declined' ? 'Abgesagt' : 'Neu';
+  const open = iv.status === 'invited' && !booked && !closed;
   return (
     <Card padded style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Kicker>{`${PART_LABEL[pt.kind]} · Welle ${iv.wave}`}</Kicker>
+        <Kicker>{`${v.kind} · Runde ${v.wave}`}</Kicker>
         <View style={{ flex: 1 }} />
-        <Chip label={won ? 'Gebucht' : booked ? 'Vergeben' : iv.status === 'offered' ? 'Angebot gesendet' : iv.status === 'declined' ? 'Abgesagt' : 'Neu'} tone={won ? 'green' : booked || iv.status === 'declined' ? 'grey' : iv.status === 'offered' ? 'green' : 'blue'} />
+        <Chip label={status} tone={won ? 'green' : booked || closed || iv.status === 'declined' ? 'grey' : iv.status === 'offered' ? 'green' : 'blue'} />
       </View>
-      <T w="bold" size={16} color={C.navy}>{listingOf(pr).title}</T>
-      <T size={14}>{iv.text}</T>
-      {c && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{c.reasons.map(r => <Chip key={r} label={r} tone="grey" />)}</View>}
-      {c && <T size={13} color={C.muted}>{`Preis nach deiner eigenen Preisregel: ${money(c.price)} (${c.priceNote})`}</T>}
+      <T w="bold" size={16} color={C.navy}>{v.title}</T>
+      <T size={14}>{v.text}</T>
+      <T size={13} w="semibold" color={C.slate}>Warum bekomme ich das?</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{v.reasons.map(r => <Chip key={r} label={r} tone="grey" />)}</View>
+      <T size={13} color={C.muted}>{`Preis nach deiner eigenen Preisregel: ${money(v.price)} (${v.priceNote})`}</T>
+      {open && <T size={13} color={overdue ? C.orange : C.muted}>{overdue
+        ? `Die Antwortfrist (${hm(v.due)} Uhr, simuliert) ist abgelaufen. Du kannst trotzdem noch anbieten, solange die Kundin nicht gebucht hat – dein Angebot wird als „verspätet“ markiert.`
+        : `Antwort erwünscht bis ${hm(v.due)} Uhr (simuliert). Danach sucht BringMove evtl. weiter – dein Angebot kann trotzdem noch ankommen, solange nicht gebucht ist (dann als „verspätet“ markiert).`}</T>}
+      {closed && <T size={13} color={C.muted}>Die Kundin braucht diesen Teil nicht mehr. Du musst nichts tun.</T>}
+      <T size={12.5} color={C.muted}>Name, genaue Adresse und Kontaktdaten der Kundin siehst du erst nach einer Buchung.</T>
       {mine && <T size={13.5}>{`Dein Angebot: ${money(mine.price)} · ${mine.simulated ? 'automatisch simuliert' : 'Test – von dir abgegeben, niemand wurde benachrichtigt'}`}</T>}
-      {iv.status === 'invited' && !booked && (decline ? (
+      {open && (decline ? (
         <View style={{ gap: 6 }}>
           <T size={13.5} color={C.muted}>Warum nicht? (hilft, dir künftig Passenderes zu zeigen)</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -217,15 +227,15 @@ function InviteCard({ pr, pt, iv, onOffer }: { pr: Project; pt: Part; iv: Invite
 
 function InviteSheet({ pr, pt, iv, provider, onClose }: { pr: Project; pt: Part; iv: Invite; provider: Provider; onClose: () => void }) {
   const { answerInvite } = useProto();
-  const c = pt.run?.invited.concat(pt.run.waiting).find(x => x.providerId === iv.providerId);
-  const [price, setPrice] = useState(String(c?.price ?? ''));
-  const [note, setNote] = useState(pt.kind === 'transport' ? `Ich hole den Schrank ${pt.need?.slot ?? ''} ab und trage ihn hoch.` : `Ich baue den Schrank ${pt.need?.slot ?? ''} auf, Werkzeug bringe ich mit.`);
+  const v = providerView(pr, pt, iv);
+  const [price, setPrice] = useState(String(v.price));
+  const [note, setNote] = useState(pt.kind === 'transport' ? `Ich hole den Artikel ${pt.need?.slot ?? ''} ab und trage ihn hoch.` : `Ich baue den Artikel ${pt.need?.slot ?? ''} auf, Werkzeug bringe ich mit.`);
   const n = Number(price.replace(',', '.'));
   return (
     <Sheet visible onClose={onClose} title="Angebot senden"
       actions={<><Button label="Angebot senden (Test)" disabled={!(n > 0)} onPress={() => { answerInvite(pr.id, pt.id, provider.id, { price: n, note }); onClose(); }} /><Button label="Abbrechen" kind="link" onPress={onClose} /></>}>
-      <T w="bold" color={C.navy}>{`${PART_LABEL[pt.kind]}: ${listingOf(pr).title}`}</T>
-      {c && <Soft style={{ flexDirection: 'row', gap: 8, padding: 12 }}><PIcon name="sparkles" size={18} color={C.blue} /><T size={14} style={{ flex: 1 }}>{`Vorschlag aus deiner Preisregel: ${money(c.price)} (${c.priceNote}). Du kannst ihn frei ändern.`}</T></Soft>}
+      <T w="bold" color={C.navy}>{`${v.kind}: ${v.title}`}</T>
+      <Soft style={{ flexDirection: 'row', gap: 8, padding: 12 }}><PIcon name="sparkles" size={18} color={C.blue} /><T size={14} style={{ flex: 1 }}>{`Vorschlag aus deiner Preisregel: ${money(v.price)} (${v.priceNote}). Du kannst ihn frei ändern.`}</T></Soft>
       <Field label="Dein Preis (€)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix="€" />
       <Field label="Nachricht an die Kundin" value={note} onChangeText={setNote} multiline />
       <T size={13} color={C.muted}>{pt.kind === 'transport' ? 'Die Kundin zahlt zusätzlich 2,00 € Servicepauschale. Von deinem Preis gehen 10 % Provision an BringMove (Beispielrechnung).' : 'Eine BringMove-Gebühr für Montage ist noch nicht festgelegt. Die Kundin sieht deinen Preis und den Hinweis „Gebühr noch nicht festgelegt“.'}</T>

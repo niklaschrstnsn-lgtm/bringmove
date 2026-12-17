@@ -4,8 +4,10 @@
  *
  * Ablauf: 1. harte Prüfungen (Fähigkeit, Fahrzeug, Nachweise, Gebiet/Strecke, Zeitfenster, Pause, Tageslimit, Mindestbetrag)
  *         2. Gewichtung der übrigen (Nähe bzw. Strecke 30 · Bewertung 25 · Zuverlässigkeit 20 · Preis 15 · Nachweise 10)
- *         3. Einladung in Wellen (erst die besten zwei, weitere nur bei zu wenig Angeboten)
- *         4. Protokoll jeder Entscheidung mit Grund (für das Team prüfbar)
+ *         3. Einladung in Runden (rounds.ts): erst die besten drei, eine zweite Runde nur bei zu wenig Angeboten
+ *            (sofort, wenn alle geantwortet haben, sonst nach 30 Minuten) – mit erneuter Prüfung, höchstens zwei Runden
+ *         4. Protokoll jeder Entscheidung mit Grund (nur für das Team; Kundinnen sehen Gründe nur anonym zusammengefasst)
+ * Die Gewichtung ist eine NICHT VALIDIERTE ANNAHME (vor einem echten Start festzulegen).
  * Preise kommen immer aus der Preisregel des Anbieters. Niemand wird automatisch verpflichtet, die Kundin wählt selbst.
  */
 import { distKm } from '../data/shops';
@@ -20,11 +22,24 @@ export type Need = {
   size: 'XS' | 'S' | 'M' | 'L'; floor: number; lift: boolean; hours: number; slot: Slot; day: string;
 };
 export type Candidate = { providerId: string; score: number; reasons: string[]; price: number; priceNote: string; km: number; detourKm?: number };
-export type Excluded = { providerId: string; reason: string };
+/** Gruppen für die anonyme Zusammenfassung an Kundinnen. Persönliche Einstellungen der Anbieter (Pause, Tageslimit,
+ *  Kapazität, Mindestbetrag) fallen bewusst in eine gemeinsame Gruppe, damit niemand Rückschlüsse ziehen kann. */
+export type ExcludedGroup = 'skill' | 'proof' | 'area' | 'slot' | 'unavailable' | 'already';
+export const GROUP_LABEL: Record<ExcludedGroup, string> = {
+  skill: 'Leistung oder Fahrzeug passt nicht', proof: 'Nachweis fehlt', area: 'außerhalb des Einsatzgebiets',
+  slot: 'Zeitfenster passt nicht', unavailable: 'nimmt gerade keine weiteren Anfragen an', already: 'für diesen Teil schon eingeladen',
+};
+export type Excluded = { providerId: string; reason: string; group: ExcludedGroup };
 export type MatchRun = { invited: Candidate[]; waiting: Candidate[]; excluded: Excluded[]; rules: string[] };
 
-/** So viele Anbieter werden in der ersten Welle eingeladen */
-export const WAVE = 2;
+/** Höchstens so viele Anbieter je Runde – nur so viele, wie alle Prüfungen bestehen (nie aufgefüllt) */
+export const WAVE = 3;
+/** Antwortfrist einer Runde in Minuten (simulierte Uhr im Prototyp) */
+export const ROUND_MINUTES = 30;
+/** Ab so vielen Angeboten gibt es keine weitere Runde */
+export const MIN_OFFERS = 2;
+/** Höchstens so viele automatische Runden je Suche */
+export const MAX_ROUNDS = 2;
 /** Tätigkeiten, die nie über einfache Montage vermittelt werden (Sperrliste) */
 export const BLOCKED_WORK = ['Elektroanschlüsse', 'Wasser- und Gasanschlüsse', 'Arbeiten an tragenden Wänden'];
 
@@ -56,24 +71,30 @@ export function priceFor(c: Capability, p: Provider, n: Need): { price: number; 
 }
 
 /** Harte Prüfungen: erster Grund, der einen Anbieter ausschließt – sonst null */
-function hardCheck(p: Provider, c: Capability | undefined, n: Need, load: number): string | null {
-  if (!c) return 'Kein Matching-Profil hinterlegt';
-  if (!p.skills.includes(skillFor(n))) return `„${SKILL_LABEL[skillFor(n)]}“ nicht im Profil`;
-  if (n.kind === 'transport' && !(p.modes ?? []).some(m => MODES[m].maxSize === 'L' || n.size !== 'L')) return `Fahrzeug zu klein (${(p.modes ?? []).map(m => MODES[m].label).join(', ')})`;
-  if (n.kind === 'assembly' && !(c.proofs.trade && c.proofs.liability)) return 'Montage beim Kunden nur mit Gewerbe und Betriebshaftpflicht – Nachweis fehlt';
-  if (n.kind === 'transport' && !c.proofs.liability) return 'Haftpflicht-Nachweis für Möbeltransport fehlt';
-  if (c.prefs.paused) return 'Hat Einladungen pausiert';
+function hardCheck(p: Provider, c: Capability | undefined, n: Need, load: number): Omit<Excluded, 'providerId'> | null {
+  const no = (group: ExcludedGroup, reason: string) => ({ group, reason });
+  if (!c) return no('skill', 'Kein Matching-Profil hinterlegt');
+  if (!p.skills.includes(skillFor(n))) return no('skill', `„${SKILL_LABEL[skillFor(n)]}“ nicht im Profil`);
+  if (n.kind === 'transport' && !(p.modes ?? []).some(m => MODES[m].maxSize === 'L' || n.size !== 'L')) return no('skill', `Fahrzeug zu klein (${(p.modes ?? []).map(m => MODES[m].label).join(', ')})`);
+  if (n.kind === 'assembly' && !(c.proofs.trade && c.proofs.liability)) return no('proof', 'Montage beim Kunden nur mit Gewerbe und Betriebshaftpflicht – Nachweis fehlt');
+  if (n.kind === 'transport' && !c.proofs.liability) return no('proof', 'Haftpflicht-Nachweis für Möbeltransport fehlt');
+  if (c.prefs.paused) return no('unavailable', 'Hat Einladungen pausiert');
   const onRoute = c.route && c.route.slot === n.slot && detourKm(c.route, n) <= 3;
   const near = distKm(p, n.kind === 'transport' ? n.from : n.to) <= p.radiusKm;
-  if (!near && !onRoute) return `Außerhalb des Einsatzgebiets (${p.radiusKm} km)`;
-  if (!p.slots.includes(n.slot)) return `Zeitfenster ${n.slot} nicht in der Verfügbarkeit`;
-  if (load >= p.capacity) return 'Kapazität für den Tag ausgeschöpft';
-  if (c.sentToday >= c.prefs.maxPerDay) return `Tageslimit erreicht (${c.sentToday} von ${c.prefs.maxPerDay} Einladungen) – wird nicht gestört`;
-  if (priceFor(c, p, n).price < c.prefs.minEarn) return `Unter dem eigenen Mindestbetrag (${de(c.prefs.minEarn)} €)`;
+  if (!near && !onRoute) return no('area', `Außerhalb des Einsatzgebiets (${p.radiusKm} km)`);
+  if (!p.slots.includes(n.slot)) return no('slot', `Zeitfenster ${n.slot} nicht in der Verfügbarkeit`);
+  if (load >= p.capacity) return no('unavailable', 'Kapazität für den Tag ausgeschöpft');
+  if (c.sentToday >= c.prefs.maxPerDay) return no('unavailable', `Tageslimit erreicht (${c.sentToday} von ${c.prefs.maxPerDay} Einladungen) – wird nicht gestört`);
+  if (priceFor(c, p, n).price < c.prefs.minEarn) return no('unavailable', `Unter dem eigenen Mindestbetrag (${de(c.prefs.minEarn)} €)`);
   return null;
 }
 
-export function matchNeed(n: Need, providers: Provider[], caps: (id: string) => Capability | undefined, loadOf: (id: string) => number): MatchRun {
+/**
+ * Prüft und gewichtet alle Anbieter für einen Bedarf. `already` = für diesen Teil schon eingeladene Anbieter (in jeder
+ * früheren Runde oder Suche) – sie werden nie ein zweites Mal eingeladen. `invited` enthält höchstens WAVE Anbieter,
+ * und nur solche, die alle harten Prüfungen bestehen.
+ */
+export function matchNeed(n: Need, providers: Provider[], caps: (id: string) => Capability | undefined, loadOf: (id: string) => number, already: ReadonlySet<string> = new Set()): MatchRun {
   const pool = providers.filter(p => p.kind === (n.kind === 'transport' ? 'driver' : 'service'));
   const excluded: Excluded[] = [];
   const ok: { p: Provider; c: Capability; price: number; note: string; km: number; detour?: number }[] = [];
@@ -81,8 +102,9 @@ export function matchNeed(n: Need, providers: Provider[], caps: (id: string) => 
     const c = caps(p.id);
     // Wer die Fähigkeit gar nicht anbietet, erscheint nicht im Protokoll (wäre nur Rauschen)
     if (!p.skills.includes(skillFor(n)) && !c) continue;
+    if (already.has(p.id)) { excluded.push({ providerId: p.id, group: 'already', reason: 'Für diesen Teil schon eingeladen – keine zweite Einladung' }); continue; }
     const why = hardCheck(p, c, n, loadOf(p.id));
-    if (why) { excluded.push({ providerId: p.id, reason: why }); continue; }
+    if (why) { excluded.push({ providerId: p.id, ...why }); continue; }
     const { price, note } = priceFor(c!, p, n);
     const detour = c!.route && c!.route.slot === n.slot ? detourKm(c!.route, n) : undefined;
     ok.push({ p, c: c!, price, note, km: distKm(p, n.kind === 'transport' ? n.from : n.to), detour: detour != null && detour <= 3 ? detour : undefined });
@@ -107,8 +129,10 @@ export function matchNeed(n: Need, providers: Provider[], caps: (id: string) => 
     invited: cands.slice(0, WAVE), waiting: cands.slice(WAVE), excluded,
     rules: [
       'Harte Prüfungen: Fähigkeit, Fahrzeug, Nachweise, Gebiet oder feste Strecke, Zeitfenster, Kapazität, Pause, Tageslimit, Mindestbetrag',
-      'Gewichtung: Nähe/Strecke 30 · Bewertung 25 · Zuverlässigkeit 20 · Preis 15 · Nachweise 10',
-      `Erste Welle: die besten ${WAVE}. Weitere nur, wenn nach 30 Minuten weniger als 2 Angebote da sind`,
+      'Gewichtung (nicht validierte Annahme, vor dem Start festzulegen): Nähe/Strecke 30 · Bewertung 25 · Zuverlässigkeit 20 · Preis 15 · Nachweise 10',
+      `Je Runde höchstens ${WAVE} Einladungen – nur wer alle Prüfungen besteht, es wird nie aufgefüllt`,
+      `Zweite Runde nur bei weniger als ${MIN_OFFERS} Angeboten: sofort, wenn alle geantwortet haben, sonst nach ${ROUND_MINUTES} Minuten – mit erneuter Prüfung, zählt zum Tageslimit; höchstens ${MAX_ROUNDS} Runden`,
+      'Niemand wird für denselben Teil zweimal eingeladen – auch nicht bei erneuter Suche oder an einem neuen Tag',
       'Preise nur aus der Preisregel des Anbieters, nie aus dem Budget der Kundin',
       ...(n.kind === 'assembly' ? [`Sperrliste: ${BLOCKED_WORK.join(', ')} werden nicht vermittelt`] : []),
     ],
@@ -128,3 +152,10 @@ export function invitationText(p: Provider, n: Need, c: Candidate) {
 
 /** Gründe, mit denen ein Anbieter eine Einladung ablehnen kann (helfen dem Matching, keine Strafe) */
 export const DECLINE_REASONS = ['Keine Zeit', 'Zu weit weg', 'Preis passt nicht', 'Passt nicht zu meinem Fahrzeug/Werkzeug'];
+
+/** Anonyme Zusammenfassung für die Kundin: nur Anzahl je Gruppe, keine Namen, keine persönlichen Gründe */
+export function excludedSummary(excluded: Excluded[]): { label: string; n: number }[] {
+  const count = new Map<ExcludedGroup, number>();
+  for (const x of excluded) count.set(x.group, (count.get(x.group) ?? 0) + 1);
+  return [...count].map(([g, n]) => ({ label: GROUP_LABEL[g], n }));
+}

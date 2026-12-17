@@ -16,9 +16,9 @@ const input = { listingId: wardrobe.id, address: 'x', floor: 2, lift: false, day
 const [transport, assembly] = needsFor(input, wardrobe, 'Innenstadt');
 const run = (n: typeof transport) => matchNeed(n, PROVIDERS, capOf, () => 0);
 
-test('Transport: nur passende Fahrer, höchstens zwei in der ersten Welle', () => {
+test('Transport: nur passende Fahrer, höchstens drei in der ersten Runde', () => {
   const r = run(transport);
-  expect(r.invited.length).toBeLessThanOrEqual(2);
+  expect(r.invited.length).toBeLessThanOrEqual(3);
   expect(r.invited.length).toBeGreaterThan(0);
   for (const c of [...r.invited, ...r.waiting]) expect(providerById(c.providerId)!.kind).toBe('driver');
   // Rad- und Kurierfahrer ohne Möbeltransport werden mit Grund aussortiert

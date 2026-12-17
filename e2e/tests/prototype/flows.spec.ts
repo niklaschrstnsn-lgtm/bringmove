@@ -89,15 +89,36 @@ test('Rosen-Bestellung: Beteiligte reagieren automatisch und schreiben', async (
   await expect(page.getByText(/übernehme die Lieferung/)).toBeVisible({ timeout: 15_000 });
 });
 
-test('Projekt Kaufen – Liefern – Aufbauen: Einladungen, eigene Wahl, ein Bestätigen, getrennte Verträge', async ({ page }) => {
-  await start(page, '/project/new', true);
+/** Projekt anlegen: Beispieladresse, Zustimmung (ohne sie bleibt der Knopf gesperrt), Suche starten */
+async function newProject(page: Page) {
   await btn(page, 'Beispieladresse einsetzen').click();
-  await btn(page, 'BringMove sucht für dich').click();
+  const go = btn(page, 'BringMove sucht für dich');
+  await expect(go).toBeDisabled();
+  await expect(page.getByText('Anbieter sehen nicht:')).toBeVisible();
+  await expect(page.getByText('✗ Straße, Hausnummer und Postleitzahl')).toBeVisible();
+  await page.getByRole('switch', { name: /Passende Anbieter dürfen meine Anfrage sehen/ }).filter({ visible: true }).first().click();
+  await go.click();
   await expect(page.getByText('Dein Projekt')).toBeVisible();
+}
+const later30 = (page: Page) => btn(page, '30 Minuten weiter (Simulation)').click();
+
+test('Projekt Kaufen – Liefern – Aufbauen: Runden, verspätetes Angebot, eigene Wahl, ein Bestätigen, getrennte Verträge', async ({ page }) => {
+  await start(page, '/project/new', true);
+  await newProject(page);
+  await expect(page.getByText(/^Runde 1 von 2: 3 eingeladen/).first()).toBeVisible();
+  await expect(page.getByText(/Antwortfrist bis \d\d:\d\d Uhr \(simuliert\)/).first()).toBeVisible();
   const offers = page.getByRole('button', { name: /^Angebot von .* wählen$/ }).filter({ visible: true });
+  await expect.poll(() => offers.count(), { timeout: 30_000 }).toBe(2);
+  // Kundensicht: Nicht-Eingeladene nur anonym zusammengefasst – keine Namen, keine persönlichen Gründe
+  await expect(page.getByText(/^Nicht eingeladen: .*nimmt gerade keine weiteren Anfragen an/).first()).toBeVisible();
+  for (const hidden of [/Kemal/, /Tageslimit/, /Lena K\./, /Ali S\./, /Yılmaz/]) await expect(page.getByText(hidden).filter({ visible: true })).toHaveCount(0);
+  // 30 Minuten weiter: Runde 2 lädt nur Neue ein, das verspätete Angebot geht ein und ist gekennzeichnet
+  await later30(page);
+  await expect(page.getByText(/^Runde 2 von 2/).first()).toBeVisible();
   await expect.poll(() => offers.count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
+  await expect(page.getByText('Verspätet eingegangen').first()).toBeVisible();
   await expect(page.getByText('Simuliert (automatisch)').first()).toBeVisible();
-  const book = btn(page, /Wähle je Teil ein Angebot/);
+  const book = btn(page, /Wähle je Teil ein Angebot oder lass ihn weg/);
   await expect(book).toBeDisabled();
   await btn(page, /Angebot von Sven T\. wählen/).click();
   await btn(page, /Angebot von Montage Becker wählen/).click();
@@ -111,21 +132,106 @@ test('Projekt Kaufen – Liefern – Aufbauen: Einladungen, eigene Wahl, ein Bes
   await btn(page, 'Zahlungspflichtig buchen (Test)').click();
   await expect(page.getByText('Testbelege je Teil')).toBeVisible();
   await expect(page.getByText('Testbeleg – keine Zahlung, kein Vertrag')).toHaveCount(3);
-  // Protokoll: aussortierte Anbieter mit Grund (nur für das Team)
-  await btn(page, /Warum diese Anbieter/).click();
-  await expect(page.getByText(/✗ Kemal/).first()).toBeVisible();
+  // Team-Protokoll (nur fürs Team): Namen, Gründe, beide Runden, keine Doppel-Einladung
+  await btn(page, /Team-Protokoll/).click();
+  await expect(page.getByText(/✗ Kemal A\.: Tageslimit/).first()).toBeVisible();
+  await expect(page.getByText(/Suche 1 · Runde 2/).first()).toBeVisible();
+  await expect(page.getByText(/schon eingeladen – keine zweite Einladung/).first()).toBeVisible();
+  await expect(page.getByText(/Verspätetes Angebot von Weber Transporte/)).toBeVisible();
 });
 
-test('Anbieter: Einladung bekommen, selbst Angebot senden oder mit Grund absagen', async ({ page }) => {
+test('B1: niemand meldet sich → verspätetes Angebot annehmen, Aufbau weglassen, nur Kauf und Transport buchen', async ({ page }) => {
   await start(page, '/project/new');
+  await newProject(page);
+  const projectUrl = page.url();
+  await later30(page);
+  await expect(page.getByText(/^Runde 2 von 2/).first()).toBeVisible();
+  await later30(page);
+  await expect(page.getByText(/hat sich niemand gemeldet/)).toHaveCount(2);
+  await expect(btn(page, /Wähle je Teil ein Angebot oder lass ihn weg/)).toBeDisabled();
+  // Später entscheiden: Projekt bleibt erhalten
+  await btn(page, 'Später entscheiden').click();
+  await expect(page.getByText(/Du entscheidest später/)).toBeVisible();
+  // Sven sendet nach Ablauf der Frist noch ein Angebot – solange nicht gebucht ist, geht es ein
+  await page.goto(`${BASE}/provider`);
+  await btn(page, 'Als Sven T. ansehen').click();
+  await expect(page.getByText(/Transport · Runde 1/i)).toBeVisible();
+  await expect(page.getByText(/Die Antwortfrist .* ist abgelaufen/)).toBeVisible();
+  await btn(page, 'Angebot senden').click();
+  await btn(page, 'Angebot senden (Test)').click();
+  await expect(page.getByText(/Angebot gesendet \(verspätet\)/)).toBeVisible();
+  await page.goto(projectUrl);
+  await expect(page.getByText('Verspätet eingegangen')).toBeVisible();
+  await btn(page, /Angebot von Sven T\. wählen/).click();
+  // Aufbau weglassen → kein Auftrag, kein Vertrag, kein Preisanteil; „Doch nicht weglassen“ geht zurück
+  await btn(page, 'Diesen Teil weglassen').click();
+  await expect(page.getByText(/Weggelassen – dafür entsteht kein Auftrag, kein Vertrag und kein Preisanteil/)).toBeVisible();
+  await btn(page, 'Doch nicht weglassen').click();
+  await btn(page, 'Diesen Teil weglassen').click();
+  await btn(page, /Prüfen und buchen/).click();
+  await expect(page.getByText(/Vertrag 2: Transport mit Sven T\./i)).toBeVisible();
+  await expect(page.getByText(/Vertrag 3/)).toHaveCount(0);
+  await expect(page.getByText('Aufbau: weggelassen – kein Vertrag, kein Auftrag, kein Preis.')).toBeVisible();
+  await expect(page.getByText('noch nicht festgelegt').filter({ visible: true })).toHaveCount(0);
+  await btn(page, 'Zahlungspflichtig buchen (Test)').click();
+  await expect(page.getByText('Testbeleg – keine Zahlung, kein Vertrag')).toHaveCount(2);
+  await page.goto(`${BASE}/orders`);
+  await expect(page.getByText(/Transport: Kleiderschrank/).first()).toBeVisible();
+  await expect(page.getByText(/Aufbau: Kleiderschrank/)).toHaveCount(0);
+  // Der Monteur sieht: nicht mehr benötigt
+  await page.goto(`${BASE}/provider`);
+  await btn(page, 'Als Montage Becker ansehen').click();
+  await expect(page.getByText('Nicht mehr benötigt')).toBeVisible();
+  await expect(btn(page, 'Angebot senden')).toHaveCount(0);
+});
+
+test('B1: erneut suchen nur mit Zustimmung, ohne schon Eingeladene erneut anzufragen', async ({ page }) => {
+  await start(page, '/project/new');
+  await newProject(page);
+  await later30(page);
+  await later30(page);
+  await expect(page.getByText(/hat sich niemand gemeldet/)).toHaveCount(2);
+  await btn(page, 'Erneut suchen (anderer Tag oder Zeitfenster)').click();
+  const go = btn(page, 'Suche starten');
+  await expect(go).toBeDisabled();
+  await btn(page, 'Samstag').click();
+  await btn(page, '16–18 Uhr').click();
+  await page.getByRole('switch', { name: /Passende Anbieter dürfen meine Anfrage sehen/ }).filter({ visible: true }).last().click();
+  await go.click();
+  await expect(page.getByText(/^Runde 1 von 2 · Suche 2: 1 eingeladen/)).toBeVisible();
+  await btn(page, /Team-Protokoll/).first().click();
+  await expect(page.getByText(/Suche 2 · Runde 1/)).toBeVisible();
+  await expect(page.getByText(/✓ Nadine F\./)).toBeVisible();
+  await expect(page.getByText(/✗ Sven T\.: Für diesen Teil schon eingeladen/).last()).toBeVisible();
+});
+
+test('Keine zweite Suche für denselben Artikel und Tag', async ({ page }) => {
+  await start(page, '/project/new');
+  await newProject(page);
+  await page.goto(`${BASE}/project/new`);
   await btn(page, 'Beispieladresse einsetzen').click();
-  await btn(page, 'BringMove sucht für dich').click();
+  await page.getByRole('switch', { name: /Passende Anbieter dürfen meine Anfrage sehen/ }).filter({ visible: true }).first().click();
+  await expect(page.getByText(/läuft schon eine Suche/)).toBeVisible();
+  await expect(btn(page, 'BringMove sucht für dich')).toBeDisabled();
+  await btn(page, 'Zur laufenden Suche').click();
   await expect(page.getByText('Dein Projekt')).toBeVisible();
+});
+
+test('Anbieter: Einladung ohne Adresse, mit Begründung, selbst Angebot senden oder mit Grund absagen', async ({ page }) => {
+  await start(page, '/project/new');
+  await newProject(page);
   const projectUrl = page.url();
   await page.goto(`${BASE}/provider`);
   await btn(page, 'Als Montage Becker ansehen').click();
   await expect(page.getByText('Einladungen', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Aufbau · Runde 1/i)).toBeVisible();
+  await expect(page.getByText('Warum bekomme ich das?')).toBeVisible();
   await expect(page.getByText(/Preis nach deiner eigenen Preisregel/)).toBeVisible();
+  await expect(page.getByText(/Antwort erwünscht bis/)).toBeVisible();
+  // vor der Buchung: keine Straße, keine Hausnummer, keine PLZ
+  const body = await page.locator('body').innerText();
+  expect(body).not.toContain('Musterweg');
+  expect(body).not.toContain('64283');
   await btn(page, 'Angebot senden').click();
   await expect(page.getByText(/BringMove-Gebühr für Montage ist noch nicht festgelegt/)).toBeVisible();
   await btn(page, 'Angebot senden (Test)').click();

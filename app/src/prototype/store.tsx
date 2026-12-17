@@ -9,13 +9,14 @@ import { Platform } from 'react-native';
 import type { Offer } from './ai/proposals';
 import type { Slots } from './ai/intents';
 import { OPEN_REQUESTS, type Listing, type OpenRequest } from './data/listings';
-import { PROVIDERS, providerById, providerForShop, type Provider } from './data/providers';
+import { PROVIDERS, providerById, providerForShop, type Provider, type Slot } from './data/providers';
 import { productById, shopById } from './data/shops';
 import { SERVICE_FEE } from './config';
 import type { ProtoIconName } from './components/ProtoIcon';
 import type { Capability } from './data/capabilities';
-import { invitationText, matchNeed } from './ai/network';
-import { capWith, listingOf, needsFor, type Project, type ProjectInput } from './project';
+import { capWith, listingOf, needsFor, type Part, type Project, type ProjectInput } from './project';
+import { answerPart, progressPart, searchAgain, sentCounter, simDay, skipPart, startPart, type InviteLogEntry, type RoundEnv } from './rounds';
+import { simReply } from './data/simulation';
 import { LISTINGS } from './data/listings';
 import { forStorage, isExpired } from './persist';
 import { resetConsent } from './ai/consent';
@@ -47,9 +48,47 @@ type State = {
   auto: boolean;
   /** Anlage der Demo-Daten – 7 Tage danach werden sie automatisch gelöscht */
   createdAt: number;
+  /** Simulierte Uhr: so viele Minuten ist der Prototyp der echten Zeit voraus („30 Minuten weiter“) */
+  clockMin: number;
+  /** Kalendertag der simulierten Uhr (für Tageslimits) */
+  day: string;
+  /** Einladungsprotokoll: wer an welchem Tag eingeladen wurde – Grundlage für das Tageslimit, ohne Daten der Kundin */
+  inviteLog: InviteLogEntry[];
 };
 const KEY = 'bringmove.prototype.v1';
-const initial = (): State => ({ orders: [], requests: OPEN_REQUESTS, offers: [], profiles: {}, dismissed: [], listings: [], providerId: 'shp-blumenhaus', projects: [], caps: {}, auto: true, createdAt: Date.now() });
+const initial = (): State => ({ orders: [], requests: OPEN_REQUESTS, offers: [], profiles: {}, dismissed: [], listings: [], providerId: 'shp-blumenhaus', projects: [], caps: {}, auto: true, createdAt: Date.now(), clockMin: 0, day: simDay(Date.now()), inviteLog: [] });
+/** Zeitpunkt der simulierten Uhr (nur in Ereignissen und Effekten aufrufen, nicht beim Zeichnen) */
+const simNow = (s: State) => Date.now() + (s.clockMin ?? 0) * 60_000;
+/** Umgebung für die Vermittlungsrunden aus dem aktuellen Zustand */
+function envOf(s: State, now: number): RoundEnv {
+  return {
+    providers: PROVIDERS.map(p => ({ ...p, ...s.profiles[p.id] })),
+    caps: capWith(s.caps),
+    load: id => s.orders.filter(o => !finished(o) && roleIn(o, id)).length,
+    sentOn: sentCounter(s.inviteLog ?? [], simDay(s.createdAt)),
+    now,
+  };
+}
+const logFor = (projectId: string, partId: string, ids: string[], now: number): InviteLogEntry[] => ids.map(providerId => ({ providerId, day: simDay(now), projectId, partId }));
+/** Alle offenen Suchen weiterführen (zweite Runde, Ende ohne Angebot) – Runden laufen auch ohne Automatikmodus */
+function progressAll(s: State, now: number): State {
+  let log: InviteLogEntry[] = [];
+  let changed = false;
+  const projects = s.projects.map(pr => {
+    if (pr.bookedAt) return pr;
+    const parts = pr.parts.map(pt => {
+      // jede Runde mit dem Stand inklusive der gerade eben vergebenen Einladungen prüfen (Tageslimit)
+      const r = progressPart(pt, envOf({ ...s, inviteLog: [...(s.inviteLog ?? []), ...log] }, now));
+      if (r.part !== pt) changed = true;
+      log = [...log, ...logFor(pr.id, pt.id, r.invited, now)];
+      return r.part;
+    });
+    return parts.some((x, i) => x !== pr.parts[i]) ? { ...pr, parts } : pr;
+  });
+  const day = simDay(now);
+  if (!changed && day === s.day) return s;
+  return { ...s, projects, day, inviteLog: [...(s.inviteLog ?? []), ...log] };
+}
 
 function load(): State {
   if (Platform.OS !== 'web') return initial();
@@ -57,7 +96,7 @@ function load(): State {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<State>;
-      if (!isExpired(saved.createdAt, Date.now())) return { ...initial(), ...saved };
+      if (!isExpired(saved.createdAt, Date.now())) return { ...initial(), ...saved, projects: (saved.projects ?? []).filter(pr => pr.parts.every(pt => pt.invites.every(iv => iv.cand))) };
       localStorage.removeItem(KEY); // Frist abgelaufen (oder alte Daten ohne Datum): automatisch gelöscht
     }
   } catch { /* privat-Modus */ }
@@ -177,8 +216,18 @@ type Ctx = State & {
   setAuto: (v: boolean) => void;
   capFor: (id: string) => Capability | undefined;
   updateCap: (id: string, patch: Partial<Capability>) => void;
-  createProject: (input: ProjectInput) => Project;
+  /** ohne ausdrückliche Zustimmung (consent) wird niemand eingeladen – dann entsteht kein Projekt (null) */
+  createProject: (input: ProjectInput, consent: boolean) => Project | null;
   answerInvite: (projectId: string, partId: string, providerId: string, offer: { price: number; note: string } | { decline: string }, simulated?: boolean) => void;
+  /** simulierte Uhr vorstellen (z. B. 30 Minuten) – danach werden fällige Runden geprüft */
+  advanceClock: (minutes: number) => void;
+  /** aktuelle simulierte Uhrzeit (aktualisiert alle 5 s und beim Vorstellen der Uhr) */
+  simTime: number;
+  /** B1: Teil weglassen, erneut suchen (mit erneuter Zustimmung), später entscheiden */
+  skipProjectPart: (projectId: string, partId: string) => void;
+  undoSkip: (projectId: string, partId: string) => void;
+  searchPartAgain: (projectId: string, partId: string, day: string, slot: Slot, consent: boolean) => void;
+  decideLater: (projectId: string, partId: string) => void;
   chooseOffer: (projectId: string, partId: string, offerId: string) => void;
   bookProject: (projectId: string) => void;
 };
@@ -248,54 +297,63 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
   const setAuto = useCallback((v: boolean) => setState(s => ({ ...s, auto: v })), []);
 
   /* ---------- Projekte & gegenseitiges Matching ---------- */
-  const capFor = useMemo(() => capWith(state.caps), [state.caps]);
+  // Matching-Profil mit dem aktuellen Tageszähler (Beispielwert am ersten Tag + Einladungsprotokoll)
+  const capFor = useMemo(() => {
+    const base = capWith(state.caps); const sent = sentCounter(state.inviteLog ?? [], simDay(state.createdAt));
+    return (id: string) => { const c = base(id); return c && { ...c, sentToday: sent(id, state.day) }; };
+  }, [state.caps, state.inviteLog, state.createdAt, state.day]);
   const updateCap = useCallback((id: string, patch: Partial<Capability>) => setState(s => ({ ...s, caps: { ...s.caps, [id]: { ...s.caps[id], ...patch, prefs: { ...(s.caps[id]?.prefs ?? {}), ...(patch.prefs ?? {}) } as Capability['prefs'] } } })), []);
 
-  const createProject = useCallback((input: ProjectInput) => {
+  const createProject = useCallback((input: ProjectInput, consent: boolean): Project | null => {
+    if (!consent) return null; // ohne Zustimmung keine Einladung
+    // läuft für denselben Artikel und Tag schon eine Suche, wird niemand ein zweites Mal angefragt
+    if (state.projects.some(x => !x.bookedAt && x.listingId === input.listingId && x.day === input.day)) return null;
     const l = LISTINGS.find(x => x.id === input.listingId)!;
-    const now = Date.now();
+    const now = simNow(state);
     const toDistrict = 'Innenstadt';
-    const caps = capWith(state.caps);
-    const load = (id: string) => state.orders.filter(o => !finished(o) && roleIn(o, id)).length;
-    const bumped: Record<string, number> = {};
-    const parts = needsFor(input, l, toDistrict).map((need, i) => {
-      const run = matchNeed(need, providers, caps, load);
-      const invites = run.invited.map(c => { bumped[c.providerId] = (bumped[c.providerId] ?? 0) + 1; return { providerId: c.providerId, wave: 1, at: now, status: 'invited' as const, text: invitationText(providerById(c.providerId)!, need, c) }; });
-      return { id: `pt-${i + 1}`, kind: need.kind, title: need.kind === 'transport' ? 'Transport' : 'Aufbau', need, run, invites, offers: [] };
+    const id = newId('pj');
+    let log: InviteLogEntry[] = [];
+    const parts: Part[] = needsFor(input, l, toDistrict).map((need, i) => {
+      const pt: Part = { id: `pt-${i + 1}`, kind: need.kind, title: need.kind === 'transport' ? 'Transport' : 'Aufbau', need, invites: [], offers: [] };
+      const r = startPart(pt, envOf({ ...state, inviteLog: [...(state.inviteLog ?? []), ...log] }, now), consent);
+      log = [...log, ...logFor(id, pt.id, r.invited, now)];
+      return r.part;
     });
     const pr: Project = {
-      id: newId('pj'), title: `${l.title}: kaufen, ${input.selfPickup ? 'selbst abholen' : 'liefern'}${input.withAssembly ? ', aufbauen' : ''}`, createdAt: now, listingId: l.id,
+      id, title: `${l.title}: kaufen, ${input.selfPickup ? 'selbst abholen' : 'liefern'}${input.withAssembly ? ', aufbauen' : ''}`, createdAt: now, listingId: l.id,
       address: input.address, toDistrict, floor: input.floor, lift: input.lift, day: input.day, selfPickup: input.selfPickup, withAssembly: input.withAssembly,
-      parts: [{ id: 'pt-0', kind: 'purchase', title: 'Kauf', invites: [], offers: [] }, ...parts],
+      parts: [{ id: 'pt-0', kind: 'purchase', title: 'Kauf', invites: [], offers: [] }, ...parts], consentAt: now,
     };
-    setState(s => {
-      const caps2 = { ...s.caps };
-      for (const [id, n] of Object.entries(bumped)) { const c = capWith(s.caps)(id); if (c) caps2[id] = { ...s.caps[id], sentToday: c.sentToday + n }; }
-      return { ...s, projects: [pr, ...s.projects], caps: caps2 };
-    });
+    setState(s => ({ ...s, projects: [pr, ...s.projects], day: simDay(now), inviteLog: [...(s.inviteLog ?? []), ...log] }));
     return pr;
-  }, [state.caps, state.orders, providers]);
+  }, [state]);
 
-  const answerInvite = useCallback<Ctx['answerInvite']>((projectId, partId, providerId, ans, simulated = false) => setState(s => ({
-    ...s, projects: s.projects.map(pr => pr.id !== projectId ? pr : {
-      ...pr, parts: pr.parts.map(pt => {
-        if (pt.id !== partId) return pt;
-        const invites = pt.invites.map(iv => iv.providerId !== providerId ? iv : { ...iv, status: 'decline' in ans ? 'declined' as const : 'offered' as const, reason: 'decline' in ans ? ans.decline : undefined });
-        const offers = 'decline' in ans ? pt.offers : [...pt.offers.filter(o => o.providerId !== providerId), { id: newId('pof'), providerId, price: ans.price, note: ans.note, at: Date.now(), simulated }];
-        // Zweite Welle: alle haben geantwortet, aber weniger als 2 Angebote → nächste passende Anbieter einladen
-        let next = invites;
-        if (invites.every(iv => iv.status !== 'invited') && offers.length < 2 && pt.run && pt.need) {
-          const waiting = pt.run.waiting.filter(c => !invites.some(iv => iv.providerId === c.providerId));
-          const wave = Math.max(...invites.map(iv => iv.wave)) + 1;
-          next = [...invites, ...waiting.slice(0, 2).map(c => ({ providerId: c.providerId, wave, at: Date.now(), status: 'invited' as const, text: invitationText(providerById(c.providerId)!, pt.need!, c) }))];
-        }
-        return { ...pt, invites: next, offers };
-      }),
-    }),
-  })), []);
+  /** einen Teil eines Projekts ändern und danach fällige Runden prüfen */
+  const withPart = useCallback((projectId: string, partId: string, fn: (pt: Part, s: State, now: number) => { part: Part; invited: string[] }) => setState(s => {
+    const pr = s.projects.find(x => x.id === projectId);
+    if (!pr || pr.bookedAt) return s; // nach der Buchung ändert sich nichts mehr
+    const now = simNow(s);
+    let added: InviteLogEntry[] = [];
+    const projects = s.projects.map(x => x.id !== projectId ? x : { ...x, parts: x.parts.map(pt => {
+      if (pt.id !== partId) return pt;
+      const r = fn(pt, s, now);
+      added = logFor(projectId, partId, r.invited, now);
+      return r.part;
+    }) });
+    return progressAll({ ...s, projects, inviteLog: [...(s.inviteLog ?? []), ...added] }, now);
+  }), []);
+
+  const answerInvite = useCallback<Ctx['answerInvite']>((projectId, partId, providerId, ans, simulated = false) =>
+    withPart(projectId, partId, (pt, _s, now) => ({ part: answerPart(pt, providerId, ans, now, simulated, () => newId('pof')), invited: [] })), [withPart]);
+  const skipProjectPart = useCallback((projectId: string, partId: string) => withPart(projectId, partId, (pt, _s, now) => ({ part: skipPart(pt, now), invited: [] })), [withPart]);
+  const undoSkip = useCallback((projectId: string, partId: string) => withPart(projectId, partId, pt => ({ part: { ...pt, skipped: false }, invited: [] })), [withPart]);
+  const decideLater = useCallback((projectId: string, partId: string) => withPart(projectId, partId, pt => ({ part: { ...pt, later: true }, invited: [] })), [withPart]);
+  const searchPartAgain = useCallback((projectId: string, partId: string, day: string, slot: Slot, consent: boolean) =>
+    withPart(projectId, partId, (pt, s, now) => searchAgain(pt, day, slot, envOf(s, now), consent)), [withPart]);
+  const advanceClock = useCallback((minutes: number) => setState(s => { const next = { ...s, clockMin: (s.clockMin ?? 0) + minutes }; return progressAll(next, simNow(next)); }), []);
 
   const chooseOffer = useCallback((projectId: string, partId: string, offerId: string) => setState(s => ({
-    ...s, projects: s.projects.map(pr => pr.id !== projectId ? pr : { ...pr, parts: pr.parts.map(pt => pt.id !== partId ? pt : { ...pt, chosen: offerId }) }),
+    ...s, projects: s.projects.map(pr => pr.id !== projectId || pr.bookedAt ? pr : { ...pr, parts: pr.parts.map(pt => pt.id !== partId || pt.skipped || !pt.offers.some(o => o.id === offerId) ? pt : { ...pt, chosen: offerId }) }),
   })), []);
 
   const bookProject = useCallback((projectId: string) => setState(s => {
@@ -304,8 +362,9 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     const now = Date.now();
     const l = listingOf(pr);
     const made: Order[] = [];
+    if (!pr.parts.every(pt => pt.kind === 'purchase' || pt.skipped || pt.chosen)) return s;
     const parts = pr.parts.map(pt => {
-      if (pt.kind === 'purchase') return pt;
+      if (pt.kind === 'purchase' || pt.skipped) return pt; // weggelassen: kein Auftrag, kein Vertrag, kein Preis
       const off = pt.offers.find(o => o.id === pt.chosen); if (!off) return pt;
       const p = providerById(off.providerId)!;
       const isT = pt.kind === 'transport';
@@ -340,18 +399,28 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
       const key = n ? `${o.id}:${n.key}` : '';
       if (n && !t.has(key)) t.set(key, setTimeout(() => advance(o.id, n.key), n.key.endsWith('accept') ? 2500 : 4000));
     }
-    // eingeladene Anbieter antworten (außer dem Konto, das du gerade im Anbieterbereich selbst nutzt)
+    // eingeladene Anbieter antworten nach ihrem simulierten Verhalten (außer dem Konto, das du gerade selbst nutzt)
+    const now = Date.now() + state.clockMin * 60000; // simulierte Uhr (wie simNow)
     state.projects.forEach(pr => pr.parts.forEach(pt => pt.invites.forEach((iv, i) => {
-      if (iv.status !== 'invited' || iv.providerId === state.providerId || pr.bookedAt) return;
-      const key = `${pr.id}:${pt.id}:${iv.providerId}`;
+      if (iv.status !== 'invited' || iv.providerId === state.providerId || pr.bookedAt || pt.skipped) return;
+      const r = simReply(iv.providerId);
+      if (r.kind === 'silent' || (r.kind === 'late' && now <= iv.due)) return;
+      const key = `${pr.id}:${pt.id}:${iv.providerId}:${iv.search}`;
       if (t.has(key)) return;
-      const c = pt.run?.invited.concat(pt.run.waiting).find(x => x.providerId === iv.providerId);
-      t.set(key, setTimeout(() => answerInvite(pr.id, pt.id, iv.providerId, { price: c?.price ?? 0, note: inviteNote(pt.kind, iv.providerId) }, true), 2200 + i * 1600));
+      const ans = r.kind === 'decline' ? { decline: r.reason } : { price: iv.cand.price, note: inviteNote(pt.kind, iv.providerId) };
+      t.set(key, setTimeout(() => answerInvite(pr.id, pt.id, iv.providerId, ans, true), 2200 + i * 1600));
     })));
-  }, [state.auto, state.orders, state.projects, state.providerId, advance, answerInvite]);
+  }, [state.auto, state.orders, state.projects, state.providerId, state.clockMin, advance, answerInvite]);
   useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
+  // Uhr der Vermittlung: fällige Runden auch ohne Klick prüfen (echte Zeit läuft mit)
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    const h = setInterval(() => { setTick(Date.now()); setState(s => progressAll(s, simNow(s))); }, 5000);
+    return () => clearInterval(h);
+  }, []);
+  const simTime = tick + (state.clockMin ?? 0) * 60_000;
 
-  const value: Ctx = { ...state, provider, providers, setProvider, updateProfile, placeOrder, advance, simulateNext, postRequest, sendOffer, acceptProviderOffer, dismiss, addListing, reset, setAuto, capFor, updateCap, createProject, answerInvite, chooseOffer, bookProject };
+  const value: Ctx = { ...state, provider, providers, setProvider, updateProfile, placeOrder, advance, simulateNext, postRequest, sendOffer, acceptProviderOffer, dismiss, addListing, reset, setAuto, capFor, updateCap, createProject, answerInvite, chooseOffer, bookProject, advanceClock, simTime, skipProjectPart, undoSkip, searchPartAgain, decideLater };
   return <ProtoCtx.Provider value={value}>{children}</ProtoCtx.Provider>;
 }
 
