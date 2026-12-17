@@ -9,6 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), 'bm-webapp-'));
 writeFileSync(join(dir, 'index.html'), '<!doctype html><html><head><title>BringMove</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js" defer></script></body></html>');
 mkdirSync(join(dir, '_expo/static/js/web'), { recursive: true });
 writeFileSync(join(dir, '_expo/static/js/web/entry-abc.js'), 'console.log(1)');
+writeFileSync(join(dir, 'sw.js'), 'self.addEventListener("push", () => {})');
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.WEBAPP_DIR = dir;
@@ -35,6 +36,8 @@ test('Alte App-Versionen: HTML nie zwischenspeichern, aktuelles JS-Paket in /api
   }
   const meta = (await app.inject({ url: '/api/meta' })).json();
   assert.equal(meta.webBundle, '/_expo/static/js/web/entry-abc.js');
+  // Service Worker für Push-Mitteilungen: immer frisch, damit Änderungen sofort ankommen
+  const sw = await app.inject({ url: '/app/sw.js' }); assert.equal(sw.statusCode, 200); assert.equal(sw.headers['cache-control'], 'no-store');
 });
 
 test('Mit Web-App führt der Bestätigungslink in die App (/app/email-confirm)', async () => {

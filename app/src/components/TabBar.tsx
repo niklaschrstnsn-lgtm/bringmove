@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { C } from '@/lib/theme';
 import { Icon, IconFill, type IconName } from './Icon';
-import { Sheet, T } from './ui';
+import { MAX_W, Sheet, T } from './ui';
 import { useSession } from '@/lib/session';
 
 /** Props wie BottomTabBarProps im Expo Router (SDK 58): Tabs werden über navigateToTab(routeKey) gewechselt */
@@ -45,7 +45,9 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   };
   return (
     <>
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+    <View style={{ paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+    {/* am Computer so breit wie der Inhalt (MAX_W), nicht über den ganzen Bildschirm verteilt */}
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
         const color = off ? C.disabled : on ? C.blue : C.navy;
@@ -71,6 +73,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
           </Pressable>
         );
       })}
+    </View>
     </View>
     <Sheet visible={pick} onClose={() => setPick(false)} title="Was möchtest du machen?">
       <T color={C.muted}>Wähle aus, wie BringMove dir helfen soll.</T>

@@ -70,7 +70,7 @@ export async function api<T = any>(method: string, path: string, body?: any): Pr
 export const get = <T = any>(p: string) => api<T>('GET', p);
 export const post = <T = any>(p: string, b: any = {}) => api<T>('POST', p, b);
 export const patch = <T = any>(p: string, b: any = {}) => api<T>('PATCH', p, b);
-export const del = <T = any>(p: string) => api<T>('DELETE', p);
+export const del = <T = any>(p: string, b?: any) => api<T>('DELETE', p, b);
 export const put = <T = any>(p: string, b: any = {}) => api<T>('PUT', p, b);
 
 /** Lädt ein lokales Foto (uri) hoch und liefert die Upload-ID */

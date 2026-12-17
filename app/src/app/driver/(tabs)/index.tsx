@@ -11,6 +11,7 @@ import { useRideLocation } from '@/lib/location';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
 import { TradeUploadCard } from '@/components/TradeInfo';
+import { PushCard } from '@/components/PushCard';
 import { ago, dmy, money, carryShort, greeting, isoDate, sizeName } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
@@ -123,6 +124,7 @@ export default function DriverHome() {
   const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Fahrt' : `Geplante Fahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
+  const pushPrompt = <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />;
   const greet = <View style={{ gap: 4, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 36 }}>{greeting(now, me?.firstName)}</T><T w="bold" size={19} color={C.navy}>Bereit für deine nächste Fahrt?</T><T size={16} color={C.muted}>Neue Transportanfragen in deiner Nähe.</T></View>;
   const lockCard = (t: string) => <Soft style={{ alignItems: 'center', gap: 6 }}><Icon name="lock" size={30} /><T w="bold" size={22} color={C.navy}>Offline</T><T color={C.muted} center>{t}</T></Soft>;
   const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : 'Du erhältst keine neuen Anfragen.' });
@@ -178,7 +180,7 @@ export default function DriverHome() {
     const a = toDrop ? r.drop : r.pickup;
     const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
     return (
-      <Screen header={header} onRefresh={refreshAll}>{greet}
+      <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 6-stelligen Übergabe-Code geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
@@ -198,7 +200,7 @@ export default function DriverHome() {
   }
   // Teamfahrer: keine Angebote, kein Online-Schalter, kein Verdienst – das Unternehmen teilt Fahrten zu
   if (me?.employer) return (
-    <Screen header={header} onRefresh={refreshAll}>{greet}
+    <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}
       <Card padded style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={24} color={C.blue} /><T w="bold" size={17} color={C.navy}>{`Du fährst für ${me.employer.name}`}</T></View>
         <T size={14}>Dein Unternehmen teilt dir Fahrten zu. Du bekommst eine Benachrichtigung, sobald eine neue Fahrt für dich da ist.</T>
@@ -208,14 +210,14 @@ export default function DriverHome() {
   );
   const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
   if (!d.online) return (
-    <Screen header={header}>{greet}{directList}{plannedList}{segment}{listingCard}
+    <Screen header={header}>{greet}{pushPrompt}{directList}{plannedList}{segment}{listingCard}
       <Soft style={{ alignItems: 'center', gap: 14, paddingVertical: 24 }}><Icon name="wifiOff" size={64} /><T w="semibold" size={19} color={C.navy} center>Du bist offline und{'\n'}erhältst keine neuen Anfragen.</T><Button label="Online gehen" onPress={() => setOnline(true)} style={{ alignSelf: 'stretch' }} /></Soft>
       <Overview count={d.completedRides} />
     </Screen>
   );
   const jobs = market.data ?? [];
   return (
-    <Screen header={header} onRefresh={refreshAll}>{greet}{directList}{plannedList}{segment}
+    <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}{directList}{plannedList}{segment}
       {listingCard}
       <SectionHeader title="Neue Aufträge" />
       {jobs.length ? <>{jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>
