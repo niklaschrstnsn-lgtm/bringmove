@@ -23,7 +23,7 @@
 Erstes Mitarbeiterkonto auf dem Server: `cd backend && npm run staff:create -- <E-Mail> <Vorname> <Nachname> owner` (Passwort wird abgefragt).
 
 ## Offen / später
-- **Übrige Uploads** (Artikelfotos, Abhol-/Übergabefotos, Fotos in Support-Fällen) sind weiterhin über `/uploads/<zufälliger Name>` ohne Anmeldung abrufbar. Ausweis, Selfie und Gewerbenachweis sind seit 30.11.2026 gesperrt und nur über die Konsole (ab Administration) abrufbar. Später: auch Abhol-/Übergabe- und Fall-Fotos nur mit Berechtigung ausliefern.
+- **Übrige Uploads** (Artikelfotos, Abhol-/Übergabefotos, Fotos in Support-Fällen) sind weiterhin über `/uploads/<zufälliger Name>` ohne Anmeldung abrufbar. Ausweis, Selfie und Gewerbenachweis sind seit 30.11.2026 gesperrt und nur über die Konsole (ab Administration) abrufbar. Später: auch Abhol-/Übergabe- und Fall-Fotos nur mit Berechtigung ausliefern. **Analyse 17.12.2026:** `docs/FOTOSCHUTZ_ANALYSE.md` – offen: Ausweisfotos sind öffentlich, bis die Anmeldung eingereicht ist (bei Abbruch dauerhaft); Kontolöschung entfernt keine Prüfunterlagen; Ablage unverschlüsselt.
 - Zwei-Faktor-Anmeldung für die Support-Konsole (TOTP) – empfohlen, bevor weitere Mitarbeitende Zugang bekommen.
 - Löschfristen: Support-Fälle, Chats, Fotos und Audit-Protokoll brauchen definierte Aufbewahrungsfristen (mit Anwalt/Datenschutz festlegen, dann automatisch löschen). Benachrichtigungen werden bereits nach 90 Tagen gelöscht.
 - Drosselung auch für Kunden-Login und Uploads (derzeit nur Passwort-vergessen und Konsole).
