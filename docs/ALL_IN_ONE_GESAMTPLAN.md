@@ -8,7 +8,8 @@
 **Kennzeichnung:**
 - **[Code]** = im Code auf `main` (`bdf67e8`) vorhanden. Das sagt nichts darüber, ob es getestet oder im Live-Betrieb geprüft ist.
 - **[Code + Test]** = im Code vorhanden, und im Repo gibt es dafür automatische Backend-Tests (Testdateien in Klammern, Namen ohne `.test.ts`). Ob die Tests jede Einzelheit der Zeile abdecken, wurde **nicht** im Einzelnen geprüft.
-- **[ungeprüft]** = nur aus der Doku bekannt, nicht selbst im Code nachgesehen und nicht im Betrieb geprüft.
+- **[Code ungeprüft]** = nur aus der Doku bekannt, im Code nicht selbst nachgesehen.
+- **[Betrieb ungeprüft]** = im Code vorhanden, aber nicht im Live-Betrieb geprüft (z. B. ob Nachrichten tatsächlich ankommen).
 - **[Sim]** = nur im Prototyp, mit Beispieldaten.
 - **[fehlt]** = gibt es nicht.
 - **A** = Annahme. **E** = Einschätzung, keine Messung.
@@ -22,7 +23,7 @@
 | Backend-Integrationstests + Typprüfung | `bdf67e8`, selbst ausgeführt am 17.12.2026 | 178 von 178 bestanden, Typprüfung ohne Fehler |
 | App-Lint und -Typprüfung, Demo-Build, Klicktests (e2e) | **nicht** auf `bdf67e8` ausgeführt | Zuletzt grün auf dem Prototyp-Branch. Dessen Basis ist `c8cdfc0`, also **ohne** #104–#109, u. a. ohne `refunds.ts`, `webpush.ts` und deren Klicktests (`rueckforderung.spec.ts`, `refund.spec.ts`). |
 | Prototyp | `prototype/all-in-one` bei `769a7ab` | Bestandsaufnahme und 43 Prototyp-Klicktests grün. Spätere Commits auf dem Branch ändern nur Dokumentation. |
-| Live-Betrieb auf Render | – | [ungeprüft], nur aus der Doku bekannt |
+| Live-Betrieb auf Render | – | [Betrieb ungeprüft], nur aus der Doku bekannt |
 
 ---
 
@@ -55,8 +56,8 @@ Vorschlag: Ein Dokument wird führend, die anderen verweisen darauf (siehe Phase
 | Transport | **[Code + Test]** (flow, listings, assembly, issues, refunds, refunds-migration; für die Live-Ortung `tracking.ts` keine eigene Testdatei gefunden) Anfrage → Angebote → Auswahl → „Zahlungspflichtig buchen“ → Abholung mit Code → Live-Ortung (`tracking.ts`) → Übergabe; Festpreis-Angebote + Direktbuchung (`listings.ts`); Montage als Fahrer-Option (`orders.assembly`); Anzeigen-Link (`adlink.ts`); Probleme am Abhol-/Lieferort (`issues.ts`); Erstattungen mit Verantwortung und Stellungnahme (`refunds.ts`) | [Sim] Transport als Projektteil |
 | Preise | **[Code + Test]** (payments, flow, modes) 10 % Provision + 2 € Servicepauschale, Mindestpreis, Richtwert | [Sim] Preisregel je Anbieter (Grundpreis/km/Stockwerk, Stundensatz) |
 | Marktplatz | **[Code + Test]** (market, purchaseflow, sellerpay, listing, extras, moderation) Biete/Suche, Kauf v2, private Zahlung, Plattformzahlung im **Testmodus**, Verkäufer-Auszahlung, Händler, Werbung, Suchaufträge, Transport aus Kauf | [Sim] Beispiel-Inserate |
-| Zahlung | **[Code + Test, nur Testmodus]** (payments, purchaseflow, sellerpay) `payments.ts`, `marketpay.ts`, Belege; **Mollie Connect nicht angeschlossen** (laut Doku 503, [ungeprüft]) | [Sim] Testbelege, nichts wird bezahlt |
-| Kommunikation | **[Code + Test]** (push, webpush, sms, email, limits; Versand im Live-Betrieb [ungeprüft]) Chats, Benachrichtigungen, Push (nativ + Web Push neu), SMS/E-Mail über Brevo, Sammel-E-Mail, Kontaktdaten-Hinweis | [Sim] simulierte Nachrichten |
+| Zahlung | **[Code + Test, nur Testmodus]** (payments, purchaseflow, sellerpay) `payments.ts`, `marketpay.ts`, Belege; **Mollie Connect nicht angeschlossen** (im Code nachgesehen: `sellerpay.ts` lehnt Auszahlungen mit `PAYMENT_PROVIDER=mollie` ab; `payments.ts` kennt für die Kundenzahlung keinen Mollie-Weg, bei diesem Wert bliebe sie im Testmodus, gekennzeichnet als „Testzahlung“; [Betrieb ungeprüft]) | [Sim] Testbelege, nichts wird bezahlt |
+| Kommunikation | **[Code + Test]** (push, webpush, sms, email, limits; [Betrieb ungeprüft]: ob Nachrichten im Live-Betrieb ankommen, nicht selbst geprüft) Chats, Benachrichtigungen, Push (nativ + Web Push neu), SMS/E-Mail über Brevo, Sammel-E-Mail, Kontaktdaten-Hinweis | [Sim] simulierte Nachrichten |
 | Vertrauen | **[Code + Test]** (profile, staff, twofactor, moderation) Bewertungen, Vertrauensprofil (`profile.ts`), Meldungen, Support-Fälle, Konsole mit Rollen, Audit, 2FA | [Sim] Begründungen „Warum bekomme ich das?“ |
 | Betrieb | **[Code + Test]** (backup, privacy-cleanup, cockpit, campaigns, waitlist, extras, limits) Jobs, Drosselung, Sicherungen, Löschfristen, Datenauskunft, Cockpit, Werbe-Auswertung, Warteliste | – |
 | Matching | **[Code + Test, nur Transport]** (availability, modes, flow, push) `notifyNearby` + `fitsSchedule` + `fittingModes`: Fahrer werden informiert, ohne Runden, ohne Tageslimit, ohne Begründung | [Sim] beidseitig, harte Prüfungen, 3 je Runde, 2 Runden, Tageslimit, Team-Protokoll, B1 (Phase 4a) |
@@ -231,7 +232,7 @@ Jeder Schritt ist markiert: **[Code]** gibt es im Code auf `main` (ob getestet: 
 6. **Offen:** Gebührenmodell (Provision lässt sich bei hohen Werten schwer durchsetzen, ein Abo wäre eine Alternative), Haftung für „geprüft“-Etiketten, Umgehung nach dem ersten Kontakt.
 
 ### 4.4 Private Alltagshilfe
-1. Eingabe in der Normal- oder Senioren-Ansicht: Einkaufen begleiten, Arzttermin, Glühbirne wechseln. Eine Angehörigen-Funktion ist **nicht geplant**, Hilfe gibt es nur über den Support-Chat der App (Entscheidung zur Senioren-Ansicht, 17.12.2026, PR #109) [Mockups auf `main`].
+1. Eingabe in der Normal- oder Senioren-Ansicht: Einkaufen begleiten, Arzttermin, Glühbirne wechseln. Eine Angehörigen-Funktion ist **nicht geplant**, Hilfe gibt es innerhalb der App über den Support-Chat und die KI-Hilfe (Entscheidung zur Senioren-Ansicht, 17.12.2026, PR #109) [Mockups auf `main`].
 2. **Sicherheitsstufe hoch:**
    - geprüfte Identität;
    - Führungszeugnis bei Zugang zur Wohnung;
@@ -388,7 +389,7 @@ Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln fr
 | 1 | **Prototyp-Branch:** Die Regel in `VERSCHMELZEN.md` („keine Änderungen am Branch `prototype/all-in-one`“) gilt nur für das Verschmelzen selbst. Bis dahin wird am Prototyp gemäß den bisherigen Freigaben weitergearbeitet. |
 | 2 | **Planungsgrundlage:** Die `ALL_IN_ONE`-Dateien mit diesem Gesamtplan sind führend. `MASTERPLAN.md` und `KI_ASSISTENT_PLAN.md` verweisen darauf. |
 | 3 | **Mehrere Rollen pro Konto:** später – erst nach dem tatsächlichen Transport-Start integrieren. Vorher kein Umbau. |
-| 4 | **Montage:** Die Kundin entscheidet zwischen „Fahrer mit Aufbauhilfe“ und „eigenständiger Monteur“. Beide Leistungen dürfen nicht gleichzeitig gebucht und berechnet werden. |
+| 4 | **Montage:** Die Kundschaft wählt zwischen „Fahrer mit Aufbauhilfe“ und „eigenständiger Monteur“. Beide Leistungen dürfen nicht gleichzeitig gebucht und berechnet werden. |
 | 5 | **Servicepauschale:** 2 € einmal pro Projekt, unabhängig von der Anzahl der Teile – und nur, wenn tatsächlich ein Transport über BringMove vermittelt wird. Projekt ohne Transport (z. B. Kauf + Selbstabholung + eigenständiger Monteur): keine Servicepauschale. |
 | 6 | **Reihenfolge:** (1) Transport tatsächlich starten · (2) parallel den Prototyp fertigstellen (Phase 4b, 5, 6) · (3) danach das gemeinsame Backend-Fundament · (4) Montage als erste neue Kategorie · (5) weitere Kategorien später. |
 
