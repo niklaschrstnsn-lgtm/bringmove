@@ -3,6 +3,8 @@
 **Stand:** 16.12.2026 · **Status:** Entwurf zur Diskussion, nichts davon ist in der bestehenden App aktiviert.
 **Zugehörig:** [Marktstart Darmstadt](ALL_IN_ONE_MARKTSTART.md) · [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md) · [Recht & Sicherheit](ALL_IN_ONE_RECHT.md)
 
+> **Hinweis (17.12.2026):** Führende Planungsgrundlage ist der [Gesamtplan](ALL_IN_ONE_GESAMTPLAN.md) mit den Entscheidungen des Eigentümers (Abschnitt 9) und der beschlossenen Reihenfolge. Dieses Konzept bleibt als Hintergrund gültig; wo es abweicht, gilt der Gesamtplan.
+
 Kennzeichnung: **A** = Annahme (unbekannt, vor Entscheidungen messen oder einholen). **E** = Einschätzung, keine Messung.
 
 ---

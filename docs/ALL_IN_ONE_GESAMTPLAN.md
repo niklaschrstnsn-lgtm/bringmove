@@ -1,0 +1,383 @@
+# BringMove als All-in-One-Plattform: Gesamtplan
+
+**Führende Planungsgrundlage** (Entscheidung des Eigentümers, 17.12.2026). `MASTERPLAN.md` und `KI_ASSISTENT_PLAN.md` verweisen hierher.
+**Stand:** 17.12.2026 · Grundlage der Bestandsaufnahme: `main` (Stand `b5f3830`) und Branch `prototype/all-in-one` (Stand `769a7ab`).
+**Status:** Planung. Beschlossen sind nur die Entscheidungen in Abschnitt 9; alles andere ist Vorschlag, nichts davon ist gebaut oder aktiviert.
+**Zugehörig:** [Konzept](ALL_IN_ONE_KONZEPT.md) · [Marktstart](ALL_IN_ONE_MARKTSTART.md) · [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md) · [Recht & Sicherheit](ALL_IN_ONE_RECHT.md) · Prototyp: `docs/PROTOTYP_ALL_IN_ONE.md` und `docs/PROTOTYP_VERBESSERUNGSPLAN.md` (nur auf dem Branch `prototype/all-in-one`)
+
+**Kennzeichnung:**
+- **[echt]** = im regulären Backend auf `main` vorhanden und dort getestet.
+- **[Sim]** = nur im Prototyp, mit Beispieldaten.
+- **[fehlt]** = gibt es nicht.
+- **[ungeprüft]** = nicht selbst geprüft.
+- **A** = Annahme. **E** = Einschätzung, keine Messung.
+
+Die Tests auf dem neuesten `main` (`b5f3830`, mit #104–#108) wurden für diesen Plan nicht selbst ausgeführt; die letzten Läufe waren auf dem Prototyp-Branch. Den Live-Betrieb auf Render kenne ich nur aus der Doku.
+
+---
+
+## 0. Vorab: ein Widerspruch in der Doku (geklärt am 17.12.2026, siehe Abschnitt 9)
+
+Auf `main` steht in `docs/VERSCHMELZEN.md` (16./17.12., aus einer anderen Sitzung): „Bis dahin: … **keine Änderungen am Branch `prototype/all-in-one`** …“.
+
+Gleichzeitig wurden die Phasen 1–4a auf genau diesem Branch ausdrücklich vom Eigentümer freigegeben. Die direkten Freigaben gelten. Die Regel sollte aber angepasst werden, sonst blockiert sie Phase 4b–6 oder führt in späteren Sitzungen zu Verwirrung. Gemeint ist wohl: Der Branch wird **beim Verschmelzen** nur gelesen.
+
+Außerdem gibt es inzwischen drei Plan-Dokumente nebeneinander:
+- `MASTERPLAN.md` (`main`)
+- `KI_ASSISTENT_PLAN.md` + `VERSCHMELZEN.md` (`main`)
+- `ALL_IN_ONE_*.md` (nur Prototyp-Branch)
+
+Vorschlag: Ein Dokument wird führend, die anderen verweisen darauf (siehe Phase 0 unten).
+
+**Geklärt:** Die Regel in `VERSCHMELZEN.md` gilt nur für das Verschmelzen (Entscheidung 1). Führend ist dieser Gesamtplan mit den `ALL_IN_ONE`-Dateien (Entscheidung 2).
+
+---
+
+## 1. Ist-Zustand
+
+### 1.1 Was es schon gibt
+
+| Bereich | Reguläres Backend + App (`main`) | Prototyp |
+|---|---|---|
+| Konten & Rollen | **[echt]** Kunde, Fahrer, Unternehmen (= Fahrerkonto mit Firma), Teamfahrer (`team.ts`), Google-Login, Einladungscode, AGB-Fassungen (`terms.ts`); kein Mehrfachrollen-Konto (Entscheidung 06.12.) | [Sim] Konto mit mehreren Rollen (nur Ansicht) |
+| Anbieter prüfen | **[echt]** Ausweis/Selfie (manuelle Freigabe), Führerschein, Kleingewerbe + Versicherungsbestätigung (`trade.ts`), Fahrzeugkatalog, Transportarten Auto/Lastenrad/Rad/Fuß (`modes.ts`) | [Sim] Nachweise Gewerbe/Haftpflicht für Monteure |
+| Gebiet & Zeit | **[echt]** ganz Deutschland per PLZ, Servicegebiete, Einsatzradius, Verfügbarkeit/Abwesenheit, Doppelbuchungsschutz (`slotTaken`), Team-Kapazität | [Sim] Radius, Zeitfenster, Kapazität, feste Strecken |
+| Transport | **[echt]** Anfrage → Angebote → Auswahl → „Zahlungspflichtig buchen“ → Abholung mit Code → Live-Ortung (`tracking.ts`) → Übergabe; Festpreis-Angebote + Direktbuchung (`listings.ts`); Montage als Fahrer-Option (`orders.assembly`); Anzeigen-Link (`adlink.ts`); Probleme am Abhol-/Lieferort (`issues.ts`); Erstattungen mit Verantwortung und Stellungnahme (`refunds.ts`) | [Sim] Transport als Projektteil |
+| Preise | **[echt]** 10 % Provision + 2 € Servicepauschale, Mindestpreis, Richtwert | [Sim] Preisregel je Anbieter (Grundpreis/km/Stockwerk, Stundensatz) |
+| Marktplatz | **[echt]** Biete/Suche, Kauf v2, private Zahlung, Plattformzahlung im **Testmodus**, Verkäufer-Auszahlung, Händler, Werbung, Suchaufträge, Transport aus Kauf | [Sim] Beispiel-Inserate |
+| Zahlung | **[echt im Testmodus]** `payments.ts`, `marketpay.ts`, Belege; **Mollie Connect nicht angeschlossen** (laut Doku 503) | [Sim] Testbelege, nichts wird bezahlt |
+| Kommunikation | **[echt]** Chats, Benachrichtigungen, Push (nativ + Web Push neu), SMS/E-Mail über Brevo, Sammel-E-Mail, Kontaktdaten-Hinweis | [Sim] simulierte Nachrichten |
+| Vertrauen | **[echt]** Bewertungen, Vertrauensprofil (`profile.ts`), Meldungen, Support-Fälle, Konsole mit Rollen, Audit, 2FA | [Sim] Begründungen „Warum bekomme ich das?“ |
+| Betrieb | **[echt]** Jobs, Drosselung, Sicherungen, Löschfristen, Datenauskunft, Cockpit, Werbe-Auswertung, Warteliste | – |
+| Matching | **[echt, nur Transport]** `notifyNearby` + `fitsSchedule` + `fittingModes`: Fahrer werden informiert, ohne Runden, ohne Tageslimit, ohne Begründung | [Sim] beidseitig, harte Prüfungen, 3 je Runde, 2 Runden, Tageslimit, Team-Protokoll, B1 (Phase 4a) |
+| Mehrere Dienstleister | **[echt]** nur Kauf + Transport (`linkTransport`) | [Sim] Projekt Kauf + Transport + Aufbau, getrennte Verträge |
+| Geschäfte (Blumen usw.) | **[fehlt]** | [Sim] Beispiel-Läden, Rosen-Ablauf mit Selbstabholung |
+| Dienstleistungen (Reinigung, Garten, Handwerk, Hilfe) | **[fehlt]** | [Sim] Kategorien, Absichten, Beispiel-Anbieter |
+| KI | **[fehlt]**, nur Konzept (`KI_ASSISTENT_PLAN.md`) | [Sim] regelbasiert + Claude nur im Artifact nach Zustimmung, Sprache, Vorlesen |
+| Senioren-Ansicht | **[fehlt]**, Mockups + Entscheidungen auf `main` (`docs/senioren/`, „Sie“, eigene Farben) | [Sim] erster Entwurf (`Extras.tsx`) |
+
+### 1.2 Was nur Simulation ist
+Alles im Prototyp:
+- Anbieter, Läden, Produkte, Preise, Antworten (`data/simulation.ts`);
+- Uhr, Tageslimits (je Browser), Zahlungen, Belege, Nachrichten;
+- die „KI“ ohne Claude (Regeln).
+
+Auf `main` ist die Zahlung echt programmiert, aber nur im Testmodus.
+
+### 1.3 Was doppelt existiert (wichtig für die Architektur)
+
+1. **Drei Auswahl-Logiken im Prototyp:**
+   - `ai/proposals.ts`: Kundenseite, Pakete;
+   - `ai/matching.ts`: Anbieterseite „Für dich vorgeschlagen“, eigene Punkte 45/25/20/10;
+   - `ai/network.ts` + `rounds.ts`: Projekt-Einladungen.
+
+   Dazu kommt eine vierte im Backend (`notifyNearby`). Ziel: **eine** Vermittlungs-Engine.
+2. **Zwei Wege zum Möbelkauf mit Lieferung im Prototyp:** Assistent („Kaufen und liefern lassen“ → Order) und Projektformular (→ Projekt mit Teilen).
+3. **Zwei Arten Angebot im Anbieterbereich:** offene Anfragen (`sendOffer`) und Einladungen (`answerInvite`).
+4. **Montage zweimal:** als Fahrer-Option (`orders.assembly`, echt) und als eigener Monteur-Teil (Sim). Bei einer Zusammenführung darf sie nie doppelt berechnet werden.
+5. **Kategorien dreimal:** `domain.ts CATEGORIES` (echt, Format fest wegen Website), Marktplatz-Kategorien `CATEGORY_ATTRS` (echt) und `data/categories.ts` (Sim).
+6. **Datenschutz-Filter zweimal:** `contact.ts` (echt) und `persist.ts`/`maskPrivate` (Sim).
+7. **UI-Kit doppelt**, bewusst seit Phase 3: `kit/ui.tsx` als Kopie von `components/ui.tsx`.
+8. **Zwei Senioren-Entwürfe:** Prototyp vs. Mockups. Laut `main`-Doku gelten die Mockups.
+9. **Plan-Doku dreifach**, siehe Abschnitt 0.
+
+### 1.4 Was für die vollständige Plattform fehlt
+- **Allgemeines Anbietermodell:** Dienstleister, Helfer, Läden, Firmen anderer Branchen. Heute ist jeder Anbieter technisch ein Fahrer.
+- **Fähigkeiten-/Leistungskatalog** mit Regeln je Kategorie: Nachweise, Sperrliste, Preisarten.
+- **Allgemeine Bedarfe** außer Transport, Buchungen für Dienstleistungen (Termin, Stundensatz, Kostenvoranschlag, Wiederholung) und Projekte mit mehreren Teilen und Abhängigkeiten.
+- **Engine mit Runden, Tageslimit, Protokoll und Begründungen** im Backend, Einladungsprotokoll als Tabelle.
+- **Shop-Katalog** mit Bestand und Aktualität, Abholung im Laden, verderbliche Ware.
+- **Echte Zahlung:** Mollie Connect mit getrennten Posten je Teil, Auszahlungen an Private und Firmen.
+- **Weitere Prüfungen:** Handwerksrolle, Führungszeugnis bei Zugang zu Wohnungen, Versicherung je Kategorie.
+- **KI-Dienst** (`assistant.ts`, `/api/ai/*`), Senioren-Ansicht, Angehörige mit Rechten.
+- **Storno, Ersatzanbieter und Teilerstattung je Projektteil** (Prototyp-Phase 5).
+- **Recht:** AGB je Rolle/Kategorie, DSFA für Matching, P2B-/§ 312l-Ranking-Transparenz, DAC7.
+
+---
+
+## 2. Zielarchitektur: ein System für alle Anbieter und Kategorien
+
+### 2.1 Kernobjekte
+
+```
+Konto ─┬─ Fähigkeiten (Kunde, Verkäufer, Fahrer, Dienstleister, Helfer, Geschäft) je mit Prüfstatus
+       └─ Organisation (Firma, Laden) mit Mitgliedern  ← Muster aus companies/team.ts
+
+Kategorie (Baum)  ── Regeln: nötige Nachweise · erlaubte Preisarten · Sperrliste · Sicherheitsstufe ·
+                     Vertragsvorlage · Gebührenregel (versioniert) · Matching-Gewichte (versioniert)
+
+Anbieter-Leistung = Fähigkeit × Kategorie
+   ├─ Preisregel   (fest | Grundpreis+km | Stundensatz+Mindestzeit | je Stück | „nur Kostenvoranschlag“)
+   ├─ Gebiet       (Radius | PLZ-Liste | feste Strecke)          ← area.ts, serviceareas.ts
+   ├─ Verfügbarkeit + Kapazität                                  ← availability.ts, teamCapacity
+   ├─ Nachweise                                                  ← documents.ts, trade.ts
+   └─ Einstellungen (max. Einladungen/Tag, Mindestbetrag, sofort/gesammelt, Pause)
+
+Bedarf (Need)  ── Kategorie, strukturierte Angaben, Zeitfenster, Ort öffentlich = Stadtteil / privat = Adresse
+Vorgang (Projekt) ── 1..n Teile mit Abhängigkeiten („Aufbau nach Lieferung“, „Abholung nach Bezahlung im Laden“)
+Teil ── Vermittlungslauf → Einladungen (Runden) → Angebote → Wahl der Kundin
+     ── Buchung = eigener Vertrag  →  Ausführung (Status, Codes, Ortung)  →  Abschluss
+     ── Zahlungsposten · Auszahlung · Beleg · Bewertung · Problem/Erstattung je Teil
+```
+
+### 2.2 Abbildung auf Bestehendes (nur additiv, nichts umbauen)
+
+| Teil-Art | Speicherort | Status |
+|---|---|---|
+| Transport | `orders` + `offers` (unverändert) | echt |
+| Marktplatzkauf | `purchases` (unverändert) | echt |
+| Kauf woanders | `adUrl` am Transport (unverändert) | echt |
+| Dienstleistung | **neu** `bookings` + `booking_offers` | fehlt |
+| Ladenkauf | **neu** `shop_orders` (oder später) | fehlt |
+| Klammer | **neu** `projects` + `project_parts (kind, ref_id, depends_on)` | fehlt |
+| Vermittlung | **neu** `needs`, `match_runs`, `match_invites` (Einladungsprotokoll, Tageslimit), `provider_prefs` | fehlt |
+| Fähigkeiten | **neu** `user_capabilities`, `provider_offerings`; `users.role` bleibt Hauptrolle | fehlt; Mehrfachrollen erst nach dem Transport-Start (Entscheidung 3) |
+
+Alles über **neue** Migrationen am Ende von `MIGRATIONS`, jede einzeln vom Eigentümer freigegeben. Neue Endpunkte kommen unter eigenen Pfaden; bestehende bleiben unverändert.
+
+### 2.3 Zusammenspiel in einem Satz
+Die Kundin äußert einen Bedarf. Ein **Rezept** (Vorlage, keine KI) zerlegt ihn in Teile. Jeder Teil durchläuft dieselbe Engine. Die Kundin wählt je Teil selbst und bestätigt **einmal**. Daraus entstehen getrennte Verträge mit getrennten Posten, Belegen, Stornos und Bewertungen.
+
+---
+
+## 3. Intelligente Vermittlung in beide Richtungen
+
+### 3.1 Eine Engine, Kategorie-Bausteine
+- **Gemeinsamer Ablauf**, den es im Prototyp schon gibt und der portierbar ist (`rounds.ts` ist bewusst eine reine Funktion):
+  1. harte Prüfungen;
+  2. Gewichtung, nur für die Reihenfolge;
+  3. Runde mit höchstens 3 Einladungen;
+  4. Frist;
+  5. Neuprüfung;
+  6. zweite Runde;
+  7. B1;
+  8. Protokoll mit Gründen;
+  9. anonyme Zusammenfassung für die Kundin.
+- **Kategorie-Bausteine** liefern nur eigene Prüfungen und die Preisberechnung:
+  - Transport: `fittingModes`, Fahrzeug, `fitsSchedule`, `slotTaken`, Mindestpreis, also die heutige Backend-Logik;
+  - Montage: Gewerbe + Haftpflicht, Sperrliste Elektro/Wasser/Gas;
+  - Handwerk: Handwerksrolle für Anlage-A-Gewerke;
+  - Alltagshilfe: Ausweis + Führungszeugnis bei Wohnungszugang;
+  - Laden: Produkt vorrätig + Öffnungszeit.
+- **Gewichte je Kategorie versioniert.** Bis Pilotdaten da sind, sind sie nicht validierte Annahmen.
+
+### 3.2 Richtung Kunde → Anbieter (Push)
+Bedarf → Einladung an höchstens 3 Geeignete je Runde. Die Einladung hat:
+- einen Text, nur mit dem, was laut Zustimmung geteilt wird;
+- Gründe („Warum bekomme ich das?“);
+- einen Preisvorschlag aus der **eigenen** Preisregel des Anbieters;
+- eine Frist.
+
+Der Anbieter entscheidet selbst: Angebot oder Absage mit Grund. Er wird nie verpflichtet.
+
+### 3.3 Richtung Anbieter → Bedarf (Pull)
+- **„Für dich passend“:** offene Bedarfe, für die der Anbieter alle harten Prüfungen besteht. Gleiche Engine, umgekehrt aufgerufen. Das ersetzt `ai/matching.ts`.
+- **Strecken-Treffer:** Ein Fahrer fährt ohnehin A→B, und ein Auftrag liegt auf dem Weg. Im Prototyp gibt es das für Nadine.
+- **Anbieter-Angebote** wie die heutigen Festpreis-Angebote (`listings.ts`), verallgemeinert auf Leistungen („Gartenpflege ab 25 €/Std.“). Kundinnen können direkt anfragen, der Anbieter bestätigt.
+
+### 3.4 Komplexe Anfragen mit mehreren Anbietern
+- **Rezepte (Daten, keine KI):**
+  - „Blumen schicken“ = Ladenprodukt + (Selbstabholung | Lieferung).
+  - „Gekauft, liefern + aufbauen“ = Kauf/Link + Transport + Montage.
+  - „Umzug“ = Transport + Helfer + optional Endreinigung.
+  - „Reparatur“ = Handwerk (+ Material).
+- **Abhängigkeiten und Zeitketten:** Der Aufbau ist nur in Zeitfenstern nach der Lieferung möglich, das ist im Prototyp schon gebaut. Dazu kommen Übergaben per Code zwischen den Anbietern.
+- **Kein Generalunternehmer:** Jeder Teil ist ein eigener Vertrag. Fällt ein Teil aus, gilt für ihn B1 oder Ersatz (Phase 5). Die anderen Teile bleiben bestehen.
+- **Ohne KI vollständig nutzbar:** Rezepte sind Knöpfe und Formulare. Die KI ordnet einen freien Satz höchstens einem Rezept zu und füllt den Entwurf. Das Ergebnis wird mit `clean()` gegen erlaubte Werte geprüft. Preise, Verträge, Zahlung und Sicherheit bestimmt sie nie (wie in `KI_ASSISTENT_PLAN.md`).
+
+---
+
+## 4. Beispielabläufe
+
+Jeder Schritt ist markiert: **[echt]** gibt es auf `main`, **[Sim]** nur im Prototyp, **[fehlt]** gar nicht.
+
+### 4.1 Rosen kaufen und liefern lassen
+1. **Eingabe:** klassisch über „Blumen verschicken“ (Strauß, Budget, Empfänger, Termin) oder per KI aus dem Satz „20 rote Rosen für meine Mutter, heute, 40 €“ [Sim, KI nur nach Zustimmung].
+2. **Rezept „Blumen schicken“:** Ladenprodukt + Übergabe. Zuerst prüft BringMove, ob ein Laden ≤ 2 km von der Kundin entfernt ist; dann fragt es: „Selbst abholen oder liefern lassen?“ [Sim].
+3. **Laden-Teil:** Nur Läden mit gepflegtem Produkt, Bestand und Öffnungszeit. Preise kommen aus dem Laden, nie erfunden [fehlt: Shop-Katalog].
+4. **Liefer-Teil:** Engine mit Transportarten. XS/S kann Rad oder Lastenrad (`modes.ts` [echt]). Zeitfenster nach der Fertigstellung im Laden [fehlt: Abhängigkeit Laden→Fahrer].
+5. **Wahl + einmal bestätigen:** zwei Posten. Ware → Laden, mit einer noch offenen Ladengebühr. Lieferung → Fahrer, 10 % + 2 € [echt für Transport].
+6. **Ausführung:** Der Laden meldet „fertig“, der Fahrer holt mit Code ab und übergibt an die Empfängerin. Der Grußkartentext wird nicht dauerhaft gespeichert [Sim].
+7. **Fehlerfälle:** Empfängerin nicht da, Strauß welk, Laden ausverkauft → Ersatz oder Teilerstattung je Teil [fehlt, Phase 5].
+8. **Offen:** Empfängerdaten (Telefon nur an den Fahrer?), Haftung für verderbliche Ware, Wirtschaftlichkeit kleiner Aufträge.
+
+### 4.2 Möbel über Kleinanzeigen kaufen und transportieren
+1. „Online gekauft? Link einfügen“: `adGuess` schlägt Bezeichnung, Kategorie und Größe vor, ohne die Anzeige abzurufen [echt].
+2. Angaben: Stockwerk, Aufzug, Gewicht, Helfer, Zeitfenster, Richtwert [echt].
+3. Fahrer bekommen die Anfrage über `notifyNearby` [echt], künftig über Runden mit Tageslimit [Sim → Backend].
+4. Angebote → Auswahl → „Zahlungspflichtig buchen“ [echt, Zahlung im Testmodus].
+5. **Optional Aufbau:**
+   - **heute** als Fahrer-Option (+15 € je Seite im Richtwert) [echt];
+   - **künftig** als eigener Monteur-Teil im Projekt [Sim, Phase 4a]. Es gilt eine Regel: entweder das eine oder das andere, nie beides.
+6. Abholung mit Code, Ortung, Übergabe, Bewertung [echt]. Verkäufer nicht da → `issues.ts` (neuer Termin oder kostenlos stornieren) [echt].
+7. Die Kaufzahlung läuft außerhalb von BringMove, also ohne Käuferschutz, und muss klar gekennzeichnet sein. Beim Kauf auf dem BringMove-Marktplatz laufen dagegen `purchases` + `linkTransport` + eine gemeinsame Zahlung [echt, Testmodus].
+
+### 4.3 Handwerker für eine Reparatur
+1. Eingabe: Was ist kaputt, Fotos, Ort (nur Stadtteil öffentlich), Wunschzeitraum. Die KI darf auf Wunsch nachfragen („Tropft es oder läuft es?“) [fehlt].
+2. **Kategorie-Regel:** Ist die Arbeit zulassungspflichtig (z. B. Elektro, Gas/Wasser = Anlage A)? Dann nur Betriebe mit geprüfter Handwerksrolle. Einfache Arbeiten wie „Tür hängt“ dürfen auch Helfer mit Gewerbe machen. Die Sperrliste kann niemand übersteuern, auch die KI nicht [fehlt im Backend, Sperrliste nur Sim].
+3. **Preisart:** Oft ist ein Festpreis vorab nicht seriös. Es gibt drei Wege: Festpreis, Stundensatz mit Obergrenze oder „Kostenvoranschlag nach Besichtigung“ (eigener Zwischenschritt mit optional bezahltem Besichtigungstermin) [fehlt].
+4. Engine-Runden → Angebote mit Termin → Wahl → Bestätigung. Material wird getrennt ausgewiesen [fehlt].
+5. Ausführung, Abnahme durch die Kundin, Fotos. Die Gewährleistung liegt beim Betrieb; BringMove vermittelt nur [fehlt].
+6. **Offen:** Gebührenmodell (Provision lässt sich bei hohen Werten schwer durchsetzen, ein Abo wäre eine Alternative), Haftung für „geprüft“-Etiketten, Umgehung nach dem ersten Kontakt.
+
+### 4.4 Private Alltagshilfe
+1. Eingabe in der Normal- oder Senioren-Ansicht: Einkaufen begleiten, Arzttermin, Glühbirne wechseln. Angehörige dürfen vorschlagen, **nie** buchen oder bezahlen (entschieden) [Sim + Mockups].
+2. **Sicherheitsstufe hoch:**
+   - geprüfte Identität;
+   - Führungszeugnis bei Zugang zur Wohnung;
+   - keine Bargeld- und Bankgeschäfte;
+   - Kontaktperson im Notfall;
+   - Ende des Termins wird bestätigt [fehlt].
+3. **Abgrenzung:** Nachbarschaftshilfe vs. gewerblich, Minijob-Frage, Versicherung der Helfer. Muss vor dem Start rechtlich geklärt sein.
+4. Engine mit Vorrang für Nähe, Bewertung und Zuverlässigkeit. Wiederkehrende Termine mit derselben Person sind ausdrücklich erlaubt [fehlt].
+5. Zahlung über die Plattform: sehr geringe oder gar keine Gebühr für Private. Die Kundin zahlt ggf. eine kleine Schutzgebühr (A).
+6. **Offen:** Vollmacht oder Einwilligung für Angehörige (Anwalt), Telefon-Bestellung, Personal für den Notfall.
+
+### 4.5 Ein Unternehmen erhält automatisch einen Vermittlungsvorschlag
+Beispiel: Reinigungsfirma „X“ (Organisation mit 3 Mitarbeitenden).
+- **Leistung:** Endreinigung, Preis je m² oder Stunde.
+- **Gebiet:** Darmstadt + 15 km.
+- **Kapazität:** 3 Termine pro Tag.
+- **Mindestauftrag:** 80 €.
+- **Benachrichtigung:** gesammelt.
+
+1. Eine Kundin legt ein Umzugsprojekt an: Transport + Helfer + **Endreinigung**.
+2. Die Engine prüft die Firma: Kategorie, Gebiet, Zeitfenster, freie Kapazität, Tageslimit, Mindestbetrag. Sie besteht → Einladung in Runde 1 [Logik Sim, Backend fehlt].
+3. Die Firma bekommt den Vorschlag gebündelt (sofort oder gesammelt, wie eingestellt). Er enthält:
+   - Stadtteil, Wohnungsgröße, Datum;
+   - die Begründung;
+   - den Preisvorschlag aus **ihrer** Preisregel;
+   - die Frist.
+
+   Name und Adresse der Kundin sieht die Firma erst nach der Buchung.
+4. Die Firma sendet ein Angebot. Innerhalb der Firma wird später eine Mitarbeiterin zugewiesen (Muster `orders.assigned_driver_id` [echt] → verallgemeinern).
+5. Gebucht → Vertrag zwischen Kundin und Firma. Die Firma sieht ihre Einnahmen; die Gebühr ist noch nicht festgelegt.
+6. Sagt die Firma ab, steht der Grund im Team-Protokoll, und sie wird für diesen Teil nicht erneut gefragt [Sim].
+
+---
+
+## 5. Technische Architektur
+
+### 5.1 Weiterverwenden (unverändert)
+- Auth und Team
+- Prüfungen: `documents`, `trade`, `vehicles`, `modes`
+- Gebiete: `area`, `serviceareas`, `plz`
+- Verfügbarkeit: `availability`
+- Transport: `orders` / `offers` / `listings` / `pricing` / `issues` / `refunds` / `tracking`
+- Marktplatz: `market`, `marketpay`, `sellerpay`
+- Kommunikation: `messaging`, `webpush`, `email`
+- Vertrauen: `profile`
+- Betrieb: `ratelimit`, `jobs`, `privacy`, `contact`, Konsole/`staff`/`cockpit`
+
+### 5.2 Zusammenführen
+| Heute | Ziel |
+|---|---|
+| `notifyNearby` + `fitsSchedule` + `fittingModes` + `slotTaken` (Backend) und `network.ts` / `rounds.ts` / `matching.ts` / `proposals.ts` (Prototyp) | **ein Modul** `backend/src/matching/` (Engine + Kategorie-Bausteine). Transport wird der erste Baustein. Zuerst ein **Paritätstest**: Für Transport kommt dasselbe heraus wie heute, erst danach werden Runden und Tageslimit eingeschaltet. |
+| Prototyp: zwei Wege zu „Kaufen und liefern“ | ein Rezept, zwei Oberflächen (Assistent und Formular) |
+| `orders.assembly` vs. Monteur-Teil | „entweder–oder“: Fahrer mit Aufbauhilfe **oder** eigener Monteur, nie beides gebucht und berechnet (Entscheidung 4) |
+| drei Kategorienlisten | ein Kategorienbaum. `domain.ts CATEGORIES` bleibt im Format, weil die Website ihn per Regex liest, und wird daraus abgeleitet oder bleibt eine Teilmenge. |
+| `contact.ts` + `maskPrivate` | ein Datenschutz-Filter im Backend, gleiche Muster in der App |
+
+### 5.3 Prototyp, Backend und KI langfristig
+- **Prototyp:** bleibt Spielwiese und Testfeld für Abläufe, nie Produktion. Reine Logik (`rounds.ts`, Prüf- und Preisfunktionen, `providerView`) ist so geschrieben, dass sie **Datei für Datei** ins Backend übernommen werden kann: ohne React, mit Tests.
+- **Schnittstelle:** `PrototypeBackend` → `MockBackend` (nur Prototyp) und später `ApiBackend` (echte Endpunkte in einer Testumgebung).
+- **KI:** nur serverseitig (`assistant.ts`, Schalter `ASSISTANT_ENABLED` aus, Kostenlimit, Protokoll), wie in `KI_ASSISTENT_PLAN.md` festgelegt. Sie füllt nur Entwürfe. Der Ablauf `VERSCHMELZEN` bleibt der einzige Weg in die App.
+- **Skalierung (ehrliche Grenze):** `node:sqlite` und **ein** Render-Dienst reichen für den Pilot und mehrere Städte (E). Für viele Städte mit Live-Ortung und Matching-Jobs braucht es später eine Server-Datenbank (z. B. Postgres) und mehrere Instanzen. Das jetzt umzubauen wäre zu früh; die neuen Tabellen sollten aber ohne SQLite-Sonderwege entworfen werden.
+
+---
+
+## 6. Geschäftsmodell (Optionen, nichts festgelegt)
+
+**Beschlossen:**
+- Transport: 10 % vom Fahrerpreis + 2 € Servicepauschale (bei Projekten einmal je Projekt, nur mit Transport, Entscheidung 5).
+- Marktplatz: Käufer zahlt 5 %, mindestens 0,50 €; private Zahlung kostenlos.
+- Werbepakete für Inserate.
+
+**Optionen**, alle Zahlen A, Rechenbeispiele in [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md):
+
+| Quelle | Möglichkeit | Fairness-Gedanke |
+|---|---|---|
+| Dienstleistungen (Montage, Reinigung, Garten) | Provision je Kategorie, mit Obergrenze je Auftrag | nur bei Buchung, nie für eine Einladung |
+| Handwerk | Wahl: kleine Provision **oder** Monatsabo ohne Provision | nie beides gleichzeitig (keine Doppelbelastung) |
+| Private Helfer | keine oder sehr geringe Gebühr; ggf. eine kleine Schutzgebühr der Kundin | Private sollen nicht wie Betriebe zahlen |
+| Läden | Provision auf Ware oder Abo; Lieferung wie Transport | der Laden sieht vorher, was er erhält |
+| Unternehmen | Paket mit Team, Belegen, Statistik (Abo) | erst, wenn sie messbar Aufträge bekommen |
+| Projekte | **Beschlossen (Entscheidung 5):** 2 € Servicepauschale **einmal je Projekt**, und nur, wenn ein Transport über BringMove vermittelt wird | Projekt ohne Transport (z. B. Kauf + Selbstabholung + Monteur): keine Servicepauschale |
+| Werbung/Hervorhebung | bestehend, später für Anbieterprofile | immer als „Anzeige“ gekennzeichnet; die Rangfolge der Vermittlung ist nicht käuflich |
+
+**Grundsätze für eine nachvollziehbare Preisgestaltung:**
+- Die Kundin sieht vor der Buchung den Gesamtpreis mit allen Gebühren.
+- Der Anbieter sieht vor seinem Angebot, was er erhält.
+- Keine versteckten Gebühren und keine Gebühr auf Trinkgeld.
+- Gebühren sind versioniert, damit alte Buchungen ihre Regeln behalten.
+- Endgültige Werte erst nach Messung von Kosten (Zahlung, Support, Schäden) und Umgehung.
+
+---
+
+## 7. Entwicklung in Phasen
+
+Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln frei.
+
+| Phase | Inhalt | Kostentreiber | Risiko |
+|---|---|---|---|
+| **0 Klären** (ohne Code) | ~~führendes Plan-Dokument; VERSCHMELZEN-Regel; Mehrfachrollen; Montage entweder–oder; Servicepauschale je Projekt~~ entschieden am 17.12.2026 (Abschnitt 9); offen: Termine mit Anwalt, Steuerberater, Makler | Beratung (Kosten unbekannt) | gering |
+| **1 Transport live** (läuft auf `main`) | Mollie anschließen, Testphase, erste echte Aufträge in einer Stadt | Mollie-Gebühren, SMS | Liquidität |
+| **2 Prototyp fertig validieren** | 4b (nur nach Freigabe), 5 (Storno, Ersatz, Teilerstattung je Teil), 6 (Senioren nach Mockups) | gering | gering |
+| **3 Fundament im Backend** (Schalter aus) | Kategorienbaum, `provider_offerings`, `matching/` mit Transport-Baustein + Paritätstest, `match_invites`, `provider_prefs`; danach Runden und Tageslimit für Transport | Entwicklungszeit | mittel (Migrationen) |
+| **4 Erste Nicht-Transport-Kategorie: Montage** | `projects` / `project_parts`, `bookings`, Kauf + Transport + Aufbau echt, getrennte Posten | Versicherung Montage | mittel |
+| **5 VERSCHMELZEN a–e** | KI-Assistent und Senioren-Ansicht nach bestehendem Plan | KI-Kosten (Budget des Eigentümers), AVV | mittel (Datenschutz) |
+| **6 Läden + Lieferung** | Händler-Onboarding, Produkte mit Aktualität, Abholung im Laden | Vertrieb vor Ort | hoch (kleine Margen) |
+| **7 Dienstleistungen** | Reinigung, Garten, einfache Reparaturen; danach zulassungspflichtiges Handwerk mit Nachweisprüfung | Prüfaufwand | mittel–hoch |
+| **8 Alltagshilfe + Angehörige** | Sicherheitsstufe hoch, Führungszeugnis, Notfallkontakt | Prüfung, Support | hoch (Sicherheit) |
+| **9 Skalierung** | weitere Städte, Server-Datenbank, Routing, mehrere Instanzen | Hosting | technisch |
+
+**Querschnitt in jeder Phase:**
+- DSFA für Matching und Standort;
+- Ranking-Transparenz (§ 312l BGB, P2B);
+- Löschfristen;
+- Tests wie bisher (Backend, App, Demo-Bundle, Klicktests);
+- kein Prototyp-Code in der Produktion.
+
+---
+
+## 8. Kritische Prüfung
+
+**Technisch schwierig:**
+- **„Jeder lokale Bedarf“** lässt sich nicht offen lösen. Freitext ohne Rezept führt zu falschen Zuordnungen. Lösung: Rezepte und Kategorien als Daten, die KI ordnet nur zu; bei Unklarheit fragt sie nach oder geht ins Formular.
+- **Koordination mehrerer Anbieter:** Verspätet sich der Fahrer, wartet der Monteur. Wer trägt die Wartezeit, und wer storniert was? Das braucht feste Regeln (Prototyp-Phase 5), bevor es echt wird.
+- **Vier Auswahl-Logiken** müssen zu einer werden, ohne das funktionierende Transport-Matching zu verschlechtern. Deshalb zuerst der Paritätstest.
+- **Skalierung:** SQLite und eine Instanz sind eine bewusste, aber endliche Wahl.
+
+**Wirtschaftlich riskant:**
+- **Dichte:** Jede Kategorie braucht in jeder Stadt genug Anbieter. Viele Kategorien gleichzeitig verdünnen die Liquidität. Das ist das größte Risiko.
+- **Kleine Aufträge** (Blumen, Kurier) tragen Zahlungs- und Supportkosten kaum.
+- **Umgehung** bei wiederkehrenden Leistungen (Reinigung, Garten, Alltagshilfe): Nach dem ersten Termin buchen viele direkt.
+- **Support** wächst mit jeder Kategorie, und das Team ist klein.
+
+**Rechtlich und Vertrauen:**
+- **Plattformarbeits-Richtlinie:** Preisvorschläge, Ranking und Einladungen könnten als Kontrolle gelten.
+- **KI-Verordnung und Art. 22 DSGVO:** Nicht-Einladung als automatisierte Entscheidung?
+- **Weitere Regeln:** Handwerksordnung, Schwarzarbeit/Minijob, ZAG (Geld nur über Mollie), DAC7.
+- **Vermittler-Rolle:** Beim Bündeln darf BringMove nicht zum Generalunternehmer werden.
+- **Senioren:** Zugang zu Wohnungen Älterer ist das höchste Vertrauensrisiko.
+
+**Für den ersten Start zu umfangreich:** Restaurants, Lebensmittel, zulassungspflichtiges Handwerk, Alltagshilfe für Ältere, mehrere Städte gleichzeitig und KI als Pflicht.
+
+**Vorgeschlagene Reihenfolge, ohne die Vision zu beschneiden:** Erst Transport echt, dann **Kaufen – Liefern – Aufbauen** als erster Beweis für Vorgänge mit mehreren Anbietern. Die Architektur (Kategorienbaum, eine Engine, Projekte mit Teilen) wird **ab Phase 3 allgemein** gebaut, auch wenn anfangs nur Transport und Montage darauf laufen. Jede weitere Kategorie ist dann im Wesentlichen ein neuer Kategorie-Baustein (Prüfungen, Preisart, Vertragsvorlage) und kein Neubau. Sie wird freigeschaltet, wenn die Freigabekriterien aus [Marktstart](ALL_IN_ONE_MARKTSTART.md) erfüllt sind (Liquidität, Deckungsbeitrag, Support, Recht, Versicherung).
+
+---
+
+## 9. Entscheidungen des Eigentümers (17.12.2026)
+
+| Nr. | Entscheidung |
+|---|---|
+| 1 | **Prototyp-Branch:** Die Regel in `VERSCHMELZEN.md` („keine Änderungen am Branch `prototype/all-in-one`“) gilt nur für das Verschmelzen selbst. Bis dahin wird am Prototyp gemäß den bisherigen Freigaben weitergearbeitet. |
+| 2 | **Planungsgrundlage:** Die `ALL_IN_ONE`-Dateien mit diesem Gesamtplan sind führend. `MASTERPLAN.md` und `KI_ASSISTENT_PLAN.md` verweisen darauf. |
+| 3 | **Mehrere Rollen pro Konto:** später – erst nach dem tatsächlichen Transport-Start integrieren. Vorher kein Umbau. |
+| 4 | **Montage:** Die Kundin entscheidet zwischen „Fahrer mit Aufbauhilfe“ und „eigenständiger Monteur“. Beide Leistungen dürfen nicht gleichzeitig gebucht und berechnet werden. |
+| 5 | **Servicepauschale:** 2 € einmal pro Projekt, unabhängig von der Anzahl der Teile – und nur, wenn tatsächlich ein Transport über BringMove vermittelt wird. Projekt ohne Transport (z. B. Kauf + Selbstabholung + eigenständiger Monteur): keine Servicepauschale. |
+| 6 | **Reihenfolge:** (1) Transport tatsächlich starten · (2) parallel den Prototyp fertigstellen (Phase 4b, 5, 6) · (3) danach das gemeinsame Backend-Fundament · (4) Montage als erste neue Kategorie · (5) weitere Kategorien später. |
+
+**Arbeitsregel:** Vor jeder Änderung einen konkreten Arbeitsplan vorlegen und die Freigabe abwarten. Keine eigenmächtigen Umbauten, keine Überschreibung bestehender Funktionen, keine ungefragten Merges oder Deployments.
+
+**Nächste Schritte (jeder einzeln freizugeben):** A – diese Entscheidungen dokumentieren · B – Montage-Wahl und Servicepauschale je Projekt im Prototyp · C – Phase 4b (eine Vermittlungslogik für alle Anbieterarten).
