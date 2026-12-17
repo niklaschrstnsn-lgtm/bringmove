@@ -11,7 +11,7 @@ process.env.ADMIN_KEY = 'k';
 // Nur für die Tests: Frist zur Stellungnahme (die echte Frist ist noch anwaltlich festzulegen, H-21)
 const TEST_DAYS = 14;
 const { buildApp } = await import('../src/app.ts');
-const { createTestAccounts, testAccountId, TEST_PASSWORD } = await import('./fixtures.ts');
+const { createTestAccounts, testAccountId, TEST_PASSWORD, markPaymentReal } = await import('./fixtures.ts');
 const { one, all, run, id, now } = await import('../src/db.ts');
 const { hashPassword } = await import('../src/auth.ts');
 const { bookEarning } = await import('../src/payouts.ts');
@@ -161,7 +161,8 @@ test('Beantragte Auszahlung: ohne ausdrückliche Anpassung 409 und nichts gebuch
   assert.equal(p.amount_cents, 9000); assert.equal(p.status, 'requested');
   assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND type = 'payout_adjusted'`, d.uid), 'Fahrer wird über die Anpassung informiert');
   assert.equal((await earnings(d.token)).available, 0, 'kein negativer Stand');
-  // SEPA-Datei enthält den angepassten Betrag
+  // SEPA-Datei enthält den angepassten Betrag (SEPA-Prüfung: nur echte Kundenzahlungen)
+  markPaymentReal(a); markPaymentReal(b);
   config.sepa.iban = 'DE02120300000000202051'; config.sepa.name = 'BringMove';
   const xml = (await app.inject({ method: 'GET', url: '/api/admin/payouts.sepa.xml', headers: { 'x-admin-key': 'k' } })).body;
   assert.match(xml, /<InstdAmt Ccy="EUR">90\.00<\/InstdAmt>/);
@@ -333,7 +334,11 @@ test('Auszahlung in Bearbeitung (SEPA-Datei erzeugt) gilt als ausgezahlt: keine 
   const d = await newDriver();
   const a = delivered(d.uid, 10000);
   const po = (await call('POST', '/driver/payouts', d.token)).body;
-  assert.equal((await call('POST', `/admin/payouts/${po.id}/processing`, 'KEY')).status, 200);
+  // „In Überweisung“ entsteht nur über den SEPA-Export (Auszahlungsschutz, Regel 2.9)
+  markPaymentReal(a); config.sepa.iban = 'DE02120300000000202051';
+  assert.equal((await app.inject({ method: 'POST', url: '/api/admin/sepa-exports', headers: { 'x-admin-key': 'k' } })).statusCode, 200);
+  config.sepa.iban = '';
+  assert.equal(one('SELECT status FROM payouts WHERE id = ?', po.id)!.status, 'processing');
   const r = await refund(a, { reason: 'Verlust gemeldet', liability: 'driver', liabilityNote: 'Zustellung nicht nachgewiesen' });
   assert.equal(r.status, 200, 'kein 409 – die Überweisung ist schon unterwegs');
   assert.equal(r.body.claim.withheld, 0); assert.equal(r.body.claim.paidPart, 90);

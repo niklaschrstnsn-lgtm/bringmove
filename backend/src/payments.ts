@@ -81,6 +81,23 @@ export function paymentOut(orderId: string) {
 /** Ist der Verdienst aus diesem Auftrag schon „echt“? Alte Aufträge ohne Zahlung zählen wie bisher. */
 export const earningReleased = (orderId: string) => { const p = latest(orderId); return !p || p.status === 'captured'; };
 
+/* ---------- Zahlungsgrundlage einer Fahrt (Auszahlungsschutz, Plan 2.1) ----------
+ * Über ALLE Zahlungsdatensätze des Auftrags, feste Prüfreihenfolge – die erste zutreffende Stufe entscheidet. */
+export type PaymentBasis = 'echt' | 'test' | 'offen' | 'ohne' | 'unklar';
+export const BASIS_LABEL: Record<PaymentBasis, string> = {
+  echt: 'echte Kundenzahlung', test: 'Testzahlung', offen: 'nicht eingezogen', ohne: 'ohne Zahlungsdatensatz', unklar: 'unklar – manuell prüfen',
+};
+export function paymentBasis(orderId: string): { basis: PaymentBasis; reason: string } {
+  const ps = all(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC`, orderId); // gleiche Reihenfolge wie latest()
+  if (!ps.length) return { basis: 'ohne', reason: BASIS_LABEL.ohne };                                                  // Stufe 1
+  if (ps.slice(1).some(p => p.status !== 'released')) return { basis: 'unklar', reason: 'unklar – mehrere Zahlungsdatensätze' }; // Stufe 2
+  const p = ps[0];
+  if (p.test === 1 || p.provider === 'test') return { basis: 'test', reason: BASIS_LABEL.test };                     // Stufe 3
+  if (p.status === 'authorized' || p.status === 'released' || !p.captured_at) return { basis: 'offen', reason: BASIS_LABEL.offen }; // Stufe 4
+  if (p.test === 0 && p.provider !== 'test' && (p.status === 'captured' || p.status === 'refunded') && p.captured_at) return { basis: 'echt', reason: BASIS_LABEL.echt }; // Stufe 5
+  return { basis: 'unklar', reason: 'unbekannter Zahlungsstatus' };                                                  // Stufe 6
+}
+
 export function listPayments(status?: string) {
   return all(`SELECT p.*, o.title, u.first_name, u.last_name FROM payments p JOIN orders o ON o.id = p.order_id JOIN users u ON u.id = p.customer_id
     ${status ? 'WHERE p.status = ?' : ''} ORDER BY p.created_at DESC LIMIT 300`, ...(status ? [status] : []))

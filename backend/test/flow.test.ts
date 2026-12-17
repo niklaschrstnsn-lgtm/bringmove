@@ -210,7 +210,9 @@ test('Verdienst, Auszahlungskonto und Auszahlung', async () => {
   r = await call('POST', '/driver/payouts', d); assert.equal(r.body.amount, 20.25); assert.equal(r.body.status, 'requested');
   assert.equal((await call('POST', '/driver/payouts', d)).body.error, 'payout_running');
   assert.equal((await call('GET', '/driver/earnings', d)).body.available, 0);
-  // Admin: SEPA-Datei erzeugen, dann als überwiesen markieren
+  // Admin: SEPA-Datei erzeugen, dann als überwiesen markieren (die SEPA-Prüfung gilt immer: nur echte Kundenzahlungen)
+  const { markPaymentReal } = await import('./fixtures.ts');
+  for (const it of (await call('GET', '/driver/earnings', d)).body.items) markPaymentReal(it.orderId);
   const x = await app.inject({ method: 'GET', url: '/api/admin/payouts.sepa.xml' });
   assert.equal(x.statusCode, 200); assert.match(x.body, /<IBAN>DE89370400440532013000<\/IBAN>/); assert.match(x.body, /<InstdAmt Ccy="EUR">20.25<\/InstdAmt>/);
   assert.equal((await call('GET', '/admin/payouts')).body[0].status, 'processing');

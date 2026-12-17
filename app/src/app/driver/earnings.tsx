@@ -83,6 +83,9 @@ export default function EarningsScreen() {
   // Mit Zustimmung vereinbarte Verrechnung darf auch kleinere Beträge ausgleichen (es wird dann nichts überwiesen)
   const canPayout = !!e.account && !running && (e.available >= e.minPayout || (e.offsetPending > 0 && e.available > 0));
   const payNow = Math.max(0, e.available - e.offsetPending);
+  // Auszahlungsschutz: Fahrten ohne echte Kundenzahlung (Testfahrt, nicht eingezogen, ohne Zahlungsdatensatz, unklar)
+  const notReal = (b?: string) => !!b && b !== 'echt';
+  const anyNotReal = e.items.some(it => notReal(it.basis));
   const openClaims = (e.claims ?? []).filter(c => ['review', 'disputed', 'confirmed'].includes(c.status));
   const doneClaims = (e.claims ?? []).filter(c => !['review', 'disputed', 'confirmed'].includes(c.status));
   const disputeKind = dispute ? claimAction(dispute) : null;
@@ -114,6 +117,7 @@ export default function EarningsScreen() {
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
           <CountUp value={e.available} format={money} style={{ fontFamily: F.extrabold, fontSize: 40, color: '#fff', letterSpacing: -1 }} />
           {e.held > 0 && <T size={13} color="#DCE6FF">{money(e.held)} zurückgehalten wegen offener Klärung</T>}
+          {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Fahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
           {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
           {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
           <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -181,9 +185,10 @@ export default function EarningsScreen() {
         <Pressable key={it.orderId} accessibilityRole="button" accessibilityLabel={`Beleg für ${it.title}`} onPress={() => router.push(`/receipt/${it.orderId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
           <Thumb uri={it.image} size={48} radius={10} />
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Provision</T></View>
-          <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{it.held ? <T size={11} color={C.orange}>zurückgehalten</T>
+          <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{notReal(it.basis) ? <T size={11} color={C.orange}>{e.guarded ? 'nicht auszahlbar' : 'Testfahrt'}</T> : it.held ? <T size={11} color={C.orange}>zurückgehalten</T>
             : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T> : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
         </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
+      {!e.guarded && anyNotReal && <Info tone="grey">Testumgebung: Im Live-Betrieb ist Testverdienst nicht auszahlbar.</Info>}
       {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
       <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
 

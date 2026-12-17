@@ -95,6 +95,13 @@ export const config = {
   /** Schlüssel zum Verschlüsseln gespeicherter IBANs (Standard: abgeleitet vom JWT_SECRET) */
   payoutKey: env.PAYOUT_ENCRYPTION_KEY ?? '',
   sepa: { name: env.SEPA_DEBTOR_NAME ?? 'BringMove', iban: (env.SEPA_DEBTOR_IBAN ?? '').replace(/\s/g, '') },
+  /** Auszahlungsschutz: Testverdienst und Fahrten ohne echte Kundenzahlung sind nicht auszahlbar – genau im Live-Betrieb.
+   *  Umgehungsrisiko: Ohne NODE_ENV=production ist der Guthabenschutz aus (docs/SECURITY.md). Die SEPA-Prüfung gilt immer. */
+  blockTestPayouts: env.NODE_ENV === 'production',
+  /** Eigener Schlüssel nur für gespeicherte SEPA-Exportdateien (sepa-crypto.ts); im Live-Betrieb Pflicht für SEPA-Exporte */
+  sepaExportKey: env.SEPA_EXPORT_KEY ?? '',
+  /** Frühere SEPA-Exportschlüssel, nur zum Entschlüsseln älterer Exporte (durch Komma getrennt) */
+  sepaExportKeyPrevious: (env.SEPA_EXPORT_KEY_PREVIOUS ?? '').split(',').map(s => s.trim()).filter(Boolean),
 };
 if (!config.payoutKey) config.payoutKey = 'payout:' + config.jwtSecret;
 

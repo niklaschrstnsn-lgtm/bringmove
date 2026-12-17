@@ -71,7 +71,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(staticFiles, { root: resolve(config.uploadDir), prefix: '/uploads/', decorateReply: false });
 
   app.setErrorHandler((err: any, _req, reply) => {
-    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) });
     if (err.validation || err.statusCode === 400) return reply.status(400).send({ error: 'bad_request', message: err.message });
     if (err.code === 'FST_REQ_FILE_TOO_LARGE') return reply.status(413).send({ error: 'too_large', message: 'Das Foto ist zu groß (max. 8 MB).' });
     app.log.error(err);
@@ -539,12 +539,24 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.setAccount(a, B(req)); });
   app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.requestPayout(a); });
   app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });
+  // Handelnde Person wie im allgemeinen Audit-Hook (Inhaber/Administration oder „Admin-Schlüssel“) – für die eigenen Protokolleinträge
+  const actorOf = (req: any) => { try { return req.staff ?? (req.headers['x-admin-key'] || req.auth ? requireStaff(req) : null); } catch { return null; } };
   app.post('/api/admin/payouts/:pid/:status', async (req) => {
     requireAdmin(req); const { pid, status } = req.params as any;
     if (!['processing', 'paid', 'failed'].includes(status)) fail(400, 'status', 'Unbekannter Status.');
-    return P.setPayoutStatus(pid, status, B(req).reason);
+    const b = B(req);
+    return P.setPayoutStatus(pid, status, b.reason, actorOf(req), typeof b.expected === 'string' ? b.expected : undefined);
   });
-  app.get('/api/admin/payouts.sepa.xml', async (req, reply) => { requireAdmin(req); reply.header('content-type', 'application/xml').header('content-disposition', 'attachment; filename="bringmove-auszahlungen.xml"'); return P.sepaExport(); });
+  app.get('/api/admin/payouts.sepa.xml', async (req, reply) => { requireAdmin(req); const xml = P.sepaExport(actorOf(req)); reply.header('content-type', 'application/xml').header('content-disposition', 'attachment; filename="bringmove-auszahlungen.xml"'); return xml; });
+  // SEPA in zwei Schritten (Plan 2.8.7): erstellen (Transaktion), danach die gespeicherte Datei abrufen – wiederholbar, ohne Statusänderung
+  app.post('/api/admin/sepa-exports', async req => { requireAdmin(req); return P.createSepaExport(actorOf(req)); });
+  app.get('/api/admin/sepa-exports', async req => { requireAdmin(req); return P.listSepaExports(); });
+  app.get('/api/admin/sepa-exports/:id.xml', async (req, reply) => {
+    requireAdmin(req); const f = P.fetchSepaExport((req.params as any).id, actorOf(req));
+    reply.header('content-type', 'application/xml').header('content-disposition', `attachment; filename="bringmove-${f.msgId}.xml"`)
+      .header('x-sepa-fetch-count', String(f.fetchCount)).header('x-sepa-deviations', String(f.deviations));
+    return f.xml;
+  });
 
   app.get('/api/drivers/:did/reviews', async req => {
     requireAuth(req); const did = (req.params as any).did;
