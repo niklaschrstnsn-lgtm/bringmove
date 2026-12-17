@@ -38,7 +38,7 @@
   .ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;flex:none}
   .primary .ico{background:rgba(255,255,255,.15)}
   .secondary .ico{background:var(--brand-soft)}
-  .help{margin-top:auto;margin-bottom:26px;display:flex;align-items:center;gap:16px;
+  .help{margin-top:auto;margin-bottom:22px;display:flex;align-items:center;gap:16px;
         background:#fff4e8;border:2px solid #f1cfa9;border-radius:20px;padding:16px 18px}
   .help b{font-size:21px;display:block}
   .help span{font-size:18px;color:var(--muted)}
@@ -92,6 +92,29 @@
   .badge{display:inline-block;font-size:17px;font-weight:700;padding:5px 12px;border-radius:10px;margin-top:6px}
   .b-go{background:var(--go-soft);color:var(--go)}
   .b-bl{background:var(--brand-soft);color:var(--brand)}
+
+  .mic{display:flex;align-items:center;gap:14px;background:var(--brand-soft);border-radius:20px;padding:14px 18px;font-size:21px;font-weight:700;color:var(--brand)}
+  .mic .ico{width:52px;height:52px;border-radius:50%;background:var(--brand)}
+  .bubble{background:#fff;border:2px solid var(--line);border-radius:20px;padding:16px 18px;font-size:21px;line-height:1.4}
+  .bubble.me{background:var(--brand-soft);border-color:#c7d6ea;font-style:italic}
+  .ai-note{display:flex;gap:10px;align-items:center;font-size:17px;color:var(--muted)}
+  .rec{background:#fff;border:3px solid var(--go);border-radius:22px;overflow:hidden}
+  .rec .head{background:var(--go);color:#fff;font-size:19px;font-weight:700;padding:10px 18px}
+  .rec .body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+  .why{font-size:19px;line-height:1.45;color:var(--ink)}
+  .why li{margin-left:22px}
+  .bigmic{width:150px;height:150px;border-radius:50%;background:var(--brand);display:grid;place-items:center;margin:6px auto 0;box-shadow:0 0 0 14px var(--brand-soft),0 0 0 28px #eef3fa}
+
+  #s1 .content{gap:12px}
+  #s1 .bigbtn{padding:16px 18px}
+  #s1 .mic{padding:10px 16px;font-size:20px}
+  #s1 .mic .ico{width:46px;height:46px}
+  #s1 .help{padding:12px 16px}
+  #s7 h1{font-size:30px}
+  #s7 .bubble{padding:14px 16px;font-size:20px}
+  #s7 .bigmic{width:104px;height:104px;margin-top:18px}
+  #s8 .bigbtn.go{font-size:24px}
+  .nowrap{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -117,6 +140,7 @@
       <div class="ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div>
       <div>Nochmal wie letztes Mal<small>Wertstoffhof Darmstadt</small></div>
     </div>
+    <div class="mic"><div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg></div>Oder einfach sagen, was Sie brauchen</div>
     <div class="help">
       <div class="ico" style="width:52px;height:52px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
       <div><b>Lieber telefonisch?</b><span>Wir bestellen für Sie:<br><b style="display:inline;font-size:20px;color:var(--ink)">06151 / 123 456</b></span></div>
@@ -201,9 +225,9 @@
       <div class="row">Von Heinrichstraße 12<br>nach <b>Griesheim</b></div>
       <div class="row"><b>Morgen</b>, Vormittag</div>
     </div>
-    <div class="price"><span>Festpreis</span><b>19,00 €</b></div>
-    <p class="note">Bezahlen erst nach der Lieferung.<br>Keine versteckten Kosten.</p>
-    <div class="bigbtn go" style="margin-top:auto;margin-bottom:26px">Jetzt bestellen</div>
+    <div class="price"><span>Preis etwa</span><b class="nowrap">17–24 €</b></div>
+    <p class="note">Den genauen Preis sehen Sie,<br>bevor Sie buchen.</p>
+    <div class="bigbtn go" style="margin-top:auto;margin-bottom:26px">Fahrer suchen</div>
   </div>
 </div>
 
@@ -213,18 +237,49 @@
   <div class="top"><div class="logo">Bring<span>Move</span></div></div>
   <div class="content">
     <div class="bigcheck"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
-    <h1 class="center">Bestellt!</h1>
-    <p class="lead center">Wir suchen jetzt einen Fahrer für Sie. Sie bekommen eine Nachricht, sobald jemand zusagt.</p>
+    <h1 class="center">Anfrage gesendet!</h1>
+    <p class="lead center">Wir suchen jetzt Fahrer für Sie. Sobald Angebote da sind, bekommen Sie eine Nachricht.</p>
     <div class="summary" style="margin-top:6px">
       <div class="row"><b>Morgen</b>, Vormittag</div>
       <div class="row">Nach <b>Griesheim</b> zu Sabine</div>
-      <div class="row">Festpreis&nbsp;<b>19,00 €</b></div>
+      <div class="row">Preis ca. <b>17–24 €</b></div>
     </div>
     <div class="field" style="display:flex;gap:14px;align-items:center">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3 6"/></svg>
       <div style="font-size:19px;line-height:1.35"><b>Sabine wird auch informiert.</b><br><span style="color:var(--muted)">Sie sieht den Auftrag in ihrer App.</span></div>
     </div>
     <div class="bigbtn primary" style="margin-top:auto;margin-bottom:26px;justify-content:center">Zur Startseite</div>
+  </div>
+</div>
+
+<!-- 8 ANGEBOT MIT EMPFEHLUNG (KI) -->
+<div class="phone" id="s8">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Zurück</div>
+  </div>
+  <div class="content" style="gap:14px">
+    <h1>3 Fahrer möchten Ihnen helfen</h1>
+    <div class="rec">
+      <div class="head">Unser Vorschlag für Sie</div>
+      <div class="body">
+        <div style="display:flex;gap:14px;align-items:center">
+          <div class="avatar" style="width:64px;height:64px;font-size:26px">T</div>
+          <div><div style="font-size:24px;font-weight:700">Thomas K.</div><div class="badge b-go nowrap" style="margin-top:4px">✓ Geprüft</div></div>
+          <div class="nowrap" style="margin-left:auto;font-size:30px;font-weight:800;color:var(--go)">19 €</div>
+        </div>
+        <ul class="why">
+          <li>Kommt <b>morgen Vormittag</b>, wie gewünscht</li>
+          <li>Bringt einen <b>Helfer</b> zum Tragen mit</li>
+          <li>Sehr gut bewertet (4,9 von 5)</li>
+        </ul>
+      </div>
+    </div>
+    <div class="ai-note">Vorschlag vom Assistenten. Sie entscheiden.<br>Im nächsten Schritt bestätigen Sie zahlungspflichtig.</div>
+    <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;margin-bottom:24px">
+      <div class="bigbtn go">Dieses Angebot wählen</div>
+      <div class="bigbtn secondary" style="justify-content:center;font-size:22px;padding:18px">Alle 3 Angebote ansehen</div>
+    </div>
   </div>
 </div>
 
@@ -257,6 +312,26 @@
       <div class="bigbtn go"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Anrufen</div>
       <div class="bigbtn secondary"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>Hilfe</div>
     </div>
+  </div>
+</div>
+
+<!-- 7 SPRECHEN (KI) -->
+<div class="phone" id="s7">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Zurück</div>
+  </div>
+  <div class="content" style="gap:14px">
+    <h1>Sagen Sie einfach, was Sie brauchen</h1>
+    <div class="bubble me">„Mein alter Sessel soll zu meiner Tochter nach Griesheim.“</div>
+    <div class="bubble"><b>Verstanden:</b><br>Ein Sessel (groß) von Ihnen zu Hause zu Sabine nach Griesheim.<br><br><b>Wann soll er abgeholt werden?</b></div>
+    <div class="seg">
+      <div>Heute</div>
+      <div>Morgen</div>
+    </div>
+    <div class="bigmic"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></svg></div>
+    <p class="note" style="margin-top:8px">Tippen und sprechen</p>
+    <div class="ai-note" style="margin-top:auto;margin-bottom:24px;justify-content:center">Der Assistent füllt nur aus. Bestellen tun nur Sie.</div>
   </div>
 </div>
 

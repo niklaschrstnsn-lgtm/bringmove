@@ -28,7 +28,7 @@ Jeder Schritt hat eine Bedingung. **Ist eine Bedingung rot → STOPP, nichts än
 | b | Server-Baustein `assistant.ts`, `/api/ai/*`, Kostenlimit, Protokoll | Ohne Schlüssel/Schalter → 503, kein Absturz |
 | c | KI füllt den Anfrage-Entwurf (`Req`/`saveDraft`), Formular öffnet vorausgefüllt | Buchen nur über den normalen Knopf |
 | d | Angebote erklären | Nur echte Angebote |
-| e | Senioren-Ansicht „Einfach & groß“ (`docs/KI_ASSISTENT_PLAN.md` Abschnitt 8, Mockups `docs/senioren/`): Umschalter Profil → Ansicht, Startkarte mit 3 Wegen, 3-Schritte-Anfrage, große Auftragsansicht | Nutzt nur den vorhandenen Entwurf und die vorhandenen Endpunkte, keine eigene Preis- oder Buchungslogik; funktioniert mit ausgeschalteter KI; offene Entscheidungen aus Abschnitt 8 vorher vom Eigentümer beantwortet |
+| e | Senioren-Ansicht „Einfach & groß“ (`docs/KI_ASSISTENT_PLAN.md` Abschnitt 8, Mockups `docs/senioren/`): Umschalter Profil → Ansicht, Startkarte mit 3 Wegen, 3-Schritte-Anfrage, große Auftragsansicht | Nutzt nur den vorhandenen Entwurf und die vorhandenen Endpunkte, keine eigene Preis- oder Buchungslogik; funktioniert mit ausgeschalteter KI; „Noch offen“-Punkte aus Abschnitt 8 vorher geklärt; KI-Teile (Sprechen, Vorschlag, Vorlesen) nur mit Zustimmung und ausgeschaltet ohne Funktionsverlust; Angehörige und Telefon-Bestellung können nie buchen oder bezahlen |
 
 - **Datenbankänderungen** (z. B. Zustimmung, Protokoll): jede Migration wird dem Eigentümer **vorher einzeln** vorgelegt. Ohne seine gesonderte Freigabe keine Migration. Migrationen nur als neuer Eintrag am Ende von `MIGRATIONS`.
 - Keine Prototyp-Beispieldaten, Mock-Anbieter oder `/prototype/*`-Routen übernehmen.
