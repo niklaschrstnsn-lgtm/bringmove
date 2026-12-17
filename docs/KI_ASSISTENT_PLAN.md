@@ -12,7 +12,7 @@ Die KI ist heute nur ein Prototyp auf dem Branch `prototype/all-in-one` (eigener
 |---|---|---|---|
 | Verfügbarkeit | **immer**, Standard | **freiwillig**, nur nach Zustimmung | **freiwillig**, jederzeit umschaltbar, **funktioniert ohne KI** |
 | Bedienung | Formulare, Suche, Angebote vergleichen, Anbieter selbst wählen | Wunsch beschreiben (Text, später evtl. Sprache), KI füllt aus, fragt nach, erklärt | Wenige große Knöpfe, eine Frage pro Bildschirm, 3 Schritte, große Schrift, einfache Sprache (Abschnitt 8) |
-| Buchen/Bezahlen | Kunde selbst | **Kunde selbst** – genau wie im normalen Modus | **Kunde selbst** – Angehörige nie |
+| Buchen/Bezahlen | Kunde selbst | **Kunde selbst** – genau wie im normalen Modus | **Kunde selbst** |
 
 - Beim ersten Öffnen (nach der Umstellung) eine Karte „Wie möchtest du BringMove nutzen?“ – Normal ist vorausgewählt, KI-Assistent und „Einfach & groß“ stehen gleichwertig daneben.
 - Jederzeit umschaltbar unter Profil → „Ansicht“ (Normal / Einfach & groß) und Profil → „KI-Assistent“ (Einschalten, Ausschalten, Zustimmung widerrufen). Die Ansicht wird auf dem Gerät gespeichert, nicht im Konto.
@@ -72,19 +72,20 @@ Beispieldaten, simulierte Fahrer/Verkäufer/Shops, Mock-Antworten, Prototyp-Rout
 **Ziel:** Ältere Menschen können BringMove sehr leicht bedienen. Kein Schnickschnack, aber eine echte Erleichterung: etwas abholen und bringen lassen, ohne Fachbegriffe und ohne viele Entscheidungen.
 
 **Vorlagen:**
-- Mockups: `docs/senioren/uebersicht.jpg` (8 Bildschirme), Quelle `docs/senioren/mockups.html`. Der Eigentümer findet das Design so gut (17.12.2026). Namen, Adressen, Fahrer und Telefonnummer darin sind Platzhalter, keine echten Daten.
+- Mockups: `docs/senioren/uebersicht.jpg` (8 Bildschirme), Quelle `docs/senioren/mockups.html`. Der Eigentümer findet das Design so gut (17.12.2026). Namen, Adressen und Fahrer darin sind Platzhalter, keine echten Daten.
 - Erster Entwurf im Prototyp: Seite „Einfach & groß“ (`app/src/prototype/screens/Extras.tsx`, Funktion `Senior`, Branch `prototype/all-in-one`) mit großen Knöpfen, Spracheingabe nach Zustimmung und „Familie hilft mit“. Dort gibt es noch zu viel kleinen Text (Prüfpunkt B3). Für die echte App gelten die Mockups.
-- Farben (entschieden 17.12.2026): Die Farben der Mockups bleiben, das Blau wird **nicht** an das App-Blau angeglichen: dunkles Blau `#14467a`, Grün `#1f7a3d` für „Weiter“/Hauptknopf, warmes Orange `#b5520f` für Telefon/Hilfe, warmer heller Hintergrund `#f6f4ef`.
+- Farben (entschieden 17.12.2026): Die Farben der Mockups bleiben, das Blau wird **nicht** an das App-Blau angeglichen: dunkles Blau `#14467a`, Grün `#1f7a3d` für „Weiter“/Hauptknopf, warmes Orange `#b5520f` für Hilfe, warmer heller Hintergrund `#f6f4ef`.
 - Anrede (entschieden 17.12.2026): In der Senioren-Ansicht wird **gesiezt** („Sie“, „Ihre Aufträge“). Der Rest der App bleibt beim „du“.
+- **Alles läuft über die App (entschieden 17.12.2026):** keine Telefon-Bestellung, keine Telefon-Hotline, keine Angehörigen-Funktion. Hilfe gibt es nur in der App (Support-Chat und KI-Hilfe).
 
 **Ablauf (8 Bildschirme, siehe Mockups):**
-1. **Start:** Begrüßung mit Namen und nur 3 große Knöpfe: „Etwas bringen lassen“, „Meine Aufträge“, „Nochmal wie letztes Mal“. Darunter „Oder einfach sagen, was Sie brauchen“ (Sprechen mit dem Assistenten, Bildschirm 8). Unten fest: „Lieber telefonisch? Wir bestellen für Sie“ mit Telefonnummer.
+1. **Start:** Begrüßung mit Namen und nur 3 große Knöpfe: „Etwas bringen lassen“, „Meine Aufträge“, „Nochmal wie letztes Mal“. Darunter „Oder einfach sagen, was Sie brauchen“ (Sprechen mit dem Assistenten, Bildschirm 8). Unten fest: „Brauchen Sie Hilfe? Schreiben Sie uns hier in der App“ → öffnet den vorhandenen Support-Chat.
 2. **Wie groß ist es?** Klein / Mittel / Groß mit Bild und Alltagsbeispielen (keine Maße, kein Gewicht). Foto optional. Zuordnung auf die vorhandenen Größen aus `backend/src/domain.ts`.
-3. **Von wo nach wo?** Abholort „Bei mir zu Hause“ ist vorausgefüllt, das Ziel wird aus gespeicherten Orten mit einem Tipp gewählt (z. B. Angehörige, Wertstoffhof) oder eingetippt.
+3. **Von wo nach wo?** Abholort „Bei mir zu Hause“ ist vorausgefüllt, das Ziel wird aus gespeicherten Orten mit einem Tipp gewählt (z. B. „Bei Sabine“, Wertstoffhof – gespeicherte Adressen des Kunden, keine eigene Angehörigen-Funktion) oder eingetippt.
 4. **Zeitpunkt:** „Heute“ / „Morgen“ / „Anderer Tag“, Zusammenfassung in einem Satz pro Zeile, „Preis etwa 17–24 €“ (vorhandener Richtwert `POST /api/orders/estimate`), Knopf „Fahrer suchen“ = Anfrage veröffentlichen wie in der normalen App.
-5. **Anfrage gesendet:** was jetzt passiert, Angehörige werden auf Wunsch informiert.
+5. **Anfrage gesendet:** was jetzt passiert, „Sie müssen nichts weiter tun – die App meldet sich, sobald es Angebote gibt“ (vorhandene Benachrichtigungen).
 6. **Angebote mit Vorschlag:** „3 Fahrer möchten Ihnen helfen“, oben ein vorgeschlagenes Angebot mit 2–3 Gründen in einfachen Worten, Knöpfe „Dieses Angebot wählen“ und „Alle 3 Angebote ansehen“. Danach der normale Schritt „Zahlungspflichtig buchen“ (gleicher Weg wie in der normalen App).
-7. **Fahrer unterwegs:** Uhrzeit groß, Name, Foto, Fahrzeug und Kennzeichen, „Geprüfter Fahrer“, 3 Schritte als Fortschritt, zwei große Knöpfe „Anrufen“ und „Hilfe“.
+7. **Fahrer unterwegs:** Uhrzeit groß, Name, Foto, Fahrzeug und Kennzeichen, „Geprüfter Fahrer“, 3 Schritte als Fortschritt, zwei große Knöpfe „Nachricht“ (vorhandener Chat mit dem Fahrer, die App hat keine Anruf-Funktion) und „Hilfe“ (Support-Chat).
 8. **Sprechen (KI):** „Sagen Sie einfach, was Sie brauchen“. Der Assistent wiederholt in einem Satz, was er verstanden hat, und stellt immer nur **eine** Rückfrage mit großen Antwortknöpfen. Am Ende öffnet sich die Zusammenfassung aus Bildschirm 4.
 
 **Gestaltungsregeln:**
@@ -101,19 +102,18 @@ Beispieldaten, simulierte Fahrer/Verkäufer/Shops, Mock-Antworten, Prototyp-Rout
   1. **Sprechen statt tippen** (Bildschirm 8): Anliegen sagen, die KI füllt den Entwurf und fragt nur nach, was fehlt – eine Frage auf einmal, mit großen Antwortknöpfen.
   2. **Angebote vorschlagen und erklären** (Bildschirm 6): Hervorgehoben wird **ein** passendes Angebot, die KI begründet es in 2–3 einfachen Sätzen (Zeit passt, Helfer dabei, Bewertung). Welches Angebot vorgeschlagen wird, bestimmen feste, nachvollziehbare Regeln (Wunschzeit, Helfer, Bewertung, Preis), nicht die KI. Nur echte Angebote, Vorschlag nur bei mindestens 2 Angeboten, „günstigstes“ nur wenn es stimmt. Der Kunde tippt selbst „Dieses Angebot wählen“ und bestätigt danach zahlungspflichtig. Ohne KI zeigt die Ansicht dasselbe Angebot, nur mit festen Kurztexten statt erklärendem Text.
   3. **Status in einfachen Worten**, auf Wunsch vorgelesen („Ihr Fahrer Thomas ist in etwa 15 Minuten da“).
-  4. **Hilfe-Knopf**: Fragen zur Bedienung beantworten („Wo sehe ich meinen Code?“), bei Problemen sofort an einen Menschen weitergeben (Support-Chat oder Telefon).
+  4. **Hilfe-Knopf**: Fragen zur Bedienung beantworten („Wo sehe ich meinen Code?“), bei Problemen sofort an einen Menschen im Support-Chat weitergeben.
 
   Die KI bucht, zahlt, storniert und entscheidet nie selbst. Sie gibt keine Adressen, Telefonnummern oder E-Mails an den KI-Anbieter weiter.
-- **Angehörige (entschieden 17.12.2026: kommt, Teil der Senioren-Ansicht).** Die Seniorin oder der Senior lädt Angehörige ein (Einladungscode oder Link, jederzeit widerrufbar). Angehörige dürfen mit Einwilligung Aufträge **ansehen**, Aufträge **vorschlagen** (erscheinen als „Sabine schlägt vor …“ mit „Ansehen und selbst entscheiden“) und werden auf Wunsch über den Status **informiert**. Sie dürfen **nie bezahlen, buchen oder bestätigen**. Rechtlich offen: Reicht eine Einwilligung oder braucht es eine Vollmacht (`docs/ALL_IN_ONE_RECHT.md` im Prototyp-Branch)? Vor dem Bau mit dem Anwalt klären. Braucht eine neue Tabelle (z. B. `family_links`) und damit eine einzeln freigegebene Migration (Abschnitt 4, Punkt 1).
-- **Telefon-Bestellung (entschieden 17.12.2026: kommt).** Seniorinnen und Senioren können anrufen und sich die Anfrage aufnehmen lassen. Umsetzung: In der Support-Konsole gibt es „Anfrage für Kunden aufnehmen“. Das Team füllt den Entwurf für ein bestehendes Konto aus, die Anfrage erscheint in der App als „Vom BringMove-Team für Sie vorbereitet“. **Buchen und bezahlen bestätigt der Kunde selbst** (in der App, per SMS-Link oder mit einem Code am Telefon – Weg vor dem Bau festlegen). Jede Aufnahme steht im Audit-Protokoll. Die Nummer im Mockup ist ein Platzhalter. Vor dem Start klären: echte Rufnummer, Erreichbarkeit, wer telefoniert, Kosten. Später möglich: ein KI-Telefonassistent, nur mit eigener Freigabe (Anbieter, AVV, Kosten) und denselben Regeln wie in der App.
+- **Nicht geplant (entschieden 17.12.2026):** Angehörigen-Funktion (ansehen, vorschlagen, informieren) und Telefon-Bestellung. Damit entfallen auch die Fragen Einwilligung/Vollmacht und Telefon-Personal. Kann später nur mit neuer Entscheidung des Eigentümers wieder aufgenommen werden.
 
 **Entscheidungen des Eigentümers (17.12.2026):**
 1. Anrede: **Sie**.
 2. Farben: Mockup-Farben bleiben, Blau wird **nicht** angeglichen.
-3. Telefon-Bestellung: **ja**.
-4. Angehörige: **ja**.
+3. Telefon-Bestellung: **nein** – alles läuft über die App.
+4. Angehörige: **nein**, wird weggelassen.
 5. Angebotsauswahl: **ein vorgeschlagenes Angebot mit Begründung, alle anderen mit einem Tipp sichtbar**. Die KI soll Senioren sinnvoll helfen (siehe oben).
 
-**Noch offen (vor dem Bau klären):** Vollmacht oder Einwilligung für Angehörige (Anwalt), Bestätigungsweg bei Telefon-Bestellung, echte Rufnummer und Personal fürs Telefon, KI-Anbieter mit AVV (Abschnitt 6).
+**Noch offen (vor dem Bau klären):** KI-Anbieter mit AVV, Datenschutzerklärung und Kostenrahmen (Abschnitt 6).
 
 **Wann:** Erst beim Verschmelzen (Codewort **VERSCHMELZEN**, `docs/VERSCHMELZEN.md`, Teil e), zusammen mit dem KI-Assistenten. Bis dahin wird nichts davon in die echte App gebaut.
