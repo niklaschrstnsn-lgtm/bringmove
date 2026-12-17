@@ -95,3 +95,13 @@ test('An Claude: keine Adressen, keine Grußkarte, Adress- und Freitextantworten
   expect(wouldShare(flowers.questions.find(q => q.kind === 'address'))).toBe(false);
   expect(wouldShare(flowers.questions.find(q => q.kind === 'choice'))).toBe(true);
 });
+
+test('KI-Nachrichten: Standard-Rückfragen ohne Zusagen, Preise, Zahlungen oder Kontaktdaten; Buchen nie vorab erlaubt', async () => {
+  const { TEMPLATES, NEVER_AUTO, templateIsSafe, contactFindings, replyFor } = await import('../../../app/src/prototype/ai/messages');
+  expect(TEMPLATES.length).toBeGreaterThanOrEqual(2);
+  for (const t of TEMPLATES) expect(templateIsSafe(t), t.id).toBe(true);
+  expect(TEMPLATES.some(t => /buch/i.test(t.id + t.label))).toBe(false);
+  expect(NEVER_AUTO[0]).toContain('Buchen');
+  expect(contactFindings('Ruf mich an: 0151 2345678')).toContain('Telefonnummer');
+  expect(replyFor('seller', 'Meine Nummer 0151 2345678')).toContain('BringMove');
+});

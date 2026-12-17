@@ -10,6 +10,7 @@ import { p } from '../config';
 import { PIcon, type ProtoIconName } from './ProtoIcon';
 import { finished, useProto, type ChatMsg, type Who } from '../store';
 import { hm } from '@/lib/format';
+import { AI_NOTE, AUTO_NOTE } from '../ai/messages';
 import { STAGE_LABEL, type Stage } from '../data/categories';
 
 /** Gut sichtbarer Hinweis auf jeder Seite */
@@ -117,13 +118,19 @@ export function AutoSwitch() {
   );
 }
 
+const WHO_LABEL: Record<Who, string> = { shop: 'Geschäft', driver: 'Fahrer', provider: 'Monteur', seller: 'Verkäufer' };
 const WHO_ICON: Record<Who, ProtoIconName> = { shop: 'store', driver: 'truck', provider: 'wrench', seller: 'tag' };
 /** Nachrichten der simulierten Beteiligten zu einem Auftrag */
 export function ChatFeed({ chat }: { chat?: ChatMsg[] }) {
   if (!chat?.length) return <T size={13.5} color={C.muted}>Noch keine Nachrichten – sobald jemand reagiert, steht es hier.</T>;
   return (
     <View style={{ gap: 8 }}>
-      {chat.map((m, i) => (
+      {chat.map((m, i) => m.mine ? (
+        <View key={`${m.at}-${i}`} style={{ alignSelf: 'flex-end', maxWidth: '86%', alignItems: 'flex-end', gap: 3 }} accessibilityLabel={`Deine Nachricht an ${WHO_LABEL[m.who]}`}>
+          <View style={{ backgroundColor: C.blue, borderRadius: 14, borderTopRightRadius: 4, paddingHorizontal: 12, paddingVertical: 8 }}><T size={14} color="#fff">{m.text}</T></View>
+          <T size={11.5} color={C.muted}>{`${hm(m.at)} · an ${WHO_LABEL[m.who]}${m.ai ? ` · ${AI_NOTE}` : ''}${m.ai === 'auto' ? ` · ${AUTO_NOTE}` : ''} · simuliert`}</T>
+        </View>
+      ) : (
         <View key={`${m.at}-${i}`} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}><PIcon name={WHO_ICON[m.who]} size={15} color={C.blue} /></View>
           <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, borderTopLeftRadius: 4, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 8, gap: 2 }}>

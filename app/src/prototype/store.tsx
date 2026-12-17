@@ -20,10 +20,15 @@ import { simReply } from './data/simulation';
 import { LISTINGS } from './data/listings';
 import { forStorage, isExpired } from './persist';
 import { resetConsent } from './ai/consent';
+import { AI_NOTE, TEMPLATES, replyFor, templateById, type AiLogEntry, type AiLogKind } from './ai/messages';
 
 export type Who = 'shop' | 'driver' | 'provider' | 'seller';
 export type Step = { key: string; who: Who; label: string; past: string; after: string[]; done?: number };
-export type ChatMsg = { who: Who; name: string; text: string; at: number };
+export type ChatMsg = {
+  who: Who; name: string; text: string; at: number;
+  /** von dir gesendet (who = Empfänger); ai: mit der KI verfasst – „released“ = von dir freigegeben, „auto“ = erlaubte Standard-Rückfrage */
+  mine?: boolean; ai?: 'released' | 'auto';
+};
 export type Order = {
   id: string; kind: Offer['kind']; title: string; icon: ProtoIconName; createdAt: number;
   intentId?: string; offer: Offer; address: string; slot: string; card?: string; recipient?: string; details: string[];
@@ -36,6 +41,8 @@ export type Order = {
   commission?: number;
   /** Gebühr noch nicht festgelegt (Montage) – Verdienst wird ohne Abzug gezeigt */
   feeOpen?: boolean;
+  /** Standard-Rückfragen, die für diesen Auftrag schon gesendet oder verworfen wurden */
+  aiAsked?: string[];
 };
 export type ProviderOffer = { id: string; requestId: string; providerId: string; price: number; note: string; at: number; status: 'sent' | 'accepted' };
 export type ProfileOverride = Partial<Pick<Provider, 'skills' | 'slots' | 'capacity' | 'radiusKm' | 'modes'>> & { online?: boolean };
@@ -54,9 +61,13 @@ type State = {
   day: string;
   /** Einladungsprotokoll: wer an welchem Tag eingeladen wurde – Grundlage für das Tageslimit, ohne Daten der Kundin */
   inviteLog: InviteLogEntry[];
+  /** Standard-Rückfragen, die die KI ohne erneutes Tippen senden darf (Standard: keine) */
+  aiAllow: Record<string, boolean>;
+  /** „Was die KI für dich getan hat“ */
+  aiLog: AiLogEntry[];
 };
 const KEY = 'bringmove.prototype.v1';
-const initial = (): State => ({ orders: [], requests: OPEN_REQUESTS, offers: [], profiles: {}, dismissed: [], listings: [], providerId: 'shp-blumenhaus', projects: [], caps: {}, auto: true, createdAt: Date.now(), clockMin: 0, day: simDay(Date.now()), inviteLog: [] });
+const initial = (): State => ({ orders: [], requests: OPEN_REQUESTS, offers: [], profiles: {}, dismissed: [], listings: [], providerId: 'shp-blumenhaus', projects: [], caps: {}, auto: true, createdAt: Date.now(), clockMin: 0, day: simDay(Date.now()), inviteLog: [], aiAllow: {}, aiLog: [] });
 /** Zeitpunkt der simulierten Uhr (nur in Ereignissen und Effekten aufrufen, nicht beim Zeichnen) */
 const simNow = (s: State) => Date.now() + (s.clockMin ?? 0) * 60_000;
 /** Umgebung für die Vermittlungsrunden aus dem aktuellen Zustand */
@@ -198,6 +209,11 @@ function sayFor(o: Order, s: Step): string {
 }
 const doStep = (o: Order, st: Step): Order => ({ ...o, steps: o.steps.map(x => x === st ? { ...x, done: Date.now() } : x), chat: [...(o.chat ?? []), { who: st.who, name: nameOf(o, st.who), text: sayFor(o, st), at: Date.now() }] });
 
+/** Standard-Rückfragen, die zu diesem Auftrag passen und noch nicht gesendet oder verworfen wurden */
+export const pendingTemplates = (o: Order) => finished(o) ? [] : TEMPLATES.filter(t => !(o.aiAsked ?? []).includes(t.id) && hasParticipant(o, t.to));
+const hasParticipant = (o: Order, who: Who) => who === 'seller' ? !!o.offer.listingId : !!participantId(o, who);
+export { AI_NOTE };
+
 /* ---------- Kontext ---------- */
 type Ctx = State & {
   provider: Provider; providers: Provider[];
@@ -230,6 +246,13 @@ type Ctx = State & {
   decideLater: (projectId: string, partId: string) => void;
   chooseOffer: (projectId: string, partId: string, offerId: string) => void;
   bookProject: (projectId: string) => void;
+  /** Nachricht an einen Beteiligten senden – nur nach deinem Tippen („released“) oder als erlaubte Standard-Rückfrage („auto“) */
+  sendMessage: (orderId: string, to: Who, text: string, how: 'released' | 'auto', templateId?: string) => void;
+  /** Vorschlag der KI verwerfen – es wird nichts gesendet */
+  discardSuggestion: (orderId: string, templateId?: string) => void;
+  /** Standard-Rückfrage erlauben oder widerrufen (Buchen kann man nicht erlauben) */
+  setAiAllow: (templateId: string, on: boolean) => void;
+  logAi: (kind: AiLogKind, text: string) => void;
 };
 const ProtoCtx = createContext<Ctx>(null as any);
 export const useProto = () => useContext(ProtoCtx);
@@ -420,7 +443,50 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
   }, []);
   const simTime = tick + (state.clockMin ?? 0) * 60_000;
 
-  const value: Ctx = { ...state, provider, providers, setProvider, updateProfile, placeOrder, advance, simulateNext, postRequest, sendOffer, acceptProviderOffer, dismiss, addListing, reset, setAuto, capFor, updateCap, createProject, answerInvite, chooseOffer, bookProject, advanceClock, simTime, skipProjectPart, undoSkip, searchPartAgain, decideLater };
+  const replyTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => replyTimers.current.forEach(clearTimeout), []);
+  const logAi = useCallback((kind: AiLogKind, text: string) => setState(s => ({ ...s, aiLog: [{ at: Date.now(), kind, text }, ...(s.aiLog ?? [])].slice(0, 50) })), []);
+  const sendMessage = useCallback((orderId: string, to: Who, text: string, how: 'released' | 'auto', templateId?: string) => {
+    const body = text.trim();
+    if (!body) return;
+    const now = Date.now();
+    setState(s => {
+      const o = s.orders.find(x => x.id === orderId);
+      if (!o) return s;
+      const name = nameOf(o, to);
+      const msg: ChatMsg = { who: to, name: 'Du', text: body, at: now, mine: true, ai: how };
+      const entry: AiLogEntry = { at: now, kind: how === 'auto' ? 'auto' : 'sent', text: `An ${name}${templateId ? ` · ${templateById(templateId)?.label ?? ''}` : ''}` };
+      return {
+        ...s, aiLog: [entry, ...(s.aiLog ?? [])].slice(0, 50),
+        orders: s.orders.map(x => x.id === orderId ? { ...x, chat: [...(x.chat ?? []), msg], aiAsked: templateId ? [...(x.aiAsked ?? []), templateId] : x.aiAsked } : x),
+      };
+    });
+    // Antwort ist simuliert – es bekommt niemand eine echte Nachricht
+    replyTimers.current.push(setTimeout(() => setState(s => ({
+      ...s, orders: s.orders.map(x => x.id === orderId ? { ...x, chat: [...(x.chat ?? []), { who: to, name: nameOf(x, to), text: replyFor(to, body, templateId), at: Date.now() }] } : x),
+    })), 1400));
+  }, []);
+  const discardSuggestion = useCallback((orderId: string, templateId?: string) => setState(s => ({
+    ...s, aiLog: [{ at: Date.now(), kind: 'discarded' as const, text: templateId ? templateById(templateId)?.label ?? 'Vorschlag' : 'Entwurf einer Nachricht' }, ...(s.aiLog ?? [])].slice(0, 50),
+    orders: templateId ? s.orders.map(x => x.id === orderId ? { ...x, aiAsked: [...(x.aiAsked ?? []), templateId] } : x) : s.orders,
+  })), []);
+  const setAiAllow = useCallback((templateId: string, on: boolean) => setState(s => {
+    if (!templateById(templateId) || !!s.aiAllow?.[templateId] === on) return s;
+    return { ...s, aiAllow: { ...s.aiAllow, [templateId]: on }, aiLog: [{ at: Date.now(), kind: on ? 'allow' as const : 'revoke' as const, text: templateById(templateId)!.label }, ...(s.aiLog ?? [])].slice(0, 50) };
+  }), []);
+  // Erlaubte Standard-Rückfragen gehen einmal je Auftrag raus, sobald der Beteiligte feststeht – alles andere fragt die KI vorher
+  const pendingAuto = useMemo(() => {
+    const out: { orderId: string; to: Who; text: string; templateId: string }[] = [];
+    for (const o of state.orders) for (const t of pendingTemplates(o)) if (state.aiAllow?.[t.id]) out.push({ orderId: o.id, to: t.to, text: t.text, templateId: t.id });
+    return out;
+  }, [state.orders, state.aiAllow]);
+  useEffect(() => {
+    if (!pendingAuto.length) return;
+    const h = setTimeout(() => { for (const m of pendingAuto) sendMessage(m.orderId, m.to, m.text, 'auto', m.templateId); }, 600);
+    return () => clearTimeout(h);
+  }, [pendingAuto, sendMessage]);
+
+  const value: Ctx = { ...state, provider, providers, setProvider, updateProfile, placeOrder, advance, simulateNext, postRequest, sendOffer, acceptProviderOffer, dismiss, addListing, reset, setAuto, capFor, updateCap, createProject, answerInvite, chooseOffer, bookProject, advanceClock, simTime, skipProjectPart, undoSkip, searchPartAgain, decideLater, sendMessage, discardSuggestion, setAiAllow, logAi };
   return <ProtoCtx.Provider value={value}>{children}</ProtoCtx.Provider>;
 }
 
