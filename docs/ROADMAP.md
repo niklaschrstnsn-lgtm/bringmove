@@ -52,5 +52,5 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 
 ## P3 – Später
 - KI-Support für Nutzer (FAQ, Bedienhilfe, Fall vorbereiten; **keine** Entscheidungen zu Geld/Recht/Sperren, Eskalation an Menschen, nur eigene Daten des Nutzers). Braucht Kostenfreigabe (Claude API) → H-10.
-- Gutscheine, Marketing-Auswertung, Empfehlungsprogramm.
+- Gutscheine, Marketing-Auswertung.
 - Expansion auf weitere Städte (Servicegebiet konfigurierbar statt fest in `domain.ts`).
