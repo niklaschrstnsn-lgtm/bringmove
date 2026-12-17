@@ -1,5 +1,8 @@
 # KI-Assistent – Konzept für die spätere Zusammenführung
 
+> **Führende Planungsgrundlage (Entscheidung des Eigentümers, 17.12.2026):** [`docs/ALL_IN_ONE_GESAMTPLAN.md`](ALL_IN_ONE_GESAMTPLAN.md) mit den zugehörigen `ALL_IN_ONE`-Dateien. Dieses Konzept bleibt für die KI-Anbindung und die Senioren-Ansicht gültig (Gesamtplan, Phase „VERSCHMELZEN a–e“). Wo es abweicht, gilt der Gesamtplan.
+
+
 Stand: 16.12.2026 · Freigabe der Dokumentation durch den Eigentümer · **Nur Konzept, nichts davon ist gebaut oder eingeschaltet.**
 
 **Ergänzt 17.12.2026 (Wunsch Eigentümer):** Zum Verschmelzen gehören **drei Ansichten in einer App**: Normal, KI-Assistent und die Senioren-Ansicht „Einfach & groß“ (Abschnitt 8).

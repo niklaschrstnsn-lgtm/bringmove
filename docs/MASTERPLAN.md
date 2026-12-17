@@ -1,5 +1,8 @@
 # BringMove – Masterplan: Erweiterung zur Kauf-, Verkaufs- und Transportplattform
 
+> **Führende Planungsgrundlage (Entscheidung des Eigentümers, 17.12.2026):** [`docs/ALL_IN_ONE_GESAMTPLAN.md`](ALL_IN_ONE_GESAMTPLAN.md) mit den zugehörigen `ALL_IN_ONE`-Dateien. Dieser Masterplan bleibt als Grundlage für Transport und Marktplatz gültig. Wo es abweicht, gilt der Gesamtplan.
+
+
 Stand: 06.12.2026 · Erstellt im Plan-Modus (es wurde nichts am Repository verändert) · Grundlage: Code auf `main` (Commit f3c2ef8), `CLAUDE.md`, `docs/*`, `HUMAN_TASKS.md`.
 
 **Kennzeichnung in diesem Dokument**
