@@ -393,6 +393,7 @@ Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln fr
 | 4 | **Montage:** Die Kundschaft wählt zwischen „Fahrer mit Aufbauhilfe“ und „eigenständiger Monteur“. Beide Leistungen dürfen nicht gleichzeitig gebucht und berechnet werden. |
 | 5 | **Servicepauschale:** 2 € einmal pro Projekt, unabhängig von der Anzahl der Teile – und nur, wenn tatsächlich ein Transport über BringMove vermittelt wird. Projekt ohne Transport (z. B. Kauf + Selbstabholung + eigenständiger Monteur): keine Servicepauschale. **Abgelöst durch das Provisionsmodell (9.3):** keine Servicepauschale mehr; bei kombinierten Aufträgen 8 % je Anbieterbetrag. |
 | 6 | **Reihenfolge:** (1) Transport tatsächlich starten · (2) parallel den Prototyp fertigstellen (Phase 4b, 5, 6) · (3) danach das gemeinsame Backend-Fundament · (4) Montage als erste neue Kategorie · (5) weitere Kategorien später. |
+| 7 | **Stellungnahmefrist bei Rückforderungen an Fahrer:** Standardfrist **7 Kalendertage** für die Stellungnahme des Fahrers, bevor das Team über eine Rückforderung endgültig entscheidet. **Im Code noch nicht als Standard umgesetzt:** Seit PR #104 trägt das Team die Frist je Fall ein (`statementDays`), die Einstellung `CLAIM_STATEMENT_DAYS` ist leer. Die Umsetzung (Einstellung oder Code-Standard, Zählweise der Frist) braucht eine eigene Freigabe. Die Fahrerklausel bleibt anwaltlich zu prüfen (`HUMAN_TASKS.md` H-21, `LEGAL_CHECKLIST.md` R-14). |
 
 ### 9.2 Frühere Beschlüsse, auf die dieser Plan aufbaut
 
