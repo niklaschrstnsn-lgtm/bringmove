@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>BringMove – Senioren-Ansicht</title>
+<style>
+  :root{
+    --ink:#1a1f2b; --muted:#4a5363; --line:#d5dae3;
+    --bg:#f6f4ef; --card:#ffffff;
+    --brand:#14467a; --brand-soft:#e3ecf6;
+    --go:#1f7a3d; --go-soft:#e2f2e7;
+    --warm:#b5520f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;background:#d9dde3;color:var(--ink);
+       display:flex;flex-wrap:wrap;gap:40px;padding:40px;}
+  .phone{width:390px;height:844px;background:var(--bg);border-radius:44px;overflow:hidden;
+         position:relative;display:flex;flex-direction:column;
+         box-shadow:0 0 0 10px #111, 0 20px 50px rgba(0,0,0,.25);}
+  .status{flex:none;height:44px;display:flex;justify-content:space-between;align-items:center;
+          padding:0 28px;font-size:16px;font-weight:600;}
+  .top{flex:none;display:flex;align-items:center;gap:12px;padding:8px 22px 14px;}
+  .logo{font-weight:800;font-size:22px;color:var(--brand);letter-spacing:-.3px}
+  .logo span{color:var(--warm)}
+  .back{display:flex;align-items:center;gap:8px;font-size:21px;font-weight:600;color:var(--brand);
+        background:var(--brand-soft);border-radius:14px;padding:10px 16px 10px 12px;}
+  .stepinfo{margin-left:auto;font-size:18px;color:var(--muted);font-weight:500}
+  .content{flex:1;padding:0 22px;display:flex;flex-direction:column;gap:16px}
+  h1{font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.4px}
+  h2{font-size:24px;font-weight:700}
+  p.lead{font-size:21px;line-height:1.4;color:var(--muted)}
+  .bigbtn{display:flex;align-items:center;gap:18px;border-radius:22px;padding:22px 20px;
+          font-size:25px;font-weight:700;line-height:1.2;border:3px solid transparent}
+  .bigbtn small{display:block;font-size:18px;font-weight:500;margin-top:4px;opacity:.9}
+  .primary{background:var(--brand);color:#fff}
+  .secondary{background:var(--card);color:var(--ink);border-color:var(--line)}
+  .go{background:var(--go);color:#fff;justify-content:center;font-size:26px;padding:24px}
+  .ico{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;flex:none}
+  .primary .ico{background:rgba(255,255,255,.15)}
+  .secondary .ico{background:var(--brand-soft)}
+  .help{margin-top:auto;margin-bottom:26px;display:flex;align-items:center;gap:16px;
+        background:#fff4e8;border:2px solid #f1cfa9;border-radius:20px;padding:16px 18px}
+  .help b{font-size:21px;display:block}
+  .help span{font-size:18px;color:var(--muted)}
+  .help .ico{background:var(--warm)}
+  .tile{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px;
+        display:flex;align-items:center;gap:18px}
+  .tile.sel{border-color:var(--brand);background:var(--brand-soft)}
+  .tile .t{font-size:25px;font-weight:700}
+  .tile .d{font-size:19px;color:var(--muted);margin-top:2px}
+  .tile .pic{width:72px;height:72px;border-radius:18px;background:#eef1f5;display:grid;place-items:center;flex:none}
+  .check{margin-left:auto;width:40px;height:40px;border-radius:50%;background:var(--brand);display:grid;place-items:center;flex:none}
+  .field{background:#fff;border:3px solid var(--line);border-radius:20px;padding:16px 18px}
+  .field label{font-size:18px;color:var(--muted);font-weight:600;display:block;margin-bottom:4px}
+  .field .v{font-size:23px;font-weight:700;line-height:1.25}
+  .field .s{font-size:19px;color:var(--muted)}
+  .field.focus{border-color:var(--brand)}
+  .chips{display:flex;flex-direction:column;gap:10px}
+  .chip{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 16px;font-size:20px;font-weight:600;display:flex;gap:12px;align-items:center}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .seg div{background:#fff;border:3px solid var(--line);border-radius:18px;padding:18px 10px;text-align:center;font-size:23px;font-weight:700}
+  .seg div small{display:block;font-size:18px;font-weight:500;color:var(--muted);margin-top:2px}
+  .seg .sel{border-color:var(--brand);background:var(--brand-soft)}
+  .summary{background:#fff;border-radius:20px;border:2px solid var(--line);overflow:hidden}
+  .summary .row{display:block;padding:14px 18px;border-bottom:2px solid #eef0f3;font-size:20px;line-height:1.35}
+  .summary .row:last-child{border-bottom:none}
+  .summary .row b{font-weight:700}
+  .price{display:flex;justify-content:space-between;align-items:baseline;background:var(--go-soft);border-radius:20px;padding:18px 20px}
+  .price span{font-size:21px;font-weight:600}
+  .price b{font-size:38px;font-weight:800;color:var(--go)}
+  .note{font-size:18px;color:var(--muted);text-align:center;line-height:1.4}
+  .driver{background:#fff;border-radius:22px;border:2px solid var(--line);padding:18px;display:flex;gap:16px;align-items:center}
+  .avatar{width:84px;height:84px;border-radius:50%;background:linear-gradient(135deg,#c9d6e6,#8fa8c6);display:grid;place-items:center;font-size:32px;font-weight:800;color:#fff;flex:none}
+  .driver .n{font-size:25px;font-weight:700}
+  .driver .d{font-size:19px;color:var(--muted);line-height:1.35}
+  .eta{background:var(--brand);color:#fff;border-radius:22px;padding:20px;text-align:center}
+  .eta .k{font-size:20px;opacity:.9}
+  .eta .t{font-size:46px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+  .eta .s{font-size:19px;opacity:.9}
+  .steps{display:flex;flex-direction:column;gap:0;background:#fff;border-radius:20px;border:2px solid var(--line);padding:6px 18px}
+  .st{display:flex;gap:14px;align-items:center;padding:11px 0;font-size:21px;font-weight:600}
+  .dot{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;flex:none;background:#fff}
+  .st.done .dot{background:var(--go);border-color:var(--go)}
+  .st.now .dot{border-color:var(--brand);background:var(--brand-soft)}
+  .st.now{color:var(--brand)}
+  .st.todo{color:#8a92a0;font-weight:500}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .duo .bigbtn{flex-direction:column;justify-content:center;text-align:center;gap:8px;padding:18px 10px;font-size:22px}
+  .bigcheck{width:104px;height:104px;border-radius:50%;background:var(--go);display:grid;place-items:center;margin:4px auto 0;flex:none}
+  .center{text-align:center}
+  .orders .tile{padding:16px}
+  .badge{display:inline-block;font-size:17px;font-weight:700;padding:5px 12px;border-radius:10px;margin-top:6px}
+  .b-go{background:var(--go-soft);color:var(--go)}
+  .b-bl{background:var(--brand-soft);color:var(--brand)}
+</style>
+</head>
+<body>
+
+<!-- 1 START -->
+<div class="phone" id="s1">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top"><div class="logo">Bring<span>Move</span></div></div>
+  <div class="content">
+    <div>
+      <h1>Guten Morgen,<br>Frau Muster</h1>
+      <p class="lead" style="margin-top:8px">Was möchten Sie heute tun?</p>
+    </div>
+    <div class="bigbtn primary">
+      <div class="ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></div>
+      <div>Etwas bringen lassen<small>Abholen &amp; liefern</small></div>
+    </div>
+    <div class="bigbtn secondary">
+      <div class="ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+      <div>Meine Aufträge<small>1 Auftrag läuft gerade</small></div>
+    </div>
+    <div class="bigbtn secondary">
+      <div class="ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div>
+      <div>Nochmal wie letztes Mal<small>Wertstoffhof Darmstadt</small></div>
+    </div>
+    <div class="help">
+      <div class="ico" style="width:52px;height:52px"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
+      <div><b>Lieber telefonisch?</b><span>Wir bestellen für Sie:<br><b style="display:inline;font-size:20px;color:var(--ink)">06151 / 123 456</b></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2 WAS -->
+<div class="phone" id="s2">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Zurück</div>
+    <div class="stepinfo">Schritt 1 von 3</div>
+  </div>
+  <div class="content">
+    <h1>Wie groß ist es?</h1>
+    <div class="tile">
+      <div class="pic"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2" stroke-linejoin="round"><path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></div>
+      <div><div class="t">Klein</div><div class="d">Tasche, Paket, Einkauf</div></div>
+    </div>
+    <div class="tile sel">
+      <div class="pic" style="background:#fff"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2" stroke-linejoin="round"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/></svg></div>
+      <div><div class="t">Mittel</div><div class="d">Karton, Stuhl, Lampe</div></div>
+      <div class="check"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+    </div>
+    <div class="tile">
+      <div class="pic"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2" stroke-linejoin="round"><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 12a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2z"/><path d="M4 17v2M20 17v2"/></svg></div>
+      <div><div class="t">Groß</div><div class="d">Sessel, Schrank, Waschmaschine</div></div>
+    </div>
+    <div class="field" style="border-style:dashed">
+      <label>Optional</label>
+      <div class="v" style="font-size:21px;display:flex;align-items:center;gap:10px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto machen</div>
+    </div>
+    <div class="bigbtn go" style="margin-top:auto;margin-bottom:26px">Weiter</div>
+  </div>
+</div>
+
+<!-- 3 WO -->
+<div class="phone" id="s3">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Zurück</div>
+    <div class="stepinfo">Schritt 2 von 3</div>
+  </div>
+  <div class="content">
+    <h1>Von wo nach wo?</h1>
+    <div class="field">
+      <label>Abholen bei</label>
+      <div class="v">Bei mir zu Hause</div>
+      <div class="s">Heinrichstraße 12, Darmstadt</div>
+    </div>
+    <div class="field focus">
+      <label>Bringen zu</label>
+      <div class="v" style="color:#8a92a0;font-weight:500">Adresse eingeben …</div>
+    </div>
+    <h2 style="font-size:21px;color:var(--muted);margin-top:4px">Oder schnell auswählen:</h2>
+    <div class="chips">
+      <div class="chip"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Tochter Sabine – Griesheim</div>
+      <div class="chip"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Wertstoffhof Darmstadt</div>
+      <div class="chip"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Kleiderkammer Bessungen</div>
+    </div>
+    <div class="bigbtn go" style="margin-top:auto;margin-bottom:26px">Weiter</div>
+  </div>
+</div>
+
+<!-- 4 WANN + PREIS -->
+<div class="phone" id="s4">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Zurück</div>
+    <div class="stepinfo">Schritt 3 von 3</div>
+  </div>
+  <div class="content">
+    <h1>Wann passt es Ihnen?</h1>
+    <div class="seg">
+      <div>Heute<small>ab 14 Uhr</small></div>
+      <div class="sel">Morgen<small>Vormittag</small></div>
+    </div>
+    <div class="seg" style="grid-template-columns:1fr"><div style="font-size:21px">Anderer Tag wählen</div></div>
+    <div class="summary">
+      <div class="row"><b>Mittel</b> – Karton, Stuhl, Lampe</div>
+      <div class="row">Von Heinrichstraße 12<br>nach <b>Griesheim</b></div>
+      <div class="row"><b>Morgen</b>, Vormittag</div>
+    </div>
+    <div class="price"><span>Festpreis</span><b>19,00 €</b></div>
+    <p class="note">Bezahlen erst nach der Lieferung.<br>Keine versteckten Kosten.</p>
+    <div class="bigbtn go" style="margin-top:auto;margin-bottom:26px">Jetzt bestellen</div>
+  </div>
+</div>
+
+<!-- 5 BESTÄTIGT -->
+<div class="phone" id="s5">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top"><div class="logo">Bring<span>Move</span></div></div>
+  <div class="content">
+    <div class="bigcheck"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+    <h1 class="center">Bestellt!</h1>
+    <p class="lead center">Wir suchen jetzt einen Fahrer für Sie. Sie bekommen eine Nachricht, sobald jemand zusagt.</p>
+    <div class="summary" style="margin-top:6px">
+      <div class="row"><b>Morgen</b>, Vormittag</div>
+      <div class="row">Nach <b>Griesheim</b> zu Sabine</div>
+      <div class="row">Festpreis&nbsp;<b>19,00 €</b></div>
+    </div>
+    <div class="field" style="display:flex;gap:14px;align-items:center">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3 6"/></svg>
+      <div style="font-size:19px;line-height:1.35"><b>Sabine wird auch informiert.</b><br><span style="color:var(--muted)">Sie sieht den Auftrag in ihrer App.</span></div>
+    </div>
+    <div class="bigbtn primary" style="margin-top:auto;margin-bottom:26px;justify-content:center">Zur Startseite</div>
+  </div>
+</div>
+
+<!-- 6 FAHRER UNTERWEGS -->
+<div class="phone" id="s6">
+  <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+  <div class="top">
+    <div class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>Zurück</div>
+  </div>
+  <div class="content" style="gap:14px">
+    <div class="eta">
+      <div class="k">Ihr Fahrer kommt um</div>
+      <div class="t">10:30 Uhr</div>
+      <div class="s">in etwa 15 Minuten</div>
+    </div>
+    <div class="driver">
+      <div class="avatar">T</div>
+      <div>
+        <div class="n">Thomas K.</div>
+        <div class="d">Blauer VW Caddy<br>DA – TK 214</div>
+        <div class="badge b-go">✓ Geprüfter Fahrer</div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="st done"><div class="dot"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>Fahrer gefunden</div>
+      <div class="st now"><div class="dot"></div>Auf dem Weg zu Ihnen</div>
+      <div class="st todo"><div class="dot"></div>Wird geliefert</div>
+    </div>
+    <div class="duo" style="margin-top:auto;margin-bottom:26px">
+      <div class="bigbtn go"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Anrufen</div>
+      <div class="bigbtn secondary"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#14467a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>Hilfe</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
