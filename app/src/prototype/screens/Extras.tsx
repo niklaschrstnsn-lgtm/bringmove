@@ -168,6 +168,11 @@ export function Account() {
           <Chip label={r.ok ? 'aktiv' : 'Prüfung nötig'} tone={r.ok ? 'green' : 'grey'} />
         </Card>
       ))}
+      <Card onPress={() => router.push(p('/ai'))} accessibilityLabel="KI & Einverständnis" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
+        <PIcon name="brain" size={22} color={C.blue} />
+        <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>KI & Einverständnis</T><T size={13} color={C.muted}>Was die KI für dich tun darf · Protokoll</T></View>
+        <PIcon name="right" size={18} />
+      </Card>
       <Info icon="alert">Entscheidung offen: Heute gilt im echten Projekt „kein Mehrfachrollen-Umbau“. Mehrfachrollen kämen später nur als Ergänzung (neue Tabelle), die Hauptrolle bliebe. Hier nur zur Ansicht.</Info>
     </ProtoScreen>
   );

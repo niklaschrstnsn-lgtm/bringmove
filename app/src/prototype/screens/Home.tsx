@@ -35,6 +35,7 @@ const BG = C.soft2;
 
 const MENU = [
   { label: 'Kaufen – Liefern – Aufbauen', path: '/project/new' },
+  { label: 'KI & Einverständnis', path: '/ai' },
   { label: 'Pilot-Kennzahlen', path: '/pilot' },
   { label: 'Einnahmen je Kategorie', path: '/revenue' },
   { label: 'Senior-Modus (Zielbild)', path: '/senior' },

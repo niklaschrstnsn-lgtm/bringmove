@@ -81,7 +81,7 @@ test('Rosen-Bestellung: Beteiligte reagieren automatisch und schreiben', async (
   await btn(page, /Uhr|So schnell/).click();
   await btn(page, 'Ohne Grußkarte').click();
   await btn(page, /20 rote Rosen/).click();
-  await btn(page, 'Testbestellung abschließen').click();
+  await btn(page, 'Zahlungspflichtig buchen (Test)').click();
   await expect(page.getByText('Nachrichten', { exact: true })).toBeVisible();
   await expect(page.getByText(/Es wurde niemand benachrichtigt, nichts bestellt und nichts bezahlt/)).toBeVisible();
   await expect(page.getByText('Testbeleg – keine Zahlung, kein Vertrag')).toBeVisible();

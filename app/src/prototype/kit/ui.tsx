@@ -175,7 +175,7 @@ export const List = ({ children }: { children: ReactNode }) => {
   return <Card>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</Card>;
 };
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
-  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label}
+  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label}
     style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {

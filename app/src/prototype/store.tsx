@@ -452,7 +452,7 @@ export function PrototypeProvider({ children }: { children: ReactNode }) {
     const now = Date.now();
     setState(s => {
       const o = s.orders.find(x => x.id === orderId);
-      if (!o) return s;
+      if (!o || (templateId && (o.aiAsked ?? []).includes(templateId))) return s;
       const name = nameOf(o, to);
       const msg: ChatMsg = { who: to, name: 'Du', text: body, at: now, mine: true, ai: how };
       const entry: AiLogEntry = { at: now, kind: how === 'auto' ? 'auto' : 'sent', text: `An ${name}${templateId ? ` · ${templateById(templateId)?.label ?? ''}` : ''}` };

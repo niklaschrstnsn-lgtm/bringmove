@@ -15,6 +15,7 @@ import { Kicker, PriceBreakdown, StatusChip, Timeline } from '../components/Card
 import { customerStatus, finished, isDone, nextAny, participantId, useProto, type Order, type Who } from '../store';
 import { ask } from './Home';
 import { cardLabel } from '../persist';
+import { AiMessages } from '../components/AiMessages';
 
 
 export function OrderRow({ o }: { o: Order }) {
@@ -138,6 +139,7 @@ export function OrderDetail() {
       <SectionHeader title="Nachrichten" />
       <AutoSwitch />
       <ChatFeed chat={o.chat} />
+      <AiMessages o={o} />
 
       <SectionHeader title="Beteiligte" />
       <T size={14} color={C.muted}>Ein Vorgang, mehrere Anbieter: Jeder sieht genau seinen Teil. Tippe, um die Ansicht des Anbieters zu öffnen.</T>

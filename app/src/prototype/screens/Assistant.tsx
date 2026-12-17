@@ -67,7 +67,7 @@ function ruleFollowUp(intent: Intent, text: string): Slots {
 export function Assistant() {
   const { q: initial } = useLocalSearchParams<{ q?: string }>();
   const insets = useSafeAreaInsets();
-  const { placeOrder, postRequest } = useProto();
+  const { placeOrder, postRequest, logAi } = useProto();
   const [now] = useState(() => Date.now());
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [conv, setConv] = useState<Conv | null>(null);
@@ -221,6 +221,8 @@ export function Assistant() {
     const s = conv.slots;
     const details = [s.list ? `Einkaufsliste: ${s.list}` : '', s.what ? `Möbel: ${s.what}` : '', s.job ? `Auftrag: ${s.job}` : '', s.floor ? `Stockwerk: ${s.floor}` : '', s.from ? `Abholung: ${s.from}` : '', s.freq ? `Häufigkeit: ${s.freq}` : ''].filter(Boolean);
     const o = placeOrder(pick.offer, { intentId: conv.intent.id, slots: s, slot: s.slot ?? s.when ?? pick.offer.slot, details });
+    // Protokoll „Was die KI für dich getan hat“ – gebucht hast du selbst, die KI hat nur vorbereitet
+    logAi('booking', `${pick.offer.title} · ${money(pick.offer.total)}`);
     setPick(null);
     router.replace(p(`/order/${o.id}?neu=1`));
   };
@@ -400,7 +402,11 @@ function ConfirmSheet({ pick, intent, slots, onClose, onOrder }: { pick: { offer
   const listing = o.listingId ? LISTINGS.find(l => l.id === o.listingId) : undefined;
   return (
     <Sheet visible onClose={onClose} title="Bestellung prüfen"
-      actions={<><Button label="Testbestellung abschließen" onPress={onOrder} /><Button label="Zurück zu den Angeboten" kind="link" onPress={onClose} /></>}>
+      actions={<><Button label="Zahlungspflichtig buchen (Test)" onPress={onOrder} /><Button label="Zurück zu den Angeboten" kind="link" onPress={onClose} /></>}>
+      <View style={{ gap: 4 }}>
+        <Kicker>Von der KI vorbereitet</Kicker>
+        <T size={14} color={C.ink}>Ich habe alles vorbereitet. Gebucht wird erst, wenn du tippst – ich buche nie selbst.</T>
+      </View>
       <Card style={{ paddingVertical: 2 }}>
         <Row icon="box" label={o.title} />
         {shop && <Row icon="store" label="Geschäft" value={shop.name} />}

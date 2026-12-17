@@ -105,3 +105,15 @@ test('KI-Nachrichten: Standard-Rückfragen ohne Zusagen, Preise, Zahlungen oder 
   expect(contactFindings('Ruf mich an: 0151 2345678')).toContain('Telefonnummer');
   expect(replyFor('seller', 'Meine Nummer 0151 2345678')).toContain('BringMove');
 });
+
+test('Speichern: Hausnummern fallen auch aus deinen eigenen Nachrichten weg, fremde Nachrichten bleiben', async () => {
+  const { stripMessage } = await import('../../../app/src/prototype/persist');
+  const st = forStorage({ orders: [{ address: 'Lindenweg 8, 64285 Darmstadt', details: [], chat: [
+    { text: 'Hol es bitte im Lindenweg 8 ab, danke!', mine: true },
+    { text: 'Bin gleich da, Hausnummer 8 habe ich.' },
+  ] }], projects: [] });
+  expect(st.orders[0].chat![0].text).toBe('Hol es bitte im Lindenweg ab, danke!');
+  expect(st.orders[0].chat![1].text).toBe('Bin gleich da, Hausnummer 8 habe ich.');
+  expect(stripMessage('Am Markt 3b, 64283 Darmstadt')).toBe('Am Markt, 64283 Darmstadt');
+  expect(stripMessage('Wann bist du ungefähr da? Danke!')).toBe('Wann bist du ungefähr da? Danke!');
+});

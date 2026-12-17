@@ -71,7 +71,7 @@ test('Prototyp-Paket enthält weder Anmeldemodul noch API, Update-Prüfung, Push
 
 /* ---------- 2. Netzwerk + 3. Speicher im Browser ---------- */
 const ROUTES = [
-  '', '/explore', '/orders', '/provider', '/account', '/assistant', '/deliveries', '/flow', '/item/l-wardrobe', '/market',
+  '', '/ai', '/explore', '/orders', '/provider', '/account', '/assistant', '/deliveries', '/flow', '/item/l-wardrobe', '/market',
   '/order/gibt-es-nicht', '/pilot', '/project/new', '/project/gibt-es-nicht', '/provider/earnings', '/provider/job/gibt-es-nicht',
   '/provider/matching', '/provider/profile', '/revenue', '/senior', '/services', '/shop/shop-blumenhaus', '/shops',
 ];
