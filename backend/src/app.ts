@@ -49,6 +49,8 @@ import { setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions, REPORT_REASONS } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
+import * as WP from './webpush.ts';
+import { webPushEnabled } from './webpush.ts';
 
 /** Die eine Lieferadresse (bei Altbeständen: „Lieferadresse“ bevorzugt, sonst die erste) */
 function homeAddress(uid: string) {
@@ -79,7 +81,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, webBundle }));
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null }));
 
   /* ================= Konto ================= */
   function me(uid: string) {
@@ -312,6 +314,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     run('INSERT OR REPLACE INTO push_tokens (token, user_id, platform, created_at) VALUES (?,?,?,?)', str(b, 'token', { max: 200 }), a.userId, str(b, 'platform', { optional: true, max: 20 }), now());
     return { ok: true };
   });
+  // Web-Push (Browser/Web-App): Abo speichern bzw. entfernen – webpush.ts
+  app.post('/api/me/web-push', async req => {
+    const a = requireAuth(req);
+    if (!webPushEnabled()) fail(503, 'push_off', 'Mitteilungen sind gerade nicht verfügbar.');
+    WP.saveSubscription(a.userId, B(req).subscription); return { ok: true };
+  });
+  app.delete('/api/me/web-push', async req => { const a = requireAuth(req); WP.removeSubscription(str(B(req), 'endpoint', { max: 1000 }), a.userId); return { ok: true }; });
   app.delete('/api/me', async req => {
     const a = requireAuth(req);
     const active = one(`SELECT 1 FROM orders WHERE (customer_id = ? OR driver_id = ?) AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`, a.userId, a.userId);
@@ -771,7 +780,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));
     await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,
-      setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : /\.html$/.test(path) ? 'no-store' : 'public, max-age=300'); } });
+      setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : /\.html$|\/sw\.js$/.test(path) ? 'no-store' : 'public, max-age=300'); } });
     webAppFallback = sendIndex;
   }
 

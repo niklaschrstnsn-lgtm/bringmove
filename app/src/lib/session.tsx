@@ -8,6 +8,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { api, get, post, loadToken, setToken, setUnauthorizedHandler, storage, type Me } from './api';
+import { disableWebPush, refreshWebPush, useWebPushKey } from './webpush';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 2_000, refetchOnWindowFocus: true } } });
 /** nach jeder Aktion alles neu laden – Daten ändern sich durch Kunde und Fahrer gleichzeitig */
@@ -86,13 +87,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { if (token) void registerPush(); }, [token]);
+  const webPushKey = useWebPushKey();
+  useEffect(() => { if (token) void refreshWebPush(webPushKey); }, [token, webPushKey]);
 
   const device = `${Device.modelName ?? (Platform.OS === 'web' ? 'Browser' : Platform.OS)} · ${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Web'}`;
   const finish = async (res: { token: string; user: Me }) => { await setToken(res.token); queryClient.clear(); queryClient.setQueryData(['me'], res.user); setTok(res.token); return res.user; };
   const login = useCallback((email: string, password: string) => api<{ token: string; user: Me }>('POST', '/auth/login', { email, password, device }).then(finish), [device]);
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
   const google = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/google', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
-  const logout = useCallback(async () => { try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
+  const logout = useCallback(async () => { await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
   useEffect(() => {
     if (Platform.OS === 'web') return;

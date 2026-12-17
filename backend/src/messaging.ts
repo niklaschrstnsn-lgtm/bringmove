@@ -1,7 +1,8 @@
 /* SMS, Push und In-App-Benachrichtigungen */
 import { config } from './config.ts';
 import { all, one, run, id, now } from './db.ts';
-import { notifyEmail } from './email.ts';
+import { notifyEmail, appUrl } from './email.ts';
+import { sendWebPush } from './webpush.ts';
 
 /* ---------- SMS ---------- */
 /** Ist ein echter SMS-Dienst eingerichtet? (sonst Entwicklungs-Postausgang) */
@@ -61,7 +62,10 @@ export function pushMessage(to: string, type: string, title: string, body: strin
 }
 async function sendPush(userId: string, type: string, title: string, body: string, data: { image?: string | null } & Record<string, unknown>) {
   if (!config.pushEnabled || process.env.NODE_TEST_CONTEXT) return;
-  const tokens = all('SELECT token FROM push_tokens WHERE user_id = ?', userId).map(r => r.token as string);
+  const rows = all('SELECT token, platform FROM push_tokens WHERE user_id = ?', userId) as { token: string; platform: string | null }[];
+  const web = rows.filter(r => r.platform === 'webpush');
+  if (web.length) void sendWebPush(web, { title, body, url: appUrl(data.link as any), image: data.image && /^https?:\/\//.test(data.image) ? data.image : undefined, tag: (data.notificationId as string) ?? undefined, important: !!data.important });
+  const tokens = rows.filter(r => r.platform !== 'webpush').map(r => r.token);
   if (!tokens.length) return;
   try {
     const res = await fetch('https://exp.host/--/api/v2/push/send', {
@@ -87,7 +91,7 @@ export function notify(userId: string, n: { type: string; title: string; body: s
   run('INSERT INTO notifications (id,user_id,type,title,body,data,important,created_at) VALUES (?,?,?,?,?,?,?,?)', nid, userId, n.type, n.title, n.body, JSON.stringify(data), n.important ? 1 : 0, now());
   const u = one('SELECT settings FROM users WHERE id = ?', userId);
   const s = u ? JSON.parse(u.settings) : {};
-  if (n.important || (n.reminder ? s.reminders !== false : s.updates !== false)) void sendPush(userId, n.type, n.title, n.body, { ...data, notificationId: nid, orderId: n.orderId ?? null });
+  if (n.important || (n.reminder ? s.reminders !== false : s.updates !== false)) void sendPush(userId, n.type, n.title, n.body, { ...data, notificationId: nid, orderId: n.orderId ?? null, important: !!n.important });
   try { notifyEmail(userId, n); } catch { /* E-Mail darf eine Aktion nie scheitern lassen */ }
   return nid;
 }
