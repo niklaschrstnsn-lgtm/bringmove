@@ -1,6 +1,7 @@
 /* Auftrags-Logik: Status-Maschine, Angebote, Codes, Verspätung, Stornierung, Bewertung */
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { config } from './config.ts';
+import { isPrivateFile } from './files.ts';
 import {
   ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
   fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
@@ -23,7 +24,8 @@ import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents } from './pricing.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 
-export const uploadUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${file}` : null;
+/** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
+export const uploadUrl = (file?: string | null) => file && !isPrivateFile(file) ? `${config.publicUrl}/uploads/${file}` : null;
 const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
 const userName = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : 'Unbekannt'; };
 

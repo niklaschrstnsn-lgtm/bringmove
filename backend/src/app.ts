@@ -5,7 +5,8 @@ import { registerBusinessRoutes } from './business.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
-import { mkdirSync, createWriteStream } from 'node:fs';
+import { mkdirSync, createWriteStream, unlinkSync } from 'node:fs';
+import { assertPrivateDirSafe, filePath, privateName } from './files.ts';
 import { resolve, extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
@@ -43,7 +44,7 @@ import { customerCents, serviceCents } from './pricing.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { driverModes, modesFrom, limitsOut, MODE_LABEL, type Mode } from './modes.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
-import { addDocument, reviewSelfie, cleanupDocuments } from './documents.ts';
+import { addDocument, reviewSelfie, cleanupDocuments, cleanupOrphanDocuments, forgetDocumentsOf, removeDocumentFiles } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
@@ -68,6 +69,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
   mkdirSync(config.uploadDir, { recursive: true });
+  // Prüfunterlagen: eigener Ordner, nie statisch ausgeliefert (files.ts); nur der Server-Nutzer darf hinein
+  assertPrivateDirSafe(); mkdirSync(config.privateDir, { recursive: true, mode: 0o700 });
   await app.register(staticFiles, { root: resolve(config.uploadDir), prefix: '/uploads/', decorateReply: false });
 
   app.setErrorHandler((err: any, _req, reply) => {
@@ -327,7 +330,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (active) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange ein Auftrag läuft. Schließe zuerst deinen aktiven Auftrag ab.');
     const open = openSellerMoney(a.userId);
     if (open) fail(409, 'open_sales', `Konto löschen ist noch nicht möglich: ${money(open)} aus Verkäufen sind noch nicht bei dir angekommen. Schließe laufende Verkäufe ab und richte dein Auszahlungskonto ein (Marktplatz → Verkaufserlöse).`);
-    tx(() => {
+    // Neue (private) Prüfunterlagen werden mit dem Konto gelöscht, Altbestand vorerst nicht (documents.ts) – Dateien erst nach der Transaktion
+    const docFiles = tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       onAccountDeleted(a.userId);
@@ -335,7 +339,9 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
+      return forgetDocumentsOf(a.userId);
     });
+    removeDocumentFiles(docFiles);
     return { ok: true };
   });
 
@@ -364,14 +370,17 @@ export async function buildApp(): Promise<FastifyInstance> {
     throttle('upload:' + a.userId, 120, 60 * 60_000, 'Du hast in der letzten Stunde sehr viele Fotos hochgeladen. Bitte warte etwas.');
     const file = await req.file() ?? fail(400, 'no_file', 'Keine Datei gesendet.');
     if (!/^image\/(jpeg|png|webp|heic)$/.test(file!.mimetype)) fail(400, 'type', 'Nur Fotos (JPG, PNG, WEBP, HEIC) sind erlaubt.');
-    const name = `${randomBytes(16).toString('hex')}${extname(file!.filename || '') || '.jpg'}`;
-    await pipeline(file!.file, createWriteStream(resolve(config.uploadDir, name)));
-    if (file!.file.truncated) fail(413, 'too_large', 'Das Foto ist zu groß (max. 8 MB).');
+    // ?purpose=document: Ausweis, Führerschein, Selfie, Gewerbenachweis → ab dem ersten Moment privat, ohne Link (files.ts)
+    const isDoc = (req.query as any)?.purpose === 'document';
+    const base = `${randomBytes(16).toString('hex')}${(extname(file!.filename || '') || '.jpg').replace(/[^.a-zA-Z0-9]/g, '').slice(0, 6) || '.jpg'}`;
+    const stored = isDoc ? privateName(base) : base, path = filePath(stored);
+    await pipeline(file!.file, createWriteStream(path, isDoc ? { mode: 0o600 } : undefined));
+    if (file!.file.truncated) { try { unlinkSync(path); } catch { /* schon weg */ } fail(413, 'too_large', 'Das Foto ist zu groß (max. 8 MB).'); }
     // Standort, Gerät und Aufnahmezeit aus dem Foto entfernen (images.ts) – in der Browser-Demo gibt es keine Datei
-    { const path = resolve(config.uploadDir, name), raw = readFileSync(path) as unknown;
+    { const raw = readFileSync(path) as unknown;
       if (raw instanceof Uint8Array && raw.length) { const clean = stripMetadata(raw); if (clean !== raw) writeFileSync(path, clean); } }
-    const uid = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', uid, a.userId, name, file!.mimetype, now());
-    return { id: uid, url: O.uploadUrl(name) };
+    const uid = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', uid, a.userId, stored, file!.mimetype, now());
+    return { id: uid, url: O.uploadUrl(stored) };
   });
 
   /* ================= Aufträge (Kunde) ================= */
@@ -737,6 +746,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());
   registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
   registerJob('documents.cleanup', 'Datenschutz: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen', 6 * 3600_000, () => cleanupDocuments());
+  registerJob('documents.orphans', 'Datenschutz: nie eingereichte Ausweis-/Selfie-Fotos nach 24 Stunden löschen', 3600_000, () => cleanupOrphanDocuments());
   registerJob('locations.cleanup', 'Datenschutz: alte Fahrer-Standorte ohne laufende Fahrt löschen', 3600_000, () => O.cleanupLocations());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));

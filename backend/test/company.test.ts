@@ -74,12 +74,11 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   const uid = (await call('GET', '/me', t)).body.id;
   const rd = companyReviewData(uid)!;
   assert.equal(rd.company.name, 'Schnell Transporte GmbH'); assert.equal(rd.contact.lastName, 'Schnell');
-  assert.ok(rd.tradeLicense?.url.includes('/uploads/')); assert.equal(rd.vehicle.plate, 'DA-ST 100');
+  assert.equal(rd.tradeLicense?.url, `/api/staff/files/${rd.tradeLicense?.id}`); assert.equal(rd.vehicle.plate, 'DA-ST 100');
   assert.ok(listCompanyIds().includes(uid));
-  const { driverDocuments } = await import('../src/documents.ts');
-  const kinds = driverDocuments(uid).map(d => d.kind).sort();
-  assert.deepEqual(kinds, ['id_back', 'id_front', 'license_back', 'license_front', 'selfie', 'trade_license']);
-  assert.ok(driverDocuments(uid).every(d => d.url.includes('/uploads/')));
+  const { all } = await import('../src/db.ts');
+  const docs = all('SELECT d.kind, u.file FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE d.user_id = ?', uid);
+  assert.deepEqual(docs.map(d => d.kind).sort(), ['id_back', 'id_front', 'license_back', 'license_front', 'selfie', 'trade_license']);
 });
 
 test('Einzelunternehmen braucht kein Handelsregister, aber Steuernummer oder USt-IdNr.', async () => {

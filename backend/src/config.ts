@@ -18,6 +18,9 @@ export const config = {
   publicUrl: (env.PUBLIC_URL ?? `http://localhost:${env.PORT ?? 4000}`).replace(/\/$/, ''),
   dbPath: env.DB_PATH ?? 'data/bringmove.db',
   uploadDir: env.UPLOAD_DIR ?? 'data/uploads',
+  /** Prüfunterlagen (Ausweis, Führerschein, Selfie, Gewerbenachweis): eigener Ordner AUSSERHALB von uploadDir,
+   *  wird nie statisch ausgeliefert (files.ts). Standard: neben uploadDir, z. B. /var/data/uploads-private */
+  privateDir: env.PRIVATE_DIR ?? `${(env.UPLOAD_DIR ?? 'data/uploads').replace(/\/+$/, '')}-private`,
   /** Tägliche Datensicherung neben der Datenbank: so viele Tage aufheben (0 = aus) */
   backupDays: Number(env.BACKUP_DAYS ?? 7),
   jwtSecret: env.JWT_SECRET ?? (env.NODE_ENV === 'production' ? '' : devSecret()),
