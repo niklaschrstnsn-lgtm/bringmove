@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -45,6 +46,22 @@ async function publicStatuses(file: string) {
   for (const url of urls) { out.push((await app.inject({ url })).statusCode); out.push((await app.inject({ method: 'HEAD', url })).statusCode); }
   return out;
 }
+/** Altbestand nachstellen: Foto, das VOR dem Fotoschutz hochgeladen wurde (öffentlicher Ordner, ohne Kennzeichen),
+ * optional als Prüfunterlage eingereicht. Liefert, was unverändert bleiben muss. */
+function legacy(uid: string, kind: string | null) {
+  const name = randomBytes(16).toString('hex') + '.jpg', upId = id('up'), bytes = randomBytes(64);
+  writeFileSync(join(UP, name), bytes);
+  run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', upId, uid, name, 'image/jpeg', now() - 30 * 86400_000);
+  if (kind) run('INSERT INTO driver_documents (user_id, upload_id, kind, created_at) VALUES (?,?,?,?)', uid, upId, kind, now() - 30 * 86400_000);
+  return { id: upId, name, bytes, kind };
+}
+/** Altbestand ist unangetastet: Eintrag, Speicherort, Inhalt, Zuordnung – nichts in den privaten Ordner kopiert */
+function assertUntouched(l: ReturnType<typeof legacy>) {
+  assert.equal(one('SELECT file FROM uploads WHERE id = ?', l.id)?.file, l.name, 'Eintrag unverändert');
+  assert.deepEqual(readFileSync(join(UP, l.name)), l.bytes, 'Datei unverändert am alten Ort');
+  assert.equal(existsSync(join(PRIV, l.name)), false, 'nicht in den privaten Ordner verschoben/kopiert');
+  if (l.kind) assert.ok(one('SELECT 1 FROM driver_documents WHERE upload_id = ? AND kind = ?', l.id, l.kind), 'Zuordnung bleibt');
+}
 let seq = 0;
 async function driver() {
   seq++;
@@ -56,7 +73,7 @@ const onboarding = (t: string, ids: { id1: string; id2: string; selfie: string; 
   firstName: 'Test', lastName: 'Fahrer', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'XX-T 1',
   idPhotoIds: [ids.id1, ids.id2], licensePhotoIds: [ids.lic1, ids.lic2], selfiePhotoId: ids.selfie, trade: 'registered', tradePhotoId: ids.trade, insuranceConfirmed: true });
 
-test('Prüffoto ist ab dem ersten Moment privat – ohne Link, nicht im öffentlichen Ordner, auf keinem Umweg abrufbar', async () => {
+test('NEU: Prüffoto ist ab dem ersten Moment privat – ohne Link, nicht im öffentlichen Ordner, auf keinem Umweg abrufbar', async () => {
   const d = await driver();
   const up = await upload(d.token, true);
   assert.equal(up.url, null, 'kein öffentlicher Link');
@@ -71,25 +88,37 @@ test('Prüffoto ist ab dem ersten Moment privat – ohne Link, nicht im öffentl
   assert.equal((await app.inject({ url: '/uploads/' + pub.file })).statusCode, 200);
 });
 
-test('Anmeldung mit privaten Prüffotos; Foto ohne Kennzeichen (alte App) wird beim Einreichen privat', async () => {
+test('NEU: Anmeldung mit neuen Prüffotos – alle privat, ohne Link, nirgends abrufbar', async () => {
   const d = await driver();
-  const old = await upload(d.token, false); // alte App-Version: Ausweis ohne ?purpose=document
-  assert.equal((await app.inject({ url: '/uploads/' + old.file })).statusCode, 200, 'vor dem Einreichen noch öffentlich (alter Weg)');
-  const ups = { id1: old.id, id2: (await upload(d.token, true)).id, selfie: (await upload(d.token, true)).id, lic1: (await upload(d.token, true)).id, lic2: (await upload(d.token, true)).id, trade: (await upload(d.token, true)).id };
+  const ups = { id1: (await upload(d.token, true)).id, id2: (await upload(d.token, true)).id, selfie: (await upload(d.token, true)).id, lic1: (await upload(d.token, true)).id, lic2: (await upload(d.token, true)).id, trade: (await upload(d.token, true)).id };
   const r = await onboarding(d.token, ups);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const docs = all('SELECT d.kind, u.file FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE d.user_id = ?', d.uid);
   assert.equal(docs.length, 6);
-  assert.ok(docs.every(x => x.file.startsWith('private/')), 'alle Unterlagen privat');
-  assert.equal(existsSync(join(UP, old.file)), false, 'aus dem öffentlichen Ordner verschoben');
-  assert.equal(existsSync(join(PRIV, old.file)), true);
-  for (const x of docs) for (const s of await publicStatuses(x.file)) assert.notEqual(s, 200);
+  assert.ok(docs.every(x => x.file.startsWith('private/') && existsSync(join(PRIV, bare(x.file))) && !existsSync(join(UP, bare(x.file)))), 'alle Unterlagen nur im privaten Ordner');
+  for (const x of docs) for (const st of await publicStatuses(x.file)) assert.notEqual(st, 200);
   // Antworten der App enthalten keine Links auf Prüfunterlagen
   assert.doesNotMatch(JSON.stringify((await call('GET', '/me', d.token)).body), /private\//);
   assert.doesNotMatch(JSON.stringify((await call('GET', '/me/export', d.token)).body), /private\/|\/uploads\//);
 });
 
-test('Zugriff auf Prüfunterlagen nur ab Administration; Altbestand im öffentlichen Ordner bleibt gesperrt und unverändert', async () => {
+test('ALTBESTAND: vor dem Fotoschutz aufgenommenes Foto wird beim Einreichen nicht verschoben – bleibt am alten Ort, gesperrt wie bisher', async () => {
+  const d = await driver();
+  const before = legacy(d.uid, null); // z. B. Ausweis vor dem Deploy fotografiert, Anmeldung erst danach abgeschickt
+  assert.equal((await app.inject({ url: '/uploads/' + before.name })).statusCode, 200, 'vor dem Einreichen öffentlich (bisheriges Verhalten)');
+  const ups = { id1: before.id, id2: (await upload(d.token, true)).id, selfie: (await upload(d.token, true)).id, lic1: (await upload(d.token, true)).id, lic2: (await upload(d.token, true)).id, trade: (await upload(d.token, true)).id };
+  assert.equal((await onboarding(d.token, ups)).status, 200);
+  assertUntouched({ ...before, kind: 'id_front' });
+  for (const st of await publicStatuses(before.name)) assert.notEqual(st, 200, 'nach dem Einreichen gesperrt (bisherige Sperre)');
+  // ältere App-Version nach dem Deploy (ohne Kennzeichen): ebenfalls nicht verschoben, nach dem Einreichen gesperrt
+  const oldApp = await upload(d.token, false);
+  assert.equal((await call('POST', '/driver/selfie', d.token, { photoId: oldApp.id })).status, 200);
+  assert.equal(one('SELECT file FROM uploads WHERE id = ?', oldApp.id)!.file, oldApp.file);
+  assert.ok(existsSync(join(UP, oldApp.file)));
+  assert.equal((await app.inject({ url: '/uploads/' + oldApp.file })).statusCode, 404);
+});
+
+test('NEU + ALTBESTAND: Zugriff nur ab Administration; Altbestand im öffentlichen Ordner bleibt gesperrt und unverändert', async () => {
   const d = await driver();
   // Altbestand nachstellen: vor dem Update eingereichte Unterlage im öffentlichen Ordner
   const legacyName = 'a'.repeat(32) + '.jpg', legacyId = id('up');
@@ -101,6 +130,7 @@ test('Zugriff auf Prüfunterlagen nur ab Administration; Altbestand im öffentli
   addDocument(d.uid, legacyId, 'id_front'); // erneut zugeordnet: Altbestand wird NICHT verschoben
   assert.equal(one('SELECT file FROM uploads WHERE id = ?', legacyId)!.file, legacyName, 'Altbestand unverändert');
   assert.ok(existsSync(join(UP, legacyName)), 'Altbestand liegt weiter am alten Ort');
+  assert.equal(existsSync(join(PRIV, legacyName)), false);
   for (const s of await publicStatuses(legacyName)) assert.notEqual(s, 200);
 
   for (const [i, role] of (['owner', 'admin', 'support', 'viewer'] as const).entries())
@@ -128,10 +158,12 @@ test('Zugriff auf Prüfunterlagen nur ab Administration; Altbestand im öffentli
   assert.ok(one(`SELECT 1 FROM audit_log WHERE action = 'Prüfunterlagen angesehen' AND target = ?`, d.uid), 'Abruf im Audit');
 });
 
-test('Verwaiste Prüffotos werden nach 24 Stunden gelöscht – eingereichte, öffentliche und junge Fotos bleiben', async () => {
+test('NEU + ALTBESTAND: nur neue verwaiste Prüffotos werden nach 24 Stunden gelöscht – Altbestand, eingereichte, öffentliche und junge Fotos bleiben', async () => {
   const d = await driver();
   const orphan = await upload(d.token, true), young = await upload(d.token, true), linked = await upload(d.token, true), pub = await upload(d.token, false);
   addDocument(d.uid, linked.id, 'selfie');
+  // Altbestand: alte, nie eingereichte und alte eingereichte Fotos – beide älter als 24 h
+  const oldOrphan = legacy(d.uid, null), oldDoc = legacy(d.uid, 'id_back');
   for (const u of [orphan, linked, pub]) run('UPDATE uploads SET created_at = ? WHERE id = ?', now() - 25 * 3600_000, u.id);
   const before = (one(`SELECT COUNT(*) n FROM uploads`)!.n as number);
   const r = cleanupOrphanDocuments();
@@ -141,6 +173,8 @@ test('Verwaiste Prüffotos werden nach 24 Stunden gelöscht – eingereichte, ö
   for (const keep of [young, linked]) { assert.ok(one('SELECT 1 FROM uploads WHERE id = ?', keep.id)); assert.ok(existsSync(join(PRIV, bare(keep.file)))); }
   assert.ok(existsSync(join(UP, pub.file)), 'öffentliches Foto bleibt');
   assert.ok((one(`SELECT COUNT(*) n FROM uploads`)!.n as number) < before);
+  cleanupOrphanDocuments(now() + 365 * 86400_000); // auch ein Jahr später
+  assertUntouched(oldOrphan); assertUntouched(oldDoc);
   // zweckentfremdet (z. B. als Inserats-Foto verknüpft): kein Fehler, bleibt stehen
   const used = await upload(d.token, true);
   run('UPDATE uploads SET created_at = ? WHERE id = ?', now() - 25 * 3600_000, used.id);
@@ -151,34 +185,35 @@ test('Verwaiste Prüffotos werden nach 24 Stunden gelöscht – eingereichte, ö
   assert.ok(jobStatus().some((j: any) => j.name === 'documents.orphans'), 'Hintergrundaufgabe angemeldet');
 });
 
-test('Kontolöschung entfernt alle Prüfunterlagen (auch Altbestand und nicht eingereichte), andere Fotos bleiben', async () => {
+test('NEU + ALTBESTAND: Kontolöschung löscht nur neue Prüfunterlagen – Altbestand bleibt unangetastet und in der Konsole sichtbar', async () => {
   const d = await driver();
   const ups = { id1: (await upload(d.token, true)).id, id2: (await upload(d.token, true)).id, selfie: (await upload(d.token, true)).id, lic1: (await upload(d.token, true)).id, lic2: (await upload(d.token, true)).id, trade: (await upload(d.token, true)).id };
   assert.equal((await onboarding(d.token, ups)).status, 200);
-  const legacyName = 'b'.repeat(32) + '.jpg', legacyId = id('up');
-  writeFileSync(join(UP, legacyName), JPEG);
-  run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', legacyId, d.uid, legacyName, 'image/jpeg', now());
-  run('INSERT INTO driver_documents (user_id, upload_id, kind, created_at) VALUES (?,?,?,?)', d.uid, legacyId, 'selfie', now());
-  const pending = await upload(d.token, true); // aufgenommen, nie eingereicht
+  const newFiles = all('SELECT u.file FROM driver_documents dd JOIN uploads u ON u.id = dd.upload_id WHERE dd.user_id = ?', d.uid).map(x => x.file as string);
+  assert.equal(newFiles.length, 6);
+  const pending = await upload(d.token, true); // neu aufgenommen, nie eingereicht
+  const oldDoc = legacy(d.uid, 'selfie'), oldOrphan = legacy(d.uid, null); // Altbestand
   const pub = await upload(d.token, false); // z. B. Artikelfoto
-  const files = all('SELECT u.file FROM driver_documents dd JOIN uploads u ON u.id = dd.upload_id WHERE dd.user_id = ?', d.uid).map(x => x.file as string);
-  assert.equal(files.length, 7);
 
   const r = await call('DELETE', '/me', d.token);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(one('SELECT COUNT(*) n FROM driver_documents WHERE user_id = ?', d.uid)!.n, 0);
-  assert.equal(one(`SELECT COUNT(*) n FROM uploads WHERE user_id = ? AND (file LIKE 'private/%' OR id = ?)`, d.uid, legacyId)!.n, 0);
-  for (const f of [...files, pending.file]) {
-    assert.equal(existsSync(join(PRIV, bare(f))), false, f);
-    assert.equal(existsSync(join(UP, bare(f))), false, f);
-  }
-  assert.ok(existsSync(join(UP, pub.file)), 'normale Fotos bleiben (Aufträge/Belege)');
+  // neu: alles weg
+  assert.equal(one(`SELECT COUNT(*) n FROM uploads WHERE user_id = ? AND file LIKE 'private/%'`, d.uid)!.n, 0);
+  for (const f of [...newFiles, pending.file]) assert.equal(existsSync(join(PRIV, bare(f))), false, f);
+  // Altbestand: unangetastet
+  assertUntouched(oldDoc); assertUntouched(oldOrphan);
+  assert.deepEqual(all('SELECT kind FROM driver_documents WHERE user_id = ?', d.uid).map(x => x.kind), ['selfie']);
+  // andere Fotos bleiben
   assert.deepEqual(readFileSync(join(UP, pub.file)), JPEG);
 
-  // Team sieht danach nichts mehr
+  // Konsole zeigt den Altbestand weiter an (wie bisher), die neuen Unterlagen nicht mehr
   createStaff({ email: 'admin-loesch@example.org', password: PW, firstName: 'Ad', lastName: 'Min', role: 'admin' });
   const admin = (await call('POST', '/staff/login', undefined, { email: 'admin-loesch@example.org', password: PW })).body.token as string;
-  assert.deepEqual((await call('GET', `/staff/users/${d.uid}/documents`, admin)).body, []);
+  const list = (await call('GET', `/staff/users/${d.uid}/documents`, admin)).body;
+  assert.equal(list.length, 1);
+  const f = await app.inject({ url: list[0].file, headers: { authorization: `Bearer ${admin}` } });
+  assert.equal(f.statusCode, 200); assert.deepEqual(f.rawPayload, oldDoc.bytes);
+  for (const st of await publicStatuses(oldDoc.name)) assert.notEqual(st, 200);
 });
 
 test('Startprüfung: privater Ordner darf nie im öffentlichen liegen', () => {

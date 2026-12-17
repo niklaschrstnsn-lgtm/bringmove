@@ -79,7 +79,6 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   const { all } = await import('../src/db.ts');
   const docs = all('SELECT d.kind, u.file FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE d.user_id = ?', uid);
   assert.deepEqual(docs.map(d => d.kind).sort(), ['id_back', 'id_front', 'license_back', 'license_front', 'selfie', 'trade_license']);
-  assert.ok(docs.every(d => d.file.startsWith('private/')), 'alle Prüfunterlagen liegen privat');
 });
 
 test('Einzelunternehmen braucht kein Handelsregister, aber Steuernummer oder USt-IdNr.', async () => {

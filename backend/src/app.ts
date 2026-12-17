@@ -330,7 +330,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (active) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange ein Auftrag läuft. Schließe zuerst deinen aktiven Auftrag ab.');
     const open = openSellerMoney(a.userId);
     if (open) fail(409, 'open_sales', `Konto löschen ist noch nicht möglich: ${money(open)} aus Verkäufen sind noch nicht bei dir angekommen. Schließe laufende Verkäufe ab und richte dein Auszahlungskonto ein (Marktplatz → Verkaufserlöse).`);
-    // Prüfunterlagen (Ausweis, Führerschein, Selfie, Gewerbenachweis) werden mit dem Konto gelöscht – Dateien erst nach der Transaktion
+    // Neue (private) Prüfunterlagen werden mit dem Konto gelöscht, Altbestand vorerst nicht (documents.ts) – Dateien erst nach der Transaktion
     const docFiles = tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);

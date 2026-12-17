@@ -4,34 +4,24 @@
 import { all, one, run, now } from './db.ts';
 import { fail, str } from './domain.ts';
 import { notify } from './messaging.ts';
-import { unlinkSync, existsSync, renameSync, copyFileSync } from 'node:fs';
-import { filePath, isPrivateFile, privateName } from './files.ts';
+import { unlinkSync } from 'node:fs';
+import { filePath } from './files.ts';
 
 export type DocKind = 'id_front' | 'id_back' | 'license_front' | 'license_back' | 'selfie' | 'trade_license';
 
-/** Upload-Besitz prüfen und als Unterlage speichern.
- * Kam das Foto ohne ?purpose=document (z. B. ältere App-Version), wird es jetzt in den privaten Ordner verschoben.
- * Bereits vorher eingereichte Unterlagen (Altbestand im öffentlichen Ordner) werden nicht angefasst –
- * sie bleiben durch die Sperre in staff.ts geschützt, bis eine Umlagerung ausdrücklich freigegeben ist. */
+/** Upload-Besitz prüfen und als Unterlage speichern. Verschiebt oder verändert keine Datei:
+ * neue Prüffotos sind schon beim Hochladen privat (?purpose=document); Fotos ohne Kennzeichen (Altbestand, ältere App)
+ * bleiben, wo sie sind, und sind nach dem Einreichen durch die Sperre in staff.ts geschützt (wie bisher). */
 export function addDocument(uid: string, uploadId: string, kind: DocKind) {
-  const u = one('SELECT file FROM uploads WHERE id = ? AND user_id = ?', uploadId, uid) ?? fail(400, 'photos', 'Foto nicht gefunden.');
-  if (!isPrivateFile(u!.file) && !one('SELECT 1 FROM driver_documents WHERE upload_id = ?', uploadId)) makePrivate(uploadId, u!.file);
+  one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', uploadId, uid) ?? fail(400, 'photos', 'Foto nicht gefunden.');
   run('INSERT INTO driver_documents (user_id, upload_id, kind, created_at) VALUES (?,?,?,?)', uid, uploadId, kind, now());
-}
-function makePrivate(uploadId: string, file: string) {
-  const stored = privateName(file), from = filePath(file), to = filePath(stored);
-  if (existsSync(from)) {
-    // rename klappt auf derselben Festplatte; sonst kopieren + löschen. Scheitert das, bricht die Anfrage ab (Foto bleibt unzugeordnet)
-    try { renameSync(from, to); } catch { copyFileSync(from, to); unlinkSync(from); }
-  }
-  run('UPDATE uploads SET file = ? WHERE id = ?', stored, uploadId);
 }
 const removeFile = (file?: string | null) => { if (file) { try { unlinkSync(filePath(file)); } catch { /* Datei schon weg */ } } };
 /** Upload-Zeile löschen; verweist noch etwas darauf (Fremdschlüssel, z. B. zweckentfremdet als Artikelfoto), bleibt sie stehen */
 const dropUploadRow = (id: string) => { try { run('DELETE FROM uploads WHERE id = ?', id); return true; } catch { return false; } };
 
 /** Verwaiste Prüffotos (privat hochgeladen, nie eingereicht – z. B. Anmeldung abgebrochen) nach 24 Stunden löschen.
- * Betrifft nur private Dateien; öffentliche Fotos und Altbestand werden nie angefasst. */
+ * Betrifft nur private Dateien (erst seit dem Fotoschutz möglich); öffentliche Fotos und Altbestand werden nie angefasst. */
 export const ORPHAN_MS = 24 * 3600_000;
 export function cleanupOrphanDocuments(t = now()) {
   const rows = all(`SELECT u.id, u.file FROM uploads u WHERE u.file LIKE 'private/%' AND u.created_at < ?
@@ -42,15 +32,17 @@ export function cleanupOrphanDocuments(t = now()) {
   return { deleted };
 }
 
-/** Kontolöschung: alle Prüfunterlagen des Kontos (Einträge + Dateien, auch Altbestand) und nicht eingereichte private Fotos.
- * Läuft in der Transaktion von DELETE /api/me; liefert die Dateien, die danach mit removeDocumentFiles gelöscht werden.
- * Aufbewahrungspflichten: derzeit keine im Code – Fristen klärt der Anwalt (docs/FOTOSCHUTZ_ANALYSE.md). */
+/** Kontolöschung: nur NEUE (private) Prüfunterlagen und nicht eingereichte private Prüffotos – Einträge und Dateien.
+ * Altbestand (vor dem Fotoschutz eingereicht, liegt im öffentlichen Ordner) bleibt vorerst unangetastet,
+ * bis Fristen und Migration freigegeben sind (docs/FOTOSCHUTZ_ANALYSE.md Abschnitt 12).
+ * Läuft in der Transaktion von DELETE /api/me; liefert die Dateien, die danach mit removeDocumentFiles gelöscht werden. */
 export function forgetDocumentsOf(uid: string): string[] {
-  const ups = all(`SELECT u.id, u.file FROM uploads u WHERE u.user_id = ?
-    AND (u.file LIKE 'private/%' OR EXISTS (SELECT 1 FROM driver_documents d WHERE d.upload_id = u.id))`, uid);
-  run('DELETE FROM driver_documents WHERE user_id = ?', uid);
-  run('UPDATE companies SET trade_license_upload = NULL WHERE user_id = ?', uid);
-  for (const u of ups) dropUploadRow(u.id); // die Datei wird in jedem Fall gelöscht (removeDocumentFiles)
+  const ups = all(`SELECT id, file FROM uploads WHERE user_id = ? AND file LIKE 'private/%'`, uid);
+  for (const u of ups) {
+    run('DELETE FROM driver_documents WHERE user_id = ? AND upload_id = ?', uid, u.id);
+    run('UPDATE companies SET trade_license_upload = NULL WHERE user_id = ? AND trade_license_upload = ?', uid, u.id);
+    dropUploadRow(u.id); // die Datei wird in jedem Fall gelöscht (removeDocumentFiles)
+  }
   return ups.map(u => u.file as string);
 }
 export const removeDocumentFiles = (files: string[]) => files.forEach(removeFile);

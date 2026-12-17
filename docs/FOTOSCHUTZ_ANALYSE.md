@@ -184,26 +184,28 @@ Aufwand: S = bis 1 Std., M = 2–4 Std., L = 1 Tag (jeweils inkl. Tests). Keine 
 3. Im Render-Dashboard nachsehen: Zwei-Faktor für das Render-Konto an? Gibt es HTTP-Zugriffsprotokolle? Liegen schon echte Prüfunterlagen auf der Festplatte (Konsole → Prüfungen)?
 4. Ob `POST /api/me/identity` (alt, ungenutzt) entfernt werden darf.
 
-## 10. Stand der Umsetzung: Priorität 1 (17.12.2026, eigener PR, nicht gemergt, nicht deployt)
+## 10. Stand der Umsetzung: Priorität 1 (17.12.2026, PR #116, nicht gemergt, nicht deployt)
 
-Freigegeben am 17.12.2026: private Ablage, Waisen-Löschung, Löschung bei Kontolöschung, Tests.
+Freigegeben am 17.12.2026, mit der Vorgabe: **Der neue Schutz gilt zunächst nur für Fotos, die nach dem Deployment neu hochgeladen werden.** Der Altbestand wird nicht verschoben, gelöscht oder verändert.
 
 | Nr. | Umgesetzt | Wo |
 |---|---|---|
-| F1 | Prüffotos werden mit `POST /api/uploads?purpose=document` direkt in den privaten Ordner geschrieben (`PRIVATE_DIR`, Standard `<UPLOAD_DIR>-private`, auf Render also `/var/data/uploads-private`, Rechte nur für den Server-Nutzer). In `uploads.file` steht `private/<name>`, ein Link wird nie erzeugt (`uploadUrl` → null). Der Server startet nicht, wenn der private Ordner in einem öffentlichen Ordner liegt. Kommt ein Foto ohne Kennzeichen (alte App), wird es **beim Einreichen** privat verschoben. | `backend/src/files.ts`, `app.ts`, `documents.ts`, `orders.ts`, App `lib/api.ts`, `lib/hooks.ts`, Anmeldung, Live-Selfie, Führerschein nachreichen, Gewerbenachweis |
-| F2 | Hintergrundaufgabe `documents.orphans` (stündlich): private Fotos, die nach 24 Stunden keiner Prüfung zugeordnet sind, werden gelöscht. Öffentliche Fotos und Altbestand werden nie angefasst. | `documents.ts` `cleanupOrphanDocuments` |
-| F3 | `DELETE /api/me` löscht alle Prüfunterlagen des Kontos (Einträge und Dateien, auch Altbestand und nicht eingereichte Prüffotos). Andere Fotos (Aufträge, Belege) bleiben. Das Team sieht danach keine Unterlagen mehr. | `documents.ts` `forgetDocumentsOf`, `app.ts` |
-| F4 | Tests: 6 Backend-Tests (`backend/test/fotoschutz.test.ts`) und ein Konsolen-Klicktest (`e2e/tests/console/pruefunterlagen.spec.ts`). Abgedeckt sind 20 Abruf-Umwege ohne Anmeldung, jede Konsolen-Rolle, Kunde/Fahrer, Altbestand, Waisen, Kontolöschung und die Startprüfung. Gegenprobe: Baut man den Schutz aus, scheitern die Tests. | |
+| F1 | Neue Prüffotos werden mit `POST /api/uploads?purpose=document` direkt in den privaten Ordner geschrieben (`PRIVATE_DIR`, Standard `<UPLOAD_DIR>-private`, auf Render also `/var/data/uploads-private`, Rechte nur für den Server-Nutzer). In `uploads.file` steht `private/<name>`, ein Link wird nie erzeugt (`uploadUrl` → null). Der Server startet nicht, wenn der private Ordner in einem öffentlichen Ordner liegt. | `backend/src/files.ts`, `app.ts`, `orders.ts`, App `lib/api.ts`, `lib/hooks.ts`, Anmeldung, Live-Selfie, Führerschein nachreichen, Gewerbenachweis |
+| F2 | Hintergrundaufgabe `documents.orphans` (stündlich): **nur private** (also neue) Prüffotos, die nach 24 Stunden keiner Prüfung zugeordnet sind, werden gelöscht. | `documents.ts` `cleanupOrphanDocuments` |
+| F3 | `DELETE /api/me` löscht **nur neue** (private) Prüfunterlagen und nicht eingereichte neue Prüffotos. | `documents.ts` `forgetDocumentsOf`, `app.ts` |
+| F4 | Tests trennen ausdrücklich NEU und ALTBESTAND: 7 Backend-Tests (`backend/test/fotoschutz.test.ts`) und ein Konsolen-Klicktest (`e2e/tests/console/pruefunterlagen.spec.ts`). Gegenproben: Wird Altbestand verschoben, als Waise gelöscht oder bei Kontolöschung gelöscht, scheitern die Tests. | |
 | F15 | Toter Code `driverDocuments` entfernt. Firmen-Prüfdaten verweisen auf `/api/staff/files/<id>` statt auf `/uploads/`. | `documents.ts`, `company.ts` |
 
-**Nicht verändert:**
-- Bereits eingereichte Unterlagen (Altbestand) bleiben, wo sie sind, und weiter durch die Sperre geschützt. Sie werden nur bei einer Kontolöschung gelöscht.
-- Kein Schema geändert, keine Migration, keine Render-Einstellung.
+**Altbestand** heißt: Fotos ohne Kennzeichen `private/`, also vor dem Deployment hochgeladen oder von einer älteren App-Version.
+- Sie bleiben am bisherigen Ort und unverändert, auch wenn sie erst nach dem Deployment eingereicht werden.
+- Nach dem Einreichen sind sie wie bisher durch die Sperre gesperrt (404 unter `/uploads/`). Die Konsole zeigt sie wie bisher.
+- Weder die 24-Stunden-Aufgabe noch eine Kontolöschung fassen sie an.
+- Ein nie eingereichtes Altbestands-Foto bleibt wie bisher über seinen (nicht erratbaren) Link abrufbar. Das schließt erst die Migration (Abschnitt 12).
+- **Hinweis:** Die bestehende Löschfrist `documents.cleanup` (Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe, seit 08.12.2026 auf `main`) gilt unverändert weiter, auch für den Altbestand. Sie ist nicht Teil dieses PRs.
 
-**Vor dem Deploy zu klären:**
-1. Ob echte Prüfunterlagen auf dem Server liegen (siehe Abschnitt 12).
-2. Dass Prüfunterlagen bei Kontolöschung sofort gelöscht werden dürfen. Der Anwalt bestätigt, dass keine Aufbewahrungspflicht entgegensteht.
-3. Das Deploy selbst (Render „Manual Deploy“) nur nach deinem Ja.
+Nicht verändert: kein Schema, keine Migration, keine Render-Einstellung, keine vorhandene Datei.
+
+**Vor dem Deploy zu klären:** ob echte Prüfunterlagen existieren (Abschnitt 12), Anwalt zur Löschung neuer Unterlagen bei Kontolöschung, Deploy nur nach deinem Ja.
 
 ## 11. Umsetzungsplan Priorität 2 (nur Plan, noch nicht gebaut)
 
@@ -274,7 +276,7 @@ Alle Maßnahmen kosten **0 €**: kein neuer Dienst, kein Konto, kein kostenpfli
 - Konsole → Prüfungen: Stehen dort Fahrer oder Unternehmen mit Anmeldung?
 - Oder bei einem Fahrer → Nutzerseite → Karte „Prüfunterlagen“.
 
-**Bis zur Migration gilt:** Der Altbestand bleibt am alten Ort und gesperrt (Test vorhanden). Die Konsole zeigt ihn weiter an. Nur „Konto löschen“ entfernt ihn.
+**Bis zur Migration gilt:** Der Altbestand bleibt am alten Ort, unverändert und gesperrt (Tests vorhanden). Die Konsole zeigt ihn weiter an. Weder die 24-Stunden-Aufgabe noch „Konto löschen“ entfernt ihn.
 
 Falls Altbestand existiert, schlage ich vor, ihn erst **nach P2-1/P2-2** einmalig umzulagern. Dann wird er in einem Schritt privat **und** verschlüsselt. Ablauf, jeder Schritt mit deinem Ja:
 1. **Sicherung vorher:** Datenbank-Schnappschuss (`VACUUM INTO`) und Kopie des Upload-Ordners auf der Render-Festplatte.

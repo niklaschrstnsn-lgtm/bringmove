@@ -94,7 +94,7 @@ const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', license_front: 'Führerschein Vorderseite', license_back: 'Führerschein Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
 /** Prüfunterlagen (Ausweis, Selfie, Gewerbenachweis) sind nie öffentlich – nur über /api/staff/files mit Berechtigung */
 // Altbestand: vor der privaten Ablage eingereichte Unterlagen liegen noch im öffentlichen Ordner – diese Sperre schützt sie.
-// Auch „private/<name>“ wird geprüft: falls ein Verschieben nur halb geklappt hat, bleibt die Kopie im öffentlichen Ordner gesperrt.
+// Sicherheitsnetz: gibt es eine private Datei gleichen Namens, ist auch der öffentliche Pfad gesperrt.
 export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file IN (?, ?)', file, privateName(file))
   || !!one('SELECT 1 FROM uploads WHERE file = ?', privateName(file));
 

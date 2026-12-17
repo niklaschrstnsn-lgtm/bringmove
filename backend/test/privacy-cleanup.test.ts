@@ -40,7 +40,6 @@ test('Ausweis-Rückseite und Führerschein werden 30 Tage nach der Freigabe gel�
   assert.deepEqual(left, ['id_front', 'selfie', 'trade_license']);
   for (const k of ['id_back', 'license_front', 'license_back']) assert.equal(existsSync(filePath(files[k])), false, k);
   assert.equal(existsSync(filePath(files.id_front)), true);
-  assert.ok(files.id_front.startsWith('private/'), 'Unterlagen liegen privat');
 });
 
 test('Nicht freigegebene Fahrer behalten ihre Unterlagen', async () => {
