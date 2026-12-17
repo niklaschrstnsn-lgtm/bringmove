@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import { companyReviewData, listCompanyIds } from './company.ts';
 import { assertTradeReady, tradeOut } from './trade.ts';
 import { reviewSelfie } from './documents.ts';
+import { filePath, privateName } from './files.ts';
 import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
 import { encrypt, decrypt } from './payouts.ts';
 import { driverModes, MODE_LABEL } from './modes.ts';
@@ -92,7 +93,10 @@ export const CASE_STEPS = ['Neu', 'In Prüfung', 'Rückfrage offen', 'Antwort er
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 const DOC_LABEL: Record<string, string> = { id_front: 'Ausweis Vorderseite', id_back: 'Ausweis Rückseite', license_front: 'Führerschein Vorderseite', license_back: 'Führerschein Rückseite', selfie: 'Selfie', trade_license: 'Gewerbenachweis / Registerauszug' };
 /** Prüfunterlagen (Ausweis, Selfie, Gewerbenachweis) sind nie öffentlich – nur über /api/staff/files mit Berechtigung */
-export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file = ?', file);
+// Altbestand: vor der privaten Ablage eingereichte Unterlagen liegen noch im öffentlichen Ordner – diese Sperre schützt sie.
+// Auch „private/<name>“ wird geprüft: falls ein Verschieben nur halb geklappt hat, bleibt die Kopie im öffentlichen Ordner gesperrt.
+export const isPrivateUpload = (file: string) => !!one('SELECT 1 FROM driver_documents d JOIN uploads u ON u.id = d.upload_id WHERE u.file IN (?, ?)', file, privateName(file))
+  || !!one('SELECT 1 FROM uploads WHERE file = ?', privateName(file));
 
 const ORDER_STATUS: Record<string, string> = { open: 'Offen', confirmed: 'Bestätigt', at_pickup: 'Am Abholort', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
 
@@ -367,7 +371,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     requireStaff(req, 'documents.read');
     const u = one('SELECT file, mime FROM uploads WHERE id = ?', P(req).upid) ?? fail(404, 'not_found', 'Datei nicht gefunden.');
     let data: Buffer;
-    try { data = readFileSync(resolve(config.uploadDir, u!.file)); } catch { fail(404, 'not_found', 'Datei nicht gefunden.'); }
+    try { data = readFileSync(filePath(u!.file)); } catch { fail(404, 'not_found', 'Datei nicht gefunden.'); }
     reply.header('content-type', u!.mime || 'application/octet-stream').header('cache-control', 'no-store').header('x-content-type-options', 'nosniff').header('content-disposition', 'inline');
     return reply.send(data!);
   });

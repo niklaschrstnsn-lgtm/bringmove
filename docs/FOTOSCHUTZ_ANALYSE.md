@@ -1,6 +1,6 @@
 # Sicherheitsanalyse: Ausweis- und Selfie-Fotos (17.12.2026)
 
-Nur Analyse und Plan. Code, Render, Datenbank und vorhandene Fotos wurden nicht verändert.
+Analyse und Plan vom 17.12.2026. **Priorität 1 ist umgesetzt (Abschnitt 10, eigener PR, noch nicht gemergt).** Priorität 2 ist geplant (Abschnitt 11), der Migrationsplan für vorhandene Fotos steht in Abschnitt 12.
 Zusammen mit `docs/DATENSICHERUNG_PLAN.md` bildet dieses Dokument das Sicherheitskonzept für Daten und Fotos.
 
 **Zeichen:** ✔ = im Code gelesen **und** mit einem lokalen Test-Server nachgeprüft (Scratchpad, frische Test-Datenbank, keine echten Daten). 📖 = im Code gelesen, nicht eigens getestet. ? = nur im Render-Dashboard oder beim Anwalt zu klären.
@@ -183,3 +183,104 @@ Aufwand: S = bis 1 Std., M = 2–4 Std., L = 1 Tag (jeweils inkl. Tests). Keine 
 2. Aufbewahrungsfristen mit dem Anwalt: Unterlagen nach Kontolöschung, bei Abgelehnten, Selfies.
 3. Im Render-Dashboard nachsehen: Zwei-Faktor für das Render-Konto an? Gibt es HTTP-Zugriffsprotokolle? Liegen schon echte Prüfunterlagen auf der Festplatte (Konsole → Prüfungen)?
 4. Ob `POST /api/me/identity` (alt, ungenutzt) entfernt werden darf.
+
+## 10. Stand der Umsetzung: Priorität 1 (17.12.2026, eigener PR, nicht gemergt, nicht deployt)
+
+Freigegeben am 17.12.2026: private Ablage, Waisen-Löschung, Löschung bei Kontolöschung, Tests.
+
+| Nr. | Umgesetzt | Wo |
+|---|---|---|
+| F1 | Prüffotos werden mit `POST /api/uploads?purpose=document` direkt in den privaten Ordner geschrieben (`PRIVATE_DIR`, Standard `<UPLOAD_DIR>-private`, auf Render also `/var/data/uploads-private`, Rechte nur für den Server-Nutzer). In `uploads.file` steht `private/<name>`, ein Link wird nie erzeugt (`uploadUrl` → null). Der Server startet nicht, wenn der private Ordner in einem öffentlichen Ordner liegt. Kommt ein Foto ohne Kennzeichen (alte App), wird es **beim Einreichen** privat verschoben. | `backend/src/files.ts`, `app.ts`, `documents.ts`, `orders.ts`, App `lib/api.ts`, `lib/hooks.ts`, Anmeldung, Live-Selfie, Führerschein nachreichen, Gewerbenachweis |
+| F2 | Hintergrundaufgabe `documents.orphans` (stündlich): private Fotos, die nach 24 Stunden keiner Prüfung zugeordnet sind, werden gelöscht. Öffentliche Fotos und Altbestand werden nie angefasst. | `documents.ts` `cleanupOrphanDocuments` |
+| F3 | `DELETE /api/me` löscht alle Prüfunterlagen des Kontos (Einträge und Dateien, auch Altbestand und nicht eingereichte Prüffotos). Andere Fotos (Aufträge, Belege) bleiben. Das Team sieht danach keine Unterlagen mehr. | `documents.ts` `forgetDocumentsOf`, `app.ts` |
+| F4 | Tests: 6 Backend-Tests (`backend/test/fotoschutz.test.ts`) und ein Konsolen-Klicktest (`e2e/tests/console/pruefunterlagen.spec.ts`). Abgedeckt sind 20 Abruf-Umwege ohne Anmeldung, jede Konsolen-Rolle, Kunde/Fahrer, Altbestand, Waisen, Kontolöschung und die Startprüfung. Gegenprobe: Baut man den Schutz aus, scheitern die Tests. | |
+| F15 | Toter Code `driverDocuments` entfernt. Firmen-Prüfdaten verweisen auf `/api/staff/files/<id>` statt auf `/uploads/`. | `documents.ts`, `company.ts` |
+
+**Nicht verändert:**
+- Bereits eingereichte Unterlagen (Altbestand) bleiben, wo sie sind, und weiter durch die Sperre geschützt. Sie werden nur bei einer Kontolöschung gelöscht.
+- Kein Schema geändert, keine Migration, keine Render-Einstellung.
+
+**Vor dem Deploy zu klären:**
+1. Ob echte Prüfunterlagen auf dem Server liegen (siehe Abschnitt 12).
+2. Dass Prüfunterlagen bei Kontolöschung sofort gelöscht werden dürfen. Der Anwalt bestätigt, dass keine Aufbewahrungspflicht entgegensteht.
+3. Das Deploy selbst (Render „Manual Deploy“) nur nach deinem Ja.
+
+## 11. Umsetzungsplan Priorität 2 (nur Plan, noch nicht gebaut)
+
+Alle Maßnahmen kosten **0 €**: kein neuer Dienst, kein Konto, kein kostenpflichtiger Tarif. Kosten entstehen höchstens extern beim Anwalt für die Fristen. Aufwand jeweils mit Tests und Doku.
+
+### P2-1 Verschlüsselung der Unterlagen
+- **Wie:**
+  - Jede private Datei wird beim Schreiben mit AES-256-GCM verschlüsselt (`node:crypto`, wie bei den IBANs).
+  - Dateiformat: Kennung `BMDOC1`, Schlüssel-Nummer, 12 Byte Zufallswert, Prüfwert, verschlüsselte Daten.
+  - Metadaten werden vorher entfernt.
+  - `/api/staff/files` entschlüsselt im Arbeitsspeicher. Unverschlüsselte Altdateien bleiben lesbar (an der fehlenden Kennung erkannt).
+  - Browser-Demo: ohne Verschlüsselung (kein Schlüssel, nur Testdaten).
+- **Aufwand:** 3–4 Std.
+- **Risiko:** Ist der Schlüssel weg, sind die Unterlagen weg. Deshalb gibt es eine Offline-Kopie (P2-2).
+- **Folge:** Festplatten-Kopien, Sicherungen und die Render-Shell zeigen nur unlesbare Daten.
+
+### P2-2 Schlüsselverwaltung über Render-Umgebungsvariablen
+- **Wie:**
+  - Neue Variable `DOCUMENT_ENCRYPTION_KEY`: 32 Zufallsbytes, base64. Du erzeugst ihn selbst auf deinem Rechner, z. B. mit `openssl rand -base64 32`, und trägst ihn nur in Render und in deinen Passwort-Manager ein. Nie in Chat oder Repository.
+  - Bewusst **nicht** aus `JWT_SECRET` abgeleitet: Ein Wechsel des Anmelde-Schlüssels darf die Unterlagen nicht unlesbar machen.
+  - Schlüsselwechsel: zusätzlich `DOCUMENT_ENCRYPTION_KEY_OLD`. Neue Dateien bekommen den neuen Schlüssel, alte bleiben lesbar. Eine Hintergrundaufgabe verschlüsselt sie nach und nach neu.
+  - Fehlt der Schlüssel im Betrieb, nimmt der Server **keine** neuen Prüffotos an (503 mit Hinweis) statt sie unverschlüsselt zu speichern. Der Start mit vorhandenen verschlüsselten Dateien ohne Schlüssel bricht mit klarer Meldung ab.
+- **Aufwand:** 1–2 Std.
+- **Braucht:** deine Render-Änderung (Variable eintragen, danach Manual Deploy).
+
+### P2-3 Protokollierung jedes Zugriffs
+- **Wie:**
+  - Jeder Abruf von `/api/staff/files/<id>` schreibt einen Audit-Eintrag: wer, welche Unterlage (Art), welches Konto, Zeit. Wiederholte Abrufe derselben Person innerhalb 1 Minute werden zu einem Eintrag zusammengefasst.
+  - Auf der Nutzerseite der Konsole: Liste „Zugriffe auf Prüfunterlagen“.
+  - Cockpit-Hinweis bei auffällig vielen Abrufen, z. B. mehr als 30 Unterlagen pro Person und Tag.
+  - Die vorhandene Tabelle `audit_log` reicht, keine Schemaänderung.
+- **Aufwand:** 2 Std.
+
+### P2-4 Zwei-Faktor-Schutz für Verwaltungszugriffe
+- **Wie:**
+  - Das Recht `documents.read` (und damit Liste und Dateien) gilt nur, wenn der Mitarbeitende die Zwei-Faktor-Anmeldung eingeschaltet hat. Sonst gibt es 403 `2fa_required`, und die Konsole zeigt „Bitte zuerst Zwei-Faktor-Anmeldung einschalten“ mit Link zu „Mein Zugang“.
+  - Der technische `ADMIN_KEY` bekommt kein `documents.read` mehr, weil er keiner Person zuzuordnen ist.
+  - Optional: Für Unterlagen muss die Anmeldung jünger als 12 Std. sein.
+- **Aufwand:** 1–2 Std.
+- **Folge für dich:** Vor dem nächsten Blick auf Unterlagen die Zwei-Faktor-Anmeldung in der Konsole einschalten (H-19).
+
+### P2-5 Schutz vor Suchmaschinen und versehentlicher Veröffentlichung
+- **Wie:**
+  - `robots.txt` der Website sperrt `/uploads/`. Alle Antworten unter `/uploads/` tragen `x-robots-tag: noindex, noimageindex`.
+  - `/uploads//…` gibt 404 statt 500.
+  - Falls das Server-Log eingeschaltet wird, werden Pfade unter `/uploads/` und `/api/staff/files/` gekürzt und Abfrageparameter nie mitgeschrieben.
+  - Ein Test stellt sicher, dass keine API-Antwort für Kunden oder Fahrer `private/` enthält.
+  - Die Startprüfung des privaten Ordners besteht schon (P1).
+- **Aufwand:** 1–2 Std. (Backend und Website-Build).
+
+### P2-6 Löschfristen vorbereiten, erst nach rechtlicher Klärung aktivieren
+- **Wie:**
+  - Neue Einstellungen, Standard **aus** (0 = nichts löschen):
+    - `DOC_DELETE_REJECTED_DAYS`: Unterlagen abgelehnter Fahrer;
+    - `DOC_DELETE_INCOMPLETE_DAYS`: Anmeldung nie abgeschlossen;
+    - `DOC_KEEP_SELFIES`: nur die letzten n bestätigten Selfies behalten.
+  - Die Hintergrundaufgabe läuft immer, tut aber nichts, solange der Wert 0 ist.
+  - Die Konsole zeigt unter Betrieb „Löschfrist noch nicht festgelegt“.
+  - Mit einem Probelauf ohne Löschen sieht man vorher, was gelöscht würde.
+- **Aufwand:** 3 Std.
+- **Aktivierung:** erst nach Anwalt. Dafür trägst du die Werte selbst in Render ein, oder ich setze sie nach deinem Ja als Standard im Code.
+
+**Summe Priorität 2:** etwa 1,5 Arbeitstage, 0 € laufende Kosten. Reihenfolge: P2-5 → P2-3 → P2-4 → P2-1 + P2-2 (zusammen) → P2-6. Jede Maßnahme als eigener PR, kein Merge ohne dein Ja.
+
+## 12. Migrationsplan für vorhandene Prüfunterlagen (nur Plan, nichts ausgeführt)
+
+**Ob echte Unterlagen existieren, kann ich aus der Cloud-Umgebung nicht sehen.** Ich habe bewusst keinen Zugang zum Server oder zur Datenbank. So prüfst du es ohne Risiko:
+- Konsole → Prüfungen: Stehen dort Fahrer oder Unternehmen mit Anmeldung?
+- Oder bei einem Fahrer → Nutzerseite → Karte „Prüfunterlagen“.
+
+**Bis zur Migration gilt:** Der Altbestand bleibt am alten Ort und gesperrt (Test vorhanden). Die Konsole zeigt ihn weiter an. Nur „Konto löschen“ entfernt ihn.
+
+Falls Altbestand existiert, schlage ich vor, ihn erst **nach P2-1/P2-2** einmalig umzulagern. Dann wird er in einem Schritt privat **und** verschlüsselt. Ablauf, jeder Schritt mit deinem Ja:
+1. **Sicherung vorher:** Datenbank-Schnappschuss (`VACUUM INTO`) und Kopie des Upload-Ordners auf der Render-Festplatte.
+2. **Probelauf (nur lesen):** Liste aller betroffenen Dateien mit Anzahl je Art, Größe und Prüfsumme. Nichts wird verändert. Du bekommst die Zahlen, aber keine Namen oder Fotos.
+3. **Umlagerung:** Je Datei verschlüsselt in den privaten Ordner schreiben, zurücklesen, Prüfsumme vergleichen, erst dann `uploads.file` umstellen und das Original löschen. In kleinen Schritten; bei einem Fehler stoppt alles.
+4. **Kontrolle:** In der Konsole stichprobenartig Unterlagen öffnen. Prüfen, dass `/uploads/<alter Name>` nicht mehr existiert.
+5. **Rückweg:** Die Sicherung aus Schritt 1 bleibt 7 Tage liegen und wird danach gelöscht, weil sie die Fotos unverschlüsselt enthält.
+
+Umsetzung als Hintergrundaufgabe oder Konsolen-Aktion (nur Inhaber), ausgelöst von dir, nicht automatisch beim Deploy. **Aufwand:** 2–3 Std. inkl. Test mit nachgestelltem Altbestand.

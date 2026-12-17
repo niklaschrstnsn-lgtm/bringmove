@@ -82,10 +82,12 @@ function dataUrlToBlob(url: string): Blob {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type: mime });
 }
-export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob): Promise<{ id: string; url: string }> {
+/** doc = Prüfunterlage (Ausweis, Führerschein, Selfie, Gewerbenachweis): wird privat gespeichert, die Antwort hat keinen Link (url = null) */
+export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob, doc = false): Promise<{ id: string; url: string | null }> {
+  const path = doc ? '/uploads?purpose=document' : '/uploads';
   if (isDemo()) {
     const dataUrl = file ? await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = bad; r.readAsDataURL(file); }) : uri;
-    return api('POST', '/uploads', { __file: dataUrl, mime });
+    return api('POST', path, { __file: dataUrl, mime });
   }
   const fd = new FormData();
   if (Platform.OS === 'web') {
@@ -95,7 +97,7 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob)
   } else {
     fd.append('file', { uri, name: 'foto.jpg', type: mime } as any);
   }
-  return api('POST', '/uploads', fd);
+  return api('POST', path, fd);
 }
 
 /* ---------- Typen ---------- */

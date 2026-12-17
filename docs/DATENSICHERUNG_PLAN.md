@@ -109,7 +109,7 @@ Offen sind:
 - fehlende Löschung bei Kontolöschung;
 - unverschlüsselte Ablage im selben Ordner wie die öffentlichen Fotos.
 
-Die externe Foto-Sicherung (Abschnitt 4) setzt die Verschlüsselung der Prüfunterlagen aus der Fotoschutz-Analyse voraus.
+Die externe Foto-Sicherung (Abschnitt 4) setzt die Verschlüsselung der Prüfunterlagen aus der Fotoschutz-Analyse voraus. Seit Fotoschutz P1 liegen neue Prüfunterlagen in einem eigenen Ordner (`/var/data/uploads-private`). Die Sicherung muss **beide** Ordner erfassen.
 
 ## 7. Entscheidungen des Inhabers vor der Umsetzung
 

@@ -11,6 +11,7 @@ process.env.AUTO_APPROVE_DRIVERS = 'true';
 const { buildApp } = await import('../src/app.ts');
 const { one, all, run, now } = await import('../src/db.ts');
 const { cleanupDocuments } = await import('../src/documents.ts');
+const { filePath } = await import('../src/files.ts');
 const { forgetLocation, cleanupLocations } = await import('../src/orders.ts');
 const { insertDeliveredOrder } = await import('./fixtures.ts');
 const app = await buildApp();
@@ -37,8 +38,9 @@ test('Ausweis-Rückseite und Führerschein werden 30 Tage nach der Freigabe gel�
   assert.equal(cleanupDocuments(now() + 31 * 86400_000).deleted, 3);
   const left = all('SELECT kind FROM driver_documents WHERE user_id = ? ORDER BY kind', uid).map(x => x.kind);
   assert.deepEqual(left, ['id_front', 'selfie', 'trade_license']);
-  for (const k of ['id_back', 'license_front', 'license_back']) assert.equal(existsSync(join(process.env.UPLOAD_DIR!, files[k])), false, k);
-  assert.equal(existsSync(join(process.env.UPLOAD_DIR!, files.id_front)), true);
+  for (const k of ['id_back', 'license_front', 'license_back']) assert.equal(existsSync(filePath(files[k])), false, k);
+  assert.equal(existsSync(filePath(files.id_front)), true);
+  assert.ok(files.id_front.startsWith('private/'), 'Unterlagen liegen privat');
 });
 
 test('Nicht freigegebene Fahrer behalten ihre Unterlagen', async () => {

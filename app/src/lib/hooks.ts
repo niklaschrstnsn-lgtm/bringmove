@@ -25,7 +25,8 @@ export function useAction() {
 }
 
 /** Foto aufnehmen (Kamera) oder aus der Mediathek wählen und hochladen */
-export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false, square = false): Promise<{ id: string; url: string; local: string } | null> {
+/** doc = Prüfunterlage → privat gespeichert, ohne Link (Vorschau immer über `local`) */
+export async function pickAndUpload(source: 'camera' | 'library' = 'camera', front = false, square = false, doc = false): Promise<{ id: string; url: string | null; local: string } | null> {
   const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.6, allowsEditing: square, ...(square ? { aspect: [1, 1] as [number, number] } : {}), cameraType: front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back };
   let res: ImagePicker.ImagePickerResult;
@@ -37,7 +38,7 @@ export async function pickAndUpload(source: 'camera' | 'library' = 'camera', fro
   // Im Browser kommen Handyfotos unverkleinert (oft > 8 MB) → vorher verkleinern; scheitert das, geht das Original hoch
   let small: string | null = null;
   try { small = await renderPhoto(a.uri, square ? { ...NO_EDIT, aspect: '1:1' } : NO_EDIT); } catch { small = null; }
-  const up = small ? await uploadPhoto(small, 'image/jpeg') : await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', (a as any).file);
+  const up = small ? await uploadPhoto(small, 'image/jpeg', undefined, doc) : await uploadPhoto(a.uri, a.mimeType ?? 'image/jpeg', (a as any).file, doc);
   return { ...up, local: small ?? a.uri };
 }
 
