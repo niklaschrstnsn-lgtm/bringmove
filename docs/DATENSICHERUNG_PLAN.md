@@ -103,9 +103,13 @@ Hetzner lohnt sich erst ab mehreren hundert GB.
 
 ## 6. Zusätzlicher Befund (Sicherheit, nur dokumentiert)
 
-Alle Uploads – auch Ausweis-, Führerschein- und Selfie-Fotos – liegen im selben Ordner. Sie sind über `/uploads/<zufälliger Name>` **ohne Anmeldung** abrufbar.
-Der Name ist 128 Bit zufällig und nicht erratbar. Wer den Link kennt, sieht das Foto aber.
-Vorschlag für die Umsetzung: Prüfunterlagen getrennt speichern und nur für berechtigte Konsolen-Nutzer ausliefern (passt zu Stufe 2).
+**Korrigiert am 17.12.2026, Details in `docs/FOTOSCHUTZ_ANALYSE.md`:** Eingereichte Prüfunterlagen (Ausweis, Führerschein, Selfie, Gewerbenachweis) sind unter `/uploads/` bereits gesperrt (404). Die Konsole lädt sie nur mit Anmeldung ab der Rolle Administration.
+Offen sind:
+- das öffentliche Zeitfenster zwischen Hochladen und Einreichen (bei Abbruch dauerhaft);
+- fehlende Löschung bei Kontolöschung;
+- unverschlüsselte Ablage im selben Ordner wie die öffentlichen Fotos.
+
+Die externe Foto-Sicherung (Abschnitt 4) setzt die Verschlüsselung der Prüfunterlagen aus der Fotoschutz-Analyse voraus.
 
 ## 7. Entscheidungen des Inhabers vor der Umsetzung
 
