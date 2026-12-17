@@ -118,6 +118,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 ### H-20 · Datensicherung zusätzlich außerhalb des Servers
 - **Priorität:** mittel (vor vielen Nutzern)
 - **Schritte:** Der Server sichert die Datenbank jetzt täglich (7 Tage, im selben Speicher auf Render). Gegen den Ausfall des ganzen Speichers hilft nur eine Kopie woanders: in Render prüfen, ob für die Disk Snapshots aktiv sind (Dashboard → Dienst → Disks), oder später einen EU-Speicher wählen (H-15) – ich baue das Hochladen dann ein.
+- **Plan (17.12.2026):** `docs/DATENSICHERUNG_PLAN.md` – Anbieter-Vergleich (Empfehlung Scaleway, < 1 €/Monat), Überwachung (Healthchecks.io + E-Mail), Wiederherstellungsprobe, Notfall-Anleitung. Deine Entscheidungen stehen dort in Abschnitt 7.
 - **Status:** Offen
 
 ### H-21 · Erstattungen: Regeln für die Verantwortung festlegen und Fahrerklausel prüfen lassen
