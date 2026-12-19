@@ -1,6 +1,6 @@
 # BringMove-KI: Anfragen an die Anbieter (D-8)
 
-**Stand:** 19.12.2026, Fassung 5. Entwurf zur Prüfung durch den Eigentümer, abgestimmt mit `KI_TESTKATALOG.md`.
+**Stand:** 19.12.2026, Fassung 6. Entwurf zur Prüfung durch den Eigentümer, abgestimmt mit `KI_TESTKATALOG.md`.
 
 **Was hier nicht passiert:**
 - Nichts davon ist versendet.
@@ -136,7 +136,7 @@
 > 0. Is EU inference available to a small German sole proprietorship before market launch? Are there minimum commitments, enterprise agreements or other prerequisites? Are Zero Data Retention or restricted abuse monitoring prerequisites? Can we start on pay-as-you-go?
 >
 > **EU processing**
-> 1. In which countries and data centres is customer content (prompts and outputs) processed and stored when using the EU endpoint, including abuse-monitoring logs, caches and backups?
+> 1. In which countries and data centres is customer content (prompts and outputs) processed and stored when using the EU endpoint, including abuse-monitoring logs, caches and backups? Your documentation mentions capacity in data centres in **EU and EFTA countries** for the EU endpoint. Please list the specific countries in which inference may take place, and confirm whether processing in **Switzerland** (EFTA, but neither EU nor EEA) is possible. Can processing be limited to the EU/EEA?
 > 2. Are there any cases in which customer content leaves the EU/EEA when using the EU endpoint (failover, abuse monitoring, support, telemetry, specific features)? Which features transfer data outside the EU/EEA, and can they be disabled for a pay-as-you-go organisation?
 > 3. Where are system data (usage and billing data, support information, metadata, account data) processed and stored?
 > 4. What exactly does the EU endpoint guarantee **in addition** to default EU hosting, for example processing location, failover or sub-processors? Where is EU processing committed contractually, and does this apply to the models we would use?
@@ -156,7 +156,7 @@
 > 12. How and within what timeframe is data deleted on request, including backups?
 >
 > **Model training**
-> 13. Your API pages state that API data is not used for training. What exactly does the "Anonymous improvement data" setting cover, what is its default, and how does it relate to the feedback provisions in your Terms of Use? Where is the exclusion from training committed contractually?
+> 13. Your API pages state that API data is not used for training. What exactly does the "Anonymous improvement data" setting (if this setting still exists) cover, what is its default, and how does it relate to the feedback provisions in your Terms of Use? Where is the exclusion from training committed contractually?
 > 14. Do humans review content (e.g. for abuse monitoring)? If so, who and from which countries?
 >
 > **Support and third-country access**
@@ -164,7 +164,7 @@
 > 16. How do you handle requests from non-EU authorities for customer data? When are customers notified, and when do legal prohibitions (e.g. gag orders) prevent notification? Is there a transparency report?
 >
 > **Pricing**
-> 17. Current prices per 1M tokens (input, cached input, output) on the EU endpoint for each **exact API model ID** you would recommend under question 26, and for the currently offered cost-efficient and more capable models, so that they can be compared. Please include **all surcharges and additional costs** (regional surcharge, minimum fees, any extra cost for data protection options such as Zero Data Retention). We have seen two different published prices for Mistral Large 4 and would like to confirm the current one with its exact API model ID.
+> 17. Current prices per 1M tokens (input, cached input, output) on the EU endpoint for each **exact API model ID** you would recommend under question 26, and for the currently offered cost-efficient and more capable models, so that they can be compared. Please include **all surcharges and additional costs** (regional surcharge, minimum fees, any extra cost for data protection options such as Zero Data Retention). We have seen two different published prices for Mistral Large 4 and would like to confirm the current one with its exact API model ID. In particular, what is the price of Mistral Large 4 **on the EU endpoint**? We understand Mistral Large 4 is currently in **public preview**: does the preview end, and if so when, and would prices or availability change at that point?
 > 18. Are there minimum commitments or fees for EU inference?
 > 19. Are batch processing and prompt caching available on the EU endpoint, and at what price?
 > 20. Can invoices be issued in EUR, and how is VAT handled (reverse charge)?
@@ -236,7 +236,7 @@
 > 0. Is European data residency available to a small German sole proprietorship before market launch? Are there minimum commitments, enterprise agreements or other prerequisites? Are Zero Data Retention or Modified Abuse Monitoring prerequisites? Can we start on pay-as-you-go?
 >
 > **EU processing**
-> 1. For a project with European data residency: in which countries is **customer content** (prompts and outputs) **processed**, and where is it **stored**, including abuse-monitoring logs, caches and backups? Please list the **exact API model IDs** currently available in such a project and, for each, confirm whether it supports **both** EU processing and EU storage, and with which processing types.
+> 1. For a project with European data residency: in which countries is **customer content** (prompts and outputs) **processed**, and where is it **stored**, including abuse-monitoring logs, caches and backups? Please list the **exact API model IDs** currently available in such a project and, for each, confirm whether it supports **both** EU processing and EU storage, and with which processing types. Your documentation describes the Europe region as **"EEA + Switzerland"**. In which countries may customer content be stored or processed, and can processing and storage be limited to the **EU/EEA**, i.e. excluding Switzerland?
 > 2. Are there any cases in which customer content leaves the EU/EEA (failover, abuse monitoring, support, telemetry, specific endpoints or tools)? What role does Cloudflare play for eu.api.openai.com, in particular for regional TLS termination and decryption, and in which locations?
 > 3. Where are **system data** (usage and billing data, support information, metadata, account data and other system data) processed and stored for an EU project, as distinct from customer content?
 > 4. Where is EU processing committed contractually, and does this apply to the models above?
@@ -264,7 +264,7 @@
 > 16. How do you handle requests from non-EU authorities for customer data? When are customers notified, and when do legal prohibitions (e.g. gag orders) prevent notification? Is there a transparency report?
 >
 > **Pricing**
-> 17. Prices per 1M tokens (input, cached input, output) **with European data residency** for each exact model ID you list under questions 1 and 26 (at least one cost-efficient and one more capable candidate) and for each available processing type. Please include **all surcharges and additional costs** (regional uplift, minimum fees, any extra cost for Modified Abuse Monitoring or Zero Data Retention).
+> 17. Prices per 1M tokens (input, cached input, output) **with European data residency** for each exact model ID you list under questions 1 and 26 (at least one cost-efficient and one more capable candidate) and for each available processing type. Please include **all surcharges and additional costs** (regional uplift, minimum fees, any extra cost for Modified Abuse Monitoring or Zero Data Retention). Your documentation mentions a **10% uplift** on data residency endpoints for models released on or after 5 March 2026. Please confirm whether and to which model IDs this applies.
 > 18. Are there minimum commitments or fees for European data residency?
 > 19. Are Batch and prompt caching available with European data residency, and at what price?
 > 20. Can invoices be issued in EUR, and how is VAT handled (reverse charge)?
@@ -339,7 +339,7 @@
 > 0. Is Amazon Bedrock with these models in EU Regions available to a small German sole proprietorship before market launch? Are there minimum commitments, enterprise agreements, model access approvals or other prerequisites? Are any data-retention arrangements prerequisites? Can we start on pay-as-you-go?
 >
 > **EU/EEA processing**
-> 1. Please distinguish between (a) in-region inference in a **single** EU Region and (b) the **EU geographic cross-Region inference profile**. Our current understanding, which we could not fully verify, is that Claude Haiku 5.5 and Claude Sonnet 5.5 may **not** be available for in-region inference in eu-central-1 (Frankfurt). For each model, please confirm: in which EU Regions, if any, single-Region in-region inference is available; the exact current inference profile ID of the EU geographic profile; and the **complete list of destination Regions** of that profile. We do not assume that the EU profile by itself guarantees EU/EEA-only processing: please classify each destination Region as **EU**, **EEA but not EU**, or **outside the EU/EEA**. Can the EU profile route requests to any Region outside the EU/EEA, in particular eu-west-2 (London) or eu-central-2 (Zurich)? Can BringMove enforce a restriction to EU Regions only (a) **technically**, e.g. through account or permission policies, and (b) **contractually**? If so, how?
+> 1. Please distinguish between (a) in-region inference in a **single** EU Region and (b) the **EU geographic cross-Region inference profile**. Our current understanding, which we could not fully verify, is that Claude Haiku 5.5 and Claude Sonnet 5.5 may **not** be available for in-region inference in eu-central-1 (Frankfurt). For each model, please confirm: in which EU Regions, if any, single-Region in-region inference is available; the exact current inference profile ID of the EU geographic profile; and the **complete list of destination Regions** of that profile. We do not assume that the EU profile by itself guarantees EU/EEA-only processing: please classify each destination Region as **EU**, **EEA but not EU**, or **outside the EU/EEA**. Can the EU profile route requests to any Region outside the EU/EEA, in particular eu-west-2 (London) or eu-central-2 (Zurich)? Our understanding is that the destination Regions of the EU profile **depend on the source Region** from which it is called. Please list the destination Regions **for each EU source Region**. We understand that in-region inference for these models may be offered in eu-west-2 (London); we treat London as **outside the EU and the EEA** and would not use it. Is **genuine single-Region in-region inference** for Claude Haiku 5.5 and Claude Sonnet 5.5 available in **any EU Region**? Can BringMove enforce a restriction to EU Regions only (a) **technically**, e.g. through account or permission policies, and (b) **contractually**? If so, how?
 > 2. Your documentation states that, to the extent data is stored for abuse detection, it is stored in the destination Region. Which customer content is stored, for how long, and can it leave the EU/EEA in any case (failover, support, abuse monitoring, telemetry, specific features)?
 > 3. Where are system data (usage and billing data including AWS Marketplace records, support information, metadata, account data) processed and stored?
 > 4. Where is EU/EEA processing committed contractually for Bedrock and for third-party models such as Claude? For price comparison only, we would also like to know the global cross-Region profile prices (question 17). We understand that the global profile is **not** restricted to the EU/EEA, and we would not use it for personal data or test data.
@@ -354,7 +354,7 @@
 > 9. How are customers notified of changes, and how can they object?
 >
 > **Retention and deletion**
-> 10. Are prompts and outputs stored by default, apart from optional invocation logging (which we understand is off by default and stored in our own account)? For how long, and in which Region?
+> 10. Are prompts and outputs stored by default, apart from optional invocation logging (which we understand is off by default and stored in our own account)? For how long, and in which Region? Which **data retention mode** applies to Claude Haiku 5.5 and Claude Sonnet 5.5? Does Amazon Bedrock store inputs and outputs of these models for **abuse detection**? If so: for how long, in which Region (source or destination Region), and can this storage be **disabled**?
 > 11. Is there anything comparable to zero data retention for Claude on Bedrock, and are there features that require retention?
 > 12. How and within what timeframe is data deleted on request, including backups?
 >
