@@ -1,0 +1,15 @@
+{
+  "name": "jarvis-bringmove",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/jarvis.js --bundle --minify --format=esm --target=es2020 --outfile=public/jarvis.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.15"
+  },
+  "devDependencies": {
+    "@elevenlabs/client": "1.44.0",
+    "esbuild": "^0.25.0"
+  }
+}
