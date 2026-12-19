@@ -386,6 +386,32 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Anmeldung mit Fingerabdruck (Passkeys) für die Support-Konsole (passkeys.ts): öffentliche Schlüssel je Gerät + einmalige Challenges
+    id: '2026-12-19-01-staff-passkeys',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS staff_passkeys (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        public_key TEXT NOT NULL,
+        alg INTEGER NOT NULL,
+        sign_count INTEGER NOT NULL DEFAULT 0,
+        rp_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        last_used_at INTEGER
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS staff_passkeys_user ON staff_passkeys(user_id)');
+      db.exec(`CREATE TABLE IF NOT EXISTS webauthn_challenges (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        purpose TEXT NOT NULL,
+        challenge TEXT NOT NULL,
+        rp_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL
+      )`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
