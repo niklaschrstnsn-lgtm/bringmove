@@ -1,7 +1,7 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
-import { hitsFor, recordHit, clearHits } from './ratelimit.ts';
+import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
@@ -14,6 +14,7 @@ import { companyReviewData, listCompanyIds } from './company.ts';
 import { assertTradeReady, tradeOut } from './trade.ts';
 import { reviewSelfie } from './documents.ts';
 import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
+import { registrationOptions, finishRegistration, loginOptions, finishLogin, listPasskeys } from './passkeys.ts';
 import { encrypt, decrypt } from './payouts.ts';
 import { driverModes, MODE_LABEL } from './modes.ts';
 import { listPayments } from './payments.ts';
@@ -112,7 +113,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const role = staffRoleOf(uid);
     const s = one('SELECT active FROM staff WHERE user_id = ?', uid);
     const tf = one('SELECT totp_enabled_at FROM users WHERE id = ?', uid);
-    return { id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, role: role ?? one('SELECT staff_role FROM staff WHERE user_id = ?', uid)?.staff_role, roleLabel: role ? ROLE_LABEL[role] : 'Deaktiviert', active: s ? !!s.active : true, createdAt: u.created_at, twoFactor: !!tf?.totp_enabled_at };
+    return { id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, role: role ?? one('SELECT staff_role FROM staff WHERE user_id = ?', uid)?.staff_role, roleLabel: role ? ROLE_LABEL[role] : 'Deaktiviert', active: s ? !!s.active : true, createdAt: u.created_at, twoFactor: !!tf?.totp_enabled_at, passkeys: one('SELECT COUNT(*) n FROM staff_passkeys WHERE user_id = ?', uid)!.n as number };
   };
 
   /* ===== Anmeldung ===== */
@@ -180,6 +181,50 @@ export function registerStaffRoutes(app: FastifyInstance) {
     run('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?', u.id);
     audit(s, 'Zwei-Faktor-Anmeldung ausgeschaltet', null, null);
     return { ok: true };
+  });
+
+  /* ===== Anmeldung mit Fingerabdruck (Passkeys, passkeys.ts) ===== */
+  // Einrichten nur angemeldet, mit Passwort (und Code, falls Zwei-Faktor an) – ein Passkey ersetzt später Passwort + Code
+  app.post('/api/staff/me/passkeys/options', async req => {
+    const { u } = ownUser(req); const b = B(req);
+    if (!verifyPassword(String(b.password ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Das Passwort stimmt nicht.');
+    if (u.totp_enabled_at) {
+      const step = verifyCode(decrypt(u.totp_secret), b.code, u.totp_last_step ?? -1);
+      if (step === null) fail(400, b.code ? 'invalid_code' : 'code_required', b.code ? 'Der Code stimmt nicht.' : 'Bitte gib auch den Code aus deiner Authenticator-App ein.');
+      run('UPDATE users SET totp_last_step = ? WHERE id = ?', step, u.id);
+    }
+    if (listPasskeys(u.id).length >= 10) fail(409, 'passkey_limit', 'Du hast schon 10 Geräte eingerichtet. Entferne zuerst ein altes.');
+    return registrationOptions(req, u as any);
+  });
+  app.post('/api/staff/me/passkeys', async req => {
+    const { s, u } = ownUser(req);
+    const r = finishRegistration(req, u.id, B(req));
+    audit(s, 'Fingerabdruck-Anmeldung eingerichtet', null, r.name);
+    return { ok: true, passkeys: listPasskeys(u.id) };
+  });
+  app.get('/api/staff/me/passkeys', async req => listPasskeys(ownUser(req).u.id));
+  app.delete('/api/staff/me/passkeys/:pid', async req => {
+    const { s, u } = ownUser(req);
+    const pk = one('SELECT name FROM staff_passkeys WHERE id = ? AND user_id = ?', P(req).pid, u.id) ?? fail(404, 'not_found', 'Dieses Gerät ist nicht (mehr) eingerichtet.');
+    run('DELETE FROM staff_passkeys WHERE id = ?', P(req).pid);
+    audit(s, 'Fingerabdruck-Anmeldung entfernt', null, pk!.name);
+    return { ok: true, passkeys: listPasskeys(u.id) };
+  });
+  app.post('/api/staff/passkey/options', async req => {
+    throttle('passkeyip:' + req.ip, 60, 15 * 60_000);
+    return loginOptions(req);
+  });
+  app.post('/api/staff/passkey/login', async req => {
+    if (hitsFor('passkeyfail:' + req.ip, 15 * 60_000) >= 10) fail(429, 'locked', 'Zu viele Fehlversuche. Bitte versuche es in 15 Minuten erneut.');
+    let uid = '';
+    try { uid = finishLogin(req, B(req)); } catch (e) { recordHit('passkeyfail:' + req.ip); throw e; }
+    const u = one('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', uid);
+    if (!u || u.role !== 'admin') fail(401, 'invalid_login', 'Dieser Zugang ist nicht (mehr) aktiv.');
+    const role = staffRoleOf(uid) ?? fail(403, 'staff_inactive', 'Dein Mitarbeiterzugang ist deaktiviert.');
+    clearHits('stafflogin:' + u!.email);
+    const ses = createSession(uid, 'admin', 'Support-Konsole (Fingerabdruck)');
+    audit({ userId: uid, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Anmeldung mit Fingerabdruck', null, null);
+    return { token: ses.token, staff: { ...staffOut(uid), permissions: permissionsOf(role as StaffRole) } };
   });
   app.post('/api/staff/logout', async req => { const s = requireStaff(req); if (s.userId) run('UPDATE sessions SET revoked = 1 WHERE id = ?', req.auth!.sid); return { ok: true }; });
 
@@ -564,8 +609,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
     one(`SELECT 1 FROM users WHERE id = ? AND role = 'admin'`, uid) ?? fail(404, 'not_found', 'Mitarbeiter nicht gefunden.');
     if (uid === s.userId) fail(400, 'validation', 'Deine eigene Zwei-Faktor-Anmeldung schaltest du unter „Mein Zugang“ ab.');
     run('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = ?', uid);
+    run('DELETE FROM staff_passkeys WHERE user_id = ?', uid); // Handy verloren: auch die Fingerabdruck-Zugänge
     run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid);
-    audit(s, 'Zwei-Faktor-Anmeldung zurückgesetzt', uid, null);
+    audit(s, 'Zwei-Faktor-Anmeldung zurückgesetzt', uid, 'inkl. Fingerabdruck-Zugänge');
     return staffOut(uid);
   });
 }

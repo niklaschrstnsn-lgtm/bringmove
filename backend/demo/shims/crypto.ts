@@ -31,3 +31,5 @@ export function createDecipheriv(_alg: string, key: Uint8Array, iv: Uint8Array) 
 /* Web-Push (webpush.ts) gibt es in der Demo nicht – PUSH_ENABLED ist dort aus */
 const noDemo = (): never => { throw new Error('In der Demo nicht verfügbar'); };
 export const createECDH = noDemo, createPrivateKey = noDemo, sign = noDemo;
+/* Fingerabdruck-Anmeldung der Konsole (passkeys.ts) gibt es in der Demo ebenfalls nicht */
+export const createPublicKey = noDemo, verify = noDemo;
