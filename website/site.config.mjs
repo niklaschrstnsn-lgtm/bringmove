@@ -24,6 +24,17 @@ export default {
    *  Leer ('') = keine Web-App: Die Website bietet dann nur die Warteliste an. */
   webApp: process.env.WEB_APP_URL ?? '/app/',
 
+  /** Preise, wie die Website sie nennt (Entscheidung des Eigentümers, 17.12.2026):
+   *  Der Anbieter bekommt seinen Preis voll, BringMove schlägt 8 % Vermittlungsprovision auf den Kundenpreis auf,
+   *  keine Servicepauschale mehr. Achtung: Der App-Code (backend/src/pricing.ts) rechnet noch mit 10 % + 2 € –
+   *  sobald er umgestellt ist, kann dieser Wert wieder aus dem Backend gelesen werden.
+   *  Marktplatz unverändert: Käufer zahlen bei Zahlung über BringMove 5 % Servicegebühr (mind. 0,50 €). */
+  pricing: {
+    commissionPercent: 8,
+    marketBuyerFeePercent: 5,
+    marketBuyerFeeMin: 0.5,
+  },
+
   /** Kontakt */
   contact: {
     email: process.env.CONTACT_EMAIL || 'bringmove@gmail.com',

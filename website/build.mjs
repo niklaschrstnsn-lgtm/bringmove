@@ -47,6 +47,7 @@ const D = readDomain();
 /* ---------------- Hilfen ---------------- */
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const read = p => readFileSync(p, 'utf8');
+const euro = n => `${(Math.round(n * 100) / 100).toFixed(2).replace('.', ',')}&nbsp;€`;
 function walk(dir) { return readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); }
 const hash = buf => createHash('sha256').update(buf).digest('hex').slice(0, 10);
 const attrs = s => Object.fromEntries([...s.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -161,6 +162,11 @@ const vars = {
   districtCount: D.districts.length,
   maxValueNum: D.maxValue,
   feeNum: D.feePercent,
+  // Website-eigene Preise (site.config.mjs → pricing), unabhängig vom noch alten App-Code
+  commission: `${config.pricing.commissionPercent}&nbsp;%`,
+  commissionExample: `Möchte der Fahrer ${euro(40)} bekommen, zahlst du ${euro(40 * (1 + config.pricing.commissionPercent / 100))}`,
+  commissionExampleDriver: `Bietest du ${euro(40)} an, zahlt der Kunde ${euro(40 * (1 + config.pricing.commissionPercent / 100))} – und du bekommst ${euro(40)}`,
+  marketFee: `${config.pricing.marketBuyerFeePercent}&nbsp;% (mindestens ${euro(config.pricing.marketBuyerFeeMin)})`,
   slotCount: D.slots.length,
   radiusRange: D.radius.length ? `${D.radius[0]} bis ${D.radius.at(-1)} km` : 'einige Kilometer',
   radiusMax: D.radius.length ? D.radius.at(-1) : 25,
