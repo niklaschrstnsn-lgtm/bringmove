@@ -37,7 +37,15 @@ test('Jarvis-Seite: Mikrofon und ElevenLabs erlaubt, übrige Konsole bleibt ohne
   assert.match(String(j.headers['permissions-policy']), /microphone=\(self\)/);
   assert.match(String(j.headers['content-security-policy']), /wss:\/\/api\.elevenlabs\.io/);
   assert.equal(j.headers['cache-control'], 'no-store');
+  // Audio-Bausteine kommen von uns selbst (kein blob:/data: in script-src); nur WebAssembly für den Umrechner
+  const csp = String(j.headers['content-security-policy']);
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval';/);
+  assert.doesNotMatch(csp, /script-src[^;]*(blob:|data:|'unsafe-eval')/);
+  for (const f of ['rawAudioProcessor.js', 'audioConcatProcessor.js', 'libsamplerate.worklet.js']) {
+    const w = await app.inject({ method: 'GET', url: '/console/jarvis-worklets/' + f });
+    assert.equal(w.statusCode, 200, f); assert.match(String(w.headers['content-type']), /javascript/);
+  }
   const c = await app.inject({ method: 'GET', url: '/console/' });
   assert.match(String(c.headers['permissions-policy']), /microphone=\(\)/);
-  assert.doesNotMatch(String(c.headers['content-security-policy']), /elevenlabs/);
+  assert.doesNotMatch(String(c.headers['content-security-policy']), /elevenlabs|wasm/);
 });

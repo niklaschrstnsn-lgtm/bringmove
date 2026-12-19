@@ -94,6 +94,9 @@ async function start() {
     conversation = await Conversation.startSession({
       ...(session.signedUrl ? { signedUrl: session.signedUrl } : { agentId: session.agentId }),
       connectionType: "websocket",
+      // Audio-Bausteine von bringmove.de statt blob:/data: (strenge CSP, siehe scripts/copy-worklets.mjs)
+      workletPaths: { rawAudioProcessor: "/console/jarvis-worklets/rawAudioProcessor.js", audioConcatProcessor: "/console/jarvis-worklets/audioConcatProcessor.js" },
+      libsampleratePath: "/console/jarvis-worklets/libsamplerate.worklet.js",
       dynamicVariables,
       clientTools: {
         live_lage: async () => JSON.stringify(await liveLage()),

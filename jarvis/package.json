@@ -4,12 +4,13 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/jarvis.js --bundle --minify --format=esm --target=es2020 --outfile=public/jarvis.js",
-    "build:console": "esbuild src/console.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=../backend/console/jarvis-app.js"
+    "build:console": "esbuild src/console.js --bundle --minify --format=esm --target=es2020 --legal-comments=eof --outfile=../backend/console/jarvis-app.js && node scripts/copy-worklets.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.15"
   },
   "devDependencies": {
+    "@alexanderolsen/libsamplerate-js": "2.1.2",
     "@elevenlabs/client": "1.44.0",
     "esbuild": "^0.25.0"
   }
