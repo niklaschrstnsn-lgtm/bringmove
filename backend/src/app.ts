@@ -838,7 +838,7 @@ export const CONSOLE_HEADERS: Record<string, string> = {
 /** Jarvis-Seite der Konsole (jarvis.ts): Mikrofon erlaubt, Sprachverbindung zu ElevenLabs (WebSocket), Audio über blob:-Worklets */
 export const JARVIS_HEADERS: Record<string, string> = {
   ...CONSOLE_HEADERS,
-  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://*.elevenlabs.io wss://*.elevenlabs.io; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://*.elevenlabs.io wss://*.elevenlabs.io; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'permissions-policy': 'camera=(), microphone=(self), geolocation=(), interest-cohort=()',
 };
 
