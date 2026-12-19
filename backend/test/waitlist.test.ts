@@ -82,6 +82,59 @@ test('Migration: alte Warteliste bekommt die Gruppe Marktplatz, Einträge bleibe
   assert.throws(() => db.exec(`INSERT INTO waitlist VALUES ('c', 'admin', 'c@example.de')`));
 });
 
+test('Neue Gruppen Monteure/Dienstleister und Geschäfte: Pflichtfelder, getrennt gezählt, eigene Mail', async () => {
+  const ohneName = await post({ role: 'provider', email: 'mont@example.de', zip: '64283', consent: true });
+  assert.equal(ohneName.status, 400);
+  assert.equal(ohneName.body.error, 'first_name');
+  const mont = await post({ role: 'provider', email: 'mont@example.de', firstName: 'Mo', zip: '64283', consent: true, page: '/partner/' });
+  assert.equal(mont.status, 200);
+  const ohneLaden = await post({ role: 'shop', email: 'laden@example.de', firstName: 'Lu', zip: '64283', consent: true });
+  assert.equal(ohneLaden.status, 400);
+  assert.equal(ohneLaden.body.error, 'company_name');
+  assert.match(ohneLaden.body.message, /Geschäfts/);
+  const laden = await post({ role: 'shop', email: 'laden@example.de', firstName: 'Lu', companyName: 'Blumen Lu', zip: '64283', consent: true });
+  assert.equal(laden.status, 200);
+  const row = one(`SELECT role, first_name, company_name FROM waitlist WHERE email = 'laden@example.de'`) as any;
+  assert.deepEqual({ ...row }, { role: 'shop', first_name: 'Lu', company_name: 'Blumen Lu' });
+  // Monteure speichern keinen Firmennamen
+  assert.equal((one(`SELECT company_name FROM waitlist WHERE email = 'mont@example.de'`) as any).company_name, null);
+  const list = (await app.inject({ method: 'GET', url: '/api/admin/waitlist' })).json();
+  assert.equal(list.byRole.provider.total, 1);
+  assert.equal(list.byRole.shop.total, 1);
+  const { templates } = await import('../src/email.ts');
+  assert.match(templates.waitlistConfirm('shop', 'Lu', 't', 'w').subject, /Geschäfts/);
+  assert.match(templates.waitlistConfirm('provider', 'Mo', 't', 'w').lines![0], /noch in Planung/);
+  assert.match(templates.launch('provider', 'Mo', 'w').button!.url, /\/partner\/#anmelden$/);
+  const dry = (await app.inject({ method: 'POST', url: '/api/admin/waitlist/notify', payload: { role: 'shop', dryRun: true } })).json();
+  assert.equal(dry.ok, true);
+});
+
+test('Migration: Warteliste bekommt die Gruppen provider und shop, alle Einträge bleiben', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { MIGRATIONS } = await import('../src/migrations.ts');
+  const db = new DatabaseSync(':memory:');
+  // Stand nach der Migration vom 11.12.2026 (Text so, wie SQLite ihn nach dem Umbau speichert)
+  db.exec(`CREATE TABLE waitlist (id TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('driver','customer','company','market')), email TEXT NOT NULL COLLATE NOCASE, zip TEXT, UNIQUE (role, email))`);
+  db.exec(`INSERT INTO waitlist VALUES ('a', 'driver', 'a@example.de', '64283'), ('b', 'market', 'b@example.de', '10115')`);
+  const m = MIGRATIONS.find(x => x.id === '2026-12-19-01-waitlist-provider-shop')!;
+  m.up(db as any);
+  assert.deepEqual(db.prepare('SELECT id, role, email, zip FROM waitlist ORDER BY id').all().map((r: any) => ({ ...r })), [
+    { id: 'a', role: 'driver', email: 'a@example.de', zip: '64283' }, { id: 'b', role: 'market', email: 'b@example.de', zip: '10115' }]);
+  db.exec(`INSERT INTO waitlist VALUES ('c', 'provider', 'c@example.de', '64283'), ('d', 'shop', 'c@example.de', '64283')`);
+  assert.throws(() => db.exec(`INSERT INTO waitlist VALUES ('e', 'admin', 'e@example.de', '64283')`));
+  assert.throws(() => db.exec(`INSERT INTO waitlist VALUES ('f', 'shop', 'C@example.de', '64283')`), /UNIQUE/);
+  m.up(db as any); // zweiter Lauf ändert nichts
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM waitlist').get() as any).n, 4);
+  // Kette ab ganz alter Tabelle: erst Marktplatz, dann die neuen Gruppen
+  const old = new DatabaseSync(':memory:');
+  old.exec(`CREATE TABLE waitlist (id TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('driver','customer','company')), email TEXT NOT NULL COLLATE NOCASE, UNIQUE (role, email))`);
+  old.exec(`INSERT INTO waitlist VALUES ('a', 'company', 'a@example.de')`);
+  MIGRATIONS.find(x => x.id === '2026-12-11-01-waitlist-market')!.up(old as any);
+  m.up(old as any);
+  old.exec(`INSERT INTO waitlist VALUES ('b', 'shop', 'a@example.de')`);
+  assert.equal((old.prepare('SELECT COUNT(*) AS n FROM waitlist').get() as any).n, 2);
+});
+
 test('Drosselung greift nach zu vielen Versuchen', async () => {
   resetThrottle();
   let last = 0;

@@ -4,16 +4,18 @@
   <label class="role-opt"><input type="radio" name="role" value="driver"><span><b>Fahrer</b><small>Mit dem eigenen Fahrzeug Geld verdienen</small></span></label>
   <label class="role-opt"><input type="radio" name="role" value="company"><span><b>Transportunternehmen</b><small>Spedition, Kurierdienst, Umzugsfirma …</small></span></label>
   <label class="role-opt"><input type="radio" name="role" value="market"><span><b>Marktplatz</b><small>Gebrauchtes kaufen und verkaufen – mit Lieferung</small></span></label>
+  <label class="role-opt"><input type="radio" name="role" value="provider"><span><b>Monteur &amp; Dienstleister</b><small>Aufbau, Reinigung, Garten, Reparaturen – geplant</small></span></label>
+  <label class="role-opt"><input type="radio" name="role" value="shop"><span><b>Geschäft</b><small>Dein Laden liefert in die Region – geplant</small></span></label>
 </fieldset>
 <p class="field-err" data-err="role"></p>
 <div class="waitlist-fields">
-  <div class="field" data-for="company" hidden>
-    <label for="wl-company">Name des Unternehmens</label>
+  <div class="field" data-for="company shop" hidden>
+    <label for="wl-company"><span data-label="company">Name des Unternehmens</span><span data-label="shop" hidden>Name des Geschäfts</span></label>
     <input id="wl-company" name="companyName" autocomplete="organization" maxlength="120" placeholder="Name laut Gewerbeanmeldung">
     <p class="field-err" data-err="companyName"></p>
   </div>
-  <div class="field" data-for="driver company" hidden>
-    <label for="wl-name"><span data-label="driver">Vorname</span><span data-label="company" hidden>Vorname der Ansprechperson</span></label>
+  <div class="field" data-for="driver company provider shop" hidden>
+    <label for="wl-name"><span data-label="driver provider">Vorname</span><span data-label="company shop" hidden>Vorname der Ansprechperson</span></label>
     <input id="wl-name" name="firstName" autocomplete="given-name" maxlength="60" placeholder="Vorname">
     <p class="field-err" data-err="firstName"></p>
   </div>

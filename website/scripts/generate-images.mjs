@@ -28,13 +28,14 @@ p{font-size:28px;color:#d3dcf7;line-height:1.35;margin-top:22px}
 </style>`;
 
 const og = (title, text, tag, phone) => `<!doctype html><meta charset="utf-8">${base}<img class="bg" src="${img('photos/darmstadt.jpg')}"><div class="ov"></div>
-<img class="phone" src="${img('app/' + phone)}"><div class="wrap"><div class="brand"><img class="lw" src="${img('logo-white.png')}"></div><div><h1>${title}</h1><p>${text}</p></div><span class="tag"><i></i>${tag}</span></div>`;
+${phone ? `<img class="phone" src="${img('app/' + phone)}">` : ''}<div class="wrap"><div class="brand"><img class="lw" src="${img('logo-white.png')}"></div><div><h1>${title}</h1><p>${text}</p></div><span class="tag"><i></i>${tag}</span></div>`;
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const shots = {
-  'og-home.png': og('Du kaufst etwas. <span>Wir bringen es zu dir.</span>', 'Private Fahrer aus deiner Region holen deinen Einkauf ab und bringen ihn zu dir.', 'Startet in Darmstadt & Umgebung', 'app-start.webp'),
-  'og-fahrer.png': og('Dein Auto. Deine Zeit. <span>Dein Nebenverdienst.</span>', 'Übernimm Abholungen und Lieferungen in Darmstadt – wann es dir passt.', 'Jetzt als Fahrer vormerken', 'app-fahrer.webp'),
+  'og-home.png': og('Alles aus deiner Nähe&nbsp;– <span>gekauft, geliefert, aufgebaut.</span>', 'Zum Start: Lieferungen durch geprüfte Fahrer und ein Marktplatz. Mehr ist geplant.', 'Bald in ganz Deutschland', 'app-start.webp'),
+  'og-partner.png': og('Plane BringMove <span>mit uns.</span>', 'Für Monteure, Dienstleister und Geschäfte aus deiner Region. Geplant, noch nicht buchbar.', 'Jetzt unverbindlich eintragen'),
+  'og-fahrer.png': og('Dein Auto. Deine Zeit. <span>Dein Nebenverdienst.</span>', 'Übernimm Abholungen und Lieferungen in deiner Region – wann es dir passt.', 'Jetzt als Fahrer vormerken', 'app-fahrer.webp'),
 };
 for (const [name, html] of Object.entries(shots)) {
   await page.setContent(html, { waitUntil: 'load' });

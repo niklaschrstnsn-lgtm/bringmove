@@ -280,6 +280,40 @@ try {
     await ctx.close();
   });
 
+  await t('Partner-Seite: Monteur und Geschäft (?rolle=geschaeft) – Pflichtfelder, eigene Gruppen, Bestätigung', async () => {
+    const { page, ctx } = await open('/partner/');
+    assert.ok(await page.locator('input[name="role"][value="provider"]').isChecked());
+    assert.equal(await page.locator('#wl-company').isVisible(), false);
+    await page.fill('#wl-email', 'monteur@example.de'); await page.fill('#wl-zip', '64283');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    assert.match(await page.textContent('[data-err="firstName"]'), /deinen Vornamen/);
+    await page.fill('#wl-name', 'Mo');
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    assert.match(await page.textContent('.form-done'), /Monteure und Dienstleister/);
+    await ctx.close();
+
+    const s = await open('/partner/?rolle=geschaeft&utm_source=fb');
+    assert.ok(await s.page.locator('input[name="role"][value="shop"]').isChecked());
+    assert.ok(await s.page.locator('[data-label="shop"]').first().isVisible());
+    await s.page.fill('#wl-name', 'Sina'); await s.page.fill('#wl-email', 'laden@example.de'); await s.page.fill('#wl-zip', '64289');
+    await s.page.locator('[data-waitlist] input[name="consent"]').check();
+    await s.page.locator('[data-waitlist] button[type="submit"]').click();
+    assert.match(await s.page.textContent('[data-err="companyName"]'), /Namen deines Geschäfts/);
+    await s.page.fill('#wl-company', 'Blumen Sina');
+    await s.page.locator('[data-waitlist] button[type="submit"]').click();
+    await s.page.locator('.form-done').waitFor();
+    const list = await (await fetch(BASE + '/api/admin/waitlist')).json();
+    assert.equal(list.items.find(r => r.email === 'monteur@example.de')?.role, 'provider');
+    const shop = list.items.find(r => r.email === 'laden@example.de');
+    assert.equal(shop?.role, 'shop');
+    const token = await mailToken('laden@example.de', 'waitlistConfirm');
+    await s.page.goto(`${BASE}/warteliste-bestaetigen/?token=${encodeURIComponent(token)}`, { waitUntil: 'networkidle' });
+    await s.page.locator('[data-ok-shop]:not([hidden])').waitFor();
+    await s.ctx.close();
+  });
+
   await t('Passwort vergessen: Link aus der Mail → neues Passwort → Login klappt', async () => {
     await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test', acceptTerms: true });
     await api('/api/auth/password/forgot', { email: 'reset@example.de' });

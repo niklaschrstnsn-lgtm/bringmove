@@ -275,9 +275,9 @@
       };
       const modeBtn = (m, label) => el('button', { class: f.mode === m ? 'on' : null, 'aria-pressed': String(f.mode === m), onclick: () => { remember(); f.mode = m; render(); } }, label);
       const n = x => x || el('span', { class: 'muted' }, '0');
-      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Warteliste Markt', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
+      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Warteliste Markt', 'Warteliste Monteure/Geschäfte', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, rows.slice(0, 40).map(r => el('tr', {}, el('td', {}, el('strong', {}, r.town), el('div', { class: 'muted small' }, `${r.state} · ${r.zips.slice(0, 4).join(', ')}${r.zips.length > 4 ? ' …' : ''}`), r.paused ? pill('pausiert', 'orange') : null),
-          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n(r.waitMarket || 0)), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
+          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n(r.waitMarket || 0)), el('td', {}, n((r.waitProviders || 0) + (r.waitShops || 0))), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
           el('td', {}, !r.serviced && sys ? el('button', { class: 'secondary', onclick: () => { remember(); Object.assign(f, { mode: 'town', town: r.town, name: r.town }); render(); setTimeout(() => document.getElementById('area-town')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); } }, 'Als Gebiet vormerken') : null)))))) : empty(emptyText);
       return [el('h1', {}, 'Gebiete & Nachfrage'),
         el('p', { class: 'muted' }, 'BringMove kennt alle deutschen PLZ. Aufträge und Inserate sind nur in aktiven Gebieten möglich – neue Städte schaltest du hier frei.'),
@@ -541,7 +541,7 @@
     async waitlist() {
       const role = views.waitlist.role || '';
       const data = await api('GET', '/admin/waitlist' + (role ? '?role=' + role : ''));
-      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz' };
+      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz', provider: 'Monteure & Dienstleister', shop: 'Geschäfte' };
       const tab = (v, l) => el('button', { class: role === v ? 'on' : null, onclick: () => { views.waitlist.role = v; render(); } }, l);
       async function csv() {
         try {
@@ -551,7 +551,7 @@
         } catch (e) { toast(e.message); }
       }
       async function notifyAll() {
-        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Kunden, Fahrer, Unternehmen oder Marktplatz).'); return; }
+        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Kunden, Fahrer, Unternehmen, Marktplatz, Monteure & Dienstleister oder Geschäfte).'); return; }
         try {
           const dry = await api('POST', '/admin/waitlist/notify', { role, dryRun: true });
           const rest = dry.outside ? ` ${dry.outside} weitere warten außerhalb der freigeschalteten Gebiete und bekommen noch nichts.` : '';
@@ -563,11 +563,11 @@
       }
       const items = data.items;
       return [el('div', { class: 'row between' }, el('h1', {}, 'Warteliste'), el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: csv }, 'CSV exportieren'), el('button', { onclick: notifyAll }, 'Start-Mail senden …'))),
-        data.byRole ? el('div', { class: 'grid mini', style: 'margin-bottom:12px' }, ['customer', 'driver', 'company', 'market'].map(r => {
+        data.byRole ? el('div', { class: 'grid mini', style: 'margin-bottom:12px' }, ['customer', 'driver', 'company', 'market', 'provider', 'shop'].map(r => {
           const b = data.byRole[r] || { total: 0, confirmed: 0 };
-          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Fahrer', company: 'Unternehmen', market: 'Marktplatz' }[r]} · ${b.confirmed} bestätigt`));
+          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Fahrer', company: 'Unternehmen', market: 'Marktplatz', provider: 'Monteure & Dienstleister', shop: 'Geschäfte' }[r]} · ${b.confirmed} bestätigt`));
         })) : null,
-        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('market', 'Marktplatz')),
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('market', 'Marktplatz'), tab('provider', 'Monteure & Dienstleister'), tab('shop', 'Geschäfte')),
         el('div', { class: 'grid' }, el('div', { class: 'tile' }, el('div', { class: 'n' }, items.length), el('div', { class: 'l' }, 'Einträge')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.confirmed_at).length), el('div', { class: 'l' }, 'E-Mail bestätigt')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.in_area).length), el('div', { class: 'l' }, 'im Servicegebiet')),
@@ -606,7 +606,7 @@
         el('div', { style: 'margin-top:12px' }, el('button', { type: 'submit' }, 'Eintragen')));
 
       // Link-Baukasten
-      const lk = { page: el('select', { id: 'lk-page', 'aria-label': 'Zielseite' }, el('option', { value: '/' }, 'Startseite (Kunden)'), el('option', { value: '/fahrer/' }, 'Fahrer-Seite')),
+      const lk = { page: el('select', { id: 'lk-page', 'aria-label': 'Zielseite' }, el('option', { value: '/' }, 'Startseite (Kunden)'), el('option', { value: '/fahrer/' }, 'Fahrer-Seite'), el('option', { value: '/partner/' }, 'Partner-Seite (Monteure, Dienstleister, Geschäfte)')),
         source: el('select', { id: 'lk-source', 'aria-label': 'Plattform' }, ['instagram', 'tiktok', 'facebook', 'whatsapp', 'flyer'].map(v => el('option', { value: v }, name(v)))),
         medium: el('select', { id: 'lk-medium', 'aria-label': 'Art' }, el('option', { value: 'paid' }, 'Bezahlte Werbung'), el('option', { value: 'post' }, 'Normaler Beitrag'), el('option', { value: 'bio' }, 'Link in der Bio'), el('option', { value: 'print' }, 'Flyer / Aushang (QR-Code)')),
         campaign: el('input', { id: 'lk-campaign', maxlength: 40, value: 'start', 'aria-label': 'Kampagne' }) };
@@ -628,7 +628,7 @@
 
       const srcCard = s => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('strong', {}, name(s.source)), verdict(s.verdict)),
-        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers} / ${s.companies} / ${s.market}`, 'Kunden / Fahrer / Firmen / Markt'),
+        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers} / ${s.companies} / ${s.market} / ${s.providers ?? 0} / ${s.shops ?? 0}`, 'Kunden / Fahrer / Firmen / Markt / Monteure / Geschäfte'),
           tile(euro(s.spendCents || null), 'ausgegeben'), tile(euro(s.costPerSignupCents), 'pro Eintrag'), tile(euro(s.costPerConfirmedCents), 'pro bestätigtem')),
         s.direct ? el('p', { class: 'muted small' }, 'Leute, die ohne Kampagnen-Link kamen (z. B. Bio-Link ohne Zusatz, Weitererzählen, Google).') : null);
       const series = c.daily.map(d => ({ date: d.day, n: d.total }));

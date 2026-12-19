@@ -18,8 +18,9 @@ import { createToken, consumeToken, readUnsubscribeToken, sendSafe, templates } 
 /** Version des Einwilligungstexts im Formular – bei Textänderung erhöhen (Nachweis nach Art. 7 Abs. 1 DSGVO) */
 export const CONSENT_VERSION = '2026-11-30';
 export const VEHICLE_TYPES = ['Kleinwagen', 'Kombi', 'Van', 'Transporter'];
-export type WaitlistRole = 'driver' | 'customer' | 'company' | 'market';
-export const WAITLIST_ROLES: WaitlistRole[] = ['customer', 'driver', 'company', 'market'];
+/** provider = Monteure und Dienstleister, shop = Geschäfte (beide geplant, Warteliste seit 19.12.2026) */
+export type WaitlistRole = 'driver' | 'customer' | 'company' | 'market' | 'provider' | 'shop';
+export const WAITLIST_ROLES: WaitlistRole[] = ['customer', 'driver', 'company', 'market', 'provider', 'shop'];
 const isRole = (v: unknown): v is WaitlistRole => WAITLIST_ROLES.includes(v as WaitlistRole);
 
 /* ---- einfache Drosselung pro Client (nur im Speicher, gehasht, nicht persistiert) ---- */
@@ -58,9 +59,9 @@ export function registerWaitlist(app: FastifyInstance) {
     const zip = str(b, 'zip', { max: 5 });
     if (!/^\d{5}$/.test(zip)) fail(400, 'zip', 'Bitte gib eine gültige fünfstellige PLZ ein.');
     const firstName = str(b, 'firstName', { optional: true, max: 60 });
-    if ((role === 'driver' || role === 'company') && firstName.length < 2) fail(400, 'first_name', role === 'company' ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
-    const companyName = role === 'company' ? str(b, 'companyName', { optional: true, max: 120 }) : '';
-    if (role === 'company' && companyName.length < 2) fail(400, 'company_name', 'Bitte gib den Namen deines Unternehmens ein.');
+    if (role !== 'customer' && role !== 'market' && firstName.length < 2) fail(400, 'first_name', role === 'company' || role === 'shop' ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
+    const companyName = role === 'company' || role === 'shop' ? str(b, 'companyName', { optional: true, max: 120 }) : '';
+    if ((role === 'company' || role === 'shop') && companyName.length < 2) fail(400, 'company_name', role === 'shop' ? 'Bitte gib den Namen deines Geschäfts ein.' : 'Bitte gib den Namen deines Unternehmens ein.');
     let vehicle: string | null = null;
     if (role === 'driver') {
       vehicle = str(b, 'vehicleType', { optional: true, max: 40 }) || null;
@@ -134,7 +135,7 @@ export function registerWaitlist(app: FastifyInstance) {
   app.post('/api/admin/waitlist/notify', async req => {
     requireAdmin(req);
     const b = (req.body ?? {}) as Record<string, any>;
-    const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', 'role muss customer, driver, company oder market sein.');
+    const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', `role muss einer dieser Werte sein: ${WAITLIST_ROLES.join(', ')}.`);
     // Bundesweite Warteliste: Start-Mail nur an Einträge aus Gebieten, die gerade freigeschaltet sind
     const open = all('SELECT id, email, first_name, zip FROM waitlist WHERE role = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL', role);
     const rows = open.filter(r => zipServiced(r.zip));

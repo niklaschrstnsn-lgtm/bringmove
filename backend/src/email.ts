@@ -19,6 +19,7 @@ import { one, run, all, id, now } from './db.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { fail, str, isEmail, strongPassword } from './domain.ts';
 import { hashCode, hashPassword, requireAuth, requireAdmin } from './auth.ts';
+import type { WaitlistRole } from './waitlist.ts';
 
 /* ---------------- Einmal-Links ---------------- */
 export type TokenPurpose = 'verify_email' | 'password_reset' | 'waitlist_confirm';
@@ -178,8 +179,8 @@ export const templates = {
     details: [['Neue Adresse', newEmail]],
     note: { tone: 'warn', text: 'Warst du das nicht? Dann melde dich bitte umgehend beim Support – wir sperren dein Konto, bis alles geklärt ist.' },
   }),
-  waitlistConfirm: (role: 'driver' | 'customer' | 'company' | 'market', name: string, token: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Fahrer' : role === 'company' ? 'Bitte bestätige die Anmeldung deines Unternehmens' : 'Bitte bestätige deine Anmeldung',
+  waitlistConfirm: (role: WaitlistRole, name: string, token: string, wid: string): Mail => ({
+    subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Fahrer' : role === 'company' ? 'Bitte bestätige die Anmeldung deines Unternehmens' : role === 'shop' ? 'Bitte bestätige die Anmeldung deines Geschäfts' : role === 'provider' ? 'Bitte bestätige deine Anmeldung als Anbieter' : 'Bitte bestätige deine Anmeldung',
     heading: name ? `Hallo ${name}, nur noch ein Klick` : 'Nur noch ein Klick', kicker: 'Warteliste', tone: 'blue', icon: '✉', help: false,
     lines: [role === 'driver'
       ? 'Danke für dein Interesse, als Fahrer bei BringMove mitzumachen. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald die Fahrer-Registrierung in der App startet.'
@@ -187,18 +188,26 @@ export const templates = {
         ? 'Danke für das Interesse deines Unternehmens an BringMove. Bitte bestätige die Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald sich Transportunternehmen in der App registrieren können.'
         : role === 'market'
           ? 'Danke für dein Interesse am BringMove-Marktplatz. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald du in deiner Region kaufen und verkaufen kannst.'
+          : role === 'provider'
+            ? 'Danke für dein Interesse, als Monteur oder Dienstleister bei BringMove mitzumachen. Das ist bei uns noch in Planung. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald du deine Leistungen in deiner Region über BringMove anbieten kannst.'
+          : role === 'shop'
+            ? 'Danke für das Interesse deines Geschäfts an BringMove. Das ist bei uns noch in Planung. Bitte bestätige die Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald Geschäfte in deiner Region über BringMove verkaufen und liefern lassen können.'
           : 'Danke für dein Interesse an BringMove. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald du die App in deiner Region nutzen kannst.'],
     button: { label: 'Anmeldung bestätigen', url: link('/warteliste-bestaetigen/', token) },
     after: ['Ohne Bestätigung schreiben wir dir nicht. Wenn du dich nicht angemeldet hast, ignoriere diese E-Mail einfach.'],
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
-  launch: (role: 'driver' | 'customer' | 'company' | 'market', name: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Die Fahrer-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : 'BringMove ist da',
+  launch: (role: WaitlistRole, name: string, wid: string): Mail => ({
+    subject: role === 'driver' ? 'Die Fahrer-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : role === 'provider' ? 'Monteure und Dienstleister können jetzt bei BringMove starten' : role === 'shop' ? 'Geschäfte können jetzt bei BringMove starten' : 'BringMove ist da',
     heading: name ? `Hallo ${name}, es geht los!` : 'Es geht los!', kicker: 'BringMove ist da', tone: 'green', icon: '★', help: false,
     steps: role === 'customer'
       ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von geprüften Fahrern vergleichen und eines annehmen.']
       : role === 'market'
         ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Fahrer gleich mitbuchen.']
+      : role === 'provider'
+        ? ['App öffnen und registrieren.', 'Leistungen, Gebiet und Nachweise (Gewerbe, Haftpflicht) einreichen.', 'Nach der Prüfung passende Anfragen ansehen und Angebote abgeben.']
+      : role === 'shop'
+        ? ['App öffnen und das Geschäft registrieren.', 'Geschäftsdaten und Angebot einreichen.', 'Nach der Prüfung Bestellungen annehmen – die Lieferung übernehmen BringMove-Fahrer.']
       : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis, Führerschein, Live-Selfie und Fahrzeug einreichen.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
     lines: [role === 'driver'
       ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Fahrer und übernimm nach der Prüfung deine ersten Aufträge in deiner Region.'
@@ -206,8 +215,12 @@ export const templates = {
         ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App „Als Transportunternehmen“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
         : role === 'market'
           ? 'Der BringMove-Marktplatz ist verfügbar. Kauf und verkauf gebrauchte Möbel und Geräte in deiner Region – die Lieferung buchst du gleich mit.'
+          : role === 'provider'
+            ? 'Monteure und Dienstleister können jetzt in deiner Region bei BringMove starten. Registriere dich in der App und biete nach der Prüfung deine Leistungen an.'
+          : role === 'shop'
+            ? 'Geschäfte können jetzt in deiner Region bei BringMove starten. Registriere dein Geschäft in der App – die Lieferung übernehmen BringMove-Fahrer.'
           : 'Die BringMove-App ist verfügbar. Lade sie herunter und lass dir deinen nächsten Einkauf von einem Fahrer aus der Region bringen.'],
-    button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'customer' || role === 'market' ? '#app' : 'fahrer/#anmelden'}` },
+    button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'customer' || role === 'market' ? '#app' : role === 'provider' || role === 'shop' ? 'partner/#anmelden' : 'fahrer/#anmelden'}` },
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
 };

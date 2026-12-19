@@ -386,6 +386,24 @@ export const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Warteliste: neue Gruppen „provider“ (Monteure und Dienstleister) und „shop“ (Geschäfte) – Freigabe des Eigentümers 19.12.2026.
+    // SQLite kann CHECK nicht ändern → Tabelle mit erweiterter Regel neu anlegen, alle Einträge 1:1 übernehmen.
+    id: '2026-12-19-01-waitlist-provider-shop',
+    up: db => {
+      const sql = String((db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'waitlist'").get() as { sql?: string } | undefined)?.sql ?? '');
+      if (!sql || sql.includes("'shop'")) return;
+      const next = sql.replace(/CHECK \(role IN \(([^)]*)\)\)/, (_m, list: string) => `CHECK (role IN (${list},'provider','shop'))`);
+      if (next === sql) throw new Error('CHECK-Regel der Warteliste nicht gefunden');
+      const before = Number((db.prepare('SELECT COUNT(*) n FROM waitlist').get() as { n: number }).n);
+      db.exec(next.replace(/CREATE TABLE (IF NOT EXISTS )?"?waitlist"?/, 'CREATE TABLE waitlist_new'));
+      db.exec('INSERT INTO waitlist_new SELECT * FROM waitlist');
+      db.exec('DROP TABLE waitlist');
+      db.exec('ALTER TABLE waitlist_new RENAME TO waitlist');
+      const after = Number((db.prepare('SELECT COUNT(*) n FROM waitlist').get() as { n: number }).n);
+      if (after !== before) throw new Error(`Warteliste: ${before} Einträge vorher, ${after} nachher`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
