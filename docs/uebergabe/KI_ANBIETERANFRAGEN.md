@@ -1,6 +1,6 @@
 # BringMove-KI: Anfragen an die Anbieter (D-8)
 
-**Stand:** 17.12.2026, Fassung 3. Entwurf zur Prüfung durch den Eigentümer, abgestimmt mit `KI_TESTKATALOG.md`.
+**Stand:** 19.12.2026, Fassung 5. Entwurf zur Prüfung durch den Eigentümer, abgestimmt mit `KI_TESTKATALOG.md`.
 
 **Was hier nicht passiert:**
 - Nichts davon ist versendet.
@@ -10,7 +10,7 @@
 **Absender:** die öffentliche Adresse **bringmove@gmail.com**, nie die private E-Mail-Adresse.
 
 **Inhalt:**
-- **Abschnitt 1:** gemeinsamer Fragenkatalog auf Deutsch, damit du siehst, was gefragt wird. Fragen 0 bis 30, in allen drei Anfragen gleich nummeriert.
+- **Abschnitt 1:** gemeinsamer Fragenkatalog auf Deutsch, damit du siehst, was gefragt wird. Fragen 0 bis 35, in allen drei Anfragen gleich nummeriert.
 - **Abschnitt 2:** gemeinsamer Text zu BringMove und zum Datenschutz, auf Englisch. Er ist in jede Anfrage wortgleich schon eingefügt.
 - **Abschnitte 3 bis 5:** je Anbieter ein Text auf Englisch zum Versenden, an **Mistral**, **OpenAI** und **AWS (Amazon Bedrock mit Claude)**. Die drei Anbieter antworten auf Englisch in der Regel schneller und genauer (E).
 - **Abschnitt 6:** Tabelle für die Antworten.
@@ -79,8 +79,17 @@
 28. Innerhalb welcher Frist werden Kunden bei Datenschutzvorfällen informiert?
 
 **L. Test**
-29. Können wir vor einem Vertrag einen Test **nur mit erfundenen Testdaten** im EU-Zugang durchführen? Braucht es dafür schon den AVV?
+29. Können wir einen Test **nur mit erfundenen Testdaten** im EU-Zugang **unter den regulären API-Nutzungsbedingungen** durchführen, bevor gegebenenfalls ein zusätzlicher AVV oder ein gesonderter Unternehmensvertrag geschlossen wird? Braucht es für einen solchen Test bereits einen AVV?
 30. Lässt sich im Konto ein **hartes Ausgabenlimit** einstellen, das weitere Aufrufe stoppt?
+
+**M. Abgebrochene Aufrufe und Wiederholungen**
+31. Werden Modellaufrufe **abgerechnet**, die abgebrochen werden oder in eine Zeitüberschreitung laufen (z. B. Verbindungsabbruch, Abbruch durch uns, Fehler 429 oder 5xx)? Wenn ja: Werden nur die bis zum Abbruch erzeugten Tokens oder die vollständige Antwort berechnet, und wird der Verbrauch solcher Aufrufe in der Antwort oder in der Nutzungsübersicht ausgewiesen?
+32. Gibt es für normale Modellaufrufe eine **Idempotenz** (z. B. einen Idempotenzschlüssel im Request), sodass eine Wiederholung derselben Anfrage nach einer Zeitüberschreitung weder doppelt verarbeitet noch doppelt abgerechnet wird? Wenn ja: Wie lange gilt der Schlüssel, und ist das in Dokumentation oder Vertrag zugesagt? Wenn nein: Welches Vorgehen empfehlt ihr für sichere Wiederholungen?
+
+**N. Kostenkontrolle und Modellversionen**
+33. Gibt es für den EU-Zugang eine **zuverlässige Möglichkeit, die Eingabe-Tokens vor dem eigentlichen Modellaufruf zu zählen**, etwa einen offiziellen Tokenizer oder eine dokumentierte Schnittstelle? Gilt sie für die empfohlenen Modelle (Frage 26)? Welche Einschränkungen gibt es, und wie stark kann die Vorabzählung von der tatsächlichen Abrechnung abweichen, zum Beispiel durch Systemanweisungen, Werkzeugdefinitionen, Bilder oder intern hinzugefügte Tokens?
+34. Lässt sich für **jeden Aufruf eine maximale Zahl an Ausgabe-Tokens** festlegen? Begrenzt diese Einstellung **sämtliche abrechenbaren Ausgabe-Tokens**, und werden nur tatsächlich erzeugte Tokens abgerechnet? Falls ein Modell intern Denk- bzw. Begründungs-Tokens erzeugt (Reasoning, Extended Thinking): Werden diese zusätzlich berechnet, und liegen sie innerhalb oder außerhalb dieser Grenze? Können Werkzeugaufrufe oder Streaming zusätzliche abrechenbare Tokens verursachen? Gibt es technische Ausnahmen, in denen die eingestellte Grenze überschritten werden kann?
+35. Bezeichnen die Modell-IDs **feste Modellversionen** oder **veränderliche Aliase**, die auf neuere Versionen zeigen können? Wie und mit welchem Vorlauf werden Änderungen angekündigt? Kann eine bestimmte Version für einen festgelegten Zeitraum beibehalten werden, und wie lange?
 
 ---
 
@@ -175,8 +184,17 @@
 > 28. Within what timeframe do you notify customers of a personal data breach?
 >
 > **Evaluation**
-> 29. Can we run an evaluation with synthetic test data only on the EU endpoint before signing a contract, and is a DPA required for that?
+> 29. Can we run an evaluation with synthetic test data only on the EU endpoint **under your standard API terms**, before concluding any additional DPA or separate enterprise agreement? Is a DPA required for such an evaluation?
 > 30. Can a hard spending limit be set on the account that stops further requests?
+>
+> **Aborted requests and retries**
+> 31. Are model requests **billed** if they are aborted or time out (e.g. dropped connection, cancelled by us, HTTP 429 or 5xx)? If so, are only the tokens generated up to the abort billed, or the full response, and is the usage of such requests reported in the response or in the usage dashboard?
+> 32. Is there **idempotency** for normal model requests on the EU endpoint (e.g. an idempotency key in the request), so that retrying the same request after a timeout is neither processed nor billed twice? If so, how long is the key valid, and is this stated in your documentation or contract? If not, what approach do you recommend for safe retries?
+>
+> **Cost control and model versions**
+> 33. Is there a **reliable way to count input tokens before the actual model request** on the EU endpoint, for example an official tokenizer or a documented endpoint? Does it apply to the models you recommend under question 26? What limitations exist, and how far can such a count differ from the billed input tokens, for example because of system prompts, tool definitions, images or tokens added on your side?
+> 34. Can a **maximum number of output tokens** be set for every request on the EU endpoint? Does this setting limit **all billable output tokens**, and are only the tokens actually generated billed? If a model generates internal reasoning or extended-thinking tokens, are these billed in addition, and do they count within or outside this limit? Can tool calls or streaming cause additional billable tokens? Are there any technical exceptions in which the configured limit can be exceeded?
+> 35. Do the model IDs refer to **fixed model versions** or to **aliases** that may point to newer versions over time? How and with what notice are such changes announced? Can we keep a specific version for a defined period, and for how long?
 >
 > Thank you very much. A written answer, or links to the relevant documents and clauses, would be ideal.
 >
@@ -266,8 +284,17 @@
 > 28. Within what timeframe do you notify customers of a personal data breach?
 >
 > **Evaluation**
-> 29. Can we run an evaluation with synthetic test data only in an EU project before signing a contract, and is a DPA required for that?
+> 29. Can we run an evaluation with synthetic test data only in an EU project **under your standard API terms**, before concluding any additional DPA or separate enterprise agreement? Is a DPA required for such an evaluation, and does European data residency for that project require a separate agreement?
 > 30. Can a hard spending limit be set on the project or organisation that stops further requests?
+>
+> **Aborted requests and retries**
+> 31. Are model requests **billed** if they are aborted or time out (e.g. dropped connection, cancelled by us, HTTP 429 or 5xx)? If so, are only the tokens generated up to the abort billed, or the full response, and is the usage of such requests reported in the response or in the usage dashboard?
+> 32. Is there **idempotency** for normal model requests with European data residency (e.g. an idempotency key in the request), so that retrying the same request after a timeout is neither processed nor billed twice? If so, how long is the key valid, and is this stated in your documentation or contract? If not, what approach do you recommend for safe retries?
+>
+> **Cost control and model versions**
+> 33. Is there a **reliable way to count input tokens before the actual model request** in a project with European data residency, for example an official tokenizer or a documented endpoint? Does it apply to the models you list under questions 1 and 26? What limitations exist, and how far can such a count differ from the billed input tokens, for example because of system instructions, tool definitions, images or tokens added on your side?
+> 34. Can a **maximum number of output tokens** be set for every request in a project with European data residency? Does this setting limit **all billable output tokens**, and are only the tokens actually generated billed? If a model generates internal reasoning or extended-thinking tokens, are these billed in addition, and do they count within or outside this limit? Can tool calls or streaming cause additional billable tokens? Are there any technical exceptions in which the configured limit can be exceeded?
+> 35. Do the model IDs refer to **fixed model snapshots** or to **aliases** that may point to newer versions over time? How and with what notice are such changes announced? Can we keep a specific snapshot for a defined period, and for how long?
 >
 > Thank you very much. A written answer, or links to the relevant documents and clauses, would be ideal.
 >
@@ -360,8 +387,17 @@
 > 28. Within what timeframe do you notify customers of a personal data breach?
 >
 > **Evaluation**
-> 29. Can we run an evaluation with synthetic test data only in an EU Region before committing, and is a DPA required for that?
+> 29. Can we run an evaluation with synthetic test data only in an EU Region or with the EU geographic profile **under the standard AWS terms**, before entering into any separate enterprise agreement or additional data protection terms? Are any additional data protection terms required for such an evaluation?
 > 30. Can a hard spending limit be set (not only a budget alert) that stops further Bedrock requests?
+>
+> **Aborted requests and retries**
+> 31. Are model requests **billed** if they are aborted or time out (e.g. dropped connection, cancelled by us, HTTP 429 or 5xx)? If so, are only the tokens generated up to the abort billed, or the full response, and is the usage of such requests reported in the response or in the usage dashboard?
+> 32. Is there **idempotency** for normal model requests on Amazon Bedrock in EU Regions (e.g. an idempotency key in the request), so that retrying the same request after a timeout is neither processed nor billed twice? If so, how long is the key valid, and is this stated in your documentation or contract? If not, what approach do you recommend for safe retries?
+>
+> **Cost control and model versions**
+> 33. Is there a **reliable way to count input tokens before the actual model request** for these models on Amazon Bedrock in EU Regions or with the EU geographic profile, for example a documented Bedrock API or an official tokenizer of the model provider? What limitations exist, and how far can such a count differ from the billed input tokens, for example because of system prompts, tool definitions, images or tokens added by Bedrock or the model?
+> 34. Can a **maximum number of output tokens** be set for every request for these models on Amazon Bedrock in EU Regions or with the EU geographic profile? Does this setting limit **all billable output tokens**, and are only the tokens actually generated billed? If a model generates internal reasoning or extended-thinking tokens, are these billed in addition, and do they count within or outside this limit? Can tool calls or streaming cause additional billable tokens? Are there any technical exceptions in which the configured limit can be exceeded?
+> 35. Do the **model IDs and the EU inference profile ID** refer to **fixed model versions**, or can the model behind an ID change over time? How and with what notice are such changes announced? Can we keep a specific model version for a defined period, and for how long?
 >
 > Thank you very much. A written answer, or links to the relevant documents and clauses, would be ideal.
 >
@@ -392,6 +428,11 @@
 | 27–28 | Zertifikate, Verschlüsselung, Meldefrist | | | |
 | 29 | Test mit erfundenen Daten | | | |
 | 30 | Hartes Ausgabenlimit | | | |
+| 31 | Abrechnung abgebrochener oder abgelaufener Aufrufe | | | |
+| 32 | Idempotenz bei normalen Modellaufrufen | | | |
+| 33 | Token-Zählung vor dem Aufruf, Abweichung zur Abrechnung | | | |
+| 34 | Maximale Ausgabelänge: alle abrechenbaren Tokens begrenzt, Reasoning-Tokens, Werkzeuge und Streaming, Ausnahmen | | | |
+| 35 | Feste Modellversionen oder Aliase, Ankündigung, Festhalten einer Version | | | |
 
 **Wie es danach weitergeht (Vorschlag):**
 1. Die Antworten werden in die Tabelle eingetragen. Ich kann das übernehmen, wenn du mir die Antworten gibst.
