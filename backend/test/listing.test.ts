@@ -129,8 +129,9 @@ test('Werbung: höchstens 3 Top-Anzeigen oben (wechselnd), Beleg, Erinnerung, an
   assert.equal((await call('GET', `/market/promotions/${hist[0].id}/receipt`, f)).status, 404);
 
   // Erinnerung einen Tag vor Ablauf (einmal)
-  run('UPDATE item_promotions SET ends_at = ? WHERE id = ?', now() + 3600_000, hist[0].id);
-  run('UPDATE items SET top_until = ? WHERE id = ?', now() + 3600_000, ids[0]);
+  const soon = now() + 3600_000; // ein Zeitpunkt für beide (zwei now()-Aufrufe können eine Millisekunde auseinanderliegen)
+  run('UPDATE item_promotions SET ends_at = ? WHERE id = ?', soon, hist[0].id);
+  run('UPDATE items SET top_until = ? WHERE id = ?', soon, ids[0]);
   await runDueJobs(true); await runDueJobs(true);
   assert.equal(one(`SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND title = 'Top-Anzeige läuft morgen ab'`, testAccountId(0))!.n, 1);
 
