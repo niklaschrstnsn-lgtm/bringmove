@@ -30,8 +30,23 @@ Der Assistent macht **nichts anderes**, als diesen Entwurf zu füllen (Gegenstan
 
 Damit gilt:
 - Preise, Servicepauschale, Angebote, Zahlung, Stornierung, Erstattung laufen **unverändert** über die bestehenden, getesteten Wege.
-- **Die KI bucht, zahlt, storniert, erstattet, sperrt oder entscheidet nie selbst** – auch nicht über Geld, Streitfälle oder Rechtliches.
+- **Die KI bucht, zahlt, storniert, erstattet, sperrt oder entscheidet nie selbst** – auch nicht über Geld, Streitfälle oder Rechtliches. Buchen und Anschreiben bereitet sie nur vor; ausgelöst wird beides erst mit dem Einverständnis des Nutzers (Abschnitt 2a).
 - Was die KI vorschlägt, wird vor dem Übernehmen gegen die erlaubten Werte geprüft (Kategorien, Größen, Zeitfenster aus `backend/src/domain.ts`); Unbekanntes wird verworfen, nicht geraten.
+
+## 2a. Einverständnis: Buchen und Anschreiben (Entscheidung des Eigentümers, 17.12.2026)
+
+Die KI darf buchen und andere Nutzer anschreiben – aber **erst, wenn der Nutzer damit einverstanden ist**.
+
+| Aktion | Was die KI tut | Was der Nutzer tut |
+|---|---|---|
+| **Buchen** (Kaufanfrage senden, Anfrage veröffentlichen, Angebot annehmen, zahlungspflichtig buchen) | bereitet alles vor und zeigt eine Zusammenfassung: Anbieter, Leistung, Termin, Gesamtpreis | drückt den normalen Knopf **jedes Mal selbst** („Zahlungspflichtig buchen“, „Kaufanfrage senden“). Eine Vollmacht für Buchungen gibt es nicht. |
+| **Anschreiben** (Fahrer, Monteure, Verkäufer, Händler) | schreibt einen Entwurf | ändert ihn bei Bedarf und gibt ihn **jedes Mal** frei. Die Nachricht geht im Namen des Nutzers raus, mit dem Vermerk „mit Hilfe der BringMove-KI verfasst“; Kontaktdaten werden wie bei jeder Nachricht erkannt (`backend/src/contact.ts`). |
+| **Standard-Rückfragen** (später) | sendet feste Vorlagen ohne Zusagen, Preise oder Zahlungen, z. B. „Haben Sie Donnerstag Zeit?“, „Ist der Artikel noch da?“ | erlaubt einzelne Vorlagen vorab im Profil, kann sie jederzeit abschalten; jede gesendete Nachricht wird protokolliert |
+
+- Ohne Einverständnis bleibt alles ein Entwurf: Es wird nichts gesendet und nichts gebucht.
+- Technisch: Die KI legt einen Aktionsvorschlag mit genauen Angaben an; ausgeführt wird er nur über den normalen Endpunkt mit der Sitzung des Nutzers, nach dessen Tipp. Ändern sich die Angaben, ist der Vorschlag ungültig.
+- Geld auszahlen, Zahlungen freigeben, Erstattungen, Kontosperren, Prüfungen und Streitfälle bleiben immer beim Menschen.
+- Offen für den Anwalt: Kennzeichnungspflicht vorab erlaubter KI-Nachrichten (KI-Verordnung).
 
 ## 3. Ausbaustufen (jede einzeln, jede mit Freigabe des Eigentümers)
 
@@ -107,7 +122,7 @@ Beispieldaten, simulierte Fahrer/Verkäufer/Shops, Mock-Antworten, Prototyp-Rout
   3. **Status in einfachen Worten**, auf Wunsch vorgelesen („Ihr Fahrer Thomas ist in etwa 15 Minuten da“).
   4. **Hilfe-Knopf**: Fragen zur Bedienung beantworten („Wo sehe ich meinen Code?“), bei Problemen sofort an einen Menschen im Support-Chat weitergeben.
 
-  Die KI bucht, zahlt, storniert und entscheidet nie selbst. Sie gibt keine Adressen, Telefonnummern oder E-Mails an den KI-Anbieter weiter.
+  Die KI bucht, zahlt, storniert und entscheidet nie selbst; Buchen und Anschreiben bereitet sie nur vor, der Nutzer bestätigt jedes Mal (Abschnitt 2a). Sie gibt keine Adressen, Telefonnummern oder E-Mails an den KI-Anbieter weiter.
 - **Nicht geplant (entschieden 17.12.2026):** Angehörigen-Funktion (ansehen, vorschlagen, informieren) und Telefon-Bestellung. Damit entfallen auch die Fragen Einwilligung/Vollmacht und Telefon-Personal. Kann später nur mit neuer Entscheidung des Eigentümers wieder aufgenommen werden.
 
 **Entscheidungen des Eigentümers (17.12.2026):**
