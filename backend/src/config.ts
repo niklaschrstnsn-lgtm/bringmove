@@ -59,6 +59,12 @@ export const config = {
   webAppDir: env.WEBAPP_DIR ?? '',
   /** Ordner der Support-Konsole (ausgeliefert unter /console/). Leer = keine Konsole. */
   consoleDir: env.CONSOLE_DIR ?? 'console',
+  /** Jarvis (persönlicher Sprachassistent des Inhabers in der Konsole, jarvis.ts): ElevenLabs-Agent und optional ein API-Schlüssel.
+   * Mit Schlüssel bekommt die Konsole nur kurzlebige, signierte Gesprächs-Links; ohne nur die Agent-ID. */
+  jarvisAgentId: env.JARVIS_AGENT_ID ?? 'agent_8801ma82scgbf8vs9pfrc8g9859x',
+  elevenlabsApiKey: env.ELEVENLABS_API_KEY ?? '',
+  /** Passkeys (Fingerabdruck-Anmeldung der Konsole): Domain, für die die Schlüssel gelten – Standard: Host aus PUBLIC_URL ohne www. */
+  webauthnRpId: env.WEBAUTHN_RP_ID ?? '',
   /** Öffentliche Adresse der Website – Ziel der Links in E-Mails (Bestätigen, Passwort zurücksetzen, Abmelden) */
   websiteUrl: (env.WEBSITE_URL ?? env.PUBLIC_URL ?? `http://localhost:${env.PORT ?? 4000}`).replace(/\/$/, ''),
   /** E-Mail-Versand. Ohne Anbieter landen Mails im Postausgang (GET /api/admin/emails). */

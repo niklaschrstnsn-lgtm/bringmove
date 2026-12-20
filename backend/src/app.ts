@@ -35,6 +35,7 @@ import { stripMetadata } from './images.ts';
 import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
 import { registerCockpit } from './cockpit.ts';
+import { registerJarvis } from './jarvis.ts';
 import { registerCampaigns } from './campaigns.ts';
 import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
@@ -735,6 +736,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerSnippetRoutes(app);
   registerServiceAreaRoutes(app);
   registerCockpit(app);
+  registerJarvis(app);
   registerCampaigns(app);
   registerSellerPayoutRoutes(app);
 
@@ -761,7 +763,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   if (config.consoleDir && existsSync(resolve(config.consoleDir, 'index.html'))) {
     await app.register(staticFiles, { root: resolve(config.consoleDir), prefix: '/console/', index: 'index.html', decorateReply: false, cacheControl: false,
-      setHeaders: res => { for (const [k, v] of Object.entries(CONSOLE_HEADERS)) res.header(k, v); } });
+      setHeaders: (res, path) => { for (const [k, v] of Object.entries(/jarvis\.html$/.test(path) ? JARVIS_HEADERS : CONSOLE_HEADERS)) res.header(k, v); } });
   }
 
   app.get('/api/admin/sms', async req => { requireAdmin(req); return all('SELECT * FROM sms_outbox ORDER BY id DESC LIMIT 50'); });
@@ -841,6 +843,13 @@ export const CONSOLE_HEADERS: Record<string, string> = {
   'content-security-policy': "default-src 'self'; img-src 'self' data: blob: http: https:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'cache-control': 'no-store',
   'x-robots-tag': 'noindex, nofollow',
+};
+
+/** Jarvis-Seite der Konsole (jarvis.ts): Mikrofon erlaubt, Sprachverbindung zu ElevenLabs (WebSocket), Audio über blob:-Worklets */
+export const JARVIS_HEADERS: Record<string, string> = {
+  ...CONSOLE_HEADERS,
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io https://*.elevenlabs.io wss://*.elevenlabs.io; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  'permissions-policy': 'camera=(), microphone=(self), geolocation=(), interest-cohort=()',
 };
 
 export { addDays, slotAvailable };

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#020814">
+  <title>Jarvis · BringMove</title>
+  <link rel="manifest" href="jarvis.webmanifest">
+  <link rel="icon" href="jarvis-192.png">
+  <link rel="apple-touch-icon" href="jarvis-192.png">
+  <link rel="stylesheet" href="jarvis.css">
+</head>
+<body>
+  <main class="gate" id="gate" hidden>
+    <div class="mini-orb" aria-hidden="true"></div>
+    <h1>J.A.R.V.I.S.</h1>
+    <p class="sub">BringMove</p>
+    <div class="card">
+      <h2>Bitte anmelden</h2>
+      <p class="gate-msg" id="gate-msg" role="alert"></p>
+      <p class="hint">Jarvis nutzt deine Anmeldung der Support-Konsole – per Fingerabdruck oder Passwort. Setz dabei den Haken „Auf diesem Gerät angemeldet bleiben“, dann öffnet sich Jarvis ohne erneute Anmeldung.</p>
+      <a class="btn" href="/console/#/jarvis">Zur Anmeldung</a>
+    </div>
+  </main>
+  <main class="app" id="app">
+    <header class="top">
+      <span class="brand">J.A.R.V.I.S.<small>BringMove</small></span>
+      <a class="back" href="/console/#/cockpit">Cockpit</a>
+    </header>
+    <section class="stage">
+      <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
+      <p id="status" class="status" aria-live="polite">Einen Moment …</p>
+    </section>
+    <section id="log" class="log" aria-live="polite"></section>
+    <form id="textform" class="textform" autocomplete="off">
+      <input id="text" type="text" placeholder="Oder hier schreiben …" aria-label="Nachricht an Jarvis" disabled>
+      <button type="submit" id="send" disabled aria-label="Senden">➤</button>
+    </form>
+    <button id="talk" class="talk" type="button">Jarvis rufen</button>
+  </main>
+  <script type="module" src="jarvis-app.js"></script>
+</body>
+</html>

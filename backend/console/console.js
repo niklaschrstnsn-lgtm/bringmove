@@ -37,7 +37,7 @@
     const res = await fetch('/api' + path, { method, headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const isJson = (res.headers.get('content-type') || '').includes('json');
     const data = isJson ? await res.json() : await res.text();
-    if (res.status === 401 && path !== '/staff/login') { logout(true); throw new Error('Bitte melde dich erneut an.'); }
+    if (res.status === 401 && path !== '/staff/login' && path !== '/staff/passkey/login') { logout(true); throw new Error('Bitte melde dich erneut an.'); }
     if (!res.ok) { const e = new Error((data && data.message) || 'Fehler ' + res.status); e.code = data && data.error; throw e; }
     return data;
   }
@@ -85,6 +85,52 @@
   function logout(expired) { if (!expired && token) api('POST', '/staff/logout').catch(() => {}); token = null; me = null; store.set('bm-staff', null); loginMsg = expired ? 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.' : ''; if (location.hash && location.hash !== '#') location.hash = ''; else renderLogin(); }
 
   /* ---------- Anmeldung ---------- */
+  /* Fingerabdruck / Gesichtserkennung (Passkeys): Bytes <-> base64url für navigator.credentials */
+  const hasPasskeys = () => !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  const b64uToBuf = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+  const bufToB64u = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const passkeyError = x => x && x.name === 'NotAllowedError' ? 'Abgebrochen oder Zeit abgelaufen. Bitte noch einmal versuchen.' : x && x.name === 'InvalidStateError' ? 'Dieses Gerät ist schon eingerichtet.' : (x && x.message) || 'Das hat nicht geklappt.';
+  async function passkeyLogin() {
+    const o = await api('POST', '/staff/passkey/options', {});
+    const pk = o.publicKey;
+    const cred = await navigator.credentials.get({ publicKey: { ...pk, challenge: b64uToBuf(pk.challenge), allowCredentials: [] } });
+    const r = cred.response;
+    return api('POST', '/staff/passkey/login', { challengeId: o.challengeId, credential: { id: cred.id, type: cred.type,
+      response: { clientDataJSON: bufToB64u(r.clientDataJSON), authenticatorData: bufToB64u(r.authenticatorData), signature: bufToB64u(r.signature), userHandle: r.userHandle ? bufToB64u(r.userHandle) : null } } });
+  }
+  /** Karte „Anmeldung mit Fingerabdruck“ auf „Mein Zugang“ */
+  async function passkeyCard(st) {
+    const list = await api('GET', '/staff/me/passkeys');
+    const err = el('p', { class: 'error', role: 'alert' });
+    const card = el('div', { class: 'card', style: 'max-width:520px' });
+    const pwIn = el('input', { id: 'pkp', type: 'password', autocomplete: 'current-password' });
+    const codeIn = el('input', { id: 'pkc', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '123456' });
+    const nameIn = el('input', { id: 'pkn', maxlength: 60, value: /Android/i.test(navigator.userAgent) ? 'Android-Handy' : /iPhone|iPad/i.test(navigator.userAgent) ? 'iPhone' : 'Dieser Computer' });
+    card.append(el('h2', {}, 'Anmeldung mit Fingerabdruck ', list.length ? pill('eingerichtet', 'green') : pill('aus', 'orange')),
+      el('p', { class: 'small' }, 'Melde dich mit Fingerabdruck, Gesicht oder Displaysperre deines Handys an – ohne Passwort. Der Fingerabdruck bleibt auf deinem Gerät, BringMove bekommt ihn nie zu sehen.'));
+    if (list.length) card.append(el('div', {}, list.map(p => el('div', { class: 'row between', style: 'padding:6px 0;border-top:1px solid var(--line, #e5e7eb)' },
+      el('div', {}, el('strong', {}, p.name), el('div', { class: 'muted small' }, 'Eingerichtet ' + fmt(p.createdAt) + (p.lastUsedAt ? ' · zuletzt ' + fmt(p.lastUsedAt) : ''))),
+      el('button', { class: 'secondary', 'aria-label': `${p.name} entfernen`, onclick: () => { if (confirm(`„${p.name}“ entfernen? Danach geht die Anmeldung mit diesem Gerät nur noch mit Passwort.`)) act(() => api('DELETE', '/staff/me/passkeys/' + encodeURIComponent(p.id)), 'Gerät entfernt'); } }, 'Entfernen')))));
+    if (!hasPasskeys()) { card.append(el('p', { class: 'muted small' }, 'Dieser Browser kann keine Fingerabdruck-Anmeldung. Öffne die Konsole in Chrome auf deinem Handy.')); return card; }
+    card.append(el('details', { open: !list.length }, el('summary', { class: 'small' }, list.length ? 'Weiteres Gerät hinzufügen' : 'Gerät hinzufügen'),
+      el('label', { for: 'pkn' }, 'Name des Geräts'), nameIn,
+      el('label', { for: 'pkp' }, 'Dein Passwort'), pwIn,
+      st.twoFactor ? [el('label', { for: 'pkc' }, 'Authenticator-Code'), codeIn] : null, err,
+      el('button', { onclick: async () => {
+        err.textContent = '';
+        try {
+          const o = await api('POST', '/staff/me/passkeys/options', { password: pwIn.value, code: st.twoFactor ? codeIn.value.trim() : undefined });
+          const pk = o.publicKey;
+          const cred = await navigator.credentials.create({ publicKey: { ...pk, challenge: b64uToBuf(pk.challenge), user: { ...pk.user, id: b64uToBuf(pk.user.id) },
+            excludeCredentials: pk.excludeCredentials.map(c => ({ ...c, id: b64uToBuf(c.id) })) } });
+          await api('POST', '/staff/me/passkeys', { challengeId: o.challengeId, name: nameIn.value, credential: { id: cred.id, type: cred.type,
+            response: { clientDataJSON: bufToB64u(cred.response.clientDataJSON), attestationObject: bufToB64u(cred.response.attestationObject) } } });
+          toast('Fingerabdruck-Anmeldung eingerichtet'); render();
+        } catch (x) { err.textContent = passkeyError(x); }
+      } }, 'Fingerabdruck hinzufügen'),
+      el('p', { class: 'muted small' }, 'Dein Handy fragt gleich nach Fingerabdruck oder Displaysperre. Handy verloren? Hier das Gerät entfernen – oder ein Inhaber setzt deinen Zugang unter „Team“ zurück.')));
+    return card;
+  }
   /** Karte „Zwei-Faktor-Anmeldung“ auf „Mein Zugang“ */
   async function twoFactorCard() {
     const st = await api('GET', '/staff/me');
@@ -140,13 +186,18 @@
       el('div', { class: 'logo' }, 'BRINGMOVE'), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
       el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw, codeBox,
       el('label', { for: 'keep', class: 'row small', style: 'gap:8px;margin-top:12px;font-weight:500' }, keep, 'Auf diesem Gerät angemeldet bleiben (nur eigenes Handy)'),
-      el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')), err);
+      el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')),
+      hasPasskeys() ? el('div', { style: 'margin-top:10px' }, el('button', { type: 'button', class: 'secondary', onclick: async () => {
+        err.textContent = '';
+        try { const r = await passkeyLogin(); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
+        catch (x) { err.textContent = passkeyError(x); }
+      } }, 'Fingerabdruck statt Passwort')) : null, err);
     $app.replaceChildren(form); email.focus();
   }
 
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
-    ['#/cockpit', 'Cockpit', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
+    ['#/cockpit', 'Cockpit', 'stats.read'], ['jarvis.html', 'Jarvis', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
@@ -682,7 +733,7 @@
         el('tbody', {}, list.map(s => el('tr', {}, el('td', {}, s.name, s.id === me.id ? el('span', { class: 'muted small' }, ' (du)') : null), el('td', {}, s.email),
           el('td', {}, manage && s.id !== me.id && s.active ? el('select', { 'aria-label': 'Rolle von ' + s.name, onchange: e => act(() => api('PATCH', '/staff/team/' + s.id, { role: e.target.value }), 'Rolle geändert') },
             ROLES.map(([v, l]) => el('option', { value: v, selected: v === s.role }, l))) : pill(s.roleLabel, s.active ? 'blue' : 'red')),
-          el('td', {}, s.twoFactor ? pill('an', 'green') : pill('aus', ''), manage && s.twoFactor && s.id !== me.id ? el('button', { class: 'secondary', style: 'margin-left:6px', onclick: () => { if (confirm(`Zwei-Faktor-Anmeldung von ${s.name} zurücksetzen (z. B. Handy verloren)? Laufende Sitzungen enden.`)) act(() => api('POST', `/staff/team/${s.id}/2fa-reset`), '2FA zurückgesetzt'); } }, 'Zurücksetzen') : null),
+          el('td', {}, s.twoFactor ? pill('an', 'green') : pill('aus', ''), s.passkeys ? el('span', { class: 'muted small', style: 'margin-left:6px' }, `Fingerabdruck: ${s.passkeys}`) : null, manage && (s.twoFactor || s.passkeys) && s.id !== me.id ? el('button', { class: 'secondary', style: 'margin-left:6px', onclick: () => { if (confirm(`Zwei-Faktor-Anmeldung und Fingerabdruck-Geräte von ${s.name} zurücksetzen (z. B. Handy verloren)? Laufende Sitzungen enden.`)) act(() => api('POST', `/staff/team/${s.id}/2fa-reset`), '2FA zurückgesetzt'); } }, 'Zurücksetzen') : null),
           el('td', {}, s.openTickets),
           el('td', {}, manage && s.id !== me.id ? (s.active ? el('button', { class: 'danger', onclick: () => { if (confirm(`Zugang von ${s.name} entziehen? Laufende Sitzungen enden sofort.`)) act(() => api('PATCH', '/staff/team/' + s.id, { active: false }), 'Zugang entzogen'); } }, 'Zugang entziehen')
             : el('button', { class: 'secondary', onclick: () => act(() => api('PATCH', '/staff/team/' + s.id, { active: true }), 'Zugang wieder aktiv') }, 'Reaktivieren')) : null))))))];
@@ -704,7 +755,8 @@
         password: el('input', { id: 'pn', type: 'password', autocomplete: 'new-password', required: true }),
         repeat: el('input', { id: 'pr', type: 'password', autocomplete: 'new-password', required: true }) };
       const err = el('p', { class: 'error', role: 'alert' });
-      return [el('h1', {}, 'Mein Zugang'), await twoFactorCard(), el('h2', { style: 'margin-top:24px' }, 'Passwort ändern'),
+      const st = await api('GET', '/staff/me');
+      return [el('h1', {}, 'Mein Zugang'), await passkeyCard(st), await twoFactorCard(), el('h2', { style: 'margin-top:24px' }, 'Passwort ändern'),
         el('form', { class: 'card', style: 'max-width:520px', onsubmit: async e => {
           e.preventDefault(); err.textContent = '';
           if (f.password.value !== f.repeat.value) { err.textContent = 'Die beiden neuen Passwörter stimmen nicht überein.'; return; }
@@ -1055,6 +1107,8 @@
   let seq = 0;
   async function render() {
     if (!token) return renderLogin();
+    // Jarvis ist eine eigene Seite (jarvis.html); nach der Anmeldung dorthin zurück
+    if (location.hash === '#/jarvis') { location.replace('jarvis.html'); return; }
     const my = ++seq;
     try {
       if (!me) me = await api('GET', '/staff/me');

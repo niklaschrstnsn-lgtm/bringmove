@@ -79,6 +79,7 @@ export function cockpit(perms: string[], userId: string | null = null) {
     // Hintergrundaufgaben, deren letzter Lauf gescheitert ist (z. B. Datensicherung, Fristen) – Details unter Statistik → Betrieb
     { label: 'Hintergrundaufgaben mit Fehler', n: n('SELECT COUNT(*) n FROM job_runs WHERE last_error IS NOT NULL'), href: '#/stats', perm: 'stats.read' },
     // eigener Zugang ohne Zwei-Faktor-Anmeldung (nicht beim Admin-Schlüssel)
+    { label: 'Anmeldung mit Fingerabdruck einrichten', n: userId && !one('SELECT 1 FROM staff_passkeys WHERE user_id = ?', userId) ? 1 : 0, href: '#/konto', perm: 'stats.read', hint: true },
     { label: 'Zwei-Faktor-Anmeldung für deinen Zugang einschalten', n: userId && !one('SELECT totp_enabled_at FROM users WHERE id = ?', userId)?.totp_enabled_at ? 1 : 0, href: '#/konto', perm: 'stats.read', hint: true },
     { label: 'Anfragen ohne Angebot seit über 2 Std.', n: n(`SELECT COUNT(*) n FROM orders o WHERE status = 'open' AND created_at < ? AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.order_id = o.id)`, t - 2 * 3600_000), href: '#/orders', perm: 'orders.read' },
     // Transport-Erstattungen (refunds.ts): Rückforderungen brauchen immer eine menschliche Entscheidung
