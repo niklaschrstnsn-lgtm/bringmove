@@ -1,0 +1,438 @@
+# BringMove – Releaseplan bis 28.12.2026
+
+**Stand:** 20.12.2026, Bestandsaufnahme (Arbeitspaket 0).
+**Erstellt von:** Claude Code. Gemeinsame Übergabegrundlage für den Eigentümer, Claude und ChatGPT.
+**Geprüfter Code:** `main` = `30c2e0f` (GitHub, 20.12.2026). Offene PRs siehe Abschnitt 6.
+**Planungsgrundlage:** Produktkonzept Fassung 4.3.3, vom Eigentümer am 20.12.2026 als Planungsgrundlage abgeschlossen. Wichtig daraus: die Betriebsstufen S0–S5 und die Starttabelle in Abschnitt 10. Dazu kommen `CLAUDE.md`, `docs/DECISIONS.md`, `HUMAN_TASKS.md`, `docs/SECURITY.md`, `docs/LEGAL_CHECKLIST.md`, `docs/STARTANLEITUNG.md`, `docs/FOTOSCHUTZ_ANALYSE.md` und `render.yaml`.
+
+**Hinweis:** Fassung 4.3.3 liegt bisher nicht im Repository, nur im Chatverlauf. Sie ist hier deshalb nur zitiert.
+
+## Kennzeichnung
+
+| Zeichen | Bedeutung |
+|---|---|
+| ✅ | **Nachgewiesen fertig:** im Code vorhanden und durch automatische Tests belegt (Lauf vom 20.12.2026, Abschnitt 3) |
+| 🟡 | **Teilweise fertig:** gebaut, aber nur im Testmodus oder simuliert, oder mit bekannter Lücke |
+| 🔍 | **Ungeprüft:** steht so in der Doku oder hängt am Live-Server bzw. Dashboard; konnte ich von hier nicht nachprüfen |
+| ❌ | **Offen:** fehlt |
+
+| Priorität | Bedeutung |
+|---|---|
+| **P0** | zwingend vor dem Pilotstart am 28.12. |
+| **P1** | wichtig für einen stabilen Start |
+| **P2** | nach dem Pilotstart möglich |
+| **P3** | spätere Erweiterung |
+
+**Pilot am 28.12. bedeutet hier:** Betriebsstufe **S1** (interner Test mit Testkonten und Testzahlung), auf Wunsch erweitert auf **S2** (echte Fahrten mit bekannten Teilnehmern, **ohne echtes Geld**). Begründung in Abschnitt 9.
+
+Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für S3“ in Abschnitt 7.3. Sie gehören nicht zum Ziel 28.12.
+
+---
+
+## 0. Kurzfassung
+
+- **Funktional weit:** Die App ist für Transport, Marktplatz, Support-Konsole und Website sehr weit gebaut.
+  - 185 von 185 Backend-Tests auf `main` bestanden.
+  - 39 von 39 Klicktests aller Rollen gegen die Browser-Demo und die Konsole bestanden.
+- **Echtes Geld:** nicht möglich und bis 28.12. nicht erreichbar.
+  - Es gibt keinen angebundenen Zahlungsanbieter. Der Code kennt nur die Testzahlung, Stripe ist nur ein Platzhalter mit 503, Mollie ist nicht angebunden.
+  - Das beschlossene 8-%-Modell ist nicht umgesetzt.
+  - AGB, Fahrerbedingungen und die Datenschutzerklärung der App sind nicht anwaltlich freigegeben.
+- **Ein interner Pilot ohne echtes Geld (S1/S2) bis 28.12. ist realistisch,** wenn diese Punkte erledigt sind:
+  1. Die Sicherheitslücken rund um Codes und Ausweisfotos sind geschlossen (PR #123 mit Korrektur, PR #116, Code-Zugriff für Mitarbeiter).
+  2. Die Web-App wird auf Render im Testphasen-Modus ausgeliefert (Einladungscode). Die Einstellung machst du im Dashboard.
+  3. Der SMS-Versand ist produktiv freigeschaltet. Ohne SMS kann sich im Live-Betrieb niemand registrieren.
+  4. Für Brevo ist der Vertrag zur Auftragsverarbeitung (AVV) geklärt, und die Datenschutzhinweise für die Testteilnehmer stehen.
+  5. Ein Test auf echten Handys hat geklappt.
+  6. Für S2 zusätzlich: Versicherung, Testvereinbarung und die Entscheidung über den Ablauf.
+- **Native Apps für Android und iOS** sind bis 28.12. nicht möglich: Es gibt kein `eas.json`, keine Expo-Projekt-ID und keine Store-Konten. Fassung 4.3.3 verlangt sie in keiner Stufe zwingend (O-24). Der Pilot läuft als Web-App unter `bringmove.de/app`, auf dem Handy über „Zum Home-Bildschirm“.
+
+---
+
+## 1. Betriebsstufen (aus Fassung 4.3.3, Abschnitt 10.1)
+
+| Stufe | Bedeutung | Ziel 28.12. |
+|---|---|---|
+| S0 | öffentliche Website und Warteliste | läuft laut Doku seit 07.12. 🔍 |
+| S1 | interner Test mit Testkonten und Testzahlung | **Ziel** |
+| S2 | interner Test mit echten Fahrten, ohne echtes Geld | **möglich**, wenn du die Voraussetzungen aus Abschnitt 4 rechtzeitig erledigst (Versicherung, Testvereinbarung, O-23) |
+| S3 | geschlossener Pilot mit echten Kunden und echtem Geld | **nicht bis 28.12.** |
+| S4 | öffentlicher Transportstart | nicht bis 28.12. |
+| S5 | Erweiterungen: Marktplatz-Ausbau, Montage, Vorhaben, KI | nicht bis 28.12. |
+
+---
+
+## 2. Bestandsaufnahme nach Bereichen
+
+### 2.1 Registrierung, Anmeldung, Rollen
+
+| Funktion | Stand | Nachweis / Anmerkung |
+|---|---|---|
+| Registrierung als Kunde, Fahrer oder Unternehmen, Login, Sitzungen, „überall abmelden“, Konto löschen | ✅ | Backend-Tests (`auth`, `flow`, `company` u. a.), Klicktests |
+| Handynummer per SMS-Code bestätigen (Pflicht für alle) | 🟡 | Code fertig. Im Live-Betrieb wird der Code **nur per SMS** zugestellt; Brevo-SMS-Guthaben fehlt laut H-03 🔍. **Ohne SMS ist im Live-Betrieb keine Registrierung möglich** |
+| E-Mail bestätigen, Passwort vergessen | ✅ / 🔍 | Code und Tests fertig. Der Versand über Brevo läuft für die Warteliste laut `CLAUDE.md` seit 07.12. 🔍; App-Mails im Live-Betrieb nie getestet |
+| Mit Google anmelden | 🟡 | nur mit `GOOGLE_CLIENT_ID` (extern), sonst ausgeblendet |
+| Testphase mit Einladungscode (`BETA_CODE`) | ✅ | Tests `beta.test.ts`; in Render als Wert vorgesehen 🔍 |
+| AGB-Zustimmung nachholen (`TermsGate`) | ✅ | Tests `terms.test.ts`, Klicktest `agb.spec.ts`. Im Vorstart stimmen Nutzer der Testphase zu, nicht den AGB |
+| Kunden ohne Ausweisprüfung, Fahrer manuell in der Konsole geprüft | ✅ | Entscheidung 08.12.; `AUTO_APPROVE_*` in Render auf `false` |
+| Rollen der Konsole (Inhaber, Administration, Support, Nur lesen), 2FA, Passkeys | ✅ | `staff`-, `twofactor`- und `passkeys`-Tests, Klicktests |
+
+### 2.2 Kundenfunktionen
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Transport anfragen: Gegenstand, Foto, Größe XS–L, Gewicht, Helfer, Stockwerk, Montage, Anzeigen-Link, Zeitfenster | ✅ | Backend- und Klicktests |
+| Richtwert vor der Anfrage (`/api/orders/estimate`) | ✅ | rechnet noch nach dem **alten Modell**, siehe 2.10 |
+| Angebote vergleichen, Fahrer selbst wählen („Zahlungspflichtig buchen“) | ✅ | keine automatische Zuweisung |
+| Direktbuchung bei Festpreis-Angeboten | ✅ | |
+| Status, Live-Standort, Verspätung, Storno, Bewertung, Problem melden, Belege | ✅ | Belege ausdrücklich keine Rechnung |
+| Postfach (Nachrichten und Benachrichtigungen), Datenauskunft (`/api/me/export`) | ✅ | |
+
+### 2.3 Fahrer- und Anbieterfunktionen
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Anmeldung mit Ausweis, Führerschein, Selfie, Fahrzeug bzw. Transportart, Gewerbe und Versicherungsbestätigung | ✅ / 🟡 | funktioniert. **Fotoschutz-Lücken** siehe 5.1 (PR #116) |
+| Auftragsmarkt nach Umkreis, Verfügbarkeit, Transportart; Angebote abgeben und zurückziehen | ✅ | |
+| Festpreis-Angebote, Team für Unternehmen (Teamfahrer) | ✅ | |
+| Verdienst, Auszahlungskonto (IBAN verschlüsselt), Auszahlung per SEPA-Datei | 🟡 | Die Technik ist fertig, aber ohne echte Kundenzahlung gibt es keinen echten Verdienst. Auszahlungsschutz in PR #115 (offen, Konflikte) |
+| Rückforderungen und Erstattungen (Plan A) | ✅ / 🟡 | technisch fertig. Die 7-Tage-Frist ist beschlossen, aber nicht als Standard im Code (ST13) |
+
+### 2.4 Transportaufträge
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Ablauf Anfrage → Angebot → Buchung → Abholung → Fahrt → Übergabe → abgeschlossen | ✅ | `flow.test.ts`, Klicktests Kunde und Fahrer |
+| Ganz Deutschland (PLZ), Servicegebiete, Pausieren durch den Inhaber | ✅ | Nur PLZ in **aktiven** Gebieten können buchen. Welche Gebiete live aktiv sind: 🔍 |
+| Mindestpreis, Doppelbuchungsschutz, Transportarten (Auto, Lastenrad, Rad, zu Fuß) | ✅ | |
+
+### 2.5 Abholung und Lieferung mit Codes
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Abholcode (Verkäufer per SMS oder Kunde gibt ihn weiter), Übergabecode, Pflichtfotos, Sperre nach 3 Fehlversuchen | ✅ | |
+| **Sperre durch den Support aufheben** | 🟡 | **PR #123 (Draft):** getestet (191/191, e2e 40/40), aber Befund **F1** ist offen. Ohne diese Funktion bleibt ein gesperrter Auftrag im Pilot liegen |
+| Codes im Klartext gespeichert | ❌ | `docs/SECURITY.md` behauptet fälschlich „gehasht“ (`db.ts:95–96`) |
+| Codes für alle Mitarbeiter über die App-Schnittstelle lesbar | ❌ | **Sicherheitsbefund S1**, siehe 5.1 |
+| Erstcodes per `Math.random` statt `crypto` | 🟡 | `domain.ts` `code6()`, Schritt E2 |
+
+### 2.6 Chat und Benachrichtigungen
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Auftrags-Chat, Support-Chat, Marktplatz-Chat, Chat melden, Kontaktdaten-Hinweis | ✅ | |
+| Benachrichtigungen in der App | ✅ | |
+| Web-Push (ohne Fremdkonto) | ✅ / 🔍 | Code und Tests fertig; Zustellung über echte Push-Dienste im Live-Betrieb ungeprüft |
+| Expo-Push für native Apps | ❌ | braucht EAS-Projekt und Store-Builds (H-05) |
+| E-Mails zu Ereignissen, Sammel-E-Mail | ✅ / 🔍 | Versand live: siehe 2.1 |
+| SMS (Bestätigungscode, Abholcode an Verkäufer) | 🟡 / 🔍 | Brevo-SMS-Guthaben fehlt (H-03) |
+
+### 2.7 Marktplatz
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Inserate, Suche, Filter, Merkliste, Suchaufträge, Preisvorschläge, Chat, Melden, Moderation | ✅ | |
+| Kauf mit **privater Zahlung** | ✅ | |
+| Plattformzahlung, Verkäufer-Auszahlung, Händler, Werbepakete | 🟡 | nur Testmodus, kein echtes Geld |
+| Transport aus Kauf | ✅ | |
+| Marktplatz im Pilot sichtbar oder per Server gesperrt (O-15, T-11) | ❌ | Entscheidung offen. Eine serverseitige Sperre gibt es nicht. Erst für S3 zwingend |
+
+### 2.8 Montageleistungen
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Montage als **Zusatz zum Transport** (Ab- und Aufbau, nur Möbel) | ✅ | `orders.assembly`, +15 €/Seite im Richtwert |
+| Montage als **eigene Leistung** mit Monteuren | ❌ | S5 (Fassung 4.3.3). PR #121 (Website) sammelt nur Wartelisten-Einträge |
+
+### 2.9 Support- und Admin-Konsole
+
+| Funktion | Stand | Anmerkung |
+|---|---|---|
+| Tickets, Notizen, Chats, Fahrer- und Selfie-Prüfung, Nutzer- und Auftragsansicht, Sperren, Audit, Statistik, Cockpit, Gebiete, Warteliste, Werbung, Textbausteine | ✅ | Klicktests Konsole |
+| Erstattungen und Rückforderungen | ✅ | |
+| 2FA, Passkeys | ✅ | 2FA für deinen Zugang einschalten (H-19) 🔍 |
+| Jarvis (Sprachassistent nur für den Inhaber) | ✅ / 🔍 | braucht ElevenLabs-Schlüssel; nicht pilotrelevant |
+| Code-Sperre aufheben | 🟡 | PR #123 |
+
+### 2.10 Gebühren und Preise
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| **Beschlossen (17.12.):** 8 % Aufschlag auf den gewünschten Anbieterbetrag, keine Servicepauschale | ❌ | **nicht umgesetzt.** Der Code rechnet noch Fahrerpreis + 2,00 € Servicepauschale und zieht 10 % Provision ab (`pricing.ts`). Website und FAQ nennen das alte Modell |
+| Marktplatz: 5 % Käufergebühr, mindestens 0,50 € | ✅ | |
+| Rundung, Belegdarstellung, Verhältnis zu den Mindestpreisen, Übergangsregeln (O-6, O-7, O-20) | ❌ | offene Entscheidungen. **Zwingend vor S3**, nicht für S1/S2 |
+
+**Für S1/S2:** Es fließt kein echtes Geld. Die alten Beträge erscheinen nur als Testzahlung. Den Testteilnehmern muss klar gesagt werden, dass die angezeigten Preise nicht dem künftigen Modell entsprechen (Teil von P0-08).
+
+### 2.11 Zahlungen und Auszahlungen
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| Testzahlung (`PAYMENT_PROVIDER` leer oder `test`): bewegt kein Geld, überall als „Testzahlung“ gekennzeichnet | ✅ | Tests |
+| Stripe | ❌ | Platzhalter, antwortet mit 503. Stripe hat abgelehnt |
+| Mollie Connect for Marketplaces (entschieden 10.12.) | ❌ | nicht angebunden. Kontostand und Freischaltung bei Mollie: 🔍 (H-01) |
+| `PAYMENT_PROVIDER=mollie` | 🟡 | **Widerspruch im Code:** Transportzahlungen (`payments.ts`) fallen still auf die Testzahlung zurück, Verkäufer-Auszahlungen (`sellerpay.ts`) antworten mit 503. Bewegt kein Geld, ist aber verwirrend. In `CLAUDE.md` falsch beschrieben (P1-05) |
+| Sperre gegen echte Zahlungen (T-14, beschlossen 20.12.: standardmäßig gesperrt) | ❌ | nicht als eigene Sperre gebaut. Heute verhindert nur das Fehlen eines echten Anbieters echte Zahlungen. Zwingend vor S3 |
+| Auszahlungsschutz (nur echte Kundenzahlungen auszahlbar) | 🟡 | PR #115, hat Konflikte mit `main`. Vor S3 |
+
+### 2.12 Datenschutz und Sicherheit
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| Passwörter (scrypt), Sitzungen widerrufbar, Drosselungen, CSP, `X-Frame-Options`, Admin-Endpunkte geschützt | ✅ | Tests |
+| Datenauskunft, Konto löschen | ✅ / 🟡 | Beim Löschen bleiben Ausweis- und Selfie-Fotos erhalten (Fotoschutz-Lücke 2, PR #116) |
+| Eingereichte Prüfunterlagen nur über die Konsole | ✅ | `/uploads/…` liefert 404 (`FOTOSCHUTZ_ANALYSE.md`) |
+| Ausweisfoto vor dem Absenden der Anmeldung öffentlich abrufbar, bei Abbruch dauerhaft | ❌ | Lücke 1, PR #116 |
+| Altbestand echter Prüffotos auf dem Server | 🔍 | TP-3. Abfrage nur lesend (PR #117); ausführen muss jemand mit Serverzugang |
+| Übrige Fotos (Artikel, Abholung, Übergabe, Support-Fälle) ohne Anmeldung abrufbar | 🟡 | Links sind nicht erratbar (128 Bit); Analyse in `FOTOSCHUTZ_ANALYSE.md` |
+| Codes für Mitarbeiter lesbar; Codes im Klartext | ❌ | siehe 2.5 und 5.1 |
+| Löschfristen (Fälle, Chats, Fotos, Audit) | ❌ | mit Anwalt bzw. Datenschutz festlegen |
+| Verträge zur Auftragsverarbeitung (Render, Brevo …), Datenschutzerklärung der App | ❌ / 🔍 | Entwurf `docs/recht/DATENSCHUTZ_APP_ENTWURF.md`; Brevo-Status TP-2 |
+
+### 2.13 Android- und iOS-Builds
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| Expo-App (SDK 58), Web-Export unter `/app` | ✅ | Web-Export baut beim Deploy (`build-prod.sh`), Demo-Bundle baut |
+| Native Builds (EAS) | ❌ | kein `eas.json`, `projectId` leer, keine Store-Konten (H-05) |
+| Test auf einem echten Gerät | ❌ | noch nie gemacht (H-06, B-3) |
+
+### 2.14 Backend, Datenbank, Uploads, Render
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| Render-Blueprint: Starter, Frankfurt, 1 GB Disk, SQLite und Uploads auf `/var/data`, `NODE_ENV=production`, `autoDeploy: false` | ✅ (Datei) / 🔍 (live) | Live-Dienst `srv-dcbhu8e1egvs7394r3g0` laut `CLAUDE.md`. Dashboard und Logs von hier nicht einsehbar |
+| `LAUNCH_MODE=waitlist`: **Web-App wird nicht gebaut**, solange `WEBAPP_DIR` leer ist | 🔍 | Für den Pilot im Dashboard `WEBAPP_DIR=../app/dist` und `BETA_CODE` setzen, dann „Manual Deploy“ (P0-05) |
+| Migrationen (`MIGRATIONS`), Hintergrundaufgaben (`jobs.ts`) | ✅ | |
+| Tägliche Datensicherung (`VACUUM INTO`, 7 Tage) | 🟡 | liegt auf **derselben** Disk; externe Sicherung fehlt (H-20, T-5) |
+| Überwachung und Alarme | ❌ | nur `/api/health`, keine externe Überwachung |
+| Kartenkacheln direkt von OpenStreetMap | 🟡 | für einen kleinen Pilot vertretbar, vor vielen Nutzern nicht (H-18) |
+
+### 2.15 Website und Startinformationen
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| Website mit Warteliste (4 Gruppen), Vorstart bundesweit | ✅ / 🔍 | Website-Klicktests vorhanden; live laut Doku 🔍 |
+| Impressum, Datenschutzerklärung der Website | ✅ (Freigabe in `site.config.mjs`) / 🔍 | ob online erreichbar und aktuell: TP-4 |
+| AGB | ❌ | `legalReady.agb: false`; Entwurf in `docs/recht/AGB_ENTWURF.md`, nicht anwaltlich geprüft |
+| Neue Ausrichtung „Alles aus deiner Nähe“ | 🟡 | PR #121, offen |
+
+### 2.16 BringMove-KI
+
+| Thema | Stand | Anmerkung |
+|---|---|---|
+| KI-Assistent | ❌ (in `main`) | Nur Prototyp-Branches. Wird nur nach deinem Codewort **VERSCHMELZEN** zusammengeführt. S5, nicht pilotrelevant |
+
+---
+
+## 3. Was ist getestet, was ist simuliert?
+
+### 3.1 Automatische Prüfungen auf `main` (`30c2e0f`, Lauf 20.12.2026)
+
+| Prüfung | Ergebnis |
+|---|---|
+| Backend-Tests `npm test` (42 Testdateien) | **185 von 185 bestanden** |
+| Backend-Typprüfung | ohne Fehler |
+| Demo-Bundle | baut |
+| App: Lint und Typprüfung | ohne Fehler |
+| Klicktests `npm run e2e` (App-Demo und Konsole) | **39 von 39 bestanden** |
+| GitHub-Prüfungen (Backend; App und Demo) | laufen bei jedem PR; für PR #123 erfolgreich |
+
+PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfung, Lint und Build erfolgreich.
+
+**Nicht automatisch getestet:**
+- echte Geräte;
+- echter SMS-, E-Mail- und Push-Versand;
+- der Live-Server;
+- Last;
+- gleichzeitige Zugriffe;
+- Wiederherstellung einer Sicherung.
+
+### 3.2 Simuliert oder nur im Testmodus
+
+| Bereich | Wie simuliert |
+|---|---|
+| Kundenzahlung (Transport und Marktplatz) | Testzahlung, kein Geld |
+| Verkäufer-Auszahlung, Auszahlungskonto | Testmodus, IBAN-Prüfung lokal |
+| Fahrerauszahlung | SEPA-Datei für dein Online-Banking; ohne echte Einnahmen nichts auszuzahlen |
+| SMS und E-Mail ohne Schlüssel | Entwicklungs-Postausgang; in der Entwicklung erscheint der SMS-Code in der Antwort, im Live-Betrieb nicht |
+| Ausweis- und Selfie-Prüfung | manuell durch das Team, keine automatische Prüfung (H-12 zurückgestellt) |
+| Browser-Demo (Artifact) | ganzes Backend im Browser, mit automatischer Freigabe |
+
+---
+
+## 4. Externe Voraussetzungen (nur du kannst sie erledigen)
+
+| Nr. | Voraussetzung | für | Stand |
+|---|---|---|---|
+| E-01 | **Brevo-SMS-Guthaben** kaufen, dann „Manual Deploy“, dann Test-Registrierung (H-03) | S1 | 🔍 offen laut H-03 |
+| E-02 | **Render-Dashboard:** `WEBAPP_DIR=../app/dist`, `BETA_CODE` setzen, `PAYMENT_PROVIDER` leer oder `test` lassen, keine Zahlungsschlüssel, `AUTO_APPROVE_*=false` bestätigen, dann „Manual Deploy“ | S1 | 🔍 |
+| E-03 | **Brevo-Status (TP-2):** Wurden schon personenbezogene Daten übertragen? AVV mit Brevo abschließen (im Brevo-Konto). Datenschutzhinweise für Testteilnehmer | S1 | 🔍 |
+| E-04 | **Impressum online** prüfen (TP-4) | S0/S1 | 🔍 |
+| E-05 | **Altbestand Prüffotos** auf dem Server zählen (TP-3, Abfrage aus PR #117), Ergebnis an Claude | S0/S1 | 🔍 |
+| E-06 | **Zwei echte Handys** für den Test (Kunde und Fahrer), bekannte Testteilnehmer und Einladungscodes | S1 | offen |
+| E-07 | 2FA für deinen Konsolen-Zugang einschalten (H-19) | S1 | 🔍 |
+| E-08 | **Nur für S2:** Ablauf A–D und O-23 entscheiden; Versicherung (L-4); Testvereinbarung; Haftung (Teil von L-9) anwaltlich; bei Ablauf C vorher L-1a | S2 | offen |
+| E-09 | Merge-Freigaben für PR #123, #116 (und später #115) | S1 | offen |
+| E-10 | Mollie-Konto mit Connect for Marketplaces und Testzugang (H-01) | S3 | 🔍 |
+| E-11 | Anwalt: AGB, Fahrerbedingungen, Datenschutzerklärung der App, Vermittlungsmodell, DSA/P2B (H-08, L-Punkte) | S3 | offen |
+| E-12 | Steuerberater: Umsatzsteuer auf Provision, Kleinunternehmer, DAC7 | S3 | offen |
+| E-13 | Gewerbe-Ummeldung um Vermittlung und Marktplatz erweitern (H-07) | S3 | offen |
+| E-14 | Apple- und Google-Entwicklerkonten, Expo-Konto (H-05) | nur bei nativen Apps (O-24) | zurückgestellt |
+| E-15 | Externe Datensicherung, z. B. Scaleway (H-20, `DATENSICHERUNG_PLAN.md` Abschnitt 7) | S3 (P1) | offen |
+
+---
+
+## 5. Sicherheits- und Datenschutzrisiken
+
+### 5.1 Risiken mit Handlungsbedarf vor dem Pilot
+
+| Nr. | Risiko | Fundstelle | Folge | Maßnahme |
+|---|---|---|---|---|
+| R-01 | **Codes für alle Mitarbeiter lesbar:** `GET /api/orders/:oid` gibt Abhol- und Übergabecode an jedes Konto mit Rolle `admin` aus, also an alle Mitarbeiter, auch „Nur lesen“. Per Test belegt (20.12.) | `orders.ts:113–119`, `app.ts:399` | Mitarbeiter könnten Codes sehen, auch neu erzeugte. Widerspricht `DECISIONS.md` vom 30.11. | P0-02 |
+| R-02 | **Ausweisfoto vor dem Absenden öffentlich,** bei Abbruch dauerhaft (Lücke 1). Beim Löschen eines Kontos bleiben die Fotos (Lücke 2) | `FOTOSCHUTZ_ANALYSE.md` | Ausweisdaten frei abrufbar, wenn der Link bekannt wird | P0-03 (PR #116) |
+| R-03 | **Altbestand** echter Prüffotos unbekannt | TP-3 | wie R-02 | E-05, dann P0-03 |
+| R-04 | Neuer Abholcode bei Verkäufern mit Handynummer: Die App sagt weiter „per SMS gesendet“ (F1 aus der Prüfung von PR #123) | `app/src/app/customer/order/[id].tsx:66–68` | Der Verkäufer nutzt den alten Code, der Code wird erneut gesperrt | P0-01 |
+| R-05 | Brevo verarbeitet personenbezogene Daten (Warteliste, später App-Mails und SMS), AVV-Status unbekannt | TP-2, L-10 | Datenschutzverstoß | E-03 |
+| R-06 | Keine externe Sicherung, keine Überwachung. Ein Ausfall der Disk bedeutet Datenverlust, Ausfälle bemerkt niemand | `backup.ts`, H-20 | Datenverlust | P1-01, P1-02 |
+
+### 5.2 Weitere Risiken
+
+| Nr. | Risiko | Priorität |
+|---|---|---|
+| R-07 | Codes im Klartext; `SECURITY.md` beschreibt das falsch | P1 |
+| R-08 | Erstcodes per `Math.random` (E2) | P1 |
+| R-09 | Übrige Fotos ohne Anmeldung abrufbar (nicht erratbare Links) | P2 |
+| R-10 | Keine Löschfristen für Fälle, Chats, Fotos, Audit | P1 (mit Anwalt) |
+| R-11 | `PAYMENT_PROVIDER=mollie` verhält sich widersprüchlich (2.11) | P1 |
+| R-12 | Ungedrosselte Audit-Einträge bei abgelehnten Entsperr-Versuchen (nur Mitarbeiter) | P2 |
+| R-13 | OpenStreetMap-Kacheln ohne eigenen Kartendienst | P2 |
+| R-14 | Doku veraltet: `PROJECT_STATUS.md` (Stand 06.12., 77 Tests), `CLAUDE.md` zu Mollie | P2 |
+
+---
+
+## 6. Offene Pull Requests (20.12.2026)
+
+| PR | Inhalt | Stand | Pilotrelevanz |
+|---|---|---|---|
+| #123 (Draft) | Support hebt Code-Sperre auf | Prüfung abgeschlossen, **F1 offen** | **P0** |
+| #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | offen, Merge-Status bei GitHub noch nicht berechnet | **P0**, vor dem ersten echten Ausweis-Upload |
+| #117 | Doku: Löschregeln, Zählabfrage für den Altbestand (nur lesen) | offen | P0 (für E-05) |
+| #115 | Auszahlungsschutz | offen, **Konflikte mit `main`** | P0 für S3, nicht für 28.12. |
+| #118 | Doku: KI bucht nur mit Einverständnis | offen, nicht mergen ohne Freigabe | P3 |
+| #121 | Website: neue Ausrichtung, `/partner/` | offen | P2 (deine Entscheidung) |
+
+---
+
+## 7. Release-Checkliste
+
+### 7.1 P0 – zwingend vor dem Pilotstart am 28.12. (S1)
+
+| Nr. | Aufgabe | Wer | Abhängigkeit | Status |
+|---|---|---|---|---|
+| P0-01 | PR #123: F1 beheben. Nach einem neuen Abholcode gilt „Kunde gibt weiter“, und die App zeigt den Teilen-Knopf. Test ergänzen, dann Merge mit deinem Ja | Claude, du | – | ❌ |
+| P0-02 | R-01 beheben: Mitarbeiter-Tokens bekommen auf der App-Schnittstelle keine Codes. Tests. Eigener PR | Claude, du | – | ❌ |
+| P0-03 | PR #116 (Fotoschutz) auf aktuellen `main` bringen, prüfen, Tests, Merge mit deinem Ja. Altbestand nach E-05 absichern | Claude, du | E-05 | ❌ |
+| P0-04 | Sicherstellen, dass keine echte Zahlung möglich ist (TP-1). Prüfliste für das Dashboard; optional ein Start-Hinweis im Log, wenn ein echter Anbieter gesetzt ist | Claude, du | E-02 | ❌ |
+| P0-05 | Web-App im Testphasen-Modus ausliefern (`WEBAPP_DIR`, `BETA_CODE`) und nach dem Deploy prüfen (`/app`, `/api/health`, Registrierung nur mit Code) | du, Claude prüft mit | E-02 | 🔍 |
+| P0-06 | Produktiver SMS-Versand und App-E-Mails getestet: Registrierung, Passwort vergessen, Bestätigung (TP-10) | du, Claude | E-01, E-03 | 🔍 |
+| P0-07 | Datenschutz für den Test: AVV Brevo, Datenschutzhinweise und Testphasen-Hinweis für Teilnehmer | du | E-03 | 🔍 |
+| P0-08 | **Pilot-Drehbuch S1:** Rollen, Testkonten, Ablauf Ende-zu-Ende, Hinweis „alte Preisdarstellung, Testzahlung“, Abbruchkriterien, Support-Bereitschaft | Claude | – | ❌ |
+| P0-09 | **Test mit echten Handys:** Kunde und Fahrer, kompletter Auftrag einschließlich Codes, Fotos, Chat und Push über die Web-App (H-06) | du, Claude begleitet | P0-05 | ❌ |
+| P0-10 | Gesamt-Regression nach allen Merges: Backend, Typprüfung, Lint, Demo, alle Klicktests; danach Freigabe für den Deploy | Claude, du | P0-01 bis P0-03 | ❌ |
+
+**Zusätzlich P0, nur wenn S2 (echte Fahrten) am 28.12. starten soll:** E-08 (O-23, Ablauf A–D, Versicherung L-4, Testvereinbarung, Haftung, gegebenenfalls L-1a), Kommunikation von Hand (O-26), falls nicht alles produktiv versendet wird.
+
+### 7.2 P1 – wichtig für einen stabilen Start
+
+| Nr. | Aufgabe |
+|---|---|
+| P1-01 | Externe Datensicherung mit Wiederherstellungstest (T-5, H-20, `DATENSICHERUNG_PLAN.md`) |
+| P1-02 | Überwachung: externer Health-Check mit Alarm (`DATENSICHERUNG_PLAN.md`) |
+| P1-03 | Erstcodes mit `crypto.randomInt` (E2) |
+| P1-04 | Codes nicht mehr im Klartext oder `SECURITY.md` korrigieren (Entscheidung nötig) |
+| P1-05 | `PAYMENT_PROVIDER` vereinheitlichen: unbekannter oder nicht angebundener Anbieter immer mit 503, nie still auf Test zurückfallen. `CLAUDE.md` korrigieren |
+| P1-06 | E-Mail bei `code_unlocked` (wie bei `code_locked`) |
+| P1-07 | 2FA-Pflicht für alle Mitarbeiterkonten vor weiteren Zugängen |
+| P1-08 | Löschfristen festlegen und automatisieren (R-10) |
+| P1-09 | Doku aktualisieren: `PROJECT_STATUS.md`, `SECURITY.md`, `CLAUDE.md` |
+
+### 7.3 P0 für S3 (echtes Geld) – nicht Teil des Ziels 28.12.
+
+| Nr. | Aufgabe |
+|---|---|
+| S3-01 | 8-%-Modell mit O-6, O-7, O-20 und T-9/T-10 für alle neun Auftragsgruppen; alte Aufträge bleiben nachvollziehbar (Fassung 4.3.3, 8.5) |
+| S3-02 | Mollie Connect anbinden, Sperre T-14, O-22; PR #115 |
+| S3-03 | 7-Tage-Frist als Standard (ST13) mit O-13a–d |
+| S3-04 | AGB, Fahrerbedingungen, Datenschutzerklärung freigegeben; L-2, L-5, L-7, L-9, L-11, L-12 |
+| S3-05 | Marktplatz serverseitig sperren oder Pflichten erfüllen (O-15, T-11) |
+| S3-06 | Produktivversand getestet, externe Sicherung (T-5) |
+
+### 7.4 P2 – nach dem Pilotstart
+
+| Nr. | Aufgabe |
+|---|---|
+| P2-01 | Native Builds (EAS), Store-Konten, Gerätetests – nur wenn O-24 entschieden wird |
+| P2-02 | Kartendienst statt OpenStreetMap-Kacheln (H-18) |
+| P2-03 | Übrige Fotos nur mit Berechtigung ausliefern (R-09) |
+| P2-04 | Audit-Drosselung (R-12) |
+| P2-05 | Website-Ausrichtung PR #121 (deine Entscheidung) |
+
+### 7.5 P3 – spätere Erweiterungen
+
+| Nr. | Aufgabe |
+|---|---|
+| P3-01 | BringMove-KI (nur nach VERSCHMELZEN, D-7 bis D-9, L-6) |
+| P3-02 | Montage als eigene Leistung, Vorhaben, Helfer als Rolle |
+| P3-03 | Senioren-Ansicht „Einfach & groß“ |
+| P3-04 | Automatische Ident-Prüfung (H-12) |
+
+---
+
+## 8. Die fünf größten Hindernisse
+
+1. **Kein echter Zahlungsweg:** Mollie ist nicht angebunden, das 8-%-Modell ist nicht umgesetzt, die Sperre T-14 fehlt. Echtes Geld ist bis 28.12. ausgeschlossen. Der Pilot muss ohne echtes Geld laufen.
+2. **Rechtliche Freigaben fehlen:** AGB, Fahrerbedingungen, Datenschutzerklärung der App, Vermittlungsmodell und Versicherung. Ohne sie keine echten Kunden (S3). Für S2 mindestens Versicherung, Testvereinbarung und Haftung.
+3. **Sicherheitslücken bei Codes und Ausweisfotos:** R-01 bis R-04 müssen vor dem ersten echten Auftrag bzw. Ausweis-Upload geschlossen sein. Dazu gehören zwei offene PRs (#123, #116) und ein neuer Fix.
+4. **Live-Betrieb ungeprüft:**
+   - Die Web-App ist auf Render nicht freigeschaltet (Wartelisten-Modus).
+   - Für SMS fehlt das Guthaben, ohne SMS gibt es keine Registrierung.
+   - E-Mail-Versand der App ungetestet.
+   - Keine Überwachung, keine externe Sicherung.
+   
+   Von hier aus habe ich keinen Zugriff auf Dashboard oder Logs.
+5. **Nie auf echten Geräten getestet, keine nativen Builds:** Der Pilot hängt an der Web-App im Handy-Browser. Bis 28.12. sind native Apps nicht realistisch.
+
+---
+
+## 9. Ist der 28.12.2026 erreichbar?
+
+| Ziel | Einschätzung |
+|---|---|
+| **S1: interner Pilot mit Testzahlung über die Web-App** | **Erreichbar.** Die Code-Arbeit (P0-01 bis P0-04, P0-08, P0-10) dauert etwa 1,5 bis 2,5 Arbeitstage. Kritischer Pfad sind deine Punkte E-01 bis E-07, vor allem SMS-Guthaben, Render-Einstellungen und Brevo-AVV. Sie sollten bis spätestens 24.12. erledigt sein, damit Gerätetest und Abnahme am 26./27.12. möglich sind |
+| **S2: echte Fahrten ohne echtes Geld** | **Nur erreichbar,** wenn Versicherung, Testvereinbarung und Ablauf-Entscheidung (E-08) bis etwa 23.12. stehen. Das hängt an Dritten (Versicherer, Anwalt) in der Woche vor Weihnachten. **Eher unwahrscheinlich** |
+| **S3/S4: echtes Geld, öffentlicher Start** | **Nicht erreichbar.** Zahlungsanbieter, 8-%-Modell und anwaltliche Freigaben fehlen. Realistischer Rahmen: Januar 2027, abhängig von Mollie und Anwalt |
+| **Native Apps in den Stores** | **Nicht erreichbar** bis 28.12. (Konten, Builds, Store-Prüfung) |
+
+---
+
+## 10. Arbeitsplan der nächsten 24 Stunden
+
+Ich beginne erst nach deiner Freigabe. Jedes Paket bekommt einen eigenen Branch und Commit, gepusht nur mit deinem Ja. Nichts wird gemergt oder deployt.
+
+| Paket | Inhalt | Ergebnis |
+|---|---|---|
+| **AP1 – Codes absichern** (P0-01, P0-02) | F1 in PR #123 beheben, mit Test. R-01 als eigener Branch `fix/codes-nur-fuer-beteiligte` mit Tests: Mitarbeiter bekommen über `/api/orders/:oid` keine Codes, Kunde und Fahrer wie bisher. Volle Prüfkette | 2 Commits, PR #123 aktualisiert, 1 neuer Draft-PR |
+| **AP2 – Fotoschutz** (P0-03) | PR #116 gegen aktuellen `main` prüfen (Konflikte, Tests, Klicktests), Befundliste. Eine Absicherung des Altbestands bereite ich nur vor, ausgeführt wird sie nach E-05 und deinem Ja | Prüfbericht, gegebenenfalls Rebase-Commit |
+| **AP3 – Pilotbetrieb vorbereiten** (P0-04, P0-05, P0-08) | Dashboard-Prüfliste für E-02, Pilot-Drehbuch S1 als Abschnitt in dieser Datei, Hinweistext zur Testzahlung und alten Preisdarstellung. Optional: Warnung im Server-Log bei echtem Zahlungsanbieter (nur mit deinem Ja) | Doku-Commit |
+| **AP4 – Regression und Übergabe** (P0-10) | Volle Prüfkette auf allen Branches, diese Datei aktualisieren (Abschnitt 11) | aktualisierter Releaseplan |
+
+**Parallel bei dir:** E-01 (SMS-Guthaben), E-02 (Render-Werte), E-03 (Brevo-AVV), E-04 (Impressum prüfen), E-05 (Altbestand zählen), E-07 (2FA). Und die Entscheidung, ob S2 überhaupt angestrebt wird (O-23).
+
+---
+
+## 11. Fortschrittsprotokoll
+
+| Datum | Paket | Erledigt | Geprüft / Tests | Offene Risiken | Nächster Schritt | Commits / PRs |
+|---|---|---|---|---|---|---|
+| 20.12.2026 | AP0 Bestandsaufnahme | Releaseplan erstellt | Backend 185/185, Typprüfung, Lint, Demo-Build auf `main`; Klicktests 39/39 | R-01 bis R-06 | AP1 nach Freigabe | Branch `docs/releaseplan-28-12-2026` (lokal, nicht committet) |
