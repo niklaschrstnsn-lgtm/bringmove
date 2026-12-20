@@ -431,7 +431,124 @@ Ich beginne erst nach deiner Freigabe. Jedes Paket bekommt einen eigenen Branch 
 
 ---
 
-## 11. Fortschrittsprotokoll
+## 11. Pilot S1: Render-Checkliste (AP3)
+
+**Machst du im Render-Dashboard.** Ich ändere nichts an Render. Geänderte Werte wirken erst nach „Manual Deploy“, und deployt wird erst nach deiner Freigabe (P0-10).
+
+Dienst: `srv-dcbhu8e1egvs7394r3g0`, Links `dashboard.render.com/web/<id>/env`, `…/logs`, `…/deploys`.
+
+### 11.1 Vor dem Deploy prüfen (Environment)
+
+| Nr. | Wert | Soll für S1 | Warum |
+|---|---|---|---|
+| RC-01 | `LAUNCH_MODE` | `waitlist` (bleibt) | Website bleibt im Vorstart, keine AGB-Pflicht |
+| RC-02 | `WEBAPP_DIR` | `../app/dist` (neu setzen) | Ohne diesen Wert wird die Web-App nicht gebaut (`scripts/build-prod.sh`) |
+| RC-03 | `WEB_APP_URL` | leer (bleibt) | |
+| RC-04 | `BETA_CODE` | ein Einladungscode, den nur die Testteilnehmer bekommen. Nicht in Chats oder Dateien schreiben | Registrierung nur mit Code |
+| RC-05 | `PAYMENT_PROVIDER` | **nicht gesetzt** oder `test`. Nicht leer, nicht `stripe`, nicht `mollie` | Nur dann steht beim Start im Log „HINWEIS: Zahlungen laufen im Testmodus“. Bei leerem Wert fehlt der Hinweis. `mollie` lässt Verkäufer-Auszahlungen mit 503 scheitern |
+| RC-06 | Zahlungsschlüssel (Stripe, Mollie) | **keine** | TP-1 |
+| RC-07 | `AUTO_APPROVE_IDENTITY`, `AUTO_APPROVE_DRIVERS` | `false` | Fahrer prüft das Team von Hand |
+| RC-08 | `DEV_OPEN_ADMIN` | **nicht gesetzt** | Sonst ist `/api/admin` offen |
+| RC-09 | `NODE_ENV` | `production` | Kein SMS-Code in der Antwort, keine Entwicklungsabkürzungen |
+| RC-10 | `SMS_PROVIDER=brevo`, `BREVO_API_KEY`, SMS-Guthaben (E-01) | gesetzt bzw. gekauft | Ohne SMS keine Registrierung |
+| RC-11 | `EMAIL_PROVIDER=brevo`, `EMAIL_FROM_ADDRESS`, `EMAIL_FOOTER_ADDRESS` | gesetzt | Bestätigungs- und Ereignis-Mails |
+| RC-12 | `OWNER_PASSWORD` | **entfernt**, falls noch vorhanden | Wird nur beim allerersten Start gebraucht |
+| RC-13 | `GOOGLE_CLIENT_ID` | leer lassen | Google-Anmeldung braucht ein eigenes Konto, nicht Teil von S1 |
+| RC-14 | `PRIVATE_DIR` (erst nach Merge von PR #116) | nicht setzen. Standard ist `/var/data/uploads-private` auf der dauerhaften Disk | Prüffotos liegen außerhalb des öffentlichen Ordners |
+
+### 11.2 Nach dem Deploy prüfen (Log und Browser)
+
+| Nr. | Prüfung | Erwartung |
+|---|---|---|
+| RN-01 | Render-Log beim Start | `SMS: Versand über Brevo …`. Kein `WARNUNG: Kein SMS-Dienst`, kein `WARNUNG: Kein E-Mail-Versand`. `HINWEIS: Zahlungen laufen im Testmodus` **muss** erscheinen |
+| RN-02 | `https://bringmove.de/api/health` | `{"ok":true,…}` |
+| RN-03 | `https://bringmove.de/` | Website im Vorstart, Warteliste funktioniert |
+| RN-04 | `https://bringmove.de/app` | Web-App lädt. Registrierung fragt nach dem Einladungscode, ohne Code kein Konto |
+| RN-05 | `https://bringmove.de/console` | Anmeldung mit 2FA (E-07) |
+| RN-06 | Konsole → Gebiete | Die PLZ der Testteilnehmer liegt in einem **aktiven** Gebiet, sonst kann niemand buchen (`servicedDistrict`) |
+| RN-07 | Testzahlung in der App | Überall „Testzahlung“, kein Weg zu einer echten Zahlung |
+| RN-08 | Ein Ausweisfoto nach dem Hochladen (nach PR #116) | Die Antwort enthält keinen Link, `/uploads/<name>` liefert 404 |
+
+### 11.3 Abbruch und Rückweg
+- Läuft etwas schief, gilt im Dashboard **„Rollback“** auf den vorherigen Deploy. Die Daten auf der Disk bleiben erhalten.
+- **Ohne Rollback** die Web-App abschalten: `WEBAPP_DIR` leeren und dann „Manual Deploy“. Die Website bleibt online.
+- Die Datenbank wird täglich auf derselben Disk gesichert (`db.backup`). Eine externe Sicherung fehlt noch (P1-01).
+
+## 12. Pilot-Drehbuch S1 (AP3)
+
+**Ziel:** Ein vollständiger Transportauftrag mit echten Konten, echten Handys, SMS und E-Mail, aber **ohne echtes Geld** und **ohne echte Fahrt für Dritte**. S1 heißt: Testkonten und Testzahlung (Fassung 4.3.3, Abschnitt 10.1).
+
+### 12.1 Voraussetzungen (Startfreigabe S1)
+- P0-01 bis P0-03 gemergt (nur mit deinem Ja), P0-10 grün, Deploy mit deiner Freigabe.
+- Render-Checkliste 11.1 und 11.2 vollständig abgehakt.
+- E-01 bis E-05 und E-07 erledigt (Abschnitt 4).
+- Nur bekannte Testteilnehmer. Jeder hat die Teilnehmerinformation (13.1) bekommen und zugestimmt.
+
+### 12.2 Rollen
+
+| Rolle | Wer | Gerät |
+|---|---|---|
+| Kunde | Testteilnehmer 1 | Handy A (Web-App, „Zum Home-Bildschirm“) |
+| Fahrer | Testteilnehmer 2 | Handy B |
+| Verkäufer (Abholung) | Testteilnehmer 1 oder 3. Ohne Handynummer gibt der Kunde den Code weiter, mit Nummer kommt eine SMS | – |
+| Support / Prüfung | du (Inhaber) | Konsole mit 2FA |
+| Beobachter | Claude, liest nur mit: Ergebnisse trägst du hier ein oder schickst sie mir | – |
+
+### 12.3 Ablauf
+
+| Schritt | Wer | Was | Erwartung | ok? |
+|---|---|---|---|---|
+| A1 | Fahrer | Registrierung mit Einladungscode, Handynummer per SMS, E-Mail bestätigen | SMS und E-Mail kommen an | |
+| A2 | Fahrer | Anmeldung als Fahrer: Ausweis, Führerschein, Selfie, Fahrzeug, Gewerbe und Versicherung | Status „in Prüfung“ | |
+| A3 | Inhaber | Konsole → Prüfungen: Unterlagen ansehen, Selfie und Fahrer freigeben | Fahrer bekommt eine Benachrichtigung | |
+| A4 | Kunde | Registrierung mit Einladungscode, SMS, E-Mail | | |
+| A5 | Kunde | Transport anfragen (Testgegenstand, Adressen der Teilnehmer, Zeitfenster) | Richtwert erscheint, Anfrage offen | |
+| A6 | Fahrer | Auftrag im Auftragsmarkt, Angebot abgeben | Kunde wird benachrichtigt | |
+| A7 | Kunde | Angebot wählen → „Zahlungspflichtig buchen“ | Überall **„Testzahlung“**, Abholcode sichtbar | |
+| A8 | Fahrer | Am Abholort → Code eingeben, Fotos | Status „Unterwegs“ | |
+| A9 | Fahrer | Am Lieferort | Kunde kann den Übergabecode freigeben | |
+| A10 | Kunde | Übergabecode zeigen, Fahrer gibt ihn ein, Fotos | Status „Zugestellt“, Beleg | |
+| A11 | beide | Bewerten, Chat, Postfach, Push (wenn eingeschaltet) | | |
+| A12 | Inhaber | Konsole: Auftrag, Audit, Statistik | Alles nachvollziehbar | |
+| B1 | Fahrer | Absichtlich 3× falscher Abholcode in einem zweiten Auftrag | Sperre | |
+| B2 | Inhaber | Konsole → Auftrag → „Fehlversuche zurücksetzen“ bzw. „Neuen Code erzeugen“ (PR #123) | Kunde sieht den neuen Code mit „Code an Verkäufer schicken“ | |
+| B3 | Kunde | Auftrag stornieren (dritter Auftrag) | Status „Storniert“; notieren, was mit der Testzahlung passiert (Verhalten bei Storno in diesem Plan nicht geprüft) | |
+| B4 | Kunde | Problem melden, Support antwortet | Fall in der Konsole | |
+
+### 12.4 Abbruchkriterien (sofort stoppen, Web-App abschalten wie in 11.3)
+- Eine echte Zahlung oder Abbuchung wird angezeigt oder angestoßen.
+- Ein Code oder ein Ausweisfoto ist für Unbeteiligte sichtbar.
+- Daten eines Teilnehmers erscheinen bei einem anderen.
+- SMS gehen an falsche Nummern oder massenhaft raus.
+- Der Server ist wiederholt nicht erreichbar.
+
+### 12.5 Nach dem Test
+- Ergebnisse in Abschnitt 14 (Fortschrittsprotokoll) eintragen.
+- Testaufträge bleiben als Testdaten stehen. Löschen nur mit deiner Freigabe, nie automatisch.
+
+## 13. Hinweistexte (AP3, Entwürfe – nichts davon ist versendet)
+
+Alle Texte sind **Entwürfe**. Versenden darfst nur du. Rechtlich geprüft sind sie nicht. Die Datenschutzhinweise für Testteilnehmer (E-03, P0-07) ersetzen sie nicht.
+
+### 13.1 Teilnehmerinformation (vor der Einladung)
+> **BringMove – geschlossener Test**
+> Danke, dass du mittestest! Bitte beachte:
+> - Das ist ein **Test**. Es fließt **kein echtes Geld**. Alle Zahlungen sind Testzahlungen und werden nicht abgebucht.
+> - Die angezeigten Preise sind **noch nicht die endgültigen Preise**. Das spätere Preismodell ist anders.
+> - Bitte transportiere im Test **nichts für fremde Personen** und nichts Wertvolles. Nutze Testgegenstände und Adressen, die du mit uns abgesprochen hast.
+> - Du registrierst dich mit deiner echten Handynummer und E-Mail-Adresse. Fahrer laden echte Ausweis- und Führerscheinfotos hoch. Wie wir diese Daten verarbeiten, steht in den Datenschutzhinweisen für den Test. [Link/Anhang folgt von dir]
+> - Fehler oder Fragen: in der App unter Profil → Hilfe & Support oder an bringmove@gmail.com.
+> - Dein Einladungscode bekommst du gesondert. Bitte gib ihn nicht weiter.
+
+### 13.2 Kurzhinweis in der Einladung
+> Du bist zum BringMove-Test eingeladen: bringmove.de/app – öffne die Seite auf dem Handy und tippe auf „Zum Home-Bildschirm“. Bei der Registrierung „Du hast einen Einladungscode?“ antippen und deinen Code eingeben. Es werden keine echten Zahlungen ausgeführt.
+
+### 13.3 Hinweis für Fahrer
+> Als Fahrer prüfen wir deine Unterlagen von Hand. Die Freigabe kann etwas dauern. Deine Ausweis- und Führerscheinfotos sehen nur berechtigte Mitarbeiter in der Support-Konsole.
+
+**Hinweis zu 13.3:** Die Aussage stimmt erst, wenn PR #116 gemergt und Lücke 1 geschlossen ist (R-02).
+
+## 14. Fortschrittsprotokoll
 
 | Datum | Paket | Erledigt | Geprüft / Tests | Offene Risiken | Nächster Schritt | Commits / PRs |
 |---|---|---|---|---|---|---|
