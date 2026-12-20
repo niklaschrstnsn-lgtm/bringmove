@@ -319,7 +319,7 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 |---|---|---|---|
 | #123 (Draft) | Support hebt Code-Sperre auf | F1 behoben (`c06400b`), GitHub-Prüfungen grün, mergebar | **P0** |
 | #124 (Draft, neu) | Codes nur für den Kunden (R-01) | `16cdba3`, GitHub-Prüfungen grün, mergebar | **P0** |
-| #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | geprüft (14.2), Textkonflikt in `docs/SECURITY.md` | **P0**, vor dem ersten echten Ausweis-Upload |
+| #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | geprüft (14.2), Konflikt gelöst (`f3da3d4`), mergebar, GitHub-Prüfungen grün | **P0**, vor dem ersten echten Ausweis-Upload |
 | #117 | Doku: Löschregeln, Zählabfrage für den Altbestand (nur lesen) | offen | P0 (für E-05) |
 | #115 | Auszahlungsschutz | offen, **Konflikte mit `main`** | P0 für S3, nicht für 28.12. |
 | #118 | Doku: KI bucht nur mit Einverständnis | offen, nicht mergen ohne Freigabe | P3 |
@@ -335,7 +335,7 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 |---|---|---|---|---|
 | P0-01 | PR #123: F1 beheben. Nach einem neuen Abholcode gilt „Kunde gibt weiter“, und die App zeigt den Teilen-Knopf. Test ergänzen, dann Merge mit deinem Ja | Claude, du | – | 🟡 behoben (`c06400b`), **Merge offen** |
 | P0-02 | R-01 beheben: Mitarbeiter-Tokens bekommen auf der App-Schnittstelle keine Codes. Tests. Eigener PR | Claude, du | – | 🟡 behoben in PR #124 (`16cdba3`), **Merge offen** |
-| P0-03 | PR #116 (Fotoschutz) auf aktuellen `main` bringen, prüfen, Tests, Merge mit deinem Ja. Altbestand nach E-05 absichern | Claude, du | E-05 | 🟡 geprüft (AP2, 14.2): kein kritischer Befund; ein Textkonflikt in `docs/SECURITY.md` muss vor dem Merge auf dem PR-Branch gelöst werden (deine Freigabe) |
+| P0-03 | PR #116 (Fotoschutz) auf aktuellen `main` bringen, prüfen, Tests, Merge mit deinem Ja. Altbestand nach E-05 absichern | Claude, du | E-05 | 🟡 geprüft (AP2, 14.2), Textkonflikt gelöst (`f3da3d4`), mergebar, GitHub-Prüfungen grün. **Merge offen** |
 | P0-04 | Sicherstellen, dass keine echte Zahlung möglich ist (TP-1). Prüfliste für das Dashboard; optional ein Start-Hinweis im Log, wenn ein echter Anbieter gesetzt ist | Claude, du | E-02 | 🟡 Prüfliste RC-05/RC-06/RN-01/RN-07 fertig; Prüfung im Dashboard durch dich offen. Kein Code geändert |
 | P0-05 | Web-App im Testphasen-Modus ausliefern (`WEBAPP_DIR`, `BETA_CODE`) und nach dem Deploy prüfen (`/app`, `/api/health`, Registrierung nur mit Code) | du, Claude prüft mit | E-02 | 🔍 |
 | P0-06 | Produktiver SMS-Versand und App-E-Mails getestet: Registrierung, Passwort vergessen, Bestätigung (TP-10) | du, Claude | E-01, E-03 | 🔍 |
@@ -559,6 +559,7 @@ Alle Texte sind **Entwürfe**. Versenden darfst nur du. Rechtlich geprüft sind 
 | 20.12.2026 | AP1 Codesicherheit | F1 behoben (PR #123). R-01 behoben (neuer PR #124) | siehe 14.1 | R-15, R-07, R-08 | Merge-Entscheidung #123, #124 | `c06400b` (#123), `16cdba3` (#124) |
 | 20.12.2026 | AP2 Fotoschutz | PR #116 vollständig gegen `main` geprüft, **nichts geändert** | siehe 14.2 | Altbestand (TP-3), Textkonflikt | deine Freigabe zur Konfliktlösung, dann Merge-Entscheidung | – |
 | 20.12.2026 | AP3 Pilotvorbereitung | Render-Checkliste, Drehbuch, Hinweistexte (Abschnitte 11–13) | Abgleich mit `render.yaml`, `build-prod.sh`, `server.ts`, `config.ts` | R-16 | deine Punkte E-01 bis E-07 | `4f756c7` |
+| 20.12.2026 | PR #116 Konflikt | Merge-Commit `f3da3d4` löst nur `docs/SECURITY.md` | Baum = geprüfte Probe; GitHub-Prüfungen grün; Ablaufprüfung R-01 (14.6) ohne Befund | R-15 | Merge-Entscheidungen | `f3da3d4` (#116) |
 | 20.12.2026 | AP4 Gesamtprüfung | Probe `main` + #116 + #123 + #124 (nur lokal, nicht gepusht) | siehe 14.4 | – | nach den echten Merges erneut, dann Deploy-Freigabe | – |
 
 ### 14.1 AP1: Codesicherheit
@@ -594,7 +595,7 @@ Alle Texte sind **Entwürfe**. Versenden darfst nur du. Rechtlich geprüft sind 
 | Alte geöffnete App-Tabs | Laden ohne Kennzeichnung hoch, bis `useWebUpdates` neu lädt; dann wie Altbestand | gering |
 | Datensicherung | Uploads (öffentlich und privat) sind nicht in der täglichen Sicherung (nur die Datenbank) | P1-01, schon bekannt |
 
-**Ergebnis:** kein kritischer Befund. Merge-fähig, sobald der Textkonflikt gelöst ist.
+**Ergebnis:** kein kritischer Befund. Der Textkonflikt ist mit deiner Freigabe gelöst: Merge-Commit `f3da3d4` holt `main` in den PR-Branch und löst nur `docs/SECURITY.md` auf (Uploads-Stand aus #116, 2FA/Passkeys aus `main`). Ein reiner Doku-Commit reichte nicht, weil beide Seiten dieselben Nachbarzeilen ändern. Der Baum ist bytegleich mit der geprüften Probe (192/192, 40/40), die Dateiliste des PRs ist unverändert (22 Dateien).
 
 ### 14.3 AP3: Pilotvorbereitung
 Abschnitte 11 (Render-Checkliste), 12 (Drehbuch) und 13 (Hinweistexte). An Render wurde nichts geändert, nichts wurde versendet.
@@ -604,8 +605,28 @@ Abschnitte 11 (Render-Checkliste), 12 (Drehbuch) und 13 (Hinweistexte). An Rende
 - **Ergebnis:** Backend 201/201, Typprüfung, Demo-Build, App-Lint und Typprüfung ok, Klicktests 41/41. Die drei PRs vertragen sich untereinander ohne Konflikt.
 - Nach den echten Merges läuft die Prüfung auf `main` erneut, erst danach folgt deine Deploy-Freigabe.
 
+### 14.6 Ablaufprüfung nach R-01 (20.12.2026)
+
+**Sehen und Prüfen sind getrennt.** R-01 regelt nur, wer einen Code *sehen* darf (`orderView`). Ob ein eingegebener Code stimmt, prüft der Server immer gegen die Datenbank (`checkCode`), unabhängig davon, wer ihn sehen darf. Einlösen dürfen nur die Fahrer-Routen `confirm-pickup` und `confirm-delivery`.
+
+Geprüft mit einer gezielten Ablaufprüfung gegen die Probe `main` + #116 + #123 + #124. Das Skript liegt nur lokal und wird nicht committet. 26 Prüfpunkte, alle bestanden.
+
+| Rolle | Sieht Abholcode | Sieht Übergabecode | Kann Code einlösen | Ablauf funktioniert |
+|---|---|---|---|---|
+| Kunde | ja | ja, nach eigener Freigabe am Lieferort | nein (nicht nötig) | ✅ |
+| Verkäufer mit Handy (privat oder Marktplatz-Konto) | per SMS, nur an seine Nummer | nein | nein, nennt ihn dem Fahrer | ✅ |
+| Verkäufer ohne Handy | vom Kunden („Code an Verkäufer schicken“) | nein | nein | ✅ |
+| Fahrer (auch Teamfahrer) | nein, über keine API | nein; Freigabe selbst nicht möglich (403) | ja, wird serverseitig geprüft; falscher Code → `wrong_code` | ✅ |
+| Nur lesen, Support | nein (`null`), SMS-Postausgang 403 | nein | nein (403) | ✅ |
+| Administration, Inhaber | nein (`null`) über Auftrags-APIs; **ja über den SMS-Postausgang** (R-15) | nein | nein (403) | ✅ |
+| Support bei Sperre (PR #123) | sieht den neuen Code nicht, auch nicht in der Antwort | – | nein | ✅ Kunde sieht den neuen Code, Fahrer löst ihn ein |
+
+**Abgedeckt durch die Testsuite:** Teamfahrer (`team.test.ts`) und Transport aus Marktplatz-Kauf (`market.test.ts`: Code-SMS geht an das Verkäuferkonto, Einlösen klappt). Beide bestanden in der Probe (201/201).
+
+**Ergebnis:** Keine legitime Übergabe ist durch R-01 blockiert. Die Sicherheitsregel bleibt unverändert.
+
 ### 14.5 Noch von dir zu erledigen (Stand 20.12.2026)
-1. **Merge-Entscheidungen:** #123, #124, #116. Für #116 vorher die Freigabe, den Textkonflikt in `docs/SECURITY.md` auf dem PR-Branch zu lösen.
+1. **Merge-Entscheidungen:** #123, #124, #116 (alle drei konfliktfrei mit `main`).
 2. E-01: SMS-Guthaben bei Brevo.
 3. E-02: Render-Werte nach Checkliste 11.1. Erst nach den Merges und mit Deploy-Freigabe.
 4. E-03: Brevo-AVV und Datenschutzhinweise für Testteilnehmer.
