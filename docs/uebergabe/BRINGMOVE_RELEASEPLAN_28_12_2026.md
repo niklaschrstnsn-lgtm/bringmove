@@ -1,6 +1,6 @@
 # BringMove – Releaseplan bis 28.12.2026
 
-**Stand:** 20.12.2026, Bestandsaufnahme (Arbeitspaket 0).
+**Stand:** 20.12.2026, nach AP0 bis AP4 (Abschnitt 14).
 **Erstellt von:** Claude Code. Gemeinsame Übergabegrundlage für den Eigentümer, Claude und ChatGPT.
 **Geprüfter Code:** `main` = `30c2e0f` (GitHub, 20.12.2026). Offene PRs siehe Abschnitt 6.
 **Planungsgrundlage:** Produktkonzept Fassung 4.3.3, vom Eigentümer am 20.12.2026 als Planungsgrundlage abgeschlossen. Wichtig daraus: die Betriebsstufen S0–S5 und die Starttabelle in Abschnitt 10. Dazu kommen `CLAUDE.md`, `docs/DECISIONS.md`, `HUMAN_TASKS.md`, `docs/SECURITY.md`, `docs/LEGAL_CHECKLIST.md`, `docs/STARTANLEITUNG.md`, `docs/FOTOSCHUTZ_ANALYSE.md` und `render.yaml`.
@@ -289,10 +289,10 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 
 | Nr. | Risiko | Fundstelle | Folge | Maßnahme |
 |---|---|---|---|---|
-| R-01 | **Codes für alle Mitarbeiter lesbar:** `GET /api/orders/:oid` gibt Abhol- und Übergabecode an jedes Konto mit Rolle `admin` aus, also an alle Mitarbeiter, auch „Nur lesen“. Per Test belegt (20.12.) | `orders.ts:113–119`, `app.ts:399` | Mitarbeiter könnten Codes sehen, auch neu erzeugte. Widerspricht `DECISIONS.md` vom 30.11. | P0-02 |
+| R-01 | **Codes für alle Mitarbeiter lesbar:** `GET /api/orders/:oid` gibt Abhol- und Übergabecode an jedes Konto mit Rolle `admin` aus, also an alle Mitarbeiter, auch „Nur lesen“. Per Test belegt (20.12.) | `orders.ts:113–119`, `app.ts:399` | Mitarbeiter könnten Codes sehen, auch neu erzeugte. Widerspricht `DECISIONS.md` vom 30.11. | P0-02 (PR #124) |
 | R-02 | **Ausweisfoto vor dem Absenden öffentlich,** bei Abbruch dauerhaft (Lücke 1). Beim Löschen eines Kontos bleiben die Fotos (Lücke 2) | `FOTOSCHUTZ_ANALYSE.md` | Ausweisdaten frei abrufbar, wenn der Link bekannt wird | P0-03 (PR #116) |
 | R-03 | **Altbestand** echter Prüffotos unbekannt | TP-3 | wie R-02 | E-05, dann P0-03 |
-| R-04 | Neuer Abholcode bei Verkäufern mit Handynummer: Die App sagt weiter „per SMS gesendet“ (F1 aus der Prüfung von PR #123) | `app/src/app/customer/order/[id].tsx:66–68` | Der Verkäufer nutzt den alten Code, der Code wird erneut gesperrt | P0-01 |
+| R-04 | Neuer Abholcode bei Verkäufern mit Handynummer: Die App sagt weiter „per SMS gesendet“ (F1 aus der Prüfung von PR #123) | `app/src/app/customer/order/[id].tsx:66–68` | Der Verkäufer nutzt den alten Code, der Code wird erneut gesperrt | P0-01 (behoben in `c06400b`) |
 | R-05 | Brevo verarbeitet personenbezogene Daten (Warteliste, später App-Mails und SMS), AVV-Status unbekannt | TP-2, L-10 | Datenschutzverstoß | E-03 |
 | R-06 | Keine externe Sicherung, keine Überwachung. Ein Ausfall der Disk bedeutet Datenverlust, Ausfälle bemerkt niemand | `backup.ts`, H-20 | Datenverlust | P1-01, P1-02 |
 
@@ -308,6 +308,8 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | R-12 | Ungedrosselte Audit-Einträge bei abgelehnten Entsperr-Versuchen (nur Mitarbeiter) | P2 |
 | R-13 | OpenStreetMap-Kacheln ohne eigenen Kartendienst | P2 |
 | R-14 | Doku veraltet: `PROJECT_STATUS.md` (Stand 06.12., 77 Tests), `CLAUDE.md` zu Mollie | P2 |
+| R-15 | SMS-Postausgang `/api/admin/sms` enthält die Abholcode-SMS an Verkäufer, lesbar für Inhaber und Administration (nicht für Support und Nur lesen, getestet in PR #124) | P1 |
+| R-16 | `PAYMENT_PROVIDER` als **leerer** Wert: Es gibt keine echte Zahlung, aber auch keinen Start-Hinweis „Testmodus“ im Log (`config.ts`: `??` greift nur bei fehlendem Wert). Deshalb RC-05 | P1 |
 
 ---
 
@@ -315,8 +317,9 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 
 | PR | Inhalt | Stand | Pilotrelevanz |
 |---|---|---|---|
-| #123 (Draft) | Support hebt Code-Sperre auf | Prüfung abgeschlossen, **F1 offen** | **P0** |
-| #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | offen, Merge-Status bei GitHub noch nicht berechnet | **P0**, vor dem ersten echten Ausweis-Upload |
+| #123 (Draft) | Support hebt Code-Sperre auf | F1 behoben (`c06400b`), GitHub-Prüfungen grün, mergebar | **P0** |
+| #124 (Draft, neu) | Codes nur für den Kunden (R-01) | `16cdba3`, GitHub-Prüfungen grün, mergebar | **P0** |
+| #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | geprüft (14.2), Textkonflikt in `docs/SECURITY.md` | **P0**, vor dem ersten echten Ausweis-Upload |
 | #117 | Doku: Löschregeln, Zählabfrage für den Altbestand (nur lesen) | offen | P0 (für E-05) |
 | #115 | Auszahlungsschutz | offen, **Konflikte mit `main`** | P0 für S3, nicht für 28.12. |
 | #118 | Doku: KI bucht nur mit Einverständnis | offen, nicht mergen ohne Freigabe | P3 |
@@ -330,16 +333,16 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 
 | Nr. | Aufgabe | Wer | Abhängigkeit | Status |
 |---|---|---|---|---|
-| P0-01 | PR #123: F1 beheben. Nach einem neuen Abholcode gilt „Kunde gibt weiter“, und die App zeigt den Teilen-Knopf. Test ergänzen, dann Merge mit deinem Ja | Claude, du | – | ❌ |
-| P0-02 | R-01 beheben: Mitarbeiter-Tokens bekommen auf der App-Schnittstelle keine Codes. Tests. Eigener PR | Claude, du | – | ❌ |
-| P0-03 | PR #116 (Fotoschutz) auf aktuellen `main` bringen, prüfen, Tests, Merge mit deinem Ja. Altbestand nach E-05 absichern | Claude, du | E-05 | ❌ |
-| P0-04 | Sicherstellen, dass keine echte Zahlung möglich ist (TP-1). Prüfliste für das Dashboard; optional ein Start-Hinweis im Log, wenn ein echter Anbieter gesetzt ist | Claude, du | E-02 | ❌ |
+| P0-01 | PR #123: F1 beheben. Nach einem neuen Abholcode gilt „Kunde gibt weiter“, und die App zeigt den Teilen-Knopf. Test ergänzen, dann Merge mit deinem Ja | Claude, du | – | 🟡 behoben (`c06400b`), **Merge offen** |
+| P0-02 | R-01 beheben: Mitarbeiter-Tokens bekommen auf der App-Schnittstelle keine Codes. Tests. Eigener PR | Claude, du | – | 🟡 behoben in PR #124 (`16cdba3`), **Merge offen** |
+| P0-03 | PR #116 (Fotoschutz) auf aktuellen `main` bringen, prüfen, Tests, Merge mit deinem Ja. Altbestand nach E-05 absichern | Claude, du | E-05 | 🟡 geprüft (AP2, 14.2): kein kritischer Befund; ein Textkonflikt in `docs/SECURITY.md` muss vor dem Merge auf dem PR-Branch gelöst werden (deine Freigabe) |
+| P0-04 | Sicherstellen, dass keine echte Zahlung möglich ist (TP-1). Prüfliste für das Dashboard; optional ein Start-Hinweis im Log, wenn ein echter Anbieter gesetzt ist | Claude, du | E-02 | 🟡 Prüfliste RC-05/RC-06/RN-01/RN-07 fertig; Prüfung im Dashboard durch dich offen. Kein Code geändert |
 | P0-05 | Web-App im Testphasen-Modus ausliefern (`WEBAPP_DIR`, `BETA_CODE`) und nach dem Deploy prüfen (`/app`, `/api/health`, Registrierung nur mit Code) | du, Claude prüft mit | E-02 | 🔍 |
 | P0-06 | Produktiver SMS-Versand und App-E-Mails getestet: Registrierung, Passwort vergessen, Bestätigung (TP-10) | du, Claude | E-01, E-03 | 🔍 |
 | P0-07 | Datenschutz für den Test: AVV Brevo, Datenschutzhinweise und Testphasen-Hinweis für Teilnehmer | du | E-03 | 🔍 |
-| P0-08 | **Pilot-Drehbuch S1:** Rollen, Testkonten, Ablauf Ende-zu-Ende, Hinweis „alte Preisdarstellung, Testzahlung“, Abbruchkriterien, Support-Bereitschaft | Claude | – | ❌ |
+| P0-08 | **Pilot-Drehbuch S1:** Rollen, Testkonten, Ablauf Ende-zu-Ende, Hinweis „alte Preisdarstellung, Testzahlung“, Abbruchkriterien, Support-Bereitschaft | Claude | – | ✅ Abschnitte 11–13 (`4f756c7`); Texte nur Entwürfe |
 | P0-09 | **Test mit echten Handys:** Kunde und Fahrer, kompletter Auftrag einschließlich Codes, Fotos, Chat und Push über die Web-App (H-06) | du, Claude begleitet | P0-05 | ❌ |
-| P0-10 | Gesamt-Regression nach allen Merges: Backend, Typprüfung, Lint, Demo, alle Klicktests; danach Freigabe für den Deploy | Claude, du | P0-01 bis P0-03 | ❌ |
+| P0-10 | Gesamt-Regression nach allen Merges: Backend, Typprüfung, Lint, Demo, alle Klicktests; danach Freigabe für den Deploy | Claude, du | P0-01 bis P0-03 | 🟡 lokale Probe `main` + #116 + #123 + #124 grün (14.4); nach den echten Merges erneut |
 
 **Zusätzlich P0, nur wenn S2 (echte Fahrten) am 28.12. starten soll:** E-08 (O-23, Ablauf A–D, Versicherung L-4, Testvereinbarung, Haftung, gegebenenfalls L-1a), Kommunikation von Hand (O-26), falls nicht alles produktiv versendet wird.
 
@@ -552,4 +555,62 @@ Alle Texte sind **Entwürfe**. Versenden darfst nur du. Rechtlich geprüft sind 
 
 | Datum | Paket | Erledigt | Geprüft / Tests | Offene Risiken | Nächster Schritt | Commits / PRs |
 |---|---|---|---|---|---|---|
-| 20.12.2026 | AP0 Bestandsaufnahme | Releaseplan erstellt | Backend 185/185, Typprüfung, Lint, Demo-Build auf `main`; Klicktests 39/39 | R-01 bis R-06 | AP1 nach Freigabe | Branch `docs/releaseplan-28-12-2026` (lokal, nicht committet) |
+| 20.12.2026 | AP0 Bestandsaufnahme | Releaseplan erstellt | `main` `30c2e0f`: Backend 185/185, Typprüfung, Lint, Demo-Build, Klicktests 39/39 | R-01 bis R-06 | AP1 | `f63b369` (Branch `docs/releaseplan-28-12-2026`) |
+| 20.12.2026 | AP1 Codesicherheit | F1 behoben (PR #123). R-01 behoben (neuer PR #124) | siehe 14.1 | R-15, R-07, R-08 | Merge-Entscheidung #123, #124 | `c06400b` (#123), `16cdba3` (#124) |
+| 20.12.2026 | AP2 Fotoschutz | PR #116 vollständig gegen `main` geprüft, **nichts geändert** | siehe 14.2 | Altbestand (TP-3), Textkonflikt | deine Freigabe zur Konfliktlösung, dann Merge-Entscheidung | – |
+| 20.12.2026 | AP3 Pilotvorbereitung | Render-Checkliste, Drehbuch, Hinweistexte (Abschnitte 11–13) | Abgleich mit `render.yaml`, `build-prod.sh`, `server.ts`, `config.ts` | R-16 | deine Punkte E-01 bis E-07 | `4f756c7` |
+| 20.12.2026 | AP4 Gesamtprüfung | Probe `main` + #116 + #123 + #124 (nur lokal, nicht gepusht) | siehe 14.4 | – | nach den echten Merges erneut, dann Deploy-Freigabe | – |
+
+### 14.1 AP1: Codesicherheit
+
+**F1 (PR #123, Commit `c06400b`)**
+- Neue Spalte `orders.pickup_code_renewed_at` (Migration `2026-12-20-01-pickup-code-renewed`, nur eine neue leere Spalte, keine Datenänderung).
+- Nach „Neuen Code erzeugen“ beim Abholcode liefert `codeVia` den Wert `customer`. Die App zeigt dem Kunden „Code an Verkäufer schicken“ statt „per SMS gesendet“, der Fahrer weiß, dass der Kunde den Code weitergibt.
+- „Nur Fehlversuche zurücksetzen“ ändert nichts: Der Verkäufer hat den gültigen Code per SMS.
+- **Tests:** Test erweitert, schlägt ohne die Änderung fehl. Backend 191/191, Typprüfung, Demo, App-Lint und Typprüfung ok, Klicktests 40/40, GitHub-Prüfungen grün.
+
+**R-01 (PR #124, Commit `16cdba3`)**
+- `orderView` gibt Codes nur noch an den Kunden des Auftrags.
+- Mit Test geprüfte Wege für die Rollen Nur lesen, Support, Administration und Inhaber sowie für den Fahrer:
+  - `/api/orders/:oid`
+  - `/api/staff/orders`, `/api/staff/orders/:oid`
+  - `/api/staff/users/:uid`
+  - `/api/staff/tickets/:cid`
+  - `/api/staff/overview`, `/api/staff/cockpit`
+- Datenauskunft und Konsolen-Zusammenfassung enthielten keine Codes.
+- `docs/SECURITY.md`: Die falsche Angabe „gehasht“ ist korrigiert.
+- **Tests:** Neuer Test `codes-access.test.ts`, schlägt ohne die Änderung fehl. Backend 188/188, Typprüfung, Demo, App ok, Klicktests 39/39, GitHub-Prüfungen grün.
+- **Rest:** R-15 (SMS-Postausgang für Inhaber und Administration).
+
+### 14.2 AP2: Prüfung PR #116 (Fotoschutz), Stand `f97edd9`, Basis `eb0ccac`
+
+| Punkt | Befund | Risiko |
+|---|---|---|
+| Zusammenführen mit `main` (`30c2e0f`) | Code ohne Konflikt. **Ein Textkonflikt** in `docs/SECURITY.md`, Abschnitt „Offen / später“: Die PR-Zeile zu Uploads und die `main`-Zeile zu 2FA/Passkeys müssen beide übernommen werden | gering, nur Doku. Lösung braucht eine Änderung am PR-Branch, deshalb deine Freigabe |
+| Tests nach Probe-Merge | Backend 192/192, Typprüfung, Demo, App-Lint und Typprüfung ok, Klicktests 40/40 | – |
+| Ablage | `?purpose=document` → `private/<name>` im Ordner `PRIVATE_DIR` (Standard `/var/data/uploads-private`, auf der dauerhaften Disk, nicht statisch ausgeliefert). Start bricht ab, wenn der Ordner in einem öffentlichen Ordner liegt (`files.ts`) | – |
+| App | Alle Prüfunterlagen-Uploads senden die Kennzeichnung: Onboarding (Ausweis, Führerschein, Selfie, Gewerbe, Firma), `driver/modes.tsx`, `driver/selfie.tsx`, `TradeInfo.tsx`. Übrige Uploads (Artikel, Abholung, Fälle, Festpreis) bleiben öffentlich | wie bisher (R-09) |
+| Altbestand | Vor dem Fotoschutz hochgeladene Prüffotos bleiben im öffentlichen Ordner. Eingereichte sind wie bisher gesperrt, nicht eingereichte bleiben öffentlich (Lücke 1 für den Altbestand) | **offen bis E-05/TP-3** |
+| Alte geöffnete App-Tabs | Laden ohne Kennzeichnung hoch, bis `useWebUpdates` neu lädt; dann wie Altbestand | gering |
+| Datensicherung | Uploads (öffentlich und privat) sind nicht in der täglichen Sicherung (nur die Datenbank) | P1-01, schon bekannt |
+
+**Ergebnis:** kein kritischer Befund. Merge-fähig, sobald der Textkonflikt gelöst ist.
+
+### 14.3 AP3: Pilotvorbereitung
+Abschnitte 11 (Render-Checkliste), 12 (Drehbuch) und 13 (Hinweistexte). An Render wurde nichts geändert, nichts wurde versendet.
+
+### 14.4 AP4: Gesamtprüfung
+- Lokale Probe: `main` (`30c2e0f`) + #116 (`f97edd9`, Textkonflikt nur lokal gelöst) + #123 (`c06400b`) + #124 (`16cdba3`). Die Probe-Commits existieren nur lokal und werden nicht gepusht.
+- **Ergebnis:** Backend 201/201, Typprüfung, Demo-Build, App-Lint und Typprüfung ok, Klicktests 41/41. Die drei PRs vertragen sich untereinander ohne Konflikt.
+- Nach den echten Merges läuft die Prüfung auf `main` erneut, erst danach folgt deine Deploy-Freigabe.
+
+### 14.5 Noch von dir zu erledigen (Stand 20.12.2026)
+1. **Merge-Entscheidungen:** #123, #124, #116. Für #116 vorher die Freigabe, den Textkonflikt in `docs/SECURITY.md` auf dem PR-Branch zu lösen.
+2. E-01: SMS-Guthaben bei Brevo.
+3. E-02: Render-Werte nach Checkliste 11.1. Erst nach den Merges und mit Deploy-Freigabe.
+4. E-03: Brevo-AVV und Datenschutzhinweise für Testteilnehmer.
+5. E-04: Impressum online prüfen.
+6. E-05: Altbestand der Prüffotos zählen (Abfrage aus PR #117).
+7. E-06: zwei Handys und Testteilnehmer, Einladungscode.
+8. E-07: 2FA für deinen Konsolen-Zugang.
+9. Entscheidung, ob S2 angestrebt wird (O-23).
