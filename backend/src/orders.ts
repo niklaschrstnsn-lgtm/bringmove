@@ -79,6 +79,9 @@ function earningView(o: Row) {
   return { price: o.price_cents / 100, fee: m.feeNetCents / 100, net: m.earningNetCents / 100, original: { fee: o.fee_cents / 100, net: o.driver_earning_cents / 100 },
     inReview: m.earningInReviewCents / 100, refunds: m.refunds.map(r => ({ at: r.at, amount: r.amount, liability: r.liabilityLabel, claim: r.claim })) };
 }
+/** Wer gibt den Abholcode an den Verkäufer? Per SMS nur der erste Code; nach einem neuen Code durch den Support gibt ihn der Kunde weiter */
+const codeVia = (o: Row): 'sms' | 'customer' => (o.seller_phone && !o.pickup_code_renewed_at ? 'sms' : 'customer');
+
 export function orderView(o: Row, auth: Auth) {
   const isOwner = o.customer_id === auth.userId;
   const isDriver = canDrive(o, auth.userId);
@@ -112,7 +115,7 @@ export function orderView(o: Row, auth: Auth) {
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: codeVia(o) },
       drop: { street: o.drop_street, zip: o.drop_zip, district: o.drop_district },
       driver: o.driver_id ? driverPublic(rideDriverId(o)!) : null,
       pickupCode: ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
@@ -126,7 +129,7 @@ export function orderView(o: Row, auth: Auth) {
     });
   } else if (isDriver) {
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
+      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: codeVia(o) },
       drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
       customer: { name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
@@ -502,7 +505,7 @@ export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew:
   tx(() => {
     // Bedingte Änderung: Ein zweiter, gleichzeitiger Versuch findet keine Sperre mehr und wird abgewiesen
     const r = renew
-      ? run(`UPDATE orders SET ${field}_attempts = 0, ${field}_code = ? WHERE id = ? AND status = ? AND ${field}_attempts >= ?`, code, orderId, state, MAX_CODE_ATTEMPTS)
+      ? run(`UPDATE orders SET ${field}_attempts = 0, ${field}_code = ?${field === 'pickup' ? ', pickup_code_renewed_at = ?' : ''} WHERE id = ? AND status = ? AND ${field}_attempts >= ?`, ...(field === 'pickup' ? [code, now()] : [code]), orderId, state, MAX_CODE_ATTEMPTS)
       : run(`UPDATE orders SET ${field}_attempts = 0 WHERE id = ? AND status = ? AND ${field}_attempts >= ?`, orderId, state, MAX_CODE_ATTEMPTS);
     if (Number(r.changes) !== 1) fail(409, 'not_locked', 'Dieser Code ist nicht gesperrt.');
     event(orderId, `${label}-Sperre vom Support aufgehoben${renew ? ' – neuer Code erzeugt' : ''}`);

@@ -116,7 +116,7 @@ test('Neuer Übergabecode: alter Code gilt nicht mehr, neuer funktioniert', asyn
   for (const a of all('SELECT * FROM audit_log')) for (const code of [oldCode, newCode]) assert.ok(!JSON.stringify(a).includes(code), 'Audit enthält nie einen Code');
 });
 
-test('Neuer Abholcode geht nicht per SMS, Kunde sieht ihn in der App', async () => {
+test('Neuer Abholcode geht nicht per SMS, Kunde sieht ihn in der App und gibt ihn weiter', async () => {
   // Verkäufer mit Handynummer: die erste SMS geht wie bisher raus, der neue Code nicht
   const r0 = await call('POST', '/orders', c, { title: 'Kommode', category: 'Möbel', size: 'M', pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerPhone: '0151 23456789', dropStreet: 'Frankfurter Landstraße 88', dropZip: '64291', date: addDays(berlinDate(), 1 + day++), slot: '12:00–14:00' });
   const oid = r0.body.id;
@@ -124,12 +124,22 @@ test('Neuer Abholcode geht nicht per SMS, Kunde sieht ihn in der App', async () 
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
   const oldCode = (await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c)).body.pickupCode;
   await call('POST', `/orders/${oid}/arrive-pickup`, d);
+  // Vor dem neuen Code: Kunde und Fahrer sehen „per SMS an den Verkäufer“
+  assert.equal((await call('GET', `/orders/${oid}`, c)).body.pickup.codeVia, 'sms');
+  assert.equal((await call('GET', `/orders/${oid}`, d)).body.pickup.codeVia, 'sms');
   const photos = await lock(oid, 'pickup', oldCode);
+  // Nur Fehlversuche zurücksetzen: Der Verkäufer hat den gültigen Code per SMS – bleibt bei „sms“
+  assert.equal((await unlock(oid, sam, { field: 'pickup' })).status, 200);
+  assert.equal((await call('GET', `/orders/${oid}`, c)).body.pickup.codeVia, 'sms');
+  await lock(oid, 'pickup', oldCode);
   const smsBefore = one('SELECT COUNT(*) n FROM sms_outbox')!.n;
   assert.equal((await unlock(oid, sam, { field: 'pickup', newCode: true })).status, 200);
   assert.equal(one('SELECT COUNT(*) n FROM sms_outbox')!.n, smsBefore, 'keine SMS mit dem neuen Code');
   const newCode = (await call('GET', `/orders/${oid}`, c)).body.pickupCode;
   assert.notEqual(newCode, oldCode);
+  // Der Verkäufer hat nur den alten Code: Die App zeigt dem Kunden „Code an Verkäufer schicken“ statt „per SMS gesendet“
+  assert.equal((await call('GET', `/orders/${oid}`, c)).body.pickup.codeVia, 'customer');
+  assert.equal((await call('GET', `/orders/${oid}`, d)).body.pickup.codeVia, 'customer', 'Fahrer weiß, dass der Kunde den Code weitergibt');
   assert.equal((await call('GET', `/orders/${oid}`, d)).body.pickupCode, undefined, 'Fahrer sieht den Abholcode nicht');
   assert.equal((await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: oldCode, photoIds: photos })).body.error, 'wrong_code');
   assert.equal((await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: newCode, photoIds: photos })).body.status, 'in_transit');
