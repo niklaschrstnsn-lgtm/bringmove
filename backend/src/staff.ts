@@ -5,7 +5,7 @@ import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { fail, str, isEmail, strongPassword, maskPhone } from './domain.ts';
+import { fail, str, isEmail, strongPassword, maskPhone, HttpError, MAX_CODE_ATTEMPTS } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
 import { readFileSync } from 'node:fs';
@@ -19,6 +19,7 @@ import { encrypt, decrypt } from './payouts.ts';
 import { driverModes, MODE_LABEL } from './modes.ts';
 import { listPayments } from './payments.ts';
 import { refundTransport, orderMoney, refundStats } from './refunds.ts';
+import { unlockCode } from './orders.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -27,7 +28,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = { owner: 'Inhaber', admin: 
 /** Rechte je Rolle – jede Rolle hat alle Rechte der Rollen darunter */
 const PERMS: Record<StaffRole, string[]> = {
   viewer: ['tickets.read', 'chats.read', 'users.read', 'orders.read', 'drivers.read', 'market.read'],
-  support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate', 'market.moderate'],
+  support: ['tickets.write', 'chats.write', 'notes.write', 'reviews.moderate', 'market.moderate', 'orders.manage'],
   admin: ['drivers.verify', 'identity.verify', 'documents.read', 'payouts.manage', 'audit.read', 'contact.read', 'stats.read', 'users.block', 'snippets.manage', 'market.business'],
   owner: ['staff.manage', 'system.manage'],
 };
@@ -540,7 +541,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
   function orderSummary(o: any) {
     return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, valueCents: o.value_cents,
       date: o.win_date, slot: o.win_slot, from: o.pickup_district, to: o.drop_district, customer: { id: o.customer_id, name: name(o.customer_id) }, driver: o.driver_id ? { id: o.driver_id, name: name(o.driver_id) } : null,
-      createdAt: o.created_at, deliveredAt: o.delivered_at, cancelledBy: o.cancelled_by };
+      createdAt: o.created_at, deliveredAt: o.delivered_at, cancelledBy: o.cancelled_by,
+      // Nur ob ein Code gesperrt ist – die Codes selbst sieht die Konsole nie
+      codeLock: { pickup: o.pickup_attempts >= MAX_CODE_ATTEMPTS, delivery: o.delivery_attempts >= MAX_CODE_ATTEMPTS } };
   }
   app.get('/api/staff/orders', async req => {
     requireStaff(req, 'orders.read'); const st = Q(req).status;
@@ -556,6 +559,26 @@ export function registerStaffRoutes(app: FastifyInstance) {
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id', o!.id),
       offers: all('SELECT driver_id, price_cents, status, created_at FROM offers WHERE order_id = ? ORDER BY created_at', o!.id).map(f => ({ driver: name(f.driver_id), priceCents: f.price_cents, status: f.status, at: f.created_at })),
       tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };
+  });
+
+  /* Code-Sperre aufheben (3 Fehlversuche bei Abhol- oder Übergabecode). Recht orders.manage, nur persönliche Mitarbeiterkonten.
+   * Jeder Versuch – erfolgreich oder abgelehnt – steht im Audit-Protokoll (Mitarbeiter, Zeit, Auftrag, Aktion, Ergebnis), nie der Code. */
+  app.post('/api/staff/orders/:oid/unlock-code', async req => {
+    const s = requireStaff(req); // Anmeldung; das Recht prüfen wir hier selbst, damit auch Ablehnungen protokolliert werden
+    const oid = P(req).oid, b = B(req);
+    const field = b.field === 'pickup' || b.field === 'delivery' ? b.field as 'pickup' | 'delivery' : null;
+    const renew = b.newCode === true;
+    const what = `Code: ${field === 'pickup' ? 'Abholcode' : field === 'delivery' ? 'Übergabecode' : 'ungültig'}; Art: ${renew ? 'neuer Code' : 'Fehlversuche zurückgesetzt'}`;
+    const reject = (status: number, code: string, message: string): never => { audit(s, 'order.code_unlock', oid, `${what}; Ergebnis: abgelehnt (${code})`); return fail(status, code, message); };
+    if (!s.userId) reject(403, 'personal_account_required', 'Das geht nur mit einem persönlichen Mitarbeiterkonto, nicht mit dem Admin-Schlüssel.');
+    if (!permissionsOf(s.role).includes('orders.manage')) reject(403, 'forbidden', 'Dafür fehlt deiner Rolle die Berechtigung.');
+    if (!field) reject(400, 'validation', 'Bitte gib an, welcher Code entsperrt werden soll (Abholung oder Übergabe).');
+    if (b.newCode !== undefined && typeof b.newCode !== 'boolean') reject(400, 'validation', 'Bitte gib an, ob ein neuer Code erzeugt werden soll.');
+    let o: any;
+    // Erfolgs-Audit in derselben Transaktion wie die Entsperrung (scheitert es, bleibt die Sperre bestehen)
+    try { o = unlockCode(oid, field!, renew, () => audit(s, 'order.code_unlock', oid, `${what}; Ergebnis: erfolgreich`)); }
+    catch (e) { if (e instanceof HttpError) reject(e.status, e.code, e.message); throw e; }
+    return { ok: true, field, newCode: renew, order: orderSummary(o) };
   });
 
   /* ===== Kundenzahlungen (payments.ts) ===== */

@@ -7,6 +7,8 @@ import { gcm } from '@noble/ciphers/aes.js';
 
 const bytes = (x: any, enc?: string): Uint8Array => typeof x === 'string' ? Buffer.from(x, (enc as any) ?? 'utf8') : x instanceof Uint8Array ? x : Buffer.from(x);
 const out = (u: Uint8Array, enc?: string) => (enc ? Buffer.from(u).toString(enc as any) : Buffer.from(u));
+/** Ganzzahl in [min, max) ohne Verzerrung (Verwerfungsverfahren), wie node:crypto randomInt */
+export function randomInt(min: number, max: number) { const range = max - min, limit = Math.floor(0x100000000 / range) * range, a = new Uint32Array(1); do globalThis.crypto.getRandomValues(a); while (a[0] >= limit); return min + (a[0] % range); }
 export function randomBytes(n: number) { const a = new Uint8Array(n); globalThis.crypto.getRandomValues(a); return Buffer.from(a); }
 export function createHash(_alg: 'sha256') { let data = new Uint8Array(0); const h = { update(x: any) { data = Buffer.concat([data, bytes(x)]); return h; }, digest: (enc?: string) => out(sha256(data), enc) }; return h; }
 export function createHmac(_alg: 'sha256', key: any) { let data = new Uint8Array(0); const h = { update(x: any) { data = Buffer.concat([data, bytes(x)]); return h; }, digest: (enc?: string) => out(hmac(sha256, bytes(key), data), enc) }; return h; }

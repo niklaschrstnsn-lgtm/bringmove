@@ -4,7 +4,7 @@ import { config } from './config.ts';
 import {
   ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
   fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
-  money, code6, shortName, hm, km, etaMinutes,
+  money, code6, secureCode6, shortName, hm, km, etaMinutes,
 } from './domain.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
@@ -483,6 +483,43 @@ function checkCode(o: Row, given: unknown, field: 'pickup' | 'delivery') {
     fail(400, 'wrong_code', left > 0 ? `Der Code stimmt nicht. Noch ${left} Versuch${left === 1 ? '' : 'e'}.` : 'Zu viele Fehlversuche. Bitte kontaktiere den Support.');
   }
 }
+/** Code-Sperre aufheben (Support-Konsole, staff.ts → Recht orders.manage).
+ *  Nur wenn der Code wirklich gesperrt ist (3 Fehlversuche) und der Auftrag am passenden Ort steht:
+ *  Abholcode bei 'at_pickup', Übergabecode bei 'at_dropoff'.
+ *  renew = false: nur die Fehlversuche zurücksetzen. renew = true: zusätzlich einen neuen Code (crypto.randomInt) erzeugen;
+ *  der alte gilt dann nicht mehr. Der Code wird nie zurückgegeben, nie protokolliert und nicht per SMS verschickt
+ *  (Entscheidung Eigentümer 20.12.2026): Der Kunde sieht ihn in der App und gibt einen neuen Abholcode selbst an den Verkäufer weiter.
+ *  inTx läuft in derselben Transaktion wie die Änderung (Audit-Eintrag): Scheitert er, wird alles zurückgerollt.
+ *  Benachrichtigungen gehen erst nach dem erfolgreichen Abschluss der Transaktion raus. */
+export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew: boolean, inTx: () => void) {
+  const o = getOrder(orderId);
+  const state = field === 'pickup' ? 'at_pickup' : 'at_dropoff';
+  if (o.status !== state) fail(409, 'state', field === 'pickup' ? 'Der Abholcode lässt sich nur entsperren, solange der Fahrer am Abholort ist.' : 'Der Übergabecode lässt sich nur entsperren, solange der Fahrer am Lieferort ist.');
+  if (o[`${field}_attempts`] < MAX_CODE_ATTEMPTS) fail(409, 'not_locked', 'Dieser Code ist nicht gesperrt.');
+  let code = '';
+  if (renew) do code = secureCode6(); while (code === o[`${field}_code`]);
+  const label = field === 'pickup' ? 'Abholcode' : 'Übergabecode';
+  tx(() => {
+    // Bedingte Änderung: Ein zweiter, gleichzeitiger Versuch findet keine Sperre mehr und wird abgewiesen
+    const r = renew
+      ? run(`UPDATE orders SET ${field}_attempts = 0, ${field}_code = ? WHERE id = ? AND status = ? AND ${field}_attempts >= ?`, code, orderId, state, MAX_CODE_ATTEMPTS)
+      : run(`UPDATE orders SET ${field}_attempts = 0 WHERE id = ? AND status = ? AND ${field}_attempts >= ?`, orderId, state, MAX_CODE_ATTEMPTS);
+    if (Number(r.changes) !== 1) fail(409, 'not_locked', 'Dieser Code ist nicht gesperrt.');
+    event(orderId, `${label}-Sperre vom Support aufgehoben${renew ? ' – neuer Code erzeugt' : ''}`);
+    inTx();
+  });
+  // Ab hier ist alles gespeichert
+  const driver = rideDriverId(o);
+  if (field === 'pickup') notify(o.customer_id, renew
+    ? { orderId, type: 'code_unlocked', title: 'Neuer Abholcode', body: `Für „${o.title}“ gibt es einen neuen Abholcode. Du findest ihn im Auftrag – gib ihn an den Verkäufer weiter. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true }
+    : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Abholcode wieder eingegeben werden.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
+  else notify(o.customer_id, renew
+    ? { orderId, type: 'code_unlocked', title: 'Neuer Übergabecode', body: `Für „${o.title}“ gibt es einen neuen Übergabecode. Zeige ihn dem Fahrer erst, wenn du deinen Gegenstand geprüft hast. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true }
+    : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Übergabecode wieder eingegeben werden.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
+  if (driver) notify(driver, { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kannst du den ${label} wieder eingeben${renew ? ' – es gibt einen neuen Code, der alte gilt nicht mehr' : ''}.`, link: { screen: 'driver/ride' }, important: true });
+  return getOrder(orderId);
+}
+
 export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = ownRide(auth, orderId, ['at_pickup']);
   checkCode(o, b.code, 'pickup');
