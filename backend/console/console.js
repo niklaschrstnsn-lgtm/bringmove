@@ -1087,12 +1087,35 @@
     return card;
   }
 
+  /* Code-Sperre (3 Fehlversuche): Support kann die Fehlversuche zurücksetzen oder einen neuen Code erzeugen (Recht orders.manage).
+   * Die Konsole sieht nie einen Code; ein neuer Code geht nur an den Kunden in der App. */
+  function codeLockCard(o) {
+    const locked = [o.status === 'at_pickup' && o.codeLock.pickup ? 'pickup' : null, o.status === 'at_dropoff' && o.codeLock.delivery ? 'delivery' : null].filter(Boolean);
+    if (!locked.length) return null;
+    return locked.map(field => {
+      const label = field === 'pickup' ? 'Abholcode' : 'Übergabecode';
+      const send = (newCode) => {
+        const q = newCode
+          ? `Neuen ${label} erzeugen? Der alte Code gilt dann nicht mehr. Der Kunde sieht den neuen Code in der App${field === 'pickup' ? ' und gibt ihn an den Verkäufer weiter' : ''}.`
+          : `Fehlversuche für den ${label} zurücksetzen? Der bisherige Code gilt weiter.`;
+        if (confirm(q)) act(() => api('POST', `/staff/orders/${encodeURIComponent(o.id)}/unlock-code`, { field, newCode }), newCode ? `Neuer ${label} erzeugt` : 'Code-Eingabe wieder frei');
+      };
+      return el('div', { class: 'card', id: 'code-lock-' + field }, el('h2', {}, `${label} gesperrt`, ' ', pill('3 Fehlversuche', 'red')),
+        el('p', { class: 'small' }, 'Der Code wurde dreimal falsch eingegeben. Bitte kläre vorher mit Kunde und Fahrer, was passiert ist.'),
+        can('orders.manage')
+          ? el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
+            el('button', { onclick: () => send(false) }, 'Fehlversuche zurücksetzen'),
+            el('button', { class: 'secondary', onclick: () => send(true) }, 'Neuen Code erzeugen'))
+          : el('p', { class: 'muted small' }, 'Aufheben kann nur, wer das Recht „Aufträge bearbeiten“ hat (ab Support).'));
+    });
+  }
+
   async function orderDetail(oid) {
     const o = await api('GET', '/staff/orders/' + encodeURIComponent(oid));
     const refunds = can('payouts.manage') ? await refundCard(o) : null;
     return [el('a', { href: '#/orders', class: 'small' }, '← Alle Aufträge'), el('h1', { style: 'margin-top:8px' }, o.title, ' ', pill(o.statusLabel, 'blue')),
       el('div', { class: 'cols' },
-        el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
+        el('div', {}, codeLockCard(o), el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
           el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),
         el('div', {}, el('div', { class: 'card' }, el('dl', { class: 'kv' }, el('dt', {}, 'Kategorie'), el('dd', {}, o.category), el('dt', {}, 'Termin'), el('dd', {}, `${o.date}, ${o.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${o.from} → ${o.to}`),
           el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, euro(o.priceCents)),

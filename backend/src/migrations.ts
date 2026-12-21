@@ -412,6 +412,13 @@ export const MIGRATIONS: Migration[] = [
       )`);
     },
   },
+  {
+    // Neuer Abholcode durch den Support: Der Verkäufer hat per SMS nur den alten Code – ab dann gibt ihn der Kunde weiter (codeVia)
+    id: '2026-12-20-01-pickup-code-renewed',
+    up: db => {
+      db.exec('ALTER TABLE orders ADD COLUMN pickup_code_renewed_at INTEGER');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

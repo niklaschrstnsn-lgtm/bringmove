@@ -1,4 +1,5 @@
 /* Fachliche Regeln und Konstanten von BringMove */
+import { randomInt } from 'node:crypto';
 import { plz } from './plz.ts';
 
 export class HttpError extends Error {
@@ -127,6 +128,8 @@ export function dayLabel(date: string) {
 }
 export const money = (cents: number) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
 export const code6 = () => String(100000 + Math.floor(Math.random() * 900000));
+/** 6-stelliger Code aus kryptografisch sicherem Zufall (für vom Support neu erzeugte Abhol- und Übergabecodes) */
+export const secureCode6 = () => String(randomInt(100000, 1000000));
 export const shortName = (first: string, last: string) => `${first} ${last.charAt(0)}.`;
 
 /** Luftlinie in km */
