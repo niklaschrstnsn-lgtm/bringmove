@@ -147,17 +147,13 @@ export async function logout(page: Page) {
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
 export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
-  // Übersicht („Transport anfragen“), sonst Gäste-Menü („Lieferung buchen“) – nur das tatsächlich klickbare Element
+  // Übersicht („Transport anfragen“) – nur das tatsächlich klickbare Element
   const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
   let done = false;
   for (const el of all) {
     if (await el.click({ trial: true, timeout: 1500 }).then(() => true, () => false)) { await el.click(); done = true; break; }
   }
-  if (!done) {
-    // Gäste-Startseite: Buchen steht im Menü oben rechts
-    await page.getByRole('button', { name: 'Menü öffnen' }).filter({ visible: true }).last().click();
-    await page.getByRole('button', { name: 'Lieferung buchen' }).filter({ visible: true }).last().click();
-  }
+  if (!done) throw new Error('Kein Buchungseinstieg gefunden');
   await fillRequest(page, title, opts);
   // Preis-Orientierung für Kunden vor dem Veröffentlichen
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();

@@ -1,8 +1,9 @@
 /*
  * BringMove-Startseite für Gäste (neues Design 21.12.2026, ohne Tab-Leiste, ohne Scrollen):
  * Logo + Menü, Willkommen, Bild-Karussell, „Konto erstellen“, „Anmelden“, Hilfe.
- * Alles Weitere (Lieferung buchen, Marktplatz, Auto-Kurier zum Festpreis, Registrierung als
- * Kurier/Unternehmen, Hilfe, Datenschutz) steht im Menü oben rechts.
+ * Kein Menü, kein Umschauen ohne Konto (Wunsch Eigentümer 21.12.2026): Buchen, Marktplatz und
+ * Festpreis-Kuriere gibt es nach der Anmeldung. Kurier/Unternehmen wählt man bei „Konto erstellen“.
+ * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
 import { useRef, useState, type ComponentRef } from 'react';
@@ -10,8 +11,8 @@ import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-n
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Icon, T, ToastView, MAX_W } from './ui';
-import { Logo, MenuSheet, useMenu } from './Start';
+import { T, ToastView, MAX_W } from './ui';
+import { Logo } from './Start';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 
@@ -27,11 +28,9 @@ export function StartPage() {
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
-  const menu = useMenu();
   const [slide, setSlide] = useState(0);
   const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const show = (i: number) => { setSlide(i); pager.current?.scrollTo({ x: i * width, animated: true }); };
-  const book = () => router.push('/customer/request'); // bestehender Buchungsablauf mit Anmeldung am Ende
 
   return (
     <View style={{ flex: 1, backgroundColor: C.navy, alignItems: 'center' }}>
@@ -53,10 +52,9 @@ export function StartPage() {
           <Rect x="0" y="0" width="100%" height="100%" fill="url(#bottom)" />
         </Svg>
 
-        {/* Kopf: Logo links, Menü rechts */}
-        <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Logo height={46} />
-          <Pressable onPress={menu.show} hitSlop={10} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu" size={30} /></Pressable>
+        {/* Kopf: Logo mittig (kein Menü mehr, Wunsch Eigentümer 21.12.2026) */}
+        <View style={{ paddingTop: insets.top + 14, alignItems: 'center' }}>
+          <Logo height={50} />
         </View>
         <View pointerEvents="none" style={{ paddingHorizontal: 24, paddingTop: 26, gap: 10 }}>
           <T w="extrabold" size={34} color={C.navy} center style={{ letterSpacing: -0.8, lineHeight: 39 }}>Willkommen bei{'\n'}BringMove</T>
@@ -97,7 +95,6 @@ export function StartPage() {
           </View>
         </View>
       </View>
-      <MenuSheet open={menu.open} onClose={menu.hide} onBook={book} />
       <ToastView />
     </View>
   );

@@ -7,10 +7,12 @@ import { C, F } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { get, type Case } from '@/lib/api';
 import { FAQ, FAQ_ICONS, FaqItem } from '@/lib/faq';
+import { openLegal, useTermsLive } from '@/lib/legal';
 
 export const CASE_STEPS = ['Eingegangen', 'Wird geprüft', 'Rückfrage erforderlich', 'In Prüfung', 'Abgeschlossen'];
 export default function Help() {
   const { token, me } = useSession();
+  const termsLive = useTermsLive();
   const [q, setQ] = useState('');
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: !!token });
   const hits = q.trim() ? Object.values(FAQ).flat().filter(([a, b]) => (a + b).toLowerCase().includes(q.trim().toLowerCase())) : [];
@@ -26,6 +28,13 @@ export default function Help() {
       <Button label="Problem melden" onPress={() => router.push('/problem')} />
       {token && <Button label="Chat mit dem Support" kind="outline" onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />}
       {!!cases.data?.length && <><SectionHeader title="Deine Fälle" /><List>{cases.data.map(c => <Row key={c.id} icon="doc" label={<View><T w="semibold">Fall-Nr. {c.id}</T><T size={13} color={C.muted}>{c.orderTitle} · {CASE_STEPS[c.step]}</T></View>} onPress={() => router.push(`/case/${c.id}`)} />)}</List></>}
+      {/* Rechtliches: von der Startseite aus über „Hilfe“ mit zwei Tipps erreichbar */}
+      <SectionHeader title="Rechtliches" />
+      <List>
+        <Row icon="doc" label="Impressum" onPress={() => openLegal('impressum')} />
+        <Row icon="shield" label="Datenschutzerklärung" onPress={() => openLegal('datenschutz')} />
+        {termsLive && <Row icon="doc" label="AGB" onPress={() => openLegal('agb')} />}
+      </List>
     </Screen>
   );
 }
