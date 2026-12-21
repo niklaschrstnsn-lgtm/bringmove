@@ -393,7 +393,7 @@ Jede Phase wird einzeln freigegeben; Migrationen gibt der Eigentümer einzeln fr
 | 4 | **Montage:** Die Kundschaft wählt zwischen „Fahrer mit Aufbauhilfe“ und „eigenständiger Monteur“. Beide Leistungen dürfen nicht gleichzeitig gebucht und berechnet werden. |
 | 5 | **Servicepauschale:** 2 € einmal pro Projekt, unabhängig von der Anzahl der Teile – und nur, wenn tatsächlich ein Transport über BringMove vermittelt wird. Projekt ohne Transport (z. B. Kauf + Selbstabholung + eigenständiger Monteur): keine Servicepauschale. **Abgelöst durch das Provisionsmodell (9.3):** keine Servicepauschale mehr; bei kombinierten Aufträgen 8 % je Anbieterbetrag. |
 | 6 | **Reihenfolge:** (1) Transport tatsächlich starten · (2) parallel den Prototyp fertigstellen (Phase 4b, 5, 6) · (3) danach das gemeinsame Backend-Fundament · (4) Montage als erste neue Kategorie · (5) weitere Kategorien später. |
-| 7 | **Stellungnahmefrist bei Rückforderungen an Fahrer:** Standardfrist **7 Kalendertage** für die Stellungnahme des Fahrers, bevor das Team über eine Rückforderung endgültig entscheidet. **Im Code noch nicht als Standard umgesetzt:** Seit PR #104 trägt das Team die Frist je Fall ein (`statementDays`), die Einstellung `CLAIM_STATEMENT_DAYS` ist leer. Die Umsetzung (Einstellung oder Code-Standard, Zählweise der Frist) braucht eine eigene Freigabe. Die Fahrerklausel bleibt anwaltlich zu prüfen (`HUMAN_TASKS.md` H-21, `LEGAL_CHECKLIST.md` R-14). |
+| 7 | **Stellungnahmefrist bei Rückforderungen an Fahrer:** Standardfrist **7 Kalendertage** für die Stellungnahme des Fahrers, bevor das Team über eine Rückforderung endgültig entscheidet. **Im Code noch nicht als Standard umgesetzt:** Seit PR #104 trägt das Team die Frist je Fall ein (`statementDays`), die Einstellung `CLAIM_STATEMENT_DAYS` ist leer. Umsetzungsregeln am 21.12.2026 festgelegt (Zählweise bis 23:59 Uhr des 7. Folgetags, nur verlängern, fester Wert im Code, keine neue Frist nach Widerspruch – `DECISIONS.md`); die technische Umsetzung braucht eine eigene Freigabe. Die Fahrerklausel bleibt anwaltlich zu prüfen (`HUMAN_TASKS.md` H-21, `LEGAL_CHECKLIST.md` R-14). |
 
 ### 9.2 Frühere Beschlüsse, auf die dieser Plan aufbaut
 
@@ -429,7 +429,7 @@ Löst die bisherigen Transportgebühren (10 % vom Fahrerpreis + 2,00 € Service
 
 **Unterschied zum bisherigen Modell:** Bisher wurden 10 % vom Fahrerpreis abgezogen (der Fahrer erhielt 90 %), und der Kunde zahlte zusätzlich 2,00 €. Künftig erhält der Anbieter den vollen gewünschten Betrag, und der Kunde zahlt Anbieterbetrag + 8 %.
 
-**Für die Umsetzung noch festzulegen** (nicht entschieden): Rundung auf Cent, Darstellung auf Belegen, Verhältnis zu den bestehenden Mindestpreisen. Rechnerische Folgen mit den bisherigen Annahmen: [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md), Abschnitt 4.
+**Für die Umsetzung festgelegt (21.12.2026, `DECISIONS.md`):** kaufmännische Rundung auf den Cent; Modell beim Anlegen des Auftrags festgelegt; Mindestpreis für den Anbieterbetrag; anteilige Erstattung der Provision; Kundenbeleg nur mit Endpreis; Aktivierung nach dem Pilot, vor dem Start mit echtem Geld. Umsatzsteuer und Belegform bleiben beim Steuerberater offen (E-12). Rechnerische Folgen mit den bisherigen Annahmen: [Wirtschaftlichkeit](ALL_IN_ONE_WIRTSCHAFT.md), Abschnitt 4.
 
 **Arbeitsregel:** Vor jeder Änderung einen konkreten Arbeitsplan vorlegen und die Freigabe abwarten. Keine eigenmächtigen Umbauten, keine Überschreibung bestehender Funktionen, keine ungefragten Merges oder Deployments.
 
