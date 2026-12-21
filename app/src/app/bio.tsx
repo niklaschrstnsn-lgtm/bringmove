@@ -19,7 +19,7 @@ export default function Bio() {
     <Screen header={<HeaderSub title="Über mich" />}>
       <T color={C.muted}>{driver
         ? 'Kunden sehen diesen Text bei deinen Angeboten und in deinem Profil. Erzähl kurz, wer du bist und wie du arbeitest.'
-        : 'Käufer und Verkäufer im Marktplatz sehen diesen Text in deinem Profil.'}</T>
+        : 'Andere Nutzer sehen diesen Text in deinem Profil.'}</T>
       <Field label="Über mich" value={v} onChangeText={t => setV(t.slice(0, MAX))} multiline
         placeholder={driver ? 'z. B. Ich fahre seit Jahren Transporter, packe gern mit an und behandle Möbel wie meine eigenen.' : 'z. B. Ich verkaufe gut erhaltene Sachen aus unserem Haushalt – nichtrauchend, schnelle Antwort.'} />
       <T size={13} color={v.length >= MAX ? C.red : C.muted} style={{ textAlign: 'right' }}>{v.length} / {MAX}</T>

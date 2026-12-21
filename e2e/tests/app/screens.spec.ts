@@ -12,7 +12,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await verifyCustomer(page);
 
   // Plus in der Leiste: Auswahl Transport oder Verkauf
-  await btn(page, 'Anfragen: Transport oder Verkauf').click();
+  await btn(page, /^Anfragen:/).click();
   await expect(page.getByText('Was möchtest du machen?').filter({ visible: true })).toBeVisible();
   await btn(page, 'Transport anfragen').click();
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();

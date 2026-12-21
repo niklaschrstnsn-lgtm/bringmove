@@ -1,6 +1,7 @@
 /* Marktplatz: Standort & Umkreis – eigene Seite wie bei Kleinanzeigen.
  * Oben Ort suchen (PLZ oder Ortsname), darunter die Karte, unten Schieberegler für den Umkreis: der Kreis wächst beim Ziehen mit.
  * „Anwenden“ speichert in den gemeinsamen Marktplatz-Standort (lib/market.ts) und geht zurück. */
+import { MarketSoon } from '@/components/MarketSoon';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
@@ -10,13 +11,13 @@ import { Icon } from '@/components/Icon';
 import { RadiusMap } from '@/components/RadiusMap';
 import { C } from '@/lib/theme';
 import { get } from '@/lib/api';
-import { setMarketPlace, useMarketPlace } from '@/lib/market';
+import { setMarketPlace, useMarketPlace, marketLive } from '@/lib/market';
 import { usePlace, zipOk } from '@/lib/places';
 
 const STEPS = [1, 2, 5, 10, 15, 25, 50, 100];
 type Town = { name: string; state: string; zip: string; zipCount: number };
 
-export default function MarketLocation() {
+function MarketLocation() {
   const cur = useMarketPlace();
   const [zip, setZip] = useState(cur.zip);
   const [text, setText] = useState('');
@@ -104,3 +105,6 @@ function RadiusSlider({ value, onChange }: { value: number; onChange: (v: number
     </View>
   );
 }
+
+/** Marktplatz vorerst aus: nur „Bald verfügbar“ */
+export default function MarketLocationGate() { return marketLive() ? <MarketLocation /> : <MarketSoon />; }

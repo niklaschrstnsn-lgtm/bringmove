@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
+import { marketLive } from '@/lib/market';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
 import { dmy, floorLabel } from '@/lib/format';
@@ -30,12 +31,14 @@ export default function Profile() {
   const group = (title: string) => <T w="bold" size={13} color={C.muted} style={{ letterSpacing: 0.6, marginTop: 6, marginBottom: -6 }}>{title.toUpperCase()}</T>;
   const menu = (
     <>
-      {group(me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz')}
+      {group(marketLive() ? (me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz') : me?.role === 'customer' ? 'Postfach & Aufträge' : 'Postfach')}
       <List>
         <Row icon="mail" label="Postfach" right={(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0) ? <T w="bold" size={14} color={C.blue}>{(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0)} neu</T> : undefined} onPress={() => router.push('/inbox')} />
         {me?.role === 'customer' && <Row icon="doc" label="Meine Aufträge & Belege" onPress={() => router.navigate('/customer/orders' as any)} />}
-        <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
-        <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
+        {marketLive() ? <>
+          <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
+          <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
+        </> : <Row icon="tag" label="Marktplatz" right={<Soon long />} />}
       </List>
       {group('Einstellungen')}
       <List>

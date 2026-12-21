@@ -1,5 +1,6 @@
 /* Marktplatz: Artikel einstellen oder bearbeiten (Biete/Suche → Fotos → Angaben → Preis → Standort und Übergabe).
  * Fotos: mehrere auf einmal wählen, einzeln drehen/zuschneiden/verschieben (components/PhotoEditor.tsx, lib/photos.ts). */
+import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -15,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WEIGHTS } from '@/lib/format';
 import { usePlace } from '@/lib/places';
 import { ZipField } from '@/components/ZipField';
-import { useMarketMeta } from '@/lib/market';
+import { useMarketMeta, marketLive } from '@/lib/market';
 
 type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L' | '';
   pickup: boolean; bringmove: boolean; quantity: string; trade: boolean; weight: string; attrs: Record<string, string> };
@@ -41,7 +42,7 @@ function fromDraft(d: Record<string, any>, home?: string): Form {
     weight: d.weight ?? '', attrs: d.attrs ?? {} };
 }
 
-export default function Sell() {
+function Sell() {
   const { id, kind, draft } = useLocalSearchParams<{ id?: string; kind?: string; draft?: string }>();
   const existing = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`), enabled: !!id });
   const saved = useQuery({ queryKey: ['market-draft', draft], queryFn: () => get<MarketDraft>(`/market/drafts/${draft}`), enabled: !!draft && !id, gcTime: 0 });
@@ -219,3 +220,6 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
     </Screen>
   );
 }
+
+/** Marktplatz vorerst aus: nur „Bald verfügbar“ */
+export default function SellGate() { return marketLive() ? <Sell /> : <MarketSoon />; }

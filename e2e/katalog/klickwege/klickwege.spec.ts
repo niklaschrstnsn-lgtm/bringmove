@@ -3,7 +3,10 @@
  * Ein Weg, der scheitert, wird protokolliert; die übrigen laufen weiter. Kein Test – nur Dokumentation des Ablaufs. */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { Weg, klickbar } from './weg';
-import { open, back, verifyCustomer, onboardDriver, login, logout, email, fill, withPhoto, itemBasics, pickSlot, skipBoost, PASSWORD } from '../../tests/app/helpers';
+import { open, back, verifyCustomer, onboardDriver, login, logout, email, fill, withPhoto, itemBasics, pickSlot, skipBoost, PASSWORD, marketPreview } from '../../tests/app/helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 const B = (page: Page, name: string | RegExp, exact = typeof name === 'string') => page.getByRole('button', { name, exact }).filter({ visible: true });
 const TAB = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).filter({ visible: true });
@@ -56,7 +59,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   await abschnitt(w, async () => {
     await w.tippe('Übersicht', 'Tippen auf „Aufträge“ in der Leiste', TAB(page, 'Aufträge'));
     await w.tippe('Aufträge (Laufend / Vergangen), noch leer', 'Tippen auf „Markt“', TAB(page, 'Marktplatz'));
-    await w.tippe('Marktplatz mit Suchkopf, Schnellfiltern und Kategorien', 'Tippen auf den Mittelknopf „Anfragen“', B(page, 'Anfragen: Transport oder Verkauf'));
+    await w.tippe('Marktplatz mit Suchkopf, Schnellfiltern und Kategorien', 'Tippen auf den Mittelknopf „Anfragen“', B(page, /^Anfragen:/));
     await w.bild('Auswahl „Was möchtest du machen?“: Transport anfragen (Hauptfunktion), Artikel verkaufen oder Gesuch aufgeben', 'Schließen und „Nachrichten“ antippen');
     await page.keyboard.press('Escape').catch(() => {});
     const abbr = page.getByRole('button', { name: /^(Abbrechen|Schließen)$/ }).filter({ visible: true });
@@ -218,7 +221,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   // ── 11 Verkaufen mit Entwurf
   w = new Weg(page, '11-verkaufen-entwurf', 'Artikel verkaufen: als Entwurf speichern, später veröffentlichen', 'Kunde als Verkäufer');
   await abschnitt(w, async () => {
-    await w.tippe('Übersicht', 'Tippen auf den Mittelknopf „Anfragen“', B(page, 'Anfragen: Transport oder Verkauf'));
+    await w.tippe('Übersicht', 'Tippen auf den Mittelknopf „Anfragen“', B(page, /^Anfragen:/));
     await w.tippe('Auswahl', 'Tippen auf „Artikel verkaufen“', B(page, 'Artikel verkaufen'));
     await withPhoto(page, () => klick(B(page, 'Fotos hinzufügen')));
     await fill(page, 'Titel', 'Eichenkommode mit drei Schubladen');
@@ -291,9 +294,11 @@ async function onboardSchritte(page: Page, w: Weg) {
   await fill(page, 'Kennzeichen', 'DA-E 2026');
   await w.tippe('Fahrzeug: Marke/Modell aus dem Katalog oder „Anderes Fahrzeug“, Kennzeichen', 'Tippen auf „Weiter“', B(page, /^Weiter/, false));
   await sieht(page, 'Hast du ein Gewerbe angemeldet?');
-  await klick(B(page, 'Noch nicht'));
+  await klick(B(page, 'Reiche ich nach'));
   await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert|private Haftpflichtversicherung/ }).filter({ visible: true }).click();
-  await w.tippe('Gewerbe & Versicherung (Kleingewerbe nötig, Nachweis kann nachgereicht werden)', 'Tippen auf „Zur Prüfung einreichen“', B(page, 'Zur Prüfung einreichen'));
+  await page.getByRole('checkbox', { name: /gesetzliche Pflichten/ }).filter({ visible: true }).click();
+  await page.getByRole('checkbox', { name: /Ich bin selbstständig tätig/ }).filter({ visible: true }).click();
+  await w.tippe('Gewerbe, Versicherung & Eigenverantwortung (Gewerbe ja/nachreichen/ohne, zwei Pflicht-Bestätigungen)', 'Tippen auf „Zur Prüfung einreichen“', B(page, 'Zur Prüfung einreichen'));
 }
 // onboardDriver bleibt als Rückfall importiert, falls die Schritte sich ändern
 void onboardDriver;

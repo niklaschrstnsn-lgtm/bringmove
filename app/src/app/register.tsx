@@ -247,6 +247,8 @@ export default function Register() {
           </Pressable>
         )}
 
+        {kind === 'driver' && <Info tone="grey">Hinweis: Wenn du regelmäßig Lieferungen gegen Bezahlung übernimmst, brauchst du in Deutschland in der Regel ein Kleingewerbe (online meist in etwa 15 Minuten erledigt). Du handelst bei BringMove auf eigene Rechnung – Preis, Zeiten und Aufträge bestimmst du selbst.</Info>}
+
         {beta && (codeOpen || betaCode
           ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.')} />
           : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}

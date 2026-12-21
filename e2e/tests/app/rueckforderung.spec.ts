@@ -27,7 +27,7 @@ async function setup(page: Page) {
     const up = async (t: string) => (await R('POST', '/uploads', t, { __file: photo, mime: 'image/jpeg' })).id;
     const c = await account('customer', 'Kim');
     const d = await account('driver', 'Dana');
-    await R('POST', '/driver/onboarding', d.token, { trade: 'registered', tradePhotoId: await up(d.token), insuranceConfirmed: true, firstName: 'Dana', lastName: 'Rueck', birthDate: '12.03.1994',
+    await R('POST', '/driver/onboarding', d.token, { trade: 'registered', tradePhotoId: await up(d.token), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Dana', lastName: 'Rueck', birthDate: '12.03.1994',
       vehicleType: 'Kombi', vehiclePlate: 'DA-RF 18', idPhotoIds: [await up(d.token), await up(d.token)], licensePhotoIds: [await up(d.token), await up(d.token)], selfiePhotoId: await up(d.token) });
     await R('POST', '/driver/online', d.token, { online: true });
     const meta = await R('GET', '/meta');

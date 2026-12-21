@@ -1,7 +1,10 @@
 /* Anzeigen-Ausbau: mehrere Fotos auf einmal, Foto bearbeiten (drehen, zuschneiden, Titelbild), Angaben je Kategorie,
  * Anzahl, Gewicht, Werbung (Top-Anzeige, Testzahlung), Gesuch aufgeben und beantworten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics, sell, skipBoost } from './helpers';
+import { open, register, verifyCustomer, logout, email, watchErrors, btn, fill, back, PHOTO, itemBasics, sell, skipBoost, marketPreview } from './helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {

@@ -27,7 +27,7 @@ async function lockedPickup(request: APIRequestContext) {
   const staff = { authorization: 'Bearer ' + (await ok(request.post('/api/staff/login', { data: OWNER }))).token };
   const c = await account(request, 'customer', 'Lena');
   const d = await account(request, 'driver', 'Timo');
-  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, firstName: 'Timo', lastName: 'Sperre', birthDate: '12.03.1994',
+  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Timo', lastName: 'Sperre', birthDate: '12.03.1994',
     vehicleType: 'Kombi', vehiclePlate: 'DA-CS 42', idPhotoIds: [await upload(request, d), await upload(request, d)], licensePhotoIds: [await upload(request, d), await upload(request, d)], selfiePhotoId: await upload(request, d) } }));
   await ok(request.post(`/api/staff/drivers/${me.id}/verify`, { headers: staff, data: {} }));
   const dme = await ok(request.get('/api/me', { headers: d }));

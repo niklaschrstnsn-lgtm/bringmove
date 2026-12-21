@@ -1,7 +1,7 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
  * Neues Design (21.12.2026): Kopf (Logo, Glocke, Profilbild) · Suchfeld · Begrüßungskarte mit „Transport anfragen“
- * · Kacheln (Transport, Marktplatz, Festpreis; Shops/Montage/Services „Bald“)
+ * · Kacheln (Transport, Marktplatz – vorerst „Bald“, Festpreis; Shops/Montage/Services „Bald“), Suchfeld nur mit Marktplatz
  * · nächste Aufgabe · laufende Aufträge · Auto-Kurier zum Festpreis · Start-Region.
  */
 import { useState } from 'react';
@@ -18,6 +18,7 @@ import { Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
+import { marketLive } from '@/lib/market';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName, greeting } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
@@ -170,7 +171,7 @@ function Tiles({ onBook }: { onBook: () => void }) {
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Tile icon="truck" label="Transport" onPress={onBook} />
-        <Tile icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
+        {marketLive() ? <Tile icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} /> : <Tile icon="store" label="Marktplatz" soon />}
         <Tile icon="car" label="Festpreis" onPress={() => router.push('/listings')} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -208,7 +209,7 @@ export function CustomerHome() {
     <View style={{ flex: 1, backgroundColor: BG }}>
       <Header />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
-        <SearchBar />
+        {marketLive() && <SearchBar />}
         <FadeIn><Welcome title={greeting(now, me.firstName)} onBook={book} /></FadeIn>
         <FadeIn delay={60}><Tiles onBook={book} /></FadeIn>
 

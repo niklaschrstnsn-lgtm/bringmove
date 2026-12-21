@@ -1,7 +1,10 @@
 /* Marktplatz: Filter (Preis, Zustand, Umkreis), Suchauftrag speichern, Benachrichtigung bei neuem Treffer,
  * Kontaktdaten-Hinweis im Marktplatz-Chat */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox, sell, skipBoost } from './helpers';
+import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox, sell, skipBoost, marketPreview } from './helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 async function press(page: Page, name: string | RegExp) {
   for (let i = 0; ; i++) {

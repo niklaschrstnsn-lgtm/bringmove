@@ -29,7 +29,7 @@ async function deliveredRide(request: APIRequestContext) {
   const staff = { authorization: 'Bearer ' + (await ok(request.post('/api/staff/login', { data: OWNER }))).token };
   const c = await account(request, 'customer', 'Klara');
   const d = await account(request, 'driver', 'Dario');
-  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, firstName: 'Dario', lastName: 'Erstattung', birthDate: '12.03.1994',
+  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Dario', lastName: 'Erstattung', birthDate: '12.03.1994',
     vehicleType: 'Kombi', vehiclePlate: 'DA-RF 17', idPhotoIds: [await upload(request, d), await upload(request, d)], licensePhotoIds: [await upload(request, d), await upload(request, d)], selfiePhotoId: await upload(request, d) } }));
   await ok(request.post(`/api/staff/drivers/${me.id}/verify`, { headers: staff, data: {} }));
   const dme = await ok(request.get('/api/me', { headers: d }));

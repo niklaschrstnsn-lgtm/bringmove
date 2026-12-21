@@ -1,9 +1,9 @@
 /* Tab-Leiste.
- * Kunden: Aufträge · Markt · großer Mittelknopf „Anfragen“ · Nachrichten · Profil. Die Übersicht (index) steht nicht in der Leiste:
- * dort ist kein Punkt aktiv; erneutes Tippen auf den aktiven Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl
- * Transport anfragen / Artikel verkaufen. Benachrichtigungen im Postfach oben rechts (/inbox).
- * Fahrer: Start · Aufträge · „Meine Fahrt“ · Markt · Profil, Nachrichten + Benachrichtigungen im Postfach oben rechts.
- * „Markt“ ist ein eigener Tab ((tabs)/market) – die Leiste bleibt im Marktplatz sichtbar. */
+ * Kunden: Start · Aufträge · großer Mittelknopf „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
+ * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
+ * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz/Dienstleistungen „Bald“).
+ * Benachrichtigungen über die Glocke oben rechts (/inbox).
+ * Kuriere: Start · Aufträge · „Meine Fahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { Soon } from './Soon';
 import { Icon, IconFill, type IconName } from './Icon';
 import { MAX_W, Sheet, T } from './ui';
 import { useSession } from '@/lib/session';
+import { marketLive } from '@/lib/market';
 
 /** Props wie BottomTabBarProps im Expo Router (SDK 58): Tabs werden über navigateToTab(routeKey) gewechselt */
 type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigateToTab: (routeKey: string) => void; role: 'customer' | 'driver'; disabled?: string[]; midIdle?: boolean };
@@ -23,9 +24,10 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   const active = state.routes[state.index]?.name;
   const [pick, setPick] = useState(false);
   const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings') => { setPick(false); router.push(path); };
+  const market = marketLive();
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
-    { name: 'orders', label: 'Aufträge', icon: 'box' },
-    { name: 'market', label: 'Markt', icon: 'store' },
+    ...(market ? [{ name: 'orders', label: 'Aufträge', icon: 'box' as const }, { name: 'market', label: 'Markt', icon: 'store' as const }]
+      : [{ name: 'index', label: 'Start', icon: 'home' as const, fill: 'home' as const }, { name: 'orders', label: 'Aufträge', icon: 'box' as const }]),
     { name: 'new', label: 'Anfragen', icon: 'plus' },
     { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
@@ -33,7 +35,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     { name: 'index', label: 'Start', icon: 'home', fill: 'home' },
     { name: 'orders', label: 'Aufträge', icon: 'box' },
     { name: 'ride', label: 'Meine\nFahrt', icon: 'wheel' },
-    { name: 'market', label: 'Markt', icon: 'tag' },
+    market ? { name: 'market', label: 'Markt', icon: 'tag' } : { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
   ];
   const go = (name: string) => {
@@ -55,7 +57,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
         if (i === 2) {
           const idle = role === 'driver' && (midIdle || off) && !on;
           return (
-            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', marginTop: -20, gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? 'Anfragen: Transport oder Verkauf' : it.label.replace('\n', ' ')}>
+            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', marginTop: -20, gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
               <View style={[{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue, shadowColor: C.navy, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
                 idle && { backgroundColor: '#fff', borderWidth: 2, borderColor: off ? '#DDE2EC' : '#C8D0E2', shadowOpacity: 0 }]}>
                 <Icon name={it.icon} size={30} color={idle ? (off ? C.disabled : C.navySoft) : '#fff'} />
@@ -79,9 +81,12 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     <Sheet visible={pick} onClose={() => setPick(false)} title="Was möchtest du machen?">
       <T color={C.muted}>Wähle aus, wie BringMove dir helfen soll.</T>
       <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – geprüfte Kuriere holen es ab und liefern." onPress={() => choose('/customer/request')} />
-      <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
-      <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
+      {market && <>
+        <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
+        <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
+      </>}
       <Choice icon="car" title="Auto-Kurier zum Festpreis" text="Feste Preise von Kurieren mit Auto – direkt buchen oder vorher anschreiben." onPress={() => choose('/listings')} />
+      {!market && <Choice icon="tag" title="Marktplatz" text="Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung." soon />}
       <Choice icon="wrench" title="Dienstleistung buchen" text="Montage, Reinigung, Alltagshilfe." soon />
     </Sheet>
     </>

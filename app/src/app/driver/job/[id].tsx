@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ContractNotice } from '@/components/ContractNotice';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MODE_LABEL, type Mode } from '@/components/Modes';
@@ -37,6 +38,7 @@ function JobBody({ o }: { o: Order }) {
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>
+        <ContractNotice variant="offer" />
         <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers, ...(mode ? { mode } : {}) }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>

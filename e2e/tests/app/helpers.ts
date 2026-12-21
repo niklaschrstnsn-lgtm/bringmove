@@ -20,6 +20,11 @@ export async function open(page: Page) {
   await page.goto('/');
   await expect(page.getByText('Du hast Fragen?').last()).toBeVisible({ timeout: 30_000 });
 }
+/** Marktplatz ist vorerst aus (nur „Bald verfügbar“, Wunsch Eigentümer 21.12.2026). Die Demo zeigt ihn für die
+ *  Marktplatz-Klicktests, wenn der Gerätespeicher bringmove.preview.market = 1 ist – vor open() aufrufen. */
+export async function marketPreview(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
+}
 export const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).last();
 /** Zurück-Pfeil im Kopf (exakt, sonst trifft es z. B. „Buchung zurückziehen“) */
 export async function back(page: Page) {
@@ -96,7 +101,7 @@ export async function login(page: Page, mail: string) {
 
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
 /** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
-export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 'later', modes: string[] = ['Auto']) {
+export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto']) {
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
   await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
   await btn(page, /^Weiter/).click();
@@ -119,7 +124,7 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 
     await fill(page, 'Marke und Modell', 'Testwagen Kombi');
     await fill(page, 'Kennzeichen', 'DA-E 2026');
   }
-  // Private Fahrer: letzter Schritt „Gewerbe & Versicherung“ (Unternehmen reichen direkt ein)
+  // Private Kuriere: letzter Schritt „Gewerbe, Versicherung & Eigenverantwortung“ (Unternehmen reichen direkt ein)
   await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
   if (await btn(page, /^Weiter/).isVisible()) {
     await btn(page, /^Weiter/).click();
@@ -129,10 +134,15 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 
       await btn(page, 'Ja, angemeldet').click();
       await withPhoto(page, () => btn(page, 'Gewerbeanmeldung hochladen').click());
     } else {
-      await btn(page, 'Noch nicht').click();
+      await btn(page, trade === 'none' ? 'Nein, nur gelegentlich' : 'Reiche ich nach').click();
       await expect(page.getByText('So meldest du ein Kleingewerbe an').filter({ visible: true })).toBeVisible();
     }
     await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert|private Haftpflichtversicherung/ }).filter({ visible: true }).click();
+    // Eigenverantwortung: beide Bestätigungen sind Pflicht
+    await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    await page.getByRole('checkbox', { name: /gesetzliche Pflichten/ }).filter({ visible: true }).click();
+    await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    await page.getByRole('checkbox', { name: /Ich bin selbstständig tätig/ }).filter({ visible: true }).click();
   }
   await btn(page, 'Zur Prüfung einreichen').click();
 }
@@ -229,7 +239,7 @@ export async function home(page: Page) {
 export async function sell(page: Page, label: 'Artikel verkaufen' | 'Gesuch aufgeben' = 'Artikel verkaufen') {
   const direct = page.getByRole('button', { name: label === 'Gesuch aufgeben' ? /Gesuch aufgeben$/ : label, exact: label !== 'Gesuch aufgeben' }).filter({ visible: true });
   if (await direct.count()) { await direct.last().click(); return; }
-  await btn(page, 'Anfragen: Transport oder Verkauf').click();
+  await btn(page, /^Anfragen:/).click();
   await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last().click();
 }
 

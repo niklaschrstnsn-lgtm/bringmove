@@ -465,6 +465,14 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_apple_sub ON users(apple_sub) WHERE apple_sub IS NOT NULL');
     },
   },
+  {
+    // Kuriere in Eigenverantwortung (Wunsch Eigentümer 21.12.2026): auch ohne Gewerbe; dafür zwei Bestätigungen mit Zeitpunkt
+    // (Pflichten wie Gewerbe/Steuern selbst erfüllen · selbstständig, Verträge direkt mit Auftraggebern, BringMove vermittelt nur)
+    id: '2026-12-21-03-courier-own-responsibility',
+    up(db) {
+      addCols(db, 'drivers', ['duties_confirmed_at INTEGER', 'independent_confirmed_at INTEGER']);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

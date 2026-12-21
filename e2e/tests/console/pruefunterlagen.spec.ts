@@ -31,7 +31,7 @@ test('Fahrer reicht private Prüfunterlagen ein, Inhaber sieht sie in der Konsol
   expect((await request.get(oldPath)).status()).toBe(200);
 
   const ob = await request.post('/api/driver/onboarding', { headers: h, data: { firstName: 'Paula', lastName: 'Prüfung', birthDate: '01.02.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-PP 1',
-    idPhotoIds: [old.id, docs[0]], licensePhotoIds: [docs[1], docs[2]], selfiePhotoId: docs[3], trade: 'registered', tradePhotoId: docs[4], insuranceConfirmed: true } });
+    idPhotoIds: [old.id, docs[0]], licensePhotoIds: [docs[1], docs[2]], selfiePhotoId: docs[3], trade: 'registered', tradePhotoId: docs[4], insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true } });
   expect(ob.ok(), await ob.text()).toBeTruthy();
   expect((await request.get(oldPath)).status()).toBe(404);
   for (const id of [old.id, ...docs]) expect((await request.get(`/api/staff/files/${id}`)).status()).toBe(401);

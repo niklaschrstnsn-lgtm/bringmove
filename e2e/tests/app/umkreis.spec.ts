@@ -1,6 +1,9 @@
 /* Ganz Deutschland: Fahrer stellt Standort per PLZ und Umkreis mit Karte ein; Marktplatz-Umkreis mit Karte */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, fill, tap, back } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, fill, tap, back, marketPreview } from './helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name }).filter({ visible: true }).last().click();
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();
