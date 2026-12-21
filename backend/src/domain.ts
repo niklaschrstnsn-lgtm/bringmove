@@ -3,10 +3,10 @@ import { randomInt } from 'node:crypto';
 import { plz } from './plz.ts';
 
 export class HttpError extends Error {
-  status: number; code: string;
-  constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
+  status: number; code: string; details?: unknown;
+  constructor(status: number, code: string, message: string, details?: unknown) { super(message); this.status = status; this.code = code; this.details = details; }
 }
-export const fail = (status: number, code: string, message: string): never => { throw new HttpError(status, code, message); };
+export const fail = (status: number, code: string, message: string, details?: unknown): never => { throw new HttpError(status, code, message, details); };
 
 /** Servicegebiet Darmstadt und Umgebung – PLZ → Stadtteil mit ungefährem Mittelpunkt */
 export const DISTRICTS: Record<string, { name: string; lat: number; lng: number }> = {

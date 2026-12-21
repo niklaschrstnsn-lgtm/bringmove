@@ -45,3 +45,9 @@ export function insertDeliveredOrder(customerId: string, driverId: string, o: { 
   run(`INSERT INTO ratings (order_id, from_role, stars, created_at) VALUES (?, 'driver', 5, ?)`, oid, t + 60_000);
   return oid;
 }
+
+/** Nur für Tests: kennzeichnet die Zahlung(en) eines Auftrags als echte, eingezogene Kundenzahlung (test = 0, Anbieter ≠ „test“).
+ *  Nötig, weil die SEPA-Prüfung immer gilt und Testzahlungen nie in eine SEPA-Datei gelangen. */
+export function markPaymentReal(orderId: string) {
+  run(`UPDATE payments SET test = 0, provider = 'testbank', captured_at = COALESCE(captured_at, created_at) WHERE order_id = ?`, orderId);
+}

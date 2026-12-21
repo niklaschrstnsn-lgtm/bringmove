@@ -12,6 +12,23 @@ if (config.devOpenAdmin && !config.adminKey) console.warn('Achtung: DEV_OPEN_ADM
 
 const app = await buildApp();
 
+/* Auszahlungsschutz: Status der SEPA-Exportschlüssel melden (nie den Wert) – hält den Start nicht an.
+ * Danach Startprüfung (Fail-closed): Ist ein offener SEPA-Export nicht lesbar, startet der Server nicht.
+ * Bestandsdaten (IBANs, Zwei-Faktor-Geheimnisse) werden dabei nicht gelesen. */
+{
+  const { sepaKeyStatus } = await import('./sepa-crypto.ts');
+  const { checkOpenSepaExports } = await import('./payouts.ts');
+  const k = sepaKeyStatus();
+  if (k.status === 'ok') console.log(`SEPA-Exportschlüssel: Kennung ${k.keyId}${k.dev ? ' (Entwicklungsschlüssel – SEPA_EXPORT_KEY nicht gesetzt)' : ''}${k.previous.length ? `; frühere Schlüssel: ${k.previous.map(p => p.keyId).join(', ')}` : ''}`);
+  else console.warn(`WARNUNG: ${k.reason} Neue SEPA-Exporte werden abgelehnt (key_config), bis ein gültiger SEPA_EXPORT_KEY gesetzt ist (docs/SECURITY.md).`);
+  for (const x of k.invalidPrevious) console.warn(`WARNUNG: SEPA_EXPORT_KEY_PREVIOUS, Eintrag ${x.position}: ${x.reason} – wird nicht verwendet.`);
+  const broken = checkOpenSepaExports();
+  if (broken.length) {
+    for (const b of broken) console.error(`Abbruch: Offener SEPA-Export ${b.msgId} (${b.id}) ist nicht lesbar: ${b.error}. Er benötigt den SEPA-Exportschlüssel mit Kennung ${b.keyId}; bitte als SEPA_EXPORT_KEY oder SEPA_EXPORT_KEY_PREVIOUS setzen (docs/SECURITY.md).`);
+    process.exit(1);
+  }
+}
+
 // Erstes Inhaber-Konto der Support-Konsole aus OWNER_EMAIL/OWNER_PASSWORD (nur wenn es noch keinen Inhaber gibt)
 if (process.env.OWNER_EMAIL && process.env.OWNER_PASSWORD) {
   const { one } = await import('./db.ts');

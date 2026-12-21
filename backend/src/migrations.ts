@@ -433,6 +433,30 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS item_drafts_user ON item_drafts (user_id, updated_at)');
     },
   },
+  {
+    // Auszahlungsschutz (Variante M): gespeicherte, verschlüsselte SEPA-Exportdateien und ihre Posten.
+    // Nur neue Tabellen und Indizes – keine Änderung an bestehenden Tabellen, keine Datenänderung, keine Umschlüsselung.
+    id: '2026-12-17-02-sepa-exports',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS sepa_exports (
+        id TEXT PRIMARY KEY,
+        msg_id TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL, execution_date TEXT NOT NULL,
+        created_by_id TEXT, created_by_label TEXT NOT NULL,
+        tx_count INTEGER NOT NULL, total_cents INTEGER NOT NULL,
+        debtor_name TEXT NOT NULL, debtor_iban TEXT NOT NULL,
+        xml_enc TEXT NOT NULL, xml_sha256 TEXT NOT NULL, key_id TEXT NOT NULL,
+        fetch_count INTEGER NOT NULL DEFAULT 0, last_fetched_at INTEGER)`);
+      db.exec(`CREATE TABLE IF NOT EXISTS sepa_export_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        export_id TEXT NOT NULL REFERENCES sepa_exports(id),
+        payout_id TEXT NOT NULL UNIQUE REFERENCES payouts(id),
+        position INTEGER NOT NULL, amount_cents INTEGER NOT NULL, reference TEXT NOT NULL,
+        user_id TEXT NOT NULL, recipient_fp TEXT NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS idx_sepa_export_items_export ON sepa_export_items(export_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS idx_sepa_exports_key ON sepa_exports(key_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -531,22 +531,71 @@
     },
 
     async payouts() {
-      const list = await api('GET', '/admin/payouts');
+      const [list, sx] = await Promise.all([api('GET', '/admin/payouts'), api('GET', '/admin/sepa-exports')]);
       const S = { requested: ['beantragt', 'orange'], processing: ['in Überweisung', 'blue'], paid: ['ausgezahlt', 'green'], failed: ['fehlgeschlagen', 'red'] };
-      const set = (p, status, body) => act(() => api('POST', `/admin/payouts/${p.id}/${status}`, body), 'Status geändert');
+      const B = { echt: 'green', test: 'orange', offen: 'orange', ohne: 'orange', unklar: 'red' };
+      const st = views.payouts.state || (views.payouts.state = {});
+      // Statuswechsel immer mit dem angezeigten Stand (Server lehnt ab, wenn er sich inzwischen geändert hat)
+      const set = (p, status, body) => act(() => api('POST', `/admin/payouts/${p.id}/${status}`, { ...(body || {}), expected: p.status }), 'Status geändert');
+      const download = async (x) => {
+        const res = await fetch(`/api/admin/sepa-exports/${x.id}.xml`, { headers: { authorization: 'Bearer ' + token } });
+        if (!res.ok) throw new Error((await res.json()).message);
+        const url = URL.createObjectURL(await res.blob()); const a = el('a', { href: url, download: `bringmove-${x.msgId}.xml` }); a.click(); URL.revokeObjectURL(url);
+      };
+      // Schritt 1: erstellen (eine Transaktion), Schritt 2: gespeicherte Datei abrufen
       async function sepa() {
-        try {
-          const res = await fetch('/api/admin/payouts.sepa.xml', { headers: { authorization: 'Bearer ' + token } });
-          if (!res.ok) throw new Error((await res.json()).message);
-          const url = URL.createObjectURL(await res.blob()); const a = el('a', { href: url, download: `bringmove-auszahlungen-${new Date().toISOString().slice(0, 10)}.xml` }); a.click(); URL.revokeObjectURL(url); toast('SEPA-Datei erstellt'); render();
-        } catch (e) { toast(e.message); }
+        st.err = null;
+        try { const x = await api('POST', '/admin/sepa-exports'); await download(x); toast('SEPA-Datei erstellt'); }
+        catch (e) { st.err = { message: e.message, code: e.code }; toast(e.message); }
+        render();
       }
+      async function refetch(x) {
+        const warn = [];
+        if (x.deviations.length) warn.push('Der aktuelle Datenbankstand weicht von dieser Datei ab. Vor dem Hochladen bei der Bank klären.');
+        if (x.fetchCount > 0) warn.push('Diese Datei wurde bereits abgerufen. Nur erneut bei der Bank hochladen, wenn die erste Datei dort nicht eingereicht wurde.');
+        if (warn.length && !confirm(warn.join('\n\n') + '\n\nDatei trotzdem abrufen?')) return;
+        try { await download(x); toast('Datei abgerufen'); } catch (e) { toast(e.message); }
+        render();
+      }
+      const blocked = list.filter(p => p.status === 'requested' && p.blocked);
+      const conflicts = list.filter(p => p.exportConflict);
+      const failBlocked = p => {
+        const r = prompt(`Auszahlung über ${euro(Math.round(p.amount * 100))} an ${p.holder} als fehlgeschlagen markieren?\nGrund (sieht der Fahrer):`, 'Testzahlung – keine Auszahlung');
+        if (r) set(p, 'failed', { reason: r });
+      };
+      const basisCell = p => el('td', {}, pill(p.basisLabel || p.basis, B[p.basis]),
+        p.blockReasons && p.blockReasons.length ? el('div', { class: 'muted small' }, p.blockReasons.map(r => r.label + (r.orderId ? ` (Fahrt ${r.orderId})` : '')).join('; ')) : null);
+      const actions = p => p.exportConflict ? el('div', {}, pill('Exportkonflikt', 'red'), el('div', { class: 'muted small' }, `steht bereits in ${p.exportConflict} – kein Statuswechsel, Verfahren in docs/SECURITY.md`))
+        : p.status === 'processing' ? el('div', { class: 'row' }, el('button', { onclick: () => set(p, 'paid') }, 'Ausgezahlt'), el('button', { class: 'danger', onclick: () => { const r = prompt('Grund (z. B. Rückläufer):'); if (r) set(p, 'failed', { reason: r }); } }, 'Fehlgeschlagen'))
+        : p.status === 'requested' && p.blocked ? el('button', { class: 'danger', onclick: () => failBlocked(p) }, 'Fehlgeschlagen') : null;
+      // Schlüsselstatus (nur Kennungen, nie Werte)
+      const k = sx.key;
+      const keyCard = el('div', { class: 'card' }, el('h2', {}, 'SEPA-Exportschlüssel'),
+        k.status === 'ok' ? el('div', {}, pill('gültig', 'green'), ' ', el('span', { class: 'mono' }, k.keyId), k.dev ? el('div', { class: 'muted small' }, 'Entwicklungsschlüssel (SEPA_EXPORT_KEY nicht gesetzt) – nur Entwicklung und Tests.') : null)
+          : el('div', { class: 'note' }, pill(k.status === 'missing' ? 'nicht gesetzt' : 'ungültig', 'red'), ' ', k.reason, ' Neue SEPA-Exporte sind gesperrt. Verfahren: docs/SECURITY.md.'),
+        k.previous.length ? el('div', { class: 'small', style: 'margin-top:8px' }, 'Frühere Schlüssel (nur zum Entschlüsseln):',
+          k.previous.map(x => el('div', {}, el('span', { class: 'mono' }, x.keyId), ' – ', x.openExports ? `${x.openExports} offene${x.openExports === 1 ? 'r' : ''} Export${x.openExports === 1 ? '' : 'e'} – noch nicht entfernen` : 'kein offener Export – darf entfernt werden'))) : null,
+        k.invalidPrevious.length ? el('div', { class: 'note' }, 'SEPA_EXPORT_KEY_PREVIOUS: ', k.invalidPrevious.map(x => `Eintrag ${x.position}: ${x.reason}`).join('; '), ' – wird nicht verwendet.') : null);
+      const SX = { offen: 'blue', abgeschlossen: 'green', 'gestört': 'red' };
+      const exportsTable = sx.exports.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Erstellt', 'Nachricht', 'Anzahl', 'Summe', 'Schlüssel', 'Status', 'Abrufe', ''].map(h => el('th', {}, h)))),
+        el('tbody', {}, sx.exports.map(x => el('tr', {}, el('td', { class: 'small' }, fmt(x.createdAt), el('div', { class: 'muted small' }, x.createdBy)), el('td', { class: 'mono' }, x.msgId),
+          el('td', {}, x.count), el('td', {}, euro(Math.round(x.total * 100))),
+          el('td', {}, el('span', { class: 'mono' }, x.keyId), el('div', { class: 'small' }, x.readable ? pill('lesbar', 'green') : pill('nicht lesbar', 'red'))),
+          el('td', {}, pill(x.state, SX[x.state]), x.deviations.length ? [' ', pill('Abweichung', 'orange'), el('div', { class: 'small' }, x.deviations.map(d => `${d.payoutId ? d.payoutId + ': ' : ''}${d.field} – beim Export ${d.atExport}, jetzt ${d.current}`).map(t => el('div', {}, t)))] : null,
+            x.state === 'gestört' ? el('div', { class: 'muted small' }, x.fetchCount ? 'Abgerufen: mit dem Kontoauszug klären, dann „ausgezahlt“ oder „fehlgeschlagen“.' : 'Nie abgerufen – kann nicht eingereicht sein: Auszahlungen mit Grund auf „fehlgeschlagen“ setzen.') : null),
+          el('td', {}, x.fetchCount ? `${x.fetchCount}×` : pill('Datei noch nicht abgerufen', 'orange'), x.lastFetchedAt ? el('div', { class: 'muted small' }, fmt(x.lastFetchedAt)) : null),
+          el('td', {}, x.readable ? el('button', { class: 'secondary', onclick: () => refetch(x) }, 'Datei erneut abrufen') : null)))))) : empty('Noch keine SEPA-Exporte.');
       return [el('div', { class: 'row between' }, el('h1', {}, 'Auszahlungen'), el('button', { onclick: sepa }, 'SEPA-Datei für beantragte erstellen')),
-        el('p', { class: 'muted small' }, 'Ablauf: SEPA-Datei erstellen → im Online-Banking hochladen → nach Gutschrift „Ausgezahlt“ setzen. Der Fahrer bekommt jeweils eine Nachricht.'),
-        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Betrag', 'Konto', 'Status', 'Beantragt', ''].map(h => el('th', {}, h)))),
+        el('p', { class: 'muted small' }, 'Ablauf: SEPA-Datei erstellen → im Online-Banking hochladen → nach Gutschrift „Ausgezahlt“ setzen. Der Fahrer bekommt jeweils eine Nachricht. In die Datei kommen nur Auszahlungen aus echten Kundenzahlungen; ist eine Auszahlung blockiert, wird keine Datei erstellt und kein Status geändert.'),
+        blocked.length ? el('div', { class: 'note' }, `${blocked.length} beantragte Auszahlung${blocked.length === 1 ? ' ist' : 'en sind'} blockiert (Testzahlung, keine echte Kundenzahlung oder unklare Daten). Solange sie beantragt sind, wird keine SEPA-Datei erstellt. Prüfen und über „Fehlgeschlagen“ abschließen.`) : null,
+        conflicts.length ? el('div', { class: 'note' }, `Exportkonflikt: ${conflicts.length} Auszahlung${conflicts.length === 1 ? ' steht' : 'en stehen'} bereits in einem früheren SEPA-Export, ${conflicts.length === 1 ? 'ist' : 'sind'} aber wieder „beantragt“. Alle neuen Exporte sind gesperrt, bis der Status nach dem Verfahren in docs/SECURITY.md zurückgestellt ist.`) : null,
+        st.err ? el('div', { class: 'note' }, el('strong', {}, 'Export abgebrochen: '), st.err.message) : null,
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Betrag', 'Konto', 'Grundlage', 'Status', 'Beantragt', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, list.slice().reverse().map(p => el('tr', {}, el('td', {}, p.holder, el('div', { class: 'muted small' }, p.email)), el('td', {}, euro(Math.round(p.amount * 100))), el('td', { class: 'mono' }, p.iban),
+            basisCell(p),
             el('td', {}, pill(...(S[p.status] || [p.status])), p.failReason ? el('div', { class: 'muted small' }, p.failReason) : null), el('td', { class: 'small' }, fmt(p.createdAt)),
-            el('td', {}, p.status === 'processing' ? el('div', { class: 'row' }, el('button', { onclick: () => set(p, 'paid') }, 'Ausgezahlt'), el('button', { class: 'danger', onclick: () => { const r = prompt('Grund (z. B. Rückläufer):'); if (r) set(p, 'failed', { reason: r }); } }, 'Fehlgeschlagen')) : null)))))) : empty('Noch keine Auszahlungen.')];
+            el('td', {}, actions(p))))))) : empty('Noch keine Auszahlungen.'),
+        el('h3', {}, 'SEPA-Exporte'), keyCard, exportsTable];
     },
 
     async stats() {

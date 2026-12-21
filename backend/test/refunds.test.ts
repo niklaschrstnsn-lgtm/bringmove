@@ -11,10 +11,12 @@ process.env.ADMIN_KEY = 'k';
 // Nur für die Tests: Frist zur Stellungnahme (die echte Frist ist noch anwaltlich festzulegen, H-21)
 const TEST_DAYS = 14;
 const { buildApp } = await import('../src/app.ts');
-const { createTestAccounts, testAccountId, TEST_PASSWORD } = await import('./fixtures.ts');
+const { createTestAccounts, testAccountId, TEST_PASSWORD, markPaymentReal } = await import('./fixtures.ts');
 const { one, all, run, id, now } = await import('../src/db.ts');
 const { hashPassword } = await import('../src/auth.ts');
-const { bookEarning } = await import('../src/payouts.ts');
+const { bookEarning, realPayouts } = await import('../src/payouts.ts');
+// Echtgeld-Sperre (R-17) für die Auszahlungsabläufe dieses Tests öffnen; geprüft wird sie in test/r17-sperre.test.ts
+realPayouts.open = true;
 const { orderMoney } = await import('../src/refunds.ts');
 const { config } = await import('../src/config.ts');
 const app = await buildApp();
@@ -53,6 +55,12 @@ function delivered(driverId: string, priceCents: number, title = 'Testfahrt') {
   return oid;
 }
 const earnings = async (token: string) => (await call('GET', '/driver/earnings', token)).body;
+/** Auszahlung als „ausgezahlt“ markieren. Seit R-17 geht das nur bei echter Zahlungsgrundlage (blockierte Auszahlungen nie, auch nicht
+ *  in der Entwicklung): die Zahlungen der Fahrten dieser Auszahlung vorher als echt kennzeichnen (nur Testdaten). Plan-A-Werte ändern sich dadurch nicht. */
+const paidOut = (pid: string) => {
+  for (const i of all(`SELECT DISTINCT order_id FROM payout_items WHERE payout_id = ? AND order_id IS NOT NULL`, pid)) markPaymentReal(i.order_id);
+  return call('POST', `/admin/payouts/${pid}/paid`, 'KEY');
+};
 const refund = (oid: string, body: any) => call('POST', `/staff/orders/${oid}/refunds`, 'KEY', body.liability === 'driver' && !('statementDays' in body) ? { ...body, statementDays: TEST_DAYS } : body);
 /** Frist zur Stellungnahme ist abgelaufen (ohne dass der Fahrer Stellung genommen hat) */
 const expire = (cid: string) => run('UPDATE driver_claims SET statement_due_at = ? WHERE id = ?', now() - 1, cid);
@@ -161,7 +169,8 @@ test('Beantragte Auszahlung: ohne ausdrückliche Anpassung 409 und nichts gebuch
   assert.equal(p.amount_cents, 9000); assert.equal(p.status, 'requested');
   assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND type = 'payout_adjusted'`, d.uid), 'Fahrer wird über die Anpassung informiert');
   assert.equal((await earnings(d.token)).available, 0, 'kein negativer Stand');
-  // SEPA-Datei enthält den angepassten Betrag
+  // SEPA-Datei enthält den angepassten Betrag (SEPA-Prüfung: nur echte Kundenzahlungen)
+  markPaymentReal(a); markPaymentReal(b);
   config.sepa.iban = 'DE02120300000000202051'; config.sepa.name = 'BringMove';
   const xml = (await app.inject({ method: 'GET', url: '/api/admin/payouts.sepa.xml', headers: { 'x-admin-key': 'k' } })).body;
   assert.match(xml, /<InstdAmt Ccy="EUR">90\.00<\/InstdAmt>/);
@@ -184,7 +193,7 @@ test('Bereits ausgezahlt: kein negativer Kontostand, keine stille Verrechnung; V
   const d = await newDriver();
   const a = delivered(d.uid, 10000);
   const po = (await call('POST', '/driver/payouts', d.token)).body;
-  assert.equal((await call('POST', `/admin/payouts/${po.id}/paid`, 'KEY')).status, 200);
+  assert.equal((await paidOut(po.id)).status, 200);
   const r = await refund(a, { reason: 'Gegenstand nie angekommen', liability: 'driver', liabilityNote: 'Keine Zustellfotos, Kunde meldet Verlust' });
   assert.equal(r.body.claim.withheld, 0); assert.equal(r.body.claim.paidPart, 90);
   assert.equal((await earnings(d.token)).available, 0, 'nicht −90 €');
@@ -195,7 +204,7 @@ test('Bereits ausgezahlt: kein negativer Kontostand, keine stille Verrechnung; V
   assert.equal((await call('POST', `/driver/claims/${c.id}/offset`, d.token, { confirm: true })).status, 409, 'Zustimmung erst nach bestätigter Prüfung');
   const po2 = (await call('POST', '/driver/payouts', d.token)).body;
   assert.equal(po2.amount, 45, 'ohne Zustimmung keine Verrechnung');
-  await call('POST', `/admin/payouts/${po2.id}/paid`, 'KEY');
+  await paidOut(po2.id);
   // Prüfung bestätigt → offene Forderung, Fahrer entscheidet
   assert.equal((await confirm(c.id, { evidence: 'Kein Zustellfoto, GPS-Spur endet vor Ziel', note: 'Zustellung nicht nachgewiesen' })).body.status, 'confirmed');
   let list = (await call('GET', '/driver/claims', d.token)).body;
@@ -221,7 +230,7 @@ test('Bereits ausgezahlt: kein negativer Kontostand, keine stille Verrechnung; V
 test('Verrechnung kleiner als die Forderung: nur Verrechnung, nichts überwiesen, Rest bleibt offen', async () => {
   const d = await newDriver();
   const a = delivered(d.uid, 10000);
-  const po = (await call('POST', '/driver/payouts', d.token)).body; await call('POST', `/admin/payouts/${po.id}/paid`, 'KEY');
+  const po = (await call('POST', '/driver/payouts', d.token)).body; await paidOut(po.id);
   await refund(a, { reason: 'Verlust', liability: 'driver', liabilityNote: 'Zustellung nicht nachgewiesen' });
   const c = claimOf(a);
   await confirm(c.id, { evidence: 'Kein Zustellfoto vorhanden', note: 'Zustellung nicht nachgewiesen' });
@@ -237,7 +246,7 @@ test('Verrechnung kleiner als die Forderung: nur Verrechnung, nichts überwiesen
 test('Überweisung durch den Fahrer und Widerspruch nach Bestätigung', async () => {
   const d = await newDriver();
   const a = delivered(d.uid, 3000), b = delivered(d.uid, 3000);
-  const po = (await call('POST', '/driver/payouts', d.token)).body; await call('POST', `/admin/payouts/${po.id}/paid`, 'KEY');
+  const po = (await call('POST', '/driver/payouts', d.token)).body; await paidOut(po.id);
   for (const oid of [a, b]) await refund(oid, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Fotos belegen Schaden' });
   const ca = claimOf(a), cb = claimOf(b);
   for (const c of [ca, cb]) await confirm(c.id, { evidence: 'Fotos vor und nach dem Transport', note: 'Schaden beim Transport' });
@@ -333,7 +342,11 @@ test('Auszahlung in Bearbeitung (SEPA-Datei erzeugt) gilt als ausgezahlt: keine 
   const d = await newDriver();
   const a = delivered(d.uid, 10000);
   const po = (await call('POST', '/driver/payouts', d.token)).body;
-  assert.equal((await call('POST', `/admin/payouts/${po.id}/processing`, 'KEY')).status, 200);
+  // „In Überweisung“ entsteht nur über den SEPA-Export (Auszahlungsschutz, Regel 2.9)
+  markPaymentReal(a); config.sepa.iban = 'DE02120300000000202051';
+  assert.equal((await app.inject({ method: 'POST', url: '/api/admin/sepa-exports', headers: { 'x-admin-key': 'k' } })).statusCode, 200);
+  config.sepa.iban = '';
+  assert.equal(one('SELECT status FROM payouts WHERE id = ?', po.id)!.status, 'processing');
   const r = await refund(a, { reason: 'Verlust gemeldet', liability: 'driver', liabilityNote: 'Zustellung nicht nachgewiesen' });
   assert.equal(r.status, 200, 'kein 409 – die Überweisung ist schon unterwegs');
   assert.equal(r.body.claim.withheld, 0); assert.equal(r.body.claim.paidPart, 90);
@@ -397,7 +410,7 @@ test('Zuordnung zu Auszahlungen: jede Auszahlung genau gedeckt, je Fahrt nie meh
   const d = await newDriver();
   const a = delivered(d.uid, 10000), b = delivered(d.uid, 4000), c = delivered(d.uid, 6000);
   await refund(b, { amount: 20, reason: 'Teil ungeklärt', liability: 'unclear' });
-  const p1 = (await call('POST', '/driver/payouts', d.token)).body; await call('POST', `/admin/payouts/${p1.id}/paid`, 'KEY');
+  const p1 = (await call('POST', '/driver/payouts', d.token)).body; await paidOut(p1.id);
   assert.equal(p1.amount, 180);
   const items = (pid: string) => all('SELECT * FROM payout_items WHERE payout_id = ?', pid);
   assert.equal(items(p1.id).reduce((s, i) => s + i.amount_cents, 0), 18000);
