@@ -100,7 +100,7 @@ export const config = {
   /** Nur früheres Modell (settlement 'platform'): Provision vom Kurierpreis in Prozent. Neue Buchungen haben keine Provision. */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 8), // je Auftrag bei Bestätigung festgeschrieben (orders.fee_percent)
   /** Servicegebühr von BringMove je Buchung (pricing.ts) – das Einzige, was der Auftraggeber über BringMove zahlt */
-  serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
+  serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 299),
   /** Abrechnung des Lieferpreises (Eigentümer 21.12.2026): 'direct' = Auftraggeber und Kurier rechnen ihn direkt miteinander ab,
    *  über BringMove läuft nur die Servicegebühr – keine Provision, keine Bankdaten der Kuriere. 'platform' ist das frühere Modell;
    *  es gibt es nur noch für alte Aufträge (orders.settlement NULL) und für deren Tests, nie im Live-Betrieb. */

@@ -2,7 +2,7 @@
  *
  * Kuriere/Unternehmen nennen ihren Lieferpreis (offers.price_cents, listings.price_cents, orders.price_cents) frei – ohne Mindest-
  * oder Höchstpreis von BringMove. Den Lieferpreis zahlt der Auftraggeber DIREKT an den Kurier (bar, PayPal, Überweisung).
- * BringMove bekommt nur die Servicegebühr (Standard 2,00 €) bei der Buchung, keine Provision. Der Gesamtpreis
+ * BringMove bekommt nur die Servicegebühr (Standard 2,99 €) bei der Buchung, keine Provision. Der Gesamtpreis
  * (Lieferpreis + Servicegebühr) wird immer genannt, mit Aufschlüsselung, wer was bekommt.
  * Bei Bestätigung werden Gebühr und Abrechnungsart im Auftrag festgeschrieben (orders.service_cents, orders.settlement).
  * Frühere Aufträge (settlement NULL): Gesamtbetrag über BringMove, Provision je Auftrag in orders.fee_percent.

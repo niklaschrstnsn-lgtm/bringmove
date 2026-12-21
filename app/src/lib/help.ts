@@ -2,6 +2,7 @@
  * Inhalte des Hilfe-Bereichs (Hub → „Ich bin Kunde“ / „Ich bin Kurier“ → Thema, „Häufige Fragen“).
  * Texte beschreiben nur, was die App heute tatsächlich kann. Bei Änderungen an Abläufen hier mitziehen.
  */
+import { SERVICE_FEE_TEXT } from './fees';
 import type { IconName } from '@/components/Icon';
 
 export type HelpTopic = { title: string; icon: IconName; text: string; items: [string, string][] };
@@ -30,7 +31,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   zahlung: {
     title: 'Zahlung & Gebühren', icon: 'card', text: 'Alle Infos zu Preisen und Zahlungen.',
     items: [
-      ['Was kostet ein Transport?', 'Du zahlst den vereinbarten Lieferpreis direkt an den Kurier und beim Buchen einmalig 2,00 € Servicegebühr an BringMove. Beides siehst du vor dem Buchen getrennt aufgelistet.'],
+      ['Was kostet ein Transport?', `Du zahlst den vereinbarten Lieferpreis direkt an den Kurier und beim Buchen einmalig ${SERVICE_FEE_TEXT} Servicegebühr an BringMove. Beides siehst du vor dem Buchen getrennt aufgelistet.`],
       ['Wann bezahle ich?', 'Die Servicegebühr zahlst du beim Buchen. Den Lieferpreis zahlst du direkt an den Kurier, am besten erst bei der Übergabe. Die Servicegebühr ist keine Anzahlung auf den Lieferpreis.'],
       ['Wie bezahle ich den Kurier?', 'Das vereinbart ihr direkt, z. B. bar, per PayPal oder Überweisung. Der Lieferpreis läuft nicht über BringMove, deshalb können wir ihn auch nicht zurückholen oder erstatten. Ein Trinkgeld ist freiwillig und geht ebenfalls direkt an den Kurier.'],
       ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Die Servicegebühr bekommst du dann zurück.'],
@@ -70,7 +71,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   auszahlung: {
     title: 'Preise & Bezahlung', icon: 'wallet', text: 'Wie du Preise vereinbarst und dein Geld bekommst.',
     items: [
-      ['Was bekomme ich?', 'Den vereinbarten Lieferpreis, ohne Abzug. BringMove nimmt keine Provision. Der Auftraggeber zahlt an BringMove nur 2,00 € Servicegebühr.'],
+      ['Was bekomme ich?', `Den vereinbarten Lieferpreis, ohne Abzug. BringMove nimmt keine Provision. Der Auftraggeber zahlt an BringMove nur ${SERVICE_FEE_TEXT} Servicegebühr.`],
       ['Wie komme ich an mein Geld?', 'Der Auftraggeber zahlt direkt an dich, z. B. bar bei der Übergabe, per PayPal oder Überweisung. Klärt das vorher im Chat. BringMove wickelt die Zahlung nicht ab und fragt keine Bankdaten von dir ab.'],
       ['Wo sehe ich meine Fahrten?', 'Unter Profil → „Meine Einnahmen“ stehen die vereinbarten Preise deiner abgeschlossenen Fahrten. Ob und wie bezahlt wurde, sieht BringMove nicht.'],
       ['Steuern', 'Deine Einnahmen versteuerst du selbst. Führe dafür eigene Aufzeichnungen.'],
@@ -93,7 +94,7 @@ export const COURIER_TOPICS = ['auftraege', 'pruefung', 'auszahlung', 'regeln'];
 /** „Häufige Fragen“ – die wichtigsten Antworten auf einen Blick. */
 export const TOP_FAQ: [string, string][] = [
   ['Wie funktioniert BringMove?', 'Du stellst eine Transportanfrage mit Wunschpreis. Verifizierte Kuriere und Nachbarn aus deiner Nähe nehmen sie an oder machen ein Gegenangebot. Du wählst ein Angebot, der Kurier holt ab und liefert. Mit deinem Übergabe-Code bestätigst du, dass alles angekommen ist.'],
-  ['Was kostet die Nutzung?', 'Registrieren und Anfragen ist kostenlos. Wenn du buchst, zahlst du 2,00 € Servicegebühr an BringMove. Den vereinbarten Lieferpreis zahlst du direkt an den Kurier.'],
+  ['Was kostet die Nutzung?', `Registrieren und Anfragen ist kostenlos. Wenn du buchst, zahlst du ${SERVICE_FEE_TEXT} Servicegebühr an BringMove. Den vereinbarten Lieferpreis zahlst du direkt an den Kurier.`],
   ['Wie finde ich einen Kurier?', 'Du musst nicht suchen: Sobald du eine Anfrage veröffentlichst, sehen sie passende Kuriere in deiner Nähe und melden sich mit einem Angebot.'],
   ['Wie wird ein Kurier geprüft?', 'Ausweis und Live-Selfie, beim Auto auch Führerschein und Fahrzeug. Unser Team prüft alles von Hand, bevor ein Kurier Aufträge sehen kann.'],
   ['Sind meine Daten sicher?', 'Kuriere sehen vor der Buchung nur den Stadtteil. Prüfunterlagen liegen geschützt und werden teilweise nach 30 Tagen gelöscht. Deine Daten kannst du jederzeit im Profil abrufen.'],

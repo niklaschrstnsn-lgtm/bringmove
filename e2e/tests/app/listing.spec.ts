@@ -23,7 +23,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: kunde });
   await verifyCustomer(page);
   await tap(page, 'Kurier-Angebote durchstöbern');
-  await expect(page.getByText('42,00 €').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('42,99 €').filter({ visible: true }).first()).toBeVisible();
   await tap(page, 'Kleintransport Darmstadt');
   await btn(page, 'Kurier anschreiben').click();
   await btn(page, 'Passt mein Gegenstand?').click();
@@ -31,7 +31,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await back(page);
 
   // Direkt buchen → nur dieser Fahrer sieht die Anfrage
-  await btn(page, 'Für 42,00 € buchen').click();
+  await btn(page, 'Für 42,99 € buchen').click();
   await fillRequest(page, 'Stehlampe');
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();

@@ -65,7 +65,7 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 
 ## Verdienst & Auszahlung (Fahrer)
 
-- **Seit 21.12.2026:** Über BringMove läuft nur die Servicegebühr (2,00 €, `SERVICE_FEE_CENTS`), der Lieferpreis geht direkt an den Kurier. Die folgenden Punkte gelten nur für frühere Aufträge.
+- **Seit 21.12.2026:** Über BringMove läuft nur die Servicegebühr (2,99 €, `SERVICE_FEE_CENTS`), der Lieferpreis geht direkt an den Kurier. Die folgenden Punkte gelten nur für frühere Aufträge.
 - Bei jeder Übergabe wird der Fahrerverdienst festgeschrieben: Auftragspreis minus Vermittlungsprovision (`PLATFORM_FEE_PERCENT`, 10 %). Kunden zahlen genau den angenommenen Festpreis, ohne weitere Gebühren.
 - Der Fahrer verbindet sein Bankkonto (IBAN mit Prüfsumme, Kontoinhaber muss zum geprüften Namen passen, Bestätigung per Passwort). Die IBAN wird AES-256-GCM-verschlüsselt gespeichert; jede Änderung löst eine Sicherheits-Benachrichtigung aus.
 - „Jetzt auszahlen“ ab `MIN_PAYOUT_EUR` (Standard 10 €). Verdienst aus Fahrten mit offenem Support-Fall wird zurückgehalten.

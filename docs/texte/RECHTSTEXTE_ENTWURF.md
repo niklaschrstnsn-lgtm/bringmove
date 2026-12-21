@@ -74,7 +74,7 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 ### § 6 Preise, Gebühren, Zahlung
 
 1. **Zwei getrennte Zahlungen.** Für die Vermittlung und Freischaltung des Kontakts zahlt der Auftraggeber bei der
-   verbindlichen Buchung **2,00 € Servicegebühr** an BringMove. Sie ist **keine Anzahlung auf den Lieferpreis**.
+   verbindlichen Buchung **2,99 € Servicegebühr** an BringMove. Sie ist **keine Anzahlung auf den Lieferpreis**.
    Der vereinbarte **Lieferpreis** (bzw. die Fahrtkostenbeteiligung) wird **direkt zwischen Auftraggeber und Kurier**
    abgerechnet, z. B. bar, per PayPal oder Überweisung.
 2. BringMove nimmt den Lieferpreis nicht entgegen, behält davon **keine Provision** ein und übernimmt dafür keine
@@ -216,10 +216,10 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 Stand Code: `PAYMENT_PROVIDER=test` (Testzahlung, kein Geld). `PAYMENT_PROVIDER=mollie` antwortet bis zum Anschluss mit
 „Bezahlung noch nicht eingerichtet“ (503) – es gibt **keinen** stillen Rückfall auf Testgeld.
 
-1. **Buchen** („Zahlungspflichtig buchen“): normale Mollie-Zahlung über **2,00 € Servicegebühr** an BringMove. Kein Connect,
+1. **Buchen** („Zahlungspflichtig buchen“): normale Mollie-Zahlung über **2,99 € Servicegebühr** an BringMove. Kein Connect,
    kein Aufteilen, keine Kurier-Konten bei Mollie.
 2. **Lieferpreis:** direkt zwischen Auftraggeber und Kurier, außerhalb der Plattform.
 3. **Übergabe:** Abholcode und 4-stelliger Übergabe-PIN sind reine Nachweise und lösen keine Zahlung aus.
 4. **Storno vor der Abholung oder Sperre durch das Team:** Servicegebühr wird erstattet.
 
-⚠ Offen: Mollie-Gebühren bei 2,00 €, Umsatzsteuer, Erstattungsfälle, PStTG (externe Prüfung).
+⚠ Offen: Mollie-Gebühren bei 2,99 €, Umsatzsteuer, Erstattungsfälle, PStTG (externe Prüfung).

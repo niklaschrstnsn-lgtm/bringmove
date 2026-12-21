@@ -14,7 +14,7 @@ test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, 
   await btn(page, 'Anfrage veröffentlichen').click();
   await expect(page.getByText(/Bitte gib einen Preis zwischen 0 und 2000 €/).filter({ visible: true })).toBeVisible();
   await fill(page, 'Wunschpreis (Lieferpreis in €)', '300');
-  await expect(page.getByText('302,00 €').filter({ visible: true }).first()).toBeVisible(); // + 2 € Servicegebühr
+  await expect(page.getByText('302,99 €').filter({ visible: true }).first()).toBeVisible(); // + 2,99 € Servicegebühr
   await btn(page, 'Anfrage veröffentlichen').click();
   await expect(page.getByText('Stehlampe').first()).toBeVisible();
   await logout(page);

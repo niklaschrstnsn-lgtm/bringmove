@@ -1,4 +1,4 @@
-/* Reine Vermittlung (Eigentümer 21.12.2026): Lieferpreis direkt zwischen Auftraggeber und Kurier, über BringMove nur 2 € Servicegebühr.
+/* Reine Vermittlung (Eigentümer 21.12.2026): Lieferpreis direkt zwischen Auftraggeber und Kurier, über BringMove nur 2,99 € Servicegebühr.
  * Dazu: Kurierstatus privat/gewerblich, freie Preise, keine Bankdaten, Aufträge melden. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.AUTO_APPROVE_IDENTITY = 'true';
+delete process.env.SERVICE_FEE_CENTS; // Standard: 2,99 €
 delete process.env.SETTLEMENT; // Standard: Direktzahlung (die älteren Tests laufen mit dem früheren Modell, package.json)
 const { buildApp } = await import('../src/app.ts');
 const { addDays, berlinDate } = await import('../src/domain.ts');
@@ -56,7 +57,7 @@ async function book(c: { token: string }, d: { token: string }, price: number, e
   let r = await call('POST', `/orders/${oid}/offer`, d.token, { price });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const f = (await call('GET', `/orders/${oid}/offers`, c.token)).body[0];
-  assert.equal(f.price, price + 2); assert.equal(f.deliveryPrice, price);
+  assert.equal(f.price, Math.round(price * 100 + 299) / 100); assert.equal(f.deliveryPrice, price);
   r = await call('POST', `/orders/${oid}/offers/${f.id}/accept`, c.token, { withdrawalConsent: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return oid;
@@ -73,21 +74,21 @@ async function deliver(c: { token: string }, d: { token: string }, oid: string) 
 const pay = (oid: string) => one('SELECT amount_cents, status, refunded_cents FROM payments WHERE order_id = ?', oid);
 
 test('Buchung zieht nur 2 € ein; Lieferpreis läuft nicht über BringMove, keine Provision, kein Guthaben', async () => {
-  assert.deepEqual((await call('GET', '/meta')).body.fees, { serviceFee: 2, commissionPercent: 0, settlement: 'direct' });
+  assert.deepEqual((await call('GET', '/meta')).body.fees, { serviceFee: 2.99, commissionPercent: 0, settlement: 'direct' });
   const c = await customer(), d = await courier();
   const oid = await book(c, d, 50);
-  assert.deepEqual({ ...pay(oid) }, { amount_cents: 200, status: 'captured', refunded_cents: 0 }, 'nur die Servicegebühr, sofort');
+  assert.deepEqual({ ...pay(oid) }, { amount_cents: 299, status: 'captured', refunded_cents: 0 }, 'nur die Servicegebühr, sofort');
   await deliver(c, d, oid);
-  assert.equal(pay(oid)!.amount_cents, 200);
+  assert.equal(pay(oid)!.amount_cents, 299);
   const o = one('SELECT price_cents, service_cents, fee_percent, fee_cents, driver_earning_cents, settlement FROM orders WHERE id = ?', oid)!;
-  assert.deepEqual({ ...o }, { price_cents: 5000, service_cents: 200, fee_percent: 0, fee_cents: null, driver_earning_cents: null, settlement: 'direct' });
+  assert.deepEqual({ ...o }, { price_cents: 5000, service_cents: 299, fee_percent: 0, fee_cents: null, driver_earning_cents: null, settlement: 'direct' });
   const e = (await call('GET', '/driver/earnings', d.token)).body;
   assert.equal(e.available, 0); assert.equal(e.week.total, 50); assert.equal(e.direct.rides, 1); assert.equal(e.direct.total, 50);
   const kunde = (await call('GET', `/orders/${oid}/receipt`, c.token)).body, kurier = (await call('GET', `/orders/${oid}/receipt`, d.token)).body;
-  assert.equal(kunde.settlement, 'direct'); assert.equal(kunde.deliveryPrice, 50); assert.equal(kunde.serviceFee, 2); assert.match(kunde.note, /direkt/);
+  assert.equal(kunde.settlement, 'direct'); assert.equal(kunde.deliveryPrice, 50); assert.equal(kunde.serviceFee, 2.99); assert.match(kunde.note, /direkt/);
   assert.equal(kurier.deliveryPrice, 50); assert.equal(kurier.fee, undefined);
   const view = (await call('GET', `/orders/${oid}`, c.token)).body;
-  assert.equal(view.settlement, 'direct'); assert.equal(view.deliveryPrice, 50); assert.equal(view.serviceFee, 2); assert.equal(view.price, 52);
+  assert.equal(view.settlement, 'direct'); assert.equal(view.deliveryPrice, 50); assert.equal(view.serviceFee, 2.99); assert.equal(view.price, 52.99);
   assert.equal((await call('POST', `/orders/${oid}/tip`, c.token, { amount: 5 })).body.error, 'direct_payment');
 });
 
@@ -95,7 +96,7 @@ test('Storno vor der Abholung erstattet die Servicegebühr – durch Kunde und d
   const c = await customer(), d = await courier();
   const a = await book(c, d, 30);
   assert.equal((await call('POST', `/orders/${a}/cancel`, c.token)).status, 200);
-  assert.deepEqual({ ...pay(a) }, { amount_cents: 200, status: 'refunded', refunded_cents: 200 });
+  assert.deepEqual({ ...pay(a) }, { amount_cents: 299, status: 'refunded', refunded_cents: 299 });
   const b = await book(c, d, 30, { slot: '14:00–16:00' });
   const r = await call('POST', `/orders/${b}/driver-cancel`, d.token, { reason: 'Krank' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -166,7 +167,7 @@ test('Erstattung durch das Team: höchstens die Servicegebühr, keine Rückforde
   assert.equal((await call('POST', `/staff/orders/${oid}/refunds`, s, { reason: 'Schaden gemeldet', amount: 10 })).body.error, 'amount');
   assert.equal((await call('POST', `/staff/orders/${oid}/refunds`, s, { reason: 'Schaden gemeldet', liability: 'driver', liabilityNote: 'Fotos zeigen Schaden', statementDays: 7 })).body.error, 'liability');
   const r = await call('POST', `/staff/orders/${oid}/refunds`, s, { reason: 'Kulanz nach Beschwerde' });
-  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.amount, 2); assert.equal(r.body.pricePart, 0); assert.equal(r.body.servicePart, 2);
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.amount, 2.99); assert.equal(r.body.pricePart, 0); assert.equal(r.body.servicePart, 2.99);
 });
 
 test('Migration: bestehende Aufträge bleiben im früheren Modell, Nachbarschaftshilfe wird gewerblich mit offenem Nachweis', async () => {

@@ -1,6 +1,6 @@
 /* Kundenzahlung – austauschbarer Zahlungsanbieter.
  *
- * Neue Buchungen (orders.settlement = 'direct', Eigentümer 21.12.2026): Über BringMove läuft NUR die Servicegebühr (2,00 €).
+ * Neue Buchungen (orders.settlement = 'direct', Eigentümer 21.12.2026): Über BringMove läuft NUR die Servicegebühr (config.serviceFeeCents, 2,99 €).
  *   1. Buchung bestätigt        → Servicegebühr wird sofort eingezogen (chargeService), der Kontakt ist freigeschaltet
  *   2. Storno vor der Abholung  → Servicegebühr wird erstattet (releaseOrder)
  *   3. Klärung im Support       → Servicegebühr kann erstattet werden (refunds.ts)

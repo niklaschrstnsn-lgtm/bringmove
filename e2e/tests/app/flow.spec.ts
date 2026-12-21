@@ -105,7 +105,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByRole('button', { name: 'Melden', exact: true }).filter({ visible: true }).click();
   await expect(page.getByText('Meldung eingegangen').filter({ visible: true }).first()).toBeVisible();
   await page.getByText('Beleg ansehen', { exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByText('54,00 €').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('54,99 €').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Lieferpreis, direkt an den Kurier').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Servicegebühr BringMove').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/inkl\. 1 Helfer/).filter({ visible: true }).first()).toBeVisible();
