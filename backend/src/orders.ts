@@ -302,7 +302,8 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
-    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCents(), now(), o.id);
+    // Servicepauschale und Provisionssatz werden bei Bestätigung festgeschrieben – spätere Änderungen gelten nur für neue Buchungen
+    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, fee_percent = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCents(), config.platformFeePercent, now(), o.id);
     // Vereinbart ist die Helferzahl aus dem Angebot
     if (f.helpers != null) run('UPDATE orders SET helpers = ? WHERE id = ?', f.helpers, o.id);
     run('UPDATE orders SET mode = ? WHERE id = ?', f.mode ?? 'car', o.id);
@@ -597,7 +598,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
     // zuvor abgelehnte Angebote werden wieder gültig
     run(`UPDATE offers SET status = 'pending', updated_at = ? WHERE order_id = ? AND status = 'rejected'`, now(), orderId);
-    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
+    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, fee_percent = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
   });

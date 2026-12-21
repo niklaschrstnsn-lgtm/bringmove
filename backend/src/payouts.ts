@@ -37,9 +37,12 @@ export function decrypt(blob: string) {
 
 /* ---------- Verdienst ---------- */
 /** Bei Übergabe: Plattformgebühr abziehen und Fahrerverdienst festschreiben */
+/** Provisionssatz eines Auftrags: festgeschrieben bei Bestätigung, ältere Aufträge ohne Wert nach aktuellem Satz. */
+export function feePercentOf(o: { fee_percent?: number | null }) { return o.fee_percent ?? config.platformFeePercent; }
+
 export function bookEarning(orderId: string) {
-  const o = one('SELECT price_cents FROM orders WHERE id = ?', orderId)!;
-  const fee = Math.round(o.price_cents * config.platformFeePercent / 100);
+  const o = one('SELECT price_cents, fee_percent FROM orders WHERE id = ?', orderId)!;
+  const fee = Math.round(o.price_cents * feePercentOf(o) / 100);
   run('UPDATE orders SET fee_cents = ?, driver_earning_cents = ? WHERE id = ?', fee, o.price_cents - fee, orderId);
   return o.price_cents - fee;
 }

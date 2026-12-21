@@ -98,7 +98,7 @@ export const config = {
   /** Bei Apple hinterlegte Rückkehr-Adresse (Return URL); Standard: <PUBLIC_URL>/app/login */
   appleRedirectUri: (env.APPLE_REDIRECT_URI ?? '').trim(),
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
-  platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
+  platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 8), // Vermittlungsprovision vom Kurierpreis (Eigentümer 21.12.2026: 8 %); je Auftrag bei Bestätigung festgeschrieben
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */
   serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
   /** Preisdeckel für Kuriere ohne Gewerbe (trade 'none'): höchstens X Cent je km der Strecke (Luftlinie Abholung → Lieferung),

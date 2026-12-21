@@ -1,7 +1,7 @@
 /* Transport-Erstattungen (Plan A, 17.12.2026)
  *
  * Grundsätze:
- *  - Preislogik bleibt unverändert: 10 % Provision vom Fahrerpreis (bookEarning), 2 € Servicepauschale, festgeschriebene
+ *  - Preislogik: Provision je Auftrag (orders.fee_percent, Standard 8 %, bookEarning), 2 € Servicepauschale, festgeschriebene
  *    Auftragswerte (price/service/fee/driver_earning) werden NIE überschrieben. Erstattungen sind eigene Zeilen (order_refunds).
  *  - Jede Erstattung ist einer Fahrt und einem Betrag eindeutig zugeordnet (Teil- und Vollerstattung).
  *  - Verantwortung wird je Erstattung dokumentiert: ungeklärt (Standard, neutral), BringMove, Fahrer, Kunde, Kulanz

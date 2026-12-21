@@ -3,7 +3,7 @@
  * Fahrer/Unternehmen nennen ihren Preis (offers.price_cents, listings.price_cents, orders.price_cents).
  * Kunden sehen und zahlen überall den Endpreis = Fahrerpreis + Servicepauschale (Entscheidung Eigentümer,
  * 01.12.2026: immer 2,00 €). Die Pauschale wird nicht gesondert beworben, steht aber auf dem Kundenbeleg
- * („inkl. Servicepauschale“). Die Vermittlungsprovision (10 %) wird weiterhin vom Fahrerpreis berechnet.
+ * („inkl. Servicepauschale“). Die Vermittlungsprovision (Standard 8 %, je Auftrag in orders.fee_percent festgeschrieben) wird vom Kurierpreis berechnet.
  * Bei Bestätigung wird die Pauschale im Auftrag festgeschrieben (orders.service_cents), damit spätere
  * Änderungen der Einstellung bestehende Aufträge nicht verändern. Alte Aufträge ohne Wert: 0 €.
  */

@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node --experimental-strip-types --disable-warning=ExperimentalWarning --watch src/server.ts",
     "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/server.ts",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "test": "PLATFORM_FEE_PERCENT=10 node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "staff:create": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/staff-cli.ts",
     "email:preview": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/email-preview.ts"

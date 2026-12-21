@@ -9,6 +9,7 @@ import { useAction, pickAndUpload } from '@/lib/hooks';
 import { api, del, get, type Listing } from '@/lib/api';
 import { DISTRICTS, money } from '@/lib/format';
 import { queryClient } from '@/lib/session';
+import { payoutFor, useFees } from '@/lib/fees';
 
 export default function ListingEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -32,6 +33,7 @@ function PhotoPick({ label, sub, pic, round, onPick }: { label: string; sub: str
 type Form = { title: string; description: string; price: string; maxSize: 'S' | 'M' | 'L'; helpers: number; all: boolean; zips: string[]; active: boolean };
 
 function Editor({ l }: { l?: Listing }) {
+  const fees = useFees();
   const { run, busy, error } = useAction();
   const [f, setF] = useState<Form>(() => l
     ? { title: l.title, description: l.description ?? '', price: String(l.price).replace('.', ','), maxSize: l.maxSize, helpers: l.helpers, all: l.area === 'all', zips: l.area === 'all' ? [] : l.area.map(a => a.zip), active: l.active }
@@ -70,7 +72,7 @@ function Editor({ l }: { l?: Listing }) {
       <Field icon="doc" label="Titel" value={f.title} onChangeText={set('title')} placeholder="z. B. Kleintransport in der Stadt" />
       <Field icon="doc" label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder="Was transportierst du, was ist inklusive, worauf sollen Kunden achten?" />
       <Field label="Festpreis" value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />
-      {price >= 5 && <T size={13} color={C.muted}>Du erhältst {money(price * 0.9)} nach 10 % Vermittlungsprovision.</T>}
+      {price >= 5 && <T size={13} color={C.muted}>Du erhältst {money(payoutFor(price, fees.commissionPercent).net)} nach {fees.commissionPercent} % Vermittlungsprovision.</T>}
       <T w="bold" size={16} color={C.navy}>Bis zu welcher Größe?</T>
       <ChoiceChips options={[{ value: 'S' as const, label: 'Klein (S)' }, { value: 'M' as const, label: 'Mittel (M)' }, { value: 'L' as const, label: 'Groß (L)' }]} value={f.maxSize} onChange={set('maxSize')} />
       <T w="bold" size={16} color={C.navy}>Tragehilfe im Preis</T>

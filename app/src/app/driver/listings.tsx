@@ -7,8 +7,10 @@ import { ListingCard } from '@/components/ListingCard';
 import { C } from '@/lib/theme';
 import { useMe } from '@/lib/session';
 import { get, type Listing } from '@/lib/api';
+import { useFees } from '@/lib/fees';
 
 export default function MyListings() {
+  const fees = useFees();
   const me = useMe();
   const q = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings') });
   const verified = me.driver?.verification === 'verified';
@@ -23,7 +25,7 @@ export default function MyListings() {
         ? <Empty icon="truck" title="Noch keine Angebote" text="Zum Beispiel: „Kleintransport in der Stadt, bis Größe M, 25 €“." />
         : q.data.map(l => <ListingCard key={l.id} l={l} showStatus onPress={() => router.push({ pathname: '/driver/listing', params: { id: l.id } })} />)}
       {active >= 5 && <Info tone="grey">Du hast 5 aktive Angebote. Pausiere eines, um ein neues zu veröffentlichen.</Info>}
-      <Info tone="grey">Vom Festpreis geht wie bei jedem Auftrag die Vermittlungsprovision von 10 % ab.</Info>
+      <Info tone="grey">Vom Festpreis geht wie bei jedem Auftrag die Vermittlungsprovision von {fees.commissionPercent} % ab.</Info>
     </Screen>
   );
 }

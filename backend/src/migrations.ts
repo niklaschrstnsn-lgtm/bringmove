@@ -478,6 +478,17 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-21-04-withdrawal-consent',
     up: db => { addCols(db, 'orders', ['withdrawal_consent_at INTEGER']); },
   },
+  {
+    // Provisionssatz je Auftrag festschreiben (Gebühren 8 % + 2 €, 21.12.2026). Bestehende Aufträge bleiben NULL = alter Satz wird
+    // über fee_cents (bereits gebucht) bzw. den aktuellen Satz bestimmt.
+    id: '2026-12-21-05-order-fee-percent',
+    up: db => {
+      addCols(db, 'orders', ['fee_percent REAL']);
+      // Bereits bestätigte, noch nicht abgerechnete Aufträge behalten den bisherigen Satz (vorher Standard 10 %)
+      const before = Number(process.env.PLATFORM_FEE_PERCENT ?? 10);
+      db.prepare(`UPDATE orders SET fee_percent = ? WHERE price_cents IS NOT NULL AND fee_cents IS NULL AND confirmed_at IS NOT NULL`).run(before);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
