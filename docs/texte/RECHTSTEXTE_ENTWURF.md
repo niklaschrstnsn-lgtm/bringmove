@@ -56,10 +56,16 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 1. Kuriere handeln **im eigenen Namen und auf eigene Rechnung**. Sie erfüllen alle gesetzlichen Pflichten selbst,
    insbesondere ggf. erforderliche **Gewerbeanmeldung**, **Versteuerung** ihrer Einnahmen, erforderliche
    **Erlaubnisse/Lizenzen** (z. B. Güterkraftverkehr ab 3,5 t zulässiger Gesamtmasse) und **passenden Versicherungsschutz**.
-2. Kuriere ohne angemeldetes Gewerbe dürfen Aufträge nur gegen eine Beteiligung an ihren Fahrtkosten übernehmen; dafür
-   gilt in der App eine Preisobergrenze je Kilometer. ⚠ Offen (siehe VERTRAG_UND_EIGENVERANTWORTUNG.md): ob dieser
-   Ansatz für extra gefahrene Transporte trägt, Höhe der Grenze, Rad- und Fußkuriere ohne Gewerbe.
-3. Kuriere legen ihren Preis selbst fest. Die Plattform zeigt höchstens **unverbindliche Richtwerte**.
+2. Bei der Anmeldung wählen Kuriere einen von drei Modi (Stand App, 21.12.2026):
+   - **Privat-Fahrer (Mitbring-Fahrt, Auto, ohne Gewerbe):** Aufträge nur gegen eine Beteiligung an den Fahrtkosten;
+     die App begrenzt den Preis je Kilometer (derzeit [0,35 €/km], mindestens [5 €]).
+   - **Kurier mit Kleingewerbe (Rad, Lastenrad, Auto):** freie Preise, Gewerbenachweis wird geprüft.
+   - **Nachbarschaftshilfe (zu Fuß / Rad, ohne Gewerbe):** Lieferpreis immer **0 €**, keine Provision; der Auftraggeber
+     kann freiwillig ein Trinkgeld geben, das vollständig an den Helfer geht.
+   ⚠ Offen (siehe VERTRAG_UND_EIGENVERANTWORTUNG.md): ob die Fahrtkosten-Grenze für extra gefahrene Transporte trägt,
+   Höhe der Grenze, ob regelmäßiges Trinkgeld in der Nachbarschaftshilfe als Entgelt gilt (Gewerbe/Steuer/PStTG).
+3. Der Auftraggeber nennt einen **Wunschpreis**. Kuriere nehmen ihn an („Auftrag annehmen“) oder senden ein
+   **Gegenangebot** mit eigenem Preis; der Auftraggeber entscheidet. Die Plattform zeigt höchstens **unverbindliche Richtwerte**.
    ⚠ Offen: Der technische **Mindestpreis** je Auftrag (gegen Dumping) ist eine Preisvorgabe – Auswirkung auf die
    Scheinselbstständigkeits-Prüfung klären.
 4. Es gibt **keine** Pflicht, online zu sein, Schichten, Mindestzeiten oder Mindestzahl an Aufträgen. Ablehnen oder
@@ -71,15 +77,14 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 ### § 6 Preise, Gebühren, Zahlung
 
 1. Der Kurier nennt seinen Preis. Der Auftraggeber sieht vor dem Buchen alle Preisbestandteile und den **Gesamtpreis (Endpreis)**.
-2. **Gebührenmodell – ⚠ Entscheidung des Eigentümers offen** (Widerspruch zwischen Beschluss 17.12.2026 und Wunsch 21.12.2026):
-   - Variante A (Beschluss 17.12.2026, in `docs/DECISIONS.md`): BringMove schlägt **8 %** auf den Kurierpreis auf, der
-     Auftraggeber zahlt Kurierpreis + 8 %, der Kurier erhält seinen vollen Preis, keine Servicepauschale.
-   - Variante B (Wunsch 21.12.2026): Auftraggeber zahlt Kurierpreis + **2,00 € Servicegebühr**, vom Kurierpreis werden
-     **8 % Vermittlungsprovision** einbehalten.
-   - Heute im Code (alt): Kurierpreis + 2,00 € Servicepauschale, 10 % Provision vom Kurierpreis.
-   Der endgültige Text: „[GEBÜHRENMODELL NACH ENTSCHEIDUNG]“.
-3. Die Zahlung wickelt [ZAHLUNGSDIENSTLEISTER: Mollie B.V., geplant – noch nicht angebunden] ab. Der Betrag wird bei der
-   Buchung vorgemerkt und nach der Übergabe eingezogen; der Kurier erhält seine Auszahlung über BringMove.
+2. **Gebühren (umgesetzt 21.12.2026, Vorgabe des Eigentümers):** Der Auftraggeber zahlt den vereinbarten Lieferpreis
+   + **2,00 € Servicepauschale**. Vom Lieferpreis behält BringMove **8 % Vermittlungsprovision** ein; der Kurier erhält
+   92 % des Lieferpreises. Der Satz wird bei der Buchung je Auftrag festgeschrieben. Bei Nachbarschaftshilfe (0 €) fallen
+   weder Pauschale noch Provision an. Trinkgeld geht zu 100 % an den Kurier.
+   Hinweis: Der Beschluss vom 17.12.2026 (8 % Aufschlag, keine Pauschale) ist damit abgelöst – bitte bestätigen.
+3. Die Zahlung wickelt [ZAHLUNGSDIENSTLEISTER: Mollie B.V., geplant – noch nicht angebunden] ab. Eine Barzahlung des
+   Lieferpreises ist ausgeschlossen. Der Gesamtbetrag wird beim Buchen eingezogen und bis zur Übergabe gehalten; erst
+   wenn der Kurier den **4-stelligen Übergabe-PIN** des Auftraggebers eingibt, wird er aufgeteilt (siehe Teil D).
    ⚠ Offen: Zahlungsfluss/Treuhand, E-Geld-/ZAG-Fragen klärt Mollie Connect.
 4. ⚠ Offen: Umsatzsteuer auf die Gebühren / Kleinunternehmerregelung (§ 19 UStG) – Hinweistext „[USt-HINWEIS]“
    erst nach Rücksprache mit dem Steuerberater.
@@ -198,6 +203,8 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 | Mitteilungen | Expo Push (Store-App) bzw. Web-Push über den Push-Dienst des Browsers | lit. a (Einschalten per Tipp) |
 | Chat, Meldungen | Nachrichten; bei Meldungen die letzten Nachrichten des Gemeldeten als Beleg | lit. b, lit. f (DSA) |
 | Steuer-Meldung | PStTG-Meldung von Kurier-Einnahmen an das BZSt | lit. c |
+| Trinkgeld | Betrag, Zeitpunkt, Auftrag (100 % an den Kurier) | lit. b |
+| Kontaktformular (Hilfe) | Anliegen, Nachricht, optional ein Bild → Support-Fall; nur für angemeldete Nutzer | lit. b |
 | Speicherdauer | Konto bis Löschung; Aufträge/Belege nach HGB/AO (6/10 Jahre) | — |
 | Gerätespeicher | Anmeldung, Entwürfe, Einstellungen im Browser-Speicher (technisch notwendig, § 25 Abs. 2 TDDDG) | — |
 
@@ -208,3 +215,21 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
   oder Einwilligung. Mit dem Anwalt entscheiden, vor dem Einschalten von Google (H-22).
 - **Website:** hat bereits eine Einwilligungsabfrage – Werbe-/Analyse-Skripte (GA4, Meta, TikTok) laden nur nach
   Zustimmung und nur, wenn eine ID hinterlegt ist (`website/src/assets/js/site.js`, `bm-consent-v1`).
+
+
+## Teil D – Zahlungsfluss mit Mollie Connect (Plan, nicht angeschlossen)
+
+Stand Code: `PAYMENT_PROVIDER=test` (Testzahlung, kein Geld). `PAYMENT_PROVIDER=mollie` ist vorbereitet und antwortet bis
+zum Anschluss mit „Bezahlung noch nicht eingerichtet“ (503) – es gibt **keinen** stillen Rückfall auf Testgeld.
+
+1. **Buchen** („Zahlungspflichtig buchen“, darüber Vermittler-Hinweis, darunter nicht vorausgewählte Widerrufs-Checkbox):
+   Mollie-Zahlung über Lieferpreis + 2,00 € Pauschale. Mollie hält den Betrag (Delayed Routing, Konto der Plattform).
+2. **Übergabe:** Kurier gibt den 4-stelligen Übergabe-PIN ein (3 Fehlversuche, dann Sperre und Support).
+3. **Aufteilung** (`paymentSplit` in `backend/src/payments.ts`): Lieferpreis − 8 % an das verbundene Mollie-Konto des
+   Kuriers, 8 % + 2,00 € bleiben bei BringMove. Beispiel 50 € Lieferpreis: Kunde 52,00 €, Kurier 46,00 €, BringMove 6,00 €.
+4. **Storno vor Abholung:** Zahlung wird erstattet bzw. nicht eingezogen.
+5. **Trinkgeld:** eigene Mollie-Zahlung nach der Übergabe, Routing zu 100 % an den Kurier.
+
+Noch zu bauen, wenn das Mollie-Konto steht: Konto-Verbindung der Kuriere (Onboarding bei Mollie), Webhooks, Routing,
+Erstattungen über Mollie, Abgleich mit der Auszahlungs-Sperre (`realPayouts`). ⚠ Offen: Haltefrist bei Mollie,
+Gebühren von Mollie (wer trägt sie), KYC der Kuriere ohne Gewerbe, Treuhand-/ZAG-Einordnung.

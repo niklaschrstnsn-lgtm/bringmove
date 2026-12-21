@@ -85,3 +85,17 @@ Vertragshinweis am Ende des Inhalts, direkt über Häkchen und Knopf:
 8. **Widerrufsrecht:** Wann ist die Vermittlung „vollständig erbracht“ (mit der Buchung? nach der Übergabe?) und gilt für den Beförderungsvertrag mit gewerblichen Kurieren ein eigenes Widerrufsrecht? Entwurf der Belehrung in `docs/texte/RECHTSTEXTE_ENTWURF.md`.
 9. **DSA-Meldeweg:** Melden ist für alle Nutzer möglich; Begründung an Betroffene (Art. 17) und Beschwerdeweg (Art. 20) fehlen technisch noch.
 10. **Umsatzsteuer-Hinweis beim Endpreis** (Kleinunternehmer ja/nein): Text erst nach Steuerberater; in der App steht bis dahin nur „Gesamtpreis (Endpreis) … keine weiteren Kosten“.
+
+## Nachtrag 21.12.2026 – drei Kurier-Modi (umgesetzt auf `design/neues-app-design`)
+
+Mikrotexte in der App (Onboarding „Wie bist du bei BringMove unterwegs?“):
+
+- **Privat-Fahrer** – „Mitbring-Fahrt mit dem Auto, ohne Gewerbe. Dein Preis deckt nur deine Fahrtkosten – höchstens ca. 0,35 € je km, mindestens 5,00 €.“ Beim Angebot: Ampel-Regler (Grün „Fairer Preis“, Gelb „Mittlerer Preis“, Rot „Nahe an deinem Höchstpreis“).
+- **Kurier mit Kleingewerbe** – „Rad, Lastenrad oder Auto – freie Preise. Für alle, die regelmäßig Geld verdienen wollen.“ Hinweis: Kleingewerbe online in ca. 10 Minuten.
+- **Nachbarschaftshilfe** – „Zu Fuß oder mit dem Rad, ohne Gewerbe. Du hilfst kostenlos. Kunden können dir ein freiwilliges Trinkgeld geben – das bekommst du zu 100 %.“
+- Pflicht-Häkchen (nicht vorausgewählt): „Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten (insbesondere ggf. erforderliche Gewerbeanmeldung, Versteuerung und passenden Versicherungsschutz) selbstständig erfülle.“
+
+Offene Rechtsfragen zusätzlich zu oben:
+11. Trinkgeld in der Nachbarschaftshilfe: Ab wann gilt regelmäßiges Trinkgeld als Entgelt (Gewerbe, Steuer, PStTG-Meldung)?
+12. Wunschpreis des Kunden + „Auftrag annehmen“: bleibt die freie Preisbildung des Kuriers gewahrt (Scheinselbstständigkeit)? Das Gegenangebot ist immer möglich.
+13. 4-stelliger Übergabe-PIN als Abnahmenachweis gegenüber Verbrauchern ausreichend?
