@@ -43,7 +43,7 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
 export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
   if (kind === 'company') await page.getByRole('link', { name: /Hier registrieren/ }).filter({ visible: true }).last().click();
   else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Kurier registrieren');
-  await expect(page.getByText('Konto erstellen').first()).toBeVisible();
+  await expect(page.getByText('Konto erstellen').filter({ visible: true }).first()).toBeVisible();
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
     await page.getByRole('button', { name: /Rechtsform/ }).filter({ visible: true }).last().click();
@@ -209,7 +209,7 @@ export async function pickSlot(page: Page) {
 
 /** Postfach oben rechts öffnen und Bereich wählen (Nachrichten oder Benachrichtigungen) */
 export async function inbox(page: Page, part: 'Nachrichten' | 'Benachrichtigungen') {
-  await page.getByRole('button', { name: /^Postfach/ }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: /^(Postfach|Benachrichtigungen öffnen)/ }).filter({ visible: true }).last().click();
   await page.getByRole('button', { name: new RegExp(`^${part}( \\(\\d+\\))?$`) }).filter({ visible: true }).last().click();
 }
 
@@ -218,7 +218,7 @@ export async function home(page: Page) {
   const on = page.getByRole('tab', { selected: true });
   await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
   if (await on.count()) await on.last().click();
-  await expect(page.getByText('Marktplatz entdecken').filter({ visible: true }).first()).toBeInViewport();
+  await expect(page.getByText('Was dürfen wir für dich tun?').filter({ visible: true }).first()).toBeInViewport();
 }
 
 /** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */

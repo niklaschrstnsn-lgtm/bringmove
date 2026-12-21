@@ -14,6 +14,8 @@ export const C = {
   green: '#1C9A47',
   greenBright: '#1FB24E',
   greenBg: '#E3F5E8',
+  amber: '#F5A000',
+  amberDark: '#E08F00',
   orange: '#D9661F',
   orangeBg: '#FDEEE3',
   orangeBg2: '#FDF3EC',

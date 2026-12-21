@@ -196,14 +196,14 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     </Pressable>
   );
   const guest = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.push('/market')), item('login', 'Anmelden', () => router.push('/login')),
+    item('box', 'Lieferung buchen', onBook), item('truck', 'Auto-Kurier zum Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.push('/market')), item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Kurier registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
     item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz & meine Daten', () => router.push('/privacy')),
   ];
   const user = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
+    item('box', 'Lieferung buchen', onBook), item('truck', 'Auto-Kurier zum Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
     item('msg', 'Nachrichten', () => router.push({ pathname: '/inbox', params: { tab: 'messages' } })), item('bell', 'Benachrichtigungen', () => router.push({ pathname: '/inbox', params: { tab: 'notifications' } })),
     item('user', 'Profil', () => router.push('/customer/profile')), item('headset', 'Hilfe', () => router.push('/help')),
     item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),

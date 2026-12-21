@@ -47,7 +47,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await expect(hint).toBeVisible();
     await page.getByLabel('6-stelliger Code').fill((await hint.innerText()).match(/\d{6}/)![0]);
     await w.tippe('Code eingegeben (Demo zeigt den SMS-Code an)', 'Tippen auf „Bestätigen“', B(page, 'Bestätigen'));
-    await sieht(page, 'Marktplatz entdecken');
+    await sieht(page, 'Was dürfen wir für dich tun?');
     await w.bild('Übersicht des Kunden nach der Registrierung (kein Punkt der Leiste aktiv)');
   });
 
@@ -69,8 +69,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await back(page);
     await klick(TAB(page, 'Profil')); // aktiven Punkt erneut antippen → Übersicht
     await page.waitForTimeout(600);
-    await w.tippe('Übersicht (aktiven Punkt erneut antippen führt hierher)', 'Tippen auf das Postfach oben rechts', page.getByRole('button', { name: /^Postfach/ }).filter({ visible: true }).last());
-    await w.bild('Postfach: Nachrichten und Benachrichtigungen');
+    await w.tippe('Übersicht (aktiven Punkt erneut antippen führt hierher)', 'Tippen auf die Glocke oben rechts', page.getByRole('button', { name: /^(Postfach|Benachrichtigungen öffnen)/ }).filter({ visible: true }).last());
+    await w.bild('Postfach: Benachrichtigungen');
     await back(page);
   });
 

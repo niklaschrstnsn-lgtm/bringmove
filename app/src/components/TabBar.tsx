@@ -9,6 +9,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { C } from '@/lib/theme';
+import { Soon } from './Soon';
 import { Icon, IconFill, type IconName } from './Icon';
 import { MAX_W, Sheet, T } from './ui';
 import { useSession } from '@/lib/session';
@@ -21,7 +22,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   const { showToast, me } = useSession();
   const active = state.routes[state.index]?.name;
   const [pick, setPick] = useState(false);
-  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted') => { setPick(false); router.push(path); };
+  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings') => { setPick(false); router.push(path); };
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     { name: 'orders', label: 'Aufträge', icon: 'box' },
     { name: 'market', label: 'Markt', icon: 'store' },
@@ -55,9 +56,9 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
           const idle = role === 'driver' && (midIdle || off) && !on;
           return (
             <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', marginTop: -20, gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? 'Anfragen: Transport oder Verkauf' : it.label.replace('\n', ' ')}>
-              <View style={[{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue, shadowColor: C.blue, shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
+              <View style={[{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.amber, shadowColor: C.navy, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
                 idle && { backgroundColor: '#fff', borderWidth: 2, borderColor: off ? '#DDE2EC' : '#C8D0E2', shadowOpacity: 0 }]}>
-                <Icon name={it.icon} size={30} color={idle ? (off ? C.disabled : C.navySoft) : '#fff'} />
+                <Icon name={it.icon} size={30} color={idle ? (off ? C.disabled : C.navySoft) : C.navy} />
               </View>
               <T w={idle ? 'medium' : 'semibold'} size={12.5} color={off ? C.disabled : idle ? C.navySoft : C.navy} center style={{ lineHeight: 15 }}>{it.label}</T>
             </Pressable>
@@ -67,7 +68,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
           <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : it.badge ? `${it.label}, ${it.badge} neu` : it.label} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
             <View style={{ height: 28, justifyContent: 'center' }}>
               {on && it.fill ? <IconFill name={it.fill} size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} />}
-              {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
+              {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
             <T w={on ? 'bold' : 'semibold'} size={12.5} color={color} numberOfLines={1} style={{ letterSpacing: -0.2 }}>{it.label}</T>
           </Pressable>
@@ -80,21 +81,30 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
       <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – geprüfte Kuriere holen es ab und liefern." onPress={() => choose('/customer/request')} />
       <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
       <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
+      <Choice icon="car" title="Auto-Kurier zum Festpreis" text="Feste Preise von Kurieren mit Auto – direkt buchen oder vorher anschreiben." onPress={() => choose('/listings')} />
+      <Choice icon="wrench" title="Dienstleistung buchen" text="Montage, Reinigung, Alltagshilfe." soon />
     </Sheet>
     </>
   );
 }
 
-function Choice({ icon, title, text, main, onPress }: { icon: IconName; title: string; text: string; main?: boolean; onPress: () => void }) {
+function Choice({ icon, title, text, main, soon, onPress }: { icon: IconName; title: string; text: string; main?: boolean; soon?: boolean; onPress?: () => void }) {
+  if (soon) return (
+    <View accessibilityLabel={`${title} – bald verfügbar`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.greyBg }}>
+      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><Icon name={icon} size={24} color={C.greyText} /></View>
+      <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.greyText}>{title}</T><T size={13.5} color={C.greyText}>{text}</T></View>
+      <Soon />
+    </View>
+  );
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, borderWidth: main ? 2 : 1, borderColor: main ? C.blue : C.line, backgroundColor: main ? C.soft : '#fff' }, pressed && { opacity: 0.75 }]}>
-      <View style={{ width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: main ? C.blue : C.soft }}><Icon name={icon} size={26} color={main ? '#fff' : C.blue} /></View>
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: main ? 16 : 14, borderRadius: 18, borderWidth: main ? 0 : 1, borderColor: C.line, backgroundColor: main ? C.navy : '#fff' }, pressed && { opacity: 0.8 }]}>
+      <View style={{ width: main ? 50 : 44, height: main ? 50 : 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: main ? C.amber : C.soft }}><Icon name={icon} size={26} color={main ? C.navy : C.blue} /></View>
       <View style={{ flex: 1, gap: 3 }}>
-        {main && <T w="bold" size={11.5} color={C.blue} style={{ letterSpacing: 0.6 }}>HAUPTFUNKTION</T>}
-        <T w="bold" size={17} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T>
+        {main && <T w="bold" size={11.5} color={C.amber} style={{ letterSpacing: 0.6 }}>HAUPTFUNKTION</T>}
+        <T w="bold" size={main ? 18 : 16} color={main ? '#fff' : C.navy}>{title}</T><T size={14} color={main ? '#DCE3F5' : C.muted}>{text}</T>
       </View>
-      <Icon name="right" size={20} color={C.navySoft} />
+      <Icon name="right" size={20} color={main ? '#fff' : C.navySoft} />
     </Pressable>
   );
 }

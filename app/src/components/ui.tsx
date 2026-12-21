@@ -57,9 +57,9 @@ export function Bell(_: { count?: number }) {
   const { me } = useSession();
   const customer = me?.role === 'customer';
   const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
-  return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={n ? `Postfach, ${n} neu` : 'Postfach'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-    <Icon name="mail" size={26} />
-    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
+  return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name={customer ? 'bell' : 'mail'} size={26} />
+    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
   </Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
@@ -80,13 +80,14 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const off = disabled || kind === 'grey';
-  const bg = off ? C.grey : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
-  const fg = off ? '#fff' : kind === 'outline' || kind === 'link' ? C.blue : '#fff';
+  // Neues Design (21.12.2026): Hauptknopf Bernstein mit dunkelblauer Schrift, Umriss dunkelblau
+  const bg = off ? C.grey : kind === 'primary' ? C.amber : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
+  const fg = off ? '#fff' : kind === 'primary' || kind === 'outline' ? C.navy : kind === 'link' ? C.blue : '#fff';
   return (
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
-      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
-        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.blue }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <><T w="semibold" size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
+      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.amberDark : bg },
+        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.navy }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
+      {loading ? <ActivityIndicator color={fg} /> : <><T w={kind === 'primary' ? 'bold' : 'semibold'} size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
     </Pressable>
   );
 }
@@ -359,7 +360,7 @@ export const st = StyleSheet.create({
   pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
   btn: { minHeight: 52, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  btnShadow: { shadowColor: C.blue, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  btnShadow: { shadowColor: C.navy, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...shadow },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: C.soft },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },

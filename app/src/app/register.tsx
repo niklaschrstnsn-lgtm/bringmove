@@ -9,6 +9,7 @@ import { ApiError, get } from '@/lib/api';
 import { GoogleButton, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
 import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
+import { Soon } from '@/components/Soon';
 
 type Kind = 'customer' | 'driver' | 'company';
 const KINDS: { kind: Kind; title: string; sub: string }[] = [
@@ -71,6 +72,7 @@ export default function Register() {
   return (
     <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
       <T w="extrabold" size={28} color={C.navy}>Konto erstellen</T>
+      <T size={15} color={C.muted}>Wie möchtest du BringMove nutzen?</T>
       {gs ? <Info>{`Du registrierst dich mit deinem Google-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info> : <GoogleButton mode="signup" onCredential={withGoogle} />}
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         {KINDS.map(({ kind: k, title, sub }) => {
@@ -84,6 +86,11 @@ export default function Register() {
             </Pressable>
           );
         })}
+        <View accessibilityLabel="Geschäft oder Dienstleister – bald verfügbar" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.greyBg, padding: 12 }}>
+          <View style={{ width: 32, alignItems: 'center' }}><Icon name="store" size={26} color={C.greyText} /></View>
+          <View style={{ flex: 1 }}><T w="bold" size={16} color={C.greyText}>Als Geschäft oder Dienstleister</T><T size={13} color={C.greyText}>Eigener Shop, Montage, Alltagshilfe</T></View>
+          <Soon long />
+        </View>
       </View>
       {company && <>
         <T w="bold" size={18} color={C.navy}>Unternehmen</T>

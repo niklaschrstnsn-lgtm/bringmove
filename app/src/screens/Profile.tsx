@@ -10,6 +10,7 @@ import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
 import { dmy, floorLabel } from '@/lib/format';
 import { EmailVerifyHint } from '@/components/EmailVerify';
+import { Soon } from '@/components/Soon';
 
 export default function Profile() {
   const { token, me, logout } = useSession();
@@ -29,10 +30,10 @@ export default function Profile() {
   const group = (title: string) => <T w="bold" size={13} color={C.muted} style={{ letterSpacing: 0.6, marginTop: 6, marginBottom: -6 }}>{title.toUpperCase()}</T>;
   const menu = (
     <>
-      {group(me?.role === 'customer' ? 'Postfach, Verlauf & Marktplatz' : 'Postfach & Marktplatz')}
+      {group(me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz')}
       <List>
         <Row icon="mail" label="Postfach" right={(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0) ? <T w="bold" size={14} color={C.blue}>{(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0)} neu</T> : undefined} onPress={() => router.push('/inbox')} />
-        {me?.role === 'customer' && <Row icon="doc" label="Verlauf" onPress={() => router.push('/customer/past')} />}
+        {me?.role === 'customer' && <Row icon="doc" label="Meine Aufträge & Belege" onPress={() => router.navigate('/customer/orders' as any)} />}
         <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
         <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
       </List>
@@ -41,6 +42,11 @@ export default function Profile() {
         <Row icon="bell" label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />
         <Row icon="lock" label="Passwort" onPress={() => router.push('/password')} />
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
+        {me?.role === 'customer' && <>
+          <Row icon="pin" label={<T size={15.5} color={C.greyText}>Gespeicherte Adressen</T>} right={<Soon long />} />
+          <Row icon="card" label={<T size={15.5} color={C.greyText}>Zahlungsarten</T>} right={<Soon long />} />
+          <Row icon="expand" label={<T size={15.5} color={C.greyText}>Ansicht „Einfach & groß“</T>} right={<Soon long />} />
+        </>}
       </List>
       {group('Hilfe & Rechtliches')}
       <List>

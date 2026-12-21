@@ -1,15 +1,18 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
- * Kopf (Logo, Postfach, Profilbild) · Darmstadt-Bild mit Gruß und Welle · die zwei Bereiche Transport und Marktplatz
- * · nächste Aufgabe · laufende Aufträge · Fahrer mit Festpreis.
+ * Neues Design (21.12.2026): Kopf (Logo, Glocke, Profilbild) · Suchfeld · Begrüßungskarte mit „Transport anfragen“
+ * · Kacheln (Transport, Marktplatz, Festpreis; Shops/Montage/Services „Bald“)
+ * · nächste Aufgabe · laufende Aufträge · Auto-Kurier zum Festpreis · Start-Region.
  */
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Bell, Button, Card, Icon, IconFill, Sheet, T, Task, ToastView, MAX_W } from './ui';
+import type { IconName } from './Icon';
+import { Soon } from './Soon';
 import { FadeIn } from './anim';
 import { Logo, RunningOrders } from './Start';
 import { ListingCard } from './ListingCard';
@@ -33,14 +36,14 @@ export function MarketEntry() {
   );
 }
 
-/** Fahrer mit Festpreis: Vorschau der ersten Angebote, sonst nur der Einstieg */
+/** Auto-Kurier zum Festpreis: Vorschau der ersten Angebote, sonst nur der Einstieg */
 export function ListingsPreview() {
   const q = useQuery({ queryKey: ['listings', ''], queryFn: () => get<Listing[]>('/listings') });
   const list = q.data ?? [];
   const entry = (
     <Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Fahrer mit Festpreis</T><T size={13.5} color={C.muted}>{list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – direkt buchen oder anschreiben` : 'Direkt buchen oder vorher anschreiben'}</T></View>
+      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Auto-Kurier zum Festpreis</T><T size={13.5} color={C.muted}>{list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – direkt buchen oder anschreiben` : 'Direkt buchen oder vorher anschreiben'}</T></View>
       <Icon name="right" size={20} />
     </Card>
   );
@@ -48,7 +51,7 @@ export function ListingsPreview() {
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T w="bold" size={19} color={C.navy}>Fahrer mit Festpreis</T>
+        <T w="bold" size={19} color={C.navy}>Auto-Kurier zum Festpreis</T>
         {list.length > 2 && <T w="semibold" size={14} color={C.blue} onPress={() => router.push('/listings')}>Alle {list.length} anzeigen</T>}
       </View>
       {list.slice(0, 2).map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}
@@ -110,42 +113,85 @@ function Header() {
   );
 }
 
-/** Begrüßung: Darmstadt-Bild über die ganze Breite, links heller Verlauf für den Gruß, unten eine Welle in den Seitenhintergrund */
-const WELCOME = require('@/assets/images/brand/welcome-darmstadt.jpg');
-function Welcome({ title }: { title: string }) {
+/** Suchfeld oben: führt in den Marktplatz (dort Live-Suche) */
+function SearchBar() {
+  const { me } = useSession();
   return (
-    <View accessibilityRole="header" style={{ marginHorizontal: -18, marginTop: -18, height: 250, overflow: 'hidden' }}>
-      <Image source={WELCOME} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />
+    <Pressable onPress={() => router.navigate(marketPath(me) as any)} accessibilityRole="search" accessibilityLabel="Im Marktplatz suchen"
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 25, backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.field, paddingHorizontal: 16 }, pressed && { opacity: 0.85 }]}>
+      <Icon name="search" size={21} color={C.muted} /><T size={15.5} color={C.muted}>Artikel im Marktplatz suchen</T>
+    </Pressable>
+  );
+}
+
+/** Begrüßung als dunkelblaue Karte mit Bild und Hauptknopf „Transport anfragen“ */
+const PROMO = require('@/assets/images/brand/promo-car.jpg');
+function Welcome({ title, onBook }: { title: string; onBook: () => void }) {
+  return (
+    <View accessibilityRole="header" style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: C.navy, minHeight: 196 }}>
+      <Image source={PROMO} resizeMode="cover" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '42%', height: '100%' }} />
       <Svg width="100%" height="100%" style={{ position: 'absolute' }} preserveAspectRatio="none" viewBox="0 0 100 100" accessible={false}>
         <Defs>
           <LinearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor="#F5F8FE" stopOpacity={0.92} />
-            <Stop offset="0.45" stopColor="#F5F8FE" stopOpacity={0.55} />
-            <Stop offset="0.7" stopColor="#F5F8FE" stopOpacity={0} />
+            <Stop offset="0.5" stopColor={C.navy} stopOpacity={1} />
+            <Stop offset="0.72" stopColor={C.navy} stopOpacity={0} />
           </LinearGradient>
         </Defs>
         <Rect x={0} y={0} width={100} height={100} fill="url(#fade)" />
-        <Path d="M0 86 C 25 76, 55 98, 100 82 L 100 101 L 0 101 Z" fill={BG} />
       </Svg>
-      <View style={{ paddingHorizontal: 20, paddingTop: 26, maxWidth: 260 }}>
-        <T w="extrabold" size={27} color={C.navy} style={{ letterSpacing: -0.5, lineHeight: 32 }}>{title}</T>
-        <T w="medium" size={15.5} color={C.navy} style={{ marginTop: 6 }}>Was dürfen wir für dich tun?</T>
+      <View style={{ padding: 18, gap: 6, maxWidth: '68%' }}>
+        <T w="extrabold" size={23} color="#fff" style={{ letterSpacing: -0.4, lineHeight: 28 }}>{title}</T>
+        <T w="medium" size={14.5} color="#DCE3F5">Was dürfen wir für dich tun?</T>
+        <Pressable onPress={onBook} accessibilityRole="button" style={({ pressed }) => [{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: pressed ? C.amberDark : C.amber, borderRadius: 14, minHeight: 46, paddingHorizontal: 16, justifyContent: 'center' }]}>
+          <T w="bold" size={15.5} color={C.navy}>Transport anfragen</T>
+        </Pressable>
       </View>
     </View>
   );
 }
 
-/** Einer der zwei Bereiche: großer Einstieg mit Symbol */
-function Area({ icon, title, text, onPress }: { icon: 'truck' | 'store'; title: string; text: string; onPress: () => void }) {
+/** Kachel der Startseite – nutzbar oder „Bald verfügbar“ (grau, nicht antippbar) */
+function Tile({ icon, label, onPress, soon }: { icon: IconName; label: string; onPress?: () => void; soon?: boolean }) {
+  const body = (
+    <>
+      <Icon name={icon} size={28} color={soon ? C.greyText : C.blue} />
+      <T w="bold" size={13.5} color={soon ? C.greyText : C.navy} center>{label}</T>
+      {soon && <Soon />}
+    </>
+  );
+  const box = { flex: 1, minHeight: 96, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, padding: 8 };
+  if (soon) return <View accessibilityLabel={`${label} – bald verfügbar`} style={[box, { backgroundColor: C.greyBg }]}>{body}</View>;
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [box, { backgroundColor: '#fff' }, pressed && { opacity: 0.8 }]}>{body}</Pressable>;
+}
+
+function Tiles({ onBook }: { onBook: () => void }) {
+  const { me } = useSession();
   return (
-    <Card onPress={onPress} accessibilityLabel={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
-      <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={32} color={C.blue} /></View>
-      <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17.5} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
-      <Icon name="right" size={22} color={C.blue} />
-    </Card>
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Tile icon="truck" label="Transport" onPress={onBook} />
+        <Tile icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
+        <Tile icon="car" label="Festpreis" onPress={() => router.push('/listings')} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Tile icon="store" label="Shops" soon />
+        <Tile icon="wrench" label="Montage" soon />
+        <Tile icon="star" label="Services" soon />
+      </View>
+      <T size={12.5} color={C.muted}>Ab- und Aufbau von Möbeln kannst du heute schon beim Transport dazubuchen.</T>
+    </View>
   );
 }
 
+/** Start-Region: Pilot in Darmstadt, Warteliste bundesweit */
+function Region() {
+  return (
+    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
+      <Icon name="pin" size={24} color={C.blue} />
+      <View style={{ flex: 1 }}><T size={12.5} w="semibold" color={C.muted}>Start-Region</T><T w="bold" size={16} color={C.navy}>Darmstadt</T><T size={13} color={C.muted}>Hier starten wir zuerst. Weitere Städte folgen.</T></View>
+    </Card>
+  );
+}
 
 export function CustomerHome() {
   const { me, logout } = useSession();
@@ -162,11 +208,9 @@ export function CustomerHome() {
     <View style={{ flex: 1, backgroundColor: BG }}>
       <Header />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
-        <FadeIn><Welcome title={greeting(now, me.firstName)} /></FadeIn>
-        <FadeIn delay={60} style={{ gap: 12 }}>
-          <Area icon="truck" title="Transport anfragen" text="Geprüfte Kuriere holen ab und liefern – auch deine Einkäufe." onPress={book} />
-          <Area icon="store" title="Marktplatz entdecken" text="Gebrauchte Dinge kaufen oder verkaufen – mit Lieferung." onPress={() => router.navigate(marketPath(me) as any)} />
-        </FadeIn>
+        <SearchBar />
+        <FadeIn><Welcome title={greeting(now, me.firstName)} onBook={book} /></FadeIn>
+        <FadeIn delay={60}><Tiles onBook={book} /></FadeIn>
 
         {me.registration.done < me.registration.steps && (
           <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
@@ -186,6 +230,7 @@ export function CustomerHome() {
 
 
         <FadeIn delay={160}><ListingsPreview /></FadeIn>
+        <Region />
 
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
           <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>

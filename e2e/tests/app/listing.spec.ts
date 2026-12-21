@@ -22,7 +22,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   // Kunde: Angebot finden, Fahrer anschreiben
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: kunde });
   await verifyCustomer(page);
-  await tap(page, 'Fahrer mit Festpreis');
+  await tap(page, 'Auto-Kurier zum Festpreis');
   await expect(page.getByText('42,00 €').filter({ visible: true }).first()).toBeVisible();
   await tap(page, 'Kleintransport Darmstadt');
   await btn(page, 'Fahrer anschreiben').click();
