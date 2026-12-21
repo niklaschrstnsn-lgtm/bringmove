@@ -12,6 +12,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ### H-01 · Zahlungsanbieter: Mollie Connect for Marketplaces (entschieden 10.12.2026 – Stripe hat abgelehnt)
 - **Priorität:** hoch (blockiert Start mit echtem Geld)
+- **Neu seit 21.12.2026 (Branch `design/neues-app-design`):** Für Transporte reicht ein **normales Mollie-Geschäftskonto**, weil nur die 2,00 € Servicegebühr über BringMove laufen. „Connect for Marketplaces“ und „Delayed routing“ (unten) braucht erst wieder der Marktplatz.
 - **Warum:** BringMove darf Kundengeld nicht selbst annehmen und weiterleiten (ZAG, `docs/LEGAL_CHECKLIST.md` R-6). Mollie Connect for Marketplaces teilt Zahlungen auf (Plattform / Verkäufer / Fahrer) und hält den Anteil bis zum Erhalt zurück („Delayed routing“, bis 90 Tage). Verkäufer und Fahrer richten ihr Konto bei Mollie ein (Identität + IBAN liegen bei Mollie).
 - **Schritte:** 1) Auf mollie.com ein Geschäftskonto anlegen und die Prüfung abschließen. 2) Bei Mollie „Connect for Marketplaces“ und „Delayed routing“ beantragen (Formular bzw. Ansprechpartner bei Mollie). 3) Mir Bescheid geben – den **Test**-API-Schlüssel trägst du über das sichere Formular ein, das ich dir dann zeige (nie in den Chat).
 - **Optional:** Bei Stripe nach dem Grund der Ablehnung fragen.

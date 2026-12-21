@@ -33,6 +33,7 @@ import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
 import { provider } from './payments.ts';
 import { avatarUrlOf, bioOf, trustOf } from './profile.ts';
+import { reportLabel } from './moderation.ts';
 
 export const MARKET_CATEGORIES = [
   { id: 'moebel', name: 'Möbel & Wohnen' }, { id: 'haushalt', name: 'Haushaltsgeräte' }, { id: 'elektronik', name: 'Elektronik' },
@@ -1244,7 +1245,7 @@ export function marketExport(uid: string) {
     kaeufeUndVerkaeufe: all('SELECT * FROM purchases WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at', uid, uid).map(p => ({ id: p.id, rolle: p.seller_id === uid ? 'Verkäufer' : 'Käufer', artikel: one('SELECT title FROM items WHERE id = ?', p.item_id)?.title, gegenseite: userName(p.seller_id === uid ? p.buyer_id : p.seller_id), preis: p.price_cents / 100, zahlung: p.payment_mode, uebergabe: p.handover, status: p.status, am: new Date(p.created_at).toISOString() })),
     preisvorschlaege: all('SELECT * FROM price_offers WHERE buyer_id = ? ORDER BY created_at', uid).map(f => ({ artikel: one('SELECT title FROM items WHERE id = ?', f.item_id)?.title, betrag: f.amount_cents / 100, status: f.status, am: new Date(f.created_at).toISOString() })),
     merkliste: all('SELECT item_id, created_at FROM favorites WHERE user_id = ?', uid).map(f => ({ inserat: f.item_id, am: new Date(f.created_at).toISOString() })),
-    meineMeldungen: all('SELECT target_type, target_id, reason, status, created_at FROM reports WHERE reporter_id = ?', uid).map(r => ({ ziel: `${r.target_type}:${r.target_id}`, grund: REPORT_REASONS[r.reason] ?? r.reason, status: r.status, am: new Date(r.created_at).toISOString() })),
+    meineMeldungen: all('SELECT target_type, target_id, reason, status, created_at FROM reports WHERE reporter_id = ?', uid).map(r => ({ ziel: `${r.target_type}:${r.target_id}`, grund: reportLabel(r.reason), status: r.status, am: new Date(r.created_at).toISOString() })),
     bewertungenAbgegeben: all('SELECT stars, comment, created_at FROM purchase_ratings WHERE from_id = ?', uid).map(r => ({ sterne: r.stars, text: r.comment, am: new Date(r.created_at).toISOString() })),
   };
 }
@@ -1298,7 +1299,7 @@ export function staffUserReports() {
     return {
       user: u ? { id: u.id, name: `${u.first_name} ${u.last_name}`, email: u.email, role: u.role, blocked: !!u.blocked_at } : { id: r.target_id, name: '–' },
       count: r.n, reports: all(`SELECT id, reason, details, created_at, reporter_id FROM reports WHERE target_type = 'user' AND target_id = ? AND status = 'open' ORDER BY created_at`, r.target_id)
-        .map(x => ({ id: x.id, reason: REPORT_REASONS[x.reason] ?? x.reason, details: x.details, at: x.created_at, by: x.reporter_id ? userName(x.reporter_id) : 'ohne Konto' })),
+        .map(x => ({ id: x.id, reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: x.reporter_id ? userName(x.reporter_id) : 'ohne Konto' })),
     };
   });
 }

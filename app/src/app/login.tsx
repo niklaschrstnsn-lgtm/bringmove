@@ -55,7 +55,7 @@ function Welcome({ onPick }: { onPick: (role: string) => void }) {
       <View style={{ flex: 1 }} />
       <View style={{ backgroundColor: 'rgba(255,255,255,0.94)', borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 20, paddingTop: 26, paddingBottom: insets.bottom + 18, gap: 14 }}>
         <RoleBtn icon="user" title="Als Kunde weiter" sub="Bestellen, anfragen, verbinden" onPress={() => onPick('customer')} />
-        <RoleBtn icon="bike" title="Als Kurier weiter" sub="Aufträge finden, verdienen" filled onPress={() => onPick('driver')} />
+        <RoleBtn icon="bike" title="Als Kurier weiter" sub="Aufträge in deiner Nähe finden" filled onPress={() => onPick('driver')} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 2 }}>
           <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T size={15} color={C.navy}>oder</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
         </View>

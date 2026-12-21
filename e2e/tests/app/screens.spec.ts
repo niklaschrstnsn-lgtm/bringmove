@@ -82,13 +82,13 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   expect(errors).toEqual([]);
 });
 
-test('Fahrer: Verdienst, Auszahlungskonto, Fahrzeug, Einsatzgebiet', async ({ page }) => {
+test('Fahrer: Einnahmen, Fahrzeug, Einsatzgebiet', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('fahrer'), phone: '0151 11112222' });
   await onboardDriver(page);
   await tab(page, 'Profil');
-  for (const [row, expectText] of [['Verdienst & Auszahlungen', /Verdienst/], ['Auszahlungskonto', /IBAN/], ['Bearbeiten', /Kennzeichen/], ['Kein fester Standort', /Umkreis/]] as const) {
+  for (const [row, expectText] of [['Meine Einnahmen', /speichert keine Bankdaten/], ['Bearbeiten', /Kennzeichen/], ['Kein fester Standort', /Umkreis/]] as const) {
     await tap(page, row);
     await expect(page.getByText(expectText).filter({ visible: true }).first()).toBeVisible();
     await back(page);

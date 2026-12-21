@@ -29,8 +29,8 @@ const HEAD_KURIER = require('@/assets/images/brand/register-kurier.jpg');
 const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen' };
 const PERKS: Record<Kind, { title: string; lines: string[] }> = {
   customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Passende Kurier-Angebote erhalten', 'Sicher und zuverlässig'] },
-  driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Faire Bezahlung', 'Einfach & sicher'] },
-  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Fahrer per Einladungscode ins Team holen', 'Auszahlung auf dein Firmenkonto'] },
+  driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Preise frei vereinbaren', 'Einfach & sicher'] },
+  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Fahrer per Einladungscode ins Team holen', 'Preise selbst festlegen, direkt abrechnen'] },
 };
 const STEPS: Record<'driver' | 'company', string[]> = {
   driver: ['Persönliche Daten', 'Führerschein (optional)', 'Verifizierung', 'Fertig'],

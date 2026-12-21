@@ -43,7 +43,7 @@ function parseListing(uid: string, b: Body, partial = false) {
   if (!partial || 'vehiclePhotoId' in b) out.vehicle_photo = ownPhoto(uid, b, 'vehiclePhotoId', 'ein Foto von deinem Fahrzeug');
   if (!partial || 'title' in b) out.title = str(b, 'title', { min: 5, max: 80 });
   if (!partial || 'description' in b) out.description = str(b, 'description', { optional: true, max: 600 }) || null;
-  if (!partial || 'price' in b) out.price_cents = Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
+  if (!partial || 'price' in b) out.price_cents = Math.round(num(b, 'price', 0, 2000) * 2) * 50; // auf 0,50 € runden
   if (!partial || 'maxSize' in b) {
     const s = str(b, 'maxSize'); if (!(SIZES as readonly string[]).includes(s)) fail(400, 'validation', 'Bitte wähle die maximale Größe.');
     out.max_size = s;
@@ -181,8 +181,8 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
     const a = requireAuth(req, 'driver'); assertVerified(a.userId);
     // Festpreis-Angebote zeigen Fahrzeug und Ladefläche – nur mit Auto
     if (!hasCar(one('SELECT modes FROM drivers WHERE user_id = ?', a.userId) ?? {})) fail(409, 'car_only', 'Festpreis-Angebote gibt es nur mit Auto. Füge im Profil unter „Transportarten“ ein Auto hinzu.');
-    // Festpreise gelten unabhängig von der Strecke – ohne Gewerbe greift der km-Deckel (pricing.ts), daher nur mit Gewerbe
-    if (config.privatePriceCap && withoutTrade(a.userId)) fail(409, 'trade_required', 'Festpreis-Angebote gibt es nur mit angemeldetem Gewerbe. Ohne Gewerbe gibst du Angebote zu einzelnen Aufträgen ab.');
+    // Dauerhaft angebotene Fahrten sind keine gelegentliche Mitnahme auf eigenen Wegen → nur gewerblich
+    if (withoutTrade(a.userId)) fail(409, 'trade_required', 'Eigene Angebote mit festem Preis gibt es nur für gewerbliche Kuriere. Bei privater Mitnahme gibst du Angebote zu einzelnen Aufträgen ab.');
     const f = parseListing(a.userId, B(req));
     const active = one('SELECT COUNT(*) n FROM listings WHERE driver_id = ? AND active = 1 AND deleted_at IS NULL', a.userId)!.n;
     if (active >= MAX_ACTIVE_LISTINGS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_LISTINGS} aktive Angebote haben.`);

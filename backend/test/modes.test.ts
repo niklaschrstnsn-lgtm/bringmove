@@ -30,7 +30,7 @@ async function register(role: string, email: string, first: string) {
 async function _unused(email: string, first: string) {
   const d = await register('driver', email, first);
   const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
   return d;
@@ -48,7 +48,7 @@ async function verifiedCustomer(email: string) {
 async function modeDriver(email: string, first: string, modes: string[], vehicleType = 'Transporter') {
   const d = await register('driver', email, first); const t = d.token;
   const car = modes.includes('car');
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes,
+  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes,
     ...(car ? { vehicleType, vehiclePlate: 'DA-BM 204', licensePhotoIds: [await upload(t), await upload(t)] } : {}),
     idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -68,7 +68,7 @@ const ids = (list: any[]) => list.map((o: any) => o.title).sort();
 
 test('Transportarten: Anmeldung ohne Führerschein für Fahrrad und zu Fuß, Auto braucht ihn weiter', async () => {
   const d = await register('driver', 'ohne@fuehrerschein.de', 'Fanny'); const t = d.token;
-  const docs = { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Fanny', lastName: 'Test', birthDate: '12.03.1994', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) };
+  const docs = { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, firstName: 'Fanny', lastName: 'Test', birthDate: '12.03.1994', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) };
   assert.equal((await call('POST', '/driver/onboarding', t, { ...docs, modes: ['car', 'bike'], vehicleType: 'Kombi', vehiclePlate: 'DA-X 1' })).body.error, 'license');
   assert.equal((await call('POST', '/driver/onboarding', t, { ...docs, modes: ['skateboard'] })).body.error, 'modes');
   const r = await call('POST', '/driver/onboarding', t, { ...docs, modes: ['bike', 'foot'] });

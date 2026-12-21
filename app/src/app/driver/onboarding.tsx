@@ -6,8 +6,6 @@ import { router } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
 import { TradeGuide } from '@/components/TradeInfo';
 import { C } from '@/lib/theme';
-import { useFees } from '@/lib/fees';
-import { money } from '@/lib/format';
 import { useMe, useSession } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post, api, type Company, type Me } from '@/lib/api';
@@ -40,6 +38,7 @@ export default function Onboarding() {
   // Transportarten (backend/src/modes.ts): Führerschein + Fahrzeug nur mit Auto. Unternehmen fahren immer mit Fahrzeug.
   const [modes, setModes] = useState<Mode[]>(() => (me.driver?.modes as Mode[] | undefined) ?? ['car']);
   const car = isCompany || modes.includes('car');
+  const onlyCar = modes.length === 1 && modes[0] === 'car'; // private Mitnahme gibt es nur mit dem Auto
   type Key = 'company' | 'person' | 'modes' | 'id' | 'license' | 'selfie' | 'vehicle' | 'trade';
   const keys: Key[] = isCompany ? ['company', 'person', 'id', 'license', 'selfie', 'vehicle']
     : [...(['person', 'modes', 'id'] as Key[]), ...(car ? ['license'] as Key[] : []), 'selfie', ...(car ? ['vehicle'] as Key[] : []), ...(isPrivate ? ['trade'] as Key[] : [])];
@@ -53,12 +52,10 @@ export default function Onboarding() {
   const [ids, setIds] = useState<({ id: string; local: string } | null)[]>([null, null]);
   const [lic, setLic] = useState<({ id: string; local: string } | null)[]>([null, null]);
   const [selfie, setSelfie] = useState<{ id: string; local: string } | null>(null);
-  const [tradeStatus, setTradeStatus] = useState<'' | 'registered' | 'later' | 'none' | 'neighbor'>('');
+  const [tradeStatus, setTradeStatus] = useState<'' | 'registered' | 'later' | 'none'>('');
   const [tradeDoc, setTradeDoc] = useState<{ id: string; local: string } | null>(null);
   const [insurance, setInsurance] = useState(false);
   const [duties, setDuties] = useState(false);
-  const [independent, setIndependent] = useState(false);
-  const cap = useFees().privateCap;
   const { run, busy, error } = useAction();
   const { showToast } = useSession();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
@@ -66,7 +63,7 @@ export default function Onboarding() {
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'modes' ? modes.length > 0
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, car) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
@@ -77,7 +74,7 @@ export default function Onboarding() {
     if (step < total) { setStep(step + 1); return; }
     const r = await run(() => post<Me>('/driver/onboarding', { firstName: f.firstName, lastName: f.lastName, birthDate: f.birthDate, idPhotoIds: ids.map(x => x!.id), selfiePhotoId: selfie!.id,
       ...(isCompany ? {} : { modes }), ...(car ? { ...f, ...vehicleBody(veh, 'onboarding'), licensePhotoIds: lic.map(x => x!.id) } : {}),
-      ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, dutiesConfirmed: duties, independentConfirmed: independent, ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
+      ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, dutiesConfirmed: duties, ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
     if (!r) return;
     // Sofort bestätigt (z. B. Demo) oder Prüfung durch das Team – die Meldung muss zum echten Stand passen
     showToast(r.driver?.verification === 'verified' ? { title: 'Prüfung bestanden', text: 'Du kannst jetzt online gehen.' }
@@ -118,7 +115,7 @@ export default function Onboarding() {
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung hochladen' : 'Handelsregisterauszug hochladen'}</T><T size={13} color={C.muted}>{trade ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan, nicht älter als 6 Monate'}</T></View>
         </Pressable>
         <Check on={c.insuranceConfirmed} onPress={() => setc('insuranceConfirmed')(!c.insuranceConfirmed)} label="Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung." />
-        <Info>Ausgezahlt wird auf ein Konto, das auf dein Unternehmen läuft. Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.</Info></>}
+        <Info>Den Lieferpreis rechnest du direkt mit deinen Auftraggebern ab, BringMove braucht keine Bankdaten. Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.</Info></>}
       {key === 'person' && <><H t={isCompany ? 'Ansprechpartner' : 'Persönliche Daten'} s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
         <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="TT.MM.JJJJ" />
         <Info>{isCompany ? 'Der Ansprechpartner fährt zunächst selbst und muss mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.' : 'Du musst mindestens 18 Jahre alt sein. Fährst du mit dem Auto, brauchst du außerdem einen gültigen Führerschein.'}</Info></>}
@@ -135,14 +132,13 @@ export default function Onboarding() {
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
         <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" /></>}
-      {key === 'trade' && <><H t="Wie bist du bei BringMove unterwegs?" s="Du lieferst als selbstständiger Kurier auf eigene Rechnung. Wähle, was zu dir passt – das kannst du später ändern." />
-        <Info>Gut zu wissen: Gelegentliche Fahrten gegen eine reine Beteiligung an deinen Fahrtkosten sind privat möglich. Übernimmst du regelmäßig Lieferungen und willst damit Geld verdienen – auch mit dem Rad oder zu Fuß –, brauchst du ein Kleingewerbe und handelst auf eigene Rechnung (online in ca. 10 Minuten angemeldet).</Info>
-        {car && <PlanCard icon="car" title="Privat-Fahrer" sub="Mitbring-Fahrt mit dem Auto, ohne Gewerbe" on={tradeStatus === 'none'} onPress={() => setTradeStatus('none')}
-          text={`Dein Preis deckt nur deine Fahrtkosten${cap ? ` – höchstens ca. ${money(cap.perKm)} je km, mindestens ${money(cap.min)}` : ''}.`} />}
-        <PlanCard icon="briefcase" title="Kurier mit Kleingewerbe" sub="Rad, Lastenrad oder Auto – freie Preise" on={tradeStatus === 'registered' || tradeStatus === 'later'} onPress={() => setTradeStatus(tradeStatus === 'registered' ? 'registered' : 'later')}
-          text="Für alle, die regelmäßig Geld verdienen wollen. Du legst deine Preise selbst fest." />
-        {!car && <PlanCard icon="heart" title="Nachbarschaftshilfe" sub="Zu Fuß oder mit dem Rad, ohne Gewerbe" on={tradeStatus === 'neighbor'} onPress={() => setTradeStatus('neighbor')}
-          text="Du hilfst kostenlos. Kunden können dir ein freiwilliges Trinkgeld geben – das bekommst du zu 100 %." />}
+      {key === 'trade' && <><H t="Wie lieferst du?" s="Wähle, was auf dich zutrifft. Ändern kannst du das später im Profil." />
+        <Info>Gelegentlich etwas auf deinem eigenen Weg mitnehmen und dir die Fahrtkosten teilen: Das geht privat. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>
+        {car && <PlanCard icon="car" title="Privat / Gelegentliche Mitnahme" sub="Nur mit dem Auto, auf deinen eigenen Wegen" on={tradeStatus === 'none'} disabled={!onlyCar} onPress={() => setTradeStatus('none')}
+          text={onlyCar ? 'Du nimmst etwas mit, wenn du ohnehin fährst. Der Auftraggeber beteiligt sich an deinen Fahrtkosten.' : 'Nur wählbar, wenn du ausschließlich mit dem Auto unterwegs bist.'} />}
+        <PlanCard icon="briefcase" title="Gewerblich / Kleingewerbe" sub="Zu Fuß, Rad, Lastenrad oder Auto" on={tradeStatus === 'registered' || tradeStatus === 'later'} onPress={() => setTradeStatus(tradeStatus === 'registered' ? 'registered' : 'later')}
+          text="Für regelmäßige Lieferungen mit Gewinnabsicht. Preise vereinbarst du frei mit den Auftraggebern." />
+        {!car && <T size={13.5} color={C.muted}>Zu Fuß oder mit dem Rad fallen kaum Fahrtkosten an. Deshalb gibt es hier keine private Kostenteilung.</T>}
         {(tradeStatus === 'registered' || tradeStatus === 'later') && <>
           <T w="bold" size={16} color={C.navy}>Hast du dein Gewerbe schon angemeldet?</T>
           <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Reiche ich nach' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later')} />
@@ -153,21 +149,18 @@ export default function Onboarding() {
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Gewerbeanmeldung hochladen</T><T size={13} color={C.muted}>{tradeDoc ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan der Anmeldung vom Gewerbeamt'}</T></View>
         </Pressable>}
         {tradeStatus === 'later' && <><Info>Kein Problem: Du kannst deine Unterlagen schon einreichen. Freischalten können wir dich, sobald du die Gewerbeanmeldung in der App nachreichst.</Info><TradeGuide /></>}
-        {tradeStatus === 'none' && <><Info tone="grey">Ohne Gewerbe lieferst du in eigener Verantwortung und nur gegen Erstattung deiner Fahrtkosten. Lieferst du regelmäßig oder willst du mehr verdienen, melde ein Kleingewerbe an und lade den Nachweis später im Profil hoch – dann entfällt die Obergrenze.</Info><TradeGuide /></>}
-        {tradeStatus === 'neighbor' && <Info tone="grey">Als Nachbarschaftshilfe ist dein Lieferpreis immer 0 €. Es fällt keine Provision an. Ein Trinkgeld ist freiwillig und geht vollständig an dich.</Info>}
-        <Check on={insurance} onPress={() => setInsurance(!insurance)} label={car ? 'Mein Fahrzeug ist versichert. Vor meiner ersten Fahrt kläre ich mit meiner Versicherung, dass bezahlte Transporte und die Ladung abgedeckt sind.' : 'Ich habe eine private Haftpflichtversicherung. Vor meiner ersten Lieferung kläre ich, dass bezahlte Lieferungen und die Ladung abgedeckt sind.'} />
-        <Check on={duties} onPress={() => setDuties(!duties)} label="Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten (insbesondere ggf. erforderliche Gewerbeanmeldung, Versteuerung und passenden Versicherungsschutz) selbstständig erfülle." />
-        <Check on={independent} onPress={() => setIndependent(!independent)} label="Ich bin selbstständig tätig: Ich schließe Beförderungsverträge selbst und direkt mit den Auftraggebern. BringMove vermittelt nur den Kontakt und ist weder mein Auftraggeber noch mein Arbeitgeber. Preis, Zeiten und welche Aufträge ich annehme, bestimme ich selbst." />
-        <Info tone="grey">Deine Einnahmen versteuerst du selbst. BringMove meldet Einnahmen von Kurieren, soweit gesetzlich vorgeschrieben (Plattformen-Steuertransparenzgesetz), an das Bundeszentralamt für Steuern.</Info></>}
+        <Check on={duties} onPress={() => setDuties(!duties)} label="Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten – insbesondere eine ggf. erforderliche Gewerbeanmeldung, Versteuerung sowie passenden Versicherungsschutz – selbstständig erfülle." />
+        <Check on={insurance} onPress={() => setInsurance(!insurance)} label="Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin." />
+        <Info tone="grey">Verträge schließt du direkt mit deinen Auftraggebern und rechnest auch direkt mit ihnen ab. BringMove vermittelt nur den Kontakt und fragt keine Bankdaten von dir ab. Welche Aufträge du annimmst, entscheidest du selbst – Ablehnen hat keine Nachteile.</Info></>}
       <ErrorText>{error}</ErrorText>
     </Screen>
   );
 }
 /** Modus passt zur Transportart (gleiche Regel wie backend/src/trade.ts checkTradeModes) */
-function planFits(t: string, car: boolean) { return !!t && !(t === 'none' && !car) && !(t === 'neighbor' && car); }
-function PlanCard({ icon, title, sub, text, on, onPress }: { icon: IconName; title: string; sub: string; text: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ selected: on }}
-    style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#EEF3FE' : '#fff', borderRadius: 18, padding: 16 }}>
+function planFits(t: string, onlyCar: boolean) { return !!t && !(t === 'none' && !onlyCar); }
+function PlanCard({ icon, title, sub, text, on, disabled, onPress }: { icon: IconName; title: string; sub: string; text: string; on: boolean; disabled?: boolean; onPress: () => void }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} disabled={disabled} accessibilityState={{ selected: on, disabled }}
+    style={{ opacity: disabled ? 0.55 : 1, flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#EEF3FE' : '#fff', borderRadius: 18, padding: 16 }}>
     <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#E8EFFD' }}><Icon name={icon} size={22} color={on ? '#fff' : C.blue} /></View>
     <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16.5} color={C.navy}>{title}</T><T w="semibold" size={13.5} color={C.blue}>{sub}</T><T size={14} color={C.ink}>{text}</T></View>
     <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : '#B8C3DC', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue }} />}</View>

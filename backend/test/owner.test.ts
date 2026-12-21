@@ -47,7 +47,7 @@ test('Tragehilfe: Helfer, Stockwerk und Aufzug landen im Auftrag und in der Prei
   const dist = Math.min(15, Math.round(Math.max(0, (job.priceHint.km ?? 0) - 4)));
   assert.equal(job.priceHint.min, 28 + 30 + 6 + dist, 'Größe L + 2 Helfer + 3 Stockwerke ohne Aufzug (+ Entfernung)');
   assert.equal(job.priceHint.max, 40 + 30 + 6 + dist);
-  assert.equal(job.priceHint.floor, 17, 'Mindestpreis ohne Helfer: 60 % von 28 €');
+
   // Ohne Angaben: keine Helfer, Erdgeschoss
   const r2 = await call('POST', '/orders', k, { ...base, title: 'Lampe', size: 'S' });
   assert.deepEqual(r2.body.carry, { helpers: 0, pickupFloor: 0, pickupElevator: false, dropFloor: 0, dropElevator: false });

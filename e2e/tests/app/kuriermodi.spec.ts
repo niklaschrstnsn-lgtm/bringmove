@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, fill, createRequest, back } from './helpers';
 
-// Wunschpreis + Privat-Fahrer (Mitbring-Fahrt ohne Gewerbe): Wunschpreis über dem Höchstpreis → nur Gegenangebot mit Ampel-Regler
-test('Kunde legt Wunschpreis fest, Privat-Fahrer sendet Gegenangebot mit Preisregler', async ({ page }) => {
+// Freie Preise: Wunschpreis ohne Mindestwert, privater Kurier (gelegentliche Mitnahme) sieht nur einen Fahrtkosten-Richtwert; Auftrag melden
+test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, sendet Gegenangebot und kann den Auftrag melden', async ({ page }) => {
   const errors = watchErrors(page);
   const kunde = email('wunsch'), fahrer = email('privat');
   await open(page);
@@ -10,25 +10,27 @@ test('Kunde legt Wunschpreis fest, Privat-Fahrer sendet Gegenangebot mit Preisre
   await verifyCustomer(page);
   await createRequest(page, 'Stehlampe');
   await expect(page.getByText('Dein Wunschpreis').filter({ visible: true })).toBeVisible();
-  await fill(page, 'Wunschpreis (Lieferpreis in €)', '3');
+  await fill(page, 'Wunschpreis (Lieferpreis in €)', '3000');
   await btn(page, 'Anfrage veröffentlichen').click();
-  await expect(page.getByText(/Dein Wunschpreis muss zwischen 5 und 500 €/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Bitte gib einen Preis zwischen 0 und 2000 €/).filter({ visible: true })).toBeVisible();
   await fill(page, 'Wunschpreis (Lieferpreis in €)', '300');
-  await expect(page.getByText('302,00 €').filter({ visible: true }).first()).toBeVisible(); // + 2 € Servicepauschale
+  await expect(page.getByText('302,00 €').filter({ visible: true }).first()).toBeVisible(); // + 2 € Servicegebühr
   await btn(page, 'Anfrage veröffentlichen').click();
   await expect(page.getByText('Stehlampe').first()).toBeVisible();
   await logout(page);
 
   await register(page, 'driver', { first: 'Paul', last: 'Privat', email: fahrer, phone: '0151 55556666' });
-  await onboardDriver(page, 'none'); // Auto ohne Gewerbe = Privat-Fahrer
+  await onboardDriver(page, 'none'); // nur Auto, Kostenteilung
   await btn(page, 'Online gehen').click();
   await page.getByText('Stehlampe', { exact: true }).last().click();
   await expect(page.getByText('Wunschpreis des Kunden')).toBeVisible();
-  await expect(page.getByText(/über deinem Höchstpreis ohne Gewerbe/).filter({ visible: true })).toBeVisible();
-  await expect(btn(page, /^Auftrag annehmen \(/)).toBeDisabled();
+  await expect(page.getByText(/^Private Mitnahme: Deine Fahrtkosten .* nur ein Richtwert/).filter({ visible: true })).toBeVisible();
+  await expect(btn(page, /^Auftrag annehmen \(/)).toBeEnabled();
+  await btn(page, 'Nutzer/Auftrag melden').click();
+  await page.getByRole('radio', { name: 'Unzulässiger Inhalt' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Melden', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByText('Meldung eingegangen').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Gegenangebot senden').click();
-  await expect(page.getByLabel('Preisregler').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText(/Fairer Preis|Mittlerer Preis|Nahe an deinem Höchstpreis/).filter({ visible: true })).toBeVisible();
   await btn(page, 'Gegenangebot senden').click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();
   await back(page);

@@ -116,7 +116,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
-  // Grobe Preisspanne vor dem Veröffentlichen (Kundenpreis inkl. Servicepauschale; Fahrer nennen ihren eigenen Preis)
+  // Grobe Preisspanne vor dem Veröffentlichen (Gesamtkosten inkl. Servicegebühr; Fahrer nennen ihren eigenen Preis)
   const estBody = { size: r.size, weight: r.weight ?? 'unknown', category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
     dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
   const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
@@ -195,7 +195,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
     </View>
   );
 
-  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? `Zahlungspflichtig buchen · ${money(listing.price)}` : 'Anfrage veröffentlichen';
+  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
     <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
@@ -294,17 +294,17 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
-        {listing && <PriceBreakdown total={listing.price} />}
+        {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} />}
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon name="tag" size={22} color={C.blue} />
           <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.muted}>Inkl. Servicepauschale. Unverbindliche Orientierung – du legst deinen Wunschpreis selbst fest.</T>
+            <T size={13} color={C.muted}>Inkl. Servicegebühr. Unverbindliche Orientierung – den Preis vereinbarst du frei mit dem Kurier.</T>
             {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 8, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
         {!listing && <WishPrice value={wishText} onChange={set('wishPrice')} error={showErr ? wishErr : null} />}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Kurier nicht, wird deine Anfrage für alle Kuriere sichtbar.` : 'Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
-        {listing ? <ContractNotice variant="booking" partner={listing.driver?.company ?? listing.driver?.name} /> : <ContractNotice variant="request" />}
+        {!listing && <ContractNotice variant="request" />}
       </>}
       <Sheet visible={discard} onClose={() => setDiscard(false)} title="Anfrage verwerfen?" actions={<><Button label="Verwerfen" kind="danger" onPress={async () => { await saveDraft(null); setDiscard(false); router.dismissTo('/customer'); }} /><Button label="Weiter bearbeiten" kind="outline" onPress={() => setDiscard(false)} /></>}>
         <T>Deine Eingaben gehen verloren.</T>

@@ -144,7 +144,7 @@ export default function Profile() {
           <T w="bold" size={18} color={C.navy}>Unternehmen</T>
           <Card padded style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={22} color={C.navy} /><T w="semibold" size={16}>{`Du fährst für ${me.employer.name}`}</T></View>
-            <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Fahrten zu und bekommt die Auszahlung.</T>
+            <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Fahrten zu und rechnet mit den Auftraggebern ab.</T>
           </Card>
         </>}
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
@@ -172,11 +172,10 @@ export default function Profile() {
         <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
         </>}
         {!me.employer && <>
-          <T w="bold" size={18} color={C.navy}>Verdienst & Auszahlung</T>
+          <T w="bold" size={18} color={C.navy}>Preise & Einnahmen</T>
           <List>
             <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
-            <Row icon="chart" label="Verdienst & Auszahlungen" onPress={() => router.push('/driver/earnings')} />
-            <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
+            <Row icon="chart" label="Meine Einnahmen" onPress={() => router.push('/driver/earnings')} />
           </List>
           {!me.company && <>
             <T w="bold" size={18} color={C.navy}>Für ein Unternehmen fahren</T>

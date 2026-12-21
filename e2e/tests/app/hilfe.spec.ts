@@ -12,8 +12,8 @@ test('Hilfe: Hub für Gäste, Kurier-Themen, Kontaktformular legt einen Fall an'
   await expect(page.getByRole('button', { name: /Abhol- und Übergabe-Code/ }).filter({ visible: true }).first()).toBeVisible();
   await fill(page, 'Deine Frage suchen …', '');
   await btn(page, 'Ich bin Kurier').click();
-  await btn(page, 'Auszahlungen').click();
-  await expect(page.getByText(/8 % Vermittlungsprovision/).filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Preise & Bezahlung').click();
+  await expect(page.getByText(/BringMove nimmt keine Provision/).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await back(page);
   // Kontakt als Gast: Hinweis zum Anmelden

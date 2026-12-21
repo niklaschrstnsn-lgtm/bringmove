@@ -8,6 +8,7 @@ import { notify } from './messaging.ts';
 import { uploadUrl } from './orders.ts';
 import { companyName } from './company.ts';
 import { earningCounts, earningForBalance, orderMoney, consentedOffsets, settleOffsets, reopenOffsets, claimsOf, payoutParts } from './refunds.ts';
+import { directMode } from './pricing.ts';
 import { paymentBasis, BASIS_LABEL, type PaymentBasis } from './payments.ts';
 import { audit, type Staff } from './staff.ts';
 import { sepaKeyStatus, sealSepaExport, openSepaExport, sha256 } from './sepa-crypto.ts';
@@ -82,21 +83,27 @@ export function account(uid: string) {
 
 export function earningsOverview(auth: Auth, weekOffset = 0) {
   const { available, notPayable, guarded, held, inReview, rows } = balance(auth.userId);
+  // Fahrten mit Direktzahlung: nur zur Übersicht (vereinbarter Lieferpreis) – BringMove weiß nicht, ob und wie gezahlt wurde
+  const directRows = all(`SELECT id, title, image, price_cents, delivered_at FROM orders WHERE driver_id = ? AND status = 'delivered' AND settlement = 'direct' ORDER BY delivered_at DESC`, auth.userId);
+  const agreed: { delivered_at: number; net: number }[] = [...rows as any[], ...directRows.map(r => ({ delivered_at: r.delivered_at, net: r.price_cents }))];
   // aktuelle Woche (Mo–So, Berliner Zeit)
   const today = berlinDate();
   const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
   const monday = addDays(today, -dow - 7 * Math.max(0, Math.min(52, weekOffset)));
   const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), amount: 0, rides: 0 }));
-  for (const r of rows) {
+  for (const r of agreed) {
     const d = berlinDate(r.delivered_at); const slot = days.find(x => x.date === d);
     if (slot) { slot.amount += r.net / 100; slot.rides++; }
   }
   const lastWeekStart = addDays(monday, -7);
-  const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
+  const lastWeek = agreed.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
   // Trinkgeld (tips.ts): 100 % an den Kurier, getrennt vom Verdienst – wird mit Mollie direkt weitergeleitet, nicht über die Auszahlung
   const tipRows = all(`SELECT t.amount_cents, t.created_at, t.test, o.title FROM order_tips t JOIN orders o ON o.id = t.order_id WHERE t.driver_id = ? ORDER BY t.created_at DESC LIMIT 50`, auth.userId);
   const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test })) };
   return {
+    settlement: config.settlement,
+    direct: { total: directRows.reduce((s, r) => s + r.price_cents, 0) / 100, rides: directRows.length,
+      items: directRows.slice(0, 30).map(r => ({ orderId: r.id, title: r.title, image: uploadUrl(r.image), price: r.price_cents / 100, at: r.delivered_at })) },
     tips,
     available: available / 100, held: held / 100, inReview: inReview / 100, notPayable: notPayable / 100, guarded,
     // Mit ausdrücklicher Zustimmung zur Verrechnung vorgemerkt (wird bei der nächsten Auszahlung abgezogen)
@@ -117,7 +124,16 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
 }
 
 /* ---------- Konto verbinden ---------- */
+/** Neue Buchungen laufen ohne Geld für Kuriere über BringMove → keine Bankdaten erfassen, keine Auszahlungen anlegen */
+const noBankData = () => { if (directMode()) fail(410, 'direct_payment', 'BringMove speichert keine Bankdaten von Kurieren. Den Lieferpreis rechnest du direkt mit dem Auftraggeber ab.'); };
+/** Früher gespeichertes Auszahlungskonto löschen (nicht während einer laufenden Auszahlung) */
+export function deleteAccount(auth: Auth) {
+  if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Während eine Auszahlung läuft, kannst du die Bankdaten nicht löschen.');
+  run('DELETE FROM payout_accounts WHERE user_id = ?', auth.userId);
+  return { account: null };
+}
 export function setAccount(auth: Auth, b: Record<string, any>) {
+  noBankData();
   const u = one('SELECT first_name, last_name, password_hash FROM users WHERE id = ?', auth.userId)!;
   if (!verifyPassword(String(b.password ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Bitte bestätige mit deinem Passwort.');
   const holder = str(b, 'holder', { min: 3, max: 70 });
@@ -138,6 +154,7 @@ export function setAccount(auth: Auth, b: Record<string, any>) {
 
 /* ---------- Auszahlung ---------- */
 export function requestPayout(auth: Auth) {
+  noBankData();
   const acc = one('SELECT * FROM payout_accounts WHERE user_id = ?', auth.userId) ?? fail(400, 'no_account', 'Bitte verbinde zuerst dein Auszahlungskonto.');
   return tx(() => {
     if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Es läuft bereits eine Auszahlung.');

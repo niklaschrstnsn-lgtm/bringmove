@@ -184,7 +184,7 @@ test('Servicegebiete: Darmstadt ist Gebiet 1; pausiert → keine neuen Aufträge
   assert.ok(one(`SELECT 1 FROM audit_log WHERE action = 'Servicegebiet pausiert'`));
 });
 
-test('Preisempfehlung mit Entfernung und Mindestpreis gegen Dumping', async () => {
+test('Preisempfehlung mit Entfernung – unverbindlich, ohne Mindestpreis', async () => {
   // Bessungen → Pfungstadt (weiter als 4 km) kostet mehr als Bessungen → Mitte
   const near = (await call('POST', '/orders', k, order({ title: 'Kommode nah' }))).body;
   const far = (await call('POST', '/orders', k, order({ title: 'Kommode weit', dropZip: '64319', dropStreet: 'Eberstädter Straße 3' }))).body;
@@ -194,13 +194,10 @@ test('Preisempfehlung mit Entfernung und Mindestpreis gegen Dumping', async () =
   assert.ok(b.priceHint.km > a.priceHint.km);
   assert.equal(a.priceHint.min, 18 + Math.min(15, Math.round(Math.max(0, a.priceHint.km - 4))));
   assert.ok(b.priceHint.min > a.priceHint.min, JSON.stringify([a.priceHint, b.priceHint]));
-  assert.equal(a.priceHint.floor, 11, 'M: 60 % von 18 €');
-  // Unter dem Mindestpreis: abgelehnt; mit Helfer steigt er um 8 €
-  let r = await call('POST', `/orders/${near.id}/offer`, f, { price: 9 });
-  assert.equal(r.body.error, 'price_too_low'); assert.match(r.body.message, /11,00 €/);
-  assert.equal((await call('POST', `/orders/${near.id}/offer`, f, { price: 15, helpers: 1 })).body.error, 'price_too_low');
-  assert.equal((await call('POST', `/orders/${near.id}/offer`, f, { price: 19, helpers: 1 })).status, 200);
-  assert.equal((await call('POST', `/orders/${near.id}/offer`, f, { price: 11 })).status, 200, 'genau der Mindestpreis');
+  // Nur Empfehlung: kein Mindestpreis, der Kurier legt seinen Preis frei fest
+  assert.equal(a.priceHint.floor, undefined);
+  assert.equal((await call('POST', `/orders/${near.id}/offer`, f, { price: 4 })).status, 200);
+  assert.equal((await call('POST', `/orders/${near.id}/offer`, f, { price: 350, helpers: 1 })).status, 200);
 });
 
 test('Support-Fälle werden automatisch eingeordnet (Kategorie für Textbausteine, Start-Priorität)', async () => {

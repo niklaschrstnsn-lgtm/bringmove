@@ -505,6 +505,20 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS order_tips_driver ON order_tips(driver_id)');
     },
   },
+  {
+    // Reine Vermittlung (Eigentümer 21.12.2026): Lieferpreis direkt zwischen Auftraggeber und Kurier, über BringMove nur die
+    // Servicegebühr. settlement 'direct' wird bei Bestätigung gesetzt; bestehende Aufträge bleiben NULL = früheres Modell.
+    // courier_status (private_cost_sharing | commercial) ist aus Kontoart und trade_status berechnet – nie getrennt pflegen.
+    // „Nachbarschaftshilfe“ (nur auf dem Entwicklungsstand) entfällt: zu Fuß/Rad ist gewerblich, Nachweis nachreichen.
+    id: '2026-12-21-08-direct-settlement',
+    up: db => {
+      addCols(db, 'orders', ['settlement TEXT']);
+      db.exec(`UPDATE drivers SET trade_status = 'later' WHERE trade_status = 'neighbor'`);
+      db.exec(`ALTER TABLE drivers ADD COLUMN courier_status TEXT GENERATED ALWAYS AS (CASE
+        WHEN account_type = 'company' THEN 'commercial' WHEN account_type != 'individual' THEN NULL
+        WHEN trade_status = 'none' THEN 'private_cost_sharing' WHEN trade_status IN ('registered', 'later') THEN 'commercial' END) VIRTUAL`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

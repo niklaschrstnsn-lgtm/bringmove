@@ -1,5 +1,5 @@
 /* Meine Fahrt – aktive Fahrt mit Schritten Abholung → Lieferung */
-import { ReportUser } from '@/components/Legal';
+import { ReportButton } from '@/components/Legal';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -45,6 +45,8 @@ export default function Ride() {
     </View>
   );
   const chat = <Button label="Chat mit Kunde" kind="outline" onPress={() => router.push(`/chat/${encodeURIComponent(r.thread!)}`)} />;
+  // Direktzahlung: Kurier und Auftraggeber rechnen den Lieferpreis selbst ab (Teamfahrer: das Unternehmen)
+  const payInfo = r.settlement === 'direct' && !r.forCompany ? <Info>{`Lieferpreis ${money(r.price)}: Den bekommst du direkt vom Auftraggeber. Klärt im Chat, ob bar, per PayPal oder Überweisung.`}</Info> : null;
   const delayInfo = r.delay ? ({ pending: `Neue Zeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung.`, accepted: `Neue Ankunftszeit ${r.delay.time} Uhr bestätigt.`, declined: 'Der Kunde hat die neue Zeit abgelehnt. Es gilt das vereinbarte Zeitfenster.' } as any)[r.delay.status] : null;
   return (
     <Screen header={header}>
@@ -63,15 +65,15 @@ export default function Ride() {
         {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Absprache mit dem Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}
         {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><Button label="Ich bin am Abholort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-pickup`))) router.push(`/driver/pickup/${r.id}`); }} /></>
           : <Button label="Abholung bestätigen" onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
-        {chat}{actions}
-        {r.customer?.id && <ReportUser userId={r.customer.id} orderId={r.id} name="Kunde" />}
+        {payInfo}{chat}{actions}
+        {r.customer?.id && <ReportButton userId={r.customer.id} orderId={r.id} reportOrder />}
       </> : <>
         <Card style={{ padding: 14, gap: 14 }}><Chip label={r.status === 'at_dropoff' ? 'Am Lieferort' : 'Auf dem Weg zum Lieferort'} tone="blue" dot big wide />{flow}</Card>
         <Chip label={`Abholung bestätigt · ${hm(r.times.pickup!)} Uhr`} big wide />
         <View style={{ gap: 4 }}><T w="bold" size={21} color={C.navy}>Lieferung</T><T size={17}>{r.drop.street},{'\n'}{r.drop.zip} {r.drop.district}</T>{!!r.notes && <T size={13} color={C.muted}>{r.notes}</T>}</View>
         {r.status === 'in_transit' ? <Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /> : <Button label="Übergabe bestätigen" onPress={() => router.push(`/driver/drop/${r.id}`)} />}
-        {chat}
-        <Soft style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 }}><IconFill name="pin" size={26} /><T size={14} style={{ flex: 1 }}><T w="bold" size={14}>Am Lieferort:</T>{'\n'}Lass dir den 6-stelligen Übergabe-Code geben und mache die Pflichtfotos.</T>
+        {payInfo}{chat}
+        <Soft style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 }}><IconFill name="pin" size={26} /><T size={14} style={{ flex: 1 }}><T w="bold" size={14}>Am Lieferort:</T>{'\n'}Lass dir den {r.deliveryCodeLength ?? 4}-stelligen Übergabe-Code geben und mache die Pflichtfotos.</T>
           <View style={{ width: 90, height: 70, borderRadius: 10, overflow: 'hidden' }}><MapSvg progress={1} car={false} seed={3} height={70} /></View></Soft>
         {r.status === 'in_transit' && <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-dropoff`))) router.push(`/driver/drop/${r.id}`); }} />}
         {actions}

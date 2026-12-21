@@ -1,4 +1,4 @@
-/* Kuriere ohne Gewerbe (Preisdeckel), Widerrufshinweis beim Buchen, Nutzer melden (21.12.2026) */
+/* Widerrufshinweis beim Buchen, Nutzer melden (21.12.2026) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -8,7 +8,6 @@ import { join } from 'node:path';
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.AUTO_APPROVE_IDENTITY = 'true';
-process.env.PRIVATE_CAP_CENTS_PER_KM = '100'; // im Test 1 €/km, damit der Deckel im Stadtgebiet über 5 € liegt (Standard: 35 Cent)
 const { buildApp } = await import('../src/app.ts');
 const { addDays, berlinDate } = await import('../src/domain.ts');
 
@@ -29,14 +28,6 @@ async function register(role: string, email: string, first: string) {
   const r = await call('POST', '/auth/register', undefined, { role, email, password: PW, acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${1000000 + Math.floor(Math.random() * 8999999)}` });
   assert.equal(r.status, 200, JSON.stringify(r.body)); return { token: r.body.token as string, id: r.body.user.id as string };
 }
-async function _unused2(email: string, first: string) {
-  const d = await register('driver', email, first);
-  const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  await call('POST', `/admin/drivers/${d.id}/verify`);
-  return d;
-}
 async function verifiedCustomer(email: string) {
   const c = await register('customer', email, 'Kira');
   let r = await call('POST', '/me/phone/send-code', c.token, {});
@@ -46,18 +37,6 @@ async function verifiedCustomer(email: string) {
   return c;
 }
 
-/** Fahrer mit Transportarten anmelden: mit Auto (Fahrzeugklasse) oder ohne (nur Ausweis + Selfie) */
-async function modeDriver(email: string, first: string, modes: string[], vehicleType = 'Transporter') {
-  const d = await register('driver', email, first); const t = d.token;
-  const car = modes.includes('car');
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes,
-    ...(car ? { vehicleType, vehiclePlate: 'DA-BM 204', licensePhotoIds: [await upload(t), await upload(t)] } : {}),
-    idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  await call('POST', `/admin/drivers/${d.id}/verify`);
-  await call('POST', '/driver/online', t, { online: true });
-  return d;
-}
 const day = addDays(berlinDate(), 2);
 const base = { category: 'Sonstiges', pickupStreet: 'Heidelberger Straße 12', pickupZip: '64283', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', date: day };
 let slotN = 0;
@@ -70,40 +49,13 @@ async function ask(c: string, o: Record<string, any>) {
 /** Kurier mit Angabe zum Gewerbe (none = ohne Gewerbe in Eigenverantwortung) */
 async function tradeDriver(email: string, first: string, trade: 'none' | 'later') {
   const d = await register('driver', email, first); const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes: ['car'], vehicleType: 'Transporter', vehiclePlate: 'DA-BM 1',
+  const r = await call('POST', '/driver/onboarding', t, { trade, insuranceConfirmed: true, dutiesConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes: ['car'], vehicleType: 'Transporter', vehiclePlate: 'DA-BM 1',
     licensePhotoIds: [await upload(t), await upload(t)], idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
   await call('POST', '/driver/online', t, { online: true });
   return d;
 }
-
-test('Preisdeckel: Kurier ohne Gewerbe höchstens X €/km (mind. 5 €), mit Gewerbe frei', async () => {
-  const meta = (await call('GET', '/meta')).body;
-  assert.deepEqual(meta.fees, { serviceFee: 2, commissionPercent: 10 });
-  assert.deepEqual(meta.privateCap, { perKm: 1, min: 5 });
-  const c = await verifiedCustomer('deckel@kunde.de');
-  const privat = await tradeDriver('privat@kurier.de', 'Pia', 'none');
-  const gewerbe = await tradeDriver('gewerbe@kurier.de', 'Gero', 'later');
-  const far = await ask(c.token, { title: 'Kommode', size: 'M', pickupZip: '64291', dropZip: '64319' }); // Arheilgen → Pfungstadt, gut 10 km
-  const hint = (await call('GET', `/orders/${far.id}`, privat.token)).body.priceHint;
-  assert.ok(hint.cap > 8 && hint.cap < 20, JSON.stringify(hint));
-  assert.equal(hint.floor, 5);
-  assert.ok(hint.max <= hint.cap);
-  const tooHigh = await call('POST', `/orders/${far.id}/offer`, privat.token, { price: hint.cap + 1 });
-  assert.equal(tooHigh.body.error, 'price_cap');
-  assert.equal((await call('POST', `/orders/${far.id}/offer`, privat.token, { price: hint.cap })).status, 200);
-  // Mindestpreis gilt für Kuriere ohne Gewerbe nicht (sonst läge er über dem Deckel), 5 € sind das Minimum
-  const near = await ask(c.token, { title: 'Lampe', size: 'S', dropZip: '64283' }); // gleiche PLZ → 1 km gerechnet
-  assert.equal((await call('GET', `/orders/${near.id}`, privat.token)).body.priceHint.cap, 5);
-  assert.equal((await call('POST', `/orders/${near.id}/offer`, privat.token, { price: 5 })).status, 200);
-  // Mit Gewerbe: kein Deckel
-  const g = (await call('GET', `/orders/${far.id}`, gewerbe.token)).body.priceHint;
-  assert.equal(g.cap, null);
-  assert.equal((await call('POST', `/orders/${far.id}/offer`, gewerbe.token, { price: 120 })).status, 200);
-  // Festpreis-Angebote nur mit Gewerbe
-  assert.equal((await call('POST', '/driver/listings', privat.token, { title: 'Transporter', description: 'Möbel', price: 40, maxSize: 'L', helpers: 0, zips: 'all', driverPhotoId: await upload(privat.token), vehiclePhotoId: await upload(privat.token) })).body.error, 'trade_required');
-});
 
 test('Buchen nur mit Zustimmung zum Widerrufshinweis; Zeitpunkt wird gespeichert', async () => {
   const { one } = await import('../src/db.ts');

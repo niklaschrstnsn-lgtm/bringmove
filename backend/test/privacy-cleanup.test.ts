@@ -29,7 +29,7 @@ test('Ausweis-Rückseite und Führerschein werden 30 Tage nach der Freigabe gel�
   const t = r.body.token as string, uid = r.body.user.id as string;
   const ok = await call('POST', '/driver/onboarding', t, { firstName: 'Lena', lastName: 'Lösch', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-LL 1',
     idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t),
-    trade: 'registered', tradePhotoId: await upload(t), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true });
+    trade: 'registered', tradePhotoId: await upload(t), insuranceConfirmed: true, dutiesConfirmed: true });
   assert.equal(ok.status, 200);
   const d = one('SELECT verification, verified_at FROM drivers WHERE user_id = ?', uid)!;
   assert.equal(d.verification, 'verified'); assert.ok(d.verified_at);

@@ -24,7 +24,7 @@ export default function JoinCompany() {
       </View>
       <Field icon="users" label="Einladungscode" value={code} onChangeText={v => setCode(v.toUpperCase())} autoCapitalize="none" placeholder="8 Zeichen" />
       <ErrorText>{error}</ErrorText>
-      <Info tone="grey">Danach teilt dir das Unternehmen Fahrten zu. Eigene Angebote, Festpreis-Angebote und Auszahlungen laufen dann über das Unternehmen; offene Angebote von dir werden zurückgezogen.</Info>
+      <Info tone="grey">Danach teilt dir das Unternehmen Fahrten zu. Angebote und Abrechnung laufen dann über das Unternehmen; offene Angebote von dir werden zurückgezogen.</Info>
     </Screen>
   );
 }

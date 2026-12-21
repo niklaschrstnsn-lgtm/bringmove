@@ -6,7 +6,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   const kunde = email('kunde'), fahrer = email('fahrer');
   await open(page);
 
-  // Fahrer: Angebot „Kleintransport“ für 40 € (Kunde sieht 42 € inkl. Servicepauschale)
+  // Fahrer: Angebot „Kleintransport“ für 40 € (Kunde sieht 42 € inkl. Servicegebühr)
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: fahrer, phone: '0151 11112222' });
   await onboardDriver(page);
   await btn(page, 'Angebot erstellen').click();
@@ -14,7 +14,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await withPhoto(page, () => btn(page, 'Dein Fahrzeug').click());
   await fill(page, 'Titel', 'Kleintransport Darmstadt');
   await fill(page, 'Festpreis', '40');
-  await expect(page.getByText('Du erhältst 36,80 € nach 8 % Vermittlungsprovision.')).toBeVisible();
+  await expect(page.getByText(/ohne Abzug durch BringMove/)).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
   await logout(page);
@@ -25,16 +25,16 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await tap(page, 'Kurier-Angebote durchstöbern');
   await expect(page.getByText('42,00 €').filter({ visible: true }).first()).toBeVisible();
   await tap(page, 'Kleintransport Darmstadt');
-  await btn(page, 'Fahrer anschreiben').click();
+  await btn(page, 'Kurier anschreiben').click();
   await btn(page, 'Passt mein Gegenstand?').click();
   await expect(page.getByText('Passt mein Gegenstand?').filter({ visible: true }).first()).toBeVisible();
   await back(page);
 
   // Direkt buchen → nur dieser Fahrer sieht die Anfrage
-  await btn(page, 'Zum Festpreis 42,00 € buchen').click();
+  await btn(page, 'Für 42,00 € buchen').click();
   await fillRequest(page, 'Stehlampe');
   await consentWithdrawal(page);
-  await btn(page, 'Zahlungspflichtig buchen · 42,00 €').click();
+  await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Direktbuchung · Warte auf Bestätigung').filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await logout(page);

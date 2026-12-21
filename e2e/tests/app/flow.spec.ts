@@ -37,7 +37,9 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await btn(page, 'Angebot wählen').click();
   await expect(page.getByText('Buchung abschließen')).toBeVisible();
   await expect(btn(page, 'Zahlungspflichtig buchen')).toBeDisabled();
-  await expect(page.getByText('Gesamtpreis (Endpreis)').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('1. Jetzt an BringMove').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/keine Anzahlung auf den Lieferpreis/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/ausschließlich direkt zwischen Auftraggeber und Kurier zustande/).filter({ visible: true }).last()).toBeVisible();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Bestätigt').first()).toBeVisible();
@@ -76,12 +78,13 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await btn(page, 'Übergabe bestätigen').click();
   await handover(page, deliveryCode, 'Übergabe bestätigen');
   await expect(page.getByText('Fahrt abgeschlossen!').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('+47,84 €').filter({ visible: true })).toBeVisible(); // 52 € − 8 % Provision
+  await expect(page.getByText('52,00 €', { exact: true }).filter({ visible: true }).first()).toBeVisible(); // voller Lieferpreis, keine Provision
+  await expect(page.getByText(/rechnest du direkt mit/).filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: '5 Sterne' }).last().click();
   await btn(page, 'Nächsten Auftrag finden').click();
   await logout(page);
 
-  // Kunde: Übergabe bestätigt → bewerten → Beleg mit Endpreis (Fahrerpreis + 2 € Servicepauschale)
+  // Kunde: Übergabe bestätigt → bewerten → Beleg mit Lieferpreis und Servicegebühr getrennt
   await login(page, kunde);
   await page.getByText('Aufträge', { exact: true }).last().click();
   await page.getByRole('button', { name: 'Vergangen' }).filter({ visible: true }).last().click();
@@ -95,14 +98,16 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
     await page.getByText('Aufträge', { exact: true }).last().click();
     await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   }
-  // Freiwilliges Trinkgeld: 100 % an den Kurier
-  await btn(page, '5 €').click();
-  await btn(page, '5,00 € Trinkgeld geben').click();
-  await expect(page.getByText(/Danke! Du hast/).filter({ visible: true }).first()).toBeVisible();
+  // Lieferpreis läuft direkt; Kurier lässt sich melden
+  await expect(page.getByText(/Den zahlst du direkt an Fiona/).filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Nutzer/Auftrag melden').click();
+  await page.getByRole('radio', { name: 'Missbrauch oder Betrug' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Melden', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByText('Meldung eingegangen').filter({ visible: true }).first()).toBeVisible();
   await page.getByText('Beleg ansehen', { exact: true }).filter({ visible: true }).first().click();
   await expect(page.getByText('54,00 €').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('Trinkgeld (100 % an den Kurier)').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('inkl. 2,00 € Servicepauschale').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Lieferpreis, direkt an den Kurier').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Servicegebühr BringMove').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/inkl\. 1 Helfer/).filter({ visible: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

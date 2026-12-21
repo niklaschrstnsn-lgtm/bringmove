@@ -191,11 +191,11 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Zustand/ }).last().click());
     await w.tippe('Übergabe: Code des Kunden und zwei Fotos', 'Tippen auf „Übergabe bestätigen“', B(page, 'Übergabe bestätigen'));
     await sieht(page, 'Fahrt abgeschlossen!');
-    await w.tippe('Fahrt abgeschlossen: Verdienst (Testgeld), Kunde bewerten', 'Tippen auf „5 Sterne“', page.getByRole('button', { name: '5 Sterne' }).last());
+    await w.tippe('Fahrt abgeschlossen: vereinbarter Lieferpreis, Kunde bewerten', 'Tippen auf „5 Sterne“', page.getByRole('button', { name: '5 Sterne' }).last());
     await w.tippe('Bewertung gewählt', 'Tippen auf „Nächsten Auftrag finden“', B(page, 'Nächsten Auftrag finden'));
     await klick(TAB(page, 'Profil'));
-    await w.tippe('Profil des Kuriers', 'Tippen auf „Verdienst & Auszahlungen“', B(page, 'Verdienst & Auszahlungen'));
-    await w.bild('Verdienst & Auszahlungen');
+    await w.tippe('Profil des Kuriers', 'Tippen auf „Meine Einnahmen“', B(page, 'Meine Einnahmen'));
+    await w.bild('Meine Einnahmen');
   });
   await zuStart(page, 'driver'); await logout(page);
 

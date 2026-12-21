@@ -105,7 +105,7 @@ export function RegisterCards() {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
         {card('user', 'Als Kunde registrieren', 'Kaufen, verkaufen, liefern lassen', 'customer', false)}
-        {card('car', 'Als Kurier registrieren', 'Zu Fuß, mit Rad oder Auto Geld verdienen', 'driver', true)}
+        {card('car', 'Als Kurier registrieren', 'Zu Fuß, mit Rad oder Auto liefern', 'driver', true)}
       </View>
       <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
         <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
@@ -131,8 +131,8 @@ export function DriverPromo({ onPress }: { onPress: () => void }) {
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 16, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
       <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
       <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
-        <T w="bold" size={18} color={C.navy}>Als Kurier Geld verdienen?</T>
-        <T size={13.5} color={C.ink}>Entdecke Lieferaufträge in deiner Nähe und verdiene Geld – mit Auto, Fahrrad oder zu Fuß.</T>
+        <T w="bold" size={18} color={C.navy}>Als Kurier unterwegs?</T>
+        <T size={13.5} color={C.ink}>Entdecke Lieferaufträge in deiner Nähe – mit Auto, Fahrrad oder zu Fuß. Preise vereinbarst du selbst.</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Jetzt Kurier werden</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
       </View>
     </Pressable>

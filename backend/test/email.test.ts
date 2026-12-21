@@ -142,6 +142,6 @@ test('Ereignis-Mails: gestaltet, mit Statuszeile und direktem Link in die App', 
   assert.match(r.html, /So geht es weiter/); assert.match(r.html, /Neuer Auftrag/);
   assert.match(r.text, /1\. Die genaue Abholadresse/); assert.match(r.text, /Fahrt öffnen: http/);
   const warn = renderMail(eventMail('payout_account', 'Auszahlungskonto geändert', 'Warst du das nicht?')!);
-  assert.match(warn.html, /\/app\/driver\/payout-account/);
+  assert.match(warn.html, /\/app\/driver\/earnings/);
   assert.doesNotMatch(warn.html, /Falls der Button nicht funktioniert/, 'Ersatzlink nur bei Einmal-Links');
 });

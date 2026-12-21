@@ -8,7 +8,7 @@ import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { companyOut } from './company.ts';
 import { paymentOut } from './payments.ts';
-import { orderCustomerCents } from './pricing.ts';
+import { orderCustomerCents, isDirect } from './pricing.ts';
 import { orderMoney } from './refunds.ts';
 import { feePercentOf } from './payouts.ts';
 import { tipOf } from './tips.ts';
@@ -23,6 +23,7 @@ export function receipt(orderId: string, userId: string) {
   const price = o!.price_cents / 100; // Fahrerpreis
   const service = (o!.service_cents ?? 0) / 100;
   const fee = (o!.fee_cents ?? Math.round(o!.price_cents * feePercentOf(o!) / 100)) / 100;
+  const direct = isDirect(o!); // Lieferpreis direkt an den Kurier, über BringMove nur die Servicegebühr
   const company = companyOut(o!.driver_id);
   // Erstattungen (refunds.ts): Originalwerte bleiben, der aktuelle Stand steht daneben
   const m = orderMoney(o!);
@@ -38,7 +39,8 @@ export function receipt(orderId: string, userId: string) {
     price: role === 'customer' ? orderCustomerCents(o!)! / 100 : price,
     ...(role === 'customer' && service > 0 ? { serviceFee: service } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
-    ...(role === 'provider' ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
+    settlement: direct ? 'direct' : 'platform', deliveryPrice: price,
+    ...(role === 'provider' && !direct ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
     // Trinkgeld: freiwillig, 100 % an den Kurier, nicht Teil des Preises
     tip: tipOf(o!.id)?.amount ?? null,
     payment: role === 'customer' ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
@@ -50,7 +52,10 @@ export function receipt(orderId: string, userId: string) {
         current: { fee: m.feeNetCents / 100, net: m.earningNetCents / 100, inReview: m.earningInReviewCents / 100 },
       }),
     } : {}),
-    note: role === 'customer'
+    note: direct
+      ? (role === 'customer' ? 'Der Vertrag über die Lieferung besteht direkt zwischen dir und dem genannten Kurier; den Lieferpreis hast du direkt mit ihm abgerechnet. BringMove hat nur den Kontakt vermittelt und dafür die Servicegebühr erhalten. Dieser Beleg ist keine Rechnung.'
+        : 'Den Lieferpreis hast du direkt mit dem Auftraggeber abgerechnet. BringMove hat nur den Kontakt vermittelt und behält davon nichts ein. Dieser Beleg ist keine Rechnung.')
+      : role === 'customer'
       ? 'Leistung vermittelt über BringMove. Vertragspartner für den Transport ist der genannte Anbieter. Dieser Beleg ist keine Rechnung.'
       : 'Die Vermittlungsprovision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',
   };

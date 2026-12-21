@@ -9,7 +9,7 @@ const PATTERNS: [RegExp, string][] = [
   [/[^\s@]+@[^\s@]+\.[a-z]{2,}/i, 'E-Mail-Adresse'],
   [/(whats ?app|telegram|signal|paypal ?(freunde|friends)|western union)/i, 'Kontakt oder Zahlung außerhalb von BringMove'],
 ];
-export const CONTACT_WARNING = 'Bleib für deinen Schutz in BringMove: Wer dich aus der App lockt (Telefon, Messenger, Vorkasse per Überweisung oder PayPal Freunde), will oft betrügen. Bezahl am besten über BringMove oder bar bei Übergabe.';
+export const CONTACT_WARNING = 'Bleib für deinen Schutz in BringMove: Wer dich aus der App lockt (Telefon, Messenger, Vorkasse per Überweisung oder PayPal Freunde), will oft betrügen. Zahl nichts im Voraus, sondern erst bei der Übergabe.';
 
 /** Was in der Nachricht erkannt wurde (leer = nichts) */
 export function contactFindings(text: string): string[] {

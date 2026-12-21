@@ -1,14 +1,12 @@
-/* Trinkgeld nach der Lieferung (Eigentümer 21.12.2026): freiwillig, einmal je Auftrag, 1–50 €,
- * geht zu 100 % an den Kurier – keine Provision, keine Servicepauschale. Gezahlt wird sofort über den
- * Zahlungsanbieter (Testmodus: kein Geld). Mit Mollie Connect wird es direkt an das Konto des Kuriers geleitet
- * (paymentSplit in payments.ts); bis dahin wird es nur festgehalten und angezeigt, nicht über die
- * Auszahlung des Kuriers verrechnet (die Echtgeld-Sperre in payouts.ts bleibt unberührt). */
+/* Trinkgeld über die App – nur noch für frühere Aufträge (Gesamtbetrag über BringMove). Bei neuen Buchungen gibt der
+ * Auftraggeber Trinkgeld direkt an den Kurier (409 direct_payment). Gespeicherte Trinkgelder bleiben auf dem Beleg sichtbar. */
 import type { FastifyInstance } from 'fastify';
 import { one, run, id, now } from './db.ts';
 import { fail, num, money } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { provider } from './payments.ts';
+import { isDirect } from './pricing.ts';
 import { throttle } from './ratelimit.ts';
 import { rideDriverId } from './team.ts';
 
@@ -22,6 +20,7 @@ export function tipOf(orderId: string): { amount: number; at: number; test: bool
 export function giveTip(userId: string, orderId: string, b: Record<string, any>) {
   const o = one('SELECT * FROM orders WHERE id = ?', orderId);
   if (!o || o.customer_id !== userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (isDirect(o!)) fail(409, 'direct_payment', 'Trinkgeld gibst du dem Kurier direkt – es läuft nicht über BringMove.');
   if (o!.status !== 'delivered') fail(409, 'state', 'Trinkgeld geht erst nach der Übergabe.');
   if (one('SELECT 1 FROM order_tips WHERE order_id = ?', orderId)) fail(409, 'tip_exists', 'Für diesen Auftrag hast du schon Trinkgeld gegeben.');
   throttle(`tip:${userId}`, 20, 86400_000);

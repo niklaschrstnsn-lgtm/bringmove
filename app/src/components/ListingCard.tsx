@@ -26,7 +26,7 @@ export function ListingCard({ l, onPress, showStatus }: { l: Listing; onPress?: 
           </View>}
           {showStatus && <View style={{ flexDirection: 'row' }}><Chip label={l.active ? 'Aktiv' : 'Pausiert'} tone={l.active ? 'green' : 'grey'} dot /></View>}
         </View>
-        <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={22} color={C.navy}>{money(l.price)}</T><T size={12} color={C.muted}>Festpreis</T></View>
+        <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={22} color={C.navy}>{money(l.price)}</T><T size={12} color={C.muted}>{showStatus ? 'Lieferpreis' : 'Gesamtkosten'}</T></View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Meta icon="expand" text={SIZE_SHORT[l.maxSize]} />

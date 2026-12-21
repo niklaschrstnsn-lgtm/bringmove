@@ -30,7 +30,7 @@ async function register(role: string, email: string, first: string) {
 async function verifiedDriver(email: string, first: string) {
   const d = await register('driver', email, first);
   const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
   return d;
@@ -47,7 +47,7 @@ const order = { title: 'Grauer Sessel', category: 'Möbel', size: 'M', value: 65
 const listingBase = { title: 'Kleintransport in Darmstadt', description: 'Sperrige Einzelstücke, sorgfältig verpackt.', price: 29, maxSize: 'M', helpers: 1, zips: 'all' };
 const photos = async (t: string) => ({ driverPhotoId: await upload(t), vehiclePhotoId: await upload(t) });
 
-test('Montage-Service: nur Möbel, Preisempfehlung und Mindestpreis steigen, Fahrer sieht es, nicht bei Festpreis', async () => {
+test('Montage-Service: nur Möbel, Preisempfehlung steigt, Fahrer sieht es, nicht bei Festpreis', async () => {
   const d = await verifiedDriver('montage@fahrer.de', 'Monti');
   const c = await verifiedCustomer('montage@kunde.de');
   await call('POST', '/driver/online', d.token, { online: true });
@@ -61,8 +61,7 @@ test('Montage-Service: nur Möbel, Preisempfehlung und Mindestpreis steigen, Fah
   const job = (await call('GET', `/orders/${r.body.id}`, d.token)).body;
   const jobPlain = (await call('GET', `/orders/${plain.id}`, d.token)).body;
   assert.equal(job.assembly.label, 'Abbau und Aufbau');
-  assert.equal(job.priceHint.min, jobPlain.priceHint.min + 30); assert.equal(job.priceHint.floor, jobPlain.priceHint.floor + 16);
-  assert.equal((await call('POST', `/orders/${r.body.id}/offer`, d.token, { price: jobPlain.priceHint.floor })).body.error, 'price_too_low');
+  assert.equal(job.priceHint.min, jobPlain.priceHint.min + 30);
   const notes = (await call('GET', '/notifications', d.token)).body.map((n: any) => n.body).join('|');
   assert.match(notes, /Kleiderschrank · mit Montage/);
   // Festpreis-Angebote enthalten keine Montage

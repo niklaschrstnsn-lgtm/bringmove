@@ -88,7 +88,7 @@ export function exportUserData(uid: string) {
       trinkgeld: all('SELECT amount_cents, test, created_at FROM order_tips WHERE order_id = ?', o.id).map(t => ({ betrag: euro(t.amount_cents), testzahlung: !!t.test, am: iso(t.created_at) })),
     })),
     auftraegeAlsFahrer: asDriver.map(o => ({
-      ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),
+      ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), abrechnung: o.settlement === 'direct' ? 'direkt zwischen Auftraggeber und Kurier' : 'über BringMove (früheres Modell)', bewertungen: ratingsFor(o, 'driver'),
     })),
     angebote: all('SELECT f.order_id, f.price_cents, f.helpers, f.status, f.created_at, o.title FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? ORDER BY f.created_at', uid)
       .map(f => ({ auftrag: f.order_id, gegenstand: f.title, preis: euro(f.price_cents), helfer: f.helpers, status: f.status, am: iso(f.created_at) })),

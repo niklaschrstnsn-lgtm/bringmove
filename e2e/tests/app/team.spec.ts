@@ -33,7 +33,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await fill(page, 'Einladungscode', code);
   await btn(page, 'Team beitreten').click();
   await expect(page.getByText('Du fährst für Team Transporte GmbH').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('Verdienst & Auszahlung').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('Preise & Einnahmen').filter({ visible: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).last().click();
   await expect(page.getByText('Keine Fahrt eingeteilt').filter({ visible: true })).toBeVisible();
   await logout(page);

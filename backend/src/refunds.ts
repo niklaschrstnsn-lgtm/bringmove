@@ -1,6 +1,8 @@
 /* Transport-Erstattungen (Plan A, 17.12.2026)
  *
  * Grundsätze:
+ *  - Direktzahlung (orders.settlement 'direct', ab 21.12.2026): erstattet werden kann nur die Servicegebühr. Alles Weitere unten zu
+ *    Verdienst, Rückforderung und Auszahlung betrifft nur frühere Aufträge, deren Gesamtbetrag über BringMove lief.
  *  - Preislogik: Provision je Auftrag (orders.fee_percent, Standard 8 %, bookEarning), 2 € Servicepauschale, festgeschriebene
  *    Auftragswerte (price/service/fee/driver_earning) werden NIE überschrieben. Erstattungen sind eigene Zeilen (order_refunds).
  *  - Jede Erstattung ist einer Fahrt und einem Betrag eindeutig zugeordnet (Teil- und Vollerstattung).
@@ -66,7 +68,8 @@ const claimsOfOrder = (orderId: string) => all('SELECT * FROM driver_claims WHER
 export function refundSplit(o: Row, pay: Row, amount: number) {
   const prior = refundsOf(o.id);
   const priceRefunded = prior.reduce((s, r) => s + r.price_part_cents, 0);
-  const price = Math.min(o.price_cents ?? 0, pay.amount_cents);
+  // Direktzahlung: Über BringMove lief nur die Servicegebühr – den Lieferpreis kann BringMove nicht erstatten
+  const price = o.settlement === 'direct' ? 0 : Math.min(o.price_cents ?? 0, pay.amount_cents);
   const pricePart = Math.max(0, Math.min(amount, price - priceRefunded));
   return { pricePart, servicePart: amount - pricePart };
 }
@@ -255,6 +258,7 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
   const amount = parseAmount(b) ?? remaining;
   if (!Number.isFinite(amount) || amount < 1) fail(400, 'amount', 'Bitte gib einen gültigen Betrag ein.');
   if (amount > remaining) fail(400, 'amount', `Höchstens ${money(remaining)} können noch erstattet werden.`);
+  if (liability === 'driver' && o!.settlement === 'direct') fail(400, 'liability', 'Bei Direktzahlung lief nur die Servicegebühr über BringMove – vom Kurier kann nichts zurückgefordert werden.');
   const caseId = b.caseId ? String(b.caseId) : null;
   if (caseId && !one('SELECT 1 FROM cases WHERE id = ? AND (order_id = ? OR order_id IS NULL)', caseId, orderId)) fail(400, 'case', 'Diesen Support-Fall gibt es zu dieser Fahrt nicht.');
   const split = refundSplit(o!, pay!, amount);
@@ -286,8 +290,8 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
       body: `Für „${o!.title}“ wurden ${money(amount)} erstattet.` });
     if (liability === 'driver') openClaim(staff, o!, one('SELECT * FROM order_refunds WHERE id = ?', rid)!, liabilityNote, !!b.adjustPayout, days);
     else if (o!.driver_id) notify(o!.driver_id, { orderId, type: 'refund_info', title: 'Erstattung an den Kunden', link: { screen: 'driver/earnings' },
-      body: `Zu „${o!.title}“ wurden dem Kunden ${money(amount)} erstattet. Verantwortung: ${LIABILITY_LABEL[liability]}. Dein Verdienst aus dieser Fahrt bleibt unverändert.`
-        + (liability === 'unclear' ? ' Sollte sich das nach Prüfung ändern, wirst du vorher informiert und kannst widersprechen.' : '') });
+      body: `Zu „${o!.title}“ wurden dem Kunden ${money(amount)} erstattet. Verantwortung: ${LIABILITY_LABEL[liability]}. ${o!.settlement === 'direct' ? 'Das betrifft nur die Servicegebühr von BringMove, nicht deinen Lieferpreis.' : 'Dein Verdienst aus dieser Fahrt bleibt unverändert.'}`
+        + (liability === 'unclear' && o!.settlement !== 'direct' ? ' Sollte sich das nach Prüfung ändern, wirst du vorher informiert und kannst widersprechen.' : '') });
     audit(staff, full ? 'Zahlung erstattet' : 'Teilerstattung', orderId, `${money(amount)} · ${LIABILITY_LABEL[liability]} · ${reason}`);
   });
   const r = one('SELECT * FROM order_refunds WHERE id = ?', rid)!;
@@ -299,6 +303,7 @@ export function setLiability(staff: Staff | null, refundId: string, b: { liabili
   const to = String(b.liability ?? '') as Liability;
   if (!(LIABILITIES as readonly string[]).includes(to)) fail(400, 'liability', 'Unbekannte Verantwortung.');
   const note = text(b, 'note', 5, 300, 'Bitte begründe die Änderung (mind. 5 Zeichen).');
+  if (to === 'driver' && one(`SELECT 1 FROM order_refunds r JOIN orders o ON o.id = r.order_id WHERE r.id = ? AND o.settlement = 'direct'`, refundId)) fail(400, 'liability', 'Bei Direktzahlung lief nur die Servicegebühr über BringMove – vom Kurier kann nichts zurückgefordert werden.');
   const days = to === 'driver' ? statementDays(b) : 0;
   return tx(() => {
     const r = one('SELECT * FROM order_refunds WHERE id = ?', refundId) ?? fail(404, 'not_found', 'Erstattung nicht gefunden.');

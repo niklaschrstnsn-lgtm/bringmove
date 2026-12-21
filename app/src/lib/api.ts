@@ -118,7 +118,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none' | 'neighbor'; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean; independentConfirmed?: boolean } | null };
+  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
 };
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
@@ -144,7 +144,11 @@ export type Order = {
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | 'neighbor' | null } | null; wishPrice?: number | null; deliveryCodeLength?: number; tip?: { amount: number; at: number; test: boolean } | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null; cap?: number | null };
+  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
+  /** 'direct' = Lieferpreis direkt an den Kurier, über BringMove nur die Servicegebühr; 'platform' = frühere Aufträge */
+  settlement?: 'direct' | 'platform'; deliveryPrice?: number; serviceFee?: number;
+  /** Unverbindlicher Richtwert; costGuide = reine Fahrtkosten bei privater Mitnahme */
+  priceHint?: { min: number; max: number; km?: number | null; costGuide?: number | null; perKm?: number | null };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   assembly?: { kind: string; label: string } | null;
@@ -163,7 +167,7 @@ export type Listing = {
   /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };
-export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | 'neighbor' | null; helpers: number; requestedHelpers: number; at: number; driver: DriverPublic };
+export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
@@ -188,6 +192,8 @@ export type Claim = {
 };
 export type RefundLine = { at: number; amount: number; liability: string; liabilityLabel?: string; claim: Claim | { status: string; amount: number } | null };
 export type Earnings = {
+  /** Fahrten mit Direktzahlung: vereinbarte Lieferpreise, nur zur Übersicht */
+  direct?: { total: number; rides: number; items: { orderId: string; title: string; image: string | null; price: number; at: number }[] };
   /** Trinkgeld (100 % an den Kurier, getrennt vom Verdienst) */
   tips?: { total: number; items: { title: string; amount: number; at: number; test: boolean }[] };
   available: number; held: number; inReview: number; offsetPending: number; minPayout: number; feePercent: number; totalEarned: number;
@@ -198,6 +204,7 @@ export type Earnings = {
   payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null; claims: Claim[];
 };
 export type Receipt = {
+  settlement?: 'direct' | 'platform'; deliveryPrice?: number;
   tip?: number | null;
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };

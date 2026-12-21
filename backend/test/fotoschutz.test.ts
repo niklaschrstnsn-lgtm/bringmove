@@ -71,7 +71,7 @@ async function driver() {
 }
 const onboarding = (t: string, ids: { id1: string; id2: string; selfie: string; lic1: string; lic2: string; trade: string }) => call('POST', '/driver/onboarding', t, {
   firstName: 'Test', lastName: 'Fahrer', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'XX-T 1',
-  idPhotoIds: [ids.id1, ids.id2], licensePhotoIds: [ids.lic1, ids.lic2], selfiePhotoId: ids.selfie, trade: 'registered', tradePhotoId: ids.trade, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true });
+  idPhotoIds: [ids.id1, ids.id2], licensePhotoIds: [ids.lic1, ids.lic2], selfiePhotoId: ids.selfie, trade: 'registered', tradePhotoId: ids.trade, insuranceConfirmed: true, dutiesConfirmed: true });
 
 test('NEU: Prüffoto ist ab dem ersten Moment privat – ohne Link, nicht im öffentlichen Ordner, auf keinem Umweg abrufbar', async () => {
   const d = await driver();

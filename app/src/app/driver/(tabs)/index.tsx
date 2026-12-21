@@ -55,7 +55,7 @@ export function Overview({ count }: { count: number }) {
     <Card onPress={() => router.push('/driver/earnings')} style={{ padding: 16, gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M4 20V14M9.3 20V9M14.6 20v-8M20 20V4" stroke={C.blue} strokeWidth={3} strokeLinecap="round" /></Svg>
-        <T w="semibold" size={16} color={C.navy} style={{ flex: 1 }}>Dein Verdienst (diese Woche)</T><Icon name="right" size={20} />
+        <T w="semibold" size={16} color={C.navy} style={{ flex: 1 }}>Deine Einnahmen (diese Woche)</T><Icon name="right" size={20} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 36 }}>
         {e.data ? <CountUp value={w!.total} format={money} style={{ fontFamily: F.extrabold, fontSize: 32, color: C.navy, letterSpacing: -0.8 }} /> : <T w="extrabold" size={32} color={C.navy}>…</T>}
@@ -63,7 +63,7 @@ export function Overview({ count }: { count: number }) {
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 36 }}>
         <T size={13} color={C.muted}>Abgeschlossene Fahrten: {count}</T>
-        {e.data && <T w="semibold" size={13} color={C.blue}>{money(e.data.available)} verfügbar</T>}
+        <T size={13} color={C.muted}>vereinbarte Preise</T>
       </View>
     </Card>
   );
@@ -178,7 +178,7 @@ export default function DriverHome() {
 
   if (!token || me?.role !== 'driver') return (
     <Screen header={header}>
-      <View style={{ gap: 8, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ lineHeight: 36 }}>Willkommen bei{'\n'}BringMove!</T><T w="bold" size={19} color={C.navy}>Verdiene etwas dazu mit{'\n'}deinen Fahrten.</T><T size={16}>Werde geprüfter BringMove-Kurier und entscheide selbst, welche Aufträge du übernimmst.</T></View>
+      <View style={{ gap: 8, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ lineHeight: 36 }}>Willkommen bei{'\n'}BringMove!</T><T w="bold" size={19} color={C.navy}>Nimm etwas mit{'\n'}oder liefere als Kurier.</T><T size={16}>Werde verifizierter BringMove-Kurier und entscheide selbst, welche Aufträge du übernimmst.</T></View>
       <Button label="Jetzt Kurier werden" onPress={() => router.push({ pathname: '/register', params: { role: 'driver' } })} />
       <LinkBtn label="Ich habe schon ein Konto" onPress={() => router.push({ pathname: '/login', params: { role: 'driver' } })} />
       <LinkBtn label="Spedition, Kurier oder Umzugsfirma? Als Unternehmen registrieren" size={14} onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} />
@@ -186,7 +186,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch – mit Auto auch Führerschein und Fahrzeugdaten –, um geprüfter Kurier zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
+  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch – mit Auto auch Führerschein und Fahrzeugdaten –, um verifizierter Kurier zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Kurierprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>
@@ -204,7 +204,7 @@ export default function DriverHome() {
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="clock" size={30} color={C.blue} /><T w="bold" size={18} color={C.navy}>Deine Prüfung läuft</T></View>
         <T>Wir prüfen gerade deinen Ausweis und deine Fahrzeugdaten. Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
         <View style={{ height: 1, backgroundColor: C.line }} />
-        {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung'], ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Privat-Fahrer ohne Gewerbe – in Eigenverantwortung'] : d.trade.status === 'neighbor' ? ['ok', 'Nachbarschaftshilfe – nur Trinkgeld'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
+        {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung'], ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Private Mitnahme – Beteiligung an den Fahrtkosten'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
       </Card>{me && <TradeUploadCard me={me} />}<TrustCard title="Sicher & zuverlässig" /></Home>
   );
   if (d.selfieStatus !== 'ok') return (

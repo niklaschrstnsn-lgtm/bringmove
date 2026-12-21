@@ -1,4 +1,4 @@
-/* Gebühren (Eigentümer 21.12.2026): Kunde zahlt Lieferpreis + 2 € Servicepauschale, Kurier erhält Lieferpreis − 8 %.
+/* Früheres Modell (SETTLEMENT=platform, nur noch für alte Aufträge; neue Buchungen: direktzahlung.test.ts): Kunde zahlt Lieferpreis + 2 € Servicepauschale, Kurier erhält Lieferpreis − 8 %.
  * Der Satz wird bei Bestätigung je Auftrag festgeschrieben. Die übrigen Tests laufen mit PLATFORM_FEE_PERCENT=10
  * (package.json), weil ihre Beträge noch mit dem alten Satz gerechnet sind – hier gilt der Standard 8 %. */
 import { test } from 'node:test';
@@ -40,7 +40,7 @@ async function customer() {
 }
 async function courier() {
   const d = await register('driver', 'Kai'); const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Kai', lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, firstName: 'Kai', lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
   await call('POST', '/driver/online', t, { online: true });
@@ -70,7 +70,7 @@ async function bookAndDeliver(c: { token: string }, d: { token: string }, price:
 
 test('8 % vom Lieferpreis, 2 € Servicepauschale, Kurier erhält 92 %', async () => {
   assert.equal(config.platformFeePercent, 8);
-  assert.deepEqual((await call('GET', '/meta')).body.fees, { serviceFee: 2, commissionPercent: 8 });
+  assert.deepEqual((await call('GET', '/meta')).body.fees, { serviceFee: 2, commissionPercent: 8, settlement: 'platform' });
   const c = await customer(), d = await courier();
   const oid = await bookAndDeliver(c, d, 50);
   const o = one('SELECT price_cents, service_cents, fee_percent, fee_cents, driver_earning_cents FROM orders WHERE id = ?', oid)!;
@@ -104,9 +104,6 @@ test('Trinkgeld nach der Lieferung: einmal, 1–50 €, 100 % an den Kurier, Ver
   assert.equal(e.tips.total, 5);
   assert.equal((await call('GET', `/orders/${oid}`, d.token)).body.tip.amount, 5);
   assert.equal((await call('GET', `/orders/${oid}/receipt`, c.token)).body.tip, 5);
-  const { paymentSplit } = await import('../src/payments.ts');
-  const row = one('SELECT price_cents, service_cents, fee_percent FROM orders WHERE id = ?', oid)!;
-  assert.deepEqual(paymentSplit(row as any, 500), { customerCents: 3200, courierCents: 2760 + 500, platformCents: 240 + 200, tipCents: 500 });
 });
 
 test('Mollie ist vorbereitet, aber nicht angeschlossen: Buchen scheitert mit 503, kein Rückfall auf Testgeld', async () => {

@@ -21,15 +21,13 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
 
   // Fahrer nur mit Fahrrad: kein Führerschein-, kein Fahrzeug-Schritt
   await register(page, 'driver', { first: 'Rita', last: 'Rad', email: fahrer, phone: '0151 33334444' });
-  await onboardDriver(page, 'neighbor', ['Fahrrad']); // Radkurier ohne Gewerbe: Nachbarschaftshilfe (0 €, nur Trinkgeld)
+  await onboardDriver(page, 'later', ['Fahrrad']); // Rad: immer gewerblich, keine private Kostenteilung
   await btn(page, 'Online gehen').click();
   await expect(page.getByText('Schlüsselbund', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('Kleiderschrank Eiche', { exact: true })).toHaveCount(0);
   await page.getByText('Schlüsselbund', { exact: true }).last().click();
   await expect(page.getByText('Du lieferst diesen Auftrag mit dem Fahrrad.')).toBeVisible();
-  // Nachbarschaftshilfe: kein Preisfeld, nur „Kostenlos helfen“
-  await expect(page.getByText(/Als Nachbarschaftshilfe hilfst du kostenlos/).filter({ visible: true })).toBeVisible();
-  await btn(page, 'Kostenlos helfen (nur Trinkgeld)').click();
+  await btn(page, /^Auftrag annehmen \(/).click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();
   await back(page);
 

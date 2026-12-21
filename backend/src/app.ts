@@ -44,6 +44,7 @@ import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
 import { customerCents, serviceCents } from './pricing.ts';
+import { registerModerationRoutes, isReportReason, reportLabel } from './moderation.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { driverModes, modesFrom, limitsOut, MODE_LABEL, type Mode } from './modes.ts';
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
@@ -51,7 +52,7 @@ import { addDocument, reviewSelfie, cleanupDocuments, cleanupOrphanDocuments, fo
 import { registerPrivacyRoutes } from './privacy.ts';
 import { setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
-import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions, REPORT_REASONS } from './market.ts';
+import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
 import * as WP from './webpush.ts';
 import { webPushEnabled } from './webpush.ts';
@@ -88,8 +89,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
-    // Preisbestandteile für die Anzeige (Kunde: Kurierpreis + Servicepauschale; Kurier: Preis − Provision). Rechnung: pricing.ts/payouts.ts
-    fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, privateCap: config.privatePriceCap ? { perKm: config.privateCapCentsPerKm / 100, min: config.privateCapMinCents / 100 } : null }));
+    // Servicegebühr (über BringMove), Lieferpreis direkt an den Kurier, keine Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
+    fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.settlement === 'direct' ? 0 : config.platformFeePercent, settlement: config.settlement }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
   /* ================= Konto ================= */
   function me(uid: string) {
@@ -563,6 +564,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Teamfahrer werden über ihr Unternehmen bezahlt
   const noEmployee = (uid: string) => { if (employerOf(uid)) fail(403, 'employee', 'Du fährst für ein Unternehmen – ausgezahlt wird an dein Unternehmen.'); };
   app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.setAccount(a, B(req)); });
+  app.delete('/api/driver/payout-account', async req => P.deleteAccount(requireAuth(req, 'driver')));
   app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.requestPayout(a); });
   app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });
   // Handelnde Person wie im allgemeinen Audit-Hook (Inhaber/Administration oder „Admin-Schlüssel“) – für die eigenen Protokolleinträge
@@ -675,7 +677,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     else if (thread.startsWith('listing:')) other = listingThreadAccess(a.userId, thread)?.other ?? null;
     else { const m = thread.match(/^order:(.+)$/); const o = m && O.getOrder(m[1]); if (o) other = o.customer_id === a.userId ? (o.assigned_driver_id ?? o.driver_id) : o.customer_id; }
     if (!other) fail(400, 'validation', 'In diesem Chat kannst du niemanden melden.');
-    const reason = String(b.reason ?? ''); if (!REPORT_REASONS[reason]) fail(400, 'validation', 'Bitte wähle einen Grund.');
+    const reason = String(b.reason ?? ''); if (!isReportReason(reason)) fail(400, 'validation', 'Bitte wähle einen Grund.');
     throttle('chatreport:' + a.userId, 10, 60 * 60_000, 'Zu viele Meldungen. Bitte versuche es später erneut.');
     if (one(`SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = 'user' AND target_id = ? AND status = 'open'`, a.userId, other)) return { ok: true, duplicate: true };
     const note = str(b, 'details', { optional: true, max: 1000 });
@@ -683,32 +685,11 @@ export async function buildApp(): Promise<FastifyInstance> {
       .map(m => `${new Date(m.created_at).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })}: ${String(m.body).slice(0, 300)}`);
     const details = [note, `Chat: ${thread}`, proof.length ? 'Letzte Nachrichten des Gemeldeten:\n' + proof.join('\n') : 'Keine Nachrichten des Gemeldeten in diesem Chat.'].filter(Boolean).join('\n\n');
     run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,?,?,?,?,?,'open',?)`, id('rp'), 'user', other, a.userId, reason, details.slice(0, 5000), now());
-    notify(a.userId, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft den Chat (${REPORT_REASONS[reason]}). Antworte nicht auf Zahlungsaufforderungen oder Links.` });
+    notify(a.userId, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft den Chat (${reportLabel(reason)}). Antworte nicht auf Zahlungsaufforderungen oder Links.` });
     return { ok: true };
   });
 
-  /** Nutzer/Verstoß melden (DSA-Meldeweg) – z. B. vom Kurierprofil oder aus einem Auftrag. Landet wie Chat-Meldungen
-   *  in der Konsole unter Marktplatz → „Gemeldete Nutzer“. Mit Auftrag nur, wenn der Melder daran beteiligt ist. */
-  app.post('/api/users/:uid/report', async req => {
-    const a = requireAuth(req); const target = String((req.params as any).uid); const b = B(req);
-    if (target === a.userId) fail(400, 'validation', 'Du kannst dich nicht selbst melden.');
-    if (!one('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL', target)) fail(404, 'not_found', 'Dieses Konto gibt es nicht mehr.');
-    const reason = String(b.reason ?? ''); if (!REPORT_REASONS[reason]) fail(400, 'validation', 'Bitte wähle einen Grund.');
-    let ctx = '';
-    if (b.orderId) {
-      const o = O.getOrder(String(b.orderId));
-      const party = [o.customer_id, o.driver_id, o.assigned_driver_id];
-      if (!party.includes(a.userId) || !party.includes(target)) fail(403, 'forbidden', 'Zu diesem Auftrag kannst du diese Person nicht melden.');
-      ctx = `Auftrag: ${o.id} (${o.title})`;
-    }
-    throttle('userreport:' + a.userId, 10, 60 * 60_000, 'Zu viele Meldungen. Bitte versuche es später erneut.');
-    if (one(`SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = 'user' AND target_id = ? AND status = 'open'`, a.userId, target)) return { ok: true, duplicate: true };
-    const note = str(b, 'details', { optional: true, max: 1000 });
-    const details = [note, ctx || 'Meldung über das Profil'].filter(Boolean).join('\n\n');
-    run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,?,?,?,?,?,'open',?)`, id('rp'), 'user', target, a.userId, reason, details.slice(0, 5000), now());
-    notify(a.userId, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft die Meldung (${REPORT_REASONS[reason]}).` });
-    return { ok: true };
-  });
+  registerModerationRoutes(app);
 
   /* ================= Support-Fälle ================= */
   const caseOut = (c: any) => ({ id: c.id, orderId: c.order_id, orderTitle: c.order_id ? O.getOrder(c.order_id)!.title : 'Allgemeines Anliegen', type: c.type, description: c.description, step: c.step, question: c.question, answer: c.answer, createdAt: c.created_at,

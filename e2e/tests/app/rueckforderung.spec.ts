@@ -1,4 +1,4 @@
-/* Fahrer-App: Rückforderung nach einer Transport-Erstattung (Plan A) – Anzeige mit Frist, Stellungnahme vor der Entscheidung, Widerspruch danach, Zustimmung zur Verrechnung.
+/* Frühere Aufträge (Gesamtbetrag über BringMove): Rückforderung nach einer Transport-Erstattung (Plan A) – Anzeige mit Frist, Stellungnahme vor der Entscheidung, Widerspruch danach, Zustimmung zur Verrechnung.
  * Die Browser-Demo hat keine Konsole: Fahrt, Auszahlung und die Schritte des Teams laufen über die Demo-API im Browser.
  * Nur für diesen Test wird dafür in der Demo-Datenbank ein Team-Zugang angelegt (Testzahlung, es fließt kein Geld). */
 import { test, expect, type Page } from '@playwright/test';
@@ -27,7 +27,7 @@ async function setup(page: Page) {
     const up = async (t: string) => (await R('POST', '/uploads', t, { __file: photo, mime: 'image/jpeg' })).id;
     const c = await account('customer', 'Kim');
     const d = await account('driver', 'Dana');
-    await R('POST', '/driver/onboarding', d.token, { trade: 'registered', tradePhotoId: await up(d.token), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Dana', lastName: 'Rueck', birthDate: '12.03.1994',
+    await R('POST', '/driver/onboarding', d.token, { trade: 'registered', tradePhotoId: await up(d.token), insuranceConfirmed: true, dutiesConfirmed: true, firstName: 'Dana', lastName: 'Rueck', birthDate: '12.03.1994',
       vehicleType: 'Kombi', vehiclePlate: 'DA-RF 18', idPhotoIds: [await up(d.token), await up(d.token)], licensePhotoIds: [await up(d.token), await up(d.token)], selfiePhotoId: await up(d.token) });
     await R('POST', '/driver/online', d.token, { online: true });
     const meta = await R('GET', '/meta');
@@ -36,13 +36,16 @@ async function setup(page: Page) {
     await R('POST', `/orders/${o.id}/offer`, d.token, { price: 100 });
     const offer = (await R('GET', `/orders/${o.id}/offers`, c.token))[0];
     const conf = await R('POST', `/orders/${o.id}/offers/${offer.id}/accept`, c.token, { withdrawalConsent: true });
+    // Neue Buchungen laufen über Direktzahlung – hier wird ein Auftrag aus dem früheren Modell nachgestellt
+    const db = (globalThis as any).__BM_DB;
+    db.run('UPDATE orders SET settlement = NULL, fee_percent = 8 WHERE id = ?', [o.id]);
+    db.run(`UPDATE payments SET status = 'authorized', amount_cents = 10200, captured_at = NULL WHERE order_id = ?`, [o.id]);
     await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, {});
     await R('POST', `/orders/${o.id}/confirm-pickup`, d.token, { code: conf.pickupCode, photoIds: [await up(d.token), await up(d.token)] });
     await R('POST', `/orders/${o.id}/arrive-dropoff`, d.token, {});
     const { deliveryCode } = await R('POST', `/orders/${o.id}/reveal-code`, c.token, {});
     await R('POST', `/orders/${o.id}/confirm-delivery`, d.token, { code: deliveryCode, photoIds: [await up(d.token), await up(d.token)] });
     // Team-Zugang nur für diesen Test (die Demo hat keine Konsole)
-    const db = (globalThis as any).__BM_DB;
     const staffEmail = `team${tag}@e2e.test`;
     db.run(`INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone_verified, identity_status, email_verified, created_at)
       SELECT 'u_team${tag}', 'admin', ?, password_hash, 'Tea', 'Test', 0, 'verified', 1, ? FROM users WHERE email = ?`, [staffEmail, Date.now(), c.email]);
@@ -50,9 +53,9 @@ async function setup(page: Page) {
     const staff = (await R('POST', '/staff/login', undefined, { email: staffEmail, password: PASSWORD })).token;
     // Fahrer lässt sich auszahlen; die Auszahlung gilt als bereits ausgezahlt. Seit R-17 (Echtgeld-Sperre) kann das Team
     // Testgeld nicht mehr von Hand „ausgezahlt“ setzen – der frühere Stand wird deshalb direkt nachgestellt (nur Testdaten)
-    await R('PUT', '/driver/payout-account', d.token, { holder: 'Dana Rueck', iban: 'DE89370400440532013000', password: PASSWORD });
-    const po = await R('POST', '/driver/payouts', d.token, {});
-    db.run(`UPDATE payouts SET status = 'paid', paid_at = ? WHERE id = ?`, [Date.now(), po.id]);
+    db.run(`INSERT INTO payouts (id, user_id, amount_cents, status, holder, iban_enc, iban_masked, reference, created_at, paid_at)
+      SELECT 'po${tag}', driver_id, driver_earning_cents, 'paid', 'Dana Rueck', 'x', 'DE89 •••• 3000', 'Test', ?, ? FROM orders WHERE id = ?`, [Date.now(), Date.now(), o.id]);
+    db.run(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) SELECT 'po${tag}', id, 'earning', driver_earning_cents, ? FROM orders WHERE id = ?`, [Date.now(), o.id]);
     // Danach: Erstattung an den Kunden, Verantwortung „Fahrer“ → Rückforderung in Prüfung (kein Abzug, kein Minusstand)
     await R('POST', `/staff/orders/${o.id}/refunds`, staff, { reason: 'Regal beim Transport beschädigt', liability: 'driver', liabilityNote: 'Zustellfotos zeigen gebrochene Rückwand', statementDays: 14 });
     return { driverEmail: d.email, staff, orderId: o.id };
@@ -71,7 +74,7 @@ test('Fahrer: Rückforderung sehen, widersprechen, nach Bestätigung der Verrech
   const s = await setup(page);
   await login(page, s.driverEmail);
   await tap(page, 'Profil');
-  await tap(page, 'Verdienst & Auszahlungen');
+  await tap(page, 'Meine Einnahmen');
 
   // Anzeige: Forderung in Prüfung, Kontostand nicht negativ
   await expect(page.getByText('Rückforderungen').filter({ visible: true }).first()).toBeVisible();
@@ -97,7 +100,7 @@ test('Fahrer: Rückforderung sehen, widersprechen, nach Bestätigung der Verrech
   await team(page, s.staff, `/staff/claims/${claimId}/confirm`, { evidence: 'Abholfotos ohne Schaden, Zustellfotos mit Schaden', note: 'Schaden beim Transport, wegen Widerspruch auf 45 € reduziert', amountCents: 4500 });
   // Ansicht neu öffnen (lädt die Daten neu; ein Neuladen der Seite würde die Demo-Datenbank aus dem Speicher zurücksetzen)
   await back(page);
-  await tap(page, 'Verdienst & Auszahlungen');
+  await tap(page, 'Meine Einnahmen');
   await expect(page.getByText('Offen: 45,00 €').filter({ visible: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Nichts wird ohne deine Zustimmung verrechnet/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Entscheidung: Schaden beim Transport, wegen Widerspruch auf 45 € reduziert').filter({ visible: true })).toBeVisible();

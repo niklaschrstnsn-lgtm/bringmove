@@ -17,9 +17,9 @@ export default function Listings() {
       <T w="bold" size={15} color={C.navy}>Wie groß ist dein Gegenstand?</T>
       <ChoiceChips options={[{ value: '' as const, label: 'Alle' }, { value: 'S' as const, label: 'Klein' }, { value: 'M' as const, label: 'Mittel' }, { value: 'L' as const, label: 'Groß' }]} value={size} onChange={setSize} />
       {!q.data ? <Loading /> : q.data.length === 0
-        ? <Empty icon="truck" title="Noch keine Angebote" text={size ? 'Für diese Größe gibt es gerade kein Festpreis-Angebot. Stell einfach eine Anfrage – Kuriere schicken dir Angebote.' : 'Gerade bietet sich niemand zum Festpreis an. Stell eine Anfrage – Kuriere schicken dir Angebote.'} />
+        ? <Empty icon="truck" title="Noch keine Angebote" text={size ? 'Für diese Größe gibt es gerade kein Angebot. Stell einfach eine Anfrage – Kuriere schicken dir Angebote.' : 'Gerade gibt es keine Kurier-Angebote. Stell eine Anfrage – Kuriere schicken dir Angebote.'} />
         : q.data.map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}
-      <Info tone="grey">Du zahlst genau den angegebenen Festpreis – ohne weitere Gebühren. Lieber Preise vergleichen? Stell eine normale Anfrage.</Info>
+      <Info tone="grey">Angezeigt sind die Gesamtkosten: Lieferpreis direkt an den Kurier plus Servicegebühr an BringMove. Lieber Preise vergleichen? Stell eine normale Anfrage.</Info>
     </Screen>
   );
 }

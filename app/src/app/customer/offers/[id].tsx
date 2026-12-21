@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ContractNotice } from '@/components/ContractNotice';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
@@ -9,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
+import { useFees } from '@/lib/fees';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { get, post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
@@ -18,6 +18,7 @@ export default function Offers() {
   const { id, accept: acceptParam } = useLocalSearchParams<{ id: string; accept?: string }>();
   const o = useOrder(id), offers = useOffers(id);
   const { run, busy } = useAction();
+  const fees = useFees();
   const [chosen, setChosen] = useState<Offer | null>(null);
   // „Annehmen“ in der Push-Mitteilung: genau dieses Angebot mit Bestätigung öffnen (einmal)
   const [fromPush, setFromPush] = useState(!!acceptParam);
@@ -49,8 +50,8 @@ export default function Offers() {
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
                   <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
                   <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name={MODE_ICON[f.mode ?? 'car']} size={15} color={C.muted} /><T size={13} color={C.muted}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
-                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{f.kind === 'neighbor' ? 'Kostenlos' : money(f.price)}</T>
-                  {f.kind && <T w="semibold" size={12.5} color={f.kind === 'counter' ? C.muted : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : f.kind === 'neighbor' ? 'Nachbarschaftshilfe' : 'Gegenangebot'}</T>}
+                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
+                  {f.kind && <T w="semibold" size={12.5} color={f.kind === 'counter' ? C.muted : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}
                   {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>
               {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
@@ -58,18 +59,18 @@ export default function Offers() {
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
             </Card>
           ))}
-          <Info>Alle Preise sind Endpreise inkl. Servicepauschale – Festpreis für Abholung und Lieferung, ohne weitere Gebühren. Andere Angebote werden automatisch abgelehnt.</Info>
+          <Info>{`Das sind die Lieferpreise der Kuriere. Du zahlst sie direkt an den Kurier. Dazu kommt beim Buchen einmalig ${money(fees.serviceFee)} Servicegebühr an BringMove.`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
         <WithdrawalCheck on={consent} onChange={setConsent} />
-        <Button label={pick && pick.price <= 0 ? 'Kostenlos buchen' : 'Zahlungspflichtig buchen'} onPress={accept} loading={busy} disabled={!consent} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
-        {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{pick.price > 0 ? money(pick.price) : 'Kostenlos'}</T>
+        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
+        {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
-          <PriceBreakdown total={pick.price} />
-          <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. {termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
-          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}
-          <ContractNotice variant="booking" partner={pick.driver.name} /></>}
+          <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
+          <T size={13} color={C.muted}>{`Mit der Buchung zahlst du ${money(fees.serviceFee)} an BringMove und schaltest den Kontakt frei. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du die Servicegebühr zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
+          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Die Servicegebühr wird nicht wirklich eingezogen.</Info>}
+          </>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Alle Kurierangebote verfallen.</T>

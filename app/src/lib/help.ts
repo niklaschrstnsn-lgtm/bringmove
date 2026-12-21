@@ -22,20 +22,20 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Angebote & Auswahl', icon: 'check', text: 'Wie du Angebote vergleichst und den passenden Kurier wählst.',
     items: [
       ['Wie bekomme ich Angebote?', 'Passende Kuriere aus deiner Nähe sehen deine Anfrage. Sie nehmen sie zu deinem Wunschpreis an oder schicken dir ein Gegenangebot. Du bekommst eine Benachrichtigung, sobald ein Angebot da ist.'],
-      ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Gesamtpreis, die Bewertungen und abgeschlossenen Fahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind.'],
-      ['Mit wem schließe ich den Vertrag?', 'Der Beförderungsvertrag kommt direkt zwischen dir und dem Kurier zustande. BringMove vermittelt nur den Kontakt.'],
-      ['Kann ich dem Kurier vorher schreiben?', 'Ja, nach der Buchung über den Chat im Auftrag. Bitte tauscht keine Telefonnummern oder Bankdaten im Chat aus.'],
+      ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Lieferpreis, die Bewertungen und abgeschlossenen Fahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind.'],
+      ['Mit wem schließe ich den Vertrag?', 'Der Vertrag über die Lieferung kommt ausschließlich direkt zwischen dir und dem Kurier zustande. BringMove vermittelt lediglich den Kontakt.'],
+      ['Kann ich dem Kurier vorher schreiben?', 'Ja, nach der Buchung über den Chat im Auftrag. Dort klärt ihr auch, wie du den Lieferpreis zahlst. Zahle nichts im Voraus.'],
     ],
   },
   zahlung: {
     title: 'Zahlung & Gebühren', icon: 'card', text: 'Alle Infos zu Preisen und Zahlungen.',
     items: [
-      ['Was kostet ein Transport?', 'Du zahlst den vereinbarten Lieferpreis plus 2,00 € Servicepauschale für BringMove. Den Gesamtpreis siehst du vor dem Buchen – es kommen keine weiteren Kosten dazu.'],
-      ['Wann bezahle ich?', 'Beim Buchen wird der Betrag vorgemerkt. Freigegeben wird er erst, wenn du die Übergabe mit deinem Code bestätigt hast.'],
-      ['Kann ich bar bezahlen?', 'Nein. Der Lieferpreis wird immer über die App bezahlt. Ein Trinkgeld nach der Lieferung ist freiwillig.'],
-      ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Die Vormerkung wird dann wieder freigegeben.'],
+      ['Was kostet ein Transport?', 'Du zahlst den vereinbarten Lieferpreis direkt an den Kurier und beim Buchen einmalig 2,00 € Servicegebühr an BringMove. Beides siehst du vor dem Buchen getrennt aufgelistet.'],
+      ['Wann bezahle ich?', 'Die Servicegebühr zahlst du beim Buchen. Den Lieferpreis zahlst du direkt an den Kurier, am besten erst bei der Übergabe. Die Servicegebühr ist keine Anzahlung auf den Lieferpreis.'],
+      ['Wie bezahle ich den Kurier?', 'Das vereinbart ihr direkt, z. B. bar, per PayPal oder Überweisung. Der Lieferpreis läuft nicht über BringMove, deshalb können wir ihn auch nicht zurückholen oder erstatten. Ein Trinkgeld ist freiwillig und geht ebenfalls direkt an den Kurier.'],
+      ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Die Servicegebühr bekommst du dann zurück.'],
       ['Gibt es einen Beleg?', 'Ja. Nach der Lieferung findest du den Beleg im Auftrag unter Aufträge → Vergangen.'],
-      ['Testphase', 'Solange BringMove in der Testphase ist, laufen alle Zahlungen als Testzahlung. Es wird kein echtes Geld bewegt.'],
+      ['Testphase', 'Solange BringMove in der Testphase ist, ist die Servicegebühr eine Testzahlung. Es wird kein echtes Geld eingezogen.'],
     ],
   },
   sicherheit: {
@@ -45,7 +45,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
       ['Wozu sind Abhol- und Übergabe-Code?', 'Der Verkäufer bekommt einen Abholcode, du einen Übergabe-Code. Der Kurier gibt den jeweiligen Code vor Ort ein. So ist sicher, dass der richtige Gegenstand an die richtige Person geht.'],
       ['Gibt es Fotos?', 'Ja. Der Kurier macht bei Abholung und Lieferung Pflichtfotos vom Gegenstand. Sie helfen, wenn später etwas zu klären ist.'],
       ['Sind meine Daten sicher?', 'Prüfunterlagen liegen in einem geschützten Bereich, den nur berechtigte Teammitglieder sehen. Ausweis-Rückseite und Führerschein werden 30 Tage nach der Freigabe automatisch gelöscht. Deine Daten kannst du jederzeit unter Profil → „Datenschutz & meine Daten“ abrufen.'],
-      ['Jemand verhält sich falsch', 'Im Auftrag, im Kurierprofil und im Chat kannst du Nutzer melden. Unser Team sieht sich jede Meldung an. Bei Gefahr wähle sofort 110.'],
+      ['Jemand verhält sich falsch', 'Mit „Nutzer/Auftrag melden“ im Auftrag, im Kurierprofil und bei Kurier-Angeboten oder mit der Fahne im Chat meldest du Nutzer und Aufträge. Unser Team sieht sich jede Meldung an. Bei Gefahr wähle sofort 110.'],
     ],
   },
   /* ---------- Kuriere ---------- */
@@ -53,7 +53,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Aufträge & Angebote', icon: 'car', text: 'Wie du passende Aufträge findest und dein Angebot abgibst.',
     items: [
       ['Wie finde ich Aufträge?', 'Geh auf der Startseite online. Unter „Aufträge“ siehst du Anfragen, die zu deinen Transportarten, deinen Zeiten und deinem Umkreis passen. Über den Umkreis-Knopf kannst du auch alle Aufträge im Servicegebiet anzeigen.'],
-      ['Annehmen oder Gegenangebot?', 'Mit „Auftrag annehmen“ bietest du zum Wunschpreis des Kunden an. Mit „Gegenangebot senden“ schlägst du deinen eigenen Preis vor. Vor dem Absenden siehst du, was du ausgezahlt bekommst. Der Kunde entscheidet, welches Angebot er bucht.'],
+      ['Annehmen oder Gegenangebot?', 'Mit „Auftrag annehmen“ bietest du zum Wunschpreis des Kunden an. Mit „Gegenangebot senden“ schlägst du deinen eigenen Preis vor. Preise sind frei, unsere Richtwerte sind unverbindlich. Der Kunde entscheidet, welches Angebot er bucht.'],
       ['Muss ich Aufträge annehmen?', 'Nein. Du entscheidest selbst, wann und welche Aufträge du übernimmst. Wer Aufträge ablehnt, hat keine Nachteile.'],
       ['Wie läuft die Fahrt ab?', 'Unter „Meine Fahrt“ siehst du Abholort, Navigation und Chat. Bei der Abholung gibst du den Code des Verkäufers ein und machst zwei Fotos, bei der Lieferung den Übergabe-Code des Kunden.'],
     ],
@@ -63,17 +63,17 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     items: [
       ['Was brauche ich?', 'Du musst mindestens 18 Jahre alt sein. Du reichst Ausweis und ein Live-Selfie ein. Fährst du mit dem Auto, kommen Führerschein und Fahrzeugdaten dazu.'],
       ['Wie lange dauert die Prüfung?', 'Unser Team prüft deine Unterlagen von Hand. Den Stand siehst du jederzeit auf deiner Startseite. Fehlt etwas, sagen wir dir genau, was.'],
-      ['Brauche ich ein Gewerbe?', 'Du handelst auf eigene Rechnung und kümmerst dich selbst um Gewerbeanmeldung, Steuern und Versicherung, falls sie nötig sind. Wer regelmäßig mit Gewinnabsicht liefert, braucht in der Regel ein Kleingewerbe – das ist online in etwa 10 Minuten angemeldet.'],
+      ['Brauche ich ein Gewerbe?', 'Gelegentliche Mitnahmen mit dem Auto auf deinen eigenen Wegen gegen eine Beteiligung an den Fahrtkosten sind privat möglich. Wer regelmäßig und mit Gewinnabsicht liefert, auch zu Fuß oder mit dem Rad, braucht ein eigenes Kleingewerbe und handelt auf eigene Rechnung. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst.'],
       ['Kann ich meine Transportart ändern?', 'Ja, unter Profil → Transportarten. Kommt das Auto dazu, prüfen wir Führerschein und Fahrzeug neu.'],
     ],
   },
   auszahlung: {
-    title: 'Auszahlungen', icon: 'wallet', text: 'Infos zu deinen Verdiensten und Auszahlungen.',
+    title: 'Preise & Bezahlung', icon: 'wallet', text: 'Wie du Preise vereinbarst und dein Geld bekommst.',
     items: [
-      ['Was verdiene ich?', 'Du bekommst den vereinbarten Lieferpreis abzüglich 8 % Vermittlungsprovision. Trinkgeld bekommst du vollständig. Vor jedem Angebot siehst du deine Auszahlung.'],
-      ['Wann wird ausgezahlt?', 'Dein Verdienst wird gutgeschrieben, sobald die Übergabe mit dem Code bestätigt ist. Ab 10 € kannst du unter Profil → „Verdienst & Auszahlungen“ eine Auszahlung beantragen.'],
-      ['Testphase', 'In der Testphase ist dein Verdienst Testgeld. Echte Auszahlungen starten erst, wenn die Zahlung über BringMove freigeschaltet ist.'],
-      ['Steuern', 'Deine Einnahmen versteuerst du selbst. Plattformen sind gesetzlich verpflichtet, Umsätze ab einer bestimmten Grenze an das Finanzamt zu melden.'],
+      ['Was bekomme ich?', 'Den vereinbarten Lieferpreis, ohne Abzug. BringMove nimmt keine Provision. Der Auftraggeber zahlt an BringMove nur 2,00 € Servicegebühr.'],
+      ['Wie komme ich an mein Geld?', 'Der Auftraggeber zahlt direkt an dich, z. B. bar bei der Übergabe, per PayPal oder Überweisung. Klärt das vorher im Chat. BringMove wickelt die Zahlung nicht ab und fragt keine Bankdaten von dir ab.'],
+      ['Wo sehe ich meine Fahrten?', 'Unter Profil → „Meine Einnahmen“ stehen die vereinbarten Preise deiner abgeschlossenen Fahrten. Ob und wie bezahlt wurde, sieht BringMove nicht.'],
+      ['Steuern', 'Deine Einnahmen versteuerst du selbst. Führe dafür eigene Aufzeichnungen.'],
     ],
   },
   regeln: {
@@ -82,7 +82,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
       ['Grundregeln', 'Sei pünktlich und freundlich. Transportiere nur, was sicher geht und zu deiner Transportart passt. Halte dich an die Verkehrsregeln.'],
       ['Verspätung oder Problem', 'Schlag dem Kunden in der App eine neue Zeit vor. Passt etwas nicht, melde das Problem im Auftrag, bevor du losfährst.'],
       ['Daten der Kunden', 'Adressen und Telefonnummern nutzt du nur für den Auftrag. Fotos zeigen nur den Gegenstand – keine Personen, Hausnummern oder Kennzeichen.'],
-      ['Jemand verhält sich falsch', 'In „Meine Fahrt“ und im Chat kannst du Kunden melden. Bei Gefahr wähle sofort 110.'],
+      ['Jemand verhält sich falsch', 'Mit „Nutzer/Auftrag melden“ in der Anfrage und in „Meine Fahrt“ meldest du Aufträge und Kunden. Bei Gefahr wähle sofort 110.'],
     ],
   },
 };
@@ -92,8 +92,8 @@ export const COURIER_TOPICS = ['auftraege', 'pruefung', 'auszahlung', 'regeln'];
 
 /** „Häufige Fragen“ – die wichtigsten Antworten auf einen Blick. */
 export const TOP_FAQ: [string, string][] = [
-  ['Wie funktioniert BringMove?', 'Du stellst eine Transportanfrage mit Wunschpreis. Geprüfte Kuriere aus deiner Nähe nehmen sie an oder machen ein Gegenangebot. Du wählst ein Angebot, der Kurier holt ab und liefert. Mit deinem Übergabe-Code bestätigst du, dass alles angekommen ist.'],
-  ['Was kostet die Nutzung?', 'Registrieren und Anfragen ist kostenlos. Wenn du buchst, zahlst du den vereinbarten Lieferpreis plus 2,00 € Servicepauschale. Den Gesamtpreis siehst du vor dem Buchen.'],
+  ['Wie funktioniert BringMove?', 'Du stellst eine Transportanfrage mit Wunschpreis. Verifizierte Kuriere und Nachbarn aus deiner Nähe nehmen sie an oder machen ein Gegenangebot. Du wählst ein Angebot, der Kurier holt ab und liefert. Mit deinem Übergabe-Code bestätigst du, dass alles angekommen ist.'],
+  ['Was kostet die Nutzung?', 'Registrieren und Anfragen ist kostenlos. Wenn du buchst, zahlst du 2,00 € Servicegebühr an BringMove. Den vereinbarten Lieferpreis zahlst du direkt an den Kurier.'],
   ['Wie finde ich einen Kurier?', 'Du musst nicht suchen: Sobald du eine Anfrage veröffentlichst, sehen sie passende Kuriere in deiner Nähe und melden sich mit einem Angebot.'],
   ['Wie wird ein Kurier geprüft?', 'Ausweis und Live-Selfie, beim Auto auch Führerschein und Fahrzeug. Unser Team prüft alles von Hand, bevor ein Kurier Aufträge sehen kann.'],
   ['Sind meine Daten sicher?', 'Kuriere sehen vor der Buchung nur den Stadtteil. Prüfunterlagen liegen geschützt und werden teilweise nach 30 Tagen gelöscht. Deine Daten kannst du jederzeit im Profil abrufen.'],

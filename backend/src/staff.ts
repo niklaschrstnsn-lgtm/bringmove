@@ -258,7 +258,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       },
       payouts: perms.includes('payouts.manage') ? { requested: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`) } : null,
       market: { review: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), reports: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open' AND target_type = 'item'`),
-        userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), businesses: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
+        orderReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'order'`), userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), businesses: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
       users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
     };
   });
@@ -543,7 +543,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
 
   /* ===== Aufträge ===== */
   function orderSummary(o: any) {
-    return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, valueCents: o.value_cents,
+    return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, settlement: o.settlement === 'direct' ? 'direct' : 'platform', serviceCents: o.service_cents ?? null, valueCents: o.value_cents,
       date: o.win_date, slot: o.win_slot, from: o.pickup_district, to: o.drop_district, customer: { id: o.customer_id, name: name(o.customer_id) }, driver: o.driver_id ? { id: o.driver_id, name: name(o.driver_id) } : null,
       createdAt: o.created_at, deliveredAt: o.delivered_at, cancelledBy: o.cancelled_by,
       // Nur ob ein Code gesperrt ist – die Codes selbst sieht die Konsole nie
