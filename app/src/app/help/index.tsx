@@ -1,33 +1,48 @@
+/** Hilfe & Support – Übersicht (Hub) im neuen Design. */
 import { useState } from 'react';
-import { TextInput, View, Platform } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, HeaderSub, Icon, Info, Row, List, Screen, SectionHeader, T } from '@/components/ui';
-import { C, F } from '@/lib/theme';
+import { Button, Info, List, Row, SectionHeader, T } from '@/components/ui';
+import { HelpCard, HelpNote, HelpScreen, HelpSearch } from '@/components/Help';
+import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { get, type Case } from '@/lib/api';
-import { FAQ, FAQ_ICONS, FaqItem } from '@/lib/faq';
+import { FaqItem } from '@/lib/faq';
+import { helpSearch } from '@/lib/help';
 import { openLegal, useTermsLive } from '@/lib/legal';
 
 export const CASE_STEPS = ['Eingegangen', 'Wird geprüft', 'Rückfrage erforderlich', 'In Prüfung', 'Abgeschlossen'];
+
 export default function Help() {
   const { token, me } = useSession();
   const termsLive = useTermsLive();
   const [q, setQ] = useState('');
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: !!token });
-  const hits = q.trim() ? Object.values(FAQ).flat().filter(([a, b]) => (a + b).toLowerCase().includes(q.trim().toLowerCase())) : [];
+  const hits = helpSearch(q);
   return (
-    <Screen header={<HeaderSub title="Hilfe" />}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.soft, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 }}>
-        <Icon name="search" size={22} /><TextInput value={q} onChangeText={setQ} placeholder="Wie können wir helfen?" placeholderTextColor={C.muted} style={[{ flex: 1, fontFamily: F.regular, fontSize: 17, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} /></View>
-      {q.trim() ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />) : <T size={13} color={C.muted} center>Keine Treffer. Melde dich gern direkt beim Support.</T>) :
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{Object.keys(FAQ).map(k => (
-          <Card key={k} onPress={() => router.push(`/help/${encodeURIComponent(k)}`)} style={{ flexGrow: 1, flexBasis: '45%', minHeight: 118, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 }}>
-            <Icon name={FAQ_ICONS[k]} size={36} color={C.blue} /><T w="semibold" size={16} color={C.navy} center>{k.replace(' & ', ' &\n')}</T></Card>))}</View>}
-      <Info tone="grey"><T w="bold" size={16}>Bei Gefahr sofort 110 wählen.</T></Info>
-      <Button label="Problem melden" onPress={() => router.push('/problem')} />
-      {token && <Button label="Chat mit dem Support" kind="outline" onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />}
+    <HelpScreen title={'Hilfe & Support'} sub="Wir sind für dich da!">
+      <HelpSearch value={q} onChange={setQ} placeholder="Deine Frage suchen …" />
+      {q.trim() ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />)
+        : <T size={14} color={C.muted} center>Keine Treffer. Schreib uns gern über „Kontakt aufnehmen“.</T>) : <>
+        <HelpCard icon="user" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
+        <HelpCard icon="walk" accent title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
+        <HelpCard icon="help" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />
+        <HelpCard icon="mail" title="Kontakt aufnehmen" text="Schreibe uns direkt – wir helfen dir schnellstmöglich." onPress={() => router.push('/help/kontakt')} />
+        <HelpCard icon="shield" title="Sicherheit & Vertrauen" text="Alles rund um Sicherheit, Prüfungen und Datenschutz." onPress={() => router.push('/help/thema/sicherheit')} />
+      </>}
+
+      {/* Bestehende Hilfe-Wege bleiben erreichbar */}
       {!!cases.data?.length && <><SectionHeader title="Deine Fälle" /><List>{cases.data.map(c => <Row key={c.id} icon="doc" label={<View><T w="semibold">Fall-Nr. {c.id}</T><T size={13} color={C.muted}>{c.orderTitle} · {CASE_STEPS[c.step]}</T></View>} onPress={() => router.push(`/case/${c.id}`)} />)}</List></>}
+      <SectionHeader title="Weitere Hilfe" />
+      <List>
+        <Row icon="warn" label="Problem mit einem Auftrag melden" onPress={() => router.push('/problem')} />
+        {token && <Row icon="chat" label="Chat mit dem Support" onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />}
+      </List>
+      <Info tone="grey"><T w="bold" size={15}>Bei Gefahr sofort 110 wählen.</T></Info>
+
+      <HelpNote icon="handshake" title="Unser Versprechen" text="Dein Anliegen ist uns wichtig. Wir helfen dir schnell, kompetent und zuverlässig." />
+
       {/* Rechtliches: von der Startseite aus über „Hilfe“ mit zwei Tipps erreichbar */}
       <SectionHeader title="Rechtliches" />
       <List>
@@ -35,6 +50,7 @@ export default function Help() {
         <Row icon="shield" label="Datenschutzerklärung" onPress={() => openLegal('datenschutz')} />
         {termsLive && <Row icon="doc" label="AGB" onPress={() => openLegal('agb')} />}
       </List>
-    </Screen>
+      <Button label="Zurück zur Startseite" kind="outline" onPress={() => router.replace('/')} />
+    </HelpScreen>
   );
 }

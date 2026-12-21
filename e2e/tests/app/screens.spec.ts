@@ -36,10 +36,19 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await tap(page, 'Sicherheit & Sitzungen');
   await heading(page, 'Aktive Sitzungen');
   await back(page);
+  // Hilfe & Support (neues Design): Hub → Ich bin Kunde → Zahlung & Gebühren, Häufige Fragen, Problem melden
   await tap(page, 'Hilfe & Support');
-  await tap(page, 'Bezahlung');
+  await heading(page, 'Wir sind für dich da!');
+  await btn(page, 'Ich bin Kunde').click();
+  await btn(page, 'Zahlung & Gebühren').click();
+  await expect(page.getByText('Was kostet ein Transport?').filter({ visible: true }).first()).toBeVisible();
   await back(page);
-  await btn(page, 'Problem melden').click();
+  await back(page);
+  await btn(page, 'Häufige Fragen').click();
+  await btn(page, 'Wie kann ich meine Bestellung stornieren?').click();
+  await expect(page.getByText(/Auftrag stornieren/).filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await btn(page, 'Problem mit einem Auftrag melden').click();
   await heading(page, 'Art des Problems');
   await back(page);
   await back(page);
