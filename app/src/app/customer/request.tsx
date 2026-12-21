@@ -26,6 +26,8 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
   if (step === 1 && !r.purchaseId) {
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
     else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
+    if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
+    if (!r.size) e.size = 'Bitte wähle eine Größe.';
   }
   if (step === 1) {
     const v = Number(r.value.replace(',', '.'));
@@ -108,8 +110,8 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
       value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers) };
     // Start mit Anzeigen-Link (z. B. /customer/request?ad=…): neue Anfrage, Vorschlag aus dem Link
-    // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…)
-    const start = ad && adGuess(ad) ? withAd(withHome, ad) : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...textGuess(title) } : (draft as Req) ?? withHome;
+    // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…); unbekannte Begriffe: Kategorie und Größe wählt der Kunde selbst
+    const start = ad && adGuess(ad) ? withAd(withHome, ad) : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) } : (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
@@ -117,7 +119,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
   // Grobe Preisspanne vor dem Veröffentlichen (Kundenpreis inkl. Servicepauschale; Fahrer nennen ihren eigenen Preis)
   const estBody = { size: r.size, weight: r.weight ?? 'unknown', category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
     dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
-  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing, staleTime: 60_000 });
+  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
@@ -212,8 +214,8 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
         </Soft>}
         {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
-        <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
-        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
+        <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} error={errs.category} />
+        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />
         <Field icon="tag" label="Warenwert (optional)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
         <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
         <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {

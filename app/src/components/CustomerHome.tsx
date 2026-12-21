@@ -152,8 +152,8 @@ export function CustomerHome() {
   const [driverInfo, setDriverInfo] = useState(false);
   if (!me) return null;
   const book = (title = '') => {
-    if (me.registration.done < me.registration.steps) router.push('/customer/verify');
-    else router.push(title ? { pathname: '/customer/request', params: { title } } : '/customer/request');
+    const pathname = me.registration.done < me.registration.steps ? '/customer/verify' as const : '/customer/request' as const;
+    router.push(title ? { pathname, params: { title } } : pathname);
   };
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];

@@ -78,7 +78,7 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
 
 /** Kunde: Handynummer per Code (Demo zeigt den Code an) und Ausweisfotos → geprüft (Demo prüft automatisch) */
 export async function verifyCustomer(page: Page, phone = '0151 23456789') {
-  await expect(page.getByText('Registrierung abschließen')).toBeVisible();
+  await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
   await fill(page, 'Handynummer', phone);
   await btn(page, 'Code per SMS senden').click();
   const hint = page.getByText(/Entwicklungsmodus: Dein Code ist \d{6}/);

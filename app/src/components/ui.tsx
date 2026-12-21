@@ -231,16 +231,17 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
     </View>
   );
 }
-export function Select<V extends string>({ label, icon, value, options, onChange }: { label: string; icon?: IconName; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+export function Select<V extends string>({ label, icon, value, options, onChange, error }: { label: string; icon?: IconName; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; error?: string }) {
   const [open, setOpen] = useState(false);
   const cur = options.find(o => o.value === value);
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={st.field} accessibilityRole="button">
+      <Pressable onPress={() => setOpen(true)} style={[st.field, !!error && { borderColor: C.red }]} accessibilityRole="button">
         {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
         <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>{label}</T><T w="medium" size={17}>{cur?.label ?? 'Bitte wählen'}</T></View>
         <Icon name="down" size={22} />
       </Pressable>
+      <ErrorText>{error}</ErrorText>
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
         {options.map(o => <Pressable key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} style={[st.listRow, { paddingHorizontal: 4 }]}>
           <T size={16} w={o.value === value ? 'semibold' : 'regular'} color={o.value === value ? C.blue : C.ink} style={{ flex: 1 }}>{o.label}</T>{o.value === value && <Icon name="check" size={20} color={C.blue} />}</Pressable>)}

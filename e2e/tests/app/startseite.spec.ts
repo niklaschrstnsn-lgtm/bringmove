@@ -25,6 +25,30 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   expect(errors).toEqual([]);
 });
 
+test('Kunde: Suchfeld – unbekannter Gegenstand, Text bleibt über die Handynummer-Bestätigung erhalten', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await register(page, 'customer', { first: 'Rosa', last: 'Start', email: email('start-rosen') });
+  await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).first()).toBeVisible();
+  await back(page);
+  await page.getByLabel('Was soll transportiert werden?').filter({ visible: true }).fill('20 Rosen');
+  await btn(page, 'Anfrage starten').click();
+  await verifyCustomer(page, '0151 44443335');
+  await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('20 Rosen');
+  // Nichts Falsches vorausgewählt: Kategorie und Größe sind Pflicht
+  await expect(page.getByText('Bitte wählen', { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await btn(page, 'Weiter').click();
+  await expect(page.getByText('Bitte wähle eine Kategorie.').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Bitte wähle eine Größe.').filter({ visible: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Kategorie/ }).filter({ visible: true }).click();
+  await tap(page, 'Sonstiges');
+  await page.getByRole('button', { name: /^Größe/ }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: /^(Klein|S\b)/ }).filter({ visible: true }).first().click();
+  await btn(page, 'Weiter').click();
+  await expect(page.getByText('Abholung', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('Kurier: Online-Schalter, Aufträge ansehen, Übersicht, Sicherheit', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);

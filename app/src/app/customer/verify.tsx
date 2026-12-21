@@ -1,7 +1,7 @@
 /* Registrierung abschließen: Handynummer per SMS-Code. Kunden brauchen keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026). */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, CodeInput, Field, HeaderSub, IconFill, Info, Screen, Soft, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useMe, useSession, refreshAll } from '@/lib/session';
@@ -12,6 +12,8 @@ import { EmailVerifyHint } from '@/components/EmailVerify';
 
 export default function Verify() {
   const me = useMe();
+  // Gegenstand aus dem Suchfeld der Startseite: nach der Bestätigung geht es damit in die Anfrage
+  const { title } = useLocalSearchParams<{ title?: string }>();
   const { draft, saveDraft, showToast } = useSession();
   const { run, busy, error } = useAction();
   const [phone, setPhone] = useState(''); const [sent, setSent] = useState<{ phone: string; devCode?: string } | null>(null); const [code, setCode] = useState('');
@@ -21,6 +23,7 @@ export default function Verify() {
     if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
     else showToast({ title: 'Handynummer bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
+    if (title) router.push({ pathname: '/customer/request', params: { title } });
   }
   return (
     <Screen header={<HeaderSub title="Handynummer bestätigen" />}>
