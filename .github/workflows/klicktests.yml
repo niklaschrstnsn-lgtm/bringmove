@@ -72,7 +72,7 @@ jobs:
             let zeile = 'Kein Ergebnis (Lauf abgebrochen?).';
             try { const r = JSON.parse(fs.readFileSync('e2e/e2e-ergebnis.json', 'utf8')).stats; zeile = `Bestanden: ${r.expected} · fehlgeschlagen: ${r.unexpected} · unsicher: ${r.flaky} · übersprungen: ${r.skipped}`; } catch {}
             const marke = '<!-- klicktests-ergebnis -->';
-            const body = `${marke}\n**Klicktests** (${context.sha.slice(0, 7)}): ${zeile}\n\nBrowser-Demo und Konsole mit frischer Datenbank, keine echten Dienste. Details: [Lauf](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
+            const body = `${marke}\n**Klicktests** (${(context.payload.pull_request?.head?.sha ?? context.sha).slice(0, 7)}): ${zeile}\n\nBrowser-Demo und Konsole mit frischer Datenbank, keine echten Dienste. Details: [Lauf](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
             const { owner, repo } = context.repo; const issue_number = context.issue.number;
             const alt = (await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number })).find(c => c.body?.startsWith(marke));
             if (alt) await github.rest.issues.updateComment({ owner, repo, comment_id: alt.id, body });
