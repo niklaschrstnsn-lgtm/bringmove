@@ -11,6 +11,8 @@ process.env.SEPA_DEBTOR_IBAN = 'DE02120300000000202051';
 const { buildApp } = await import('../src/app.ts');
 const { addDays, berlinDate } = await import('../src/domain.ts');
 const { one } = await import('../src/db.ts');
+// Echtgeld-Sperre (R-17) für den Auszahlungsablauf dieses Tests öffnen; geprüft wird sie in test/r17-sperre.test.ts
+(await import('../src/payouts.ts')).realPayouts.open = true;
 
 const app = await buildApp();
 type R = { status: number; body: any };

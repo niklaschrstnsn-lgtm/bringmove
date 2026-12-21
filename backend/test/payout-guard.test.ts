@@ -177,6 +177,7 @@ beforeEach(() => {
   run(`UPDATE payouts SET status = 'paid' WHERE status = 'processing'`);
   config.blockTestPayouts = false; config.dev = true; config.paymentProvider = 'test';
   config.sepaExportKey = S1; config.sepaExportKeyPrevious = []; config.payoutKey = PAYOUT_KEY_AT_START;
+  P.realPayouts.open = true; // Diese Datei prüft den Schutz hinter der Echtgeld-Sperre; die Sperre selbst prüft test/r17-sperre.test.ts
   delete process.env.PAYOUT_ENCRYPTION_KEY;
   P.sepaFaults.beforeCommit = undefined; P.sepaFaults.statusRows = undefined;
 });
@@ -241,7 +242,10 @@ test('5 Schutz an: früher ausgezahlte Test-Auszahlung (Altbestand) führt zu ke
   const d = await newDriver();
   delivered(d.uid, 5000, 'test');
   const old = (await requestPayout(d.token)).body;
-  assert.equal((await setStatus(old.id, 'paid')).status, 200, 'Entwicklung: wie bisher');
+  // Seit R-17 (21.12.2026) lässt sich eine Test-Auszahlung auch in der Entwicklung nicht mehr von Hand „ausgezahlt“ setzen …
+  assert.equal((await setStatus(old.id, 'paid')).status, 409, 'blockiert, auch in der Entwicklung');
+  // … Altbestand aus der Zeit davor direkt nachstellen (nur Testdaten)
+  run(`UPDATE payouts SET status = 'paid', paid_at = ? WHERE id = ?`, now(), old.id);
   guard(true);
   let e = await earnings(d.token);
   assert.equal(e.available, 0); assert.equal(e.notPayable, 0);
@@ -748,7 +752,8 @@ test('38 listPayouts: blocked nur bei beantragten Auszahlungen mit Sperrgrund', 
   const dA = await newDriver(), dP = await newDriver(), dF = await newDriver(), dR = await newDriver(), dT = await newDriver();
   delivered(dA.uid, 3000, 'real'); const pA = (await requestPayout(dA.token)).body;
   assert.equal((await createExport()).status, 200);
-  delivered(dP.uid, 3000, 'test'); const pP = (await requestPayout(dP.token)).body; await setStatus(pP.id, 'paid');
+  delivered(dP.uid, 3000, 'test'); const pP = (await requestPayout(dP.token)).body;
+  assert.equal((await setStatus(pP.id, 'paid')).status, 409, 'R-17: blockiert'); run(`UPDATE payouts SET status = 'paid', paid_at = ? WHERE id = ?`, now(), pP.id); // Altbestand nachstellen
   delivered(dF.uid, 3000, 'test'); const pF = (await requestPayout(dF.token)).body; await setStatus(pF.id, 'failed', 'KEY', { reason: 'Testzahlung' });
   delivered(dR.uid, 3000, 'real'); const pR = (await requestPayout(dR.token)).body;
   delivered(dT.uid, 3000, 'test'); const pT = (await requestPayout(dT.token)).body;
@@ -1063,7 +1068,7 @@ for (const [who, tok] of [['Admin-Schlüssel', 'KEY'], ['Inhaber', 'OWNER']] as 
     assert.equal(statusOf(a.pid), 'paid');
   });
 
-  test(`61 beantragt → ausgezahlt: Live 409 blocked für blockierte, 200 für echte; Entwicklung 200 (${who})`, async () => {
+  test(`61 beantragt → ausgezahlt: 409 blocked für blockierte (auch Entwicklung, R-17), 200 für echte (${who})`, async () => {
     guard(true);
     const dT = await newDriver(); delivered(dT.uid, 3000, 'test');
     guard(false); const pT = (await requestPayout(dT.token)).body; guard(true);
@@ -1072,7 +1077,8 @@ for (const [who, tok] of [['Admin-Schlüssel', 'KEY'], ['Inhaber', 'OWNER']] as 
     const [a] = await realRequested();
     assert.equal((await setStatus(a.pid, 'paid', T())).status, 200);
     guard(false);
-    assert.equal((await setStatus(pT.id, 'paid', T())).status, 200, 'Entwicklung wie bisher');
+    const r2 = await setStatus(pT.id, 'paid', T());
+    assert.equal(r2.status, 409, 'R-17: auch in der Entwicklung blockiert'); assert.equal(r2.body.error, 'blocked'); assert.equal(statusOf(pT.id), 'requested');
   });
 
   test(`62 abgeschlossene Auszahlung → jeder Status 409 state; unbekannter Status 400 (${who})`, async () => {

@@ -48,10 +48,11 @@ async function setup(page: Page) {
       SELECT 'u_team${tag}', 'admin', ?, password_hash, 'Tea', 'Test', 0, 'verified', 1, ? FROM users WHERE email = ?`, [staffEmail, Date.now(), c.email]);
     db.run(`INSERT INTO staff (user_id, staff_role, active, created_at) VALUES ('u_team${tag}', 'owner', 1, ?)`, [Date.now()]);
     const staff = (await R('POST', '/staff/login', undefined, { email: staffEmail, password: PASSWORD })).token;
-    // Fahrer lässt sich auszahlen, das Team markiert die Überweisung als ausgeführt
+    // Fahrer lässt sich auszahlen; die Auszahlung gilt als bereits ausgezahlt. Seit R-17 (Echtgeld-Sperre) kann das Team
+    // Testgeld nicht mehr von Hand „ausgezahlt“ setzen – der frühere Stand wird deshalb direkt nachgestellt (nur Testdaten)
     await R('PUT', '/driver/payout-account', d.token, { holder: 'Dana Rueck', iban: 'DE89370400440532013000', password: PASSWORD });
     const po = await R('POST', '/driver/payouts', d.token, {});
-    await R('POST', `/admin/payouts/${po.id}/paid`, staff, {});
+    db.run(`UPDATE payouts SET status = 'paid', paid_at = ? WHERE id = ?`, [Date.now(), po.id]);
     // Danach: Erstattung an den Kunden, Verantwortung „Fahrer“ → Rückforderung in Prüfung (kein Abzug, kein Minusstand)
     await R('POST', `/staff/orders/${o.id}/refunds`, staff, { reason: 'Regal beim Transport beschädigt', liability: 'driver', liabilityNote: 'Zustellfotos zeigen gebrochene Rückwand', statementDays: 14 });
     return { driverEmail: d.email, staff, orderId: o.id };

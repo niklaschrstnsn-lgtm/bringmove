@@ -175,6 +175,18 @@ export function requestPayout(auth: Auth) {
 }
 
 /* ---------- Admin ---------- */
+/** Echtgeld-Sperre (R-17, Eigentümer 21.12.2026; T-14 vom 20.12.2026: echte Zahlungen standardmäßig gesperrt).
+ *  Solange `open` false ist: keine SEPA-Datei (weder erstellen noch abrufen, beide Pfade) und kein Statuswechsel auf „ausgezahlt“.
+ *  Bewusst KEINE Umgebungsvariable und kein Konfigurationswert: Render oder .env können die Sperre nicht öffnen.
+ *  Öffnen nur durch eine Codeänderung mit ausdrücklicher Freigabe des Eigentümers. Tests öffnen sie gezielt in ihrer eigenen Datei. */
+export const realPayouts = { open: false };
+const LOCKED_TEXT = 'Echte Auszahlungen sind gesperrt (Echtgeld-Sperre). Es wird keine SEPA-Datei erstellt oder ausgegeben und keine Auszahlung als ausgezahlt markiert.';
+function assertRealPayoutsOpen(actor: Staff | null, what: string, ref: string | null = null) {
+  if (realPayouts.open) return;
+  audit(actor, 'Echtgeld-Sperre: abgelehnt', ref, what);
+  fail(409, 'real_payouts_locked', LOCKED_TEXT);
+}
+
 const STATUS_LABEL: Record<string, string> = { requested: 'beantragt', processing: 'in Überweisung', paid: 'ausgezahlt', failed: 'fehlgeschlagen' };
 export type BlockReason = { code: string; label: string; orderId?: string };
 
@@ -208,6 +220,8 @@ const reasonText = (r: BlockReason[]) => r.map(x => x.label + (x.orderId ? ` (Fa
 
 /** Statuswechsel durch das Team – serverseitige Regeln (Plan 2.9), bedingter Wechsel in einer Transaktion (2.6), eigenes Protokoll (2.7) */
 export function setPayoutStatus(pid: string, status: 'processing' | 'paid' | 'failed', reason?: string, actor: Staff | null = null, expected?: string) {
+  // Echtgeld-Sperre: „ausgezahlt“ von Hand nur bei offener Sperre (auch „in Überweisung“ → „ausgezahlt“). Vor der Transaktion, damit das Protokoll bleibt
+  if (status === 'paid') assertRealPayoutsOpen(actor, 'Statuswechsel → ausgezahlt', pid);
   return tx(() => {
     const p = one('SELECT * FROM payouts WHERE id = ?', pid) ?? fail(404, 'not_found', 'Auszahlung nicht gefunden.');
     // Anzeige veraltet (z. B. inzwischen exportiert): nichts ändern
@@ -220,7 +234,8 @@ export function setPayoutStatus(pid: string, status: 'processing' | 'paid' | 'fa
       if (status === 'processing') fail(409, 'export_only', '„In Überweisung“ entsteht nur über den SEPA-Export.');
       check = payoutCheck(p!);
       if (status === 'failed' && check.ok) fail(409, 'not_blocked', 'Nur blockierte beantragte Auszahlungen können als fehlgeschlagen markiert werden. Echte Auszahlungen laufen über den SEPA-Export.');
-      if (status === 'paid' && !check.ok && config.blockTestPayouts) fail(409, 'blocked', `Diese Auszahlung ist blockiert und kann nicht als ausgezahlt markiert werden: ${reasonText(check.reasons)}`);
+      // Blockierte Auszahlung nie von Hand „ausgezahlt“ – unabhängig von NODE_ENV (R-17, Eigentümer 21.12.2026)
+      if (status === 'paid' && !check.ok) fail(409, 'blocked', `Diese Auszahlung ist blockiert und kann nicht als ausgezahlt markiert werden: ${reasonText(check.reasons)}`);
     }
     const r = run('UPDATE payouts SET status = ?, paid_at = ?, fail_reason = ? WHERE id = ? AND status = ?', status, status === 'paid' ? now() : null, reason ?? null, pid, p!.status);
     if (Number(r.changes) !== 1) fail(409, 'state', 'Der Status hat sich inzwischen geändert. Bitte neu laden.');
@@ -259,6 +274,7 @@ const recipientFp = (p: Row) => sha256(`${p.holder}\n${p.iban_enc}`);
 export const sepaFaults: { beforeCommit?: () => void; statusRows?: (n: number) => number } = {};
 
 function buildXml(ps: Row[], msgId: string, date: string, created: string) {
+  if (!realPayouts.open) fail(409, 'real_payouts_locked', LOCKED_TEXT); // zweite Absicherung für jeden künftigen Aufrufer
   const total = ps.reduce((s, p) => s + p.amount_cents, 0) / 100;
   const tx = ps.map(p => `<CdtTrfTxInf><PmtId><EndToEndId>${xml(p.id)}</EndToEndId></PmtId><Amt><InstdAmt Ccy="EUR">${(p.amount_cents / 100).toFixed(2)}</InstdAmt></Amt><Cdtr><Nm>${xml(p.holder)}</Nm></Cdtr><CdtrAcct><Id><IBAN>${decrypt(p.iban_enc)}</IBAN></Id></CdtrAcct><RmtInf><Ustrd>${xml(p.reference)}</Ustrd></RmtInf></CdtTrfTxInf>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03"><CstmrCdtTrfInitn><GrpHdr><MsgId>${msgId}</MsgId><CreDtTm>${created}</CreDtTm><NbOfTxs>${ps.length}</NbOfTxs><CtrlSum>${total.toFixed(2)}</CtrlSum><InitgPty><Nm>${xml(config.sepa.name)}</Nm></InitgPty></GrpHdr><PmtInf><PmtInfId>${msgId}-1</PmtInfId><PmtMtd>TRF</PmtMtd><NbOfTxs>${ps.length}</NbOfTxs><CtrlSum>${total.toFixed(2)}</CtrlSum><PmtTpInf><SvcLvl><Cd>SEPA</Cd></SvcLvl></PmtTpInf><ReqdExctnDt>${date}</ReqdExctnDt><Dbtr><Nm>${xml(config.sepa.name)}</Nm></Dbtr><DbtrAcct><Id><IBAN>${config.sepa.iban}</IBAN></Id></DbtrAcct><DbtrAgt><FinInstnId><Othr><Id>NOTPROVIDED</Id></Othr></FinInstnId></DbtrAgt><ChrgBr>SLEV</ChrgBr>${tx}</PmtInf></CstmrCdtTrfInitn></Document>`;
@@ -267,6 +283,7 @@ function buildXml(ps: Row[], msgId: string, date: string, created: string) {
 /** Export erstellen: Schlüssel prüfen, Exportkonflikt, payoutCheck für alle, Datei einmal erzeugen, verschlüsselt speichern,
  *  Status einzeln setzen – alles in EINER Transaktion. Bei jedem Fehler: Rücknahme, keine Datei, kein Status, Protokolleintrag. */
 export function createSepaExport(actor: Staff | null = null) {
+  assertRealPayoutsOpen(actor, 'SEPA-Export erstellen');
   if (!config.sepa.iban) fail(400, 'sepa_config', 'SEPA_DEBTOR_IBAN und SEPA_DEBTOR_NAME sind nicht gesetzt.');
   try {
     return tx(() => {
@@ -339,6 +356,7 @@ const exportOpen = (eid: string) => !!one(`SELECT 1 FROM sepa_export_items i JOI
 
 /** Gespeicherte Datei abrufen: ohne Statusänderung, wiederholbar, mit Prüfwertvergleich und Protokoll */
 export function fetchSepaExport(eid: string, actor: Staff | null = null) {
+  assertRealPayoutsOpen(actor, 'SEPA-Datei abrufen', eid);
   const ex = one('SELECT * FROM sepa_exports WHERE id = ?', eid) ?? fail(404, 'not_found', 'Export nicht gefunden.');
   const r = readExport(ex!);
   if ('error' in r) {
