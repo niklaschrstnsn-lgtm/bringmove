@@ -60,7 +60,7 @@ export function StartPage() {
         </View>
         <View pointerEvents="none" style={{ paddingHorizontal: 24, paddingTop: 26, gap: 10 }}>
           <T w="extrabold" size={34} color={C.navy} center style={{ letterSpacing: -0.8, lineHeight: 39 }}>Willkommen bei{'\n'}BringMove</T>
-          <T w="medium" size={18} color={C.navy} center style={{ lineHeight: 25 }}>Transportieren. Kaufen. Verkaufen.{'\n'}Und vieles mehr.</T>
+          <T w="medium" size={18} color={C.navy} center style={{ lineHeight: 25 }}>Menschen verbinden. Dinge bewegen.</T>
         </View>
 
         <View style={{ flex: 1 }} pointerEvents="box-none" />
