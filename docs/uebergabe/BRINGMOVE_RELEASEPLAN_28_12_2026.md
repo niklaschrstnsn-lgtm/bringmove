@@ -1,8 +1,8 @@
 # BringMove – Releaseplan bis 28.12.2026
 
-**Stand:** 21.12.2026, nach den Merges von #116, #124 und #123 (Abschnitt 14.7). `main` = `d0537d2`, **nicht deployt**.
+**Stand:** 21.12.2026, nach den Merges von #116, #124 und #123 (Abschnitt 14.7) und der Deploy-Vorbereitung (Abschnitt 11.4 und 14.8). `main` = `d0537d2`, **nicht deployt**.
 **Erstellt von:** Claude Code. Gemeinsame Übergabegrundlage für den Eigentümer, Claude und ChatGPT.
-**Geprüfter Code:** `main` = `30c2e0f` (GitHub, 20.12.2026). Offene PRs siehe Abschnitt 6.
+**Geprüfter Code:** Bestandsaufnahme gegen `main` = `30c2e0f` (20.12.2026). Seit 21.12.2026 gilt `main` = `d0537d2`; die Abschnitte 2.5, 2.9, 2.11, 2.12, 5, 6, 11 und 14 sind darauf nachgezogen. Offene PRs siehe Abschnitt 6.
 **Planungsgrundlage:** Produktkonzept Fassung 4.3.3, vom Eigentümer am 20.12.2026 als Planungsgrundlage abgeschlossen. Wichtig daraus: die Betriebsstufen S0–S5 und die Starttabelle in Abschnitt 10. Dazu kommen `CLAUDE.md`, `docs/DECISIONS.md`, `HUMAN_TASKS.md`, `docs/SECURITY.md`, `docs/LEGAL_CHECKLIST.md`, `docs/STARTANLEITUNG.md`, `docs/FOTOSCHUTZ_ANALYSE.md` und `render.yaml`.
 
 **Hinweis:** Fassung 4.3.3 liegt bisher nicht im Repository, nur im Chatverlauf. Sie ist hier deshalb nur zitiert.
@@ -30,6 +30,14 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 ---
 
 ## 0. Kurzfassung
+
+**Nachtrag 21.12.2026:**
+- Die Codes- und Fotolücken für neue Uploads sind geschlossen: #116, #124 und #123 sind in `main` (`d0537d2`). Prüfkette dort: Backend 201/201, Klicktests 41/41, alles grün.
+- Noch **nicht deployt.** Die Render-Werte, die Reihenfolge und der Rückweg stehen in Abschnitt 11.4.
+- Neu gefunden: **R-17**, Auszahlungen aus Testgeld könnten über die SEPA-Datei echtes Geld bewegen. Für den Pilot `SEPA_DEBTOR_IBAN` nicht setzen (RC-15).
+- Offen bleiben R-15 (SMS-Postausgang) und der Altbestand der Prüffotos (E-05, Anleitung in 14.8).
+
+Die Punkte unten sind der Stand vom 20.12.2026.
 
 - **Funktional weit:** Die App ist für Transport, Marktplatz, Support-Konsole und Website sehr weit gebaut.
   - 185 von 185 Backend-Tests auf `main` bestanden.
@@ -111,9 +119,9 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 | Funktion | Stand | Anmerkung |
 |---|---|---|
 | Abholcode (Verkäufer per SMS oder Kunde gibt ihn weiter), Übergabecode, Pflichtfotos, Sperre nach 3 Fehlversuchen | ✅ | |
-| **Sperre durch den Support aufheben** | 🟡 | **PR #123 (Draft):** getestet (191/191, e2e 40/40), aber Befund **F1** ist offen. Ohne diese Funktion bleibt ein gesperrter Auftrag im Pilot liegen |
-| Codes im Klartext gespeichert | ❌ | `docs/SECURITY.md` behauptet fälschlich „gehasht“ (`db.ts:95–96`) |
-| Codes für alle Mitarbeiter über die App-Schnittstelle lesbar | ❌ | **Sicherheitsbefund S1**, siehe 5.1 |
+| **Sperre durch den Support aufheben** | ✅ | PR #123 mit Korrektur F1 gemergt (`d0537d2`, 21.12.) |
+| Codes im Klartext gespeichert | ❌ | `docs/SECURITY.md` ist seit #124 richtiggestellt; Klartext bleibt (R-07, P1) |
+| Codes nur für den Kunden über die App-Schnittstelle | ✅ | PR #124 gemergt (`3b07c00`). Ausnahme SMS-Postausgang: R-15 |
 | Erstcodes per `Math.random` statt `crypto` | 🟡 | `domain.ts` `code6()`, Schritt E2 |
 
 ### 2.6 Chat und Benachrichtigungen
@@ -152,7 +160,7 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 | Erstattungen und Rückforderungen | ✅ | |
 | 2FA, Passkeys | ✅ | 2FA für deinen Zugang einschalten (H-19) 🔍 |
 | Jarvis (Sprachassistent nur für den Inhaber) | ✅ / 🔍 | braucht ElevenLabs-Schlüssel; nicht pilotrelevant |
-| Code-Sperre aufheben | 🟡 | PR #123 |
+| Code-Sperre aufheben | ✅ | PR #123 gemergt |
 
 ### 2.10 Gebühren und Preise
 
@@ -174,6 +182,7 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 | `PAYMENT_PROVIDER=mollie` | 🟡 | **Widerspruch im Code:** Transportzahlungen (`payments.ts`) fallen still auf die Testzahlung zurück, Verkäufer-Auszahlungen (`sellerpay.ts`) antworten mit 503. Bewegt kein Geld, ist aber verwirrend. In `CLAUDE.md` falsch beschrieben (P1-05) |
 | Sperre gegen echte Zahlungen (T-14, beschlossen 20.12.: standardmäßig gesperrt) | ❌ | nicht als eigene Sperre gebaut. Heute verhindert nur das Fehlen eines echten Anbieters echte Zahlungen. Zwingend vor S3 |
 | Auszahlungsschutz (nur echte Kundenzahlungen auszahlbar) | 🟡 | PR #115, hat Konflikte mit `main`. Vor S3 |
+| Fahrer-Auszahlung per SEPA-Datei aus Testgeld | ❌ | **R-17 (neu 21.12.):** Verdienst wird bei jeder Lieferung gebucht, auch bei Testzahlung (`payouts.ts:37`). Fahrer können ab 10 € Auszahlung beantragen (`payouts.ts:124`). `GET /api/admin/payouts.sepa.xml` (`app.ts:557`) erzeugt eine echte Überweisungsdatei, sobald `SEPA_DEBTOR_IBAN` gesetzt ist. Geld fließt erst, wenn jemand die Datei bei der Bank hochlädt. Für den Pilot: RC-15 |
 
 ### 2.12 Datenschutz und Sicherheit
 
@@ -182,10 +191,11 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 | Passwörter (scrypt), Sitzungen widerrufbar, Drosselungen, CSP, `X-Frame-Options`, Admin-Endpunkte geschützt | ✅ | Tests |
 | Datenauskunft, Konto löschen | ✅ / 🟡 | Beim Löschen bleiben Ausweis- und Selfie-Fotos erhalten (Fotoschutz-Lücke 2, PR #116) |
 | Eingereichte Prüfunterlagen nur über die Konsole | ✅ | `/uploads/…` liefert 404 (`FOTOSCHUTZ_ANALYSE.md`) |
-| Ausweisfoto vor dem Absenden der Anmeldung öffentlich abrufbar, bei Abbruch dauerhaft | ❌ | Lücke 1, PR #116 |
+| Ausweisfoto vor dem Absenden der Anmeldung öffentlich abrufbar, bei Abbruch dauerhaft | ✅ (neue Uploads) / 🔍 (Altbestand) | PR #116 gemergt (`9ab7809`): neue Prüffotos privat, Waisen nach 24 h gelöscht. Wirkt erst nach dem Deploy |
 | Altbestand echter Prüffotos auf dem Server | 🔍 | TP-3. Abfrage nur lesend (PR #117); ausführen muss jemand mit Serverzugang |
 | Übrige Fotos (Artikel, Abholung, Übergabe, Support-Fälle) ohne Anmeldung abrufbar | 🟡 | Links sind nicht erratbar (128 Bit); Analyse in `FOTOSCHUTZ_ANALYSE.md` |
-| Codes für Mitarbeiter lesbar; Codes im Klartext | ❌ | siehe 2.5 und 5.1 |
+| Codes für Mitarbeiter lesbar | ✅ | PR #124; Ausnahme SMS-Postausgang (R-15) |
+| Codes im Klartext | ❌ | R-07 |
 | Löschfristen (Fälle, Chats, Fotos, Audit) | ❌ | mit Anwalt bzw. Datenschutz festlegen |
 | Verträge zur Auftragsverarbeitung (Render, Brevo …), Datenschutzerklärung der App | ❌ / 🔍 | Entwurf `docs/recht/DATENSCHUTZ_APP_ENTWURF.md`; Brevo-Status TP-2 |
 
@@ -290,11 +300,12 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | Nr. | Risiko | Fundstelle | Folge | Maßnahme |
 |---|---|---|---|---|
 | R-01 | **Codes für alle Mitarbeiter lesbar:** `GET /api/orders/:oid` gibt Abhol- und Übergabecode an jedes Konto mit Rolle `admin` aus, also an alle Mitarbeiter, auch „Nur lesen“. Per Test belegt (20.12.) | `orders.ts:113–119`, `app.ts:399` | Mitarbeiter könnten Codes sehen, auch neu erzeugte. Widerspricht `DECISIONS.md` vom 30.11. | erledigt: PR #124 gemergt (`3b07c00`) |
-| R-02 | **Ausweisfoto vor dem Absenden öffentlich,** bei Abbruch dauerhaft (Lücke 1). Beim Löschen eines Kontos bleiben die Fotos (Lücke 2) | `FOTOSCHUTZ_ANALYSE.md` | Ausweisdaten frei abrufbar, wenn der Link bekannt wird | P0-03 (PR #116) |
-| R-03 | **Altbestand** echter Prüffotos unbekannt | TP-3 | wie R-02 | E-05, dann P0-03 |
+| R-02 | **Ausweisfoto vor dem Absenden öffentlich,** bei Abbruch dauerhaft (Lücke 1). Beim Löschen eines Kontos bleiben die Fotos (Lücke 2) | `FOTOSCHUTZ_ANALYSE.md` | Ausweisdaten frei abrufbar, wenn der Link bekannt wird | für neue Uploads erledigt: PR #116 gemergt (`9ab7809`), wirksam nach dem Deploy |
+| R-03 | **Altbestand** echter Prüffotos unbekannt. #116 verschiebt alte Dateien nicht | TP-3 | wie R-02 | E-05: Zählung nach 14.8, danach Entscheidung über den Umgang |
 | R-04 | Neuer Abholcode bei Verkäufern mit Handynummer: Die App sagt weiter „per SMS gesendet“ (F1 aus der Prüfung von PR #123) | `app/src/app/customer/order/[id].tsx:66–68` | Der Verkäufer nutzt den alten Code, der Code wird erneut gesperrt | erledigt: PR #123 gemergt (`d0537d2`) |
 | R-05 | Brevo verarbeitet personenbezogene Daten (Warteliste, später App-Mails und SMS), AVV-Status unbekannt | TP-2, L-10 | Datenschutzverstoß | E-03 |
 | R-06 | Keine externe Sicherung, keine Überwachung. Ein Ausfall der Disk bedeutet Datenverlust, Ausfälle bemerkt niemand | `backup.ts`, H-20 | Datenverlust | P1-01, P1-02 |
+| R-17 | **Neu 21.12.2026:** Testgeld-Verdienste von Fahrern lassen sich als echte SEPA-Überweisungsdatei ausgeben, sobald `SEPA_DEBTOR_IBAN` gesetzt ist (2.11). Zahlungslogik, deshalb nur gemeldet, **nichts geändert** | `payouts.ts:37`, `:124`, `:177`; `app.ts:551–557` | Echte Überweisung von Testgeld, wenn die Datei bei der Bank hochgeladen wird | Für S1: RC-15 (`SEPA_DEBTOR_IBAN` und `SEPA_DEBTOR_NAME` nicht setzen), keine Auszahlung auf „bezahlt“ setzen, Teilnehmer bitten, keine Auszahlung zu beantragen. Dauerhaft: PR #115 vor S3 |
 
 ### 5.2 Weitere Risiken
 
@@ -308,19 +319,19 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | R-12 | Ungedrosselte Audit-Einträge bei abgelehnten Entsperr-Versuchen (nur Mitarbeiter) | P2 |
 | R-13 | OpenStreetMap-Kacheln ohne eigenen Kartendienst | P2 |
 | R-14 | Doku veraltet: `PROJECT_STATUS.md` (Stand 06.12., 77 Tests), `CLAUDE.md` zu Mollie | P2 |
-| R-15 | **Offen (21.12.2026, unverändert, bewusst nicht angefasst).** SMS-Postausgang `/api/admin/sms` enthält die Abholcode-SMS an Verkäufer, lesbar für Inhaber und Administration (nicht für Support und Nur lesen, getestet in PR #124 und auf `main` `d0537d2`). Änderung der Zugriffsregel nur nach deiner Entscheidung | P1 |
+| R-15 | **Offen (21.12.2026, unverändert, bewusst nicht angefasst).** SMS-Postausgang `/api/admin/sms` enthält die Abholcode-SMS an Verkäufer und die Bestätigungscodes der Handynummer, lesbar für Inhaber und Administration (nicht für Support und Nur lesen, getestet in PR #124 und auf `main` `d0537d2`). Genaue Prüfung und Empfehlung in 14.8. Änderung der Zugriffsregel nur nach deiner Entscheidung | P1 |
 | R-16 | `PAYMENT_PROVIDER` als **leerer** Wert: Es gibt keine echte Zahlung, aber auch keinen Start-Hinweis „Testmodus“ im Log (`config.ts`: `??` greift nur bei fehlendem Wert). Deshalb RC-05 | P1 |
 
 ---
 
-## 6. Offene Pull Requests (20.12.2026)
+## 6. Offene Pull Requests (Stand 21.12.2026)
 
 | PR | Inhalt | Stand | Pilotrelevanz |
 |---|---|---|---|
 | #123 | Support hebt Code-Sperre auf | **gemergt 21.12.** → `d0537d2` | P0 ✅ |
 | #124 | Codes nur für den Kunden (R-01) | **gemergt 21.12.** → `3b07c00` | P0 ✅ |
 | #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | **gemergt 21.12.** → `9ab7809` | P0 ✅ (Altbestand: E-05) |
-| #117 | Doku: Löschregeln, Zählabfrage für den Altbestand (nur lesen) | offen | P0 (für E-05) |
+| #117 | Doku: Löschregeln, Zählabfrage für den Altbestand (nur lesen) | offen, nicht in `main`. Skript am 21.12. gegen den Datenbankaufbau von `d0537d2` probeweise gelaufen (14.8) | P0 (für E-05) |
 | #115 | Auszahlungsschutz | offen, **Konflikte mit `main`** | P0 für S3, nicht für 28.12. |
 | #118 | Doku: KI bucht nur mit Einverständnis | offen, nicht mergen ohne Freigabe | P3 |
 | #121 | Website: neue Ausrichtung, `/partner/` | offen | P2 (deine Entscheidung) |
@@ -457,7 +468,9 @@ Dienst: `srv-dcbhu8e1egvs7394r3g0`, Links `dashboard.render.com/web/<id>/env`, `
 | RC-11 | `EMAIL_PROVIDER=brevo`, `EMAIL_FROM_ADDRESS`, `EMAIL_FOOTER_ADDRESS` | gesetzt | Bestätigungs- und Ereignis-Mails |
 | RC-12 | `OWNER_PASSWORD` | **entfernt**, falls noch vorhanden | Wird nur beim allerersten Start gebraucht |
 | RC-13 | `GOOGLE_CLIENT_ID` | leer lassen | Google-Anmeldung braucht ein eigenes Konto, nicht Teil von S1 |
-| RC-14 | `PRIVATE_DIR` (erst nach Merge von PR #116) | nicht setzen. Standard ist `/var/data/uploads-private` auf der dauerhaften Disk | Prüffotos liegen außerhalb des öffentlichen Ordners |
+| RC-14 | `PRIVATE_DIR` (PR #116 ist gemergt) | nicht setzen. Standard ist `/var/data/uploads-private` auf der dauerhaften Disk | Prüffotos liegen außerhalb des öffentlichen Ordners |
+| RC-15 | `SEPA_DEBTOR_IBAN`, `SEPA_DEBTOR_NAME` | **nicht gesetzt** (neu 21.12., R-17) | Ohne IBAN lehnt der SEPA-Export mit `sepa_config` ab. So entsteht aus Testgeld keine Überweisungsdatei |
+| RC-16 | `ADMIN_KEY` | bleibt, wie er ist; nicht weitergeben, nicht benutzen | Wer ihn hat, liest den SMS-Postausgang (R-15). Ein neuer Wert wäre eine Änderung an Zugangsdaten, das entscheidest du |
 
 ### 11.2 Nach dem Deploy prüfen (Log und Browser)
 
@@ -471,11 +484,64 @@ Dienst: `srv-dcbhu8e1egvs7394r3g0`, Links `dashboard.render.com/web/<id>/env`, `
 | RN-06 | Konsole → Gebiete | Die PLZ der Testteilnehmer liegt in einem **aktiven** Gebiet, sonst kann niemand buchen (`servicedDistrict`) |
 | RN-07 | Testzahlung in der App | Überall „Testzahlung“, kein Weg zu einer echten Zahlung |
 | RN-08 | Ein Ausweisfoto nach dem Hochladen (nach PR #116) | Die Antwort enthält keinen Link, `/uploads/<name>` liefert 404 |
+| RN-09 | Build-Log | Zeile `› Web-App: Export unter /app` erscheint, danach `✓ Build fertig`. Fehlt die Zeile, ist `WEBAPP_DIR` nicht angekommen |
+| RN-10 | Auftrag als Support oder Nur lesen in der Konsole öffnen | Kein Abhol- oder Übergabecode sichtbar (R-01) |
 
 ### 11.3 Abbruch und Rückweg
 - Läuft etwas schief, gilt im Dashboard **„Rollback“** auf den vorherigen Deploy. Die Daten auf der Disk bleiben erhalten.
 - **Ohne Rollback** die Web-App abschalten: `WEBAPP_DIR` leeren und dann „Manual Deploy“. Die Website bleibt online.
 - Die Datenbank wird täglich auf derselben Disk gesichert (`db.backup`). Eine externe Sicherung fehlt noch (P1-01).
+
+### 11.4 Deploy-Vorbereitung `d0537d2` (21.12.2026, nur geplant, nichts ausgeführt)
+
+Grundlage: `render.yaml`, `scripts/build-prod.sh`, `backend/src/config.ts` auf `d0537d2`. Welche Werte heute live im Dashboard stehen, kann ich nicht sehen (🔍). Die Liste beschreibt den Soll-Zustand.
+
+**A. Werte, die du ändern oder neu setzen musst**
+
+| Wert | Neu? | Wofür | Wirkung der Änderung |
+|---|---|---|---|
+| `WEBAPP_DIR=../app/dist` | **neu** | Schaltet in `build-prod.sh` den Web-App-Export ein. Der Server liefert `/app` nur aus, wenn `app/dist/index.html` existiert (`app.ts:774`). Pfad gilt vom Ordner `backend/` aus, weil der Start `cd backend && npm start` ist | Der Build dauert länger: `npm ci` für `app/` plus `expo export`. Ob Arbeitsspeicher und Zeit des Starter-Plans reichen, ist **ungeprüft** (🔍). Bricht der Export ab, schlägt der ganze Deploy fehl, und der alte Stand läuft weiter |
+| `BETA_CODE=<dein Code>` | neu, Feld steht schon im Blueprint (`sync: false`) | Ohne gültigen Code kein Konto: Registrierung (`app.ts:131`) und Google-Neuanmeldung (`app.ts:156`). Groß- und Kleinschreibung zählt nicht | Ohne den Wert kann sich jeder registrieren, der `/app` kennt. Code nur an die Testteilnehmer, nicht in Chats oder Dateien |
+| `PAYMENT_PROVIDER` | prüfen | Testzahlung. Nur `stripe` (Transport) bzw. `mollie` (Verkäufer-Auszahlung) schalten auf einen anderen Weg, und beide antworten mit 503 | **Nicht gesetzt** oder `test`. Leer ist ebenfalls Testzahlung, aber ohne Log-Hinweis (R-16). `stripe`/`mollie` nicht setzen |
+| `SEPA_DEBTOR_IBAN`, `SEPA_DEBTOR_NAME` | prüfen | Absenderkonto der SEPA-Datei für Fahrer-Auszahlungen | **Nicht gesetzt** lassen bzw. entfernen (R-17). Folge: Der SEPA-Export antwortet mit 400 `sepa_config` |
+| `OWNER_PASSWORD` | prüfen | Nur für das allererste Inhaberkonto | Entfernen, falls vorhanden. Bestehende Konten ändert das nicht |
+
+**B. Werte, die bleiben sollen (nur prüfen)**
+
+| Wert | Soll | Warum |
+|---|---|---|
+| `NODE_ENV` | `production` | Kein SMS-Code in Antworten, `trustProxy` an, Entwicklungsabkürzungen aus |
+| `LAUNCH_MODE` | `waitlist` | Website bleibt Vorstart; AGB-Pflicht aus (`termsLive`), passend zur Testphase |
+| `WEB_APP_URL` | leer | Sonst leitet die Website auf eine andere App-Adresse |
+| `DB_PATH`, `UPLOAD_DIR` | `/var/data/bringmove.db`, `/var/data/uploads` | dauerhafte Disk |
+| `PRIVATE_DIR` | nicht gesetzt | Standard `/var/data/uploads-private`, auch auf der Disk |
+| `AUTO_APPROVE_IDENTITY`, `AUTO_APPROVE_DRIVERS` | `false` | Prüfung von Hand |
+| `DEV_OPEN_ADMIN` | nicht gesetzt | Sonst ist `/api/admin` ohne Schlüssel offen |
+| `JWT_SECRET`, `PAYOUT_ENCRYPTION_KEY`, `ADMIN_KEY` | unverändert | Ein neuer `JWT_SECRET` meldet alle ab und ändert die Web-Push-Schlüssel; ein neuer `PAYOUT_ENCRYPTION_KEY` macht gespeicherte IBANs und 2FA-Geheimnisse unlesbar. **Nicht ändern** |
+| `SMS_PROVIDER=brevo`, `BREVO_API_KEY`, `SMS_SENDER` | gesetzt | Ohne SMS keine Registrierung; Guthaben E-01 |
+| `EMAIL_PROVIDER=brevo`, `EMAIL_FROM_ADDRESS`, `EMAIL_FOOTER_ADDRESS` | gesetzt | Mails |
+| `PUBLIC_URL`, `WEBSITE_URL` | `https://bringmove.de` | Links in Mails, Passkey-Domäne |
+| `GOOGLE_CLIENT_ID` | leer | Google-Anmeldung nicht Teil von S1 |
+| `PLATFORM_FEE_PERCENT`, `SERVICE_FEE_CENTS` | nicht gesetzt | Standard 10 % und 2,00 €; altes Modell, nur Testgeld (2.10) |
+| `PUSH_ENABLED` | nicht gesetzt | Web-Push an |
+
+**Echte Zahlungen:** Mit diesen Werten ist keine echte Kundenzahlung möglich. Im Code gibt es keinen angebundenen Anbieter, Stripe antwortet mit 503, Mollie ist nicht angebunden. Der einzige Weg zu echtem Geld ist die SEPA-Datei für Fahrer-Auszahlungen (R-17). Mit RC-15 ist er zu, und Geld fließt auch dann erst beim Hochladen bei der Bank.
+
+**C. Reihenfolge**
+1. Deine Entscheidungen vorher: Deploy-Freigabe, organisatorische Begrenzung für R-15 (14.8), RC-15.
+2. Im Dashboard die Werte aus A und B prüfen bzw. setzen und nur speichern, ohne gleich zu deployen (welche Speicher-Knöpfe Render anbietet: 🔍). Deployt wird erst in Schritt 4.
+3. Vorher sichern: Prüfen, ob Render für die Disk automatische Schnappschüsse anbietet (Dashboard → Disks, 🔍). Die eigene tägliche Sicherung liegt nur auf derselben Disk.
+4. „Manual Deploy“ auf den letzten Commit von `main`. Ist `main` dann noch `d0537d2` oder nur um Doku-Commits weiter, ist das der geprüfte Stand.
+5. Build-Log beobachten (RN-09). Beim Start laufen alle noch nicht ausgeführten Migrationen; auf `d0537d2` sind die neuesten `2026-12-19-01-staff-passkeys` und `2026-12-20-01-pickup-code-renewed`. Welche davon live schon gelaufen sind, hängt vom letzten Deploy ab (🔍).
+6. Prüfungen RN-01 bis RN-10.
+7. Erst danach: Testgebiet aktivieren (RN-06), Einladungscode verteilen, Drehbuch Abschnitt 12.
+
+**D. Rückweg**
+- **Build schlägt fehl:** nichts zu tun, der bisherige Stand läuft weiter. `WEBAPP_DIR` leeren, um ohne Web-App zu bauen.
+- **Fehler nach dem Start:** im Dashboard „Rollback“ auf den vorherigen Deploy. Die Disk bleibt.
+  - Migrationen werden dabei **nicht** zurückgedreht. Die beiden neuesten fügen nur eine Tabelle bzw. eine Spalte hinzu. Meine Einschätzung (nicht getestet): alter Code läuft damit weiter.
+  - Prüffotos, die nach dem Deploy hochgeladen wurden, stehen als `private/<name>` in der Datenbank. Alter Code kennt diesen Ordner nicht. Nach einem Rollback kann die Konsole diese Fotos nicht anzeigen. Die Dateien bleiben aber privat und gehen nicht verloren.
+- **Nur die Web-App abschalten:** `WEBAPP_DIR` leeren und „Manual Deploy“. Website, Warteliste und Konsole bleiben online.
 
 ## 12. Pilot-Drehbuch S1 (AP3)
 
@@ -651,14 +717,59 @@ Alle drei Änderungen funktionieren zusammen.
 - Überwachung (P1-02)
 - Deploy-Freigabe
 
-### 14.5 Noch von dir zu erledigen (Stand 20.12.2026)
+### 14.8 Deploy-Vorbereitung und offene Risiken (21.12.2026, nur lesend)
+
+Nichts an Render, Daten oder Code geändert.
+
+**Render:** Werteliste, Reihenfolge und Rückweg in 11.4. Neu in der Checkliste: RC-15, RC-16, RN-09, RN-10.
+
+**R-15 – wer sieht welche SMS (Code `d0537d2`):**
+- `sendSms` (`messaging.ts:17–45`) speichert **jede** SMS mit Nummer und vollem Text in `sms_outbox`, auch im Betrieb. Einen Löschjob für diese Tabelle gibt es nicht.
+- Codes stehen in zwei SMS-Arten:
+  - Bestätigungscode der Handynummer (`app.ts:254`), 10 Minuten gültig.
+  - Abholcode an Verkäufer mit Handynummer (`orders.ts:302`), gültig bis zur Abholung.
+  - Neu erzeugte Abholcodes (Sperre aufgehoben) und Übergabecodes gehen nie per SMS.
+- Lesen kann sie nur `GET /api/admin/sms` (`app.ts:769`, letzte 50 Einträge):
+  - wer den `ADMIN_KEY` hat;
+  - Mitarbeiterkonten mit Rolle **Inhaber** oder **Administration**.
+  - Support und Nur lesen bekommen 403 (getestet). Die Konsole zeigt den Postausgang nirgends an, man muss die Adresse kennen.
+- Außerhalb der App: wer Zugriff auf die Disk hat (Render-Shell, die Sicherungen in `backups/`), und Brevo selbst speichert die gesendeten SMS (🔍, nicht geprüft).
+
+**Empfehlung für den Pilot (deine Entscheidung, nichts umgesetzt):**
+- Organisatorisch, ohne Codeänderung:
+  - Während des Pilots nur dein eigenes Konto mit Rolle Inhaber; kein Konto mit Rolle Administration. Prüfen in der Konsole unter Team.
+  - `ADMIN_KEY` nicht weitergeben und nicht benutzen (RC-16).
+  - 2FA für dein Konto (E-07).
+  - Damit sieht nur noch, wer ohnehin alles sieht: du.
+- Technisch, später und nur mit deiner Freigabe:
+  - Codes im gespeicherten Text im Betrieb unkenntlich machen (z. B. `••••••`). Der Versand bleibt gleich.
+  - `/api/admin/sms` im Betrieb abschalten.
+  - Löschfrist für `sms_outbox`.
+
+**Altbestand Prüffotos (E-05):**
+- Von hier nicht zählbar, denn im Container gibt es keine Betriebsdaten.
+- Werkzeug: `docs/sql/altbestand_zaehlen.mjs` und `.sql` aus PR #117 (nicht in `main`).
+  - Öffnet die Datenbank nur lesend und führt nur `SELECT` aus. Bei Schreibwörtern bricht es ab.
+  - Teil B zählt nur Dateinamen im Upload-Ordner und öffnet keine Datei.
+  - Am 21.12. probeweise gegen eine frische Datenbank mit dem Aufbau von `d0537d2` gelaufen: läuft fehlerfrei, alle Zahlen 0.
+- Ausführen, mit deiner Zustimmung:
+  1. Die beiden Dateien müssen auf den Server. Entweder PR #117 mergen und deployen (eigene Freigabe), oder du legst sie in der Render-Shell selbst an.
+  2. Render-Dashboard → Dienst → **Shell** (ob der Starter-Plan die Shell hat: 🔍).
+  3. Im Projektordner: `node docs/sql/altbestand_zaehlen.mjs /var/data/bringmove.db /var/data/uploads`
+  4. Ausgabe sind nur Zahlen. Bitte schick mir die Zahlen, keine Dateinamen.
+- Am besten **vor** dem Pilotstart zählen. #116 schützt nur neue Uploads; alte Dateien in `/var/data/uploads` bleiben öffentlich abrufbar, wenn jemand den Link kennt.
+
+**Gefunden: R-17** (5.1, 2.11). Zahlungslogik, deshalb gemeldet und nicht geändert.
+
+### 14.5 Noch von dir zu erledigen (Stand 21.12.2026)
 1. **Deploy-Freigabe** für `main` `d0537d2` (danach Render-Checkliste 11.1/11.2). Merges von #116, #124, #123 sind erledigt.
 2. E-01: SMS-Guthaben bei Brevo.
-3. E-02: Render-Werte nach Checkliste 11.1. Erst nach den Merges und mit Deploy-Freigabe.
+3. E-02: Render-Werte nach Checkliste 11.1 und 11.4, mit Deploy-Freigabe. Neu: `SEPA_DEBTOR_IBAN`/`SEPA_DEBTOR_NAME` nicht setzen (RC-15).
 4. E-03: Brevo-AVV und Datenschutzhinweise für Testteilnehmer.
 5. E-04: Impressum online prüfen.
-6. E-05: Altbestand der Prüffotos zählen (Abfrage aus PR #117).
+6. E-05: Altbestand der Prüffotos zählen (Anleitung 14.8; dafür PR #117 mergen oder die Dateien selbst anlegen).
 7. E-06: zwei Handys und Testteilnehmer, Einladungscode.
 8. E-07: 2FA für deinen Konsolen-Zugang.
 9. Entscheidung, ob S2 angestrebt wird (O-23).
-10. Entscheidung zu R-15 (SMS-Postausgang).
+10. Entscheidung zu R-15 (SMS-Postausgang), mindestens die organisatorische Begrenzung aus 14.8.
+11. Entscheidung zum Releaseplan-PR (nur dieses Dokument).
