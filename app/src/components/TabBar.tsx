@@ -73,6 +73,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
             <T w={on ? 'bold' : 'semibold'} size={12.5} color={color} numberOfLines={1} style={{ letterSpacing: -0.2 }}>{it.label}</T>
+            <View style={{ height: 3, width: 44, borderRadius: 2, backgroundColor: on ? C.blue : 'transparent' }} />
           </Pressable>
         );
       })}

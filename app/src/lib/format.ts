@@ -109,6 +109,11 @@ const GUESS: [RegExp, string, 'XS' | 'S' | 'M' | 'L'][] = [
   [/\b(e-?bike|fahrrad|mountainbike|rennrad|kinderrad|laufband|ergometer|crosstrainer|hantel|kinderwagen)/, 'Fahrrad & Sport', 'M'],
   [/\b(karton|kartons|kisten|umzugskarton)/, 'Kartons & Kisten', 'S'],
 ];
+/** Kategorie und Größe aus einer Bezeichnung vorschlagen (Suchfeld der Startseite) */
+export function textGuess(text: string) {
+  const low = text.toLowerCase(), hit = GUESS.find(([re]) => re.test(low));
+  return hit ? { category: hit[1], size: hit[2] } : null;
+}
 /** Vorschlag aus dem Anzeigen-Link: nur aus der Adresse selbst (Titel im Pfad), die Anzeige wird NICHT abgerufen */
 export function adGuess(raw: string): { site: string; title: string | null; category: string | null; size: 'XS' | 'S' | 'M' | 'L' | null } | null {
   const site = adSiteName(raw); if (!site) return null;

@@ -237,7 +237,7 @@ export async function home(page: Page) {
   const on = page.getByRole('tab', { selected: true });
   await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
   if (await on.count()) await on.last().click();
-  await expect(page.getByText('Was dürfen wir für dich tun?').filter({ visible: true }).first()).toBeInViewport();
+  await expect(page.getByText('Was möchtest du transportieren lassen?').filter({ visible: true }).first()).toBeInViewport();
 }
 
 /** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */

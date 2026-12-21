@@ -1,9 +1,13 @@
-/* Fahrer-Startseite: Prüfstatus, Online/Offline, neue Aufträge, aktive Fahrt */
+/* Kurier-Startseite (Entwurf des Eigentümers 21.12.2026): Kopf mit Bild, Online-Schalter, neue Aufträge, Sicherheit, Übersicht –
+ * dazu Prüfstatus, Direktbuchungen, geplante und aktive Fahrt, Verdienst, Festpreis-Angebote */
+import { type ReactNode } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Segmented, Soft, T, Task, Thumb } from '@/components/ui';
+import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
+import type { IconName } from '@/components/Icon';
+import { CARD_KURIER, HOME_BG, HOME_SHADOW, HomeHero, PromoCard, TrustCard } from '@/components/HomeHero';
 import { C, F } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
@@ -12,7 +16,7 @@ import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
 import { TradeUploadCard } from '@/components/TradeInfo';
 import { PushCard } from '@/components/PushCard';
-import { ago, dmy, money, carryShort, greeting, isoDate, sizeName } from '@/lib/format';
+import { ago, dmy, money, carryShort, isoDate, sizeName } from '@/lib/format';
 
 export function JobCard({ o }: { o: Order }) {
   const now = useNow();
@@ -101,9 +105,52 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
   );
 }
 
+/** Startseite des Kuriers: Kopf mit Bild, Inhalt schiebt sich darüber */
+function Home({ children }: { children: ReactNode }) {
+  const { me } = useSession();
+  return (
+    <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
+      <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" profile="/driver/profile" />
+      <View style={{ marginTop: -40, paddingHorizontal: 18, gap: 16 }}>{children}</View>
+    </Screen>
+  );
+}
+
+/** Schwebende Karte mit Online-Schalter; `locked` = noch nicht möglich (Prüfung läuft) */
+function OnlineCard({ online, onChange, locked }: { online: boolean; onChange?: (v: boolean) => void; locked?: string }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18, minHeight: 72 }, HOME_SHADOW]}>
+      {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
+      <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
+        <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : 'Du erhältst keine neuen Anfragen')}</T></View>
+      <Toggle value={online} onChange={onChange} locked={!!locked} label="Für Aufträge verfügbar" />
+    </View>
+  );
+}
+
+/** „Deine Übersicht“: nur echte Zahlen, ohne Bewertung steht dort „–“ */
+function Stats({ active, done, rating }: { active: number; done: number; rating: number | null }) {
+  const cell = (icon: IconName, label: string, value: string, line: boolean, star?: boolean) => (
+    <View key={label} accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 4, borderLeftWidth: line ? 1 : 0, borderLeftColor: C.line }}>
+      <Icon name={icon} size={23} color={C.navy} />
+      <View style={{ minHeight: 34, justifyContent: 'center' }}><T w="medium" size={13} color={C.navySoft} center style={{ lineHeight: 17 }}>{label}</T></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><T w="extrabold" size={21} color={C.navy}>{value}</T>{star && <IconFill name="star" size={19} color={C.accent} />}</View>
+    </View>
+  );
+  return (
+    <View style={{ gap: 12 }}>
+      <T w="extrabold" size={20} color={C.navy}>Deine Übersicht</T>
+      <View style={{ flexDirection: 'row' }}>
+        {cell('doc', 'Aktive Aufträge', String(active), false)}
+        {cell('star', 'Abgeschlossene Aufträge', String(done), true)}
+        {cell('clock', 'Ø Bewertung', rating == null ? '–' : rating.toFixed(1).replace('.', ','), true, rating != null)}
+      </View>
+    </View>
+  );
+}
+
 export default function DriverHome() {
   const { token, me } = useSession();
-  const now = useNow(60_000);
   const d = me?.driver;
   const ok = d?.verification === 'verified' && d.selfieStatus === 'ok';
   const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null; upcoming?: Order[] }>('/driver/ride'), enabled: !!ok, refetchInterval: 5000 });
@@ -122,11 +169,11 @@ export default function DriverHome() {
   const loc = useRideLocation(!!current);
   const later = [...(planned && nextRide ? [nextRide] : []), ...(ride.data?.upcoming ?? [])];
   const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Fahrt' : `Geplante Fahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
+  const stats = <Stats active={(current ? 1 : 0) + later.length} done={d?.completedRides ?? 0} rating={d?.rating ?? null} />;
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />;
-  const greet = <View style={{ gap: 4, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ letterSpacing: -0.6, lineHeight: 36 }}>{greeting(now, me?.firstName)}</T><T w="bold" size={19} color={C.navy}>Bereit für deine nächste Fahrt?</T><T size={16} color={C.muted}>Neue Transportanfragen in deiner Nähe.</T></View>;
-  const lockCard = (t: string) => <Soft style={{ alignItems: 'center', gap: 6 }}><Icon name="lock" size={30} /><T w="bold" size={22} color={C.navy}>Offline</T><T color={C.muted} center>{t}</T></Soft>;
+  const locked = (t: string) => <OnlineCard online={false} locked={t} />;
   const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : 'Du erhältst keine neuen Anfragen.' });
 
   if (!token || me?.role !== 'driver') return (
@@ -139,7 +186,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Screen header={header}>{greet}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch – mit Auto auch Führerschein und Fahrzeugdaten –, um geprüfter Kurier zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task>{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>;
+  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch – mit Auto auch Führerschein und Fahrzeugdaten –, um geprüfter Kurier zu werden.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Kurierprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>
@@ -152,20 +199,20 @@ export default function DriverHome() {
       {d.caseId && <Button label="Fall ansehen" onPress={() => router.push(`/case/${d.caseId}`)} />}<LinkBtn label="Hilfe kontaktieren" onPress={() => router.push('/help')} /></View></Screen>
   );
   if (d.verification === 'pending') return (
-    <Screen header={header}>{greet}
+    <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}
       <Card padded style={{ borderWidth: 2, borderColor: C.blue, gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="clock" size={30} color={C.blue} /><T w="bold" size={18} color={C.navy}>Deine Prüfung läuft</T></View>
         <T>Wir prüfen gerade deinen Ausweis und deine Fahrzeugdaten. Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
         <View style={{ height: 1, backgroundColor: C.line }} />
         {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung'], ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Privat-Fahrer ohne Gewerbe – in Eigenverantwortung'] : d.trade.status === 'neighbor' ? ['ok', 'Nachbarschaftshilfe – nur Trinkgeld'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
-      </Card>{me && <TradeUploadCard me={me} />}{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>
+      </Card>{me && <TradeUploadCard me={me} />}<TrustCard title="Sicher & zuverlässig" /></Home>
   );
   if (d.selfieStatus !== 'ok') return (
     <Screen header={header}>
       {d.selfieStatus === 'checking'
         ? <Task icon="shieldFace" inline kicker="Status" title="Selfie wird geprüft" text="Wir gleichen dein Selfie mit deinem Ausweis ab. Du bekommst eine Benachrichtigung, sobald du wieder online gehen kannst." />
         : <Task icon="shieldFace" inline title="Live-Selfie erforderlich" text="Bevor du online gehst, bestätige bitte kurz, dass du es bist."><Button label="Selfie aufnehmen" onPress={() => router.push('/driver/selfie')} style={{ marginTop: 8 }} /></Task>}
-      {lockCard('Online gehen ist nach der Prüfung wieder möglich.')}
+      {locked('Online gehen ist nach der Prüfung wieder möglich.')}
       <SectionHeader title="Verifizierung" />
       <Card padded style={{ gap: 10 }}><View style={{ flexDirection: 'row', gap: 12 }}><IconFill name="ok" size={24} color={C.green} /><T size={16}>Ausweis – <T w="bold" color={C.green}>Geprüft</T></T></View>
         <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name="pending" size={24} color={C.disabled} /><T size={16}>Live-Selfie – {d.selfieStatus === 'checking' ? 'Wird geprüft' : 'Prüfung ausstehend'}</T></View>
@@ -180,7 +227,7 @@ export default function DriverHome() {
     const a = toDrop ? r.drop : r.pickup;
     const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
     return (
-      <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}
+      <Home>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} />}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-PIN geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
@@ -195,34 +242,36 @@ export default function DriverHome() {
         {!!offers.data?.filter(f => f.order.id !== r.id).length && <><SectionHeader title="Meine Angebote" action="Alle anzeigen" onAction={() => router.push({ pathname: '/driver/orders', params: { seg: 'offers' } })} />
           {offers.data.filter(f => f.order.id !== r.id).slice(0, 3).map(f => <OfferRow key={f.id} f={f} />)}</>}
         {!!ride.data?.upcoming?.length && <><SectionHeader title="Danach geplant" />{ride.data.upcoming.map(o => <PlannedRide key={o.id} o={o} />)}</>}
-      </Screen>
+        {!me?.employer && stats}
+      </Home>
     );
   }
   // Teamfahrer: keine Angebote, kein Online-Schalter, kein Verdienst – das Unternehmen teilt Fahrten zu
   if (me?.employer) return (
-    <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}
+    <Home>
       <Card padded style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={24} color={C.blue} /><T w="bold" size={17} color={C.navy}>{`Du fährst für ${me.employer.name}`}</T></View>
         <T size={14}>Dein Unternehmen teilt dir Fahrten zu. Du bekommst eine Benachrichtigung, sobald eine neue Fahrt für dich da ist.</T>
       </Card>
+      {pushPrompt}
       {plannedList || <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Keine Fahrt eingeteilt</T><T color={C.muted} center>Sobald dir dein Unternehmen eine Fahrt gibt, erscheint sie hier.</T></Card>}
-    </Screen>
+    </Home>
   );
-  const segment = <Segmented big value={d.online ? 'on' : 'off'} onChange={v => setOnline(v === 'on')} options={[{ value: 'on', label: 'Online', dot: d.online ? C.greenBright : '#8E98B0', pulse: d.online }, { value: 'off', label: 'Offline', dot: '#8E98B0' }]} />;
-  if (!d.online) return (
-    <Screen header={header}>{greet}{pushPrompt}{directList}{plannedList}{segment}{listingCard}
-      <Soft style={{ alignItems: 'center', gap: 14, paddingVertical: 24 }}><Icon name="wifiOff" size={64} /><T w="semibold" size={19} color={C.navy} center>Du bist offline und{'\n'}erhältst keine neuen Anfragen.</T><Button label="Online gehen" onPress={() => setOnline(true)} style={{ alignSelf: 'stretch' }} /></Soft>
-      <Overview count={d.completedRides} />
-    </Screen>
-  );
-  const jobs = market.data ?? [];
+  const jobs = d.online ? market.data ?? [] : [];
+  const none = d.online && !!market.data && !jobs.length;
   return (
-    <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}{directList}{plannedList}{segment}
-      {listingCard}
-      <SectionHeader title="Neue Aufträge" />
-      {jobs.length ? <>{jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}<LinkBtn label="Alle Aufträge anzeigen  ›" onPress={() => router.push('/driver/orders')} /></>
-        : <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Aktuell keine neuen Anfragen</T><T color={C.muted} center>Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.</T><Button label="Aufträge aktualisieren" onPress={() => refreshAll()} style={{ alignSelf: 'stretch', marginTop: 6 }} /></Card>}
+    <Home>
+      <OnlineCard online={d.online} onChange={setOnline} />
+      {pushPrompt}{directList}{plannedList}
+      <PromoCard image={CARD_KURIER} ratio={900 / 190} title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
+        text={!d.online ? 'Geh online, um neue Anfragen zu bekommen.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
+        {d.online ? <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} /> : <Button label="Online gehen" onPress={() => setOnline(true)} />}
+      </PromoCard>
+      {jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}
+      <TrustCard title="Sicher & zuverlässig" />
+      {stats}
       <Overview count={d.completedRides} />
-    </Screen>
+      {listingCard}
+    </Home>
   );
 }

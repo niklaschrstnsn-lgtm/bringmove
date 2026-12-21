@@ -50,7 +50,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await expect(hint).toBeVisible();
     await page.getByLabel('6-stelliger Code').fill((await hint.innerText()).match(/\d{6}/)![0]);
     await w.tippe('Code eingegeben (Demo zeigt den SMS-Code an)', 'Tippen auf „Bestätigen“', B(page, 'Bestätigen'));
-    await sieht(page, 'Was dürfen wir für dich tun?');
+    await sieht(page, 'Was möchtest du transportieren lassen?');
     await w.bild('Übersicht des Kunden nach der Registrierung (kein Punkt der Leiste aktiv)');
   });
 

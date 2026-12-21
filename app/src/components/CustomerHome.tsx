@@ -1,29 +1,26 @@
 /*
- * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (kein Menüpunkt unten aktiv).
- * Neues Design (21.12.2026): Kopf (Logo, Glocke, Profilbild) · Suchfeld · Begrüßungskarte mit „Transport anfragen“
- * · Kacheln (Transport, Marktplatz – vorerst „Bald“, Festpreis; Shops/Montage/Services „Bald“), Suchfeld nur mit Marktplatz
- * · nächste Aufgabe · laufende Aufträge · Auto-Kurier zum Festpreis · Start-Region.
+ * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
+ * Entwurf des Eigentümers (21.12.2026): Kopf mit Darmstadt-Bild (Logo, Glocke, Profil, „Hallo …!“) · Suchfeld „Was soll
+ * transportiert werden?“ (öffnet die Anfrage mit dieser Bezeichnung) · nächste Aufgabe · laufende Aufträge ·
+ * „Schnell. Sicher. Lokal.“ · Sicherheit · Auto-Kurier zum Festpreis · „Bald“-Bereiche · Start-Region.
  */
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Bell, Button, Card, Icon, IconFill, Sheet, T, Task, ToastView, MAX_W } from './ui';
+import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import type { IconName } from './Icon';
 import { Soon } from './Soon';
 import { FadeIn } from './anim';
-import { Logo, RunningOrders } from './Start';
+import { RunningOrders } from './Start';
+import { CARD_KUNDE, HOME_BG, HOME_SHADOW, HomeHero, PromoCard, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
-import { C } from '@/lib/theme';
+import { C, F } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { useNow, useOrders } from '@/lib/hooks';
-import { firstName, greeting } from '@/lib/format';
+import { firstName } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
-
-const BG = '#F5F8FE';
 
 /** Einstieg Marktplatz (Kaufen & Verkaufen) */
 export function MarketEntry() {
@@ -96,88 +93,41 @@ function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
   return null;
 }
 
-/** Kopfzeile für Angemeldete: Logo links, Glocke und Profilbild rechts */
-function Header() {
-  const insets = useSafeAreaInsets();
-  const { me } = useSession();
+/** Suchfeld: Bezeichnung eintippen → Transportanfrage öffnet sich mit diesem Gegenstand */
+function RequestSearch({ onBook }: { onBook: (title: string) => void }) {
+  const [text, setText] = useState('');
+  const go = () => { onBook(text.trim()); setText(''); };
   return (
-    <View style={{ paddingTop: insets.top, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
-      <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 }}>
-        <Logo height={30} />
-        <View style={{ flex: 1 }} />
-        <Bell />
-        <Pressable accessibilityRole="button" onPress={() => router.push('/customer/profile')} hitSlop={6} accessibilityLabel="Profil">
-          <Avatar initials={me?.initials ?? ''} uri={me?.avatarUrl} size={36} />
-        </Pressable>
-      </View>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 24, minHeight: 72, paddingLeft: 18, paddingRight: 12 }, HOME_SHADOW]}>
+      <Icon name="search" size={26} color={C.blue} />
+      <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={80} placeholder="Was soll transportiert werden?" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
+        style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+      <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
+        style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
+        <Icon name="arrow" size={24} color="#fff" />
+      </Pressable>
     </View>
   );
 }
 
-/** Suchfeld oben: führt in den Marktplatz (dort Live-Suche) */
-function SearchBar() {
-  const { me } = useSession();
-  return (
-    <Pressable onPress={() => router.navigate(marketPath(me) as any)} accessibilityRole="search" accessibilityLabel="Im Marktplatz suchen"
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 25, backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.field, paddingHorizontal: 16 }, pressed && { opacity: 0.85 }]}>
-      <Icon name="search" size={21} color={C.muted} /><T size={15.5} color={C.muted}>Artikel im Marktplatz suchen</T>
-    </Pressable>
-  );
-}
-
-/** Begrüßung als dunkelblaue Karte mit Bild und Hauptknopf „Transport anfragen“ */
-const PROMO = require('@/assets/images/brand/promo-car.jpg');
-function Welcome({ title, onBook }: { title: string; onBook: () => void }) {
-  return (
-    <View accessibilityRole="header" style={{ borderRadius: 22, overflow: 'hidden', backgroundColor: C.navy, minHeight: 196 }}>
-      <Image source={PROMO} resizeMode="cover" style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '42%', height: '100%' }} />
-      <Svg width="100%" height="100%" style={{ position: 'absolute' }} preserveAspectRatio="none" viewBox="0 0 100 100" accessible={false}>
-        <Defs>
-          <LinearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0.5" stopColor={C.navy} stopOpacity={1} />
-            <Stop offset="0.72" stopColor={C.navy} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={0} y={0} width={100} height={100} fill="url(#fade)" />
-      </Svg>
-      <View style={{ padding: 18, gap: 6, maxWidth: '68%' }}>
-        <T w="extrabold" size={23} color="#fff" style={{ letterSpacing: -0.4, lineHeight: 28 }}>{title}</T>
-        <T w="medium" size={14.5} color="#DCE3F5">Was dürfen wir für dich tun?</T>
-        <Pressable onPress={onBook} accessibilityRole="button" style={({ pressed }) => [{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: pressed ? C.blueDark : C.blue, borderRadius: 14, minHeight: 46, paddingHorizontal: 16, justifyContent: 'center' }]}>
-          <T w="bold" size={15.5} color="#fff">Transport anfragen</T>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-/** Kachel der Startseite – nutzbar oder „Bald verfügbar“ (grau, nicht antippbar) */
-function Tile({ icon, label, onPress, soon }: { icon: IconName; label: string; onPress?: () => void; soon?: boolean }) {
-  const body = (
-    <>
-      <Icon name={icon} size={28} color={soon ? C.greyText : C.blue} />
-      <T w="bold" size={13.5} color={soon ? C.greyText : C.navy} center>{label}</T>
-      {soon && <Soon />}
-    </>
-  );
-  const box = { flex: 1, minHeight: 96, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, padding: 8 };
-  if (soon) return <View accessibilityLabel={`${label} – bald verfügbar`} style={[box, { backgroundColor: C.greyBg }]}>{body}</View>;
+/** Kachel „Bald verfügbar“ (grau, nicht antippbar) – der Marktplatz ist mit marketLive() nutzbar */
+function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }) {
+  const box = { flex: 1, minWidth: 0, minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 5, paddingVertical: 8, paddingHorizontal: 2 };
+  const body = <><Icon name={icon} size={25} color={onPress ? C.blue : C.greyText} /><T w="bold" size={12.5} color={onPress ? C.navy : C.greyText} center numberOfLines={1} style={{ letterSpacing: -0.2 }}>{label}</T>{!onPress && <Soon />}</>;
+  if (!onPress) return <View accessibilityLabel={`${label} – bald verfügbar`} style={[box, { backgroundColor: C.greyBg }]}>{body}</View>;
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [box, { backgroundColor: '#fff' }, pressed && { opacity: 0.8 }]}>{body}</Pressable>;
 }
 
-function Tiles({ onBook }: { onBook: () => void }) {
+function Tiles() {
   const { me } = useSession();
   return (
     <View style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Tile icon="truck" label="Transport" onPress={onBook} />
-        {marketLive() ? <Tile icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} /> : <Tile icon="store" label="Marktplatz" soon />}
-        <Tile icon="car" label="Festpreis" onPress={() => router.push('/listings')} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Tile icon="store" label="Shops" soon />
-        <Tile icon="wrench" label="Montage" soon />
-        <Tile icon="star" label="Services" soon />
+      <T w="bold" size={19} color={C.navy}>Mehr bei BringMove</T>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Tile icon="store" label="Marktplatz" onPress={marketLive() ? () => router.navigate(marketPath(me) as any) : undefined} />
+        <Tile icon="tag" label="Shops" />
+        <Tile icon="wrench" label="Montage" />
+        <Tile icon="star" label="Services" />
       </View>
       <T size={12.5} color={C.muted}>Ab- und Aufbau von Möbeln kannst du heute schon beim Transport dazubuchen.</T>
     </View>
@@ -201,17 +151,18 @@ export function CustomerHome() {
   const now = useNow(60_000);
   const [driverInfo, setDriverInfo] = useState(false);
   if (!me) return null;
-  const book = () => router.push(me.registration.done < me.registration.steps ? '/customer/verify' : '/customer/request');
+  const book = (title = '') => {
+    if (me.registration.done < me.registration.steps) router.push('/customer/verify');
+    else router.push(title ? { pathname: '/customer/request', params: { title } } : '/customer/request');
+  };
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
 
   return (
-    <View style={{ flex: 1, backgroundColor: BG }}>
-      <Header />
-      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
-        {marketLive() && <SearchBar />}
-        <FadeIn><Welcome title={greeting(now, me.firstName)} onBook={book} /></FadeIn>
-        <FadeIn delay={60}><Tiles onBook={book} /></FadeIn>
+    <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
+      <HomeHero title={`Hallo ${me.firstName}!`} sub="Was möchtest du transportieren lassen?" profile="/customer/profile" />
+      <View style={{ marginTop: -40, paddingHorizontal: 18, gap: 18 }}>
+        <RequestSearch onBook={book} />
 
         {me.registration.done < me.registration.steps && (
           <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
@@ -222,26 +173,26 @@ export function CustomerHome() {
         )}
 
         <NextTask active={running} unrated={unrated} />
-        {running.length ? <RunningOrders orders={running} /> : (
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={24} color={C.blue} /></View>
-            <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Keine laufenden Aufträge</T><T size={13.5} color={C.muted}>Deine Anfragen und Lieferungen erscheinen hier.</T></View>
-          </Card>
-        )}
+        {!!running.length && <RunningOrders orders={running} />}
 
-
-        <FadeIn delay={160}><ListingsPreview /></FadeIn>
+        <FadeIn delay={60}>
+          <PromoCard image={CARD_KUNDE} ratio={900 / 211} title="Schnell. Sicher. Lokal." text="Finde den passenden Kurier in deiner Nähe.">
+            <Button label="Transport anfragen" onPress={() => book()} />
+          </PromoCard>
+        </FadeIn>
+        <TrustCard title="Deine Daten sind sicher" />
+        <ListingsPreview />
+        <Tiles />
         <Region />
 
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
           <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
         </Pressable>
-      </ScrollView>
+      </View>
       <Sheet visible={driverInfo} onClose={() => setDriverInfo(false)} title="Als Kurier loslegen"
         actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label="Abbrechen" kind="link" onPress={() => setDriverInfo(false)} /></>}>
         <T>Kuriere nutzen bei BringMove ein eigenes Konto mit Ausweis-, Selfie- und Fahrzeugprüfung. Du wirst dafür als {firstName(me.firstName)} abgemeldet und kannst dich jederzeit wieder als Kunde anmelden.</T>
       </Sheet>
-      <ToastView />
-    </View>
+    </Screen>
   );
 }

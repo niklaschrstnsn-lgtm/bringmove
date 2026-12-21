@@ -6,6 +6,7 @@ import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
 import { C, F, R, shadow } from '@/lib/theme';
 import { Icon, IconFill, type IconName } from './Icon';
+import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { PulseDot } from './anim';
 
@@ -19,15 +20,15 @@ export const H1 = (p: { children: ReactNode; style?: any }) => <T w="extrabold" 
 
 /* ---------- Layout ---------- */
 export const MAX_W = 720;
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white }: {
-  header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string;
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white, bleed = false }: {
+  header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
-  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 28, gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28, gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
+      <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
@@ -52,10 +53,10 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
     </View>
   );
 }
-/** Postfach oben rechts. Kunden haben „Nachrichten“ unten in der Leiste → hier nur Benachrichtigungen; Fahrer: alles Ungelesene. `count` wird nicht mehr gebraucht. */
+/** Glocke oben rechts: nur Benachrichtigungen, weil „Nachrichten“ unten in der Leiste steht. Nur bei Kurieren mit marketLive() (dann Markt statt Nachrichten) Umschlag mit allem Ungelesenen. `count` wird nicht mehr gebraucht. */
 export function Bell(_: { count?: number }) {
   const { me } = useSession();
-  const customer = me?.role === 'customer';
+  const customer = me?.role === 'customer' || !marketLive();
   const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
   return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name={customer ? 'bell' : 'mail'} size={26} />
