@@ -54,3 +54,4 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 - KI-Support für Nutzer (FAQ, Bedienhilfe, Fall vorbereiten; **keine** Entscheidungen zu Geld/Recht/Sperren, Eskalation an Menschen, nur eigene Daten des Nutzers). Braucht Kostenfreigabe (Claude API) → H-10.
 - Gutscheine, Marketing-Auswertung.
 - Expansion auf weitere Städte (Servicegebiet konfigurierbar statt fest in `domain.ts`).
+- Ideen vom 21.12.2026 (nur Plan): „Kurier“ statt „Fahrer“, drei Abo-Stufen für Läden mit eigenem Shop, Fotoerkennung beim Inserieren → [IDEEN_KURIER_SHOPS_FOTOS.md](IDEEN_KURIER_SHOPS_FOTOS.md). KI-Teile erst nach VERSCHMELZEN.
