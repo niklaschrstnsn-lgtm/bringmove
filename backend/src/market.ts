@@ -13,7 +13,7 @@
  *   Bestätigt nur eine Seite, wird der Kauf nach 3 Tagen ohne Einspruch automatisch abgeschlossen.
  *   „Problem melden“ (disputed) stoppt alles, bis das Team entscheidet. Nach Abschluss bewerten sich beide.
  *   Ohne Bestätigung läuft eine Reservierung nach 7 Tagen ab (Erinnerung 2 Tage vorher).
- * - Sicherheit: Verkaufen und Kaufanfragen nur mit bestätigter Handynummer; verbotene Artikel werden abgelehnt;
+ * - Sicherheit: Kaufanfragen, Preisvorschläge und Chats nur mit bestätigter Handynummer (Inserieren und Entwürfe ohne); verbotene Artikel werden abgelehnt;
  *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
  *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
  */
@@ -132,6 +132,29 @@ const getPurchase = (pid: string) => one('SELECT * FROM purchases WHERE id = ?',
 const sellerActive = (uid: string) => !!one('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND blocked_at IS NULL', uid);
 const isLive = (i: Row) => i.status === 'active' && i.expires_at > now() && sellerActive(i.seller_id);
 const optAuth = (req: FastifyRequest): Auth | null => { if (!req.headers.authorization) return null; try { return requireAuth(req); } catch { return null; } };
+function blockedCheck(uid: string) {
+  const u = one('SELECT blocked_at FROM users WHERE id = ?', uid);
+  if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
+}
+const MAX_DRAFTS = 20;
+/** Entwurf: nur bekannte Felder, Texte gekürzt, Fotos nur eigene Uploads – Prüfung der Angaben erst beim Veröffentlichen */
+const DRAFT_FIELDS = ['kind', 'title', 'description', 'category', 'condition', 'priceType', 'price', 'zip', 'size', 'quantity', 'weight'];
+function parseDraft(uid: string, raw: unknown) {
+  const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of DRAFT_FIELDS) if (b[k] != null) out[k] = String(b[k]).slice(0, k === 'description' ? 2000 : 100);
+  for (const k of ['pickup', 'bringmove', 'trade']) if (typeof b[k] === 'boolean') out[k] = b[k];
+  if (b.attrs && typeof b.attrs === 'object') out.attrs = Object.fromEntries(Object.entries(b.attrs as Record<string, unknown>).slice(0, 30).map(([k, v]) => [k.slice(0, 40), String(v ?? '').slice(0, 100)]));
+  const ids = Array.isArray(b.imageIds) ? [...new Set(b.imageIds.map(String))].slice(0, MAX_IMAGES) : [];
+  out.imageIds = ids.filter(pid => one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, uid));
+  return JSON.stringify(out);
+}
+function draftOut(d: Row, full: boolean) {
+  const data = JSON.parse(d.data);
+  const imgs = (data.imageIds as string[]).map(pid => { const u = one('SELECT file FROM uploads WHERE id = ?', pid); return u ? { id: pid, url: uploadUrl(u.file)! } : null; }).filter(Boolean) as { id: string; url: string }[];
+  const base = { id: d.id, title: String(data.title ?? '').trim(), kind: data.kind === 'wanted' ? 'wanted' : 'offer', image: imgs[0]?.url ?? null, updatedAt: d.updated_at };
+  return full ? { ...base, data, images: imgs } : base;
+}
 function requirePhone(uid: string, what: string) {
   const u = one('SELECT phone_verified, blocked_at FROM users WHERE id = ?', uid);
   if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
@@ -658,6 +681,7 @@ export function onAccountDeleted(uid: string) {
   for (const p of all(`SELECT * FROM purchases WHERE buyer_id = ? AND status IN ('requested','accepted','paid','disputed')`, uid)) cancelPurchase(p, uid, 'Der Käufer hat sein Konto gelöscht.');
   run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE buyer_id = ? AND status = 'pending'`, now(), uid);
   run('DELETE FROM favorites WHERE user_id = ?', uid);
+  run('DELETE FROM item_drafts WHERE user_id = ?', uid);
   run('DELETE FROM saved_search_hits WHERE search_id IN (SELECT id FROM saved_searches WHERE user_id = ?)', uid);
   run('DELETE FROM saved_searches WHERE user_id = ?', uid);
 }
@@ -841,8 +865,25 @@ export function registerMarketRoutes(app: FastifyInstance) {
     }));
   });
 
+  /* ---------- Entwürfe: unvollständige Inserate zwischenspeichern ---------- */
+  const myDraft = (uid: string, did: string) => one('SELECT * FROM item_drafts WHERE id = ? AND user_id = ?', did, uid) ?? fail(404, 'not_found', 'Entwurf nicht gefunden.');
+  app.get('/api/market/drafts', async req => { const a = requireAuth(req); return all('SELECT * FROM item_drafts WHERE user_id = ? ORDER BY updated_at DESC', a.userId).map(d => draftOut(d, false)); });
+  app.get('/api/market/drafts/:did', async req => { const a = requireAuth(req); return draftOut(myDraft(a.userId, P(req).did)!, true); });
+  app.post('/api/market/drafts', async req => {
+    const a = requireAuth(req); blockedCheck(a.userId);
+    const b = B(req); const data = parseDraft(a.userId, b.data ?? {});
+    const t = now();
+    if (b.id) { const d = myDraft(a.userId, String(b.id))!; run('UPDATE item_drafts SET data = ?, updated_at = ? WHERE id = ?', data, t, d.id); return draftOut(myDraft(a.userId, d.id)!, true); }
+    throttle('draftday:' + a.userId, 60, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Entwürfe angelegt. Morgen geht es weiter.');
+    if (one('SELECT COUNT(*) n FROM item_drafts WHERE user_id = ?', a.userId)!.n >= MAX_DRAFTS) fail(409, 'too_many', `Du kannst höchstens ${MAX_DRAFTS} Entwürfe speichern. Lösche einen alten Entwurf.`);
+    const did = id('dr'); run('INSERT INTO item_drafts (id, user_id, data, created_at, updated_at) VALUES (?,?,?,?,?)', did, a.userId, data, t, t);
+    return draftOut(myDraft(a.userId, did)!, true);
+  });
+  app.delete('/api/market/drafts/:did', async req => { const a = requireAuth(req); const d = myDraft(a.userId, P(req).did)!; run('DELETE FROM item_drafts WHERE id = ?', d.id); return { ok: true }; });
+
   app.post('/api/market/items', async req => {
-    const a = requireAuth(req); requireTerms(a.userId); requirePhone(a.userId, 'Artikel zu verkaufen');
+    // Inserieren geht ohne bestätigte Handynummer (Entscheidung Eigentümer 21.12.2026); gesperrte Konten bleiben ausgeschlossen
+    const a = requireAuth(req); requireTerms(a.userId); blockedCheck(a.userId);
     const f = parseItem(a.userId, B(req));
     throttle('itemday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Inserate aufgegeben. Morgen geht es weiter.');
     const active = one(`SELECT COUNT(*) n FROM items WHERE seller_id = ? AND status IN ('active','review','reserved') AND deleted_at IS NULL`, a.userId)!.n;
@@ -859,6 +900,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
       (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
       run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category, f.attrs), iid);
     });
+    if (B(req).draftId) run('DELETE FROM item_drafts WHERE id = ? AND user_id = ?', String(B(req).draftId), a.userId); // Entwurf ist jetzt ein Inserat
     if (!review) { try { checkSavedSearches(); } catch { /* Suchaufträge dürfen das Einstellen nie scheitern lassen */ } }
     return itemDetail(getItem(iid)!, a.userId);
   });
@@ -1194,6 +1236,7 @@ function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: st
 /* ---------- Datenauskunft ---------- */
 export function marketExport(uid: string) {
   return {
+    entwuerfe: all('SELECT * FROM item_drafts WHERE user_id = ? ORDER BY created_at', uid).map(d => ({ ...JSON.parse(d.data), angelegt: new Date(d.created_at).toISOString(), geaendert: new Date(d.updated_at).toISOString() })),
     suchauftraege: all('SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at', uid).map(s => ({ name: s.name, suche: describeQuery(JSON.parse(s.query)), benachrichtigung: !!s.notify, angelegt: new Date(s.created_at).toISOString() })),
     inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: place(i.zip)?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id), art: ITEM_KINDS[i.kind ?? 'offer'], anzahl: i.quantity ?? 1, tausch: !!i.trade, gewicht: i.weight, angaben: attrList(i.category, i.attrs) })),
     werbung: all('SELECT p.kind, p.amount_cents, p.test, p.created_at, p.ends_at, i.title FROM item_promotions p JOIN items i ON i.id = p.item_id WHERE p.user_id = ? ORDER BY p.created_at', uid)

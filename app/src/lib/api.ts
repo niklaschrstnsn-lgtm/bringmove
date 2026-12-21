@@ -210,6 +210,9 @@ export type VehicleCatalog = { types: string[]; brands: { brand: string; models:
 /* ---------- Marktplatz ---------- */
 export type MarketPriceType = 'fixed' | 'negotiable' | 'free';
 export type MarketStatus = 'active' | 'review' | 'reserved' | 'sold' | 'removed' | 'expired';
+/** Marktplatz-Entwurf (unvollständiges Inserat, nur für den Verfasser) */
+export type MarketDraft = { id: string; title: string; kind: 'offer' | 'wanted'; image: string | null; updatedAt: number;
+  data?: Record<string, any> & { imageIds: string[] }; images?: { id: string; url: string }[] };
 export type MarketCard = {
   id: string; title: string; price: number; priceType: MarketPriceType; condition: string; conditionLabel: string; category: string; image: string | null;
   district: string; zip: string; size: 'S' | 'M' | 'L'; bringmove: boolean; business: boolean; pickup: boolean; status: MarketStatus; publishedAt: number; km: number | null; favorite: boolean; mine: boolean;
