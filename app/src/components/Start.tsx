@@ -4,9 +4,10 @@ import { LEGAL_LABEL, openLegal } from '@/lib/legal';
 import { Image, ImageBackground, Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui';
+import { Bell, Button, Card, Chip, Icon, Sheet, T, Thumb } from './ui';
+import type { IconName } from './Icon';
 import { FadeIn } from './anim';
-import { C, shadow } from '@/lib/theme';
+import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import type { Order } from '@/lib/api';
 import { useNow } from '@/lib/hooks';
@@ -21,8 +22,8 @@ export function Logo({ height = 40 }: { height?: number }) {
   return <Image source={LOGO} style={{ height, width: height * LOGO_RATIO }} resizeMode="contain" accessibilityLabel="BringMove" />;
 }
 
-/* ---------- Header + Hero (gemeinsam auf dem Darmstadt-Bild) ---------- */
-export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: string }) {
+/* ---------- Header + Hero (gemeinsam auf dem Startbild) ---------- */
+export function Hero({ onMenu, greeting, areas }: { onMenu: () => void; greeting?: string; areas?: string[] }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { me } = useSession();
@@ -30,122 +31,131 @@ export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: stri
   const h = w * 1078 / 1200; // Startbild: Himmel oben für den Text, Transporter unten
   const head = 62;
   return (
-    <ImageBackground source={HERO} resizeMode="cover" style={{ width: '100%', height: h + insets.top, paddingTop: insets.top }} imageStyle={{ top: insets.top > 0 ? 0 : 0 }}>
-      <View style={{ height: head, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 }}>
+    <ImageBackground source={HERO} resizeMode="cover" style={{ width: '100%', height: h + insets.top, paddingTop: insets.top }}>
+      <View style={{ height: head, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
         <Pressable onPress={onMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, justifyContent: 'center' }}><Icon name="menu" size={28} /></Pressable>
-        <Logo height={Math.min(46, w * 0.115)} />
-        <View style={{ width: 40, alignItems: 'flex-end' }}>
-          {me ? <Bell /> : null}
-        </View>
+        <View style={{ flex: 1, alignItems: me ? 'center' : 'flex-start' }}><Logo height={Math.min(me ? 46 : 32, w * (me ? 0.115 : 0.078))} /></View>
+        {me ? <View style={{ width: 44, alignItems: 'flex-end' }}><Bell /></View> : (
+          <Pressable onPress={() => router.push('/login')} accessibilityRole="button" accessibilityLabel="Anmelden"
+            hitSlop={4} style={({ pressed }) => [{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: C.navy, backgroundColor: 'rgba(255,255,255,0.9)' }, pressed && { backgroundColor: C.soft }]}>
+            <T w="semibold" size={14.5} color={C.navy}>Anmelden</T>
+          </Pressable>
+        )}
       </View>
-      <View style={{ paddingHorizontal: 22, paddingTop: Math.max(4, h * 0.03) }}>
-        {greeting && <T w="semibold" size={16} color={C.navy} style={{ marginBottom: 2 }}>{greeting}</T>}
-        <T w="extrabold" size={Math.min(34, w * 0.079)} color={C.navy} style={{ letterSpacing: -0.8, lineHeight: Math.min(38, w * 0.09) }}>Du kaufst etwas.{'\n'}Wir bringen es zu dir.</T>
-        <T w="medium" size={Math.min(20, w * 0.047)} color={C.navy} style={{ marginTop: 8 }}>Einfach. Sicher. Bequem.</T>
+      <View style={{ paddingHorizontal: 22, paddingTop: Math.max(4, h * 0.03), gap: 8 }}>
+        {greeting && <T w="semibold" size={16} color={C.navy}>{greeting}</T>}
+        <T w="extrabold" size={Math.min(34, w * 0.079)} color={C.navy} style={{ letterSpacing: -0.8, lineHeight: Math.min(38, w * 0.09) }}>Du kaufst etwas?{'\n'}Wir bringen es zu dir.</T>
+        <T w="medium" size={Math.min(19, w * 0.046)} color={C.navy}>Geprüfte Kuriere aus deiner Nähe.</T>
+        {!!areas?.length && (
+          <View accessibilityLabel={`Servicegebiet: ${areas.join(', ')}`} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: '#CFDCFA' }}>
+            <Icon name="pin" size={16} color={C.blue} /><T w="semibold" size={13.5} color={C.navy}>{areas.join(' · ')}</T>
+          </View>
+        )}
       </View>
     </ImageBackground>
-  );
-}
-
-/* ---------- So funktioniert BringMove ---------- */
-const STEPS: { label: string; icon: 'cart' | 'car' | 'done' | 'box' }[] = [
-  { label: 'Buchung\nerstellen', icon: 'cart' }, { label: 'Angebote\nerhalten', icon: 'car' }, { label: 'Kurier\nwählen', icon: 'done' }, { label: 'Lieferung\nerhalten', icon: 'box' },
-];
-export function Steps() {
-  return (
-    <View accessibilityLabel="So funktioniert BringMove: 1. Buchung erstellen, 2. Angebote erhalten, 3. Kurier wählen, 4. Lieferung erhalten" style={{ paddingHorizontal: 12, marginTop: -26 }}>
-      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 11, height: 2, backgroundColor: '#C9D7F5' }} />
-      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 50, height: 2, backgroundColor: '#DCE5F7' }} />
-      <View style={{ flexDirection: 'row' }}>
-        {STEPS.map((s, i) => (
-          <FadeIn key={s.label} delay={150 + i * 90} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}><T w="bold" size={12} color="#fff" style={{ lineHeight: 14 }}>{i + 1}</T></View>
-            <View style={{ height: 42, justifyContent: 'center', backgroundColor: '#F5F8FE', paddingHorizontal: 4 }}>
-              {s.icon === 'done' ? <IconFill name="ok" size={40} color={C.blue} /> : <Icon name={s.icon} size={36} color={C.blue} strokeWidth={2.2} />}
-            </View>
-            <T size={14} color={C.navy} center style={{ lineHeight: 17 }}>{s.label}</T>
-          </FadeIn>
-        ))}
-      </View>
-    </View>
   );
 }
 
 /* ---------- Hauptaktion ---------- */
 export function BookButton({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Jetzt Lieferung buchen"
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.blue, borderRadius: 14, minHeight: 66, paddingHorizontal: 18, gap: 12,
-        shadowColor: C.blue, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }, pressed && { transform: [{ scale: 0.98 }], backgroundColor: C.blueDark }]}>
-      <Icon name="box" size={28} color="#fff" strokeWidth={2.2} />
-      <View style={{ width: 1.5, height: 32, backgroundColor: 'rgba(255,255,255,0.55)' }} />
-      <T w="bold" size={19} color="#fff" style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Jetzt Lieferung buchen</T>
-      <Icon name="right" size={24} color="#fff" strokeWidth={2.6} />
-    </Pressable>
-  );
-}
-
-/* ---------- Registrierung ---------- */
-export function RegisterCards() {
-  const { width } = useWindowDimensions();
-  const stack = width < 350;
-  const card = (icon: 'user' | 'car', title: string, sub: string, role: 'customer' | 'driver', tint: boolean) => (
-    <Pressable key={role} onPress={() => router.push({ pathname: '/register', params: { role } })} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ flex: 1, borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: tint ? '#CFDCFA' : C.line, backgroundColor: tint ? '#EEF3FF' : '#fff', ...shadow }, pressed && { transform: [{ scale: 0.98 }] }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {icon === 'user' ? <IconFill name="user" size={34} color={C.navy} /> : <Icon name="car" size={36} color={C.navy} strokeWidth={2.2} />}
-        <View style={{ flex: 1 }} /><Icon name="right" size={20} />
-      </View>
-      <T w="bold" size={17} color={C.navy} style={{ lineHeight: 21 }}>{title}</T>
-      <T size={13.5} color={C.muted}>{sub}</T>
-    </Pressable>
-  );
-  return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
-        {card('user', 'Als Kunde registrieren', 'Kaufen, verkaufen, liefern lassen', 'customer', false)}
-        {card('car', 'Als Kurier registrieren', 'Zu Fuß, mit Rad oder Auto Geld verdienen', 'driver', true)}
-      </View>
-      <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
-        <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Jetzt Lieferung anfragen"
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.blue, borderRadius: 14, minHeight: 62, paddingHorizontal: 18, gap: 12,
+          shadowColor: C.blue, shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }, pressed && { transform: [{ scale: 0.98 }], backgroundColor: C.blueDark }]}>
+        <Icon name="box" size={26} color="#fff" strokeWidth={2.2} />
+        <T w="bold" size={19} color="#fff" style={{ flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Jetzt Lieferung anfragen</T>
+        <Icon name="right" size={24} color="#fff" strokeWidth={2.6} />
       </Pressable>
+      <T size={13.5} color={C.muted} center>Ohne Konto starten – anmelden musst du dich erst am Ende.</T>
     </View>
   );
 }
-export function LoginBlock() {
+
+/* ---------- Vertrauen: nur Dinge, die die App wirklich tut ---------- */
+const TRUST: { icon: IconName; label: string }[] = [
+  { icon: 'shield', label: 'Geprüfte\nKuriere' }, { icon: 'lock', label: 'Code &\nFotos' }, { icon: 'pin', label: 'Live-\nStandort' }, { icon: 'euro', label: 'Endpreis\nvorher' },
+];
+export function TrustRow() {
+  return (
+    <View accessibilityLabel="Geprüfte Kuriere, Code und Fotos bei Abholung und Übergabe, Live-Standort während der Fahrt, Endpreis vor der Buchung" style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 16, paddingVertical: 14, borderWidth: 1, borderColor: C.line }}>
+      {TRUST.map((t, i) => (
+        <View key={t.icon} style={{ flex: 1, alignItems: 'center', gap: 6, borderLeftWidth: i ? 1 : 0, borderLeftColor: C.line }}>
+          <Icon name={t.icon} size={26} color={C.blue} strokeWidth={2.2} />
+          <T w="medium" size={13} color={C.navy} center style={{ lineHeight: 16 }}>{t.label}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/* ---------- So funktioniert BringMove ---------- */
+const STEPS: { title: string; text: string; icon: IconName }[] = [
+  { title: 'Anfrage stellen', text: 'Was, von wo, wohin, wann', icon: 'doc' },
+  { title: 'Angebote vergleichen', text: 'Kuriere nennen ihren Preis', icon: 'euro' },
+  { title: 'Geliefert bekommen', text: 'Übergabe mit deinem Code', icon: 'box' },
+];
+export function Steps() {
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /><T size={15} color={C.muted}>Du hast bereits ein Konto?</T><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /></View>
-      <Pressable onPress={() => router.push('/login')} accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.navy, borderRadius: 12, minHeight: 58, paddingHorizontal: 22, backgroundColor: '#fff' }, pressed && { backgroundColor: C.soft2 }]}>
-        <Icon name="login" size={26} /><T w="bold" size={19} color={C.navy} center style={{ flex: 1 }}>Anmelden</T><Icon name="right" size={22} />
+      <T w="extrabold" size={22} color={C.navy}>So einfach geht’s</T>
+      <View accessibilityLabel="So funktioniert BringMove: 1. Anfrage stellen, 2. Angebote vergleichen, 3. Geliefert bekommen" style={{ flexDirection: 'row', gap: 8 }}>
+        {STEPS.map((s, i) => (
+          <View key={s.title} style={{ flex: 1, alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, paddingHorizontal: 6, borderWidth: 1, borderColor: C.line }}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name={s.icon} size={24} color={C.blue} strokeWidth={2.2} /></View>
+            <T w="bold" size={14} color={C.navy} center style={{ lineHeight: 18 }}>{i + 1}. {s.title}</T>
+            <T size={12.5} color={C.muted} center style={{ lineHeight: 16 }}>{s.text}</T>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* ---------- Für Kuriere und Unternehmen (einziger Einstieg auf der Startseite) ---------- */
+export function DriverPromo({ onPress }: { onPress: () => void }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 16, backgroundColor: '#FDF3E1', borderWidth: 1, borderColor: '#F3DDB5', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 124 }, pressed && { opacity: 0.92 }]}>
+        <Image source={CAR} style={{ width: 120, height: 124 }} resizeMode="cover" />
+        <View style={{ flex: 1, padding: 14, gap: 4 }}>
+          <T w="bold" size={18} color={C.navy}>Du fährst gern?</T>
+          <T size={13.5} color={C.ink}>Verdiene Geld mit Lieferungen in deiner Nähe – zu Fuß, mit Rad oder Auto.</T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Als Kurier registrieren</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
+        </View>
+      </Pressable>
+      <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 44 }}>
+        <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition oder Umzugsfirma? Hier registrieren</T>
       </Pressable>
     </View>
   );
 }
 
-/* ---------- Fahrerwerbung ---------- */
-export function DriverPromo({ onPress }: { onPress: () => void }) {
+/* ---------- Gut zu wissen: Gebiet, Ausschlüsse, Testphase, Hilfe ---------- */
+export function GoodToKnow({ areas, beta }: { areas?: string[]; beta?: boolean }) {
+  const line = (icon: IconName, text: string) => (
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}><Icon name={icon} size={18} color={C.muted} /><T size={14} color={C.ink} style={{ flex: 1 }}>{text}</T></View>
+  );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 16, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
-      <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
-      <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
-        <T w="bold" size={18} color={C.navy}>Als Kurier Geld verdienen?</T>
-        <T size={13.5} color={C.ink}>Entdecke Lieferaufträge in deiner Nähe und verdiene Geld – mit Auto, Fahrrad oder zu Fuß.</T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Jetzt Kurier werden</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
-      </View>
-    </Pressable>
+    <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: C.line }}>
+      <T w="bold" size={17} color={C.navy}>Gut zu wissen</T>
+      {!!areas?.length && line('pin', `Wir liefern aktuell in: ${areas.join(', ')}.`)}
+      {line('warn', 'Nicht erlaubt: Tiere, Lebensmittel, Medikamente, Gefahrstoffe, Waffen und Feuerwerk.')}
+      {beta && line('lock', 'BringMove ist in der Testphase: Ein Konto gibt es im Moment nur mit Einladungscode.')}
+      <Pressable onPress={() => router.push('/help')} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+        <Icon name="headset" size={18} color={C.blue} /><T w="semibold" size={14.5} color={C.blue} style={{ flex: 1 }}>Hilfe & häufige Fragen</T><Icon name="right" size={16} color={C.blue} />
+      </Pressable>
+    </View>
   );
 }
 
-/* ---------- Hilfe ---------- */
-export function HelpCard() {
+export function LegalLinks() {
   return (
-    <Card onPress={() => router.push('/help')} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 }}>
-      <Icon name="headset" size={34} color={C.navy} strokeWidth={2.2} />
-      <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Hilfe</T><T size={14}>Antworten auf deine Fragen</T></View>
-      <Icon name="right" size={22} />
-    </Card>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, rowGap: 6 }}>
+      {(['impressum', 'datenschutz', 'agb'] as const).map(k => (
+        <Pressable key={k} onPress={() => openLegal(k)} accessibilityRole="link" hitSlop={8}><T size={13.5} color={C.muted}>{LEGAL_LABEL[k]}</T></Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -195,15 +205,19 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
       <Icon name={icon} size={22} color={color} /><T w="medium" size={16.5} color={color} style={{ flex: 1 }}>{label}</T><Icon name="right" size={18} color={C.disabled} />
     </Pressable>
   );
+  const sep = (k: string) => <View key={k} style={{ height: 1, backgroundColor: C.line, marginVertical: 6 }} />;
   const guest = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.push('/market')), item('login', 'Anmelden', () => router.push('/login')),
+    item('box', 'Lieferung anfragen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.push('/market')),
+    sep('s1'),
+    item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Kurier registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
-    item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
+    item('briefcase', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
+    sep('s2'),
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz & meine Daten', () => router.push('/privacy')),
   ];
   const user = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
+    item('box', 'Lieferung anfragen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any)), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
     item('msg', 'Nachrichten', () => router.push({ pathname: '/inbox', params: { tab: 'messages' } })), item('bell', 'Benachrichtigungen', () => router.push({ pathname: '/inbox', params: { tab: 'notifications' } })),
     item('user', 'Profil', () => router.push('/customer/profile')), item('headset', 'Hilfe', () => router.push('/help')),
     item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),

@@ -30,12 +30,16 @@ Es gibt keine Beispieldaten: App, Demo und Server starten leer. Die automatische
 
 ## Startseite
 
-Die Startseite ist Landingpage und zentraler Einstieg (`app/src/components/StartPage.tsx`):
+Die Startseite ist Landingpage und zentraler Einstieg für Gäste (`app/src/components/StartPage.tsx`, Bausteine in `Start.tsx`). Aufbau seit 21.12.2026, mit einem einzigen Hauptziel:
 
-- **Header:** Menü, BringMove-Logo, Benachrichtigungen (nur angemeldet). **Hero:** „Du kaufst etwas. Wir bringen es zu dir.“ mit Darmstadt-Motiv und den 4 Schritten.
-- **„Jetzt Lieferung buchen“:** Gäste starten den bestehenden Buchungsablauf (Anfrage wird gespeichert, am Ende Anmeldung/Registrierung). Angemeldete Kunden buchen direkt, bei unvollständiger Registrierung zuerst die Identitätsprüfung.
-- **Als Kunde / Als Fahrer registrieren, Anmelden, Fahrerwerbung, Hilfe:** führen in die vorhandene Registrierung (Rolle vorausgewählt), Anmeldung und Hilfe – es gibt keine zweite Anmeldung.
-- **Angemeldete Kunden** sehen statt Registrierung und Anmeldung ihre nächste Aufgabe und die laufenden Aufträge (echte Daten, mit Status und Link zum Auftrag).
+- **Kopf:** Menü, Logo, „Anmelden“ oben rechts (angemeldet: Benachrichtigungen). **Hero:** „Du kaufst etwas? Wir bringen es zu dir.“, Unterzeile, Chip mit den freigeschalteten Gebieten (live aus `/api/service-areas`, nichts fest eingetragen).
+- **„Jetzt Lieferung anfragen“:** einziger Hauptknopf, darunter „Ohne Konto starten“. Gäste starten den bestehenden Buchungsablauf (Anfrage wird gespeichert, am Ende Anmeldung/Registrierung).
+- **Vertrauen** (`TrustRow`): Geprüfte Kuriere · Code & Fotos · Live-Standort · Endpreis vorher – nur, was die App wirklich tut.
+- **So einfach geht's** (`Steps`): 3 Schritte. **Weitere Möglichkeiten:** Fahrer mit Festpreis, Marktplatz (später Shops und Dienstleistungen als weitere Karten).
+- **Kurier-Bereich** (`DriverPromo`): einziger Einstieg „Als Kurier registrieren“ + Link für Speditionen/Umzugsfirmen. **Gut zu wissen** (`GoodToKnow`): Gebiet, nicht erlaubte Gegenstände, Hinweis Testphase (nur wenn `/api/meta.beta`), Hilfe. Darunter Impressum/Datenschutz/AGB.
+- **Menü** in drei Gruppen: Buchen (Lieferung anfragen, Fahrer mit Festpreis, Marktplatz) · Konto (Anmelden, Als Kunde/Kurier/Unternehmen registrieren) · Hilfe, Datenschutz. „Als Kunde registrieren“ steht nur im Menü (e2e-Helfer `register` öffnet dafür das Menü).
+- Jeder Baustein ist einzeln: Eine schlanke Variante (nur Anmelden/Registrieren) entsteht durch Weglassen in `StartPage.tsx`.
+- **Angemeldete Kunden** sehen stattdessen ihre Übersicht (`CustomerHome.tsx`) mit nächster Aufgabe und laufenden Aufträgen.
 
 Das Darmstadt-Bild und das Auto stammen aus dem Design-Entwurf. Für den Store-Start am besten durch lizenzierte Fotos ersetzen: `app/assets/images/brand/hero-darmstadt.jpg` und `promo-car.jpg`.
 

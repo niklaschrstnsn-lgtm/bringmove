@@ -34,10 +34,10 @@ test('Werbevideo-Bildschirme', async ({ page }) => {
   await open(page);
   await register(page, 'customer', { first: 'Lena', last: 'Becker', email: kunde });
   await verifyCustomer(page);
-  await expect(page.getByText('Jetzt Lieferung buchen').first()).toBeVisible();
+  await expect(page.getByText('Jetzt Lieferung anfragen').first()).toBeVisible();
   await shot(page, '01-start');
 
-  await page.getByText('Jetzt Lieferung buchen', { exact: true }).first().click();
+  await page.getByText('Jetzt Lieferung anfragen', { exact: true }).first().click();
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Bezeichnung', 'Samtsessel');
   await pick(page, SESSEL, () => page.getByText(/Fotos\s*hinzufügen/).filter({ visible: true }).last().click());
