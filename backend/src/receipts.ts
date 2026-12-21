@@ -11,6 +11,7 @@ import { paymentOut } from './payments.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { orderMoney } from './refunds.ts';
 import { feePercentOf } from './payouts.ts';
+import { tipOf } from './tips.ts';
 
 const name = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? `${u.first_name} ${u.last_name}` : '–'; };
 
@@ -38,6 +39,8 @@ export function receipt(orderId: string, userId: string) {
     ...(role === 'customer' && service > 0 ? { serviceFee: service } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
     ...(role === 'provider' ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
+    // Trinkgeld: freiwillig, 100 % an den Kurier, nicht Teil des Preises
+    tip: tipOf(o!.id)?.amount ?? null,
     payment: role === 'customer' ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
     ...(m.refunds.length ? {
       refunds: refundLines,

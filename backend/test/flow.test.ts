@@ -110,7 +110,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.equal((await call('GET', `/orders/${oid}/receipt`, c)).body.error, 'not_delivered');
   assert.equal((await call('POST', `/orders/${oid}/reveal-code`, c)).body.error, 'state');
   await call('POST', `/orders/${oid}/arrive-dropoff`, d);
-  r = await call('POST', `/orders/${oid}/reveal-code`, c); const deliveryCode = r.body.deliveryCode; assert.match(deliveryCode, /^\d{6}$/);
+  r = await call('POST', `/orders/${oid}/reveal-code`, c); const deliveryCode = r.body.deliveryCode; assert.match(deliveryCode, /^\d{4}$/, 'Übergabe-PIN ist 4-stellig');
   r = await call('POST', `/orders/${oid}/confirm-delivery`, d, { code: deliveryCode, photoIds: [await upload(d), await upload(d)] });
   assert.equal(r.body.status, 'delivered');
 

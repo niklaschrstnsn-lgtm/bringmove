@@ -12,6 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
+import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms } from './terms.ts';
 import { config } from './config.ts';
@@ -774,6 +775,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerEmailRoutes(app);
   registerCompanyRoutes(app);
   registerTeamRoutes(app);
+  registerTipRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);

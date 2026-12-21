@@ -266,15 +266,15 @@ export function Segmented<V extends string>({ options, value, onChange, big }: {
 }
 
 /* ---------- Codes ---------- */
-export function CodeInput({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: boolean }) {
+export function CodeInput({ value, onChange, error, length = 6 }: { value: string; onChange: (v: string) => void; error?: boolean; length?: number }) {
   const ref = useRef<any>(null);
   return (
     <Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
-      {Array.from({ length: 6 }).map((_, i) => (
+      {Array.from({ length }).map((_, i) => (
         <View key={i} style={[st.codeBox, value.length === i && { borderColor: C.blue }, error && { borderColor: C.red }]}><T w="bold" size={24} color={C.navy}>{value[i] ?? ''}</T></View>
       ))}
-      <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode"
-        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel="6-stelliger Code" />
+      <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" maxLength={length} autoComplete="one-time-code" textContentType="oneTimeCode"
+        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel={`${length}-stelliger Code`} />
     </Pressable>
   );
 }

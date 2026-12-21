@@ -144,7 +144,7 @@ export type Order = {
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | 'neighbor' | null } | null; wishPrice?: number | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null; cap?: number | null };
+  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | 'neighbor' | null } | null; wishPrice?: number | null; deliveryCodeLength?: number; tip?: { amount: number; at: number; test: boolean } | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null; cap?: number | null };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   assembly?: { kind: string; label: string } | null;
@@ -188,6 +188,8 @@ export type Claim = {
 };
 export type RefundLine = { at: number; amount: number; liability: string; liabilityLabel?: string; claim: Claim | { status: string; amount: number } | null };
 export type Earnings = {
+  /** Trinkgeld (100 % an den Kurier, getrennt vom Verdienst) */
+  tips?: { total: number; items: { title: string; amount: number; at: number; test: boolean }[] };
   available: number; held: number; inReview: number; offsetPending: number; minPayout: number; feePercent: number; totalEarned: number;
   /** Auszahlungsschutz: nicht auszahlbarer Teil (Testfahrten, Fahrten ohne echte Kundenzahlung) und ob der Schutz aktiv ist (Live-Betrieb) */
   notPayable?: number; guarded?: boolean;
@@ -196,6 +198,7 @@ export type Earnings = {
   payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null; claims: Claim[];
 };
 export type Receipt = {
+  tip?: number | null;
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };

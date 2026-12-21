@@ -1,3 +1,4 @@
+import { TipCard } from '@/components/Tip';
 import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
 import { Linking, Share, View } from 'react-native';
@@ -74,6 +75,7 @@ export default function OrderDetail() {
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
       {o.status === 'delivered' && !o.myRating && <Button label="Kurier bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
+      {o.status === 'delivered' && <TipCard o={o} test={o.payment?.test} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
       {o.driver?.id && <ReportUser userId={o.driver.id} orderId={o.id} name="Kurier" />}

@@ -182,7 +182,7 @@ export default function DriverHome() {
     return (
       <Screen header={header} onRefresh={refreshAll}>{greet}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
-        {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 6-stelligen Übergabe-Code geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
+        {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-PIN geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
         {r.delay?.status === 'pending' && <Info>{`Neue Ankunftszeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung des Kunden.`}</Info>}
         <SectionHeader title="Meine aktive Fahrt" />

@@ -20,6 +20,7 @@ function asText(r: Receipt) {
     `${r.service.title} (${r.service.category}, Größe ${r.service.size}${r.service.helpers ? `, inkl. ${r.service.helpers} Helfer` : ''})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
     `Anbieter: ${r.provider.name}${r.provider.company?.address ? `, ${r.provider.company.address}` : ''}`, `Kunde: ${r.customer.name}`, '',
     `Auftragspreis: ${money(r.price)}${r.serviceFee ? ` (inkl. ${money(r.serviceFee)} Servicepauschale)` : ''}`];
+  if (r.tip) lines.push(`Trinkgeld (100 % an den Kurier): ${money(r.tip)}`);
   if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
   if (r.role === 'provider') lines.push(`Vermittlungsprovision (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
   for (const x of r.refunds ?? []) lines.push(`Erstattung am ${dmy(x.at)}: −${money(x.amount)} (Verantwortung: ${x.liability})${x.claim ? `, Rückforderung ${money(x.claim.amount)}: ${x.claim.status}` : ''}`);
@@ -55,6 +56,7 @@ export default function ReceiptScreen() {
         <Line label="Auftragspreis" value={money(r.price)} strong={r.role === 'customer'} />
         {!!r.serviceFee && <T size={13} color={C.muted}>inkl. {money(r.serviceFee)} Servicepauschale</T>}
         {r.payment && <Line label={r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'} value={r.payment.label} />}
+        {!!r.tip && <Line label="Trinkgeld (100 % an den Kurier)" value={money(r.tip)} />}
         {r.role === 'provider' && <>
           <Line label={`Vermittlungsprovision (${r.feePercent} %)`} value={`−${money(r.fee)}`} />
           <Line label="Dein Verdienst" value={money(r.net)} strong={!r.current} />

@@ -495,6 +495,16 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-21-06-wish-price',
     up: db => { addCols(db, 'orders', ['wish_price_cents INTEGER']); addCols(db, 'offers', ['kind TEXT']); },
   },
+  {
+    // Trinkgeld nach der Lieferung (100 % an den Kurier), höchstens eins je Auftrag
+    id: '2026-12-21-07-order-tips',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_tips (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id), customer_id TEXT NOT NULL, driver_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), provider TEXT NOT NULL, provider_ref TEXT, test INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS order_tips_driver ON order_tips(driver_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

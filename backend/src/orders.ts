@@ -5,7 +5,7 @@ import { isPrivateFile } from './files.ts';
 import {
   ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
   fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
-  money, code6, secureCode6, shortName, hm, km, etaMinutes,
+  money, code6, secureCode6, secureCode4, shortName, hm, km, etaMinutes,
 } from './domain.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
@@ -23,6 +23,7 @@ import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, serviceCentsFor, privateCapCents } from './pricing.ts';
 import { withoutTrade, isNeighbor } from './trade.ts';
+import { tipOf } from './tips.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
@@ -117,6 +118,7 @@ export function orderView(o: Row, auth: Auth) {
     modes: orderModes(o, tripKm(o)), mode: (o.mode as Mode | null) ?? null, km: tripKm(o),
     // Wunschpreis als Lieferpreis (ohne Pauschale); Kunde sieht in der App zusätzlich den Endpreis
     wishPrice: o.wish_price_cents == null ? null : o.wish_price_cents / 100,
+    tip: o.status === 'delivered' && (isOwner || isDriver || auth.role === 'admin') ? tipOf(o.id) : null,
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
@@ -139,6 +141,7 @@ export function orderView(o: Row, auth: Auth) {
       drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
       customer: { id: o.customer_id, name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
+      deliveryCodeLength: String(o.delivery_code).length, // ältere Aufträge: 6 Stellen
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
       thread: `order:${o.id}`,
@@ -264,7 +267,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   tx(() => {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
-      oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
+      oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), secureCode4(), now()); // Abholcode 6-stellig, Übergabe-PIN 4-stellig
     run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ?, wish_price_cents = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, wish, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
@@ -544,7 +547,7 @@ export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew:
   if (o.status !== state) fail(409, 'state', field === 'pickup' ? 'Der Abholcode lässt sich nur entsperren, solange der Kurier am Abholort ist.' : 'Der Übergabecode lässt sich nur entsperren, solange der Kurier am Lieferort ist.');
   if (o[`${field}_attempts`] < MAX_CODE_ATTEMPTS) fail(409, 'not_locked', 'Dieser Code ist nicht gesperrt.');
   let code = '';
-  if (renew) do code = secureCode6(); while (code === o[`${field}_code`]);
+  if (renew) do code = field === 'pickup' ? secureCode6() : secureCode4(); while (code === o[`${field}_code`]);
   const label = field === 'pickup' ? 'Abholcode' : 'Übergabecode';
   tx(() => {
     // Bedingte Änderung: Ein zweiter, gleichzeitiger Versuch findet keine Sperre mehr und wird abgewiesen

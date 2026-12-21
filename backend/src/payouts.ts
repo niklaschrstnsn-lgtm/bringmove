@@ -93,7 +93,11 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
   }
   const lastWeekStart = addDays(monday, -7);
   const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
+  // Trinkgeld (tips.ts): 100 % an den Kurier, getrennt vom Verdienst – wird mit Mollie direkt weitergeleitet, nicht über die Auszahlung
+  const tipRows = all(`SELECT t.amount_cents, t.created_at, t.test, o.title FROM order_tips t JOIN orders o ON o.id = t.order_id WHERE t.driver_id = ? ORDER BY t.created_at DESC LIMIT 50`, auth.userId);
+  const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test })) };
   return {
+    tips,
     available: available / 100, held: held / 100, inReview: inReview / 100, notPayable: notPayable / 100, guarded,
     // Mit ausdrücklicher Zustimmung zur Verrechnung vorgemerkt (wird bei der nächsten Auszahlung abgezogen)
     offsetPending: consentedOffsets(auth.userId).reduce((s, x) => s + x.open, 0) / 100, minPayout: config.minPayoutCents / 100, feePercent: config.platformFeePercent,

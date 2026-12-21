@@ -89,3 +89,35 @@ test('Satz bleibt je Auftrag fest, auch wenn er sich nach der Buchung ändert', 
     assert.deepEqual({ ...o }, { fee_percent: 8, fee_cents: 320, driver_earning_cents: 3680 });
   } finally { config.platformFeePercent = 8; }
 });
+
+test('Trinkgeld nach der Lieferung: einmal, 1–50 €, 100 % an den Kurier, Verdienst unverändert', async () => {
+  const c = await customer(), d = await courier();
+  const oid = await bookAndDeliver(c, d, 30);
+  assert.equal((await call('POST', `/orders/${oid}/tip`, c.token, { amount: 60 })).body.error, 'validation');
+  assert.equal((await call('POST', `/orders/${oid}/tip`, d.token, { amount: 5 })).status, 403, 'nur der Kunde');
+  const r = await call('POST', `/orders/${oid}/tip`, c.token, { amount: 5 });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.tip.amount, 5);
+  assert.equal((await call('POST', `/orders/${oid}/tip`, c.token, { amount: 5 })).body.error, 'tip_exists');
+  const o = one('SELECT driver_earning_cents FROM orders WHERE id = ?', oid)!;
+  assert.equal(o.driver_earning_cents, 2760, 'Trinkgeld ändert den Verdienst aus dem Lieferpreis nicht');
+  const e = (await call('GET', '/driver/earnings', d.token)).body;
+  assert.equal(e.tips.total, 5);
+  assert.equal((await call('GET', `/orders/${oid}`, d.token)).body.tip.amount, 5);
+  assert.equal((await call('GET', `/orders/${oid}/receipt`, c.token)).body.tip, 5);
+  const { paymentSplit } = await import('../src/payments.ts');
+  const row = one('SELECT price_cents, service_cents, fee_percent FROM orders WHERE id = ?', oid)!;
+  assert.deepEqual(paymentSplit(row as any, 500), { customerCents: 3200, courierCents: 2760 + 500, platformCents: 240 + 200, tipCents: 500 });
+});
+
+test('Mollie ist vorbereitet, aber nicht angeschlossen: Buchen scheitert mit 503, kein Rückfall auf Testgeld', async () => {
+  const c = await customer(), d = await courier();
+  const oid = (await call('POST', '/orders', c.token, base())).body.id;
+  await call('POST', `/orders/${oid}/offer`, d.token, { price: 40 });
+  const f = (await call('GET', `/orders/${oid}/offers`, c.token)).body[0];
+  config.paymentProvider = 'mollie';
+  try {
+    const r = await call('POST', `/orders/${oid}/offers/${f.id}/accept`, c.token, { withdrawalConsent: true });
+    assert.equal(r.status, 503); assert.equal(r.body.error, 'payment_unavailable');
+    assert.equal(one('SELECT status FROM orders WHERE id = ?', oid)!.status, 'open');
+  } finally { config.paymentProvider = 'test'; }
+});

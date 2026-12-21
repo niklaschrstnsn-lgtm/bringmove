@@ -1,4 +1,4 @@
-/* Abholung bzw. Übergabe bestätigen: 6-stelliger Code + 2 Pflichtfotos */
+/* Abholung bzw. Übergabe bestätigen: Abholcode (6-stellig) bzw. Übergabe-PIN (4-stellig, ältere Aufträge 6) + 2 Pflichtfotos */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -14,7 +14,8 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const { run, busy, error, setError } = useAction();
   const left = isPick ? o.pickupAttemptsLeft ?? 3 : o.deliveryAttemptsLeft ?? 3;
   const locked = left <= 0;
-  const ok = code.length === 6 && photos.every(Boolean) && !locked;
+  const len = isPick ? 6 : o.deliveryCodeLength ?? 4;
+  const ok = code.length === len && photos.every(Boolean) && !locked;
   const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
   const submit = async () => {
     const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id) }),
@@ -31,8 +32,8 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   return (
     <Screen header={<HeaderSub title={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} right={<Bell />} />}>
       <Chip label={isPick ? 'Am Abholort' : 'Am Lieferort'} tone="blue" dot big wide />
-      <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-Code des Kunden eingeben'}</T>
-      <CodeInput value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
+      <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-PIN des Kunden eingeben'}</T>
+      <CodeInput length={len} value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
       <ErrorText>{locked ? 'Zu viele Fehlversuche. Bitte kontaktiere den Support.' : error}</ErrorText>
       <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>{tile(0, 'Gegenstand\ngesamt')}{tile(1, 'Zustand / Details')}</View>

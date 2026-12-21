@@ -130,6 +130,8 @@ export const money = (cents: number) => (cents / 100).toFixed(2).replace('.', ',
 export const code6 = () => String(100000 + Math.floor(Math.random() * 900000));
 /** 6-stelliger Code aus kryptografisch sicherem Zufall (für vom Support neu erzeugte Abhol- und Übergabecodes) */
 export const secureCode6 = () => String(randomInt(100000, 1000000));
+/** 4-stelliger Übergabe-PIN des Kunden (Eigentümer 21.12.2026); nach 3 Fehlversuchen gesperrt (MAX_CODE_ATTEMPTS) */
+export const secureCode4 = () => String(randomInt(1000, 10000));
 export const shortName = (first: string, last: string) => `${first} ${last.charAt(0)}.`;
 
 /** Luftlinie in km */

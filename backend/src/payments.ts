@@ -8,7 +8,12 @@
  *
  * Anbieter:
  *   - 'test' (Standard): Testmodus. Es fließt KEIN Geld. Kunde und Konsole sehen überall „Testzahlung“.
- *   - 'stripe': wird angeschlossen, sobald das Konto steht (STRIPE_SECRET_KEY). Bis dahin abgelehnt.
+ *   - 'stripe': abgelehnt (Stripe hat das Konto nicht freigegeben), bleibt gesperrt.
+ *   - 'mollie' (Mollie Connect for Marketplaces, geplant): noch nicht angeschlossen → 503. Vorgesehener Ablauf
+ *     („Delayed Routing“): Gesamtbetrag (Lieferpreis + Servicepauschale) beim Buchen einziehen und auf der Plattform
+ *     halten; erst nach der Übergabe-PIN aufteilen: Lieferpreis − Provision an das verbundene Konto des Kuriers,
+ *     Provision + Pauschale bleiben bei BringMove (paymentSplit). Trinkgeld geht vollständig an den Kurier.
+ *     Keine Barzahlung des Lieferpreises. Plan: docs/texte/RECHTSTEXTE_ENTWURF.md (Teil D).
  * Gespeichert wird immer der Kundenbetrag (Fahrerpreis + Servicepauschale) in Cent. */
 import { config } from './config.ts';
 import { all, one, run, id, now, type Row } from './db.ts';
@@ -36,7 +41,18 @@ const stripeProvider: Provider = {
   release: () => fail(503, 'payment_unavailable', 'Zahlungsanbieter nicht eingerichtet.'),
   refund: () => fail(503, 'payment_unavailable', 'Zahlungsanbieter nicht eingerichtet.'),
 };
-export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : testProvider);
+const mollieProvider: Provider = { ...stripeProvider, name: 'mollie' }; // vorbereitet, noch nicht angeschlossen
+// Unbekannte oder nicht angeschlossene Anbieter fallen NIE stillschweigend auf Testgeld zurück
+export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : config.paymentProvider === 'mollie' ? mollieProvider : testProvider);
+
+/** Aufteilung eines Auftrags (vorbereitet für Mollie Connect, Split nach der Übergabe-PIN):
+ *  Kunde zahlt Lieferpreis + Pauschale; Kurier erhält Lieferpreis − Provision (+ Trinkgeld 100 %);
+ *  BringMove behält Provision + Pauschale. Beträge in Cent, Provision mit dem festgeschriebenen Satz des Auftrags. */
+export function paymentSplit(o: { price_cents: number | null; service_cents?: number | null; fee_percent?: number | null }, tipCents = 0) {
+  const price = o.price_cents ?? 0, service = o.service_cents ?? 0;
+  const fee = Math.round(price * (o.fee_percent ?? config.platformFeePercent) / 100);
+  return { customerCents: price + service, courierCents: price - fee + tipCents, platformCents: fee + service, tipCents };
+}
 
 const latest = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
 
