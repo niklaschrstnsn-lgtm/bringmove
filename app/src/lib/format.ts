@@ -5,6 +5,8 @@ export const money = (n: number | null | undefined) => EUR.format(Number(n) || 0
 /** Uhrzeit und Datum immer in Darmstädter Zeit anzeigen (wie das Backend), nicht in der Zeitzone des Handys */
 export const hm = (ts: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ts);
 export const dmy = (ts: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).format(ts);
+/** „TT.MM.JJJJ, HH:MM Uhr“ in deutscher Zeit */
+export const dmyTime = (ts: number) => `${dmy(ts)}, ${hm(ts)} Uhr`;
 export const isoToDmy = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 export function ago(ts: number) {
   const m = Math.max(0, Math.round((Date.now() - ts) / MIN));

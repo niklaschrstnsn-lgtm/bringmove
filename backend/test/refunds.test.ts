@@ -8,14 +8,14 @@ import { join } from 'node:path';
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 process.env.ADMIN_KEY = 'k';
-// Nur für die Tests: Frist zur Stellungnahme (die echte Frist ist noch anwaltlich festzulegen, H-21)
+// Die meisten Tests nutzen eine verlängerte Frist (erlaubt: 7–90 Kalendertage); der Standard (7) hat eigene Tests
 const TEST_DAYS = 14;
 const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, testAccountId, TEST_PASSWORD } = await import('./fixtures.ts');
 const { one, all, run, id, now } = await import('../src/db.ts');
 const { hashPassword } = await import('../src/auth.ts');
 const { bookEarning } = await import('../src/payouts.ts');
-const { orderMoney } = await import('../src/refunds.ts');
+const { orderMoney, statementDueAt, STATEMENT_DAYS_DEFAULT } = await import('../src/refunds.ts');
 const { config } = await import('../src/config.ts');
 const app = await buildApp();
 createTestAccounts();
@@ -412,25 +412,58 @@ test('Zuordnung zu Auszahlungen: jede Auszahlung genau gedeckt, je Fahrt nie meh
   for (const o of [a, b, c]) checkBalance(o);
 });
 
-test('Stellungnahme vor Entscheidung: Frist muss festgelegt werden (kein erfundener Standard), Fahrer erfährt Fall, Betrag, Begründung und Frist', async () => {
+test('Stellungnahme vor Entscheidung: Standardfrist 7 Kalendertage, nur verlängern; Fahrer erfährt Fall, Betrag, Begründung und Frist', async () => {
   const d = await newDriver();
   const a = delivered(d.uid, 10000, 'Sessel Leder');
   const before = one('SELECT COUNT(*) n FROM order_refunds')!.n;
-  const r0 = await call('POST', `/staff/orders/${a}/refunds`, 'KEY', { reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss' });
-  assert.equal(r0.status, 400); assert.equal(r0.body.code ?? r0.body.error, 'statement_days');
-  assert.equal(one('SELECT COUNT(*) n FROM order_refunds')!.n, before, 'ohne Frist wird nichts erstattet oder gebucht');
-  for (const bad of [0, 91, 'abc']) assert.equal((await refund(a, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss', statementDays: bad })).status, 400);
-  // Ist ein Vorschlag konfiguriert (CLAIM_STATEMENT_DAYS), gilt er, wenn das Team nichts angibt
-  config.claimStatementDays = 10;
-  try { assert.equal((await call('POST', `/staff/orders/${a}/refunds`, 'KEY', { amount: 20, reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss' })).status, 200); }
-  finally { config.claimStatementDays = 0; }
+  // Kürzer als 7 Tage, mehr als 90 Tage oder keine ganze Zahl: abgelehnt, nichts wird erstattet oder gebucht
+  for (const bad of [0, 1, 6, 6.5, 91, 'abc']) {
+    const r = await refund(a, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss', statementDays: bad });
+    assert.equal(r.status, 400, `Frist ${bad}`); assert.equal(r.body.code ?? r.body.error, 'statement_days');
+  }
+  assert.equal(one('SELECT COUNT(*) n FROM order_refunds')!.n, before, 'ohne gültige Frist wird nichts erstattet oder gebucht');
+  // Ohne Angabe gilt der Standard: 7 Kalendertage, Ende 23:59 Uhr des 7. Folgetags
+  const t0 = now();
+  assert.equal((await call('POST', `/staff/orders/${a}/refunds`, 'KEY', { amount: 20, reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss' })).status, 200);
   const c = claimOf(a);
-  assert.ok(Math.abs(c.statement_due_at - (now() + 10 * 86400_000)) < 60_000);
+  assert.ok([statementDueAt(t0, 7), statementDueAt(now(), 7)].includes(c.statement_due_at));
+  assert.equal(STATEMENT_DAYS_DEFAULT, 7);
   const n = one(`SELECT * FROM notifications WHERE user_id = ? AND type = 'claim_review' ORDER BY created_at DESC`, d.uid)!;
   assert.match(n.body, /Sessel Leder/); assert.match(n.body, /18,00 €/); assert.match(n.body, /Zustellfoto zeigt Riss/); assert.match(n.body, /Stellung nehmen/);
-  assert.match(n.body, new RegExp(new Date(c.statement_due_at).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\./g, '\\.')));
+  assert.match(n.body, new RegExp(new Date(c.statement_due_at).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\./g, '\\.') + ', 23:59 Uhr'));
+  const ev = one(`SELECT text FROM claim_events WHERE claim_id = ? AND kind = 'opened'`, c.id)!;
+  assert.match(ev.text, /23:59 Uhr \(7 Kalendertage\)/);
   const out = (await call('GET', '/driver/claims', d.token)).body[0];
   assert.equal(out.statementOpen, true); assert.equal(out.canDecide, false); assert.equal(out.history[0].kind, 'opened');
+  // Konsole bekommt Standard, Minimum und Maximum
+  const info = (await call('GET', `/staff/orders/${a}/refunds`, 'KEY')).body;
+  assert.equal(info.statementDaysDefault, 7); assert.equal(info.statementDaysMin, 7); assert.equal(info.statementDaysMax, 90);
+});
+
+test('Frist verlängern: 8 und 90 Tage erlaubt, Ende jeweils 23:59 Uhr des letzten Tages', async () => {
+  for (const days of [8, 90]) {
+    const d = await newDriver();
+    const a = delivered(d.uid, 10000);
+    const t0 = now();
+    assert.equal((await refund(a, { reason: 'Schaden', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Riss', statementDays: days })).status, 200);
+    assert.ok([statementDueAt(t0, days), statementDueAt(now(), days)].includes(claimOf(a).statement_due_at));
+  }
+});
+
+test('Fristende: Tag der Information zählt nicht mit, 23:59:59 Uhr deutscher Zeit, auch über die Zeitumstellung', () => {
+  const berlin = (ts: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'medium' }).format(ts);
+  // Winterzeit: Mo 04.01.2027 00:05 Uhr (= 03.01. 23:05 UTC) → Mo 11.01.2027 23:59:59
+  assert.equal(berlin(statementDueAt(Date.UTC(2027, 0, 3, 23, 5), 7)), '11.01.27, 23:59:59');
+  // spät am Abend: 04.01.2027 23:50 Uhr → ebenfalls 11.01.2027 23:59:59 (Uhrzeit spielt keine Rolle)
+  assert.equal(berlin(statementDueAt(Date.UTC(2027, 0, 4, 22, 50), 7)), '11.01.27, 23:59:59');
+  // über die Umstellung auf Sommerzeit (28.03.2027): 25.03.2027 12:00 → 01.04.2027 23:59:59 MESZ
+  const s = statementDueAt(Date.UTC(2027, 2, 25, 11, 0), 7);
+  assert.equal(berlin(s), '01.04.27, 23:59:59'); assert.equal(s, Date.UTC(2027, 3, 1, 21, 59, 59));
+  // über die Umstellung auf Winterzeit (31.10.2027): 28.10.2027 → 04.11.2027 23:59:59 MEZ
+  const w = statementDueAt(Date.UTC(2027, 9, 28, 8, 0), 7);
+  assert.equal(berlin(w), '04.11.27, 23:59:59'); assert.equal(w, Date.UTC(2027, 10, 4, 22, 59, 59));
+  // Monats- und Jahreswechsel
+  assert.equal(berlin(statementDueAt(Date.UTC(2026, 11, 28, 10, 0), 7)), '04.01.27, 23:59:59');
 });
 
 test('Vor Fristablauf ohne Stellungnahme keine Entscheidung; nach Fristablauf passiert nichts automatisch', async () => {

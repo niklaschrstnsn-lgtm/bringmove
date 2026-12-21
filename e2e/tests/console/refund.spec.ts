@@ -82,10 +82,13 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
   await expect(page.getByRole('alert').filter({ hasText: /begründe die Zuordnung/ })).toBeVisible();
   await page.getByLabel(/Begründung der Zuordnung/).fill('Abholfotos ohne Schaden, Zustellfotos mit Kratzer');
-  // Frist für die Stellungnahme: keine feste Vorgabe (noch anwaltlich zu klären) – ohne Angabe abgelehnt
+  // Frist für die Stellungnahme: Standard 7 Kalendertage (vorbelegt), nur verlängern – kürzer wird abgelehnt
+  const days = page.getByLabel(/Frist für die Stellungnahme/).last();
+  await expect(days).toHaveValue('7');
+  await days.fill('5');
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: /Tage der Fahrer Zeit für eine Stellungnahme/ })).toBeVisible();
-  await page.getByLabel(/Frist für die Stellungnahme/).last().fill('14');
+  await expect(page.getByRole('alert').filter({ hasText: /mindestens 7 Kalendertage/ })).toBeVisible();
+  await days.fill('14');
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
   await expect(page.getByText('Rückforderung: In Prüfung – Stellungnahme möglich')).toBeVisible();
   await expect(page.getByText(/Noch erstattbar/).locator('xpath=following-sibling::dd[1]')).toHaveText('0,00 €');
