@@ -81,12 +81,12 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     </View>
     <Sheet visible={pick} onClose={() => setPick(false)} title="Was möchtest du machen?">
       <T color={C.muted}>Wähle aus, wie BringMove dir helfen soll.</T>
-      <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – geprüfte Kuriere holen es ab und liefern." onPress={() => choose('/customer/request')} />
+      <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – verifizierte Kuriere und Nachbarn aus deiner Nähe holen es ab und bringen es dir." onPress={() => choose('/customer/request')} />
       {market && <>
         <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
         <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
       </>}
-      <Choice icon="car" title="Auto-Kurier zum Festpreis" text="Feste Preise von Kurieren mit Auto – direkt buchen oder vorher anschreiben." onPress={() => choose('/listings')} />
+      <Choice icon="car" title="Kurier-Angebote durchstöbern" text="Preise von Kurieren direkt buchen oder anschreiben." onPress={() => choose('/listings')} />
       {!market && <Choice icon="tag" title="Marktplatz" text="Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung." soon />}
       <Choice icon="wrench" title="Dienstleistung buchen" text="Montage, Reinigung, Alltagshilfe." soon />
     </Sheet>

@@ -2,7 +2,7 @@
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
  * Entwurf des Eigentümers (21.12.2026): Kopf mit Darmstadt-Bild (Logo, Glocke, Profil, „Hallo …!“) · Suchfeld „Was soll
  * transportiert werden?“ (öffnet die Anfrage mit dieser Bezeichnung) · nächste Aufgabe · laufende Aufträge ·
- * „Schnell. Sicher. Lokal.“ · Sicherheit · Auto-Kurier zum Festpreis · „Bald“-Bereiche · Start-Region.
+ * „Schnell. Sicher. Lokal.“ · Sicherheit · Kurier-Angebote durchstöbern · „Bald“-Bereiche · Start-Region.
  */
 import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
@@ -34,14 +34,14 @@ export function MarketEntry() {
   );
 }
 
-/** Auto-Kurier zum Festpreis: Vorschau der ersten Angebote, sonst nur der Einstieg */
+/** Kurier-Angebote durchstöbern: Vorschau der ersten Angebote, sonst nur der Einstieg */
 export function ListingsPreview() {
   const q = useQuery({ queryKey: ['listings', ''], queryFn: () => get<Listing[]>('/listings') });
   const list = q.data ?? [];
   const entry = (
     <Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Auto-Kurier zum Festpreis</T><T size={13.5} color={C.muted}>{list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – direkt buchen oder anschreiben` : 'Direkt buchen oder vorher anschreiben'}</T></View>
+      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Kurier-Angebote durchstöbern</T><T size={13.5} color={C.muted}>{`${list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – ` : ''}Preise von Kurieren direkt buchen oder anschreiben`}</T></View>
       <Icon name="right" size={20} />
     </Card>
   );
@@ -49,7 +49,7 @@ export function ListingsPreview() {
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T w="bold" size={19} color={C.navy}>Auto-Kurier zum Festpreis</T>
+        <T w="bold" size={19} color={C.navy}>Kurier-Angebote durchstöbern</T>
         {list.length > 2 && <T w="semibold" size={14} color={C.blue} onPress={() => router.push('/listings')}>Alle {list.length} anzeigen</T>}
       </View>
       {list.slice(0, 2).map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MODE_ICON, ModeLine } from '@/components/Modes';
-import { openLegal, useTermsLive } from '@/lib/legal';
+import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
@@ -57,6 +57,7 @@ export default function Profile() {
         <Row icon="doc" label="Datenschutz & meine Daten" onPress={() => router.push('/privacy')} />
         {termsLive && <Row label="AGB" onPress={() => openLegal('agb')} />}
         <Row label="Impressum" onPress={() => openLegal('impressum')} />
+        {me?.role === 'customer' && showWithdrawal() && <Row label="Widerrufsbelehrung" onPress={() => router.push('/withdrawal')} />}
       </List>
       {group('Konto')}
       <List>

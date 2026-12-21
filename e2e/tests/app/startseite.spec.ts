@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap } from './helpers';
 
 // Startseiten nach dem Entwurf des Eigentümers (21.12.2026)
 test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', async ({ page }) => {
@@ -14,6 +14,14 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('Fahrrad blau');
   await expect(page.getByText('Fahrrad & Sport').filter({ visible: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Zurück', exact: true }).filter({ visible: true }).last().click();
+  // Widerrufsbelehrung im Profil (Demo: als Entwurf gekennzeichnet) und Texte im Anfragen-Sheet
+  await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
+  await tap(page, 'Widerrufsbelehrung');
+  await expect(page.getByText(/Entwurf – noch nicht rechtlich geprüft/).filter({ visible: true })).toBeVisible();
+  await back(page);
+  await btn(page, /^Anfragen:/).click();
+  await expect(page.getByText(/verifizierte Kuriere und Nachbarn aus deiner Nähe/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Kurier-Angebote durchstöbern' }).filter({ visible: true }).last()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
