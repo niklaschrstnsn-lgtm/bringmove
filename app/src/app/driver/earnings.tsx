@@ -9,7 +9,7 @@ import { CountUp, FadeIn, GrowBar } from '@/components/anim';
 import { C, F } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { get, post, type Claim, type ClaimStatus, type Earnings, type Payout } from '@/lib/api';
-import { dmy, isoToDmy, money } from '@/lib/format';
+import { dmy, dmyTime, isoToDmy, money } from '@/lib/format';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -38,7 +38,7 @@ function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void
       <T size={14}>Begründung: {c.reason}</T>
       {c.withheld > 0 && <T size={13} color={C.muted}>{money(c.withheld)} aus dem noch nicht ausgezahlten Verdienst dieser Fahrt{c.status === 'review' || c.status === 'disputed' ? ' werden bis zur Entscheidung zurückgehalten.' : '.'}</T>}
       {c.decisionNote && <T size={13} color={C.muted}>Entscheidung: {c.decisionNote}</T>}
-      {c.statementDueAt && !c.decidedAt && <T size={13} w="semibold" color={C.navy}>Stellungnahme möglich bis {dmy(c.statementDueAt)}</T>}
+      {c.statementDueAt && !c.decidedAt && <T size={13} w="semibold" color={C.navy}>Stellungnahme möglich bis {dmyTime(c.statementDueAt)}</T>}
       {(c.statements ?? []).map(s => <T key={s.id} size={13} color={C.muted}>{s.afterDecision ? 'Dein Widerspruch' : 'Deine Stellungnahme'} ({dmy(s.at)}): {s.text}{s.photos.length ? ` · ${s.photos.length} Foto${s.photos.length === 1 ? '' : 's'}` : ''}</T>)}
       {!(c.statements ?? []).length && c.disputeText && <T size={13} color={C.muted}>Dein Widerspruch: {c.disputeText}</T>}
       {c.status === 'confirmed' && c.open > 0 && <>

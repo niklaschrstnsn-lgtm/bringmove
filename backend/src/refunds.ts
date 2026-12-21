@@ -8,10 +8,12 @@
  *    (+ „Altfall“ für Erstattungen vor dieser Korrektur). Jede Änderung steht in refund_liability_log.
  *  - Der Fahrerverdienst bleibt unverändert, außer das Team ordnet die Verantwortung dem Fahrer zu. Dann entsteht eine
  *    Rückforderung (driver_claims) im Status „in Prüfung“ – sie ist keine endgültige Schuld. Der Fahrer wird über Fall, Betrag
- *    und Begründung informiert und kann innerhalb einer Frist (statement_due_at, je Fall vom Team festgelegt – noch keine
- *    feste Frist, siehe H-21) Stellung nehmen und Belege einreichen. Erst nach seiner Stellungnahme oder nach Fristablauf darf
+ *    und Begründung informiert und kann innerhalb einer Frist (statement_due_at) Stellung nehmen und Belege einreichen. Erst nach seiner Stellungnahme oder nach Fristablauf darf
  *    das Team entscheiden (mit Belegen, Begründung, Zeitstempel). Gegen eine Entscheidung kann er widersprechen → erneute Prüfung.
  *    Nach Fristablauf passiert nichts automatisch.
+ *  - Frist (Entscheidung Eigentümer 17./21.12.2026): 7 Kalendertage. Der Tag der Information zählt nicht mit, die Frist endet
+ *    am 7. Folgetag um 23:59 Uhr deutscher Zeit. Das Team darf nur verlängern (bis 90 Tage), nie verkürzen. Nach einem
+ *    Widerspruch gegen eine Entscheidung gibt es keine neue Frist. Zählweise anwaltlich noch zu prüfen (H-21, R-14).
  *  - Keine stille Verrechnung: Bereits ausgezahlte Beträge werden nie vom Guthaben abgezogen (kein negativer Kontostand).
  *    Eine Verrechnung mit späteren Auszahlungen gibt es nur nach ausdrücklicher Zustimmung des Fahrers für genau diese
  *    Forderung. Noch nicht ausgezahlter Verdienst DERSELBEN Fahrt wird während der Prüfung zurückgehalten.
@@ -37,16 +39,36 @@ export const CLAIM_LABEL: Record<string, string> = {
 };
 const OPEN_CLAIM = ['review', 'disputed'];          // noch nicht entschieden
 const SETTLED_PAID = ['settled_transfer', 'settled_offset']; // Geld ist geflossen – nicht mehr rückgängig zu machen
-const DAY = 86_400_000;
-/** Technische Obergrenze der Frist; die eigentliche Frist ist noch anwaltlich festzulegen (H-21) */
+/** Standardfrist für die Stellungnahme in Kalendertagen (Entscheidung Eigentümer 17.12.2026); kürzer geht nicht (21.12.2026) */
+export const STATEMENT_DAYS_DEFAULT = 7;
+/** Höchstens so weit darf das Team die Frist verlängern */
 export const STATEMENT_DAYS_MAX = 90;
-const dateDe = (ts: number) => new Date(ts).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
-/** Frist zur Stellungnahme aus der Anfrage des Teams (oder dem gesetzten Vorschlag CLAIM_STATEMENT_DAYS) – nie ein erfundener Standard */
+const BERLIN = 'Europe/Berlin';
+const dateDe = (ts: number) => new Date(ts).toLocaleDateString('de-DE', { timeZone: BERLIN, day: '2-digit', month: '2-digit', year: 'numeric' });
+/** „TT.MM.JJJJ, HH:MM Uhr“ in deutscher Zeit */
+export const dateTimeDe = (ts: number) => `${dateDe(ts)}, ${new Date(ts).toLocaleTimeString('de-DE', { timeZone: BERLIN, hour: '2-digit', minute: '2-digit' })} Uhr`;
+/** Abstand der deutschen Zeit zu UTC in ms zu einem Zeitpunkt (Sommer-/Winterzeit) */
+function berlinOffset(ts: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: BERLIN, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(ts).filter(x => x.type !== 'literal').map(x => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ts / 1000) * 1000;
+}
+/** Fristende: Der Tag der Information zählt nicht mit; Ende am `days`-ten Folgetag um 23:59:59 Uhr deutscher Zeit */
+export function statementDueAt(start: number, days: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: BERLIN, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(start).filter(x => x.type !== 'literal').map(x => [x.type, Number(x.value)]));
+  const local = Date.UTC(p.year, p.month - 1, p.day + days, 23, 59, 59); // Ende des Zieltags als „Ortszeit in UTC-Zahlen“
+  let t = local - berlinOffset(local);
+  t = local - berlinOffset(t); // zweiter Schritt: Offset zum tatsächlichen Zeitpunkt (Zeitumstellung)
+  return t;
+}
+/** Frist zur Stellungnahme: ohne Angabe 7 Kalendertage; das Team darf nur verlängern (8–90), nie verkürzen */
 function statementDays(b: { statementDays?: unknown }) {
-  const raw = b.statementDays ?? (config.claimStatementDays || null);
-  const d = Math.round(Number(raw));
-  if (raw == null || raw === '' || !Number.isFinite(d) || d < 1 || d > STATEMENT_DAYS_MAX)
-    fail(400, 'statement_days', `Bitte lege fest, wie viele Tage der Fahrer Zeit für eine Stellungnahme hat (1–${STATEMENT_DAYS_MAX}).`);
+  const raw = b.statementDays;
+  if (raw == null || raw === '') return STATEMENT_DAYS_DEFAULT;
+  const d = Number(raw);
+  if (!Number.isInteger(d) || d < STATEMENT_DAYS_DEFAULT || d > STATEMENT_DAYS_MAX)
+    fail(400, 'statement_days', `Die Frist für die Stellungnahme beträgt mindestens ${STATEMENT_DAYS_DEFAULT} Kalendertage. Verlängern ist bis ${STATEMENT_DAYS_MAX} Tage möglich.`);
   return d;
 }
 function claimEvent(claimId: string, kind: string, actor: string | null, text: string | null) {
@@ -206,18 +228,18 @@ function openClaim(staff: Staff | null, o: Row, r: Row, note: string, adjustPayo
   // Gab es zu dieser Erstattung schon eine (erlassene) Rückforderung, wird sie neu geprüft – nie eine zweite angelegt
   const prev = claimOfRefund(r.id);
   const cid = prev?.id ?? id('cl');
-  const due = now() + days * DAY;
+  const due = statementDueAt(now(), days);
   if (prev) run(`UPDATE driver_claims SET amount_cents = ?, withheld_cents = ?, status = 'review', reason = ?, evidence = NULL, decision_note = NULL, decided_by = NULL, decided_at = NULL,
       dispute_text = NULL, disputed_at = NULL, offset_consent_at = NULL, offset_consent_text = NULL, settled_at = NULL, settled_by = NULL, statement_due_at = ?, updated_at = ? WHERE id = ?`, rev.earning, plan.withheld, note, due, now(), cid);
   else run(`INSERT INTO driver_claims (id, user_id, order_id, refund_id, amount_cents, withheld_cents, status, reason, statement_due_at, created_at, updated_at) VALUES (?,?,?,?,?,?, 'review', ?, ?, ?, ?)`,
     cid, o.driver_id, o.id, r.id, rev.earning, plan.withheld, note, due, now(), now());
-  claimEvent(cid, 'opened', staff?.label ?? 'System', `${money(rev.earning)} · ${note} · Stellungnahme bis ${dateDe(due)} (${days} Tage)`);
+  claimEvent(cid, 'opened', staff?.label ?? 'System', `${money(rev.earning)} · ${note} · Stellungnahme bis ${dateTimeDe(due)} (${days} Kalendertage)`);
   const paidPart = rev.earning - plan.withheld;
   notify(o.driver_id, { orderId: o.id, type: 'claim_review', title: 'Erstattung: Prüfung einer Rückforderung', important: true, link: { screen: 'driver/earnings' },
     body: `Zu „${o.title}“ wurde dem Kunden Geld erstattet. Das Team prüft, ob du dafür verantwortlich bist (${money(rev.earning)}). Begründung: ${note}. `
       + (plan.withheld ? `${money(plan.withheld)} aus dieser Fahrt werden bis zur Entscheidung zurückgehalten. ` : '')
       + (paidPart ? `${money(paidPart)} wurden schon ausgezahlt – davon wird nichts automatisch verrechnet. ` : '')
-      + `Du kannst bis zum ${dateDe(due)} in der App Stellung nehmen und Belege (z. B. Fotos) einreichen. Vorher entscheidet das Team nicht.` });
+      + `Du kannst bis zum ${dateTimeDe(due)} in der App Stellung nehmen und Belege (z. B. Fotos) einreichen. Vorher entscheidet das Team nicht.` });
   return cid;
 }
 
@@ -340,7 +362,7 @@ export function confirmClaim(staff: Staff | null, claimId: string, b: { evidence
     if (!OPEN_CLAIM.includes(c!.status)) fail(409, 'state', 'Diese Rückforderung ist bereits entschieden.');
     // Erst nach Stellungnahme des Fahrers oder nach Ablauf seiner Frist – nie vorher
     if (c!.status === 'review' && c!.statement_due_at && now() < c!.statement_due_at)
-      fail(409, 'statement_pending', `Der Fahrer kann noch bis zum ${dateDe(c!.statement_due_at)} Stellung nehmen. Vorher kann nicht entschieden werden – erlassen ist jederzeit möglich.`);
+      fail(409, 'statement_pending', `Der Fahrer kann noch bis zum ${dateTimeDe(c!.statement_due_at)} Stellung nehmen. Vorher kann nicht entschieden werden – erlassen ist jederzeit möglich.`);
     const again = !!c!.decided_at; // erneute Prüfung nach Widerspruch
     let amount = c!.amount_cents;
     if (b.amountCents != null) {
@@ -474,7 +496,7 @@ export function registerRefundRoutes(app: FastifyInstance) {
     const pay = latestPayment(o!.id);
     const m = orderMoney(o!);
     return { ...m, refundable: pay && pay.status === 'captured' ? (pay.amount_cents - (pay.refunded_cents ?? 0)) / 100 : 0, payoutParts: payoutParts(o!.id),
-      statementDaysDefault: config.claimStatementDays || null, statementDaysMax: STATEMENT_DAYS_MAX,
+      statementDaysDefault: STATEMENT_DAYS_DEFAULT, statementDaysMin: STATEMENT_DAYS_DEFAULT, statementDaysMax: STATEMENT_DAYS_MAX,
       log: all(`SELECT l.* FROM refund_liability_log l JOIN order_refunds r ON r.id = l.refund_id WHERE r.order_id = ? ORDER BY l.id`, o!.id)
         .map(l => ({ refundId: l.refund_id, from: l.from_liability, to: l.to_liability, reason: l.reason, actor: l.actor, at: l.created_at })) };
   });

@@ -1034,11 +1034,11 @@
   const LIAB_COLOR = { unclear: 'orange', platform: 'blue', driver: 'red', customer: '', goodwill: 'green', legacy: '' };
   const CLAIM_COLOR = { review: 'orange', disputed: 'red', confirmed: 'orange', settled_order: 'green', settled_transfer: 'green', settled_offset: 'green', waived: '' };
   const CLAIM_EVENT = { opened: 'Fahrer informiert', statement: 'Stellungnahme des Fahrers', objection: 'Widerspruch des Fahrers', decision: 'Entscheidung', decision_again: 'Erneute Entscheidung', waived: 'Erlassen', transfer: 'Überweisung erhalten', offset_consent: 'Fahrer stimmt Verrechnung zu' };
-  // Frist für die Stellungnahme: legt das Team je Fall fest (Vorschlag aus CLAIM_STATEMENT_DAYS, sonst leer) – keine feste Frist, bis sie anwaltlich geklärt ist (H-21)
+  // Frist für die Stellungnahme: 7 Kalendertage (bis 23:59 Uhr des 7. Folgetags); das Team darf nur verlängern (Entscheidung 21.12.2026)
   const daysBox = (idAttr, d, sel) => {
-    const input = el('input', { id: idAttr, type: 'number', min: 1, max: d.statementDaysMax || 90, inputmode: 'numeric', value: d.statementDaysDefault || '' });
-    const box = el('div', { class: 'days-box', hidden: sel.value === 'driver' ? null : true }, el('label', { for: idAttr }, 'Frist für die Stellungnahme des Fahrers (Tage)'), input,
-      el('div', { class: 'muted small' }, 'Pflicht bei „Fahrer/Unternehmen“. Vorher entscheidet das Team nicht. Die angemessene Frist ist noch anwaltlich zu klären (H-21).'));
+    const input = el('input', { id: idAttr, type: 'number', min: d.statementDaysMin || 7, max: d.statementDaysMax || 90, inputmode: 'numeric', value: d.statementDaysDefault || 7 });
+    const box = el('div', { class: 'days-box', hidden: sel.value === 'driver' ? null : true }, el('label', { for: idAttr }, 'Frist für die Stellungnahme des Fahrers (Kalendertage)'), input,
+      el('div', { class: 'muted small' }, `Standard ${d.statementDaysDefault || 7} Kalendertage, endet um 23:59 Uhr des letzten Tages. Nur verlängern möglich (bis ${d.statementDaysMax || 90}). Vorher entscheidet das Team nicht.`));
     sel.addEventListener('change', () => { box.hidden = sel.value !== 'driver'; });
     return { box, value: () => sel.value === 'driver' ? Number(input.value) || undefined : undefined };
   };
