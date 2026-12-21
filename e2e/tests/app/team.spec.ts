@@ -16,7 +16,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await profile(page);
   await btn(page, 'Team verwalten').click();
   await expect(page.getByText('Dein Team').filter({ visible: true })).toBeVisible();
-  await fill(page, 'Name des Fahrers', 'Mia Muster');
+  await fill(page, 'Name des Kuriers', 'Mia Muster');
   await btn(page, 'Einladungscode erstellen').click();
   const codeEl = page.getByLabel(/^Einladungscode [A-Z0-9]{8}$/).filter({ visible: true }).first();
   await expect(codeEl).toBeVisible();
@@ -66,12 +66,12 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   // Unternehmen: Fahrt an Mia geben
   await login(page, firma);
   await profile(page);
-  await expect(page.getByText('1 Fahrer im Team').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('1 Kurier im Team').filter({ visible: true })).toBeVisible();
   await btn(page, 'Team verwalten').click();
   await expect(page.getByText('Einsatzbereit', { exact: true }).filter({ visible: true })).toBeVisible();
-  await btn(page, /Fahrer für „Teamschrank“/).click();
+  await btn(page, /Kurier für „Teamschrank“/).click();
   await btn(page, 'Mia Muster').click();
-  await expect(page.getByText('Fahrer eingeteilt').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Kurier eingeteilt').filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await logout(page);
 

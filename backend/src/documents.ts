@@ -49,7 +49,7 @@ export const removeDocumentFiles = (files: string[]) => files.forEach(removeFile
 
 /** Live-Selfie durch das Team prüfen: freigeben ('ok') oder ablehnen (wieder 'due', mit Grund) */
 export function reviewSelfie(uid: string, approve: boolean, reason?: string) {
-  const d = one('SELECT selfie_status FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
+  const d = one('SELECT selfie_status FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Kurier nicht gefunden.');
   if (d!.selfie_status !== 'checking') fail(409, 'state', 'Für dieses Konto liegt kein Selfie zur Prüfung vor.');
   if (approve) {
     run(`UPDATE drivers SET selfie_status = 'ok', last_selfie_at = ? WHERE user_id = ?`, now(), uid);

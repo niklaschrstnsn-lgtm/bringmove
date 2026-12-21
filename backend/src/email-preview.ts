@@ -25,26 +25,26 @@ const ev = (g: Group, label: string, type: string, title: string, body: string, 
   const m = eventMail(type, title, body)!; if (details) m.details = details; g.mails.push([label, renderMail(m)]);
 };
 const kunde = group('Kunden');
-ev(kunde, 'Fahrer steht fest (Unternehmen)', 'driver_assigned', 'Dein Fahrer steht fest', 'Mia M. von Team Transporte GmbH holt „Grauer Sessel“ ab.', order('24,50 €'));
-ev(kunde, 'Fahrer hat storniert', 'driver_cancelled', 'Fahrer hat storniert – deine Anfrage ist wieder offen', 'Du kannst ein anderes gültiges Angebot auswählen.', order('24,50 €'));
+ev(kunde, 'Kurier steht fest (Unternehmen)', 'driver_assigned', 'Dein Kurier steht fest', 'Mia M. von Team Transporte GmbH holt „Grauer Sessel“ ab.', order('24,50 €'));
+ev(kunde, 'Kurier hat storniert', 'driver_cancelled', 'Kurier hat storniert – deine Anfrage ist wieder offen', 'Du kannst ein anderes gültiges Angebot auswählen.', order('24,50 €'));
 ev(kunde, 'Code-Eingabe gesperrt', 'code_locked', 'Code-Eingabe gesperrt', 'Bei „Grauer Sessel“ wurde der Code dreimal falsch eingegeben. Der Support meldet sich.', order('24,50 €'));
 ev(kunde, 'Auftrag abgeschlossen', 'delivered', 'Auftrag abgeschlossen', 'Grauer Sessel wurde zugestellt. Wie war\'s?', order('24,50 €'));
 ev(kunde, 'Erstattung', 'refund', 'Zahlung erstattet', 'Für „Grauer Sessel“ wurden 24,50 € erstattet.', order('24,50 €'));
 ev(kunde, 'Identität bestätigt', 'identity_ok', 'Identität bestätigt', 'Deine Identität ist bestätigt. Du kannst jetzt Transporte buchen.');
 ev(kunde, 'Identität nicht bestätigt', 'identity_rejected', 'Identität nicht bestätigt', 'Bitte melde dich beim Support.');
 
-const fahrer = group('Fahrer & Unternehmen');
+const fahrer = group('Kurier & Unternehmen');
 ev(fahrer, 'Prüfung bestanden', 'verified', 'Prüfung erfolgreich', 'Willkommen bei BringMove! Du kannst jetzt online gehen.');
-ev(fahrer, 'Prüfung nicht bestanden', 'rejected', 'Fahrerprüfung nicht bestätigt', 'Das Foto der Führerschein-Rückseite ist nicht lesbar.');
-ev(fahrer, 'Konto gesperrt', 'suspended', 'Fahrerkonto vorübergehend gesperrt', 'Wegen einer offenen Klärung kannst du aktuell keine neuen Aufträge annehmen.');
+ev(fahrer, 'Prüfung nicht bestanden', 'rejected', 'Kurierprüfung nicht bestätigt', 'Das Foto der Führerschein-Rückseite ist nicht lesbar.');
+ev(fahrer, 'Konto gesperrt', 'suspended', 'Kurierkonto vorübergehend gesperrt', 'Wegen einer offenen Klärung kannst du aktuell keine neuen Aufträge annehmen.');
 ev(fahrer, 'Live-Selfie fällig', 'selfie_due', 'Live-Selfie fällig', 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.');
 ev(fahrer, 'Angebot angenommen', 'offer_accepted', 'Dein Angebot wurde angenommen', 'Grauer Sessel · Abholung 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis'));
 ev(fahrer, 'Direktbuchung', 'direct_booking', 'Neue Direktbuchung', 'Grauer Sessel · 10:00–12:00 Uhr · 25,00 € (Festpreis „Kleintransport Darmstadt“). Bitte bestätige oder lehne ab.', order('25,00 €', 'Dein Preis'));
-ev(fahrer, 'Teamfahrer: neue Fahrt', 'ride_assigned', 'Neue Fahrt für dich', 'Grauer Sessel · Darmstadt-Bessungen → Darmstadt-Kranichstein · 03.12.2026, 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis').slice(0, 3));
+ev(fahrer, 'Teamkurier: neue Fahrt', 'ride_assigned', 'Neue Fahrt für dich', 'Grauer Sessel · Darmstadt-Bessungen → Darmstadt-Kranichstein · 03.12.2026, 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis').slice(0, 3));
 ev(fahrer, 'Neuer Termin', 'rescheduled', 'Neuer Termin vereinbart', 'Grauer Sessel: 04.12.2026, 14:00–16:00 Uhr (Abholung)', order('22,50 €', 'Dein Preis').slice(0, 3));
 ev(fahrer, 'Kunde hat storniert', 'cancelled', 'Auftrag storniert', 'Grauer Sessel wurde vom Kunden storniert.', order('22,50 €', 'Dein Preis').slice(0, 3));
 ev(fahrer, 'Fahrt abgeschlossen', 'delivered', 'Fahrt abgeschlossen', 'Grauer Sessel wurde übergeben. 20,25 € verdient.', order('22,50 €', 'Dein Preis'));
-ev(fahrer, 'Nicht mehr im Team', 'team_removed', 'Nicht mehr im Team', 'Team Transporte GmbH hat dich aus dem Team genommen. Du kannst als selbstständiger Fahrer weitermachen.');
+ev(fahrer, 'Nicht mehr im Team', 'team_removed', 'Nicht mehr im Team', 'Team Transporte GmbH hat dich aus dem Team genommen. Du kannst als selbstständiger Kurier weitermachen.');
 ev(fahrer, 'Auszahlung überwiesen', 'payout_paid', 'Auszahlung überwiesen', '86,40 € wurden auf DE89 •••• 3000 überwiesen.');
 ev(fahrer, 'Auszahlung fehlgeschlagen', 'payout_failed', 'Auszahlung fehlgeschlagen', 'Die Bank hat die Überweisung abgelehnt. Bitte prüfe dein Auszahlungskonto. Der Betrag ist wieder verfügbar.');
 ev(fahrer, 'Auszahlungskonto geändert', 'payout_account', 'Auszahlungskonto geändert', 'Auszahlungen gehen ab jetzt auf DE89 •••• 3000. Warst du das nicht? Melde dich sofort beim Support.');
@@ -62,7 +62,7 @@ sammel.mails.push(['Zusammenfassung (ohne Push)', renderMail({
   after: ['Du bekommst diese Zusammenfassung, weil auf deinem Gerät keine Push-Mitteilungen aktiv sind. Abbestellen: Profil → Benachrichtigungen → „Zusammenfassung per E-Mail“.'],
 })]);
 sammel.mails.push(
-  ['Warteliste bestätigen (Fahrer)', renderMail(templates.waitlistConfirm('driver', 'Lea', 'beispiel-token', 'w_beispiel'))],
+  ['Warteliste bestätigen (Kuriere)', renderMail(templates.waitlistConfirm('driver', 'Lea', 'beispiel-token', 'w_beispiel'))],
   ['Start-Mail (Kunde)', renderMail(templates.launch('customer', 'Lea', 'w_beispiel'))],
   ['Start-Mail (Unternehmen)', renderMail(templates.launch('company', 'Lea', 'w_beispiel'))],
 );

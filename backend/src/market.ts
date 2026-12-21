@@ -13,7 +13,7 @@
  *   Bestätigt nur eine Seite, wird der Kauf nach 3 Tagen ohne Einspruch automatisch abgeschlossen.
  *   „Problem melden“ (disputed) stoppt alles, bis das Team entscheidet. Nach Abschluss bewerten sich beide.
  *   Ohne Bestätigung läuft eine Reservierung nach 7 Tagen ab (Erinnerung 2 Tage vorher).
- * - Sicherheit: Verkaufen und Kaufanfragen nur mit bestätigter Handynummer; verbotene Artikel werden abgelehnt;
+ * - Sicherheit: Kaufanfragen, Preisvorschläge und Chats nur mit bestätigter Handynummer (Inserieren und Entwürfe ohne); verbotene Artikel werden abgelehnt;
  *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
  *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
  */
@@ -132,6 +132,29 @@ const getPurchase = (pid: string) => one('SELECT * FROM purchases WHERE id = ?',
 const sellerActive = (uid: string) => !!one('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND blocked_at IS NULL', uid);
 const isLive = (i: Row) => i.status === 'active' && i.expires_at > now() && sellerActive(i.seller_id);
 const optAuth = (req: FastifyRequest): Auth | null => { if (!req.headers.authorization) return null; try { return requireAuth(req); } catch { return null; } };
+function blockedCheck(uid: string) {
+  const u = one('SELECT blocked_at FROM users WHERE id = ?', uid);
+  if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
+}
+const MAX_DRAFTS = 20;
+/** Entwurf: nur bekannte Felder, Texte gekürzt, Fotos nur eigene Uploads – Prüfung der Angaben erst beim Veröffentlichen */
+const DRAFT_FIELDS = ['kind', 'title', 'description', 'category', 'condition', 'priceType', 'price', 'zip', 'size', 'quantity', 'weight'];
+function parseDraft(uid: string, raw: unknown) {
+  const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of DRAFT_FIELDS) if (b[k] != null) out[k] = String(b[k]).slice(0, k === 'description' ? 2000 : 100);
+  for (const k of ['pickup', 'bringmove', 'trade']) if (typeof b[k] === 'boolean') out[k] = b[k];
+  if (b.attrs && typeof b.attrs === 'object') out.attrs = Object.fromEntries(Object.entries(b.attrs as Record<string, unknown>).slice(0, 30).map(([k, v]) => [k.slice(0, 40), String(v ?? '').slice(0, 100)]));
+  const ids = Array.isArray(b.imageIds) ? [...new Set(b.imageIds.map(String))].slice(0, MAX_IMAGES) : [];
+  out.imageIds = ids.filter(pid => one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, uid));
+  return JSON.stringify(out);
+}
+function draftOut(d: Row, full: boolean) {
+  const data = JSON.parse(d.data);
+  const imgs = (data.imageIds as string[]).map(pid => { const u = one('SELECT file FROM uploads WHERE id = ?', pid); return u ? { id: pid, url: uploadUrl(u.file)! } : null; }).filter(Boolean) as { id: string; url: string }[];
+  const base = { id: d.id, title: String(data.title ?? '').trim(), kind: data.kind === 'wanted' ? 'wanted' : 'offer', image: imgs[0]?.url ?? null, updatedAt: d.updated_at };
+  return full ? { ...base, data, images: imgs } : base;
+}
 function requirePhone(uid: string, what: string) {
   const u = one('SELECT phone_verified, blocked_at FROM users WHERE id = ?', uid);
   if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
@@ -416,7 +439,7 @@ function purchaseOut(p: Row, viewer: string) {
 
 /* ---------- Transport aus Kauf ---------- */
 const ACTIVE_ORDER = ['open', 'confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
-const ORDER_LABEL: Record<string, string> = { open: 'Fahrer werden gesucht', confirmed: 'Fahrer bestätigt', at_pickup: 'Fahrer ist bei dir', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
+const ORDER_LABEL: Record<string, string> = { open: 'Kuriere werden gesucht', confirmed: 'Kurier bestätigt', at_pickup: 'Kurier ist bei dir', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
 /** laufender (bzw. mit afterPickup: schon abgeholter) Transport zu einem Kauf */
 function activeTransport(p: Row, beforePickupOnly = false) {
   if (!p.transport_order_id) return null;
@@ -587,23 +610,23 @@ export function linkTransport(pid: string, orderId: string, slotEnd: number) {
   const o = one('SELECT win_date, win_slot FROM orders WHERE id = ?', orderId)!;
   event(pid, `Transport gebucht: Abholung ${o.win_date.split('-').reverse().join('.')}, ${o.win_slot} Uhr`);
   notify(p.seller_id, { type: 'market', important: true, link: { screen: 'market/purchase', params: { id: pid } }, title: 'Transport gebucht',
-    body: `Ein BringMove-Fahrer holt den Artikel am ${o.win_date.split('-').reverse().join('.')} zwischen ${o.win_slot} Uhr bei dir ab. Den Abholcode bekommst du per SMS, sobald ein Fahrer bestätigt ist.` });
+    body: `Ein BringMove-Kurier holt den Artikel am ${o.win_date.split('-').reverse().join('.')} zwischen ${o.win_slot} Uhr bei dir ab. Den Abholcode bekommst du per SMS, sobald ein Kurier bestätigt ist.` });
 }
 /* Statuswechsel des Transports im Kauf sichtbar machen; Zustellung = Käufer hat erhalten */
 orderListeners.push((o, what) => {
   if (!o.purchase_id) return;
   const p = one('SELECT * FROM purchases WHERE id = ?', o.purchase_id); if (!p) return;
   const link = { screen: 'market/purchase', params: { id: p.id } };
-  if (what === 'confirmed') { event(p.id, 'Fahrer für den Transport bestätigt'); notify(p.seller_id, { type: 'market', link, title: 'Fahrer bestätigt', body: `${userName(o.driver_id)} holt „${o.title}“ ab. Den Abholcode bekommst du per SMS – gib ihn erst bei der Übergabe weiter.` }); }
-  else if (what === 'picked_up') { event(p.id, 'Fahrer hat den Artikel abgeholt'); notify(p.seller_id, { type: 'market', link, title: 'Artikel abgeholt', body: `„${o.title}“ ist unterwegs zum Käufer. Bestätige „übergeben und bezahlt“, sobald du das Geld hast.` }); }
+  if (what === 'confirmed') { event(p.id, 'Kurier für den Transport bestätigt'); notify(p.seller_id, { type: 'market', link, title: 'Kurier bestätigt', body: `${userName(o.driver_id)} holt „${o.title}“ ab. Den Abholcode bekommst du per SMS – gib ihn erst bei der Übergabe weiter.` }); }
+  else if (what === 'picked_up') { event(p.id, 'Kurier hat den Artikel abgeholt'); notify(p.seller_id, { type: 'market', link, title: 'Artikel abgeholt', body: `„${o.title}“ ist unterwegs zum Käufer. Bestätige „übergeben und bezahlt“, sobald du das Geld hast.` }); }
   else if (what === 'delivered') {
     if (p.status !== 'accepted' || p.buyer_confirmed_at) return;
     tx(() => { run('UPDATE purchases SET buyer_confirmed_at = ? WHERE id = ?', now(), p.id); event(p.id, 'Transport zugestellt – Erhalt bestätigt'); if (p.seller_confirmed_at) completePurchase(p.id, 'both'); });
     notify(p.seller_id, { type: 'market', important: true, link, title: 'Artikel zugestellt', body: p.seller_confirmed_at ? `„${o.title}“ ist verkauft.` : `„${o.title}“ wurde dem Käufer zugestellt. Bestätige „übergeben und bezahlt“, sobald du das Geld hast – sonst gilt der Kauf in ${CONFIRM_DAYS} Tagen automatisch als abgeschlossen.` });
   } else if (what === 'cancelled' || what === 'expired') {
-    event(p.id, what === 'cancelled' ? 'Transport storniert' : 'Transport ohne Fahrer abgelaufen');
-    notify(p.seller_id, { type: 'market', link, title: what === 'cancelled' ? 'Transport storniert' : 'Kein Fahrer gefunden', body: `Der Transport für „${o.title}“ findet nicht statt. Der Käufer kann einen neuen buchen.` });
-    if (what === 'expired') notify(p.buyer_id, { type: 'market', link, title: 'Kein Fahrer gefunden', body: `Für „${o.title}“ hat sich kein Fahrer gemeldet. Buche einen neuen Transport oder sprich mit dem Verkäufer.` });
+    event(p.id, what === 'cancelled' ? 'Transport storniert' : 'Transport ohne Kurier abgelaufen');
+    notify(p.seller_id, { type: 'market', link, title: what === 'cancelled' ? 'Transport storniert' : 'Kein Kurier gefunden', body: `Der Transport für „${o.title}“ findet nicht statt. Der Käufer kann einen neuen buchen.` });
+    if (what === 'expired') notify(p.buyer_id, { type: 'market', link, title: 'Kein Kurier gefunden', body: `Für „${o.title}“ hat sich kein Kurier gemeldet. Buche einen neuen Transport oder sprich mit dem Verkäufer.` });
   }
 });
 
@@ -658,6 +681,7 @@ export function onAccountDeleted(uid: string) {
   for (const p of all(`SELECT * FROM purchases WHERE buyer_id = ? AND status IN ('requested','accepted','paid','disputed')`, uid)) cancelPurchase(p, uid, 'Der Käufer hat sein Konto gelöscht.');
   run(`UPDATE price_offers SET status = 'withdrawn', decided_at = ? WHERE buyer_id = ? AND status = 'pending'`, now(), uid);
   run('DELETE FROM favorites WHERE user_id = ?', uid);
+  run('DELETE FROM item_drafts WHERE user_id = ?', uid);
   run('DELETE FROM saved_search_hits WHERE search_id IN (SELECT id FROM saved_searches WHERE user_id = ?)', uid);
   run('DELETE FROM saved_searches WHERE user_id = ?', uid);
 }
@@ -841,8 +865,25 @@ export function registerMarketRoutes(app: FastifyInstance) {
     }));
   });
 
+  /* ---------- Entwürfe: unvollständige Inserate zwischenspeichern ---------- */
+  const myDraft = (uid: string, did: string) => one('SELECT * FROM item_drafts WHERE id = ? AND user_id = ?', did, uid) ?? fail(404, 'not_found', 'Entwurf nicht gefunden.');
+  app.get('/api/market/drafts', async req => { const a = requireAuth(req); return all('SELECT * FROM item_drafts WHERE user_id = ? ORDER BY updated_at DESC', a.userId).map(d => draftOut(d, false)); });
+  app.get('/api/market/drafts/:did', async req => { const a = requireAuth(req); return draftOut(myDraft(a.userId, P(req).did)!, true); });
+  app.post('/api/market/drafts', async req => {
+    const a = requireAuth(req); blockedCheck(a.userId);
+    const b = B(req); const data = parseDraft(a.userId, b.data ?? {});
+    const t = now();
+    if (b.id) { const d = myDraft(a.userId, String(b.id))!; run('UPDATE item_drafts SET data = ?, updated_at = ? WHERE id = ?', data, t, d.id); return draftOut(myDraft(a.userId, d.id)!, true); }
+    throttle('draftday:' + a.userId, 60, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Entwürfe angelegt. Morgen geht es weiter.');
+    if (one('SELECT COUNT(*) n FROM item_drafts WHERE user_id = ?', a.userId)!.n >= MAX_DRAFTS) fail(409, 'too_many', `Du kannst höchstens ${MAX_DRAFTS} Entwürfe speichern. Lösche einen alten Entwurf.`);
+    const did = id('dr'); run('INSERT INTO item_drafts (id, user_id, data, created_at, updated_at) VALUES (?,?,?,?,?)', did, a.userId, data, t, t);
+    return draftOut(myDraft(a.userId, did)!, true);
+  });
+  app.delete('/api/market/drafts/:did', async req => { const a = requireAuth(req); const d = myDraft(a.userId, P(req).did)!; run('DELETE FROM item_drafts WHERE id = ?', d.id); return { ok: true }; });
+
   app.post('/api/market/items', async req => {
-    const a = requireAuth(req); requireTerms(a.userId); requirePhone(a.userId, 'Artikel zu verkaufen');
+    // Inserieren geht ohne bestätigte Handynummer (Entscheidung Eigentümer 21.12.2026); gesperrte Konten bleiben ausgeschlossen
+    const a = requireAuth(req); requireTerms(a.userId); blockedCheck(a.userId);
     const f = parseItem(a.userId, B(req));
     throttle('itemday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Inserate aufgegeben. Morgen geht es weiter.');
     const active = one(`SELECT COUNT(*) n FROM items WHERE seller_id = ? AND status IN ('active','review','reserved') AND deleted_at IS NULL`, a.userId)!.n;
@@ -859,6 +900,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
       (f.imageIds as string[]).forEach((u, n) => run('INSERT INTO item_images (item_id, upload_id, position) VALUES (?,?,?)', iid, u, n));
       run('UPDATE items SET search_text = ? WHERE id = ?', searchText(f.title, f.description, f.category, f.attrs), iid);
     });
+    if (B(req).draftId) run('DELETE FROM item_drafts WHERE id = ? AND user_id = ?', String(B(req).draftId), a.userId); // Entwurf ist jetzt ein Inserat
     if (!review) { try { checkSavedSearches(); } catch { /* Suchaufträge dürfen das Einstellen nie scheitern lassen */ } }
     return itemDetail(getItem(iid)!, a.userId);
   });
@@ -1194,6 +1236,7 @@ function closeReports(itemId: string, status: 'dismissed' | 'actioned', note: st
 /* ---------- Datenauskunft ---------- */
 export function marketExport(uid: string) {
   return {
+    entwuerfe: all('SELECT * FROM item_drafts WHERE user_id = ? ORDER BY created_at', uid).map(d => ({ ...JSON.parse(d.data), angelegt: new Date(d.created_at).toISOString(), geaendert: new Date(d.updated_at).toISOString() })),
     suchauftraege: all('SELECT * FROM saved_searches WHERE user_id = ? ORDER BY created_at', uid).map(s => ({ name: s.name, suche: describeQuery(JSON.parse(s.query)), benachrichtigung: !!s.notify, angelegt: new Date(s.created_at).toISOString() })),
     inserate: all('SELECT * FROM items WHERE seller_id = ? ORDER BY created_at', uid).map(i => ({ id: i.id, titel: i.title, beschreibung: i.description, kategorie: i.category, zustand: CONDITIONS[i.condition], preis: i.price_cents / 100, preisart: i.price_type, stadtteil: place(i.zip)?.name ?? i.zip, status: i.deleted_at ? 'gelöscht' : i.status, angelegt: new Date(i.created_at).toISOString(), fotos: images(i.id), art: ITEM_KINDS[i.kind ?? 'offer'], anzahl: i.quantity ?? 1, tausch: !!i.trade, gewicht: i.weight, angaben: attrList(i.category, i.attrs) })),
     werbung: all('SELECT p.kind, p.amount_cents, p.test, p.created_at, p.ends_at, i.title FROM item_promotions p JOIN items i ON i.id = p.item_id WHERE p.user_id = ? ORDER BY p.created_at', uid)

@@ -5,7 +5,7 @@ import { useMe } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { patch } from '@/lib/api';
 const L: Record<string, string> = { middleName: 'Zweiter Vorname', email: 'E-Mail-Adresse', phone: 'Handynummer' };
-const H: Record<string, string> = { middleName: 'Optional. Erscheint nicht für Fahrer.', email: 'Du meldest dich danach mit der neuen Adresse an.', phone: 'Danach bestätigst du die neue Nummer per SMS-Code.' };
+const H: Record<string, string> = { middleName: 'Optional. Erscheint nicht für Kuriere.', email: 'Du meldest dich danach mit der neuen Adresse an.', phone: 'Danach bestätigst du die neue Nummer per SMS-Code.' };
 export default function Edit() {
   const { field } = useLocalSearchParams<{ field: string }>(); const me = useMe();
   const [v, setV] = useState(field === 'phone' ? '' : (me as any)[field] ?? ''); const { run, busy, error } = useAction();

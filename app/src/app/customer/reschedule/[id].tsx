@@ -17,7 +17,7 @@ export default function Reschedule() {
   if (!q.data) return <Screen header={<HeaderSub title="Neuer Termin" />}><Loading /></Screen>;
   const o = q.data, slots = availableSlots(dayToDate(day));
   const pickup = o.issue?.stage === 'pickup';
-  const save = async () => { if (await run(() => post(`/orders/${id}/reschedule`, { date: dayToDate(day), slot }), { title: 'Neuer Termin vereinbart', text: 'Der Fahrer ist informiert.' })) router.back(); };
+  const save = async () => { if (await run(() => post(`/orders/${id}/reschedule`, { date: dayToDate(day), slot }), { title: 'Neuer Termin vereinbart', text: 'Der Kurier ist informiert.' })) router.back(); };
   return (
     <Screen header={<HeaderSub title="Neuer Termin" />} footer={<Button label="Termin bestätigen" disabled={!slots.includes(slot)} loading={busy} onPress={save} />}>
       <T w="extrabold" size={26} color={C.navy}>{pickup ? 'Wann kann abgeholt werden?' : 'Wann bist du zu Hause?'}</T>
@@ -25,7 +25,7 @@ export default function Reschedule() {
       <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={day} onChange={d => { setDay(d); setSlot(''); }} />
       <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={slot} onChange={setSlot} disabled={s => !slots.includes(s)} />
       <ErrorText>{error}</ErrorText>
-      <T size={13} color={C.muted}>{pickup ? 'Kläre den Termin am besten vorher kurz mit dem Verkäufer.' : 'Der Fahrer bringt den Gegenstand im neuen Zeitfenster vorbei.'}</T>
+      <T size={13} color={C.muted}>{pickup ? 'Kläre den Termin am besten vorher kurz mit dem Verkäufer.' : 'Der Kurier bringt den Gegenstand im neuen Zeitfenster vorbei.'}</T>
     </Screen>
   );
 }

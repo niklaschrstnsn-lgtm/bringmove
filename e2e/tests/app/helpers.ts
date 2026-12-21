@@ -42,7 +42,7 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
 
 export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
   if (kind === 'company') await page.getByRole('link', { name: /Hier registrieren/ }).filter({ visible: true }).last().click();
-  else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Fahrer registrieren');
+  else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Kurier registrieren');
   await expect(page.getByText('Konto erstellen').first()).toBeVisible();
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');

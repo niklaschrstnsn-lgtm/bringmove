@@ -17,7 +17,7 @@ test('Kunde fügt Kleinanzeigen-Link ein → Bezeichnung, Kategorie und Größe 
   await fill(page, 'Bezeichnung', 'Ecksofa');
   await fill(page, 'Link zur Anzeige (optional)', 'https://www.ebay.de/itm/Waschmaschine-Bosch/1234567');
   await expect(page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last()).toHaveValue('Ecksofa');
-  await expect(page.getByText(/^Link von eBay erkannt\. Der Fahrer/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/^Link von eBay erkannt\. Der Kurier/).filter({ visible: true })).toBeVisible();
   // Fremde Links werden abgelehnt
   await fill(page, 'Link zur Anzeige (optional)', 'https://example.com/sofa');
   await btn(page, /Weiter/).click();

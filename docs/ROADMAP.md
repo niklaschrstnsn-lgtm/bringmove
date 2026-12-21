@@ -1,6 +1,20 @@
 # BringMove – Roadmap
 
-> **Langfristig (06.12.2026):** Ausbau zur Kauf-/Verkaufs-/Transportplattform nach `docs/MASTERPLAN.md` – Reihenfolge: Transport-Start abschließen → Fundament → Marktplatz mit privater Zahlung → Transport aus Kauf → Plattformzahlung → Händler → Monetarisierung.
+> **Verbindliche Reihenfolge (Eigentümer, 21.12.2026) – gilt vor allen älteren Reihenfolgen in dieser Datei:**
+>
+> | Phase | Inhalt | Beispiele aus dem Bestand |
+> |---|---|---|
+> | **1** | **Bestehenden Transportbereich stabilisieren und startfähig machen** | P0 unten (Recht, Zahlungsanbieter Mollie, echte Geräte), Gebührenumstellung auf 8 % erst nach dokumentierter und freigegebener Regel (`GEBUEHRENMODELL_8_PROZENT_ENTWURF.md`), Stellungnahmefrist 7 Tage, Darmstadt-Pilot |
+> | 2 | Marktplatz verbessern und Händleranbindung ausbauen | Marktplatz-Plattformzahlung mit echtem Anbieter, Händlerprofile (`business.ts`), Website PR #121 (Warteliste „Geschäft“) |
+> | 3 | Eigene BringMove-Shops entwickeln | Shop-Abo-Stufen (`IDEEN_KURIER_SHOPS_FOTOS.md` Teil 2), Shop-Seite aus `ALL_IN_ONE_GESAMTPLAN.md` |
+> | 4 | Weitere Dienstleistungen, Montage und Alltagshilfe | eigenständige Monteure, Reinigung, Garten, Alltagshilfe (`ALL_IN_ONE_GESAMTPLAN.md`) |
+> | 5 | KI-Funktionen für Kunden, schrittweise | KI-Assistent, Fotoerkennung – nur nach dem Codewort VERSCHMELZEN (`VERSCHMELZEN.md`) |
+>
+> Eine spätere Phase beginnt nicht auf Kosten einer früheren. Jede Umsetzung braucht eine eigene, ausdrückliche Freigabe des Eigentümers (Freigaberegeln 21.12.2026, `DECISIONS.md`); diese Tabelle ist keine Freigabe.
+>
+> **Markteintritt (21.12.2026):** Warteliste bundesweit, operativer Pilot zunächst nur in Darmstadt. Bundesweite Verfügbarkeit ist nicht beschlossen; Werbung und Anbieterkommunikation nennen die tatsächliche Verfügbarkeit.
+
+> **Langfristig (06.12.2026, Reihenfolge abgelöst durch die Tabelle oben):** Ausbau zur Kauf-/Verkaufs-/Transportplattform nach `docs/MASTERPLAN.md` – Reihenfolge: Transport-Start abschließen → Fundament → Marktplatz mit privater Zahlung → Transport aus Kauf → Plattformzahlung → Händler → Monetarisierung.
 >
 > **Stand 06.12.2026:** Marktplatz-MVP mit privater Zahlung (Phase 2) ist gebaut (Details `docs/PROJECT_STATUS.md`). Erledigt 06.12.2026: Suchaufträge, Fotos einzeln behalten, Umkreis-/Preis-/Zustandsfilter in der App, Kontaktdaten-Hinweis, Jobs, Servicegebiete, Foto-Metadaten. Offen ohne Anbindungen: FTS5 (sql.js in der Demo kann es nicht), Mehrfachrollen (bewusst später), Maße/Aufbau-Service, Verfügbarkeit der Fahrer.
 
@@ -43,7 +57,7 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 - Fahrerprofil: Einsatzgebiet (Stadtteile), Fahrzeugklasse (Kombi, Kleintransporter, Transporter), max. Größe S/M/L.
 - Markt filtert automatisch nach Fahrzeug passend zur Größe und nach Einsatzgebiet; Benachrichtigung nur an passende Fahrer.
 - ✅ Preisempfehlung (keine Garantie): Größe + Strecke (ab 4 km) + Helfer + Stockwerke; Mindestpreis 60 % des unteren Richtwerts + 8 € je Helfer (06.12.2026).
-- Wirtschaftlichkeit: bei 10 % Provision und z. B. 35 € Ø-Auftrag bleiben 3,50 € je Auftrag – Zahlungsgebühren (~1,5–3 %) davon abziehen. Kostendeckung erst bei hohem Volumen → Preis-/Provisionsmodell nach dem Pilot neu bewerten (Entscheidung Eigentümer).
+- Wirtschaftlichkeit: bei 10 % Provision und z. B. 35 € Ø-Auftrag bleiben 3,50 € je Auftrag – Zahlungsgebühren (~1,5–3 %) davon abziehen. Kostendeckung erst bei hohem Volumen → Preis-/Provisionsmodell nach dem Pilot neu bewerten (Entscheidung Eigentümer). *(Stand vor dem Provisionsmodell 8 % vom 17./21.12.2026; Neubewertung im Entwurf `GEBUEHRENMODELL_8_PROZENT_ENTWURF.md`.)*
 
 ### Weitere Produktpunkte
 - Gewicht/Maße als optionale Angaben, Zusatzleistungen (Stockwerk, Aufbau).
@@ -53,4 +67,5 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 ## P3 – Später
 - KI-Support für Nutzer (FAQ, Bedienhilfe, Fall vorbereiten; **keine** Entscheidungen zu Geld/Recht/Sperren, Eskalation an Menschen, nur eigene Daten des Nutzers). Braucht Kostenfreigabe (Claude API) → H-10.
 - Gutscheine, Marketing-Auswertung.
-- Expansion auf weitere Städte (Servicegebiet konfigurierbar statt fest in `domain.ts`).
+- Expansion auf weitere Städte nach erfolgreichem Darmstadt-Pilot und eigener Entscheidung (technisch vorbereitet: Servicegebiete in `serviceareas.ts`).
+- Ideen vom 21.12.2026 (nur Plan): „Kurier“ statt „Fahrer“, drei Abo-Stufen für Läden mit eigenem Shop, Fotoerkennung beim Inserieren → [IDEEN_KURIER_SHOPS_FOTOS.md](IDEEN_KURIER_SHOPS_FOTOS.md). KI-Teile erst nach VERSCHMELZEN.

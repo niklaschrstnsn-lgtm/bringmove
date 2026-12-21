@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
 import { Button, Check, ChoiceChips, ErrorText, Field, HeaderSub, Info, Loading, Screen, Segmented, Select, T } from '@/components/ui';
 import { PhotoEditor, type EditablePhoto } from '@/components/PhotoEditor';
 import { Icon } from '@/components/Icon';
@@ -11,7 +10,8 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { NO_EDIT, pickPhotos, preparePhoto, takePhoto, type Edit } from '@/lib/photos';
-import { ApiError, get, patch, post, type MarketAttrDef, type MarketItem, type MarketPriceType } from '@/lib/api';
+import { ApiError, get, patch, post, type MarketAttrDef, type MarketDraft, type MarketItem, type MarketPriceType } from '@/lib/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WEIGHTS } from '@/lib/format';
 import { usePlace } from '@/lib/places';
 import { ZipField } from '@/components/ZipField';
@@ -32,15 +32,29 @@ function PhotoTile({ p, n, onPress }: { p: EditablePhoto; n: number; onPress: ()
   );
 }
 
-export default function Sell() {
-  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
-  const existing = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`), enabled: !!id });
-  if (id && !existing.data) return <Screen header={<HeaderSub title="Inserat bearbeiten" />}><Loading /></Screen>;
-  return <SellForm item={existing.data} startKind={kind === 'wanted' ? 'wanted' : 'offer'} />;
+/** gespeicherter Entwurf → Formular (fehlende Felder bekommen die Startwerte) */
+function fromDraft(d: Record<string, any>, home?: string): Form {
+  const b = (k: string, dflt: boolean) => typeof d[k] === 'boolean' ? d[k] : dflt;
+  return { kind: d.kind === 'wanted' ? 'wanted' : 'offer', title: d.title ?? '', description: d.description ?? '', category: d.category ?? '', condition: d.condition ?? '',
+    priceType: ['fixed', 'negotiable', 'free'].includes(d.priceType) ? d.priceType : 'fixed', price: d.price ?? '', zip: d.zip ?? home ?? '',
+    size: ['S', 'M', 'L'].includes(d.size) ? d.size : '', pickup: b('pickup', true), bringmove: b('bringmove', true), quantity: d.quantity ?? '1', trade: b('trade', false),
+    weight: d.weight ?? '', attrs: d.attrs ?? {} };
 }
 
-function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' | 'wanted' }) {
+export default function Sell() {
+  const { id, kind, draft } = useLocalSearchParams<{ id?: string; kind?: string; draft?: string }>();
+  const existing = useQuery({ queryKey: ['market-item', id], queryFn: () => get<MarketItem>(`/market/items/${id}`), enabled: !!id });
+  const saved = useQuery({ queryKey: ['market-draft', draft], queryFn: () => get<MarketDraft>(`/market/drafts/${draft}`), enabled: !!draft && !id, gcTime: 0 });
+  if (id && !existing.data) return <Screen header={<HeaderSub title="Inserat bearbeiten" />}><Loading /></Screen>;
+  if (draft && !id && !saved.data) return <Screen header={<HeaderSub title="Entwurf" />}>{saved.error ? <ErrorText>Entwurf nicht gefunden.</ErrorText> : <Loading />}</Screen>;
+  return <SellForm key={saved.data?.id ?? 'neu'} item={existing.data} draft={saved.data} startKind={kind === 'wanted' ? 'wanted' : 'offer'} />;
+}
+
+function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: MarketDraft; startKind: 'offer' | 'wanted' }) {
   const { me, showToast } = useSession();
+  const qc = useQueryClient();
+  const [draftId, setDraftId] = useState(draft?.id);
+  const [savingDraft, setSavingDraft] = useState(false);
   const meta = useMarketMeta();
   const { run, busy, error } = useAction();
   const home = me?.homeAddress?.zip;
@@ -48,9 +62,11 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
     ? { kind: item.kind, title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType,
       price: item.priceType === 'free' || (item.kind === 'wanted' && !item.price) ? '' : String(item.price).replace('.', ','), zip: item.zip, size: item.size, pickup: item.pickup, bringmove: item.bringmove,
       quantity: String(item.quantity ?? 1), trade: !!item.trade, weight: item.weight ?? '', attrs: Object.fromEntries(Object.entries(item.attrs ?? {}).map(([k, v]) => [k, String(v)])) }
+    : draft?.data ? fromDraft(draft.data, home)
     : { kind: startKind, title: '', description: '', category: '', condition: '', priceType: 'fixed', price: '', zip: home ?? '', size: '', pickup: true, bringmove: true,
       quantity: '1', trade: false, weight: '', attrs: {} });
-  const [photos, setPhotos] = useState<EditablePhoto[]>(() => item ? item.images.map((uri, n) => ({ uri, src: uri, id: item.imageIds?.[n], edit: NO_EDIT })) : []);
+  const [photos, setPhotos] = useState<EditablePhoto[]>(() => item ? item.images.map((uri, n) => ({ uri, src: uri, id: item.imageIds?.[n], edit: NO_EDIT }))
+    : (draft?.images ?? []).map(p => ({ uri: p.url, src: p.url, id: p.id, edit: NO_EDIT })));
   const [photosChanged, setPhotosChanged] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [editing, setEditing] = useState<number | null>(null);
@@ -110,13 +126,28 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
       price: f.priceType === 'free' ? 0 : wanted && !f.price.trim() ? '' : price, zip: f.zip, size: f.size, pickup: f.pickup, bringmove: f.bringmove,
       quantity: qty, trade: f.trade, weight: f.weight || null, attrs };
     if (!item || photosChanged) body.imageIds = photos.map(p => p.id).filter(Boolean);
+    if (!item && draftId) body.draftId = draftId;
     const r = await run(() => item ? patch<MarketItem>(`/market/items/${item.id}`, body) : post<MarketItem>('/market/items', body));
     if (!r) return;
+    if (!item && draftId) void qc.invalidateQueries({ queryKey: ['market-drafts'] });
     showToast(r.status === 'review'
       ? { title: 'Inserat wird geprüft', text: 'Wir sehen es uns kurz an, bevor es sichtbar wird.' }
       : { title: item ? 'Inserat gespeichert' : wanted ? 'Gesuch veröffentlicht' : 'Inserat veröffentlicht', text: item ? undefined : wanted ? 'Wer den Artikel hat, kann dir jetzt schreiben.' : 'Käufer in deiner Nähe können es jetzt finden.' });
     // Neu und sofort sichtbar: direkt Werbung anbieten (Inserat-Seite öffnet das Angebot einmal)
     if (item) router.back(); else router.replace(r.status === 'active' ? `/market/item/${r.id}?boost=1` : `/market/item/${r.id}`);
+  }
+
+  // Entwurf: speichert auch unvollständige Angaben, ohne Prüfung – veröffentlicht wird erst mit „Veröffentlichen“
+  async function saveDraft() {
+    setSavingDraft(true);
+    try {
+      const r = await post<MarketDraft>('/market/drafts', { id: draftId, data: { ...f, imageIds: photos.map(p => p.id).filter(Boolean) } });
+      setDraftId(r.id);
+      void qc.invalidateQueries({ queryKey: ['market-drafts'] });
+      showToast({ title: 'Entwurf gespeichert', text: 'Du findest ihn unter Mein Marktplatz → Inserate.' });
+      router.back();
+    } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Entwurf konnte nicht gespeichert werden.' }); }
+    finally { setSavingDraft(false); }
   }
 
   const attrField = (d: MarketAttrDef) => d.type === 'select'
@@ -125,7 +156,8 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
 
   return (
     <Screen header={<HeaderSub title={item ? 'Inserat bearbeiten' : wanted ? 'Gesuch aufgeben' : 'Artikel verkaufen'} />}
-      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} onPress={save} /></View>}>
+      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} onPress={save} />
+        {!item && <Button kind="outline" label="Als Entwurf speichern" disabled={uploading > 0 || busy} loading={savingDraft} onPress={saveDraft} />}</View>}>
       <Segmented options={[{ value: 'offer' as const, label: 'Ich biete' }, { value: 'wanted' as const, label: 'Ich suche' }]} value={f.kind} onChange={v => setF(x => ({ ...x, kind: v, priceType: v === 'wanted' && x.priceType === 'free' ? 'negotiable' : x.priceType }))} />
       {wanted && <T size={13} color={C.muted}>Ein Gesuch zeigt anderen, was du suchst. Wer den Artikel hat, schreibt dir eine Nachricht. Foto und Budget sind freiwillig.</T>}
 
@@ -155,7 +187,7 @@ function SellForm({ item, startKind }: { item?: MarketItem; startKind: 'offer' |
       {attrDefs.length > 0 && <>
         <T w="bold" size={16} color={C.navy}>Angaben (optional)</T>
         {dims.length > 0 && <>
-          <T size={13} color={C.muted}>Maße in cm – Käufer und Fahrer sehen so sofort, ob es passt.</T>
+          <T size={13} color={C.muted}>Maße in cm – Käufer und Kuriere sehen so sofort, ob es passt.</T>
           <View style={{ flexDirection: 'row', gap: 8 }}>{dims.map(d => <View key={d.key} style={{ flex: 1 }}>{attrField(d)}</View>)}</View>
         </>}
         {otherAttrs.map(attrField)}

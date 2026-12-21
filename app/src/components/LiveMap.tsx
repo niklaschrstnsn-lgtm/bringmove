@@ -39,7 +39,7 @@ export function LiveMap({ pickup, drop, driver, heading, trail = [], route = [],
   const line = (l: [number, number][]) => l.map(([lat, lng]) => { const q = at({ lat, lng }); return `${q.x.toFixed(1)},${q.y.toFixed(1)}`; }).join(' ');
   const P = at(pickup), D = at(drop), V = driver ? at(driver) : null;
   return (
-    <View onLayout={onLayout} style={{ height, backgroundColor: '#E8EEF7', overflow: 'hidden' }} accessible accessibilityLabel={driver ? 'Karte mit dem aktuellen Standort des Fahrers' : 'Karte mit Abhol- und Lieferort'}>
+    <View onLayout={onLayout} style={{ height, backgroundColor: '#E8EEF7', overflow: 'hidden' }} accessible accessibilityLabel={driver ? 'Karte mit dem aktuellen Standort des Kuriers' : 'Karte mit Abhol- und Lieferort'}>
       {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
       {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
         {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.blue} strokeOpacity={0.45} strokeWidth={5} strokeDasharray="2 9" strokeLinecap="round" />}

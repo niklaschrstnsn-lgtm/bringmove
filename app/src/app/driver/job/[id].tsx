@@ -58,7 +58,7 @@ function JobBody({ o }: { o: Order }) {
         <Info tone="grey">{o.driver === undefined && o.customer ? 'Du hast diesen Auftrag erhalten.' : mine?.status === 'rejected' ? 'Der Kunde hat sich für ein anderes Angebot entschieden.' : 'Dieser Auftrag ist nicht mehr verfügbar.'}</Info>
         {o.customer && me?.company && o.status === 'confirmed' && <>
           <Row icon="user" label="Fährt" value={o.assignedTo?.name ?? 'Du (Firmenkonto)'} />
-          <Button label="Fahrer zuweisen" kind="outline" onPress={() => router.push('/driver/team')} />
+          <Button label="Kurier zuweisen" kind="outline" onPress={() => router.push('/driver/team')} />
         </>}
         {o.customer && !o.assignedTo && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
@@ -114,8 +114,8 @@ function DirectBooking({ o }: { o: Order }) {
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       <AdButton o={o} />
-      <Info>Lehnst du ab, wird die Anfrage für alle Fahrer in der Nähe sichtbar. Der Kunde wird informiert.</Info>
-      <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Fahrer sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
+      <Info>Lehnst du ab, wird die Anfrage für alle Kuriere in der Nähe sichtbar. Der Kunde wird informiert.</Info>
+      <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Kuriere sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
         <Field icon="doc" label="Grund für den Kunden (optional)" value={reason} onChangeText={setReason} placeholder="z. B. Kein Termin frei" />
       </Sheet>
     </Screen>

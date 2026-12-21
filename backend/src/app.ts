@@ -570,7 +570,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.get('/api/drivers/:did/reviews', async req => {
     requireAuth(req); const did = (req.params as any).did;
-    const pub = O.driverPublic(did) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
+    const pub = O.driverPublic(did) ?? fail(404, 'not_found', 'Kurier nicht gefunden.');
     // Freigabe: beide haben bewertet oder 14 Tage vergangen
     const reviews = all(`SELECT r.stars, CASE WHEN r.comment_hidden = 1 THEN NULL ELSE r.comment END AS comment, r.created_at, u.first_name, u.last_name FROM ratings r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = o.customer_id
       WHERE o.driver_id = ? AND r.from_role = 'customer' AND (EXISTS (SELECT 1 FROM ratings r2 WHERE r2.order_id = r.order_id AND r2.from_role = 'driver') OR r.created_at < ?) ORDER BY r.created_at DESC LIMIT 20`, did, now() - 14 * 86400_000)
@@ -710,8 +710,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     requireAdmin(req); const { uid, action } = req.params as any; const b = B(req);
     O.driverRow(uid);
     if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', verified_at = ?, reject_reason = NULL, case_id = NULL WHERE user_id = ?`, now(), uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
-    else if (action === 'reject') { const reason = str(b, 'reason', { max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, reason, uid); notify(uid, { type: 'rejected', title: 'Fahrerprüfung nicht bestätigt', body: reason, important: true }); }
-    else if (action === 'suspend') { run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, str(b, 'caseId', { optional: true }) || null, uid); notify(uid, { type: 'suspended', title: 'Fahrerkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
+    else if (action === 'reject') { const reason = str(b, 'reason', { max: 200 }); run(`UPDATE drivers SET verification = 'rejected', reject_reason = ?, online = 0 WHERE user_id = ?`, reason, uid); notify(uid, { type: 'rejected', title: 'Kurierprüfung nicht bestätigt', body: reason, important: true }); }
+    else if (action === 'suspend') { run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, str(b, 'caseId', { optional: true }) || null, uid); notify(uid, { type: 'suspended', title: 'Kurierkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
     else if (action === 'selfie-ok') reviewSelfie(uid, true);
     else if (action === 'selfie-reject') reviewSelfie(uid, false, b.reason);
     else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
@@ -761,7 +761,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
   registerJob('documents.cleanup', 'Datenschutz: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen', 6 * 3600_000, () => cleanupDocuments());
   registerJob('documents.orphans', 'Datenschutz: nie eingereichte Ausweis-/Selfie-Fotos nach 24 Stunden löschen', 3600_000, () => cleanupOrphanDocuments());
-  registerJob('locations.cleanup', 'Datenschutz: alte Fahrer-Standorte ohne laufende Fahrt löschen', 3600_000, () => O.cleanupLocations());
+  registerJob('locations.cleanup', 'Datenschutz: alte Kurier-Standorte ohne laufende Fahrt löschen', 3600_000, () => O.cleanupLocations());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
   // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf
@@ -799,7 +799,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
     app.get('/app/', async (_req, reply) => sendIndex(reply));
     app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
-      name: 'BringMove', short_name: 'BringMove', description: 'Transporte und Marktplatz – geprüfte Fahrer bringen deine Einkäufe.',
+      name: 'BringMove', short_name: 'BringMove', description: 'Transporte und Marktplatz – geprüfte Kuriere bringen deine Einkäufe.',
       start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1E40AF', lang: 'de',
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));

@@ -99,10 +99,10 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
     if (purchase) { const it = purchase.item, pk = purchase.pickup!;
       return { ...withHome, purchaseId: purchase.id, title: it.title.slice(0, 80), category: MARKET_CAT[it.category] ?? 'Sonstiges', size: it.size, value: String(purchase.price).replace('.', ','),
         pickupStreet: pk.street, pickupZip: it.zip, pickupFloor: pk.floor, pickupElevator: pk.elevator, sellerName: purchase.other?.name ?? '', sellerPhone: '', noSellerPhone: false,
-        notes: `Marktplatz-Kauf „${it.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.`, ...weightFromItem(it.weight, withHome.helpers) }; }
+        notes: `Marktplatz-Kauf „${it.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(it.weight, withHome.helpers) }; }
     // Marktplatz-Kauf: Artikel und Stadtteil des Verkäufers übernehmen
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
-      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Fahrer.`, ...weightFromItem(item.weight, withHome.helpers) };
+      value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers) };
     // Start mit Anzeigen-Link (z. B. /customer/request?ad=…): neue Anfrage, Vorschlag aus dem Link
     const start = ad && adGuess(ad) ? withAd(withHome, ad) : (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
@@ -154,13 +154,13 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
       const o = await publishDraft(r);
       await saveDraft(null); await refreshAll();
       if (purchase) {
-        showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Fahrer in der Nähe machen dir Angebote.' });
+        showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
         router.back();
       } else if (listing) {
-        showToast({ title: 'Buchung gesendet', text: `${listing.driver?.company ?? listing.driver?.name ?? 'Der Fahrer'} bestätigt sie in Kürze.` });
+        showToast({ title: 'Buchung gesendet', text: `${listing.driver?.company ?? listing.driver?.name ?? 'Der Kurier'} bestätigt sie in Kürze.` });
         router.dismissTo('/customer'); router.push(`/customer/order/${o.id}`);
       } else {
-        showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
+        showToast({ title: 'Anfrage veröffentlicht', text: 'Kuriere in deiner Nähe werden informiert.' });
         router.dismissTo('/customer');
       }
     } catch (e) {
@@ -190,12 +190,12 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
       {step === 1 && <>
-        <Title t="Gegenstand" s={purchase ? 'Das holt der Fahrer für dich ab.' : 'Was sollen wir für dich transportieren?'} />
+        <Title t="Gegenstand" s={purchase ? 'Das holt der Kurier für dich ab.' : 'Was sollen wir für dich transportieren?'} />
         {!purchase && <Soft style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="cart" size={22} color={C.blue} /><T w="bold" size={16} color={C.navy}>Online gekauft? Link einfügen</T></View>
           <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={(v: string) => { setAdNote(!!adGuess(v)?.title && (!r.title.trim() || (!!r.adUrl && r.title === adGuess(r.adUrl)?.title))); setR(x => (adGuess(v) ? withAd(x, v) : { ...x, adUrl: v })); }} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />
-          {adGuess(r.adUrl ?? '') ? <T size={13} color={C.green}>{`Link von ${adGuess(r.adUrl ?? '')!.site} erkannt.${adNote ? ' Bezeichnung, Kategorie und Größe haben wir vorgeschlagen – bitte prüfen.' : ''} Der Fahrer sieht Fotos und Maße in der Anzeige.`}</T>
-            : <T size={13} color={C.muted}>Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de. Der Fahrer sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen.</T>}
+          {adGuess(r.adUrl ?? '') ? <T size={13} color={C.green}>{`Link von ${adGuess(r.adUrl ?? '')!.site} erkannt.${adNote ? ' Bezeichnung, Kategorie und Größe haben wir vorgeschlagen – bitte prüfen.' : ''} Der Kurier sieht Fotos und Maße in der Anzeige.`}</T>
+            : <T size={13} color={C.muted}>Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de. Der Kurier sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen.</T>}
         </Soft>}
         {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
@@ -224,19 +224,19 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         {r.category === 'Möbel' && !listing && <>
           <T w="bold" size={16} color={C.navy}>Abbau und Aufbau</T>
           <ChoiceChips options={ASSEMBLY_OPTIONS} value={r.assembly ?? 'none'} onChange={set('assembly')} />
-          <T size={13} color={C.muted}>{(r.assembly ?? 'none') === 'none' ? 'Schrank, Bett oder Regal muss zerlegt werden? Der Fahrer baut es mit eigenem Werkzeug ab und am Ziel wieder auf (ca. 15 € je Seite). Keine Arbeiten an Strom-, Gas- oder Wasseranschlüssen.' : `${ASSEMBLY_LABEL[r.assembly!]} – der Fahrer bringt Werkzeug mit und rechnet es in seinem Angebot ein. Keine Arbeiten an Strom-, Gas- oder Wasseranschlüssen.`}</T>
+          <T size={13} color={C.muted}>{(r.assembly ?? 'none') === 'none' ? 'Schrank, Bett oder Regal muss zerlegt werden? Der Kurier baut es mit eigenem Werkzeug ab und am Ziel wieder auf (ca. 15 € je Seite). Keine Arbeiten an Strom-, Gas- oder Wasseranschlüssen.' : `${ASSEMBLY_LABEL[r.assembly!]} – der Kurier bringt Werkzeug mit und rechnet es in seinem Angebot ein. Keine Arbeiten an Strom-, Gas- oder Wasseranschlüssen.`}</T>
         </>}
-        <T size={13} color={C.muted}>{listing ? (listing.helpers ? `Bei diesem Angebot sind bis zu ${listing.helpers} Helfer im Festpreis enthalten.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.') : 'Für schwere oder sperrige Stücke bringt der Fahrer Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).'}</T>
+        <T size={13} color={C.muted}>{listing ? (listing.helpers ? `Bei diesem Angebot sind bis zu ${listing.helpers} Helfer im Festpreis enthalten.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.') : 'Für schwere oder sperrige Stücke bringt der Kurier Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).'}</T>
         <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.\nBringMove vermittelt nur – für den Gegenstand und seinen Wert bist du selbst verantwortlich.'}</Info>
       </>}
       {step === 2 && purchase && <>
         <Title t="Abholung" s="Vom Verkäufer freigegeben." />
         <Sum icon="pin" label="Abholadresse" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}${r.pickupFloor ? ` · ${r.pickupFloor}. Stock${r.pickupElevator ? ' mit Aufzug' : ''}` : ''}`} />
         <Sum icon="user" label="Verkäufer" value={`${r.sellerName} · Handynummer bestätigt`} />
-        <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode, sobald ein Fahrer bestätigt ist. Ändert er die Adresse, übernehmen wir sie automatisch.</Info>
+        <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode, sobald ein Kurier bestätigt ist. Ändert er die Adresse, übernehmen wir sie automatisch.</Info>
       </>}
       {step === 2 && !purchase && <>
-        <Title t="Abholung" s="Wo holt der Fahrer den Gegenstand ab?" />
+        <Title t="Abholung" s="Wo holt der Kurier den Gegenstand ab?" />
         <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="Straße und Hausnummer" error={errs.pickupStreet} />
         <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="PLZ" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
@@ -247,8 +247,8 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         {!r.noSellerPhone && <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />}
         <Check on={!!r.noSellerPhone} onPress={() => setR(x => ({ ...x, noSellerPhone: !x.noSellerPhone }))} label="Der Verkäufer möchte keine Handynummer angeben" />
         <Info>{r.noSellerPhone
-          ? 'Kein Problem: Nach der Bestätigung siehst du den 6-stelligen Abholcode in der App und schickst ihn dem Verkäufer selbst – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.'
-          : 'Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Fahrer die Abholung bestätigen. Die Nummer nutzen wir nur für diesen Auftrag.'}</Info>
+          ? 'Kein Problem: Nach der Bestätigung siehst du den 6-stelligen Abholcode in der App und schickst ihn dem Verkäufer selbst – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Kurier bei der Übergabe.'
+          : 'Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Kurier die Abholung bestätigen. Die Nummer nutzen wir nur für diesen Auftrag.'}</Info>
       </>}
       {step === 3 && <>
         <Title t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />
@@ -261,12 +261,12 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         <ZipHint zip={r.dropZip} />
         <Select icon="stairs" label="Stockwerk" value={String(r.dropFloor ?? 0)} onChange={(v: string) => set('dropFloor')(Number(v))} options={FLOORS} />
         {(r.dropFloor ?? 0) > 0 && <Check on={!!r.dropElevator} onPress={() => set('dropElevator')(!r.dropElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
-        <Field icon="doc" label="Hinweise für den Fahrer (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, 2. Stock" />
+        <Field icon="doc" label="Hinweise für den Kurier (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, 2. Stock" />
         <T w="bold" size={16} color={C.navy}>Abholzeitfenster</T>
         <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: slotsOn(d).includes(x.slot) ? x.slot : '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} />
         <ErrorText>{errs.slot}</ErrorText>
-        {sched && (sched.limited || sched.awayUntil) && <Info tone="grey">{`Der Anbieter fährt: ${sched.summary ?? ''}. Andere Zeiten sind ausgegraut.`}{!DAYS.some(d => slotsOn(d).length) ? ' In den nächsten Tagen ist kein passendes Zeitfenster frei – schreib dem Anbieter oder frag einen Transport für alle Fahrer an.' : ''}</Info>}
+        {sched && (sched.limited || sched.awayUntil) && <Info tone="grey">{`Der Anbieter fährt: ${sched.summary ?? ''}. Andere Zeiten sind ausgegraut.`}{!DAYS.some(d => slotsOn(d).length) ? ' In den nächsten Tagen ist kein passendes Zeitfenster frei – schreib dem Anbieter oder frag einen Transport für alle Kuriere an.' : ''}</Info>}
       </>}
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
@@ -282,17 +282,17 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon name="tag" size={22} color={C.blue} />
           <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Fahrer nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T>
+            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Kuriere nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T>
             {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 8, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
-          : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Fahrer nicht, wird deine Anfrage für alle Fahrer sichtbar.` : 'Fahrer sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
+          : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Kurier nicht, wird deine Anfrage für alle Kuriere sichtbar.` : 'Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
       </>}
       <Sheet visible={discard} onClose={() => setDiscard(false)} title="Anfrage verwerfen?" actions={<><Button label="Verwerfen" kind="danger" onPress={async () => { await saveDraft(null); setDiscard(false); router.dismissTo('/customer'); }} /><Button label="Weiter bearbeiten" kind="outline" onPress={() => setDiscard(false)} /></>}>
         <T>Deine Eingaben gehen verloren.</T>
       </Sheet>
       <Sheet visible={photoInfo} onClose={() => setPhotoInfo(false)} title="Warum Fotos?" actions={<Button label="Verstanden" onPress={() => setPhotoInfo(false)} />}>
-        <T>Fotos helfen Fahrern, Größe und Gewicht besser einzuschätzen – so bekommst du passendere Angebote. Bitte nur den Gegenstand fotografieren.</T>
+        <T>Fotos helfen Kurieren, Größe und Gewicht besser einzuschätzen – so bekommst du passendere Angebote. Bitte nur den Gegenstand fotografieren.</T>
       </Sheet>
     </Screen>
   );

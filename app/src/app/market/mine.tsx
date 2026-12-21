@@ -1,13 +1,14 @@
 /* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Empty, HeaderSub, LinkBtn, Loading, Screen, Segmented, T } from '@/components/ui';
+import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
 import { Badge, ItemGrid, PURCHASE_LABEL } from '@/components/ItemCard';
 import { C } from '@/lib/theme';
-import { get, type MarketCard, type Purchase } from '@/lib/api';
+import { del, get, type MarketCard, type MarketDraft, type Purchase } from '@/lib/api';
 import { dmy, money } from '@/lib/format';
 
 type Tab = 'items' | 'buying' | 'selling' | 'favorites';
@@ -27,14 +28,40 @@ function PurchaseRow({ p }: { p: Purchase }) {
   );
 }
 
+function DraftRow({ d, onDelete }: { d: MarketDraft; onDelete: () => void }) {
+  const name = d.title || (d.kind === 'wanted' ? 'Gesuch ohne Titel' : 'Inserat ohne Titel');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: C.line, borderRadius: 16, borderStyle: 'dashed' }}>
+      <Pressable onPress={() => router.push({ pathname: '/market/sell', params: { draft: d.id } })} accessibilityRole="button" accessibilityLabel={`Entwurf ${name} weiter bearbeiten`}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
+          {d.image ? <Image source={{ uri: d.image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="tag" size={22} color={C.muted} />}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T w="bold" size={15.5} color={C.navy} numberOfLines={1}>{name}</T>
+          <T size={13} color={C.muted}>Entwurf · zuletzt {dmy(d.updatedAt)} · weiter bearbeiten</T>
+        </View>
+      </Pressable>
+      <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={`Entwurf ${name} löschen`} hitSlop={8} style={{ padding: 6 }}><Icon name="trash" size={19} color={C.muted} /></Pressable>
+    </View>
+  );
+}
+
 export default function Mine() {
   const [tab, setTab] = useState<Tab>('items');
   const items = useQuery({ queryKey: ['market-mine'], queryFn: () => get<MarketCard[]>('/market/my/items'), enabled: tab === 'items' });
   const buying = useQuery({ queryKey: ['market-purchases', 'buyer'], queryFn: () => get<Purchase[]>('/market/purchases?role=buyer'), enabled: tab === 'buying' });
   const selling = useQuery({ queryKey: ['market-purchases', 'seller'], queryFn: () => get<Purchase[]>('/market/purchases?role=seller'), enabled: tab === 'selling' });
+  const qc = useQueryClient();
+  const { showToast } = useSession();
+  const drafts = useQuery({ queryKey: ['market-drafts'], queryFn: () => get<MarketDraft[]>('/market/drafts'), enabled: tab === 'items' });
+  const removeDraft = async (d: MarketDraft) => {
+    try { await del(`/market/drafts/${d.id}`); void qc.invalidateQueries({ queryKey: ['market-drafts'] }); showToast({ title: 'Entwurf gelöscht' }); }
+    catch { showToast({ title: 'Entwurf konnte nicht gelöscht werden.' }); }
+  };
   const favs = useQuery({ queryKey: ['market-favorites'], queryFn: () => get<MarketCard[]>('/market/favorites'), enabled: tab === 'favorites' });
   const open = (i: MarketCard) => router.push(`/market/item/${i.id}`);
-  const refetch = () => { void items.refetch(); void buying.refetch(); void selling.refetch(); void favs.refetch(); };
+  const refetch = () => { void items.refetch(); void drafts.refetch(); void buying.refetch(); void selling.refetch(); void favs.refetch(); };
   return (
     <Screen header={<HeaderSub title="Mein Marktplatz" />} onRefresh={refetch} refreshing={false}
       footer={tab === 'items' ? <View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => router.push({ pathname: '/market/sell', params: { kind: 'wanted' } })} /></View> : undefined}>
@@ -42,9 +69,13 @@ export default function Mine() {
       {tab === 'items' && <LinkBtn label="Gewerblich verkaufen? Händlerprofil" icon="doc" size={14} onPress={() => router.push('/market/business')} />}
       {tab === 'selling' && <LinkBtn label="Verkaufserlöse & Auszahlungskonto" icon="card" size={14} onPress={() => router.push('/market/payouts')} />}
       {tab === 'favorites' && <LinkBtn label="Meine Suchaufträge" icon="bell" size={14} onPress={() => router.push('/market/searches')} />}
+      {tab === 'items' && (drafts.data?.length ?? 0) > 0 && <View style={{ gap: 8 }}>
+        <T w="bold" size={16} color={C.navy}>Entwürfe ({drafts.data!.length})</T>
+        {drafts.data!.map(d => <DraftRow key={d.id} d={d} onDelete={() => removeDraft(d)} />)}
+      </View>}
       {tab === 'items' && (!items.data ? <Loading /> : items.data.length
         ? <><ItemGrid items={items.data} onOpen={open} showStatus />{items.data.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
-        : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkauf, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
+        : drafts.data?.length ? null : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkauf, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
       {tab === 'buying' && (!buying.data ? <Loading /> : buying.data.length ? buying.data.map(p => <PurchaseRow key={p.id} p={p} />)
         : <Empty icon="cart" title="Noch keine Käufe" text="Deine Kaufanfragen erscheinen hier." />)}
       {tab === 'selling' && (!selling.data ? <Loading /> : selling.data.length ? selling.data.map(p => <PurchaseRow key={p.id} p={p} />)

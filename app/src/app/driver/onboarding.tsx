@@ -88,7 +88,7 @@ export default function Onboarding() {
     <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
       {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>; })}</View>;
   return (
-    <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Fahrer werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
+    <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Kurier werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
       footer={<>{missingCompany.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missingCompany.join(', ')}</T>}<Button label={step < total ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < total} disabled={!valid} loading={busy} onPress={next} /></>}>
       {Steps}
       {resubmit && <Info tone="grey">{`Grund der Ablehnung: ${me.driver?.rejectReason}`}</Info>}
@@ -139,7 +139,7 @@ export default function Onboarding() {
         </Pressable>}
         {tradeStatus === 'later' && <><Info>Kein Problem: Du kannst deine Unterlagen schon einreichen. Freischalten können wir dich, sobald du die Gewerbeanmeldung in der App nachreichst.</Info><TradeGuide /></>}
         <Check on={insurance} onPress={() => setInsurance(!insurance)} label={car ? 'Mein Fahrzeug ist versichert. Vor meiner ersten Fahrt kläre ich mit meiner Versicherung, dass bezahlte Transporte und die Ladung abgedeckt sind.' : 'Ich habe eine private Haftpflichtversicherung. Vor meiner ersten Lieferung kläre ich, dass bezahlte Lieferungen und die Ladung abgedeckt sind.'} />
-        <Info tone="grey">Deine Einnahmen versteuerst du selbst. BringMove meldet Einnahmen von Fahrern, soweit gesetzlich vorgeschrieben, an das Bundeszentralamt für Steuern.</Info></>}
+        <Info tone="grey">Deine Einnahmen versteuerst du selbst. BringMove meldet Einnahmen von Kurieren, soweit gesetzlich vorgeschrieben, an das Bundeszentralamt für Steuern.</Info></>}
       <ErrorText>{error}</ErrorText>
     </Screen>
   );

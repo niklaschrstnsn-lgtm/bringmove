@@ -11,6 +11,7 @@ const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, TEST_ACCOUNTS, TEST_PASSWORD, testAccountId } = await import('./fixtures.ts');
 const { run, one, id, now } = await import('../src/db.ts');
 const { createStaff } = await import('../src/staff.ts');
+const { onAccountDeleted } = await import('../src/market.ts');
 const app = await buildApp();
 createTestAccounts();
 const call = async (method: string, url: string, token?: string, payload?: any) => { const r = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} }); return { status: r.statusCode, body: r.json() }; };
@@ -33,14 +34,11 @@ async function newUser(verified = false) {
 }
 const staff = async (email: string) => (await call('POST', '/staff/login', undefined, { email, password: TEST_PASSWORD })).body.token as string;
 
-test('Inserat: Pflichtangaben, verbotene Artikel, Handynummer nötig, Suche und Merkliste', async () => {
+test('Inserat: Pflichtangaben, verbotene Artikel, Suche und Merkliste', async () => {
   assert.equal((await call('POST', '/market/items', seller, item({ imageIds: [] }))).status, 400, 'ohne Foto');
   assert.equal((await call('POST', '/market/items', seller, item({ imageIds: [photo(1)] }))).status, 400, 'fremdes Foto');
   assert.equal((await call('POST', '/market/items', seller, item({ zip: '10115' }))).body.error, 'service_area');
   assert.equal((await call('POST', '/market/items', seller, item({ title: 'Schreckschusspistole' }))).body.error, 'prohibited');
-  run('UPDATE users SET phone_verified = 0 WHERE id = ?', testAccountId(0));
-  assert.equal((await call('POST', '/market/items', seller, item())).body.error, 'phone_required');
-  run('UPDATE users SET phone_verified = 1 WHERE id = ?', testAccountId(0));
 
   const it = (await call('POST', '/market/items', seller, item())).body;
   assert.equal(it.status, 'active'); assert.equal(it.images.length, 2); assert.equal(it.district, 'Darmstadt-Bessungen');
@@ -304,7 +302,7 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   assert.equal(row.pickup_street, 'Heinrichstraße 5'); assert.equal(row.pickup_floor, 2); assert.equal(row.purchase_id, p.id);
   assert.equal(row.seller_phone, one('SELECT phone FROM users WHERE id = ?', s.id)!.phone, 'Code-SMS geht an den Verkäufer');
   let view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
-  assert.equal(view.transportOrder.id, o.id); assert.equal(view.transportOrder.statusLabel, 'Fahrer werden gesucht');
+  assert.equal(view.transportOrder.id, o.id); assert.equal(view.transportOrder.statusLabel, 'Kuriere werden gesucht');
   assert.equal((await call('GET', `/market/purchases/${p.id}`, seller)).body.canBookTransport, false);
   assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'exists', 'nur ein Transport');
   assert.ok((await call('GET', '/notifications', s.token)).body.some((n: any) => n.title === 'Transport gebucht'));
@@ -325,7 +323,7 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, buyer, { code: acc.pickupCode, photoIds: [up(), up()] })).body.status, 'in_transit');
   view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
   assert.equal(view.canSharePickup, false, 'nach Abholung keine Adressänderung');
-  assert.ok(view.history.some((h: any) => h.text === 'Fahrer hat den Artikel abgeholt'));
+  assert.ok(view.history.some((h: any) => h.text === 'Kurier hat den Artikel abgeholt'));
   await call('POST', `/orders/${o.id}/arrive-dropoff`, buyer);
   const code = (await call('POST', `/orders/${o.id}/reveal-code`, seller)).body.deliveryCode;
   assert.equal((await call('POST', `/orders/${o.id}/confirm-delivery`, buyer, { code, photoIds: [up(), up()] })).body.status, 'delivered');
@@ -473,4 +471,41 @@ test('Plattformzahlung (Testmodus): 5 % Gebühr mind. 0,50 €, Geld bis zum Erh
   assert.equal((await call('GET', `/market/purchases/${p3.id}`, k.token)).body.payment.status, 'refunded');
   const free = await mk('Blumentöpfe', 0, { priceType: 'free' });
   assert.equal((await call('POST', `/market/items/${free.id}/buy`, k.token, { handover: 'pickup', paymentMode: 'platform' })).body.error, 'validation');
+});
+
+test('Inserieren ohne bestätigte Handynummer; Kaufen braucht sie weiter', async () => {
+  const u = await newUser(false);
+  const pid = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', pid, u.id, `${pid}.jpg`, 'image/jpeg', now());
+  assert.equal(one('SELECT phone_verified FROM users WHERE id = ?', u.id)!.phone_verified, 0);
+  const it = await call('POST', '/market/items', u.token, item({ title: 'Regal ohne Handy', imageIds: [pid] }));
+  assert.equal(it.status, 200, JSON.stringify(it.body)); assert.equal(it.body.status, 'active');
+  run('UPDATE users SET blocked_at = ? WHERE id = ?', Date.now(), u.id);
+  assert.equal((await call('POST', '/market/items', u.token, item({ kind: 'wanted', imageIds: [] }))).status, 403, 'gesperrt');
+});
+
+test('Entwürfe: speichern, ändern, nur eigene, Grenze, beim Veröffentlichen gelöscht, Datenauskunft, Kontolöschung', async () => {
+  const u = await newUser(false), other = await newUser(false);
+  // unvollständig geht, fremde Fotos und unbekannte Felder fallen weg
+  const d = await call('POST', '/market/drafts', u.token, { data: { title: 'Sofa', imageIds: [photo(0)], hack: 'x', pickup: true } });
+  assert.equal(d.status, 200); assert.equal(d.body.title, 'Sofa'); assert.deepEqual(d.body.images, []); assert.equal(d.body.data.hack, undefined); assert.equal(d.body.data.pickup, true);
+  const d2 = await call('POST', '/market/drafts', u.token, { id: d.body.id, data: { title: 'Sofa grau', category: 'moebel' } });
+  assert.equal(d2.body.id, d.body.id); assert.equal(d2.body.data.title, 'Sofa grau');
+  assert.equal((await call('GET', '/market/drafts', u.token)).body.length, 1);
+  assert.equal((await call('GET', `/market/drafts/${d.body.id}`, other.token)).status, 404, 'fremder Entwurf');
+  assert.equal((await call('POST', '/market/drafts', other.token, { id: d.body.id, data: { title: 'x' } })).status, 404);
+  assert.equal((await call('DELETE', `/market/drafts/${d.body.id}`, other.token)).status, 404);
+  assert.equal((await call('GET', '/me/export', u.token)).body.marktplatz.entwuerfe.length, 1, 'Datenauskunft');
+  // Grenze 20
+  for (let n = 1; n < 20; n++) assert.equal((await call('POST', '/market/drafts', u.token, { data: { title: `E${n}` } })).status, 200);
+  assert.equal((await call('POST', '/market/drafts', u.token, { data: {} })).body.error, 'too_many');
+  // Veröffentlichen löscht den Entwurf (nur den eigenen)
+  const it = await call('POST', '/market/items', u.token, item({ kind: 'wanted', imageIds: [], draftId: d.body.id }));
+  assert.equal(it.status, 200, JSON.stringify(it.body));
+  assert.equal((await call('GET', `/market/drafts/${d.body.id}`, u.token)).status, 404);
+  const od = (await call('POST', '/market/drafts', other.token, { data: { title: 'Bleibt' } })).body.id;
+  await call('POST', '/market/items', u.token, item({ kind: 'wanted', imageIds: [], draftId: od }));
+  assert.equal((await call('GET', `/market/drafts/${od}`, other.token)).status, 200, 'fremder Entwurf bleibt');
+  // Kontolöschung entfernt Entwürfe
+  onAccountDeleted(other.id);
+  assert.equal(one('SELECT COUNT(*) n FROM item_drafts WHERE user_id = ?', other.id)!.n, 0);
 });

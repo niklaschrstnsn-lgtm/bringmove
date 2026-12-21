@@ -18,7 +18,7 @@ function headline(status: string, t?: Track) {
     <T w="extrabold" size={26} color={C.navy}>ca. {t.remainingMin} Min.{t.remainingKm != null ? <T size={15} color={C.muted}>{`  · ${String(t.remainingKm).replace('.', ',')} km`}</T> : null}</T>
     {t.eta ? <T size={13} color={C.muted}>voraussichtlich {hm(t.eta)} Uhr</T> : null}</>;
   if (status === 'confirmed' || status === 'at_pickup') return <>
-    <T size={13} color={C.muted}>{status === 'at_pickup' ? 'Fahrer ist am Abholort' : 'Fahrer ist auf dem Weg zur Abholung'}</T>
+    <T size={13} color={C.muted}>{status === 'at_pickup' ? 'Kurier ist am Abholort' : 'Kurier ist auf dem Weg zur Abholung'}</T>
     <T w="extrabold" size={22} color={C.navy}>{status === 'confirmed' && t?.remainingMin != null ? `ca. ${t.remainingMin} Min. bis zur Abholung` : 'Abholung läuft'}</T></>;
   return <T w="extrabold" size={24} color={C.navy}>–</T>;
 }

@@ -13,7 +13,7 @@ import { LEGAL_FORMS } from '@/lib/company';
 type Kind = 'customer' | 'driver' | 'company';
 const KINDS: { kind: Kind; title: string; sub: string }[] = [
   { kind: 'customer', title: 'Als Kunde', sub: 'Kaufen, verkaufen und Transporte buchen' },
-  { kind: 'driver', title: 'Als Fahrer', sub: 'Mit deinem Auto Geld verdienen – kaufen und verkaufen geht auch' },
+  { kind: 'driver', title: 'Als Kurier', sub: 'Zu Fuß, mit dem Rad oder dem Auto liefern und Geld verdienen – kaufen und verkaufen geht auch' },
   { kind: 'company', title: 'Als Transportunternehmen', sub: 'Spedition, Kurierdienst, Umzugsfirma oder andere Transport-Dienstleister – auch mit Marktplatz' },
 ];
 
@@ -94,7 +94,7 @@ export default function Register() {
       <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={tried && missing.includes('Vorname') ? 'Bitte Vornamen angeben.' : undefined} />
       <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={tried && missing.includes('Nachname') ? 'Bitte Nachnamen angeben.' : undefined} />
       {!gs && <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined} />}
-      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Fahrer und Unternehmen Pflicht.' : undefined} />
+      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Kuriere und Unternehmen Pflicht.' : undefined} />
       {!gs && <><Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined} />
       <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
       <Field icon="lock" label="Passwort wiederholen" value={f.password2} onChangeText={set('password2')} secure autoCapitalize="none" error={tried && missing.includes('Passwort-Wiederholung') ? 'Die Passwörter stimmen nicht überein.' : undefined} /></>}
