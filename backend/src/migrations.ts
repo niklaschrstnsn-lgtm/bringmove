@@ -419,6 +419,20 @@ export const MIGRATIONS: Migration[] = [
       db.exec('ALTER TABLE orders ADD COLUMN pickup_code_renewed_at INTEGER');
     },
   },
+  {
+    // Marktplatz-Entwürfe: Inserat zwischenspeichern, auch unvollständig (Formular als JSON, nur für den Verfasser sichtbar)
+    id: '2026-12-21-01-item-drafts',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS item_drafts (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        data TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`);
+      db.exec('CREATE INDEX IF NOT EXISTS item_drafts_user ON item_drafts (user_id, updated_at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
