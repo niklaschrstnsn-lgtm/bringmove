@@ -14,7 +14,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await withPhoto(page, () => btn(page, 'Dein Fahrzeug').click());
   await fill(page, 'Titel', 'Kleintransport Darmstadt');
   await fill(page, 'Festpreis', '40');
-  await expect(page.getByText('Du erhältst 36,00 € nach 10 % Vermittlungsprovision.')).toBeVisible();
+  await expect(page.getByText('Du erhältst 36,80 € nach 8 % Vermittlungsprovision.')).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
   await logout(page);

@@ -21,8 +21,8 @@ import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
-import { customerCents, orderCustomerCents, serviceCents, privateCapCents } from './pricing.ts';
-import { withoutTrade } from './trade.ts';
+import { customerCents, orderCustomerCents, serviceCents, serviceCentsFor, privateCapCents } from './pricing.ts';
+import { withoutTrade, isNeighbor } from './trade.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
@@ -115,6 +115,8 @@ export function orderView(o: Row, auth: Auth) {
     direct: directOut(o, !!isOwner || auth.role === 'admin'),
     // Welche Transportarten den Auftrag übernehmen können, und womit der gebuchte Fahrer kommt
     modes: orderModes(o, tripKm(o)), mode: (o.mode as Mode | null) ?? null, km: tripKm(o),
+    // Wunschpreis als Lieferpreis (ohne Pauschale); Kunde sieht in der App zusätzlich den Endpreis
+    wishPrice: o.wish_price_cents == null ? null : o.wish_price_cents / 100,
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
@@ -159,7 +161,7 @@ function directOut(o: Row, forCustomer: boolean) {
   if (!l) return null;
   return { listingId: l.id, listingTitle: l.title, price: (forCustomer ? customerCents(l.price_cents) : l.price_cents) / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
 }
-const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, helpers: f.helpers ?? null, mode: f.mode ?? null, status: f.status, at: f.updated_at } : null;
+const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, helpers: f.helpers ?? null, mode: f.mode ?? null, kind: f.kind ?? null, status: f.status, at: f.updated_at } : null;
 /** „inkl. 1 Helfer“ / „inkl. 2 Helfer“ – leer ohne Helfer */
 export const helpersLabel = (n?: number | null) => n ? ` inkl. ${n} Helfer` : '';
 export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
@@ -255,6 +257,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
   if (b.listingId) requireWithdrawalConsent(b);
   const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot }) : null;
+  const wish = wishFrom(b, listing != null);
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
   const oid = id('o');
@@ -262,7 +265,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
       oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), code6(), now());
-    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, oid);
+    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ?, wish_price_cents = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, wish, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
@@ -273,6 +276,15 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   // sonst: Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
   else notifyNearby(getOrder(oid), 'new');
   return getOrder(oid);
+}
+
+/** Wunschpreis des Kunden (Lieferpreis ohne Pauschale): optional, 0 € (Nachbarschaftshilfe, nur Trinkgeld) oder 5–500 €,
+ *  auf 0,50 € gerundet. Bei Festpreis-Direktbuchung gilt der Festpreis. */
+function wishFrom(b: Record<string, any>, direct: boolean): number | null {
+  if (direct || b.wishPrice === undefined || b.wishPrice === null || b.wishPrice === '') return null;
+  const v = Number(String(b.wishPrice).replace(',', '.'));
+  if (!Number.isFinite(v) || v < 0 || v > 500 || (v > 0 && v < 5)) fail(400, 'wish_price', 'Dein Wunschpreis muss 0 € (Nachbarschaftshilfe) oder zwischen 5 und 500 € liegen.');
+  return Math.round(v * 2) * 50;
 }
 
 /** Zustimmung zum vorzeitigen Beginn der Vermittlungsleistung (Widerrufsrecht, § 356 Abs. 4 BGB) – Pflicht beim Buchen */
@@ -303,7 +315,7 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
     // Servicepauschale und Provisionssatz werden bei Bestätigung festgeschrieben – spätere Änderungen gelten nur für neue Buchungen
-    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, fee_percent = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCents(), config.platformFeePercent, now(), o.id);
+    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, fee_percent = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCentsFor(f.price_cents), config.platformFeePercent, now(), o.id);
     // Vereinbart ist die Helferzahl aus dem Angebot
     if (f.helpers != null) run('UPDATE orders SET helpers = ? WHERE id = ?', f.helpers, o.id);
     run('UPDATE orders SET mode = ? WHERE id = ?', f.mode ?? 'car', o.id);
@@ -440,24 +452,33 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   const mode = b.mode == null || b.mode === '' ? fits[0] : String(b.mode) as Mode;
   if (!fits.includes(mode)) fail(400, 'mode_mismatch', `Mit ${MODE_LABEL[mode] ?? 'dieser Transportart'} kannst du diesen Auftrag nicht übernehmen.`);
   if (o.direct_driver_id) fail(409, 'direct', o.direct_driver_id === auth.userId ? 'Das ist eine Direktbuchung zu deinem Festpreis. Bitte bestätige oder lehne sie ab.' : 'Dieser Auftrag ist nicht mehr verfügbar.');
-  const cents = Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
+  // Drei Wege (Eigentümer 21.12.2026): „Auftrag annehmen“ = zum Wunschpreis des Kunden (accept: true),
+  // „Gegenangebot senden“ = eigener Preis, Nachbarschaftshilfe = immer 0 € (nur Trinkgeld).
+  const neighbor = isNeighbor(auth.userId);
+  const accept = b.accept === true;
+  if (accept && o.wish_price_cents == null) fail(409, 'no_wish', 'Für diese Anfrage gibt es keinen Wunschpreis. Bitte nenne deinen Preis.');
+  const kind = neighbor ? 'neighbor' : accept ? 'accept' : 'counter';
+  const cents = neighbor ? 0 : accept ? o.wish_price_cents as number : Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
   // Helfer, die der Fahrer mitbringt (im Preis enthalten); ohne Angabe wie in der Anfrage
   const helpers = b.helpers === undefined || b.helpers === null || b.helpers === '' ? (o.helpers ?? 0) : Number(b.helpers);
   if (!Number.isInteger(helpers) || helpers < 0 || helpers > 2) fail(400, 'validation', 'Bitte gib an, wie viele Helfer du mitbringst (0–2).');
   // Kuriere ohne Gewerbe: Preisdeckel je km statt Mindestpreis (Wunsch Eigentümer 21.12.2026, abschaltbar: config.privatePriceCap)
   const cap = withoutTrade(auth.userId) ? privateCapCents(tripKm(o)) : null;
-  if (cap != null && cents > cap) fail(400, 'price_cap', `Ohne Gewerbe kannst du für diesen Auftrag höchstens ${money(cap)} verlangen (Fahrtkosten, ca. ${money(config.privateCapCentsPerKm)} je km). Mit angemeldetem Gewerbe gibt es keine Obergrenze.`);
+  if (cap != null && cents > cap) fail(400, 'price_cap', accept ? `Der Wunschpreis liegt über deinem Höchstpreis ohne Gewerbe (${money(cap)}). Sende stattdessen ein Gegenangebot.` : `Ohne Gewerbe kannst du für diesen Auftrag höchstens ${money(cap)} verlangen (Fahrtkosten, ca. ${money(config.privateCapCentsPerKm)} je km). Mit angemeldetem Gewerbe gibt es keine Obergrenze.`);
   const floor = cap != null ? 5 : minPriceFor(o, helpers);
-  if (cents < floor * 100) fail(400, 'price_too_low', `Der Mindestpreis für diesen Auftrag liegt bei ${money(floor * 100)}${helpers ? ` (inkl. ${helpers} Helfer)` : ''}. So bleibt die Arbeit fair bezahlt.`);
+  // Mindestpreis nur für Gegenangebote – den Wunschpreis hat der Kunde selbst festgelegt
+  if (kind === 'counter' && cents < floor * 100) fail(400, 'price_too_low', `Der Mindestpreis für diesen Auftrag liegt bei ${money(floor * 100)}${helpers ? ` (inkl. ${helpers} Helfer)` : ''}. So bleibt die Arbeit fair bezahlt.`);
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
-  if (existing) run(`UPDATE offers SET price_cents = ?, helpers = ?, mode = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, helpers, mode, now(), existing.id);
+  if (existing) run(`UPDATE offers SET price_cents = ?, helpers = ?, mode = ?, kind = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, helpers, mode, kind, now(), existing.id);
   const offerId = existing ? existing.id as string : id('f');
   if (!existing) run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, mode, status, created_at, updated_at) VALUES (?,?,?,?,?,?, 'pending', ?, ?)`, offerId, orderId, auth.userId, cents, helpers, mode, now(), now());
+  if (!existing) run('UPDATE offers SET kind = ? WHERE id = ?', kind, offerId);
   const name = userName(auth.userId);
-  event(orderId, `Angebot von ${name}: ${money(customerCents(cents))}${helpersLabel(helpers)}`); // Verlauf sieht der Kunde → Endpreis
+  const what = kind === 'neighbor' ? 'Nachbarschaftshilfe (0 €, nur Trinkgeld)' : money(customerCents(cents));
+  event(orderId, `${kind === 'accept' ? 'Zum Wunschpreis angenommen' : kind === 'counter' && o.wish_price_cents != null ? 'Gegenangebot' : 'Angebot'} von ${name}: ${what}${helpersLabel(helpers)}`); // Verlauf sieht der Kunde → Endpreis
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
-  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: `${name} bietet ${money(customerCents(cents))}${helpersLabel(helpers)} an.`, link: { screen: 'customer/offers', params: { id: orderId, offer: offerId } }, image: uploadUrl(o.image) ?? undefined, orderId });
+  notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: kind === 'neighbor' ? `${name} hilft kostenlos (Nachbarschaftshilfe, nur freiwilliges Trinkgeld).` : kind === 'accept' ? `${name} übernimmt den Transport zu deinem Wunschpreis (${money(customerCents(cents))}).` : `${name} bietet ${money(customerCents(cents))}${helpersLabel(helpers)} an.`, link: { screen: 'customer/offers', params: { id: orderId, offer: offerId } }, image: uploadUrl(o.image) ?? undefined, orderId });
   return { offerCount: n, order: orderView(getOrder(orderId), auth) };
 }
 export function withdrawOffer(auth: Auth, orderId: string) {

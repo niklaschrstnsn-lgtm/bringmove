@@ -101,7 +101,7 @@ export async function login(page: Page, mail: string) {
 
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
 /** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
-export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto']) {
+export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' | 'neighbor' = 'later', modes: string[] = ['Auto']) {
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
   await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
   await btn(page, /^Weiter/).click();
@@ -128,13 +128,18 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
   await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
   if (await btn(page, /^Weiter/).isVisible()) {
     await btn(page, /^Weiter/).click();
-    await expect(page.getByText('Hast du ein Gewerbe angemeldet?').filter({ visible: true })).toBeVisible();
+    // Drei Modi: Privat-Fahrer (Auto), Kurier mit Kleingewerbe, Nachbarschaftshilfe (ohne Auto)
+    await expect(page.getByText('Wie bist du bei BringMove unterwegs?').filter({ visible: true })).toBeVisible();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
     if (trade === 'registered') {
+      await btn(page, 'Kurier mit Kleingewerbe').click();
       await btn(page, 'Ja, angemeldet').click();
       await withPhoto(page, () => btn(page, 'Gewerbeanmeldung hochladen').click());
+    } else if (trade === 'neighbor') {
+      await btn(page, 'Nachbarschaftshilfe').click();
+      await expect(page.getByText(/dein Lieferpreis immer 0 €/).filter({ visible: true })).toBeVisible();
     } else {
-      await btn(page, trade === 'none' ? 'Nein, nur gelegentlich' : 'Reiche ich nach').click();
+      await btn(page, trade === 'none' ? 'Privat-Fahrer' : 'Kurier mit Kleingewerbe').click();
       await expect(page.getByText('So meldest du ein Kleingewerbe an').filter({ visible: true })).toBeVisible();
     }
     await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert|private Haftpflichtversicherung/ }).filter({ visible: true }).click();

@@ -12,7 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
-import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady } from './trade.ts';
+import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
@@ -423,7 +423,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/offers', async req => {
     const a = requireAuth(req, 'customer'); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
+    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
   app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
@@ -488,7 +488,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
       for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
     }
-    if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b);
+    if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b, modes);
     const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
     const plate0 = car ? str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase() : null;
     const status = config.autoApproveDrivers ? 'verified' : 'pending';
@@ -529,6 +529,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.patch('/api/driver/modes', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
     const modes = modesFrom(b.modes), before = driverModes(d);
+    checkTradeModes(tradeOfDriver(a.userId), modes);
     const addsCar = modes.includes('car') && !before.includes('car');
     if (addsCar) {
       if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du das nicht ändern.');

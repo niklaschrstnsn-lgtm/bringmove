@@ -16,10 +16,14 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await onboardDriver(page);
   await btn(page, 'Online gehen').click();
   await page.getByText('Kommode', { exact: true }).last().click();
-  await expect(page.getByText('Dein Angebot')).toBeVisible();
+  // Wunschpreis des Kunden: annehmen oder Gegenangebot (hier: Gegenangebot mit 1 Helfer)
+  await expect(page.getByText('Wunschpreis des Kunden')).toBeVisible();
+  await expect(btn(page, /^Auftrag annehmen \(/)).toBeVisible();
+  await btn(page, 'Gegenangebot senden').click();
+  await expect(page.getByText('Dein Gegenangebot')).toBeVisible();
   await page.getByRole('button', { name: '1 Helfer' }).click();
   await expect(page.getByText('Der Kunde wünscht 2 Helfer. Er sieht, dass du weniger mitbringst.')).toBeVisible();
-  await btn(page, 'Angebot abgeben').click();
+  await btn(page, 'Gegenangebot senden').click();
   await expect(page.getByText(/inkl\. 1 Helfer/).first()).toBeVisible();
   await back(page);
   await logout(page);
@@ -29,6 +33,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
   await expect(page.getByText('inkl. 1 Helfer').first()).toBeVisible();
   await expect(page.getByText('Nur 1 statt 2 gewünschter Helfer.')).toBeVisible();
+  await expect(page.getByText('Gegenangebot', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Angebot wählen').click();
   await expect(page.getByText('Buchung abschließen')).toBeVisible();
   await expect(btn(page, 'Zahlungspflichtig buchen')).toBeDisabled();
@@ -71,7 +76,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await btn(page, 'Übergabe bestätigen').click();
   await handover(page, deliveryCode, 'Übergabe bestätigen');
   await expect(page.getByText('Fahrt abgeschlossen!').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('+46,80 €').filter({ visible: true })).toBeVisible(); // 52 € − 10 % Provision
+  await expect(page.getByText('+47,84 €').filter({ visible: true })).toBeVisible(); // 52 € − 8 % Provision
   await page.getByRole('button', { name: '5 Sterne' }).last().click();
   await btn(page, 'Nächsten Auftrag finden').click();
   await logout(page);

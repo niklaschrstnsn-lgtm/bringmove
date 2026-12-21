@@ -489,6 +489,12 @@ export const MIGRATIONS: Migration[] = [
       db.prepare(`UPDATE orders SET fee_percent = ? WHERE price_cents IS NOT NULL AND fee_cents IS NULL AND confirmed_at IS NOT NULL`).run(before);
     },
   },
+  {
+    // Wunschpreis des Kunden (Lieferpreis ohne Pauschale; 0 = Nachbarschaftshilfe, nur Trinkgeld) und Art des Angebots
+    // ('accept' = zum Wunschpreis, 'counter' = Gegenangebot, 'neighbor' = Nachbarschaftshilfe 0 €). Alte Zeilen: NULL.
+    id: '2026-12-21-06-wish-price',
+    up: db => { addCols(db, 'orders', ['wish_price_cents INTEGER']); addCols(db, 'offers', ['kind TEXT']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

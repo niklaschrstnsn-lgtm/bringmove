@@ -9,13 +9,18 @@ import { one, run, now } from './db.ts';
 import { fail } from './domain.ts';
 import { addDocument } from './documents.ts';
 
-export type TradeStatus = 'registered' | 'later' | 'none';
+/** Drei Kurier-Modi (Eigentümer 21.12.2026):
+ *  'none'      = Modus 1 Privat-Fahrer (Auto, ohne Gewerbe, Mitbring-Fahrt): Preis höchstens Fahrtkosten (privateCapCents)
+ *  'registered'/'later' = Modus 2 Kurier mit Kleingewerbe (Rad, Lastenrad, Auto): freie Preise
+ *  'neighbor'  = Modus 3 Nachbarschaftshilfe (zu Fuß/Rad, ohne Gewerbe): Lieferpreis immer 0 €, nur freiwilliges Trinkgeld */
+export type TradeStatus = 'registered' | 'later' | 'none' | 'neighbor';
 const hasDoc = (uid: string) => !!one(`SELECT 1 FROM driver_documents WHERE user_id = ? AND kind = 'trade_license'`, uid);
 
 /** Pflichtangaben aus der Fahrer-Anmeldung prüfen und speichern (nur private Fahrer) */
-export function saveTradeFromOnboarding(uid: string, b: Record<string, any>) {
+export function saveTradeFromOnboarding(uid: string, b: Record<string, any>, modes: string[] = ['car']) {
   const status = b.trade as TradeStatus;
-  if (!['registered', 'later', 'none'].includes(status)) fail(400, 'trade', 'Bitte gib an, ob du ein Gewerbe angemeldet hast.');
+  if (!['registered', 'later', 'none', 'neighbor'].includes(status)) fail(400, 'trade', 'Bitte wähle, wie du bei BringMove unterwegs bist.');
+  checkTradeModes(status, modes);
   if (b.insuranceConfirmed !== true) fail(400, 'insurance', 'Bitte bestätige die Angaben zur Versicherung.');
   if (b.dutiesConfirmed !== true) fail(400, 'duties', 'Bitte bestätige, dass du deine gesetzlichen Pflichten (z. B. Gewerbe, Steuern) selbst erfüllst.');
   if (b.independentConfirmed !== true) fail(400, 'independent', 'Bitte bestätige, dass du selbstständig auf eigene Rechnung handelst.');
@@ -25,6 +30,13 @@ export function saveTradeFromOnboarding(uid: string, b: Record<string, any>) {
   }
   const t = now();
   run('UPDATE drivers SET trade_status = ?, insurance_confirmed_at = ?, duties_confirmed_at = ?, independent_confirmed_at = ? WHERE user_id = ?', status, t, t, t, uid);
+}
+
+/** Modus passt zu den Transportarten: Privat-Fahrer nur mit Auto, Nachbarschaftshilfe nur ohne Auto */
+export function checkTradeModes(status: TradeStatus | null | undefined, modes: string[]) {
+  const car = modes.includes('car');
+  if (status === 'none' && !car) fail(400, 'mode_trade', 'Privat-Fahrer (Mitbring-Fahrt) gibt es nur mit Auto. Zu Fuß oder mit dem Rad wähle Nachbarschaftshilfe oder Kurier mit Kleingewerbe.');
+  if (status === 'neighbor' && car) fail(400, 'mode_trade', 'Nachbarschaftshilfe gibt es nur zu Fuß oder mit dem Rad. Mit Auto wähle Privat-Fahrer oder Kurier mit Kleingewerbe.');
 }
 
 /** Gewerbeanmeldung nachreichen */
@@ -38,6 +50,13 @@ export function uploadTrade(uid: string, photoId: unknown) {
 /** Privater Kurier ohne Gewerbe (Eigenverantwortung) – für ihn gilt der Preisdeckel (pricing.ts privateCapCents) */
 export function withoutTrade(uid: string): boolean {
   return one(`SELECT 1 FROM drivers WHERE user_id = ? AND account_type = 'individual' AND trade_status = 'none'`, uid) != null;
+}
+/** Nachbarschaftshilfe: Lieferpreis immer 0 €, nur Trinkgeld */
+export function isNeighbor(uid: string): boolean {
+  return one(`SELECT 1 FROM drivers WHERE user_id = ? AND account_type = 'individual' AND trade_status = 'neighbor'`, uid) != null;
+}
+export function tradeOfDriver(uid: string): TradeStatus | null {
+  return (one(`SELECT trade_status FROM drivers WHERE user_id = ? AND account_type = 'individual'`, uid)?.trade_status as TradeStatus) ?? null;
 }
 export function tradeOut(d: Record<string, any>) {
   if (d.account_type !== 'individual' || !d.trade_status) return null;

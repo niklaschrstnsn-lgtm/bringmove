@@ -75,11 +75,11 @@ test('Fahrer: Rückforderung sehen, widersprechen, nach Bestätigung der Verrech
 
   // Anzeige: Forderung in Prüfung, Kontostand nicht negativ
   await expect(page.getByText('Rückforderungen').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('Rückforderung 90,00 €', { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Rückforderung 92,00 €', { exact: false }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('In Prüfung – Stellungnahme möglich').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/^Stellungnahme möglich bis \d{2}\.\d{2}\.\d{4}/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Begründung: Zustellfotos zeigen gebrochene Rückwand').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText(/-\s?90,00 €|−\s?90,00 €/).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText(/-\s?92,00 €|−\s?92,00 €/).filter({ visible: true })).toHaveCount(0);
   await expect(btn(page, 'Mit Auszahlung verrechnen')).toHaveCount(0); // vor der Bestätigung keine Verrechnung möglich
 
   // Stellungnahme vor der Entscheidung

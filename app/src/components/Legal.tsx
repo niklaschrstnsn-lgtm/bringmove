@@ -25,6 +25,12 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 export function PriceBreakdown({ total }: { total: number }) {
   const { serviceFee } = useFees();
   const courier = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
+  if (total <= 0) return ( // Nachbarschaftshilfe: kostenlos, keine Pauschale
+    <View style={{ gap: 6, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+      <Line label="Nachbarschaftshilfe" value={money(0)} strong />
+      <T size={12.5} color={C.muted}>Keine Servicepauschale, keine Zahlung. Nach der Lieferung kannst du ein freiwilliges Trinkgeld geben – es geht zu 100 % an den Kurier.</T>
+    </View>
+  );
   return (
     <View accessibilityLabel={`Preis des Kuriers ${money(courier)}, Servicepauschale ${money(serviceFee)}, Gesamtpreis ${money(total)}`}
       style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>

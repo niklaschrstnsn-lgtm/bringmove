@@ -1,6 +1,8 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
 import { ContractNotice } from '@/components/ContractNotice';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
+import { WishPrice, wishSuggestion, wishError, parseWish } from '@/components/WishPrice';
+import { useFees } from '@/lib/fees';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -122,6 +124,11 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
   const [consent, setConsent] = useState(false);
+  const fees = useFees();
+  // Wunschpreis: Eingabe des Kunden, sonst Vorschlag aus dem Richtwert (keine Kopie in den Zustand nötig)
+  const suggestion = wishSuggestion(estimate.data, fees.serviceFee);
+  const wishText = r.wishPrice ?? (suggestion == null ? '' : String(suggestion).replace('.', ','));
+  const wishErr = !listing && step === 4 && wishText !== '' ? wishError(parseWish(wishText)) : null;
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
@@ -150,11 +157,12 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
     if (Object.keys(e).length) { setShowErr(true); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
+    if (wishErr) { setShowErr(true); return; }
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
     if (me && me.registration.done < me.registration.steps) { await saveDraft(r); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
     try {
-      const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : {});
+      const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : wishText === '' ? {} : { wishPrice: parseWish(wishText) });
       await saveDraft(null); await refreshAll();
       if (purchase) {
         showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
@@ -287,9 +295,10 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon name="tag" size={22} color={C.blue} />
           <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Kuriere nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T>
+            <T size={13} color={C.muted}>Inkl. Servicepauschale. Unverbindliche Orientierung – du legst deinen Wunschpreis selbst fest.</T>
             {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 8, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
+        {!listing && <WishPrice value={wishText} onChange={set('wishPrice')} error={showErr ? wishErr : null} />}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Kurier nicht, wird deine Anfrage für alle Kuriere sichtbar.` : 'Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
         {listing ? <ContractNotice variant="booking" partner={listing.driver?.company ?? listing.driver?.name} /> : <ContractNotice variant="request" />}

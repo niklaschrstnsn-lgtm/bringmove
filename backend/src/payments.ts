@@ -42,6 +42,7 @@ const latest = (orderId: string) => one(`SELECT * FROM payments WHERE order_id =
 
 /** Bei Bestätigung eines Auftrags: Kundenbetrag vormerken (vor dem Bestätigen aufrufen – scheitert es, bleibt der Auftrag offen) */
 export function authorizeOrder(orderId: string, customerId: string, amount: number) {
+  if (amount <= 0) return; // Nachbarschaftshilfe 0 €: nichts vorzumerken
   const o = { customer_id: customerId };
   const p = provider();
   const { ref } = p.authorize(orderId, amount);

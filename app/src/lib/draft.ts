@@ -10,6 +10,8 @@ export type Req = { title: string; category: string; size: string; value: string
   weight?: string; adUrl?: string;
   /** Montage-Service: none/disassemble/assemble/both (nur Möbel) */
   assembly?: string;
+  /** Wunschpreis (Lieferpreis in €, Text wie eingegeben; '' = Vorschlag aus dem Richtwert, '0' = Nachbarschaftshilfe) */
+  wishPrice?: string;
   /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
   listingId?: string;
   /** Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen vom Server aus dem Kauf */
@@ -22,6 +24,6 @@ export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.inde
 export async function publishDraft(r: Req, extra: Record<string, unknown> = {}): Promise<Order> {
   const photoIds: string[] = [];
   for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
-  const { noSellerPhone, ...rest } = r;
+  const { noSellerPhone, wishPrice: _wish, ...rest } = r;
   return post<Order>('/orders', { ...rest, weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds, ...extra });
 }

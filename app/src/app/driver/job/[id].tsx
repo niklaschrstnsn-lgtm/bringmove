@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ContractNotice } from '@/components/ContractNotice';
 import { PayoutBreakdown } from '@/components/Legal';
+import { PriceAmpel } from '@/components/PriceAmpel';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MODE_LABEL, type Mode } from '@/components/Modes';
@@ -34,6 +35,11 @@ function JobBody({ o }: { o: Order }) {
   // Kuriere ohne Gewerbe: Höchstpreis (Backend privateCapCents), sonst keine Obergrenze
   const cap = o.priceHint?.cap ?? null;
   const mine = o.myOffer, pending = mine?.status === 'pending';
+  // Wunschpreis des Kunden: „Auftrag annehmen“ oder „Gegenangebot senden“; Nachbarschaftshilfe bietet immer 0 €
+  const neighbor = me?.driver?.trade?.status === 'neighbor';
+  const wish = o.wishPrice ?? null;
+  const [counter, setCounter] = useState(() => wish == null || (pending && mine?.kind === 'counter'));
+  const wishTooHigh = wish != null && cap != null && wish > cap;
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
   const p = price;
@@ -42,7 +48,14 @@ function JobBody({ o }: { o: Order }) {
     <Screen header={<HeaderSub title="Auftrag" />}
       footer={!taken && online ? <>
         <ContractNotice variant="offer" />
-        <Button label={pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor || (cap != null && p > cap)} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers, ...(mode ? { mode } : {}) }), { title: pending ? 'Angebot aktualisiert' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
+        {neighbor ? <Button label={pending ? 'Angebot aktualisieren' : 'Kostenlos helfen (nur Trinkgeld)'} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { helpers, ...(mode ? { mode } : {}) }), { title: 'Hilfe angeboten', text: 'Nachbarschaftshilfe · Der Kunde wird benachrichtigt.' })} />
+          : !counter && wish != null ? <>
+            <Button label={`Auftrag annehmen (${money(wish)})`} loading={busy} disabled={wishTooHigh} onPress={() => run(() => post(`/orders/${id}/offer`, { accept: true, helpers, ...(mode ? { mode } : {}) }), { title: 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />
+            <Button label="Gegenangebot senden" kind="outline" onPress={() => { setCounter(true); if (cap != null && price > cap) setPrice(cap); }} />
+          </> : <>
+            <Button label={wish != null ? (pending ? 'Gegenangebot aktualisieren' : 'Gegenangebot senden') : pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} disabled={p < floor || (cap != null && p > cap)} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers, ...(mode ? { mode } : {}) }), { title: pending ? 'Angebot aktualisiert' : wish != null ? 'Gegenangebot gesendet' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
+            {wish != null && <LinkBtn label={`Doch zum Wunschpreis annehmen (${money(wish)})`} onPress={() => setCounter(false)} />}
+          </>}
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
       {o.image && <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
@@ -67,12 +80,21 @@ function JobBody({ o }: { o: Order }) {
         </>}
         {o.customer && !o.assignedTo && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
-        {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>Dein Angebot: <T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
+        {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>{mine!.kind === 'accept' ? 'Zum Wunschpreis angenommen: ' : mine!.kind === 'neighbor' ? 'Nachbarschaftshilfe: ' : 'Dein Angebot: '}<T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
         {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{pending ? 'Angebot ändern' : 'Dein Angebot'}</T><T size={13} color={C.muted}>Empfohlen: {lo}–{hi} €</T></View>
+          {wish != null && !neighbor && <Card padded style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="extrabold" size={24} color={C.navy}>{money(wish)}</T></View>
+            {wish === 0 ? <T size={14}>Der Kunde sucht Nachbarschaftshilfe – kostenlos, mit freiwilligem Trinkgeld.</T>
+              : wishTooHigh ? <Info tone="grey" icon="alert">{`Der Wunschpreis liegt über deinem Höchstpreis ohne Gewerbe (${money(cap!)}). Du kannst ein Gegenangebot senden.`}</Info>
+              : !counter && <PayoutBreakdown price={wish} />}
+          </Card>}
+          {neighbor && <Info>{`Als Nachbarschaftshilfe hilfst du kostenlos${wish ? ` (der Kunde hat ${money(wish)} vorgeschlagen)` : ''}. Ein Trinkgeld nach der Lieferung bekommst du zu 100 %.`}</Info>}
+          {!neighbor && counter && <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{wish != null ? 'Dein Gegenangebot' : pending ? 'Angebot ändern' : 'Dein Angebot'}</T><T size={13} color={C.muted}>Empfohlen: {lo}–{hi} €</T></View>
           <T size={13} color={C.muted}>{`${o.priceHint?.km != null ? `Strecke ca. ${String(o.priceHint.km).replace('.', ',')} km (Luftlinie) · ` : ''}Mindestpreis ${money(floor)}${helpers ? ` inkl. ${helpers} Helfer` : ''}`}</T>
           {cap != null && <Info tone={p > cap ? 'grey' : 'blue'} icon={p > cap ? 'alert' : undefined}>{`Ohne Gewerbe kannst du höchstens ${money(cap)} verlangen – das deckt deine Fahrtkosten. Mit angemeldetem Kleingewerbe gibt es keine Obergrenze.`}</Info>}
+          {cap != null && <PriceAmpel price={p} cap={cap} min={floor} onChange={setPrice} />}
           {p < floor && <Info tone="grey" icon="alert">{`Unter ${money(floor)} kannst du für diesen Auftrag nicht anbieten – so bleibt die Arbeit fair bezahlt.`}</Info>}
           <Card padded style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Pressable onPress={() => setPrice(Math.max(floor, p - 0.5))} style={stepBtn} accessibilityLabel="Weniger" accessibilityRole="button"><T w="bold" size={24} color={C.blue}>−</T></Pressable>
@@ -81,6 +103,7 @@ function JobBody({ o }: { o: Order }) {
           </Card>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable accessibilityRole="button" accessibilityState={{ selected: p === v }} key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>
           <PayoutBreakdown price={p} />
+          </>}
           {fit.length > 1 && <><T w="bold" size={16} color={C.navy}>Womit lieferst du?</T>
             <ChoiceChips options={fit.map(m => ({ value: m, label: MODE_LABEL[m] }))} value={mode ?? fit[0]} onChange={setMode} /></>}
           {fit.length === 1 && fit[0] !== 'car' && <Info>{`Du lieferst diesen Auftrag ${fit[0] === 'foot' ? 'zu Fuß' : `mit dem ${MODE_LABEL[fit[0]]}`}.`}</Info>}

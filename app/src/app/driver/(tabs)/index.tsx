@@ -157,7 +157,7 @@ export default function DriverHome() {
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="clock" size={30} color={C.blue} /><T w="bold" size={18} color={C.navy}>Deine Prüfung läuft</T></View>
         <T>Wir prüfen gerade deinen Ausweis und deine Fahrzeugdaten. Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
         <View style={{ height: 1, backgroundColor: C.line }} />
-        {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung'], ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Ohne Gewerbe – in Eigenverantwortung'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
+        {[['ok', 'Ausweis hochgeladen'], ['ok', 'Live-Selfie aufgenommen'], ['pending', 'Fahrzeugdaten in Prüfung'], ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Privat-Fahrer ohne Gewerbe – in Eigenverantwortung'] : d.trade.status === 'neighbor' ? ['ok', 'Nachbarschaftshilfe – nur Trinkgeld'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
       </Card>{me && <TradeUploadCard me={me} />}{lockCard('Online gehen ist nach erfolgreicher Prüfung möglich.')}</Screen>
   );
   if (d.selfieStatus !== 'ok') return (

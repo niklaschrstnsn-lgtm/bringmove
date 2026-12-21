@@ -17,7 +17,10 @@ export function privateCapCents(km: number | null): number | null {
   return Math.max(config.privateCapMinCents, raw);
 }
 /** Endpreis für den Kunden zu einem Fahrerpreis (vor der Bestätigung: aktuelle Pauschale) */
-export const customerCents = (driverCents: number) => driverCents + serviceCents();
+// Nachbarschaftshilfe (Lieferpreis 0 €): keine Servicepauschale, keine Zahlung – nur freiwilliges Trinkgeld
+export const customerCents = (driverCents: number) => (driverCents <= 0 ? 0 : driverCents + serviceCents());
+/** Servicepauschale, die bei Bestätigung zu einem Lieferpreis festgeschrieben wird */
+export const serviceCentsFor = (driverCents: number) => (driverCents <= 0 ? 0 : serviceCents());
 /** Endpreis eines bestätigten Auftrags (festgeschriebene Pauschale) */
 export const orderCustomerCents = (o: { price_cents?: number | null; service_cents?: number | null }) =>
   o.price_cents == null ? null : o.price_cents + (o.service_cents ?? 0);
