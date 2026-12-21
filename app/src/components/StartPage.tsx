@@ -53,7 +53,7 @@ export function StartPage() {
           <FadeIn delay={400}><LoginBlock /></FadeIn>
           <FadeIn delay={470}><DriverPromo onPress={becomeDriver} /></FadeIn>
           <HelpCard />
-          <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', marginTop: 4 }}><Icon name="shield" size={16} color={C.muted} /><T size={13} color={C.muted}>Geprüfte Fahrer · Codes bei Abholung und Übergabe</T></View>
+          <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', marginTop: 4 }}><Icon name="shield" size={16} color={C.muted} /><T size={13} color={C.muted}>Geprüfte Kuriere · Codes bei Abholung und Übergabe</T></View>
         </Section>
       </ScrollView>
       <MenuSheet open={menu.open} onClose={menu.hide} onBook={book} />

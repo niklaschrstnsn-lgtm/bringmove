@@ -66,6 +66,8 @@ Grundlage ist der Gesamtplan [ALL_IN_ONE_GESAMTPLAN.md](ALL_IN_ONE_GESAMTPLAN.md
 
 ## 3. „Kurier“ statt „Fahrer“ als allgemeine Rolle
 
+**Stand 21.12.2026:** 3.1 und 3.2 sind in App und Backend-Mitteilungen umgesetzt (Freigabe des Eigentümers). Offen: Website, 3.3 und die offenen Entscheidungen unten.
+
 **Heute:**
 - Wer liefern will, registriert sich als **Fahrer** (oder Transportunternehmen).
 - Die Transportarten zu Fuß, Fahrrad, Lastenrad und Auto gibt es schon (`modes.ts`), aber nur im Fahrerkonto. Ohne Auto braucht man keinen Führerschein und kein Fahrzeug.

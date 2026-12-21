@@ -65,7 +65,7 @@ export function setAvailability(uid: string, b: Record<string, any>) {
 }
 
 export function availabilityOut(uid: string) {
-  const d = one('SELECT * FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Fahrerkonto.');
+  const d = one('SELECT * FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Kurierkonto.');
   const a = availabilityOf(d!);
   return { ...a, summary: availabilitySummary(a), awayToday: isAway(d!, berlinDate()), slots: SLOTS, weekdays: WEEKDAYS.map(([n, name]) => ({ n, name })) };
 }

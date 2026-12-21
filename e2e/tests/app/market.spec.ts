@@ -201,7 +201,7 @@ test('Marktplatz: Transport aus dem Kauf – Verkäufer gibt Abholadresse frei, 
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
   await btn(page, 'Anfrage veröffentlichen').click();
   await expect(page.getByText('BringMove-Transport').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('Fahrer werden gesucht').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Kuriere werden gesucht').filter({ visible: true })).toBeVisible();
   await expect(btn(page, 'Transport buchen')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

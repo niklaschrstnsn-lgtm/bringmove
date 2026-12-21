@@ -302,7 +302,7 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   assert.equal(row.pickup_street, 'Heinrichstraße 5'); assert.equal(row.pickup_floor, 2); assert.equal(row.purchase_id, p.id);
   assert.equal(row.seller_phone, one('SELECT phone FROM users WHERE id = ?', s.id)!.phone, 'Code-SMS geht an den Verkäufer');
   let view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
-  assert.equal(view.transportOrder.id, o.id); assert.equal(view.transportOrder.statusLabel, 'Fahrer werden gesucht');
+  assert.equal(view.transportOrder.id, o.id); assert.equal(view.transportOrder.statusLabel, 'Kuriere werden gesucht');
   assert.equal((await call('GET', `/market/purchases/${p.id}`, seller)).body.canBookTransport, false);
   assert.equal((await call('POST', '/orders', seller, trip)).body.error, 'exists', 'nur ein Transport');
   assert.ok((await call('GET', '/notifications', s.token)).body.some((n: any) => n.title === 'Transport gebucht'));
@@ -323,7 +323,7 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, buyer, { code: acc.pickupCode, photoIds: [up(), up()] })).body.status, 'in_transit');
   view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
   assert.equal(view.canSharePickup, false, 'nach Abholung keine Adressänderung');
-  assert.ok(view.history.some((h: any) => h.text === 'Fahrer hat den Artikel abgeholt'));
+  assert.ok(view.history.some((h: any) => h.text === 'Kurier hat den Artikel abgeholt'));
   await call('POST', `/orders/${o.id}/arrive-dropoff`, buyer);
   const code = (await call('POST', `/orders/${o.id}/reveal-code`, seller)).body.deliveryCode;
   assert.equal((await call('POST', `/orders/${o.id}/confirm-delivery`, buyer, { code, photoIds: [up(), up()] })).body.status, 'delivered');

@@ -127,7 +127,7 @@ export default function Profile() {
         {me.company && <>
           <T w="bold" size={18} color={C.navy}>Team</T>
           <Card onPress={() => router.push('/driver/team')} accessibilityLabel="Team verwalten">
-            <Row icon="users" label={<View style={{ gap: 2 }}><T size={15.5}>{d.teamSize ? `${d.teamSize} Fahrer im Team` : 'Noch keine Fahrer im Team'}</T><T size={13.5} color={C.muted}>Fahrer einladen und Fahrten zuweisen</T></View>} right={<Icon name="right" size={18} />} />
+            <Row icon="users" label={<View style={{ gap: 2 }}><T size={15.5}>{d.teamSize ? `${d.teamSize} ${d.teamSize === 1 ? 'Kurier' : 'Kuriere'} im Team` : 'Noch keine Kuriere im Team'}</T><T size={13.5} color={C.muted}>Kuriere einladen und Fahrten zuweisen</T></View>} right={<Icon name="right" size={18} />} />
           </Card>
         </>}
         {me.employer && <>

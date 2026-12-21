@@ -14,7 +14,7 @@ const STATUS: Record<TeamMember['status'], { label: string; tone: 'green' | 'gre
 };
 const dateLabel = (d: string) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(d + 'T12:00:00'));
 const inviteText = (company: string, code: string) =>
-  `${company} lädt dich ein, als Fahrer bei BringMove mitzufahren. Registriere dich als Fahrer und gib diesen Einladungscode ein: ${code}`;
+  `${company} lädt dich ein, als Kurier bei BringMove mitzufahren. Registriere dich als Kurier und gib diesen Einladungscode ein: ${code}`;
 
 export default function TeamScreen() {
   const q = useQuery({ queryKey: ['team'], queryFn: () => get<Team>('/company/team') });
@@ -26,7 +26,7 @@ export default function TeamScreen() {
   if (!t) return <Screen header={<HeaderSub title="Team" />}><Loading /></Screen>;
 
   const invite = async () => {
-    const r = await run(() => post<{ code: string }>('/company/team/invites', { name: name.trim() }), { title: 'Einladung erstellt', text: 'Gib den Code an deinen Fahrer weiter.' });
+    const r = await run(() => post<{ code: string }>('/company/team/invites', { name: name.trim() }), { title: 'Einladung erstellt', text: 'Gib den Code an deinen Kurier weiter.' });
     if (r) { setFresh(r.code); setName(''); }
   };
   const share = (code: string) => {
@@ -36,18 +36,18 @@ export default function TeamScreen() {
   };
   const ready = t.members.filter(m => m.status === 'ready');
   const options = [{ value: t.self.id, label: `${t.self.name} (Firmenkonto)` }, ...ready.map(m => ({ value: m.id, label: m.name }))];
-  const assign = (oid: string, driverId: string) => run(() => post(`/orders/${oid}/assign`, { driverId }), { title: 'Fahrer eingeteilt', text: 'Fahrer und Kunde sind informiert.' });
+  const assign = (oid: string, driverId: string) => run(() => post(`/orders/${oid}/assign`, { driverId }), { title: 'Kurier eingeteilt', text: 'Kurier und Kunde sind informiert.' });
 
   return (
     <Screen header={<HeaderSub title="Team" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ gap: 4 }}>
         <T w="extrabold" size={26} color={C.navy}>Dein Team</T>
-        <T size={16}>Lade deine Fahrer ein und teile bestätigte Fahrten auf. Angebote, Verdienst und Auszahlung laufen weiter über {t.company}.</T>
+        <T size={16}>Lade deine Kuriere ein und teile bestätigte Fahrten auf. Angebote, Verdienst und Auszahlung laufen weiter über {t.company}.</T>
       </View>
-      <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Fahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine für jeden einsatzbereiten Fahrer.`}</Info>
+      <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Fahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine für jeden einsatzbereiten Kurier.`}</Info>
 
       <T w="bold" size={18} color={C.navy}>Fahrten zuweisen</T>
-      {!t.rides.length ? <Empty icon="truck" title="Keine geplanten Fahrten" text="Sobald ein Kunde ein Angebot von dir annimmt, kannst du die Fahrt hier einem Fahrer geben." />
+      {!t.rides.length ? <Empty icon="truck" title="Keine geplanten Fahrten" text="Sobald ein Kunde ein Angebot von dir annimmt, kannst du die Fahrt hier einem Kurier geben." />
         : t.rides.map(r => (
           <Card key={r.id} padded style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -56,14 +56,14 @@ export default function TeamScreen() {
             </View>
             <T size={14}>{`${dateLabel(r.date)}, ${r.slot} Uhr · ${r.from} → ${r.to}`}</T>
             {r.status === 'confirmed'
-              ? <Select icon="user" label={`Fahrer für „${r.title}“`} value={r.assignedTo?.id ?? t.self.id} options={options} onChange={v => assign(r.id, v)} />
+              ? <Select icon="user" label={`Kurier für „${r.title}“`} value={r.assignedTo?.id ?? t.self.id} options={options} onChange={v => assign(r.id, v)} />
               : <T size={14} color={C.muted}>{`Fährt: ${r.assignedTo?.name ?? t.self.name}`}</T>}
           </Card>
         ))}
       <ErrorText>{error}</ErrorText>
 
-      <T w="bold" size={18} color={C.navy}>{`Fahrer (${t.members.length})`}</T>
-      {!t.members.length && <T color={C.muted}>Noch keine Fahrer im Team.</T>}
+      <T w="bold" size={18} color={C.navy}>{`Kuriere (${t.members.length})`}</T>
+      {!t.members.length && <T color={C.muted}>Noch keine Kuriere im Team.</T>}
       {t.members.map(m => (
         <Card key={m.id} padded style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -75,20 +75,20 @@ export default function TeamScreen() {
               <T size={14}>{`${m.name} aus dem Team nehmen? Geplante Fahrten gehen an dich zurück.`}</T>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button label="Abbrechen" kind="grey" onPress={() => setConfirmRemove(null)} style={{ flex: 1 }} />
-                <Button label="Entfernen" loading={busy} onPress={async () => { await run(() => del(`/company/team/members/${m.id}`), { title: 'Fahrer entfernt' }); setConfirmRemove(null); }} style={{ flex: 1 }} />
+                <Button label="Entfernen" loading={busy} onPress={async () => { await run(() => del(`/company/team/members/${m.id}`), { title: 'Kurier entfernt' }); setConfirmRemove(null); }} style={{ flex: 1 }} />
               </View>
             </View>
             : <Pressable onPress={() => setConfirmRemove(m.id)} accessibilityRole="button" accessibilityLabel={`${m.name} entfernen`} style={{ alignSelf: 'flex-end' }}><T w="semibold" size={14} color={C.orange}>Aus dem Team nehmen</T></Pressable>}
         </Card>
       ))}
 
-      <T w="bold" size={18} color={C.navy}>Fahrer einladen</T>
-      <Field icon="user" label="Name des Fahrers" value={name} onChangeText={setName} autoCapitalize="words" />
+      <T w="bold" size={18} color={C.navy}>Kurier einladen</T>
+      <Field icon="user" label="Name des Kuriers" value={name} onChangeText={setName} autoCapitalize="words" />
       <Button label="Einladungscode erstellen" kind="outline" loading={busy} disabled={name.trim().length < 2} onPress={invite} />
       {fresh && <Card padded style={{ gap: 8, borderColor: C.blue, borderWidth: 2 }}>
         <T size={14}>Einladungscode</T>
         <T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: 3 }} accessibilityLabel={`Einladungscode ${fresh}`}>{fresh}</T>
-        <T size={14}>Dein Fahrer registriert sich als Fahrer und gibt den Code unter Profil → „Einladungscode eingeben“ ein. Danach durchläuft er die normale Prüfung.</T>
+        <T size={14}>Dein Kurier registriert sich als Kurier und gibt den Code unter Profil → „Einladungscode eingeben“ ein. Danach durchläuft er die normale Prüfung.</T>
         <Button label={Platform.OS === 'web' ? 'Einladungstext kopieren' : 'Einladung teilen'} onPress={() => share(fresh)} />
       </Card>}
       {!!t.invites.length && <>

@@ -23,19 +23,19 @@ export default function Offers() {
   const setPick = (f: Offer | null) => { setChosen(f); setFromPush(false); };
   const [cancel, setCancel] = useState(false);
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
-  if (!o.data) return <Screen header={<HeaderSub title="Fahrerangebote" />}><Loading /></Screen>;
+  if (!o.data) return <Screen header={<HeaderSub title="Kurierangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
     const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
     setPick(null); if (r) router.dismissTo('/customer');
   };
   return (
-    <Screen header={<HeaderSub title="Fahrerangebote" />}>
+    <Screen header={<HeaderSub title="Kurierangebote" />}>
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={order.image} size={104} />
         <View style={{ flex: 1, gap: 6 }}><T w="bold" size={19} color={C.navy}>{order.title}</T><T>{order.pickup.district} →{'\n'}{order.drop.district}</T>
           <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={16} /><T size={14} style={{ flex: 1 }}>{order.window.label}</T></View></View></Card>
       {order.status !== 'open' ? <Info>Für diese Anfrage wurde bereits ein Angebot angenommen.</Info>
-        : !list.length ? <><Empty icon="users" title="Noch keine Angebote" text={'Fahrer in deiner Nähe wurden informiert.\nNeue Angebote erscheinen hier.'} /><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Fahrer ein Angebot macht." /></>
+        : !list.length ? <><Empty icon="users" title="Noch keine Angebote" text={'Kuriere in deiner Nähe wurden informiert.\nNeue Angebote erscheinen hier.'} /><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Kurier ein Angebot macht." /></>
         : <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
           {list.map((f, i) => (
@@ -64,7 +64,7 @@ export default function Offers() {
           {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
-        <T>Alle Fahrerangebote verfallen.</T>
+        <T>Alle Kurierangebote verfallen.</T>
       </Sheet>
     </Screen>
   );

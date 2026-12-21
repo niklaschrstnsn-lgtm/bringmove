@@ -21,7 +21,7 @@ export default function HandoverCode() {
       <Button label="Zur Startseite" kind="link" onPress={() => router.dismissTo('/customer')} />
     </Screen>
   );
-  if (o.status !== 'at_dropoff') return <Screen header={<HeaderSub title="Übergabe" />}><Info>{`Der Code wird freigegeben, sobald ${d?.name ?? 'der Fahrer'} am Lieferort ist.`}</Info></Screen>;
+  if (o.status !== 'at_dropoff') return <Screen header={<HeaderSub title="Übergabe" />}><Info>{`Der Code wird freigegeben, sobald ${d?.name ?? 'der Kurier'} am Lieferort ist.`}</Info></Screen>;
   return (
     <Screen header={<HeaderSub title="Übergabe bestätigen" />}>
       {!o.deliveryCode ? <>

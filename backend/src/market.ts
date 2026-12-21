@@ -439,7 +439,7 @@ function purchaseOut(p: Row, viewer: string) {
 
 /* ---------- Transport aus Kauf ---------- */
 const ACTIVE_ORDER = ['open', 'confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
-const ORDER_LABEL: Record<string, string> = { open: 'Fahrer werden gesucht', confirmed: 'Fahrer bestätigt', at_pickup: 'Fahrer ist bei dir', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
+const ORDER_LABEL: Record<string, string> = { open: 'Kuriere werden gesucht', confirmed: 'Kurier bestätigt', at_pickup: 'Kurier ist bei dir', in_transit: 'Unterwegs', at_dropoff: 'Am Lieferort', delivered: 'Zugestellt', cancelled: 'Storniert', expired: 'Abgelaufen' };
 /** laufender (bzw. mit afterPickup: schon abgeholter) Transport zu einem Kauf */
 function activeTransport(p: Row, beforePickupOnly = false) {
   if (!p.transport_order_id) return null;
@@ -610,23 +610,23 @@ export function linkTransport(pid: string, orderId: string, slotEnd: number) {
   const o = one('SELECT win_date, win_slot FROM orders WHERE id = ?', orderId)!;
   event(pid, `Transport gebucht: Abholung ${o.win_date.split('-').reverse().join('.')}, ${o.win_slot} Uhr`);
   notify(p.seller_id, { type: 'market', important: true, link: { screen: 'market/purchase', params: { id: pid } }, title: 'Transport gebucht',
-    body: `Ein BringMove-Fahrer holt den Artikel am ${o.win_date.split('-').reverse().join('.')} zwischen ${o.win_slot} Uhr bei dir ab. Den Abholcode bekommst du per SMS, sobald ein Fahrer bestätigt ist.` });
+    body: `Ein BringMove-Kurier holt den Artikel am ${o.win_date.split('-').reverse().join('.')} zwischen ${o.win_slot} Uhr bei dir ab. Den Abholcode bekommst du per SMS, sobald ein Kurier bestätigt ist.` });
 }
 /* Statuswechsel des Transports im Kauf sichtbar machen; Zustellung = Käufer hat erhalten */
 orderListeners.push((o, what) => {
   if (!o.purchase_id) return;
   const p = one('SELECT * FROM purchases WHERE id = ?', o.purchase_id); if (!p) return;
   const link = { screen: 'market/purchase', params: { id: p.id } };
-  if (what === 'confirmed') { event(p.id, 'Fahrer für den Transport bestätigt'); notify(p.seller_id, { type: 'market', link, title: 'Fahrer bestätigt', body: `${userName(o.driver_id)} holt „${o.title}“ ab. Den Abholcode bekommst du per SMS – gib ihn erst bei der Übergabe weiter.` }); }
-  else if (what === 'picked_up') { event(p.id, 'Fahrer hat den Artikel abgeholt'); notify(p.seller_id, { type: 'market', link, title: 'Artikel abgeholt', body: `„${o.title}“ ist unterwegs zum Käufer. Bestätige „übergeben und bezahlt“, sobald du das Geld hast.` }); }
+  if (what === 'confirmed') { event(p.id, 'Kurier für den Transport bestätigt'); notify(p.seller_id, { type: 'market', link, title: 'Kurier bestätigt', body: `${userName(o.driver_id)} holt „${o.title}“ ab. Den Abholcode bekommst du per SMS – gib ihn erst bei der Übergabe weiter.` }); }
+  else if (what === 'picked_up') { event(p.id, 'Kurier hat den Artikel abgeholt'); notify(p.seller_id, { type: 'market', link, title: 'Artikel abgeholt', body: `„${o.title}“ ist unterwegs zum Käufer. Bestätige „übergeben und bezahlt“, sobald du das Geld hast.` }); }
   else if (what === 'delivered') {
     if (p.status !== 'accepted' || p.buyer_confirmed_at) return;
     tx(() => { run('UPDATE purchases SET buyer_confirmed_at = ? WHERE id = ?', now(), p.id); event(p.id, 'Transport zugestellt – Erhalt bestätigt'); if (p.seller_confirmed_at) completePurchase(p.id, 'both'); });
     notify(p.seller_id, { type: 'market', important: true, link, title: 'Artikel zugestellt', body: p.seller_confirmed_at ? `„${o.title}“ ist verkauft.` : `„${o.title}“ wurde dem Käufer zugestellt. Bestätige „übergeben und bezahlt“, sobald du das Geld hast – sonst gilt der Kauf in ${CONFIRM_DAYS} Tagen automatisch als abgeschlossen.` });
   } else if (what === 'cancelled' || what === 'expired') {
-    event(p.id, what === 'cancelled' ? 'Transport storniert' : 'Transport ohne Fahrer abgelaufen');
-    notify(p.seller_id, { type: 'market', link, title: what === 'cancelled' ? 'Transport storniert' : 'Kein Fahrer gefunden', body: `Der Transport für „${o.title}“ findet nicht statt. Der Käufer kann einen neuen buchen.` });
-    if (what === 'expired') notify(p.buyer_id, { type: 'market', link, title: 'Kein Fahrer gefunden', body: `Für „${o.title}“ hat sich kein Fahrer gemeldet. Buche einen neuen Transport oder sprich mit dem Verkäufer.` });
+    event(p.id, what === 'cancelled' ? 'Transport storniert' : 'Transport ohne Kurier abgelaufen');
+    notify(p.seller_id, { type: 'market', link, title: what === 'cancelled' ? 'Transport storniert' : 'Kein Kurier gefunden', body: `Der Transport für „${o.title}“ findet nicht statt. Der Käufer kann einen neuen buchen.` });
+    if (what === 'expired') notify(p.buyer_id, { type: 'market', link, title: 'Kein Kurier gefunden', body: `Für „${o.title}“ hat sich kein Kurier gemeldet. Buche einen neuen Transport oder sprich mit dem Verkäufer.` });
   }
 });
 

@@ -80,7 +80,7 @@ export const WEIGHTS: Record<string, { label: string; hint: string }> = {
   light: { label: 'Leicht', hint: 'Eine Person trägt es locker (z. B. Karton, Stuhl)' },
   medium: { label: 'Mittel', hint: 'Eine Person schafft es, aber anstrengend (z. B. Sessel, kleine Kommode)' },
   heavy: { label: 'Schwer', hint: 'Braucht zwei Personen (z. B. Waschmaschine, Sofa)' },
-  unknown: { label: 'Weiß ich nicht', hint: 'Der Fahrer schätzt selbst, am besten anhand der Anzeige' },
+  unknown: { label: 'Weiß ich nicht', hint: 'Der Kurier schätzt selbst, am besten anhand der Anzeige' },
 };
 export const weightLabel = (w?: string | null) => (w && WEIGHTS[w] ? WEIGHTS[w].label : null);
 /** Erlaubte Marktplätze für den Anzeigen-Link (gleiche Liste wie backend/src/adlink.ts) */

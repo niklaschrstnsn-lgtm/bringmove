@@ -273,7 +273,7 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
   if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
   if (slotTaken(f!.driver_id, o.win_date, o.win_slot, o.id)) {
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f!.id);
-    fail(409, 'driver_busy', 'Dieser Fahrer ist zu diesem Zeitfenster inzwischen ausgebucht. Bitte wähle ein anderes Angebot.');
+    fail(409, 'driver_busy', 'Dieser Kurier ist zu diesem Zeitfenster inzwischen ausgebucht. Bitte wähle ein anderes Angebot.');
   }
   confirmWithOffer(o, f!, `Angebot von ${userName(f!.driver_id)} angenommen`);
   notify(f!.driver_id, { orderId, type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
@@ -301,7 +301,7 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
   if (o.seller_phone) void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
   emitOrder(o.id, 'confirmed');
-  if (!o.seller_phone) notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Fahrer bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
+  if (!o.seller_phone) notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Kurier bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
 }
 
 /* ---------- Direktbuchung über ein Fahrer-Angebot ---------- */
@@ -329,8 +329,8 @@ export function declineDirect(auth: Auth, orderId: string, b: Record<string, any
   const o = directForDriver(auth, orderId);
   const reason = str(b, 'reason', { optional: true, max: 200 });
   run('UPDATE orders SET direct_driver_id = NULL WHERE id = ?', o.id);
-  event(o.id, `${userName(auth.userId)} kann die Direktbuchung nicht übernehmen${reason ? ` (${reason})` : ''} – Anfrage für alle Fahrer veröffentlicht`);
-  notify(o.customer_id, { orderId, type: 'direct_declined', title: 'Fahrer kann leider nicht', body: `${userName(auth.userId)} kann „${o.title}“ nicht übernehmen${reason ? `: ${reason}` : '.'} Deine Anfrage ist jetzt für alle Fahrer in der Nähe sichtbar.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
+  event(o.id, `${userName(auth.userId)} kann die Direktbuchung nicht übernehmen${reason ? ` (${reason})` : ''} – Anfrage für alle Kuriere veröffentlicht`);
+  notify(o.customer_id, { orderId, type: 'direct_declined', title: 'Kurier kann leider nicht', body: `${userName(auth.userId)} kann „${o.title}“ nicht übernehmen${reason ? `: ${reason}` : '.'} Deine Anfrage ist jetzt für alle Kuriere in der Nähe sichtbar.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   notifyNearby(getOrder(o.id), 'new');
   return getOrder(orderId);
 }
@@ -355,7 +355,7 @@ export function cancelByCustomer(auth: Auth, orderId: string) {
 export function revealCode(auth: Auth, orderId: string) {
   const o = getOrder(orderId);
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-  if (o.status !== 'at_dropoff') fail(409, 'state', 'Der Code wird freigegeben, sobald der Fahrer am Lieferort ist.');
+  if (o.status !== 'at_dropoff') fail(409, 'state', 'Der Code wird freigegeben, sobald der Kurier am Lieferort ist.');
   run('UPDATE orders SET code_revealed = 1 WHERE id = ?', orderId);
   return getOrder(orderId);
 }
@@ -385,10 +385,10 @@ export function rateOrder(auth: Auth, orderId: string, b: Record<string, any>) {
 }
 
 /* ---------- Fahrer ---------- */
-export function driverRow(uid: string) { return one('SELECT * FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Fahrerkonto.'); }
+export function driverRow(uid: string) { return one('SELECT * FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Kein Kurierkonto.'); }
 export function assertCanWork(uid: string, needOnline = true) {
   const d = driverRow(uid)!;
-  if (d.verification === 'suspended') fail(403, 'suspended', 'Dein Fahrerkonto ist vorübergehend gesperrt.');
+  if (d.verification === 'suspended') fail(403, 'suspended', 'Dein Kurierkonto ist vorübergehend gesperrt.');
   if (d.verification !== 'verified') fail(403, 'not_verified', 'Erst nach erfolgreicher Prüfung möglich.');
   if (d.selfie_status !== 'ok') fail(403, 'selfie_due', 'Bitte bestätige zuerst dein Live-Selfie.');
   if (needOnline && !d.online) fail(403, 'offline', 'Geh online, um Angebote abzugeben.');
@@ -467,7 +467,7 @@ export function slotTaken(uid: string, date: string, slot: string, exceptOrder?:
 
 export function arrivePickup(auth: Auth, orderId: string) {
   const o = ownRide(auth, orderId, ['confirmed']);
-  run(`UPDATE orders SET status = 'at_pickup', at_pickup_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Fahrer am Abholort');
+  run(`UPDATE orders SET status = 'at_pickup', at_pickup_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Kurier am Abholort');
   notify(o.customer_id, { type: 'at_pickup', title: `${userName(auth.userId)} ist am Abholort`, body: 'Der Verkäufer bestätigt die Abholung mit seinem Code.', link: { screen: 'customer/order', params: { id: orderId } } });
   return getOrder(orderId);
 }
@@ -500,7 +500,7 @@ function checkCode(o: Row, given: unknown, field: 'pickup' | 'delivery') {
 export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew: boolean, inTx: () => void) {
   const o = getOrder(orderId);
   const state = field === 'pickup' ? 'at_pickup' : 'at_dropoff';
-  if (o.status !== state) fail(409, 'state', field === 'pickup' ? 'Der Abholcode lässt sich nur entsperren, solange der Fahrer am Abholort ist.' : 'Der Übergabecode lässt sich nur entsperren, solange der Fahrer am Lieferort ist.');
+  if (o.status !== state) fail(409, 'state', field === 'pickup' ? 'Der Abholcode lässt sich nur entsperren, solange der Kurier am Abholort ist.' : 'Der Übergabecode lässt sich nur entsperren, solange der Kurier am Lieferort ist.');
   if (o[`${field}_attempts`] < MAX_CODE_ATTEMPTS) fail(409, 'not_locked', 'Dieser Code ist nicht gesperrt.');
   let code = '';
   if (renew) do code = secureCode6(); while (code === o[`${field}_code`]);
@@ -520,7 +520,7 @@ export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew:
     ? { orderId, type: 'code_unlocked', title: 'Neuer Abholcode', body: `Für „${o.title}“ gibt es einen neuen Abholcode. Du findest ihn im Auftrag – gib ihn an den Verkäufer weiter. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true }
     : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Abholcode wieder eingegeben werden.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   else notify(o.customer_id, renew
-    ? { orderId, type: 'code_unlocked', title: 'Neuer Übergabecode', body: `Für „${o.title}“ gibt es einen neuen Übergabecode. Zeige ihn dem Fahrer erst, wenn du deinen Gegenstand geprüft hast. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true }
+    ? { orderId, type: 'code_unlocked', title: 'Neuer Übergabecode', body: `Für „${o.title}“ gibt es einen neuen Übergabecode. Zeige ihn dem Kurier erst, wenn du deinen Gegenstand geprüft hast. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true }
     : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Übergabecode wieder eingegeben werden.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
   if (driver) notify(driver, { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kannst du den ${label} wieder eingeben${renew ? ' – es gibt einen neuen Code, der alte gilt nicht mehr' : ''}.`, link: { screen: 'driver/ride' }, important: true });
   return getOrder(orderId);
@@ -541,7 +541,7 @@ export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any
 }
 export function arriveDropoff(auth: Auth, orderId: string) {
   const o = ownRide(auth, orderId, ['in_transit']);
-  run(`UPDATE orders SET status = 'at_dropoff', at_dropoff_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Fahrer am Lieferort');
+  run(`UPDATE orders SET status = 'at_dropoff', at_dropoff_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Kurier am Lieferort');
   notify(o.customer_id, { type: 'at_dropoff', title: 'Übergabe bestätigen', body: `${userName(auth.userId)} ist am Lieferort. Prüfe deinen Gegenstand und zeige dann den Code.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
   return getOrder(orderId);
 }
@@ -584,8 +584,8 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
   });
   releaseOrder(orderId);
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
-  notifyNearby(getOrder(orderId), 'reopened', auth.userId); // wieder frei → Fahrer im Umkreis informieren
-  notify(o.customer_id, { orderId, type: 'driver_cancelled', title: 'Fahrer hat storniert – deine Anfrage ist wieder offen', body: n ? 'Du kannst ein anderes gültiges Angebot auswählen.' : 'Wir informieren dich, sobald neue Angebote eingehen.', link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
+  notifyNearby(getOrder(orderId), 'reopened', auth.userId); // wieder frei → Kuriere im Umkreis informieren
+  notify(o.customer_id, { orderId, type: 'driver_cancelled', title: 'Kurier hat storniert – deine Anfrage ist wieder offen', body: n ? 'Du kannst ein anderes gültiges Angebot auswählen.' : 'Wir informieren dich, sobald neue Angebote eingehen.', link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
   return getOrder(orderId);
 }
 

@@ -74,13 +74,13 @@ function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
   );
   const reopened = active.find(o => o.status === 'open' && o.reopened);
   if (reopened) return (
-    <Task title={'Fahrer hat storniert –\ndeine Anfrage ist wieder offen'} text={reopened.offerCount ? `Für „${reopened.title}“ ${reopened.offerCount === 1 ? 'ist noch 1 gültiges Angebot' : `sind noch ${reopened.offerCount} gültige Angebote`} verfügbar.` : 'Fahrer in deiner Nähe wurden erneut informiert.'}>
+    <Task title={'Kurier hat storniert –\ndeine Anfrage ist wieder offen'} text={reopened.offerCount ? `Für „${reopened.title}“ ${reopened.offerCount === 1 ? 'ist noch 1 gültiges Angebot' : `sind noch ${reopened.offerCount} gültige Angebote`} verfügbar.` : 'Kuriere in deiner Nähe wurden erneut informiert.'}>
       {reopened.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${reopened.id}`)} style={{ marginTop: 8 }} />}
     </Task>
   );
   const offers = active.find(o => o.status === 'open' && o.offerCount > 0);
   if (offers) return (
-    <Task icon="alert" title={'Vergleiche deine\nFahrerangebote'} text={`Für „${offers.title}“ ${offers.offerCount === 1 ? 'ist 1 Angebot' : `sind ${offers.offerCount} Angebote`} eingegangen.`}>
+    <Task icon="alert" title={'Vergleiche deine\nKurierangebote'} text={`Für „${offers.title}“ ${offers.offerCount === 1 ? 'ist 1 Angebot' : `sind ${offers.offerCount} Angebote`} eingegangen.`}>
       <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${offers.id}`)} style={{ marginTop: 8 }} />
     </Task>
   );
@@ -164,7 +164,7 @@ export function CustomerHome() {
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 32, gap: 16, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
         <FadeIn><Welcome title={greeting(now, me.firstName)} /></FadeIn>
         <FadeIn delay={60} style={{ gap: 12 }}>
-          <Area icon="truck" title="Transport anfragen" text="Geprüfte Fahrer holen ab und liefern – auch deine Einkäufe." onPress={book} />
+          <Area icon="truck" title="Transport anfragen" text="Geprüfte Kuriere holen ab und liefern – auch deine Einkäufe." onPress={book} />
           <Area icon="store" title="Marktplatz entdecken" text="Gebrauchte Dinge kaufen oder verkaufen – mit Lieferung." onPress={() => router.navigate(marketPath(me) as any)} />
         </FadeIn>
 
@@ -188,12 +188,12 @@ export function CustomerHome() {
         <FadeIn delay={160}><ListingsPreview /></FadeIn>
 
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
-          <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Fahrer werden?</T>
+          <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
         </Pressable>
       </ScrollView>
-      <Sheet visible={driverInfo} onClose={() => setDriverInfo(false)} title="Als Fahrer loslegen"
-        actions={<><Button label="Fahrerkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label="Abbrechen" kind="link" onPress={() => setDriverInfo(false)} /></>}>
-        <T>Fahrer nutzen bei BringMove ein eigenes Konto mit Ausweis-, Selfie- und Fahrzeugprüfung. Du wirst dafür als {firstName(me.firstName)} abgemeldet und kannst dich jederzeit wieder als Kunde anmelden.</T>
+      <Sheet visible={driverInfo} onClose={() => setDriverInfo(false)} title="Als Kurier loslegen"
+        actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label="Abbrechen" kind="link" onPress={() => setDriverInfo(false)} /></>}>
+        <T>Kuriere nutzen bei BringMove ein eigenes Konto mit Ausweis-, Selfie- und Fahrzeugprüfung. Du wirst dafür als {firstName(me.firstName)} abgemeldet und kannst dich jederzeit wieder als Kunde anmelden.</T>
       </Sheet>
       <ToastView />
     </View>

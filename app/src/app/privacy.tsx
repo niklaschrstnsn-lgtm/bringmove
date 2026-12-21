@@ -5,9 +5,9 @@ import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { get } from '@/lib/api';
-const S = [['Was Fahrer sehen', 'Vor der Bestätigung nur Stadtteil, Größe, Zeitfenster und Fotos. Die genaue Abholadresse nach deiner Bestätigung, die Lieferadresse erst nach bestätigter Abholung.'],
+const S = [['Was Kuriere sehen', 'Vor der Bestätigung nur Stadtteil, Größe, Zeitfenster und Fotos. Die genaue Abholadresse nach deiner Bestätigung, die Lieferadresse erst nach bestätigter Abholung.'],
   ['Pflichtfotos', 'Fotos zeigen nur den Gegenstand – keine Personen, Hausnummern oder Kennzeichen. Sie dienen ausschließlich der Klärung von Schäden.'],
-  ['Standort', 'Der Standort von Fahrern wird nur während einer aktiven Fahrt übertragen, damit Kunden die Ankunftszeit sehen.'],
+  ['Standort', 'Der Standort von Kurieren wird nur während einer aktiven Fahrt übertragen, damit Kunden die Ankunftszeit sehen.'],
   ['Prüfunterlagen', 'Ausweisfotos, Führerschein und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung.'],
   ['Speicherdauer', 'Gelesene Benachrichtigungen bleiben 90 Tage sichtbar.']];
 

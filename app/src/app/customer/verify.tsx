@@ -24,7 +24,7 @@ export default function Verify() {
   }
   return (
     <Screen header={<HeaderSub title="Handynummer bestätigen" />}>
-      <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>Damit nur echte Personen Transporte anfragen und dein Fahrer dich erreicht.</T>
+      <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>Damit nur echte Personen Transporte anfragen und dein Kurier dich erreicht.</T>
       <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, me.phoneVerified ? 'Handynummer bestätigt' : 'Handynummer noch nicht bestätigt', me.phone ? me.phone.replace(/ /g, '\u00A0') : 'Noch nicht hinterlegt')}</Card>
       <EmailVerifyHint me={me} />
       {!me.phoneVerified ? <Soft style={{ gap: 12 }}>
