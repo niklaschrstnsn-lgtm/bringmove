@@ -653,7 +653,6 @@ Alle drei Änderungen funktionieren zusammen.
 
 ### 14.5 Noch von dir zu erledigen (Stand 20.12.2026)
 1. **Deploy-Freigabe** für `main` `d0537d2` (danach Render-Checkliste 11.1/11.2). Merges von #116, #124, #123 sind erledigt.
-10. Entscheidung zu R-15 (SMS-Postausgang).
 2. E-01: SMS-Guthaben bei Brevo.
 3. E-02: Render-Werte nach Checkliste 11.1. Erst nach den Merges und mit Deploy-Freigabe.
 4. E-03: Brevo-AVV und Datenschutzhinweise für Testteilnehmer.
@@ -662,3 +661,4 @@ Alle drei Änderungen funktionieren zusammen.
 7. E-06: zwei Handys und Testteilnehmer, Einladungscode.
 8. E-07: 2FA für deinen Konsolen-Zugang.
 9. Entscheidung, ob S2 angestrebt wird (O-23).
+10. Entscheidung zu R-15 (SMS-Postausgang).
