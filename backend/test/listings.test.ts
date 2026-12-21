@@ -82,9 +82,9 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   assert.equal((await call('GET', `/threads/${encodeURIComponent(thread)}/messages`, other.token)).status, 404, 'fremde Kunden lesen nicht mit');
 
   // Direktbuchung: Regeln des Angebots
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, size: 'L' })).body.error, 'listing_size');
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, helpers: 2 })).body.error, 'listing_helpers');
-  r = await call('POST', '/orders', c.token, { ...order, listingId: lid, helpers: 1 });
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, size: 'L' })).body.error, 'listing_size');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, helpers: 2 })).body.error, 'listing_helpers');
+  r = await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, helpers: 1 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const oid = r.body.id as string;
   assert.equal(r.body.direct.waiting, true); assert.equal(r.body.direct.price, 31, 'Kunde sieht Festpreis + 2 € Servicepauschale');
@@ -115,8 +115,8 @@ test('Fahrer-Angebot: Ablehnen veröffentlicht die Anfrage für alle; Gebiet und
   const lid = r.body.id as string;
   assert.deepEqual(r.body.area.map((a: any) => a.zip), ['64283']);
   const c = await verifiedCustomer('ole@kunde.de');
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid })).body.error, 'listing_area');
-  r = await call('POST', '/orders', c.token, { ...order, listingId: lid, pickupZip: '64283', dropZip: '64283', dropStreet: 'Rheinstraße 5' });
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid })).body.error, 'listing_area');
+  r = await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, pickupZip: '64283', dropZip: '64283', dropStreet: 'Rheinstraße 5' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const oid = r.body.id as string;
 
@@ -132,7 +132,7 @@ test('Fahrer-Angebot: Ablehnen veröffentlicht die Anfrage für alle; Gebiet und
   r = await call('PATCH', `/driver/listings/${lid}`, d.token, { active: false });
   assert.equal(r.body.active, false);
   assert.ok(!(await call('GET', '/listings')).body.some((l: any) => l.id === lid));
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, pickupZip: '64283', dropZip: '64283' })).body.error, 'listing_unavailable');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, pickupZip: '64283', dropZip: '64283' })).body.error, 'listing_unavailable');
   // Fremde dürfen nicht ändern; Löschen
   assert.equal((await call('PATCH', `/driver/listings/${lid}`, d2.token, { price: 1 })).status, 404);
   assert.equal((await call('DELETE', `/driver/listings/${lid}`, d.token)).status, 200);

@@ -6,6 +6,8 @@ import { router } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Screen, Select, T, ErrorText } from '@/components/ui';
 import { TradeGuide } from '@/components/TradeInfo';
 import { C } from '@/lib/theme';
+import { useFees } from '@/lib/fees';
+import { money } from '@/lib/format';
 import { useMe, useSession } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post, api, type Company, type Me } from '@/lib/api';
@@ -55,6 +57,7 @@ export default function Onboarding() {
   const [insurance, setInsurance] = useState(false);
   const [duties, setDuties] = useState(false);
   const [independent, setIndependent] = useState(false);
+  const cap = useFees().privateCap;
   const { run, busy, error } = useAction();
   const { showToast } = useSession();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
@@ -132,7 +135,7 @@ export default function Onboarding() {
         <VehiclePicker value={veh} onChange={setVeh} />
         <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" /></>}
       {key === 'trade' && <><H t="Gewerbe, Versicherung & Eigenverantwortung" s="Du lieferst als selbstständiger Kurier auf eigene Rechnung. Bitte lies die Hinweise und bestätige sie." />
-        <Info>Hinweis: Wenn du regelmäßig Lieferungen gegen Bezahlung übernimmst, brauchst du in Deutschland in der Regel ein Kleingewerbe (online meist in etwa 15 Minuten erledigt). Ob das für dich gilt, prüfst und entscheidest du selbst.</Info>
+        <Info>Gut zu wissen: Gelegentliche Fahrten gegen eine reine Beteiligung an deinen Fahrtkosten sind privat möglich. Übernimmst du regelmäßig Lieferungen und willst damit Geld verdienen – auch mit dem Rad oder zu Fuß –, brauchst du ein Kleingewerbe und handelst auf eigene Rechnung (online meist in etwa 15 Minuten angemeldet).</Info>
         <T w="bold" size={16} color={C.navy}>Hast du ein Gewerbe angemeldet?</T>
         <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Reiche ich nach' }, { value: 'none', label: 'Nein, nur gelegentlich' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later' | 'none')} />
         {tradeStatus === 'registered' && <Pressable accessibilityRole="button" accessibilityLabel="Gewerbeanmeldung hochladen" onPress={async () => { const up = await run(() => pickAndUpload('library', false, false, true)); if (up) setTradeDoc(up); }}
@@ -141,9 +144,9 @@ export default function Onboarding() {
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Gewerbeanmeldung hochladen</T><T size={13} color={C.muted}>{tradeDoc ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan der Anmeldung vom Gewerbeamt'}</T></View>
         </Pressable>}
         {tradeStatus === 'later' && <><Info>Kein Problem: Du kannst deine Unterlagen schon einreichen. Freischalten können wir dich, sobald du die Gewerbeanmeldung in der App nachreichst.</Info><TradeGuide /></>}
-        {tradeStatus === 'none' && <><Info tone="grey">Du kannst dich auch ohne Gewerbe anmelden – in eigener Verantwortung. Lieferst du regelmäßig oder verdienst du mehr, melde dein Gewerbe an und lade den Nachweis später im Profil hoch.</Info><TradeGuide /></>}
+        {tradeStatus === 'none' && <><Info tone="grey">{`Du kannst dich auch ohne Gewerbe anmelden – in eigener Verantwortung. Dann gilt für deine Angebote eine Obergrenze, die deine Fahrtkosten deckt${cap ? ` (ca. ${money(cap.perKm)} je km, mindestens ${money(cap.min)})` : ''}. Lieferst du regelmäßig oder willst du mehr verdienen, melde dein Gewerbe an und lade den Nachweis später im Profil hoch – dann entfällt die Obergrenze.`}</Info><TradeGuide /></>}
         <Check on={insurance} onPress={() => setInsurance(!insurance)} label={car ? 'Mein Fahrzeug ist versichert. Vor meiner ersten Fahrt kläre ich mit meiner Versicherung, dass bezahlte Transporte und die Ladung abgedeckt sind.' : 'Ich habe eine private Haftpflichtversicherung. Vor meiner ersten Lieferung kläre ich, dass bezahlte Lieferungen und die Ladung abgedeckt sind.'} />
-        <Check on={duties} onPress={() => setDuties(!duties)} label="Ich bestätige, dass ich gesetzliche Pflichten wie eine ggf. erforderliche Gewerbeanmeldung und die Versteuerung meiner Einnahmen selbst erfülle." />
+        <Check on={duties} onPress={() => setDuties(!duties)} label="Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten (insbesondere ggf. erforderliche Gewerbeanmeldung, Versteuerung, Transportlizenz und passenden Versicherungsschutz) selbstständig erfülle." />
         <Check on={independent} onPress={() => setIndependent(!independent)} label="Ich bin selbstständig tätig: Ich schließe Beförderungsverträge selbst und direkt mit den Auftraggebern. BringMove vermittelt nur den Kontakt und ist weder mein Auftraggeber noch mein Arbeitgeber. Preis, Zeiten und welche Aufträge ich annehme, bestimme ich selbst." />
         <Info tone="grey">Deine Einnahmen versteuerst du selbst. BringMove meldet Einnahmen von Kurieren, soweit gesetzlich vorgeschrieben (Plattformen-Steuertransparenzgesetz), an das Bundeszentralamt für Steuern.</Info></>}
       <ErrorText>{error}</ErrorText>

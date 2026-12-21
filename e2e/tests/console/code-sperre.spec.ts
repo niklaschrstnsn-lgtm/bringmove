@@ -37,7 +37,7 @@ async function lockedPickup(request: APIRequestContext) {
   const o = await ok(request.post('/api/orders', { headers: c, data: { title: 'Bücherregal', category: 'Möbel', size: 'M', pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day(), slot: meta.slots[2] } }));
   await ok(request.post(`/api/orders/${o.id}/offer`, { headers: d, data: { price: 40 } }));
   const offer = (await ok(request.get(`/api/orders/${o.id}/offers`, { headers: c })))[0];
-  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: {} }));
+  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: { withdrawalConsent: true } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: {} }));
   const photoIds = [await upload(request, d), await upload(request, d)];
   const wrong = conf.pickupCode === '111111' ? '222222' : '111111';

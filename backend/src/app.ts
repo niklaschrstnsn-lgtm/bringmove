@@ -86,7 +86,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null }));
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    // Preisbestandteile für die Anzeige (Kunde: Kurierpreis + Servicepauschale; Kurier: Preis − Provision). Rechnung: pricing.ts/payouts.ts
+    fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, privateCap: config.privatePriceCap ? { perKm: config.privateCapCentsPerKm / 100, min: config.privateCapMinCents / 100 } : null }));
 
   /* ================= Konto ================= */
   function me(uid: string) {
@@ -423,7 +425,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
-  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid)!, a); });
+  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
@@ -680,6 +682,29 @@ export async function buildApp(): Promise<FastifyInstance> {
     const details = [note, `Chat: ${thread}`, proof.length ? 'Letzte Nachrichten des Gemeldeten:\n' + proof.join('\n') : 'Keine Nachrichten des Gemeldeten in diesem Chat.'].filter(Boolean).join('\n\n');
     run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,?,?,?,?,?,'open',?)`, id('rp'), 'user', other, a.userId, reason, details.slice(0, 5000), now());
     notify(a.userId, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft den Chat (${REPORT_REASONS[reason]}). Antworte nicht auf Zahlungsaufforderungen oder Links.` });
+    return { ok: true };
+  });
+
+  /** Nutzer/Verstoß melden (DSA-Meldeweg) – z. B. vom Kurierprofil oder aus einem Auftrag. Landet wie Chat-Meldungen
+   *  in der Konsole unter Marktplatz → „Gemeldete Nutzer“. Mit Auftrag nur, wenn der Melder daran beteiligt ist. */
+  app.post('/api/users/:uid/report', async req => {
+    const a = requireAuth(req); const target = String((req.params as any).uid); const b = B(req);
+    if (target === a.userId) fail(400, 'validation', 'Du kannst dich nicht selbst melden.');
+    if (!one('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL', target)) fail(404, 'not_found', 'Dieses Konto gibt es nicht mehr.');
+    const reason = String(b.reason ?? ''); if (!REPORT_REASONS[reason]) fail(400, 'validation', 'Bitte wähle einen Grund.');
+    let ctx = '';
+    if (b.orderId) {
+      const o = O.getOrder(String(b.orderId));
+      const party = [o.customer_id, o.driver_id, o.assigned_driver_id];
+      if (!party.includes(a.userId) || !party.includes(target)) fail(403, 'forbidden', 'Zu diesem Auftrag kannst du diese Person nicht melden.');
+      ctx = `Auftrag: ${o.id} (${o.title})`;
+    }
+    throttle('userreport:' + a.userId, 10, 60 * 60_000, 'Zu viele Meldungen. Bitte versuche es später erneut.');
+    if (one(`SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = 'user' AND target_id = ? AND status = 'open'`, a.userId, target)) return { ok: true, duplicate: true };
+    const note = str(b, 'details', { optional: true, max: 1000 });
+    const details = [note, ctx || 'Meldung über das Profil'].filter(Boolean).join('\n\n');
+    run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,?,?,?,?,?,'open',?)`, id('rp'), 'user', target, a.userId, reason, details.slice(0, 5000), now());
+    notify(a.userId, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft die Meldung (${REPORT_REASONS[reason]}).` });
     return { ok: true };
   });
 

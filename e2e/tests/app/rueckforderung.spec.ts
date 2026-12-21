@@ -35,7 +35,7 @@ async function setup(page: Page) {
     const o = await R('POST', '/orders', c.token, { title: 'Regal Buche', category: 'Möbel', size: 'M', value: 50, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Berg', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day, slot: meta.slots[3] });
     await R('POST', `/orders/${o.id}/offer`, d.token, { price: 100 });
     const offer = (await R('GET', `/orders/${o.id}/offers`, c.token))[0];
-    const conf = await R('POST', `/orders/${o.id}/offers/${offer.id}/accept`, c.token, {});
+    const conf = await R('POST', `/orders/${o.id}/offers/${offer.id}/accept`, c.token, { withdrawalConsent: true });
     await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, {});
     await R('POST', `/orders/${o.id}/confirm-pickup`, d.token, { code: conf.pickupCode, photoIds: [await up(d.token), await up(d.token)] });
     await R('POST', `/orders/${o.id}/arrive-dropoff`, d.token, {});

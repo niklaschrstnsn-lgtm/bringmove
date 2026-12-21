@@ -80,12 +80,12 @@ test('Verfügbarkeit: Anfragen und Markt nur zu den Zeiten des Fahrers, Abwesenh
   const lid = (await call('POST', '/driver/listings', d.token, { ...listingBase, ...(await photos(d.token)) })).body.id;
   assert.ok(lid);
   assert.equal((await call('GET', `/listings/${lid}`, c.token)).body.schedule.limited, true);
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, slot: '14:00–16:00' })).body.error, 'provider_time');
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, slot: '08:00–10:00' })).status, 200);
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, slot: '14:00–16:00' })).body.error, 'provider_time');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, slot: '08:00–10:00' })).status, 200);
   r = await call('PATCH', '/driver/availability', d.token, { limited: false, awayFrom: tomorrow, awayUntil: addDays(tomorrow, 2) });
   assert.match(r.body.summary, /abwesend ab/);
   assert.equal((await call('GET', `/listings/${lid}`, c.token)).body.bookable, true, 'heute noch da');
-  const away = await call('POST', '/orders', c.token, { ...order, listingId: lid, slot: '08:00–10:00' });
+  const away = await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, slot: '08:00–10:00' });
   assert.equal(away.body.error, 'provider_time'); assert.match(away.body.message, /nicht da/);
   await call('PATCH', '/driver/availability', d.token, { limited: false, awayFrom: berlinDate(), awayUntil: tomorrow });
   assert.equal((await call('GET', `/listings/${lid}`, c.token)).body.bookable, false, 'heute abwesend');
@@ -102,11 +102,11 @@ test('Keine Doppelbuchung: zweites Angebot im selben Zeitfenster wird zurückgez
   for (const o of [a, b, later]) assert.equal((await call('POST', `/orders/${o.id}/offer`, d.token, { price: 30 })).status, 200);
   const offerOf = async (oid: string) => (await call('GET', `/orders/${oid}/offers`, c.token)).body[0];
   // Erst den späteren Termin annehmen, dann den frühen: „Meine Fahrt“ zeigt den frühen
-  assert.equal((await call('POST', `/orders/${later.id}/offers/${(await offerOf(later.id)).id}/accept`, c.token)).status, 200);
+  assert.equal((await call('POST', `/orders/${later.id}/offers/${(await offerOf(later.id)).id}/accept`, c.token, { withdrawalConsent: true })).status, 200);
   const offerB = await offerOf(b.id);
-  assert.equal((await call('POST', `/orders/${a.id}/offers/${(await offerOf(a.id)).id}/accept`, c.token)).status, 200);
+  assert.equal((await call('POST', `/orders/${a.id}/offers/${(await offerOf(a.id)).id}/accept`, c.token, { withdrawalConsent: true })).status, 200);
   assert.equal((await call('GET', `/orders/${b.id}/offers`, c.token)).body.length, 0, 'Angebot im selben Zeitfenster zurückgezogen');
-  assert.equal((await call('POST', `/orders/${b.id}/offers/${offerB.id}/accept`, c.token)).body.error, 'offer_gone');
+  assert.equal((await call('POST', `/orders/${b.id}/offers/${offerB.id}/accept`, c.token, { withdrawalConsent: true })).body.error, 'offer_gone');
   assert.equal((await call('POST', `/orders/${b.id}/offer`, d.token, { price: 30 })).body.error, 'busy');
   const ride = (await call('GET', '/driver/ride', d.token)).body;
   assert.equal(ride.ride.title, 'Erster Tisch');

@@ -5,9 +5,12 @@ import { Avatar, Card, HeaderSub, Info, Loading, Screen, Stars, T } from '@/comp
 import { C } from '@/lib/theme';
 import { get, type DriverPublic } from '@/lib/api';
 import { dmy, monthYear, rating } from '@/lib/format';
+import { ReportUser } from '@/components/Legal';
+import { useSession } from '@/lib/session';
 
 export default function Reviews() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { me } = useSession();
   const q = useQuery({ queryKey: ['reviews', id], queryFn: () => get<{ driver: DriverPublic; reviews: { name: string; stars: number; comment: string; at: number }[] }>(`/drivers/${id}/reviews`) });
   if (!q.data) return <Screen header={<HeaderSub title="Bewertungen" />}><Loading /></Screen>;
   const { driver: d, reviews } = q.data;
@@ -21,6 +24,7 @@ export default function Reviews() {
       {reviews.map((r, i) => <Card key={i} padded style={{ gap: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" color={C.navy}>{r.name}</T><T>{dmy(r.at)}</T></View><Stars value={r.stars} size={20} /><T>{r.comment || 'Ohne Kommentar'}</T></Card>)}
       {!reviews.length && <T color={C.muted} center>Noch keine freigegebenen Bewertungen.</T>}
       <Info>Bewertungen werden freigegeben, sobald beide bewertet haben oder nach 14 Tagen.</Info>
+      {me && me.id !== id && <ReportUser userId={id} name={d.name} />}
     </Screen>
   );
 }

@@ -101,6 +101,12 @@ export const config = {
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */
   serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 200),
+  /** Preisdeckel für Kuriere ohne Gewerbe (trade 'none'): höchstens X Cent je km der Strecke (Luftlinie Abholung → Lieferung),
+   *  mindestens privateCapMinCents. Wunsch Eigentümer 21.12.2026, rechtlich noch zu prüfen (docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md).
+   *  An: PRIVATE_PRICE_CAP=on; ohne Angabe nur außerhalb des Live-Betriebs (Demo, Tests, Entwicklung) an. */
+  privatePriceCap: env.PRIVATE_PRICE_CAP ? env.PRIVATE_PRICE_CAP === 'on' : env.NODE_ENV !== 'production',
+  privateCapCentsPerKm: Math.max(1, Math.round(Number(env.PRIVATE_CAP_CENTS_PER_KM ?? 35)) || 35),
+  privateCapMinCents: Math.max(500, Math.round(Number(env.PRIVATE_CAP_MIN_CENTS ?? 500)) || 500),
   /** Frist zur Stellungnahme bei Rückforderungen (Tage). Kein fester Standard: bis zur anwaltlichen Festlegung (H-21) gibt das Team
    *  die Frist je Fall an; ist CLAIM_STATEMENT_DAYS gesetzt, wird sie vorgeschlagen. 0 = nicht gesetzt. */
   claimStatementDays: Math.max(0, Math.round(Number(env.CLAIM_STATEMENT_DAYS ?? 0)) || 0),

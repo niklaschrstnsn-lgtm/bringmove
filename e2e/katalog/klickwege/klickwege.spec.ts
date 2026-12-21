@@ -139,7 +139,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await sieht(page, 'Angebot wählen');
     await w.tippe('Angebote: Preis (Endpreis), Bewertung, Fahrzeug bzw. Transportart', 'Tippen auf „Angebot wählen“', B(page, 'Angebot wählen'));
     await sieht(page, 'Buchung abschließen');
-    await w.tippe('Buchung abschließen (Testzahlung, kein echtes Geld)', 'Tippen auf „Zahlungspflichtig buchen“', B(page, 'Zahlungspflichtig buchen'));
+    await page.getByRole('checkbox', { name: /vor Ablauf der Widerrufsfrist/ }).filter({ visible: true }).click();
+    await w.tippe('Buchung abschließen: Preisbestandteile, Vertragshinweis, Widerrufs-Häkchen (Testzahlung)', 'Tippen auf „Zahlungspflichtig buchen“', B(page, 'Zahlungspflichtig buchen'));
     await sieht(page, 'Bestätigt');
     await w.tippe('Gebucht', 'Tippen auf „Kommode“', TXT(page, 'Kommode'));
     abholcode = await code(page, 'Abholcode für den Verkäufer');

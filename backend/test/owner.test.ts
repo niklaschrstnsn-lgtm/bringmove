@@ -83,7 +83,7 @@ test('Umkreis: Markt und Benachrichtigungen nur im eingestellten Umkreis, auch o
   await call('POST', '/driver/online', u, { online: true });
   await call('POST', `/orders/${o.id}/offer`, u, { price: 20 });
   const offer = (await call('GET', `/orders/${o.id}/offers`, k)).body[0];
-  await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k);
+  await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k, { withdrawalConsent: true });
   assert.equal((await call('POST', `/orders/${o.id}/driver-cancel`, u, { reason: 'Fahrzeug defekt' })).status, 200);
   const after = await notes(f);
   assert.ok(after.some((n: string) => n.startsWith('Auftrag in deiner Nähe wieder frei') && n.includes('Stuhl Umkreis')), JSON.stringify(after));

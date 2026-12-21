@@ -515,7 +515,7 @@ async function openOrder(title: string) {
 async function offerAndAccept(oid: string, driverTok: string, price = 30) {
   assert.equal((await call('POST', `/orders/${oid}/offer`, driverTok, { price })).status, 200);
   const offer = (await call('GET', `/orders/${oid}/offers`, kTok)).body[0];
-  return call('POST', `/orders/${oid}/offers/${offer.id}/accept`, kTok);
+  return call('POST', `/orders/${oid}/offers/${offer.id}/accept`, kTok, { withdrawalConsent: true });
 }
 async function deliver(oid: string, driverTok: string) {
   await call('POST', `/orders/${oid}/arrive-pickup`, driverTok);
@@ -548,7 +548,7 @@ test('24 Fehlgeschlagenes Vormerken: kein Datensatz, Auftrag bleibt offen; spät
   assert.equal(one('SELECT status FROM orders WHERE id = ?', oid)!.status, 'open');
   config.paymentProvider = 'test';
   const offer = (await call('GET', `/orders/${oid}/offers`, kTok)).body[0];
-  assert.equal((await call('POST', `/orders/${oid}/offers/${offer.id}/accept`, kTok)).status, 200);
+  assert.equal((await call('POST', `/orders/${oid}/offers/${offer.id}/accept`, kTok, { withdrawalConsent: true })).status, 200);
   await deliver(oid, fTok);
   assert.equal(one('SELECT COUNT(*) n FROM payments WHERE order_id = ?', oid)!.n, 1);
   assert.equal(paymentBasis(oid).basis, 'test');

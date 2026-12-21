@@ -1,4 +1,5 @@
 /* Meine Fahrt – aktive Fahrt mit Schritten Abholung → Lieferung */
+import { ReportUser } from '@/components/Legal';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -63,6 +64,7 @@ export default function Ride() {
         {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><Button label="Ich bin am Abholort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-pickup`))) router.push(`/driver/pickup/${r.id}`); }} /></>
           : <Button label="Abholung bestätigen" onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
         {chat}{actions}
+        {r.customer?.id && <ReportUser userId={r.customer.id} orderId={r.id} name="Kunde" />}
       </> : <>
         <Card style={{ padding: 14, gap: 14 }}><Chip label={r.status === 'at_dropoff' ? 'Am Lieferort' : 'Auf dem Weg zum Lieferort'} tone="blue" dot big wide />{flow}</Card>
         <Chip label={`Abholung bestätigt · ${hm(r.times.pickup!)} Uhr`} big wide />

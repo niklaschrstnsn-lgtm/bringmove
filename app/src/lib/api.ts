@@ -143,8 +143,8 @@ export type Order = {
   cancelledBy: string | null;
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
-  customer?: { name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number } | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null };
+  customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
+  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number } | null; priceHint?: { min: number; max: number; floor?: number; floorPerHelper?: number; km?: number | null; cap?: number | null };
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   assembly?: { kind: string; label: string } | null;

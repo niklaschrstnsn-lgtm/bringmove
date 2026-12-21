@@ -21,7 +21,8 @@ import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
-import { customerCents, orderCustomerCents, serviceCents } from './pricing.ts';
+import { customerCents, orderCustomerCents, serviceCents, privateCapCents } from './pricing.ts';
+import { withoutTrade } from './trade.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
@@ -134,7 +135,7 @@ export function orderView(o: Row, auth: Auth) {
     Object.assign(base, {
       pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: codeVia(o) },
       drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
-      customer: { name: userName(o.customer_id) },
+      customer: { id: o.customer_id, name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
@@ -147,7 +148,7 @@ export function orderView(o: Row, auth: Auth) {
   } else {
     const [lo, hi] = priceHintFor(o);
     const me = auth.role === 'driver' ? one('SELECT * FROM drivers WHERE user_id = ?', auth.userId) : null;
-    Object.assign(base, { fitModes: me ? fittingModes(me, o, tripKm(o)) : [], myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: { min: lo, max: hi, floor: minPriceFor(o, 0), floorPerHelper: 8, km: tripKm(o) } });
+    Object.assign(base, { fitModes: me ? fittingModes(me, o, tripKm(o)) : [], myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: priceHintForDriver(o, auth.userId, lo, hi) });
   }
   return base;
 }
@@ -187,6 +188,14 @@ export function assemblyFrom(b: Record<string, any>, category: string) {
 export const assemblyOut = (o: Row) => { const a = o.assembly ?? 'none'; return a === 'none' ? null : { kind: a, label: ASSEMBLY[a].label }; };
 export const carryOut = (o: Row) => ({ helpers: o.helpers ?? 0, pickupFloor: o.pickup_floor ?? 0, pickupElevator: !!o.pickup_elevator, dropFloor: o.drop_floor ?? 0, dropElevator: !!o.drop_elevator });
 /** Entfernung Abholung → Lieferung (Stadtteil-Mittelpunkte, Luftlinie in km) */
+/** Preisrahmen für die Angebotsseite des Kuriers. Kuriere ohne Gewerbe: Höchstpreis statt Mindestpreis (privateCapCents). */
+function priceHintForDriver(o: Row, uid: string, lo: number, hi: number) {
+  const km = tripKm(o);
+  const cap = withoutTrade(uid) ? privateCapCents(km) : null;
+  if (cap == null) return { min: lo, max: hi, floor: minPriceFor(o, 0), floorPerHelper: 8, km, cap: null };
+  const c = cap / 100;
+  return { min: Math.min(lo, c), max: Math.min(hi, c), floor: 5, floorPerHelper: 0, km, cap: c };
+}
 export function tripKm(o: Row): number | null {
   const a = place(o.pickup_zip), b = place(o.drop_zip);
   return a && b ? Math.round(km(a, b) * 10) / 10 : null;
@@ -244,6 +253,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const assembly = assemblyFrom(b, category);
   if (assembly !== 'none' && b.listingId) fail(400, 'listing_assembly', 'Festpreis-Angebote enthalten keinen Abbau/Aufbau. Frag die Montage als normale Anfrage an.');
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
+  if (b.listingId) requireWithdrawalConsent(b);
   const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot }) : null;
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
@@ -255,7 +265,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (listing) {
-      run('UPDATE orders SET listing_id = ?, direct_driver_id = ? WHERE id = ?', listing.id, listing.driver_id, oid);
+      run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Festpreis ${money(customerCents(listing.price_cents))}`);
     } else event(oid, 'Anfrage veröffentlicht');
   });
@@ -265,9 +275,14 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   return getOrder(oid);
 }
 
-export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
+/** Zustimmung zum vorzeitigen Beginn der Vermittlungsleistung (Widerrufsrecht, § 356 Abs. 4 BGB) – Pflicht beim Buchen */
+export function requireWithdrawalConsent(b: Record<string, any> | undefined) {
+  if (b?.withdrawalConsent !== true) fail(400, 'withdrawal_consent', 'Bitte bestätige den Hinweis zum Widerrufsrecht.');
+}
+export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Record<string, any> = {}) {
   const o = getOrder(orderId);
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  requireWithdrawalConsent(b);
   if (o.status !== 'open') fail(409, 'state', 'Für diese Anfrage wurde bereits ein Angebot angenommen.');
   const f = one(`SELECT * FROM offers WHERE id = ? AND order_id = ?`, offerId, orderId);
   if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
@@ -276,6 +291,7 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string) {
     fail(409, 'driver_busy', 'Dieser Kurier ist zu diesem Zeitfenster inzwischen ausgebucht. Bitte wähle ein anderes Angebot.');
   }
   confirmWithOffer(o, f!, `Angebot von ${userName(f!.driver_id)} angenommen`);
+  run('UPDATE orders SET withdrawal_consent_at = ? WHERE id = ?', now(), orderId);
   notify(f!.driver_id, { orderId, type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
   return getOrder(orderId);
 }
@@ -427,7 +443,10 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   // Helfer, die der Fahrer mitbringt (im Preis enthalten); ohne Angabe wie in der Anfrage
   const helpers = b.helpers === undefined || b.helpers === null || b.helpers === '' ? (o.helpers ?? 0) : Number(b.helpers);
   if (!Number.isInteger(helpers) || helpers < 0 || helpers > 2) fail(400, 'validation', 'Bitte gib an, wie viele Helfer du mitbringst (0–2).');
-  const floor = minPriceFor(o, helpers);
+  // Kuriere ohne Gewerbe: Preisdeckel je km statt Mindestpreis (Wunsch Eigentümer 21.12.2026, abschaltbar: config.privatePriceCap)
+  const cap = withoutTrade(auth.userId) ? privateCapCents(tripKm(o)) : null;
+  if (cap != null && cents > cap) fail(400, 'price_cap', `Ohne Gewerbe kannst du für diesen Auftrag höchstens ${money(cap)} verlangen (Fahrtkosten, ca. ${money(config.privateCapCentsPerKm)} je km). Mit angemeldetem Gewerbe gibt es keine Obergrenze.`);
+  const floor = cap != null ? 5 : minPriceFor(o, helpers);
   if (cents < floor * 100) fail(400, 'price_too_low', `Der Mindestpreis für diesen Auftrag liegt bei ${money(floor * 100)}${helpers ? ` (inkl. ${helpers} Helfer)` : ''}. So bleibt die Arbeit fair bezahlt.`);
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');

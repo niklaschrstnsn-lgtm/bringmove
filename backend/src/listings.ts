@@ -13,6 +13,7 @@ import { config } from './config.ts';
 import { customerCents } from './pricing.ts';
 import { fail, str, num, money, place, SIZES, berlinDate } from './domain.ts';
 import { hasCar } from './modes.ts';
+import { withoutTrade } from './trade.ts';
 import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
@@ -180,6 +181,8 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
     const a = requireAuth(req, 'driver'); assertVerified(a.userId);
     // Festpreis-Angebote zeigen Fahrzeug und Ladefläche – nur mit Auto
     if (!hasCar(one('SELECT modes FROM drivers WHERE user_id = ?', a.userId) ?? {})) fail(409, 'car_only', 'Festpreis-Angebote gibt es nur mit Auto. Füge im Profil unter „Transportarten“ ein Auto hinzu.');
+    // Festpreise gelten unabhängig von der Strecke – ohne Gewerbe greift der km-Deckel (pricing.ts), daher nur mit Gewerbe
+    if (config.privatePriceCap && withoutTrade(a.userId)) fail(409, 'trade_required', 'Festpreis-Angebote gibt es nur mit angemeldetem Gewerbe. Ohne Gewerbe gibst du Angebote zu einzelnen Aufträgen ab.');
     const f = parseListing(a.userId, B(req));
     const active = one('SELECT COUNT(*) n FROM listings WHERE driver_id = ? AND active = 1 AND deleted_at IS NULL', a.userId)!.n;
     if (active >= MAX_ACTIVE_LISTINGS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_LISTINGS} aktive Angebote haben.`);

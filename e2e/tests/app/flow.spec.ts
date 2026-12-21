@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal } from './helpers';
 
 test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
   const errors = watchErrors(page);
@@ -31,6 +31,9 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await expect(page.getByText('Nur 1 statt 2 gewünschter Helfer.')).toBeVisible();
   await btn(page, 'Angebot wählen').click();
   await expect(page.getByText('Buchung abschließen')).toBeVisible();
+  await expect(btn(page, 'Zahlungspflichtig buchen')).toBeDisabled();
+  await expect(page.getByText('Gesamtpreis (Endpreis)').filter({ visible: true })).toBeVisible();
+  await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Bestätigt').first()).toBeVisible();
 

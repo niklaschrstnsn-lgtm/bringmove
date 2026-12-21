@@ -27,6 +27,9 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
   await expect(page.getByText('Kleiderschrank Eiche', { exact: true })).toHaveCount(0);
   await page.getByText('Schlüsselbund', { exact: true }).last().click();
   await expect(page.getByText('Du lieferst diesen Auftrag mit dem Fahrrad.')).toBeVisible();
+  // Ohne Gewerbe: Höchstpreis (Fahrtkosten) und Aufschlüsselung Preis − Provision = Auszahlung
+  await expect(page.getByText(/Ohne Gewerbe kannst du höchstens/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Deine Auszahlung').filter({ visible: true })).toBeVisible();
   await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();
   await back(page);

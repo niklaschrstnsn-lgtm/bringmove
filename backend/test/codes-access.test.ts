@@ -49,7 +49,7 @@ async function booked() {
   assert.equal(r0.status, 200, r0.text); const oid = r0.body.id as string;
   assert.equal((await call('POST', `/orders/${oid}/offer`, d, { price: 30 })).status, 200);
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
-  const r1 = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c);
+  const r1 = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal(r1.body.status, 'confirmed');
   // Ein Support-Fall zum Auftrag, damit auch die Ticket-Ansicht geprüft wird
   assert.equal((await call('POST', '/cases', c, { type: 'Frage', orderId: oid, description: 'Frage zur Abholung bitte' })).status, 200);

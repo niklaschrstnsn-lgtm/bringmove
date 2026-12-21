@@ -473,6 +473,11 @@ export const MIGRATIONS: Migration[] = [
       addCols(db, 'drivers', ['duties_confirmed_at INTEGER', 'independent_confirmed_at INTEGER']);
     },
   },
+  {
+    // Zeitpunkt, zu dem der Kunde beim Buchen dem vorzeitigen Beginn der Vermittlung zugestimmt hat (Widerrufsrecht)
+    id: '2026-12-21-04-withdrawal-consent',
+    up: db => { addCols(db, 'orders', ['withdrawal_consent_at INTEGER']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

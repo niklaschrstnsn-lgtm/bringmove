@@ -249,3 +249,8 @@ export async function skipBoost(page: Page) {
   await page.getByRole('button', { name: 'Nein danke', exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Dein Inserat ist online').filter({ visible: true })).toHaveCount(0);
 }
+
+/** Buchen: Zustimmung zum Widerrufshinweis (Pflicht-Häkchen, nicht vorausgewählt) */
+export async function consentWithdrawal(page: Page) {
+  await page.getByRole('checkbox', { name: /vor Ablauf der Widerrufsfrist/ }).filter({ visible: true }).click();
+}

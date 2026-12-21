@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ContractNotice } from '@/components/ContractNotice';
+import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
 import { PushCard } from '@/components/PushCard';
@@ -23,12 +24,13 @@ export default function Offers() {
   const pick = chosen ?? (fromPush ? offers.data?.find(f => f.id === acceptParam) ?? null : null);
   const setPick = (f: Offer | null) => { setChosen(f); setFromPush(false); };
   const [cancel, setCancel] = useState(false);
+  const [consent, setConsent] = useState(false);
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
   if (!o.data) return <Screen header={<HeaderSub title="Kurierangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
-    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
-    setPick(null); if (r) router.dismissTo('/customer');
+    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`, { withdrawalConsent: true }), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
+    setPick(null); setConsent(false); if (r) router.dismissTo('/customer');
   };
   return (
     <Screen header={<HeaderSub title="Kurierangebote" />}>
@@ -55,15 +57,18 @@ export default function Offers() {
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
             </Card>
           ))}
-          <Info>Andere Angebote werden automatisch abgelehnt. Der Preis ist ein Festpreis inkl. Abholung und Lieferung – ohne weitere Gebühren.</Info>
+          <Info>Alle Preise sind Endpreise inkl. Servicepauschale – Festpreis für Abholung und Lieferung, ohne weitere Gebühren. Andere Angebote werden automatisch abgelehnt.</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
-      <Sheet visible={!!pick} onClose={() => setPick(null)} title="Buchung abschließen" actions={<><Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
+      <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
+        <WithdrawalCheck on={consent} onChange={setConsent} />
+        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
-          <ContractNotice variant="booking" partner={pick.driver.name} />
+          <PriceBreakdown total={pick.price} />
           <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. {termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
-          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
+          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}
+          <ContractNotice variant="booking" partner={pick.driver.name} /></>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Alle Kurierangebote verfallen.</T>

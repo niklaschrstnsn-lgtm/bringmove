@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
 import { Linking, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { ReportUser } from '@/components/Legal';
 import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
@@ -75,6 +76,7 @@ export default function OrderDetail() {
       {o.status === 'delivered' && !o.myRating && <Button label="Kurier bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
+      {o.driver?.id && <ReportUser userId={o.driver.id} orderId={o.id} name="Kurier" />}
       {(o.status === 'confirmed' || (o.issue?.stage === 'pickup' && !o.issue.resolved && o.status === 'at_pickup')) && <LinkBtn label="Auftrag stornieren" color={C.red} onPress={() => setCancel(true)} />}
       {['delivered', 'cancelled', 'expired'].includes(o.status) && <Button label="Ähnlichen Transport erneut anfragen" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { from: o.id } })} />}
       <Sheet visible={cancel} onClose={() => setCancel(false)} title={o.status === 'open' ? (o.direct?.waiting ? 'Buchung zurückziehen?' : 'Anfrage zurückziehen?') : 'Auftrag stornieren?'} actions={<><Button label="Stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: o.status === 'open' ? (o.direct?.waiting ? 'Buchung zurückgezogen' : 'Anfrage zurückgezogen') : 'Auftrag storniert' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>

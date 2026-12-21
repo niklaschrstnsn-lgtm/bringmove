@@ -1,5 +1,6 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
 import { ContractNotice } from '@/components/ContractNotice';
+import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -120,6 +121,7 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
+  const [consent, setConsent] = useState(false);
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
@@ -152,7 +154,7 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
     if (me && me.registration.done < me.registration.steps) { await saveDraft(r); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
     try {
-      const o = await publishDraft(r);
+      const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : {});
       await saveDraft(null); await refreshAll();
       if (purchase) {
         showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
@@ -186,7 +188,8 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
     <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
-      footer={<Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} />}>
+      footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && !!token && !consent} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
@@ -280,6 +283,7 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
+        {listing && <PriceBreakdown total={listing.price} />}
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon name="tag" size={22} color={C.blue} />
           <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>

@@ -140,7 +140,7 @@ test('Transportarten: Markt, Meldungen und Angebote nur bei passender Transporta
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const offers = (await call('GET', `/orders/${tiny.id}/offers`, c.token)).body;
   assert.equal(offers[0].mode, 'foot');
-  const done = (await call('POST', `/orders/${tiny.id}/offers/${offers[0].id}/accept`, c.token)).body;
+  const done = (await call('POST', `/orders/${tiny.id}/offers/${offers[0].id}/accept`, c.token, { withdrawalConsent: true })).body;
   assert.equal(done.mode, 'foot'); assert.deepEqual(done.driver.modes, ['foot']); assert.equal(done.driver.vehicle, null);
 });
 

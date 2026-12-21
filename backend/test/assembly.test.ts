@@ -67,7 +67,7 @@ test('Montage-Service: nur Möbel, Preisempfehlung und Mindestpreis steigen, Fah
   assert.match(notes, /Kleiderschrank · mit Montage/);
   // Festpreis-Angebote enthalten keine Montage
   const lid = (await call('POST', '/driver/listings', d.token, { title: 'Kleintransport in Darmstadt', description: 'Sperrige Einzelstücke.', price: 29, maxSize: 'M', helpers: 1, zips: 'all', driverPhotoId: await upload(d.token), vehiclePhotoId: await upload(d.token) })).body.id;
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, assembly: 'assemble', slot: '12:00–14:00' })).body.error, 'listing_assembly');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, assembly: 'assemble', slot: '12:00–14:00' })).body.error, 'listing_assembly');
   assert.equal((await call('GET', '/me/export', c.token)).body.auftraegeAlsKunde.find((o: any) => o.gegenstand === 'Kleiderschrank').montage, 'both');
 });
 

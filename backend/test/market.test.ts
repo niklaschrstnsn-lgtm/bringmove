@@ -315,7 +315,7 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   await call('POST', '/driver/online', buyer, { online: true });
   await call('POST', `/orders/${o.id}/offer`, buyer, { price: 30 });
   const offers = (await call('GET', `/orders/${o.id}/offers`, seller)).body;
-  const acc = (await call('POST', `/orders/${o.id}/offers/${offers[0].id}/accept`, seller)).body;
+  const acc = (await call('POST', `/orders/${o.id}/offers/${offers[0].id}/accept`, seller, { withdrawalConsent: true })).body;
   assert.equal(acc.status, 'confirmed', JSON.stringify(acc));
   assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.transportOrder.driver, 'Fahrer T.');
   const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, testAccountId(1), `${u}.jpg`, 'image/jpeg', now()); return u; };

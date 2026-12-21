@@ -39,7 +39,7 @@ async function deliveredRide(request: APIRequestContext) {
   const o = await ok(request.post('/api/orders', { headers: c, data: { title: 'Kommode Eiche', category: 'Möbel', size: 'M', value: 80, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day(), slot: meta.slots[3] } }));
   await ok(request.post(`/api/orders/${o.id}/offer`, { headers: d, data: { price: 100 } }));
   const offer = (await ok(request.get(`/api/orders/${o.id}/offers`, { headers: c })))[0];
-  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: {} }));
+  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: { withdrawalConsent: true } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: {} }));
   await ok(request.post(`/api/orders/${o.id}/confirm-pickup`, { headers: d, data: { code: conf.pickupCode, photoIds: [await upload(request, d), await upload(request, d)] } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-dropoff`, { headers: d, data: {} }));

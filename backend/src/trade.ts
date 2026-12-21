@@ -35,6 +35,10 @@ export function uploadTrade(uid: string, photoId: unknown) {
 }
 
 /** Für /api/me und die Konsole */
+/** Privater Kurier ohne Gewerbe (Eigenverantwortung) – für ihn gilt der Preisdeckel (pricing.ts privateCapCents) */
+export function withoutTrade(uid: string): boolean {
+  return one(`SELECT 1 FROM drivers WHERE user_id = ? AND account_type = 'individual' AND trade_status = 'none'`, uid) != null;
+}
 export function tradeOut(d: Record<string, any>) {
   if (d.account_type !== 'individual' || !d.trade_status) return null;
   return { status: d.trade_status as TradeStatus, proofUploaded: hasDoc(d.user_id), insuranceConfirmed: !!d.insurance_confirmed_at,

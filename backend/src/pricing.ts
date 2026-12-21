@@ -10,6 +10,12 @@
 import { config } from './config.ts';
 
 export const serviceCents = () => config.serviceFeeCents;
+/** Höchstpreis (Kurierpreis in Cent) für Kuriere ohne Gewerbe bei einer Strecke von km; null = kein Deckel */
+export function privateCapCents(km: number | null): number | null {
+  if (!config.privatePriceCap) return null;
+  const raw = Math.round(Math.max(km ?? 0, 1) * config.privateCapCentsPerKm / 50) * 50; // auf 0,50 € gerundet
+  return Math.max(config.privateCapMinCents, raw);
+}
 /** Endpreis für den Kunden zu einem Fahrerpreis (vor der Bestätigung: aktuelle Pauschale) */
 export const customerCents = (driverCents: number) => driverCents + serviceCents();
 /** Endpreis eines bestätigten Auftrags (festgeschriebene Pauschale) */

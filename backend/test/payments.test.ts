@@ -27,7 +27,7 @@ async function confirmedOrder(title: string, price = 20) {
   const o = (await call('POST', '/orders', k, { title, category: 'Möbel', size: 'S', value: 20, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day, slot: meta.slots[3] })).body;
   await call('POST', `/orders/${o.id}/offer`, f, { price });
   const offer = (await call('GET', `/orders/${o.id}/offers`, k)).body[0];
-  return (await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k)).body;
+  return (await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k, { withdrawalConsent: true })).body;
 }
 
 test('Testzahlung: vorgemerkt bei Annahme, freigegeben bei Storno durch Kunde oder Fahrer', async () => {

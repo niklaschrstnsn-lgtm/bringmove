@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, fillRequest, inbox } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, fillRequest, inbox, consentWithdrawal } from './helpers';
 
 test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer bestätigt', async ({ page }) => {
   const errors = watchErrors(page);
@@ -33,6 +33,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   // Direkt buchen → nur dieser Fahrer sieht die Anfrage
   await btn(page, 'Zum Festpreis 42,00 € buchen').click();
   await fillRequest(page, 'Stehlampe');
+  await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen · 42,00 €').click();
   await expect(page.getByText('Direktbuchung · Warte auf Bestätigung').filter({ visible: true }).first()).toBeVisible();
   await back(page);

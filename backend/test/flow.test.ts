@@ -75,7 +75,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('POST', `/orders/${oid}/offer`, d, { price: 22.4 }); assert.equal(r.body.order.myOffer.price, 22.5);
   await call('POST', `/orders/${oid}/offer`, d2, { price: 25 });
   r = await call('GET', `/orders/${oid}/offers`, c); assert.equal(r.body.length, 2); assert.equal(r.body[0].price, 24.5, 'Kunde sieht Endpreis inkl. 2 € Servicepauschale');
-  r = await call('POST', `/orders/${oid}/offers/${r.body[0].id}/accept`, c);
+  r = await call('POST', `/orders/${oid}/offers/${r.body[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal(r.body.status, 'confirmed'); assert.equal(r.body.driver.name, 'Jonas M.'); assert.match(r.body.pickupCode, /^\d{6}$/);
   assert.equal(r.body.deliveryCode, null);
   const pickupCode = r.body.pickupCode;
@@ -151,7 +151,7 @@ test('Fahrer storniert → Anfrage wieder offen, abgelehnte Angebote wieder gül
   await call('POST', `/orders/${oid}/offer`, d, { price: 30 });
   await call('POST', `/orders/${oid}/offer`, d2, { price: 34 });
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
-  await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c);
+  await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal((await call('DELETE', '/me', c)).body.error, 'active_order');
   const r = await call('POST', `/orders/${oid}/driver-cancel`, d, { reason: 'Fahrzeug defekt' });
   assert.equal(r.body.status, 'open'); assert.equal(r.body.pickup.street, undefined, 'Fahrer sieht danach nur noch die Marktansicht');
@@ -173,7 +173,7 @@ test('Verkäufer ohne Name und Handynummer: keine SMS, Kunde gibt den Abholcode 
   assert.equal(r.body.pickup.codeVia, 'customer'); assert.equal(r.body.pickup.sellerPhone, null);
   await call('POST', `/orders/${oid}/offer`, d, { price: 18 });
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
-  const acc = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c);
+  const acc = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal(acc.body.status, 'confirmed'); assert.match(acc.body.pickupCode, /^\d{6}$/);
   assert.equal(all('SELECT id FROM sms_outbox').length, smsBefore, 'ohne Nummer keine SMS');
   assert.ok((await call('GET', '/notifications', c)).body.some((n: any) => n.type === 'pickup_code'), 'Kunde wird ans Weitergeben erinnert');

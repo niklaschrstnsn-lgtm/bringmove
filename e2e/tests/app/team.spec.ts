@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, onboardCompany, login, logout, email, watchErrors, btn, fill, createRequest } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, onboardCompany, login, logout, email, watchErrors, btn, fill, createRequest, consentWithdrawal } from './helpers';
 
 const profile = (page: Page) => page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
 
@@ -59,6 +59,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await login(page, kunde);
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
   await btn(page, 'Angebot wählen').click();
+  await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Bestätigt').first()).toBeVisible();
   await logout(page);

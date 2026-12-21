@@ -87,8 +87,8 @@ test('Team: Unternehmen lädt Fahrer ein, nimmt pro Fahrer eine Fahrt im selben 
   // Kapazität 2: zwei Fahrten im selben Fenster, die dritte nicht
   for (const o of [a, b, x]) assert.equal((await call('POST', `/orders/${o.id}/offer`, firm.token, { price: 30 })).status, 200);
   const offerOf = async (oid: string) => (await call('GET', `/orders/${oid}/offers`, c.token)).body[0];
-  assert.equal((await call('POST', `/orders/${a.id}/offers/${(await offerOf(a.id)).id}/accept`, c.token)).status, 200);
-  assert.equal((await call('POST', `/orders/${b.id}/offers/${(await offerOf(b.id)).id}/accept`, c.token)).status, 200);
+  assert.equal((await call('POST', `/orders/${a.id}/offers/${(await offerOf(a.id)).id}/accept`, c.token, { withdrawalConsent: true })).status, 200);
+  assert.equal((await call('POST', `/orders/${b.id}/offers/${(await offerOf(b.id)).id}/accept`, c.token, { withdrawalConsent: true })).status, 200);
   assert.equal((await call('GET', `/orders/${x.id}/offers`, c.token)).body.length, 0, 'drittes Angebot im selben Fenster zurückgezogen');
 
   // Zuweisen
