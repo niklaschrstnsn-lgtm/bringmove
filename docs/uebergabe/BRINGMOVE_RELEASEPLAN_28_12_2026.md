@@ -34,7 +34,7 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 **Nachtrag 21.12.2026:**
 - Die Codes- und Fotolücken für neue Uploads sind geschlossen: #116, #124 und #123 sind in `main` (`d0537d2`). Prüfkette dort: Backend 201/201, Klicktests 41/41, alles grün.
 - Noch **nicht deployt.** Die Render-Werte, die Reihenfolge und der Rückweg stehen in Abschnitt 11.4.
-- Neu gefunden: **R-17**, Auszahlungen aus Testgeld könnten über die SEPA-Datei echtes Geld bewegen. Für den Pilot `SEPA_DEBTOR_IBAN` nicht setzen (RC-15).
+- Neu gefunden: **R-17**, Auszahlungen aus Testgeld könnten über die SEPA-Datei echtes Geld bewegen. Seit 21.12. **P0 vor dem Deploy** (Entscheidung Eigentümer). Befund, Tests und Lösungsvorschlag in 14.9. Leere `SEPA_DEBTOR_IBAN` (RC-15) ist nur eine Übergangssicherung.
 - Offen bleiben R-15 (SMS-Postausgang) und der Altbestand der Prüffotos (E-05, Anleitung in 14.8).
 
 Die Punkte unten sind der Stand vom 20.12.2026.
@@ -182,7 +182,7 @@ Die Punkte unten sind der Stand vom 20.12.2026.
 | `PAYMENT_PROVIDER=mollie` | 🟡 | **Widerspruch im Code:** Transportzahlungen (`payments.ts`) fallen still auf die Testzahlung zurück, Verkäufer-Auszahlungen (`sellerpay.ts`) antworten mit 503. Bewegt kein Geld, ist aber verwirrend. In `CLAUDE.md` falsch beschrieben (P1-05) |
 | Sperre gegen echte Zahlungen (T-14, beschlossen 20.12.: standardmäßig gesperrt) | ❌ | nicht als eigene Sperre gebaut. Heute verhindert nur das Fehlen eines echten Anbieters echte Zahlungen. Zwingend vor S3 |
 | Auszahlungsschutz (nur echte Kundenzahlungen auszahlbar) | 🟡 | PR #115, hat Konflikte mit `main`. Vor S3 |
-| Fahrer-Auszahlung per SEPA-Datei aus Testgeld | ❌ | **R-17 (neu 21.12.):** Verdienst wird bei jeder Lieferung gebucht, auch bei Testzahlung (`payouts.ts:37`). Fahrer können ab 10 € Auszahlung beantragen (`payouts.ts:124`). `GET /api/admin/payouts.sepa.xml` (`app.ts:557`) erzeugt eine echte Überweisungsdatei, sobald `SEPA_DEBTOR_IBAN` gesetzt ist. Geld fließt erst, wenn jemand die Datei bei der Bank hochlädt. Für den Pilot: RC-15 |
+| Fahrer-Auszahlung per SEPA-Datei aus Testgeld | ❌ | **R-17 (neu 21.12., P0):** Nachweis und Vorschlag in 14.9. Verdienst wird bei jeder Lieferung gebucht, auch bei Testzahlung (`payouts.ts:37`). Fahrer können ab 10 € Auszahlung beantragen (`payouts.ts:124`). `GET /api/admin/payouts.sepa.xml` (`app.ts:557`) erzeugt eine echte Überweisungsdatei, sobald `SEPA_DEBTOR_IBAN` gesetzt ist. Geld fließt erst, wenn jemand die Datei bei der Bank hochlädt. Für den Pilot: RC-15 |
 
 ### 2.12 Datenschutz und Sicherheit
 
@@ -305,7 +305,7 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | R-04 | Neuer Abholcode bei Verkäufern mit Handynummer: Die App sagt weiter „per SMS gesendet“ (F1 aus der Prüfung von PR #123) | `app/src/app/customer/order/[id].tsx:66–68` | Der Verkäufer nutzt den alten Code, der Code wird erneut gesperrt | erledigt: PR #123 gemergt (`d0537d2`) |
 | R-05 | Brevo verarbeitet personenbezogene Daten (Warteliste, später App-Mails und SMS), AVV-Status unbekannt | TP-2, L-10 | Datenschutzverstoß | E-03 |
 | R-06 | Keine externe Sicherung, keine Überwachung. Ein Ausfall der Disk bedeutet Datenverlust, Ausfälle bemerkt niemand | `backup.ts`, H-20 | Datenverlust | P1-01, P1-02 |
-| R-17 | **Neu 21.12.2026:** Testgeld-Verdienste von Fahrern lassen sich als echte SEPA-Überweisungsdatei ausgeben, sobald `SEPA_DEBTOR_IBAN` gesetzt ist (2.11). Zahlungslogik, deshalb nur gemeldet, **nichts geändert** | `payouts.ts:37`, `:124`, `:177`; `app.ts:551–557` | Echte Überweisung von Testgeld, wenn die Datei bei der Bank hochgeladen wird | Für S1: RC-15 (`SEPA_DEBTOR_IBAN` und `SEPA_DEBTOR_NAME` nicht setzen), keine Auszahlung auf „bezahlt“ setzen, Teilnehmer bitten, keine Auszahlung zu beantragen. Dauerhaft: PR #115 vor S3 |
+| R-17 | **Neu 21.12.2026:** Testgeld-Verdienste von Fahrern lassen sich als echte SEPA-Überweisungsdatei ausgeben, sobald `SEPA_DEBTOR_IBAN` gesetzt ist (2.11). Zahlungslogik, deshalb nur gemeldet, **nichts geändert** | `payouts.ts:37`, `:124`, `:177`; `app.ts:551–557` | Echte Überweisung von Testgeld, wenn die Datei bei der Bank hochgeladen wird | **P0 vor dem Deploy (Eigentümer, 21.12.).** Dauerhafte, serverseitige Sperre nach 14.9 (PR #115 plus Code-Sperre). RC-15 bleibt zusätzlich als Übergangssicherung |
 
 ### 5.2 Weitere Risiken
 
@@ -761,8 +761,86 @@ Nichts an Render, Daten oder Code geändert.
 
 **Gefunden: R-17** (5.1, 2.11). Zahlungslogik, deshalb gemeldet und nicht geändert.
 
+### 14.9 R-17: Testgeld und SEPA-Auszahlung (21.12.2026, nur untersucht, nichts geändert)
+
+**Priorität:** P0 vor dem Deploy (deine Entscheidung vom 21.12.). Leere `SEPA_DEBTOR_IBAN` ist nur Übergangssicherung.
+
+**Abgrenzung: echte Zahlungseingänge und echte Auszahlungen auf `main` `d0537d2`**
+
+| Geldweg | Richtung | Echtes Geld möglich? | Grund |
+|---|---|---|---|
+| Kundenzahlung Transport | Eingang | **nein** | `payments.ts`: nur Anbieter `test` (setzt `test = 1`, `provider = 'test'`); `stripe` antwortet mit 503, bevor ein Datensatz entsteht; `mollie` fällt hier auf `test` zurück |
+| Kundenzahlung Marktplatz, Werbepakete | Eingang | **nein** | nur Testmodus (`marketpay.ts`) |
+| Erstattung an Kunden | Ausgang | **nein** | läuft über denselben Testanbieter, bewegt kein Geld |
+| Verkäufer-Auszahlung Marktplatz | Ausgang | **nein** | `sellerpay.ts`: Testauszahlung oder 503 (`mollie`); IBAN nur maskiert gespeichert |
+| **Fahrer-Auszahlung per SEPA-Datei** | Ausgang | **ja, sobald die Datei bei der Bank hochgeladen wird** | einziger Weg mit echter, vollständiger IBAN (`decrypt` nur in `sepaExport`) |
+
+Echtes Geld kommt also nicht herein, könnte aber über die SEPA-Datei hinausgehen. Diese Datei würde Verdienste aus Testzahlungen enthalten.
+
+**Verknüpfung auf `main`:**
+- Bei der Übergabe bucht `bookEarning` (`payouts.ts:37`) den Fahrerverdienst. Ob die Zahlung echt war, prüft niemand.
+- `earningCounts` (`refunds.ts:103`) zählt Fahrten mit eingezogener oder erstatteter Zahlung **und** Fahrten ganz ohne Zahlungsdatensatz. Das Feld `payments.test` wird nirgends ausgewertet.
+- `requestPayout` legt eine Auszahlung mit Posten an.
+- `sepaExport` (`payouts.ts:177`) nimmt **alle** beantragten Auszahlungen. Es prüft nur, ob `SEPA_DEBTOR_IBAN` gesetzt ist.
+
+**Nachweis (lokales Prüfskript, nicht im Repository, nur Testdaten; SEPA-IBAN und Kontoinhaber gesetzt):**
+
+| Fall | `main` `d0537d2` | `main` + PR #115 (lokale Probe) |
+|---|---|---|
+| A Testzahlung über die echten Funktionen `authorizeOrder`/`captureOrder` | Datei mit Überweisung entsteht | Export 409 `test_payout`, keine Datei |
+| A2 dasselbe im Live-Betrieb | – | Antrag schon abgelehnt (400 `test_earnings`) |
+| B Altauftrag ohne Zahlungsdatensatz | Datei entsteht | 409, keine Datei |
+| C alte Auszahlung direkt in der Datenbank, ohne Posten | Datei entsteht | 409, keine Datei |
+| D alte Auszahlung mit Posten „nicht zugeordnet“ | Datei entsteht | 409, keine Datei |
+| E Zahlung mit Anbieter `test`, aber `test = 0` | Datei entsteht | 409, keine Datei |
+| F Test-Auszahlung von Hand auf „ausgezahlt“ setzen | erlaubt | im Live-Betrieb 409 `blocked`; **außerhalb des Live-Betriebs erlaubt** |
+| G Auszahlung schon „in Überweisung“ | wird nicht erneut exportiert | ebenso |
+| H volle IBAN in der Auszahlungsliste der Konsole | nein | nein |
+
+**PR #115 („Auszahlungsschutz, Plan 3.4“, `37a35ba`):**
+- Lässt sich mit `main` zusammenführen. Es gibt drei Textkonflikte, alle nur Ergänzungen: `CLAUDE.md`, `docs/DECISIONS.md` und `migrations.ts`.
+- Lokale Probe ohne Commit: Backend 300/300.
+- Einen „Plan v3.3“ habe ich im Repository nicht gefunden. Die PR-Beschreibung nennt „Plan 3.4“.
+- Die SEPA-Prüfung hängt nicht von der Konfiguration ab.
+  - Jeder Verdienstposten muss zu einer Fahrt mit Grundlage `echt` gehören: `test = 0`, Anbieter nicht `test`, eingezogen, mit Zeitpunkt der Einziehung.
+  - Es darf keine nicht zugeordneten Posten geben, und die Summe muss auf den Cent stimmen.
+  - Ist eine Auszahlung blockiert, bricht der ganze Export ab.
+- Der Guthabenschutz hängt dagegen an `NODE_ENV=production`, ebenso die Sperre „von Hand ausgezahlt“ (Fall F).
+
+**Lösungsvorschlag (noch nicht umgesetzt):**
+1. **PR #115 auf aktuellen `main` bringen.** Die drei Konflikte werden gelöst, inhaltlich ändert sich nichts.
+2. **Echtgeld-Sperre im Code, nicht in Render:**
+   - Eine feste Konstante, z. B. `REAL_PAYOUTS_ENABLED = false` in `payouts.ts`.
+   - Solange sie `false` ist, lehnen `createSepaExport` und der alte Pfad `payouts.sepa.xml` jeden Export ab (z. B. 409 `real_payouts_locked`), auch bei gültiger IBAN, gültigem Schlüssel und echter Grundlage.
+   - Öffnen nur durch eine Codeänderung mit deiner Freigabe. Das passt zu T-14 (beschlossen 20.12.: echte Zahlungen standardmäßig gesperrt).
+3. **Fall F schließen:** Eine beantragte, blockierte Auszahlung kann nie auf „ausgezahlt“ gesetzt werden, auch außerhalb des Live-Betriebs.
+4. **Altbestand prüfen, nur lesend, vor dem Deploy:** Zählung auf dem Server:
+   - Auszahlungen nach Status;
+   - Zahlungen nach Anbieter und `test`;
+   - Fahrten ohne Zahlungsdatensatz.
+
+   Liegen alte Auszahlungen auf „beantragt“, blockiert der Schutz sie. Wie sie behandelt werden, z. B. „fehlgeschlagen“, ist eine Datenänderung und deine Entscheidung.
+
+**Betroffene Dateien:**
+- aus PR #115: `backend/src/payouts.ts`, `payments.ts`, `config.ts`, `app.ts`, `migrations.ts`, `server.ts`, neu `sepa-crypto.ts`, `backend/console/console.js`, `app/src/app/driver/earnings.tsx`, `app/src/lib/api.ts`, `backend/test/payout-guard.test.ts`, `fixtures.ts`, `flow.test.ts`, `refunds.test.ts`, `backend/.env.example`, `docs/DECISIONS.md`, `docs/SECURITY.md`, `CLAUDE.md`;
+- zusätzlich für Punkt 2 und 3: `payouts.ts` und eine neue Testdatei.
+
+**Nachweis-Tests:**
+- die 99 Tests aus PR #115;
+- die Fälle A bis H oben als feste Tests;
+- neu: Export bei geschlossener Code-Sperre abgelehnt, auch mit echter Grundlage, gesetzter IBAN und gültigem Schlüssel;
+- neu: „von Hand ausgezahlt“ für blockierte Auszahlungen immer 409;
+- dazu die volle Prüfkette.
+
+**Auswirkung auf S1:**
+- Im Pilot gibt es nur Testzahlungen. Jeder Fahrerverdienst ist Testgeld.
+- Ohne Sperre ist der einzige Schutz eine leere `SEPA_DEBTOR_IBAN` plus Disziplin.
+- Mit der Sperre sehen die Testfahrer im Live-Betrieb „Testfahrt, nicht auszahlbar“. Das passt zum Pilot.
+- Neue Pflichtwerte entstehen für S1 nicht. `SEPA_EXPORT_KEY` braucht es erst für echte Exporte. Ohne ihn lehnt der Server Exporte ab (409 `key_config`), das ist zusätzlich sicher.
+- Der Zeitplan verschiebt sich um die Umsetzung, die Prüfung und deine Merge-Freigabe.
+
 ### 14.5 Noch von dir zu erledigen (Stand 21.12.2026)
-1. **Deploy-Freigabe** für `main` `d0537d2` (danach Render-Checkliste 11.1/11.2). Merges von #116, #124, #123 sind erledigt.
+1. **Freigabe für die R-17-Sperre (14.9)**, danach Merge-Entscheidung und erst dann die **Deploy-Freigabe** (Render-Checkliste 11.1, 11.2 und 11.4). Merges von #116, #124, #123 sind erledigt.
 2. E-01: SMS-Guthaben bei Brevo.
 3. E-02: Render-Werte nach Checkliste 11.1 und 11.4, mit Deploy-Freigabe. Neu: `SEPA_DEBTOR_IBAN`/`SEPA_DEBTOR_NAME` nicht setzen (RC-15).
 4. E-03: Brevo-AVV und Datenschutzhinweise für Testteilnehmer.
