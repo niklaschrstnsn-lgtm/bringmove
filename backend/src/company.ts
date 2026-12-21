@@ -7,7 +7,6 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { one, all, run, now } from './db.ts';
-import { config } from './config.ts';
 import { fail, str, num } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { addDocument } from './documents.ts';
@@ -50,7 +49,8 @@ export function companyReviewData(uid: string) {
   const d = one('SELECT verification, reject_reason, vehicle_type, vehicle_plate, vehicle_area FROM drivers WHERE user_id = ?', uid)!;
   const up = (id: string | null) => {
     const f = id ? one('SELECT id, file, mime, created_at FROM uploads WHERE id = ? AND user_id = ?', id, uid) : null;
-    return f ? { id: f.id, url: `${config.publicUrl}/uploads/${f.file}`, mime: f.mime, uploadedAt: f.created_at } : null;
+    // nie ein öffentlicher Link: Prüfunterlagen nur über /api/staff/files (Recht documents.read)
+    return f ? { id: f.id, url: `/api/staff/files/${f.id}`, mime: f.mime, uploadedAt: f.created_at } : null;
   };
   return {
     userId: uid,

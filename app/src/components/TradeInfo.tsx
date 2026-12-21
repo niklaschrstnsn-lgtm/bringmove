@@ -34,7 +34,7 @@ export function TradeUploadCard({ me }: { me: Me }) {
       <T>Freischalten können wir dich, sobald deine Gewerbeanmeldung vorliegt. Lade ein Foto davon hoch, wenn du sie hast.</T>
       <TradeGuide />
       <Button label="Gewerbeanmeldung hochladen" loading={busy} onPress={async () => {
-        const up = await run(() => pickAndUpload('library')); if (!up) return;
+        const up = await run(() => pickAndUpload('library', false, false, true)); if (!up) return;
         if (await run(() => post<Me>('/driver/trade', { photoId: up.id }))) { await refreshAll(); showToast({ title: 'Gewerbeanmeldung hochgeladen', text: 'Wir prüfen sie zusammen mit deinen anderen Unterlagen.' }); }
       }} />
       {error ? <T color={C.red} size={14}>{error}</T> : null}
