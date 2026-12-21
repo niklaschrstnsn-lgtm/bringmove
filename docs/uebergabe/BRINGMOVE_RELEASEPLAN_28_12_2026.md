@@ -1,6 +1,6 @@
 # BringMove – Releaseplan bis 28.12.2026
 
-**Stand:** 21.12.2026, nach den Merges von #116, #124 und #123 (Abschnitt 14.7) und der Deploy-Vorbereitung (Abschnitt 11.4 und 14.8). `main` = `d0537d2`, **nicht deployt**.
+**Stand:** 21.12.2026, nach den Merges von #116, #124 und #123 (Abschnitt 14.7), der Deploy-Vorbereitung (Abschnitt 11.4 und 14.8) und der Umsetzung von R-17 in PR #126 (Abschnitte 14.9 und 14.10). `main` = `d0537d2`, **nicht deployt**. PR #126 ist **nicht gemergt**.
 **Erstellt von:** Claude Code. Gemeinsame Übergabegrundlage für den Eigentümer, Claude und ChatGPT.
 **Geprüfter Code:** Bestandsaufnahme gegen `main` = `30c2e0f` (20.12.2026). Seit 21.12.2026 gilt `main` = `d0537d2`; die Abschnitte 2.5, 2.9, 2.11, 2.12, 5, 6, 11 und 14 sind darauf nachgezogen. Offene PRs siehe Abschnitt 6.
 **Planungsgrundlage:** Produktkonzept Fassung 4.3.3, vom Eigentümer am 20.12.2026 als Planungsgrundlage abgeschlossen. Wichtig daraus: die Betriebsstufen S0–S5 und die Starttabelle in Abschnitt 10. Dazu kommen `CLAUDE.md`, `docs/DECISIONS.md`, `HUMAN_TASKS.md`, `docs/SECURITY.md`, `docs/LEGAL_CHECKLIST.md`, `docs/STARTANLEITUNG.md`, `docs/FOTOSCHUTZ_ANALYSE.md` und `render.yaml`.
@@ -35,7 +35,8 @@ Aufgaben, die erst vor **S3** (echtes Geld) zwingend sind, stehen als „P0 für
 - Die Codes- und Fotolücken für neue Uploads sind geschlossen: #116, #124 und #123 sind in `main` (`d0537d2`). Prüfkette dort: Backend 201/201, Klicktests 41/41, alles grün.
 - Noch **nicht deployt.** Die Render-Werte, die Reihenfolge und der Rückweg stehen in Abschnitt 11.4.
 - Neu gefunden: **R-17**, Auszahlungen aus Testgeld könnten über die SEPA-Datei echtes Geld bewegen. Seit 21.12. **P0 vor dem Deploy** (Entscheidung Eigentümer). Befund, Tests und Lösungsvorschlag in 14.9. Leere `SEPA_DEBTOR_IBAN` (RC-15) ist nur eine Übergangssicherung.
-- Offen bleiben R-15 (SMS-Postausgang) und der Altbestand der Prüffotos (E-05, Anleitung in 14.8).
+- **R-17 umgesetzt, aber nicht gemergt:** Draft-PR #126 (`fix/r17-auszahlungssperre`, `13ecc93`) übernimmt PR #115 und ergänzt eine feste Echtgeld-Sperre im Code. Prüfkette grün (Backend 320/320, Klicktests 41/41). Unabhängige Prüfung in 14.10. PR #115 ist dadurch ersetzt, aber noch offen.
+- Offen bleiben R-15 (SMS-Postausgang), die Anzeige für Fahrer in der Testphase (R-18) und der Altbestand der Prüffotos (E-05, Anleitung in 14.8).
 
 Die Punkte unten sind der Stand vom 20.12.2026.
 
@@ -181,8 +182,8 @@ Die Punkte unten sind der Stand vom 20.12.2026.
 | Mollie Connect for Marketplaces (entschieden 10.12.) | ❌ | nicht angebunden. Kontostand und Freischaltung bei Mollie: 🔍 (H-01) |
 | `PAYMENT_PROVIDER=mollie` | 🟡 | **Widerspruch im Code:** Transportzahlungen (`payments.ts`) fallen still auf die Testzahlung zurück, Verkäufer-Auszahlungen (`sellerpay.ts`) antworten mit 503. Bewegt kein Geld, ist aber verwirrend. In `CLAUDE.md` falsch beschrieben (P1-05) |
 | Sperre gegen echte Zahlungen (T-14, beschlossen 20.12.: standardmäßig gesperrt) | ❌ | nicht als eigene Sperre gebaut. Heute verhindert nur das Fehlen eines echten Anbieters echte Zahlungen. Zwingend vor S3 |
-| Auszahlungsschutz (nur echte Kundenzahlungen auszahlbar) | 🟡 | PR #115, hat Konflikte mit `main`. Vor S3 |
-| Fahrer-Auszahlung per SEPA-Datei aus Testgeld | ❌ | **R-17 (neu 21.12., P0):** Nachweis und Vorschlag in 14.9. Verdienst wird bei jeder Lieferung gebucht, auch bei Testzahlung (`payouts.ts:37`). Fahrer können ab 10 € Auszahlung beantragen (`payouts.ts:124`). `GET /api/admin/payouts.sepa.xml` (`app.ts:557`) erzeugt eine echte Überweisungsdatei, sobald `SEPA_DEBTOR_IBAN` gesetzt ist. Geld fließt erst, wenn jemand die Datei bei der Bank hochlädt. Für den Pilot: RC-15 |
+| Auszahlungsschutz (nur echte Kundenzahlungen auszahlbar) | 🟡 | In PR #126 übernommen (ersetzt PR #115, Konflikte gelöst). **Nicht gemergt** |
+| Fahrer-Auszahlung per SEPA-Datei aus Testgeld | ❌ auf `main`, 🟡 in PR #126 | **R-17 (P0):** In PR #126 durch die Echtgeld-Sperre geschlossen (14.10), **noch nicht gemergt**. Stand auf `main`: Nachweis und Vorschlag in 14.9. Verdienst wird bei jeder Lieferung gebucht, auch bei Testzahlung (`payouts.ts:37`). Fahrer können ab 10 € Auszahlung beantragen (`payouts.ts:124`). `GET /api/admin/payouts.sepa.xml` (`app.ts:557`) erzeugt eine echte Überweisungsdatei, sobald `SEPA_DEBTOR_IBAN` gesetzt ist. Geld fließt erst, wenn jemand die Datei bei der Bank hochlädt. Für den Pilot: RC-15 |
 
 ### 2.12 Datenschutz und Sicherheit
 
@@ -283,7 +284,7 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | E-06 | **Zwei echte Handys** für den Test (Kunde und Fahrer), bekannte Testteilnehmer und Einladungscodes | S1 | offen |
 | E-07 | 2FA für deinen Konsolen-Zugang einschalten (H-19) | S1 | 🔍 |
 | E-08 | **Nur für S2:** Ablauf A–D und O-23 entscheiden; Versicherung (L-4); Testvereinbarung; Haftung (Teil von L-9) anwaltlich; bei Ablauf C vorher L-1a | S2 | offen |
-| E-09 | Merge-Freigaben für PR #123, #116 (und später #115) | S1 | offen |
+| E-09 | Merge-Freigaben für PR #123, #116 (erledigt 21.12.) und PR #126 (R-17, ersetzt #115) | S1 | #126 offen |
 | E-10 | Mollie-Konto mit Connect for Marketplaces und Testzugang (H-01) | S3 | 🔍 |
 | E-11 | Anwalt: AGB, Fahrerbedingungen, Datenschutzerklärung der App, Vermittlungsmodell, DSA/P2B (H-08, L-Punkte) | S3 | offen |
 | E-12 | Steuerberater: Umsatzsteuer auf Provision, Kleinunternehmer, DAC7 | S3 | offen |
@@ -305,7 +306,7 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | R-04 | Neuer Abholcode bei Verkäufern mit Handynummer: Die App sagt weiter „per SMS gesendet“ (F1 aus der Prüfung von PR #123) | `app/src/app/customer/order/[id].tsx:66–68` | Der Verkäufer nutzt den alten Code, der Code wird erneut gesperrt | erledigt: PR #123 gemergt (`d0537d2`) |
 | R-05 | Brevo verarbeitet personenbezogene Daten (Warteliste, später App-Mails und SMS), AVV-Status unbekannt | TP-2, L-10 | Datenschutzverstoß | E-03 |
 | R-06 | Keine externe Sicherung, keine Überwachung. Ein Ausfall der Disk bedeutet Datenverlust, Ausfälle bemerkt niemand | `backup.ts`, H-20 | Datenverlust | P1-01, P1-02 |
-| R-17 | **Neu 21.12.2026:** Testgeld-Verdienste von Fahrern lassen sich als echte SEPA-Überweisungsdatei ausgeben, sobald `SEPA_DEBTOR_IBAN` gesetzt ist (2.11). Zahlungslogik, deshalb nur gemeldet, **nichts geändert** | `payouts.ts:37`, `:124`, `:177`; `app.ts:551–557` | Echte Überweisung von Testgeld, wenn die Datei bei der Bank hochgeladen wird | **P0 vor dem Deploy (Eigentümer, 21.12.).** Dauerhafte, serverseitige Sperre nach 14.9 (PR #115 plus Code-Sperre). RC-15 bleibt zusätzlich als Übergangssicherung |
+| R-17 | **Neu 21.12.2026:** Testgeld-Verdienste von Fahrern lassen sich als echte SEPA-Überweisungsdatei ausgeben, sobald `SEPA_DEBTOR_IBAN` gesetzt ist (2.11). Zahlungslogik, deshalb nur gemeldet, **nichts geändert** | `payouts.ts:37`, `:124`, `:177`; `app.ts:551–557` | Echte Überweisung von Testgeld, wenn die Datei bei der Bank hochgeladen wird | **P0 vor dem Deploy (Eigentümer, 21.12.).** **Umgesetzt in Draft-PR #126, nicht gemergt** (14.10). Bis zum Merge und Deploy gilt auf dem Server weiter der Stand von `main`. RC-15 bleibt zusätzlich als Übergangssicherung |
 
 ### 5.2 Weitere Risiken
 
@@ -321,6 +322,9 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | R-14 | Doku veraltet: `PROJECT_STATUS.md` (Stand 06.12., 77 Tests), `CLAUDE.md` zu Mollie | P2 |
 | R-15 | **Offen (21.12.2026, unverändert, bewusst nicht angefasst).** SMS-Postausgang `/api/admin/sms` enthält die Abholcode-SMS an Verkäufer und die Bestätigungscodes der Handynummer, lesbar für Inhaber und Administration (nicht für Support und Nur lesen, getestet in PR #124 und auf `main` `d0537d2`). Genaue Prüfung und Empfehlung in 14.8. Änderung der Zugriffsregel nur nach deiner Entscheidung | P1 |
 | R-16 | `PAYMENT_PROVIDER` als **leerer** Wert: Es gibt keine echte Zahlung, aber auch keinen Start-Hinweis „Testmodus“ im Log (`config.ts`: `??` greift nur bei fehlendem Wert). Deshalb RC-05 | P1 |
+| R-18 | **Offen (21.12.2026):** Anzeige für Fahrer in der Testphase. Im Live-Betrieb zeigt „Verdienst & Auszahlung“ 0,00 € verfügbar und „Testzahlung: … nicht auszahlbar“, aber auch „Auszahlungen ab … möglich“ und den ausgegrauten Knopf „Jetzt auszahlen“. Die Echtgeld-Sperre ist dort nicht sichtbar. Vorschlag in 14.10, **nichts geändert** | P1 (vor S1 empfohlen) |
+| R-19 | Die Echtgeld-Sperre lässt sich nur per Codeänderung öffnen. Ob `main` auf GitHub gegen direkte Änderungen geschützt ist, ist ungeprüft (keine Berechtigung); keine Rulesets, kein `CODEOWNERS` (14.10) | P1 |
+| R-20 | Die Echtgeld-Sperre gilt nur für Fahrer-Auszahlungen (SEPA). Marktplatz-Auszahlungen an Verkäufer (`sellerpay.ts`) haben heute keinen echten Weg (Mollie: 503), sind aber nicht von der Sperre erfasst. Bei der Anbindung von Mollie einbeziehen | P1 vor S3 |
 
 ---
 
@@ -332,7 +336,9 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | #124 | Codes nur für den Kunden (R-01) | **gemergt 21.12.** → `3b07c00` | P0 ✅ |
 | #116 | Fotoschutz P1: private Ablage für neue Uploads, Waisen-Löschung, Löschung bei Kontolöschung | **gemergt 21.12.** → `9ab7809` | P0 ✅ (Altbestand: E-05) |
 | #117 | Doku: Löschregeln, Zählabfrage für den Altbestand (nur lesen) | offen, nicht in `main`. Skript am 21.12. gegen den Datenbankaufbau von `d0537d2` probeweise gelaufen (14.8) | P0 (für E-05) |
-| #115 | Auszahlungsschutz | offen, **Konflikte mit `main`** | P0 für S3, nicht für 28.12. |
+| #126 | R-17: Echtgeld-Sperre, übernimmt PR #115 | **Draft, nicht gemergt** (`13ecc93`). Prüfkette und GitHub-Prüfungen grün, unabhängige Prüfung in 14.10 | **P0 vor dem Deploy** |
+| #115 | Auszahlungsschutz | **durch #126 ersetzt**, noch offen; schließen nur mit deinem Ja | – |
+| #125 | Dieser Releaseplan (nur diese Datei) | Draft, nicht gemergt | Doku |
 | #118 | Doku: KI bucht nur mit Einverständnis | offen, nicht mergen ohne Freigabe | P3 |
 | #121 | Website: neue Ausrichtung, `/partner/` | offen | P2 (deine Entscheidung) |
 
@@ -353,6 +359,7 @@ PR #123 (`ca61015`): 191 von 191 Backend-Tests, 40 von 40 Klicktests, Typprüfun
 | P0-07 | Datenschutz für den Test: AVV Brevo, Datenschutzhinweise und Testphasen-Hinweis für Teilnehmer | du | E-03 | 🔍 |
 | P0-08 | **Pilot-Drehbuch S1:** Rollen, Testkonten, Ablauf Ende-zu-Ende, Hinweis „alte Preisdarstellung, Testzahlung“, Abbruchkriterien, Support-Bereitschaft | Claude | – | ✅ Abschnitte 11–13 (`4f756c7`); Texte nur Entwürfe |
 | P0-09 | **Test mit echten Handys:** Kunde und Fahrer, kompletter Auftrag einschließlich Codes, Fotos, Chat und Push über die Web-App (H-06) | du, Claude begleitet | P0-05 | ❌ |
+| P0-11 | **R-17:** Testgeld darf nie zu einer echten Auszahlung führen. Echtgeld-Sperre im Code, beide SEPA-Wege und „ausgezahlt“ gesperrt | Claude, du | – | 🟡 umgesetzt in PR #126, geprüft (14.10); **Merge-Entscheidung offen (du)** |
 | P0-10 | Gesamt-Regression nach allen Merges: Backend, Typprüfung, Lint, Demo, alle Klicktests; danach Freigabe für den Deploy | Claude, du | P0-01 bis P0-03 | ✅ auf `main` `d0537d2` grün (14.7); **Deploy-Freigabe offen (du)** |
 
 **Zusätzlich P0, nur wenn S2 (echte Fahrten) am 28.12. starten soll:** E-08 (O-23, Ablauf A–D, Versicherung L-4, Testvereinbarung, Haftung, gegebenenfalls L-1a), Kommunikation von Hand (O-26), falls nicht alles produktiv versendet wird.
@@ -627,6 +634,9 @@ Alle Texte sind **Entwürfe**. Versenden darfst nur du. Rechtlich geprüft sind 
 | 20.12.2026 | AP3 Pilotvorbereitung | Render-Checkliste, Drehbuch, Hinweistexte (Abschnitte 11–13) | Abgleich mit `render.yaml`, `build-prod.sh`, `server.ts`, `config.ts` | R-16 | deine Punkte E-01 bis E-07 | `4f756c7` |
 | 20.12.2026 | PR #116 Konflikt | Merge-Commit `f3da3d4` löst nur `docs/SECURITY.md` | Baum = geprüfte Probe; GitHub-Prüfungen grün; Ablaufprüfung R-01 (14.6) ohne Befund | R-15 | Merge-Entscheidungen | `f3da3d4` (#116) |
 | 21.12.2026 | Merges | #116 → `9ab7809`, #124 → `3b07c00`, #123 → `d0537d2` | siehe 14.7: alles grün auf `main` | R-15, E-05 | Deploy-Freigabe (du) | – |
+| 21.12.2026 | R-17 Untersuchung | Nachweis auf `main`, Vorschlag (14.9) | Probe `main` + #115: 300/300 | R-17 | Freigabe Umsetzung | `65c205f` |
+| 21.12.2026 | R-17 Umsetzung | PR #115 übernommen, Echtgeld-Sperre, Tests | Backend 320/320, Typprüfung, Demo, Lint, Klicktests 41/41, GitHub grün | R-18, R-15 | unabhängige Prüfung | `5d1d746`, `13ecc93` (Draft-PR #126) |
+| 21.12.2026 | R-17 Prüfung | Vollständigkeit #115, Sperre, Rollen, Beschlüsse (14.10), **nichts am Code geändert** | Rollenmatrix 8 Zugänge × 7 Routen ohne Befund | R-18, R-19, R-20 | Merge-Entscheidung #126 (du) | – |
 | 20.12.2026 | AP4 Gesamtprüfung | Probe `main` + #116 + #123 + #124 (nur lokal, nicht gepusht) | siehe 14.4 | – | nach den echten Merges erneut, dann Deploy-Freigabe | – |
 
 ### 14.1 AP1: Codesicherheit
@@ -839,8 +849,108 @@ Echtes Geld kommt also nicht herein, könnte aber über die SEPA-Datei hinausgeh
 - Neue Pflichtwerte entstehen für S1 nicht. `SEPA_EXPORT_KEY` braucht es erst für echte Exporte. Ohne ihn lehnt der Server Exporte ab (409 `key_config`), das ist zusätzlich sicher.
 - Der Zeitplan verschiebt sich um die Umsetzung, die Prüfung und deine Merge-Freigabe.
 
+### 14.10 R-17: unabhängige Prüfung von PR #126 (21.12.2026, nur geprüft, am Code nichts geändert)
+
+**Gegenstand:** Draft-PR #126, Branch `fix/r17-auszahlungssperre`, Commits `5d1d746` (PR #115 in `main` übernommen) und `13ecc93` (Echtgeld-Sperre). Basis `main` `d0537d2`. **Nicht gemergt, nicht deployt.**
+
+**1. Vollständigkeit von PR #115**
+
+PR #115 besteht aus einem Commit (`37a35ba`, Basis `bdf67e8`) mit 19 Dateien. Ich habe für jede Datei die geänderten Zeilen aus #115 mit denen im Übernahme-Commit `5d1d746` verglichen. **Alle 19 sind zeilengleich übernommen.** Nichts fehlt, nichts ist doppelt.
+
+| Bereich | Aus #115 | Stand in #126 |
+|---|---|---|
+| Migrationen (`migrations.ts`) | `2026-12-17-02-sepa-exports`: Tabellen `sepa_exports`, `sepa_export_items` | übernommen; nur die Reihenfolge ist geändert, jetzt hinter `2026-12-20-01` aus `main`. Inhalt gleich |
+| Verschlüsselung (`sepa-crypto.ts`, `config.ts`, `server.ts`) | eigener `SEPA_EXPORT_KEY`, `..._PREVIOUS`, Startprüfung, die offene Exporte nicht lesen kann, bricht ab | unverändert übernommen |
+| SEPA-Export (`payouts.ts`, `app.ts`) | Prüfregel, Export in einer Transaktion, Datei gespeichert, Abruf, Exportkonflikt | übernommen; **zusätzlich** die Echtgeld-Sperre an drei Stellen |
+| Rückerstattungen (`refunds.ts`) | Quellcode unverändert (Beschluss 17.12.) | unverändert; nur Tests angepasst (siehe 4) |
+| Auszahlungsstatus (`setPayoutStatus`) | Regeln `export_only`, `not_blocked`, `blocked` (nur Live), `export_conflict`, `expected` | übernommen; **verändert:** `blocked` gilt immer; **neu:** „ausgezahlt“ nur bei offener Sperre |
+| Zahlungsgrundlage (`payments.ts`, `domain.ts`) | `paymentBasis` | unverändert übernommen |
+| Konsole, App | Anzeige Grundlage, blockiert, Exporte; Hinweis „nicht auszahlbar“ | unverändert übernommen |
+| Tests | `payout-guard.test.ts` (99), `fixtures.ts`, Anpassungen `flow`, `refunds` | übernommen; Tests 5, 38, 61 und 5 Stellen in `refunds.test.ts` an die strengere Regel angepasst |
+| Doku | `CLAUDE.md`, `DECISIONS.md`, `SECURITY.md` | übernommen; die Konflikte sind so gelöst, dass beide Seiten erhalten sind |
+
+**Bewusst nicht übernommen:** nichts. **Verändert:** nur die Regel `blocked` (gilt jetzt immer). `main` hat seit der Basis von #115 (`bdf67e8`) weder `payouts.ts` noch `payments.ts` oder `refunds.ts` geändert. Es gibt also keine stillen Wechselwirkungen in der Zahlungslogik.
+
+**2. Sicherheitsprüfung R-17**
+
+- **Sperre:** `realPayouts = { open: false }` in `payouts.ts`. Sie wird an vier Stellen geprüft:
+  - `createSepaExport`, neuer Weg;
+  - `buildXml`, zweite Absicherung für jeden künftigen Aufrufer;
+  - `fetchSepaExport`, Abruf gespeicherter Dateien;
+  - `setPayoutStatus` → „ausgezahlt“.
+- **Rollen:** Lokale Rollenprüfung mit 8 Zugängen auf 7 Routen. Sie liegt nur im Scratchpad und ist nicht im PR.
+
+  | Route | ohne Anmeldung | Kunde, Fahrer | Nur lesen, Support | Administration, Inhaber, Admin-Schlüssel |
+  |---|---|---|---|---|
+  | `POST …/payouts/:id/paid` | 401 | 403 | 403 | **409 `real_payouts_locked`** |
+  | `POST /admin/sepa-exports` | 401 | 403 | 403 | **409 `real_payouts_locked`** |
+  | `GET /admin/payouts.sepa.xml` (alter Weg) | 401 | 403 | 403 | **409 `real_payouts_locked`** |
+  | `GET /admin/sepa-exports/:id.xml` (gespeicherte Datei) | 401 | 403 | 403 | **409 `real_payouts_locked`**, Abrufzähler bleibt 0 |
+  | `POST …/payouts/:id/processing` | 401 | 403 | 403 | 409 `export_only` |
+  | `GET /admin/payouts`, `GET /admin/sepa-exports` (nur Liste) | 401 | 403 | 403 | 200 (ohne volle IBAN) |
+
+  Keine Antwort enthielt Überweisungsdaten. Auszahlungen und Exporte waren nach dem Lauf unverändert.
+- **Altbestand und widersprüchliche Kennzeichen:** In `r17-sperre.test.ts` (U3–U9) blockiert:
+  - Fahrten ohne Zahlungsdatensatz;
+  - Auszahlungen ohne Posten;
+  - nicht zugeordnete Posten;
+  - Posten zu Testfahrten;
+  - Anbieter `test` mit `test = 0`;
+  - `test = 1` mit anderem Anbieter;
+  - nach einem Export von Hand auf „beantragt“ zurückgesetzt (`export_conflict`).
+
+  „In Überweisung“ und „ausgezahlt“ aus dem Altbestand werden nie erneut exportiert.
+- **Manuelle Statuswechsel:**
+  - „ausgezahlt“ ist bei geschlossener Sperre immer abgelehnt (S6, S7), für echte, Test- und laufende Altauszahlungen.
+  - „in Überweisung“ von Hand ist immer abgelehnt (`export_only`).
+  - Erlaubt bleibt nur „fehlgeschlagen“ für blockierte Auszahlungen. Dabei bewegt sich kein Geld.
+- **Umgebungsvariablen:** Keine Variable öffnet die Sperre. Test S1 startet einen eigenen Server-Prozess mit Live-Werten, IBAN, Schlüssel, `PAYMENT_PROVIDER=mollie` und erfundenen Freischalt-Variablen; die Sperre bleibt zu. Test S2 sucht im Quellcode und findet keine Zuweisung außer der Deklaration; `config.ts` kennt die Sperre nicht. Im Quellcode gibt es weder `eval` noch `new Function` noch einen Kindprozess, über den sie zur Laufzeit geöffnet werden könnte.
+- **Öffnen nur durch Codeänderung:** Technisch heißt das: Änderung von `payouts.ts`, Merge nach `main` und Deploy (`autoDeploy: false`, Deploy nur durch dich). **Lücke R-19:** Ob `main` auf GitHub geschützt ist, konnte ich nicht prüfen (keine Berechtigung). Rulesets gibt es keine, `CODEOWNERS` auch nicht. Wer direkt nach `main` schreiben darf, könnte die Zeile ändern. Empfehlung: Schutz für `main` (nur per PR mit deiner Zustimmung).
+
+**3. Fahreroberfläche im S1-Pilot (R-18, Vorschlag, nichts geändert)**
+
+**Korrektur meiner Aussage vom 21.12.:** Ich hatte gesagt, Fahrer könnten im Pilot Auszahlungen beantragen. Das stimmt nicht: `render.yaml` setzt `NODE_ENV=production`, damit greift der Guthabenschutz. Fahrer sehen 0,00 € verfügbar, und ein Antrag aus Testgeld wird mit 400 `test_earnings` abgelehnt.
+
+Heute sehen Testfahrer:
+- „Verfügbares Guthaben 0,00 €“;
+- „Testzahlung: X € stammen aus Testfahrten … nicht auszahlbar“;
+- darunter „Auszahlungen ab 10,00 € möglich“ und den ausgegrauten Knopf „Jetzt auszahlen“;
+- bei jeder Fahrt „nicht auszahlbar“.
+
+Der Hinweis auf den Mindestbetrag führt in die Irre. Die Echtgeld-Sperre selbst ist nirgends zu sehen. Mit echtem Verdienst könnte ein Fahrer bei geschlossener Sperre sogar einen Antrag stellen, der nie ausgeführt wird, und bekäme die Meldung „in 1–2 Werktagen auf deinem Konto“.
+
+Vorschlag zur Entscheidung:
+1. **Server:** `earningsOverview` meldet zusätzlich `payoutsOpen: realPayouts.open`.
+2. **App:** Bei geschlossener Sperre erscheint im Guthaben-Block der Hinweis „**Testphase – Auszahlungen sind derzeit nicht möglich.** Dein Verdienst aus Testfahrten wird nicht ausgezahlt.“ Statt „Jetzt auszahlen“ steht „Auszahlung nicht möglich“ (ausgegraut), und der Hinweis „Auszahlungen ab … möglich“ entfällt. Unter „Bankkonto verbinden“: „Im Test nicht nötig.“
+3. **Server, optional:** Bei geschlossener Sperre wird schon der Antrag abgelehnt (409 `real_payouts_locked`), damit keine Anträge liegen bleiben. Das wäre eine Änderung an der Zahlungslogik und braucht dein Ja.
+4. Konsole: ein Hinweis „Echtgeld-Sperre aktiv“ bei Auszahlungen und SEPA-Export. Heute erscheint die Meldung erst beim Klick.
+
+**4. Abgleich mit den Beschlüssen vom 17.12. (`docs/DECISIONS.md`)**
+
+| Beschluss | Umsetzung in #126 | Ergebnis |
+|---|---|---|
+| Variante B (nur `echt` auszahlbar im Live-Betrieb) | unverändert | ✅ |
+| Testphase ohne reguläre Aufträge mit echtem Transport | Sperre verhindert jede Auszahlung über die App | ✅, strenger |
+| SEPA-Prüfregel immer aktiv | unverändert, davor zusätzlich die Sperre | ✅ |
+| Mollie: `test = 1` im Testmodus | unverändert (Mollie nicht angebunden) | ✅ |
+| Verhältnis zu Plan A | `refunds.ts` unverändert | ✅ |
+| S-1 Variante a (`SEPA_EXPORT_KEY`), Punkt 8 „alle bisherigen Tests bleiben“ | Kein Test gelöscht. **Abweichung:** Tests 5, 38 und 61 sowie 5 Stellen in `refunds.test.ts` erwarten jetzt die strengere Regel. „Ausgezahlt“ wird dort für Testdaten direkt in der Datenbank nachgestellt | ⚠️ dokumentiert |
+
+**Abweichung beim manuellen Statuswechsel:** Bisher konnte man eine blockierte Auszahlung außerhalb des Live-Betriebs (Entwicklung) von Hand auf „ausgezahlt“ setzen (#115, Test 61: 200). Jetzt gilt immer 409 `blocked` (Test U10). Grundlage ist deine Vorgabe vom 21.12.: „Verhindern, dass blockierte Auszahlungen manuell auf ‚ausgezahlt‘ gesetzt werden“. Eingetragen ist sie als neue Zeile vom 21.12.2026 in `DECISIONS.md` auf dem Branch von #126.
+
+**Keine echte Auszahlung freigegeben:** `realPayouts.open` ist im Code `false`, und kein Test öffnet die Sperre außerhalb der eigenen Testdatei. Marktplatz-Auszahlungen an Verkäufer laufen über `sellerpay.ts`: Testanbieter oder Mollie, Mollie lehnt mit 503 ab. Diesen Weg deckt die Sperre **nicht** ab (R-20). Wird Mollie angebunden, muss die Sperre auch dort greifen.
+
+**5. Weitere Befunde**
+
+- **`docs/SECURITY.md`** beschreibt im Verfahren für gestörte Exporte, dass man Auszahlungen über die Konsole auf „ausgezahlt“ setzt. Bei geschlossener Sperre geht das nicht. Ein Hinweis auf die Sperre fehlt dort. Vorschlag: einen Satz ergänzen, in PR #126, mit deinem Ja.
+- **R-20:** Die Sperre gilt nur für Fahrer-Auszahlungen (SEPA). Marktplatz-Auszahlungen an Verkäufer (`sellerpay.ts`) haben heute keinen echten Weg; bei Anbindung von Mollie berücksichtigen.
+- **Datenbankzugriff:** Wer Zugriff auf den Server hat, kann die Datenbank direkt ändern. Dagegen hilft keine Sperre im Code.
+- **Vor dem Deploy:** Auszahlungen und Zahlungen auf dem Server nur lesend zählen. Die Sperre verändert keine Altdaten; alte beantragte Auszahlungen bleiben liegen.
+
+**Ergebnis:** Fachlich fehlt nichts aus #115. Die Sperre schließt beide Exportwege, den Abruf gespeicherter Dateien und den Weg „ausgezahlt“ von Hand, für alle Rollen und unabhängig von Render. Offen sind R-15, R-18 (Anzeige für Fahrer), R-19 (Schutz für `main`), R-20 (Marktplatz) und ein Satz in `SECURITY.md`. Aus meiner Sicht spricht nichts gegen einen Merge von #126. Die Entscheidung liegt bei dir.
+
 ### 14.5 Noch von dir zu erledigen (Stand 21.12.2026)
-1. **Freigabe für die R-17-Sperre (14.9)**, danach Merge-Entscheidung und erst dann die **Deploy-Freigabe** (Render-Checkliste 11.1, 11.2 und 11.4). Merges von #116, #124, #123 sind erledigt.
+1. **Merge-Entscheidung für PR #126 (R-17, Prüfbericht 14.10)**, erst dann die **Deploy-Freigabe** (Render-Checkliste 11.1, 11.2 und 11.4). Merges von #116, #124, #123 sind erledigt.
 2. E-01: SMS-Guthaben bei Brevo.
 3. E-02: Render-Werte nach Checkliste 11.1 und 11.4, mit Deploy-Freigabe. Neu: `SEPA_DEBTOR_IBAN`/`SEPA_DEBTOR_NAME` nicht setzen (RC-15).
 4. E-03: Brevo-AVV und Datenschutzhinweise für Testteilnehmer.
@@ -851,3 +961,7 @@ Echtes Geld kommt also nicht herein, könnte aber über die SEPA-Datei hinausgeh
 9. Entscheidung, ob S2 angestrebt wird (O-23).
 10. Entscheidung zu R-15 (SMS-Postausgang), mindestens die organisatorische Begrenzung aus 14.8.
 11. Entscheidung zum Releaseplan-PR (nur dieses Dokument).
+12. Entscheidung zur Anzeige für Fahrer in der Testphase (R-18, Vorschlag in 14.10).
+13. Entscheidung, ob PR #115 geschlossen wird (durch #126 ersetzt).
+14. Empfohlen: `main` auf GitHub schützen (Änderungen nur über PR mit deinem Ja), damit die Echtgeld-Sperre nur über eine freigegebene Codeänderung geöffnet werden kann (R-19).
+15. Entscheidung über einen Satz zur Echtgeld-Sperre in `docs/SECURITY.md` (in PR #126, 14.10).
