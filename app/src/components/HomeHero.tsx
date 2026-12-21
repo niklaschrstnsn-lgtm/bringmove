@@ -1,6 +1,6 @@
 /**
  * Bausteine der Startseiten (Kunde und Kurier) nach den Entwürfen des Eigentümers vom 21.12.2026:
- * Kopf mit Darmstadt-Bild, schwebende Karte, Karte mit Illustration, Karte „Sicherheit“.
+ * Kopf mit Foto vom Residenzschloss, schwebende Karte, Karte mit Illustration, Karte „Sicherheit“.
  */
 import { type ReactNode } from 'react';
 import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
@@ -12,7 +12,11 @@ import { Logo } from './Start';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 
-const HEAD = require('@/assets/images/brand/welcome-darmstadt.jpg');
+// Fotos des Eigentümers (Residenzschloss, 21.12.2026), jeweils Bild + Seitenverhältnis
+const HEAD = {
+  customer: { image: require('@/assets/images/brand/home-kunde.jpg'), ratio: 1200 / 975 },
+  driver: { image: require('@/assets/images/brand/home-kurier.jpg'), ratio: 1120 / 895 },
+};
 export const CARD_KUNDE = require('@/assets/images/brand/card-kunde.png');
 export const CARD_KURIER = require('@/assets/images/brand/card-kurier.png');
 export const HOME_BG = '#F6F9FF';
@@ -23,13 +27,17 @@ const HERO_H = 318;
 export function HomeHero({ title, sub, profile }: { title: string; sub: string; profile: '/customer/profile' | '/driver/profile' }) {
   const insets = useSafeAreaInsets();
   const { me } = useSession();
+  const head = profile === '/driver/profile' ? HEAD.driver : HEAD.customer;
   return (
     <View style={{ height: HERO_H + insets.top, overflow: 'hidden' }}>
-      <Image source={HEAD} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel="Darmstadt" />
+      {/* unten ausgerichtet: Schloss bzw. Kurier bleiben auch auf breiten Bildschirmen sichtbar */}
+      <View style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', aspectRatio: head.ratio, minHeight: '100%' }}>
+        <Image source={head.image} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} accessibilityLabel="Residenzschloss Darmstadt" />
+      </View>
       <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
         <Defs>
           <LinearGradient id="homeTop" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#fff" stopOpacity="0.72" /><Stop offset="0.5" stopColor="#fff" stopOpacity="0.45" /><Stop offset="0.7" stopColor="#fff" stopOpacity="0" />
+            <Stop offset="0" stopColor="#fff" stopOpacity="0.4" /><Stop offset="0.5" stopColor="#fff" stopOpacity="0.25" /><Stop offset="0.7" stopColor="#fff" stopOpacity="0" />
           </LinearGradient>
           <LinearGradient id="homeEnd" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0.84" stopColor={HOME_BG} stopOpacity="0" /><Stop offset="1" stopColor={HOME_BG} stopOpacity="1" />
