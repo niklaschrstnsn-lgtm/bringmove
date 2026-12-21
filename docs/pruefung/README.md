@@ -14,6 +14,7 @@
 | `docs/pruefung/SEITENKATALOG_<Datum>.md` | Katalog aller App-Routen und Konsolen-Ansichten mit Screenshots, Rolle, Zustand und sichtbaren Bedienelementen. Automatisch erzeugt |
 | `docs/pruefung/screenshots/<Datum>/app/`, `…/konsole/` | Bilder des Laufs (JPEG, Handy 390 × 844 bzw. Konsole 1360 × 900, zweifach scharf) |
 | `docs/pruefung/TESTLAUF_<Datum>.md` | Ergebnisse der Prüfkette zu diesem Stand |
+| `docs/pruefung/SEITENPRUEFUNG_<Datum>.md` | Befunde der Seitenprüfung (Bild und Code), Prioritäten, Lücken der Abdeckung. Von Hand geschrieben, nur Befunde, keine Umsetzung |
 | `docs/pruefung/CLAUDE_ACTION_VORAUSSETZUNGEN.md` | Stufe 4 (Claude Code GitHub Action): nur Voraussetzungen, **nicht aktiviert** |
 | `e2e/katalog/rundgang/` | Rundgang: `app.spec.ts` (alle 77 Routen), `konsole.spec.ts` (alle Konsolen-Ansichten), `kamera.ts` |
 | `e2e/katalog.config.ts` | Playwright-Konfiguration nur für den Rundgang |
