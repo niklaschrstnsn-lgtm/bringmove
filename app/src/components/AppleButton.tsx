@@ -22,20 +22,24 @@ function loadApple(): Promise<void> {
 }
 
 /** iPhone, iPad (meldet sich teils als „Macintosh“) und Mac */
-const isAppleDevice = () => Platform.OS === 'web' && typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
+export const isAppleDevice = () => Platform.OS === 'web' && typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
 
 export function useAppleConfig() {
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ apple?: { clientId: string; redirectUri: string } | null }>('/meta'), staleTime: 3600_000 });
   return isAppleDevice() ? meta.data?.apple ?? null : null;
 }
 
+/** Browser-Demo: Knopf zur Ansicht – ohne eingerichteten Schlüssel nur ein Hinweis */
+export const DEMO_HINT = (p: string) => `„Mit ${p}“ funktioniert in der Demo nicht. Auf bringmove.de geht es, sobald der ${p}-Zugang eingerichtet ist.`;
+
 export type AppleResult = { credential: string; firstName: string; lastName: string };
 
-export function AppleButton({ onCredential, onError, mode = 'signin' }: { onCredential: (r: AppleResult) => void; onError?: (msg: string) => void; mode?: 'signin' | 'signup' }) {
+export function AppleButton({ onCredential, onError, mode = 'signin', demo }: { onCredential: (r: AppleResult) => void; onError?: (msg: string) => void; mode?: 'signin' | 'signup'; demo?: boolean }) {
   const cfg = useAppleConfig();
   const [busy, setBusy] = useState(false);
-  if (!cfg) return null;
+  if (!cfg && !demo) return null;
   async function go() {
+    if (!cfg) { onError?.(DEMO_HINT('Apple')); return; }
     setBusy(true);
     try {
       await loadApple();

@@ -1,13 +1,12 @@
 /*
  * BringMove-Startseite für Gäste (neues Design 21.12.2026, ohne Tab-Leiste, ohne Scrollen):
- * Logo + Menü, Willkommen, Bild-Karussell, „Konto erstellen“, „Anmelden“, Hilfe.
+ * Logo, Willkommen, Slogan, ein Hintergrundbild (kein Wischen), „Konto erstellen“, „Anmelden“, Hilfe.
  * Kein Menü, kein Umschauen ohne Konto (Wunsch Eigentümer 21.12.2026): Buchen, Marktplatz und
  * Festpreis-Kuriere gibt es nach der Anmeldung. Kurier/Unternehmen wählt man bei „Konto erstellen“.
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
-import { useRef, useState, type ComponentRef } from 'react';
-import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -16,30 +15,19 @@ import { Logo } from './Start';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 
-const SLIDES = [
-  { src: require('@/assets/images/brand/start-bg.jpg'), label: 'Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto' },
-  { src: require('@/assets/images/brand/hero-darmstadt.jpg'), label: 'Kurier lädt einen Sessel in einen Transporter' },
-  { src: require('@/assets/images/brand/welcome-darmstadt.jpg'), label: 'Darmstadt' },
-  { src: require('@/assets/images/brand/promo-car.jpg'), label: 'Kurier lädt Kartons in ein Auto' },
-];
+const BG = require('@/assets/images/brand/start-bg.jpg');
 
 export function StartPage() {
   const { draft } = useSession();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
-  const [slide, setSlide] = useState(0);
-  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
-  const show = (i: number) => { setSlide(i); pager.current?.scrollTo({ x: i * width, animated: true }); };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
       <View style={{ flex: 1, width, overflow: 'hidden' }}>
-        {/* Bild-Karussell über die ganze Fläche (wischen oder Punkte antippen) */}
-        <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          scrollEventThrottle={32} onScroll={e => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== slide) setSlide(i); }}>
-          {SLIDES.map(s => <Image key={s.label} source={s.src} resizeMode="cover" accessibilityLabel={s.label} style={{ width, height: '100%' }} />)}
-        </ScrollView>
+        {/* Ein Hintergrundbild über die ganze Fläche (Wunsch Eigentümer 21.12.2026: kein Wischen) */}
+        <Image source={BG} resizeMode="cover" accessibilityLabel="Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
 
         {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
         <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '52%' }}>
@@ -65,13 +53,6 @@ export function StartPage() {
 
         {/* Unten: Punkte, Knöpfe, Hilfe */}
         <View style={{ paddingHorizontal: 22, paddingBottom: insets.bottom + 22, gap: 14 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4, marginBottom: 6 }}>
-            {SLIDES.map((s, i) => (
-              <Pressable key={s.label} onPress={() => show(i)} accessibilityRole="button" accessibilityLabel={`Bild ${i + 1} von ${SLIDES.length}`} hitSlop={6} style={{ padding: 4 }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === slide ? '#fff' : 'rgba(255,255,255,0.45)' }} />
-              </Pressable>
-            ))}
-          </View>
 
           {draft && (
             <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 18, padding: 12, gap: 6 }}>
