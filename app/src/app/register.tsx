@@ -6,7 +6,8 @@ import { openLegal, useTermsLive } from '@/lib/legal';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { ApiError, get } from '@/lib/api';
-import { GoogleButton, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
+import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
+import type { AppleResult } from '@/components/AppleButton';
 import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
 import { Soon } from '@/components/Soon';
@@ -26,7 +27,7 @@ function KindIcon({ kind, on }: { kind: Kind; on: boolean }) {
 
 export default function Register() {
   const params = useLocalSearchParams<{ role?: string; google?: string }>();
-  const { register, google, showToast } = useSession();
+  const { register, google, apple, showToast } = useSession();
   const termsLive = useTermsLive();
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
   const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
@@ -52,7 +53,7 @@ export default function Register() {
     try {
       const { companyName, legalForm, email, password, password2: _repeat, ...person } = f;
       const data = { ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms, ...(betaCode.trim() ? { betaCode: betaCode.trim() } : {}) };
-      if (gs) await google(gs.credential, data); else await register({ ...data, email, password });
+      if (gs) await (gs.provider === 'apple' ? apple : google)(gs.credential, data); else await register({ ...data, email, password });
       showToast({ title: 'Konto erstellt', text: kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
       router.replace(kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) {
@@ -64,16 +65,25 @@ export default function Register() {
     setBusy(true); setErr(null);
     try {
       const r = await google(credential);
-      if ('needsSignup' in r) { setGs({ credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
+      if ('needsSignup' in r) { setGs({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Google-Konto gibt es schon ein BringMove-Konto.' });
       router.replace(r.role === 'driver' ? '/driver' : '/customer');
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
+  }
+  async function withApple({ credential, firstName, lastName }: AppleResult) {
+    setBusy(true); setErr(null);
+    try {
+      const r = await apple(credential, { firstName, lastName });
+      if ('needsSignup' in r) { setGs({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
+      showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Apple-Konto gibt es schon ein BringMove-Konto.' });
+      router.replace(r.role === 'driver' ? '/driver' : '/customer');
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
   return (
     <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
       <T w="extrabold" size={28} color={C.navy}>Konto erstellen</T>
       <T size={15} color={C.muted}>Wie möchtest du BringMove nutzen?</T>
-      {gs ? <Info>{`Du registrierst dich mit deinem Google-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info> : <GoogleButton mode="signup" onCredential={withGoogle} />}
+      {gs ? <Info>{`Du registrierst dich mit deinem ${gs.provider === 'apple' ? 'Apple' : 'Google'}-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info> : <SocialButtons mode="signup" onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
       <View style={{ gap: 10 }} accessibilityRole="radiogroup">
         {KINDS.map(({ kind: k, title, sub }) => {
           const on = kind === k;

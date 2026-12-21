@@ -33,7 +33,7 @@ export function StartPage() {
   const show = (i: number) => { setSlide(i); pager.current?.scrollTo({ x: i * width, animated: true }); };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.navy, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
       <View style={{ flex: 1, width, overflow: 'hidden' }}>
         {/* Bild-Karussell über die ganze Fläche (wischen oder Punkte antippen) */}
         <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}

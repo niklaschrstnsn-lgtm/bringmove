@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { get } from '@/lib/api';
+import { AppleButton, useAppleConfig, type AppleResult } from './AppleButton';
 
 const SRC = 'https://accounts.google.com/gsi/client?hl=de';
 let loading: Promise<void> | null = null;
@@ -26,7 +27,7 @@ export function useGoogleClientId() {
   return Platform.OS === 'web' ? meta.data?.googleClientId ?? null : null;
 }
 
-export function GoogleButton({ onCredential, mode = 'signin' }: { onCredential: (credential: string) => void; mode?: 'signin' | 'signup' }) {
+export function GoogleButton({ onCredential, mode = 'signin', divider = true }: { onCredential: (credential: string) => void; mode?: 'signin' | 'signup'; divider?: boolean }) {
   const clientId = useGoogleClientId();
   const box = useRef<any>(null);
   const cb = useRef(onCredential);
@@ -47,15 +48,34 @@ export function GoogleButton({ onCredential, mode = 'signin' }: { onCredential: 
   return (
     <View style={{ gap: 12 }}>
       <View ref={box} style={{ minHeight: 44, alignItems: 'center' }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T size={14} color={C.muted}>oder mit E-Mail</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
-      </View>
+      {divider && <OrEmail />}
     </View>
   );
 }
 
-/** Übergabe Login → Registrierung, wenn es zum Google-Konto noch kein BringMove-Konto gibt (nicht in der URL, das Token ist geheim) */
-export type GoogleSignup = { credential: string; email: string; firstName: string; lastName: string };
+export function OrEmail() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T size={14} color={C.muted}>oder mit E-Mail</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
+    </View>
+  );
+}
+
+/** Google- und Apple-Knopf zusammen (Apple nur auf Apple-Geräten), darunter „oder mit E-Mail“ – nichts, wenn beides aus ist */
+export function SocialButtons({ mode = 'signin', onGoogle, onApple, onError }: { mode?: 'signin' | 'signup'; onGoogle: (credential: string) => void; onApple: (r: AppleResult) => void; onError?: (msg: string) => void }) {
+  const g = useGoogleClientId(), a = useAppleConfig();
+  if (!g && !a) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <AppleButton mode={mode} onCredential={onApple} onError={onError} />
+      <GoogleButton mode={mode} onCredential={onGoogle} divider={false} />
+      <OrEmail />
+    </View>
+  );
+}
+
+/** Übergabe Login → Registrierung, wenn es zum Google-/Apple-Konto noch kein BringMove-Konto gibt (nicht in der URL, das Token ist geheim) */
+export type GoogleSignup = { provider?: 'google' | 'apple'; credential: string; email: string; firstName: string; lastName: string };
 let pending: GoogleSignup | null = null;
 export const setPendingGoogle = (g: GoogleSignup | null) => { pending = g; };
 export const takePendingGoogle = () => { const g = pending; pending = null; return g; };

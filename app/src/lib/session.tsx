@@ -22,6 +22,8 @@ type Ctx = {
   register: (data: Record<string, any>) => Promise<Me>;
   /** Mit Google: angemeldet → Me; noch kein Konto → needsSignup mit Name/E-Mail von Google */
   google: (credential: string, data?: Record<string, any>) => Promise<Me | { needsSignup: true; email: string; firstName: string; lastName: string }>;
+  /** Mit Apple: wie Google; den Namen liefert Apple nur beim ersten Mal an die App (data.firstName/lastName) */
+  apple: (credential: string, data?: Record<string, any>) => Promise<Me | { needsSignup: true; email: string; firstName: string; lastName: string }>;
   logout: () => Promise<void>;
   toast: Toast; showToast: (t: Exclude<Toast, null>) => void; hideToast: () => void;
   draft: Draft | null; saveDraft: (d: Draft | null) => Promise<void>;
@@ -95,6 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const login = useCallback((email: string, password: string) => api<{ token: string; user: Me }>('POST', '/auth/login', { email, password, device }).then(finish), [device]);
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
   const google = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/google', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
+  const apple = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/apple', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
   const logout = useCallback(async () => { await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
   useEffect(() => {
@@ -112,7 +115,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); if (d) await storage.set(DRAFT_KEY, JSON.stringify(d)); else await storage.del(DRAFT_KEY); }, []);
 
   return (
-    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, google, logout, toast, showToast, hideToast, draft, saveDraft }}>
+    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, google, apple, logout, toast, showToast, hideToast, draft, saveDraft }}>
       {children}
     </SessionCtx.Provider>
   );

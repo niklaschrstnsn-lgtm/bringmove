@@ -93,6 +93,10 @@ export const config = {
   termsVersion: (env.TERMS_VERSION ?? '1').trim() || '1',
   /** „Mit Google anmelden“: OAuth-Client-ID (Typ Webanwendung) aus der Google Cloud Console; leer = aus */
   googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
+  /** „Mit Apple anmelden“: Services-ID aus dem Apple-Developer-Konto (z. B. de.bringmove.web); leer = aus */
+  appleClientId: (env.APPLE_CLIENT_ID ?? '').trim(),
+  /** Bei Apple hinterlegte Rückkehr-Adresse (Return URL); Standard: <PUBLIC_URL>/app/login */
+  appleRedirectUri: (env.APPLE_REDIRECT_URI ?? '').trim(),
   /** Plattformgebühr in Prozent vom Auftragspreis (Fahrer erhält den Rest) */
   platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 10),
   /** Servicepauschale, die auf den Fahrerpreis aufgeschlagen wird – Kunden sehen nur den Endpreis (pricing.ts) */

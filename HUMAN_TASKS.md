@@ -129,6 +129,14 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Außerdem:** Altfälle (Erstattungen vor dem Update) stehen in der Konsole unter „Rückforderungen“ / Cockpit als „Altfall“ – einmal ansehen und, falls nötig, neu zuordnen.
 - **Status:** Wartet auf Eigentümer
 
+### H-22 · „Mit Google“ und „Mit Apple anmelden“ einschalten
+- **Priorität:** mittel (vor dem Start mit echten Kunden)
+- **Warum:** Beide Knöpfe sind in der App fertig (Branch `design/neues-app-design`), erscheinen aber erst, wenn auf Render die Schlüssel hinterlegt sind. Apple zeigt die App nur auf iPhone, iPad und Mac.
+- **Google (kostenlos):** Google Cloud Console → Projekt → „APIs & Dienste“ → „Anmeldedaten“ → „OAuth-Client-ID“ (Typ Webanwendung). Autorisierte JavaScript-Quellen: `https://bringmove.de`. Die Client-ID auf Render als `GOOGLE_CLIENT_ID` eintragen, dann „Manual Deploy“.
+- **Apple (Apple Developer Program, 99 $/Jahr – derselbe Zugang wie für den App Store, H-05):** developer.apple.com → „Certificates, Identifiers & Profiles“ → App-ID mit „Sign in with Apple“ → „Services ID“ anlegen (z. B. `de.bringmove.web`), dort Domain `bringmove.de` und Return-URL `https://bringmove.de/app/login` eintragen. Für E-Mails an Nutzer, die ihre Adresse verbergen (…@privaterelay.appleid.com): unter „Sign in with Apple for Email Communication“ die Absenderdomain `bringmove.de` bzw. `hallo@bringmove.de` eintragen. Die Services-ID auf Render als `APPLE_CLIENT_ID` eintragen, dann „Manual Deploy“.
+- **Hinweis:** Kein Schlüssel und kein Passwort in den Chat schreiben – nur auf Render eintragen.
+- **Status:** Wartet auf Eigentümer
+
 ---
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).

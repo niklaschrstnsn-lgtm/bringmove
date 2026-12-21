@@ -457,6 +457,14 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_sepa_exports_key ON sepa_exports(key_id)');
     },
   },
+  {
+    // „Mit Apple anmelden“ (apple.ts): Apple-Konto-ID am Nutzer
+    id: '2026-12-21-02-apple-login',
+    up(db) {
+      addCols(db, 'users', ['apple_sub TEXT']);
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_apple_sub ON users(apple_sub) WHERE apple_sub IS NOT NULL');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

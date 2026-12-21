@@ -7,7 +7,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Logo as BrandLogo } from '@/components/Start';
 import { Button, Field, HeaderSub, LinkBtn, Screen, T, ErrorText } from '@/components/ui';
 import { useSession, refreshAll } from '@/lib/session';
-import { GoogleButton, setPendingGoogle } from '@/components/GoogleButton';
+import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
+import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
 import { C } from '@/lib/theme';
 import { publishDraft, type Req } from '@/lib/draft';
@@ -80,7 +81,7 @@ function RoleBtn({ icon, title, sub, filled, onPress }: { icon: IconName; title:
 }
 
 function LoginForm({ role, publish }: { role: string; publish?: string }) {
-  const { login, google, draft, saveDraft, showToast } = useSession();
+  const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   async function submit() {
     setBusy(true); setErr(null);
@@ -91,9 +92,17 @@ function LoginForm({ role, publish }: { role: string; publish?: string }) {
     setBusy(true); setErr(null);
     try {
       const r = await google(credential);
-      if ('needsSignup' in r) { setPendingGoogle({ credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role, publish: publish ?? '', google: '1' } }); return; }
+      if ('needsSignup' in r) { setPendingGoogle({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role, publish: publish ?? '', google: '1' } }); return; }
       await afterLogin(r);
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
+  }
+  async function withApple({ credential, firstName, lastName }: AppleResult) {
+    setBusy(true); setErr(null);
+    try {
+      const r = await apple(credential, { firstName, lastName });
+      if ('needsSignup' in r) { setPendingGoogle({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role, publish: publish ?? '', google: '1' } }); return; }
+      await afterLogin(r);
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
   async function afterLogin(me: Me) {
     {
@@ -110,7 +119,7 @@ function LoginForm({ role, publish }: { role: string; publish?: string }) {
     <Screen header={<HeaderSub title="Anmelden" />}>
       <Logo />
       <T center>{role === 'driver' ? 'Melde dich im Kurierbereich an.' : 'Melde dich an, um fortzufahren.'}</T>
-      <GoogleButton onCredential={withGoogle} />
+      <SocialButtons onGoogle={withGoogle} onApple={withApple} onError={setErr} />
       <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
       <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>

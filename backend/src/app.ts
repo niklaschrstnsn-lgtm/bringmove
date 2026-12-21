@@ -11,6 +11,7 @@ import { resolve, extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
+import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms } from './terms.ts';
 import { config } from './config.ts';
@@ -85,7 +86,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null }));
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null }));
 
   /* ================= Konto ================= */
   function me(uid: string) {
@@ -125,7 +126,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* Registrierung: role = 'customer' | 'driver' | 'company' (Transportunternehmen = Fahrerkonto mit Firmendaten) */
   /** Neues Konto anlegen (Registrierung mit Passwort oder über Google) */
-  async function createAccount(b: Record<string, any>, opts: { email: string; passwordHash: string; firstName: string; lastName: string; googleSub?: string; device?: string }) {
+  async function createAccount(b: Record<string, any>, opts: { email: string; passwordHash: string; firstName: string; lastName: string; googleSub?: string; appleSub?: string; device?: string }) {
     const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : 'customer';
     const role = kind === 'customer' ? 'customer' : 'driver';
     if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'BringMove ist noch in der Testphase. Bitte gib einen gültigen Einladungscode ein.');
@@ -139,11 +140,12 @@ export async function buildApp(): Promise<FastifyInstance> {
       run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, terms_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         uid, role, opts.email, opts.passwordHash, opts.firstName, opts.lastName, phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now(), termsStamp(), now());
       if (opts.googleSub) run('UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?', opts.googleSub, uid);
+      if (opts.appleSub) run('UPDATE users SET apple_sub = ?, email_verified = 1 WHERE id = ?', opts.appleSub, uid);
       if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
       if (kind === 'company') createCompany(uid, b);
       postMessage(`support:${uid}`, null, kind === 'company' ? 'Willkommen bei BringMove! Bei Fragen zur Prüfung deines Unternehmens sind wir hier für dich da.' : 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
     });
-    if (!opts.googleSub) await sendVerification(uid);
+    if (!opts.googleSub && !opts.appleSub) await sendVerification(uid);
     const sess = createSession(uid, role, opts.device);
     return { token: sess.token, user: me(uid) };
   }
@@ -159,27 +161,37 @@ export async function buildApp(): Promise<FastifyInstance> {
     return createAccount(b, { email, passwordHash: hashPassword(pw), firstName: str(b, 'firstName', { max: 60 }), lastName: str(b, 'lastName', { max: 60 }), device: str(b, 'device', { optional: true, max: 80 }) });
   });
 
-  /* Mit Google anmelden/registrieren: bekanntes Konto → anmelden; neu ohne role → needsSignup (App zeigt das Registrierungsformular ohne Passwort) */
-  app.post('/api/auth/google', async req => {
-    const b = B(req);
-    throttle('googleip:' + req.ip, 30, 15 * 60_000, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
-    const g = await verifyGoogleToken(b.credential);
+  /* Mit Google/Apple anmelden/registrieren: bekanntes Konto → anmelden; gleiche bestätigte E-Mail → verknüpfen;
+     neu ohne role → needsSignup (App zeigt das Registrierungsformular ohne Passwort) */
+  async function socialLogin(b: Record<string, any>, col: 'google_sub' | 'apple_sub', ident: { sub: string; email: string; firstName: string; lastName: string }) {
     const device = str(b, 'device', { optional: true, max: 80 });
-    let u = one('SELECT * FROM users WHERE google_sub = ? AND deleted_at IS NULL', g.sub);
+    let u = one(`SELECT * FROM users WHERE ${col} = ? AND deleted_at IS NULL`, ident.sub);
     if (!u) {
-      // Bestehendes Konto mit derselben (von Google bestätigten) E-Mail: verknüpfen
-      u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL AND google_sub IS NULL', g.email);
-      if (u) run('UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?', g.sub, u.id);
+      // Bestehendes Konto mit derselben (vom Anbieter bestätigten) E-Mail: verknüpfen
+      u = one(`SELECT * FROM users WHERE email = ? AND deleted_at IS NULL AND ${col} IS NULL`, ident.email);
+      if (u) run(`UPDATE users SET ${col} = ?, email_verified = 1 WHERE id = ?`, ident.sub, u.id);
     }
     if (u) {
       if (u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
       const sess = createSession(u.id, u.role, device);
       return { token: sess.token, user: me(u.id) };
     }
-    if (!b.role) return { needsSignup: true, email: g.email, firstName: g.firstName, lastName: g.lastName };
-    const firstName = str(b, 'firstName', { optional: true, max: 60 }) || g.firstName, lastName = str(b, 'lastName', { optional: true, max: 60 }) || g.lastName;
+    if (!b.role) return { needsSignup: true, email: ident.email, firstName: ident.firstName, lastName: ident.lastName };
+    const firstName = str(b, 'firstName', { optional: true, max: 60 }) || ident.firstName, lastName = str(b, 'lastName', { optional: true, max: 60 }) || ident.lastName;
     // zufälliges Passwort: wer später eins möchte, nutzt „Passwort vergessen“
-    return createAccount(b, { email: g.email, passwordHash: hashPassword(randomBytes(16).toString('hex') + 'Aa1!'), firstName, lastName, googleSub: g.sub, device });
+    return createAccount(b, { email: ident.email, passwordHash: hashPassword(randomBytes(16).toString('hex') + 'Aa1!'), firstName, lastName, device, ...(col === 'google_sub' ? { googleSub: ident.sub } : { appleSub: ident.sub }) });
+  }
+  app.post('/api/auth/google', async req => {
+    const b = B(req);
+    throttle('googleip:' + req.ip, 30, 15 * 60_000, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
+    return socialLogin(b, 'google_sub', await verifyGoogleToken(b.credential));
+  });
+  /* Apple schickt den Namen nur bei der ersten Anmeldung an die App – sie gibt ihn als firstName/lastName mit */
+  app.post('/api/auth/apple', async req => {
+    const b = B(req);
+    throttle('appleip:' + req.ip, 30, 15 * 60_000, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
+    const a = await verifyAppleToken(b.credential);
+    return socialLogin(b, 'apple_sub', { ...a, firstName: str(b, 'firstName', { optional: true, max: 60 }) || '', lastName: str(b, 'lastName', { optional: true, max: 60 }) || '' });
   });
 
   app.post('/api/auth/login', async req => {
@@ -337,7 +349,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       onAccountDeleted(a.userId);
       onPayeeAccountDeleted(a.userId);
-      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
+      run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
       return forgetDocumentsOf(a.userId);
@@ -833,8 +845,8 @@ export async function buildApp(): Promise<FastifyInstance> {
 
 /** Web-App: React Native Web nutzt Inline-Styles; Karte lädt Kacheln von OpenStreetMap; Kamera und Standort erlaubt. */
 export const WEBAPP_HEADERS: Record<string, string> = {
-  // accounts.google.com/gsi: Knopf „Mit Google anmelden“ (google.ts)
-  'content-security-policy': "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; font-src 'self' data:; connect-src 'self' blob: data: https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+  // accounts.google.com/gsi: Knopf „Mit Google anmelden“ (google.ts); appleid.*: „Mit Apple anmelden“ (apple.ts)
+  'content-security-policy': "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; frame-src https://accounts.google.com/gsi/ https://appleid.apple.com; font-src 'self' data:; connect-src 'self' blob: data: https://accounts.google.com/gsi/ https://appleid.apple.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(self), geolocation=(self), microphone=(), interest-cohort=()',
