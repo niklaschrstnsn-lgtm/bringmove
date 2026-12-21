@@ -117,8 +117,9 @@ export function orderView(o: Row, auth: Auth) {
       pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: o.seller_phone ? 'sms' : 'customer' },
       drop: { street: o.drop_street, zip: o.drop_zip, district: o.drop_district },
       driver: o.driver_id ? driverPublic(rideDriverId(o)!) : null,
-      pickupCode: ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
-      deliveryCode: o.code_revealed && ['at_dropoff', 'delivered'].includes(o.status) ? o.delivery_code : null,
+      // Codes nur für den Kunden selbst – nie für Mitarbeiterkonten (auch nicht Inhaber/Administration)
+      pickupCode: isOwner && ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
+      deliveryCode: isOwner && o.code_revealed && ['at_dropoff', 'delivered'].includes(o.status) ? o.delivery_code : null,
       codeRevealed: !!o.code_revealed,
       myRating: ratings.find(r => r.from_role === 'customer') ?? null,
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id DESC', o.id),
