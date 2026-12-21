@@ -93,7 +93,7 @@ test('Übergabecode: nach der Freigabe nur beim Kunden, auch nach der Zustellung
   assert.equal((await call('POST', `/orders/${oid}/arrive-dropoff`, d)).body.status, 'at_dropoff');
   const rev = await call('POST', `/orders/${oid}/reveal-code`, c);
   const code = rev.body.deliveryCode as string;
-  assert.match(code, /^\d{6}$/);
+  assert.match(code, /^\d{4}$/, 'Übergabe-PIN ist 4-stellig');
   const check = async () => {
     assert.equal((await call('GET', `/orders/${oid}`, d)).text.includes(code), false, 'Fahrer darf den Übergabecode nicht sehen');
     for (const [role, token] of Object.entries(staff)) {

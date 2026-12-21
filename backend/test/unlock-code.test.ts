@@ -94,13 +94,14 @@ test('Neuer Übergabecode: alter Code gilt nicht mehr, neuer funktioniert', asyn
   await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [await upload(d), await upload(d)] });
   await call('POST', `/orders/${oid}/arrive-dropoff`, d);
   const oldCode = (await call('POST', `/orders/${oid}/reveal-code`, c)).body.deliveryCode as string;
-  assert.match(oldCode, /^\d{6}$/);
+  assert.match(oldCode, /^\d{4}$/);
   const photos = await lock(oid, 'delivery', oldCode);
   const r = await unlock(oid, sam, { field: 'delivery', newCode: true });
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.newCode, true);
   const newCode = (await call('GET', `/orders/${oid}`, c)).body.deliveryCode as string;
-  assert.match(newCode, /^\d{6}$/); assert.notEqual(newCode, oldCode);
-  assert.ok(!JSON.stringify(r.body).includes(newCode) && !JSON.stringify(r.body).includes(oldCode), 'Antwort an den Support enthält keinen Code');
+  assert.match(newCode, /^\d{4}$/); assert.notEqual(newCode, oldCode);
+  // 4 Ziffern kommen auch in Zeitstempeln vor – geprüft wird, dass kein Textwert der Antwort ein Code ist
+  assert.ok(!new RegExp(`"(${newCode}|${oldCode})"`).test(JSON.stringify(r.body)), 'Antwort an den Support enthält keinen Code');
   // Der Fahrer sieht den Code nie
   assert.equal((await call('GET', `/orders/${oid}`, d)).body.deliveryCode, undefined);
   // 4. Alter Code gilt nicht mehr, neuer schon
