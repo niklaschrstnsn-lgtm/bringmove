@@ -142,8 +142,8 @@ function Welcome({ title, onBook }: { title: string; onBook: () => void }) {
       <View style={{ padding: 18, gap: 6, maxWidth: '68%' }}>
         <T w="extrabold" size={23} color="#fff" style={{ letterSpacing: -0.4, lineHeight: 28 }}>{title}</T>
         <T w="medium" size={14.5} color="#DCE3F5">Was dürfen wir für dich tun?</T>
-        <Pressable onPress={onBook} accessibilityRole="button" style={({ pressed }) => [{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: pressed ? C.amberDark : C.amber, borderRadius: 14, minHeight: 46, paddingHorizontal: 16, justifyContent: 'center' }]}>
-          <T w="bold" size={15.5} color={C.navy}>Transport anfragen</T>
+        <Pressable onPress={onBook} accessibilityRole="button" style={({ pressed }) => [{ alignSelf: 'flex-start', marginTop: 8, backgroundColor: pressed ? C.blueDark : C.blue, borderRadius: 14, minHeight: 46, paddingHorizontal: 16, justifyContent: 'center' }]}>
+          <T w="bold" size={15.5} color="#fff">Transport anfragen</T>
         </Pressable>
       </View>
     </View>

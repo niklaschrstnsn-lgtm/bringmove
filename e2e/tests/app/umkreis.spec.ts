@@ -37,7 +37,9 @@ test('Fahrer: Einsatzgebiet per PLZ (auch außerhalb Darmstadt) und Umkreis-Kart
 test('Marktplatz: Umkreis um eine PLZ mit Karte', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
+  // Gäste: Marktplatz über das Menü oben rechts
+  await page.getByRole('button', { name: 'Menü öffnen' }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).last().click();
   // Eigene Seite „Standort & Umkreis“: Ort per Name suchen, Umkreis wählen, Kreis wächst mit
   await btn(page, 'Ort und Umkreis').click();
   await see(page, 'Standort & Umkreis');

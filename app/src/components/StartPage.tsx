@@ -1,92 +1,104 @@
 /*
- * BringMove-Landingpage – nur für Gäste (ohne Tab-Leiste).
- * Lieferung buchen · Als Kunde / Fahrer registrieren · Anmelden · Fahrerwerbung · Hilfe.
+ * BringMove-Startseite für Gäste (neues Design 21.12.2026, ohne Tab-Leiste, ohne Scrollen):
+ * Logo + Menü, Willkommen, Bild-Karussell, „Konto erstellen“, „Anmelden“, Hilfe.
+ * Alles Weitere (Lieferung buchen, Marktplatz, Auto-Kurier zum Festpreis, Registrierung als
+ * Kurier/Unternehmen, Hilfe, Datenschutz) steht im Menü oben rechts.
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Icon, IconFill, T, Thumb, ToastView, MAX_W } from './ui';
-import { FadeIn } from './anim';
-import { BookButton, DriverPromo, HelpCard, LoginBlock, Logo, MenuSheet, RegisterCards, Section, Steps, useMenu } from './Start';
-import { ListingsPreview, MarketEntry } from './CustomerHome';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Icon, T, ToastView, MAX_W } from './ui';
+import { Logo, MenuSheet, useMenu } from './Start';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
-import { DISTRICTS } from '@/lib/format';
 
-const BG = '#F5F8FE';
+const SLIDES = [
+  { src: require('@/assets/images/brand/start-bg.jpg'), label: 'Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto' },
+  { src: require('@/assets/images/brand/hero-darmstadt.jpg'), label: 'Kurier lädt einen Sessel in einen Transporter' },
+  { src: require('@/assets/images/brand/welcome-darmstadt.jpg'), label: 'Darmstadt' },
+  { src: require('@/assets/images/brand/promo-car.jpg'), label: 'Kurier lädt Kartons in ein Auto' },
+];
 
 export function StartPage() {
   const { draft } = useSession();
   const insets = useSafeAreaInsets();
+  const { width: winW } = useWindowDimensions();
+  const width = Math.min(winW, MAX_W);
   const menu = useMenu();
+  const [slide, setSlide] = useState(0);
+  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
+  const show = (i: number) => { setSlide(i); pager.current?.scrollTo({ x: i * width, animated: true }); };
   const book = () => router.push('/customer/request'); // bestehender Buchungsablauf mit Anmeldung am Ende
-  const becomeDriver = () => router.push({ pathname: '/register', params: { role: 'driver' } });
 
   return (
-    <View style={{ flex: 1, backgroundColor: BG }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 + insets.bottom, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }} showsVerticalScrollIndicator={false}>
-        <GuestWelcome onMenu={menu.show} />
-        <View style={{ paddingTop: 44 }}><Steps /></View>
-        <Section>
-          <View style={{ height: 6 }} />
-          <FadeIn delay={250}><BookButton onPress={book} /></FadeIn>
-          <FadeIn delay={280}><MarketEntry /></FadeIn>
-          <FadeIn delay={290}><ListingsPreview /></FadeIn>
+    <View style={{ flex: 1, backgroundColor: C.navy, alignItems: 'center' }}>
+      <View style={{ flex: 1, width, overflow: 'hidden' }}>
+        {/* Bild-Karussell über die ganze Fläche (wischen oder Punkte antippen) */}
+        <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          scrollEventThrottle={32} onScroll={e => { const i = Math.round(e.nativeEvent.contentOffset.x / width); if (i !== slide) setSlide(i); }}>
+          {SLIDES.map(s => <Image key={s.label} source={s.src} resizeMode="cover" accessibilityLabel={s.label} style={{ width, height: '100%' }} />)}
+        </ScrollView>
 
-          {/* Gespeicherter Entwurf aus dem Buchungsablauf */}
+        {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
+        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '52%' }}>
+          <Defs><LinearGradient id="top" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#fff" stopOpacity="0.97" /><Stop offset="0.55" stopColor="#fff" stopOpacity="0.75" /><Stop offset="1" stopColor="#fff" stopOpacity="0" /></LinearGradient></Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#top)" />
+        </Svg>
+        {/* Unten dunkelblau auslaufend (Knöpfe) */}
+        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', height: '48%' }}>
+          <Defs><LinearGradient id="bottom" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.navy} stopOpacity="0" /><Stop offset="0.45" stopColor={C.navy} stopOpacity="0.88" /><Stop offset="1" stopColor={C.navy} stopOpacity="1" /></LinearGradient></Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#bottom)" />
+        </Svg>
+
+        {/* Kopf: Logo links, Menü rechts */}
+        <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Logo height={46} />
+          <Pressable onPress={menu.show} hitSlop={10} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu" size={30} /></Pressable>
+        </View>
+        <View pointerEvents="none" style={{ paddingHorizontal: 24, paddingTop: 26, gap: 10 }}>
+          <T w="extrabold" size={34} color={C.navy} center style={{ letterSpacing: -0.8, lineHeight: 39 }}>Willkommen bei{'\n'}BringMove</T>
+          <T w="medium" size={18} color={C.navy} center style={{ lineHeight: 25 }}>Transportieren. Kaufen. Verkaufen.{'\n'}Und vieles mehr.</T>
+        </View>
+
+        <View style={{ flex: 1 }} pointerEvents="box-none" />
+
+        {/* Unten: Punkte, Knöpfe, Hilfe */}
+        <View style={{ paddingHorizontal: 22, paddingBottom: insets.bottom + 22, gap: 14 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4, marginBottom: 6 }}>
+            {SLIDES.map((s, i) => (
+              <Pressable key={s.label} onPress={() => show(i)} accessibilityRole="button" accessibilityLabel={`Bild ${i + 1} von ${SLIDES.length}`} hitSlop={6} style={{ padding: 4 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: i === slide ? '#fff' : 'rgba(255,255,255,0.45)' }} />
+              </Pressable>
+            ))}
+          </View>
+
           {draft && (
-            <Card style={{ overflow: 'hidden' }}>
-              <View style={{ backgroundColor: C.greenBg, flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, paddingHorizontal: 16 }}><IconFill name="ok" size={22} color={C.green} /><T w="bold" size={16} color={C.green}>Deine Anfrage ist gespeichert</T></View>
-              <View style={{ flexDirection: 'row', gap: 14, padding: 14, alignItems: 'center' }}>
-                <Thumb uri={draft.photos?.[0]?.local ?? draft.photos?.[0]?.url} size={72} />
-                <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{draft.title || 'Dein Gegenstand'}</T><T size={13.5}>{DISTRICTS[draft.pickupZip] ?? (draft.pickupZip || 'Abholung')} → {DISTRICTS[draft.dropZip] ?? (draft.dropZip || 'Lieferung')}</T></View>
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 18, padding: 12, gap: 6 }}>
+              <T w="bold" size={15} color="#fff" center>Deine Anfrage „{draft.title || 'Dein Gegenstand'}“ ist gespeichert</T>
+              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
+                <Pressable onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} accessibilityRole="button" hitSlop={8}><T w="bold" size={14.5} color={C.accent}>Anmelden und veröffentlichen</T></Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { step: '4' } })} accessibilityRole="button" hitSlop={8}><T w="semibold" size={14.5} color="#fff" style={{ textDecorationLine: 'underline' }}>Weiter bearbeiten</T></Pressable>
               </View>
-              <View style={{ paddingHorizontal: 14, paddingBottom: 14, gap: 4 }}>
-                <Button label="Anmelden und veröffentlichen" onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} />
-                <Button label="Anfrage weiter bearbeiten" kind="link" onPress={() => router.push({ pathname: '/customer/request', params: { step: '4' } })} />
-              </View>
-            </Card>
+            </View>
           )}
 
-          <FadeIn delay={330}><RegisterCards /></FadeIn>
-          <FadeIn delay={400}><LoginBlock /></FadeIn>
-          <FadeIn delay={470}><DriverPromo onPress={becomeDriver} /></FadeIn>
-          <HelpCard />
-          <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center', marginTop: 4 }}><Icon name="shield" size={16} color={C.muted} /><T size={13} color={C.muted}>Geprüfte Kuriere · Codes bei Abholung und Übergabe</T></View>
-        </Section>
-      </ScrollView>
+          <Pressable onPress={() => router.push('/register')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' }]}>
+            <T w="bold" size={18} color="#fff">Konto erstellen</T>
+          </Pressable>
+          <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.85 }]}>
+            <T w="bold" size={18} color={C.navy}>Anmelden</T>
+          </Pressable>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 6 }}>
+            <T size={15} color="#fff">Du hast Fragen?</T>
+            <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}><T w="semibold" size={15} color="#fff" style={{ textDecorationLine: 'underline' }}>Hilfe</T></Pressable>
+          </View>
+        </View>
+      </View>
       <MenuSheet open={menu.open} onClose={menu.hide} onBook={book} />
       <ToastView />
-    </View>
-  );
-}
-
-/** Neues Design (21.12.2026): Willkommen – Logo, Satz, Darmstadt-Bild, darunter dunkelblau „Konto erstellen“ und „Anmelden“ */
-const WELCOME = require('@/assets/images/brand/welcome-darmstadt.jpg');
-function GuestWelcome({ onMenu }: { onMenu: () => void }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View>
-      <View style={{ backgroundColor: '#fff', paddingTop: insets.top, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden' }}>
-        <View style={{ height: 60, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 }}>
-          <Pressable onPress={onMenu} hitSlop={10} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }}><Icon name="menu" size={28} /></Pressable>
-          <View style={{ flex: 1, alignItems: 'center' }}><Logo height={34} /></View>
-          <View style={{ width: 44 }} />
-        </View>
-        <View style={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 16, gap: 6 }}>
-          <T w="extrabold" size={30} color={C.navy} center style={{ letterSpacing: -0.6, lineHeight: 35 }}>Willkommen bei BringMove</T>
-          <T w="medium" size={16} color={C.muted} center>Transportieren. Kaufen. Verkaufen.{'\n'}Alles in einer App.</T>
-        </View>
-        <Image source={WELCOME} resizeMode="cover" style={{ width: '100%', height: 240 }} accessibilityLabel="Darmstadt" />
-      </View>
-      <View style={{ backgroundColor: C.navy, marginTop: -28, paddingTop: 44, paddingHorizontal: 22, paddingBottom: 26, gap: 12, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, zIndex: -1 }}>
-        <Button label="Konto erstellen" onPress={() => router.push('/register')} />
-        <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 54, borderRadius: 14, borderWidth: 1.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.8 }]}>
-          <T w="semibold" size={17} color="#fff">Anmelden</T>
-        </Pressable>
-        <T size={13.5} color="#DCE3F5" center>Oder schau dich erst um – unten geht’s los.</T>
-      </View>
     </View>
   );
 }

@@ -1,8 +1,8 @@
-/* BringMove Design-Tokens – abgestimmt mit der Website (Dezember 2026): tiefes Königsblau, Instrument Sans (Text) + Bricolage Grotesque (große Überschriften) */
+/* BringMove Design-Tokens – neues Logo (21.12.2026): Königsblau, Dunkelblau, Orange als Akzent; Instrument Sans (Text) + Bricolage Grotesque (große Überschriften) */
 export const C = {
-  blue: '#1E40AF',
-  blueDark: '#18348F',
-  navy: '#0B1F5B',
+  blue: '#1353D4',
+  blueDark: '#0E43B3',
+  navy: '#0A1E5C',
   navySoft: '#26345E',
   ink: '#1B2443',
   muted: '#4F5B7D',
@@ -14,8 +14,7 @@ export const C = {
   green: '#1C9A47',
   greenBright: '#1FB24E',
   greenBg: '#E3F5E8',
-  amber: '#F5A000',
-  amberDark: '#E08F00',
+  accent: '#FF7A00', // Orange der Logo-Nadel
   orange: '#D9661F',
   orangeBg: '#FDEEE3',
   orangeBg2: '#FDF3EC',

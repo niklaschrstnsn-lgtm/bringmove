@@ -56,9 +56,9 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
           const idle = role === 'driver' && (midIdle || off) && !on;
           return (
             <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', marginTop: -20, gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? 'Anfragen: Transport oder Verkauf' : it.label.replace('\n', ' ')}>
-              <View style={[{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.amber, shadowColor: C.navy, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
+              <View style={[{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue, shadowColor: C.navy, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
                 idle && { backgroundColor: '#fff', borderWidth: 2, borderColor: off ? '#DDE2EC' : '#C8D0E2', shadowOpacity: 0 }]}>
-                <Icon name={it.icon} size={30} color={idle ? (off ? C.disabled : C.navySoft) : C.navy} />
+                <Icon name={it.icon} size={30} color={idle ? (off ? C.disabled : C.navySoft) : '#fff'} />
               </View>
               <T w={idle ? 'medium' : 'semibold'} size={12.5} color={off ? C.disabled : idle ? C.navySoft : C.navy} center style={{ lineHeight: 15 }}>{it.label}</T>
             </Pressable>
@@ -99,9 +99,9 @@ function Choice({ icon, title, text, main, soon, onPress }: { icon: IconName; ti
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: main ? 16 : 14, borderRadius: 18, borderWidth: main ? 0 : 1, borderColor: C.line, backgroundColor: main ? C.navy : '#fff' }, pressed && { opacity: 0.8 }]}>
-      <View style={{ width: main ? 50 : 44, height: main ? 50 : 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: main ? C.amber : C.soft }}><Icon name={icon} size={26} color={main ? C.navy : C.blue} /></View>
+      <View style={{ width: main ? 50 : 44, height: main ? 50 : 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: main ? C.blue : C.soft }}><Icon name={icon} size={26} color={main ? '#fff' : C.blue} /></View>
       <View style={{ flex: 1, gap: 3 }}>
-        {main && <T w="bold" size={11.5} color={C.amber} style={{ letterSpacing: 0.6 }}>HAUPTFUNKTION</T>}
+        {main && <T w="bold" size={11.5} color={C.accent} style={{ letterSpacing: 0.6 }}>HAUPTFUNKTION</T>}
         <T w="bold" size={main ? 18 : 16} color={main ? '#fff' : C.navy}>{title}</T><T size={14} color={main ? '#DCE3F5' : C.muted}>{text}</T>
       </View>
       <Icon name="right" size={20} color={main ? '#fff' : C.navySoft} />

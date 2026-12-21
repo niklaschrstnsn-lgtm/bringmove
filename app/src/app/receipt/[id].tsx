@@ -1,9 +1,10 @@
 /* Auftragsbeleg – für Kunden (Preis) und Fahrer/Unternehmen (Preis, Provision, Auszahlungsbetrag). Keine Rechnung. */
+import { Logo } from '@/components/Start';
 import { Platform, Share, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, HeaderSub, Info, Loading, Screen, T } from '@/components/ui';
-import { C, F } from '@/lib/theme';
+import { C } from '@/lib/theme';
 import { get, type Receipt } from '@/lib/api';
 import { dmy, isoToDmy, money } from '@/lib/format';
 
@@ -38,7 +39,7 @@ export default function ReceiptScreen() {
   return (
     <Screen header={<HeaderSub title="Beleg" sub={r.number} />}>
       <Card padded style={{ gap: 2 }}>
-        <T size={22} color={C.blue} style={{ fontFamily: F.logo, letterSpacing: 0.3 }}>BRINGMOVE</T>
+        <View style={{ marginBottom: 4 }}><Logo height={30} /></View>
         <T size={13} color={C.muted}>Beleg {r.number} · zugestellt am {dmy(r.deliveredAt)}</T>
         <View style={{ height: 1, backgroundColor: C.line, marginVertical: 12 }} />
         <T w="bold" size={17} color={C.navy}>{s.title}</T>

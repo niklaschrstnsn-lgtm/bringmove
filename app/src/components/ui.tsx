@@ -80,12 +80,12 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const off = disabled || kind === 'grey';
-  // Neues Design (21.12.2026): Hauptknopf Bernstein mit dunkelblauer Schrift, Umriss dunkelblau
-  const bg = off ? C.grey : kind === 'primary' ? C.amber : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
-  const fg = off ? '#fff' : kind === 'primary' || kind === 'outline' ? C.navy : kind === 'link' ? C.blue : '#fff';
+  // Neues Design (21.12.2026): Hauptknopf Königsblau mit weißer Schrift, Umriss dunkelblau
+  const bg = off ? C.grey : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
+  const fg = off ? '#fff' : kind === 'outline' ? C.navy : kind === 'link' ? C.blue : '#fff';
   return (
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
-      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.amberDark : bg },
+      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
         kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.navy }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
       {loading ? <ActivityIndicator color={fg} /> : <><T w={kind === 'primary' ? 'bold' : 'semibold'} size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
     </Pressable>

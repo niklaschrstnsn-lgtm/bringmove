@@ -18,7 +18,7 @@ export function watchErrors(page: Page) {
 
 export async function open(page: Page) {
   await page.goto('/');
-  await expect(page.getByText('Du hast bereits ein Konto?').last()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Du hast Fragen?').last()).toBeVisible({ timeout: 30_000 });
 }
 export const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).last();
 /** Zurück-Pfeil im Kopf (exakt, sonst trifft es z. B. „Buchung zurückziehen“) */
@@ -41,9 +41,10 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
 }
 
 export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
-  if (kind === 'company') await page.getByRole('link', { name: /Hier registrieren/ }).filter({ visible: true }).last().click();
-  else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Kurier registrieren');
-  await expect(page.getByText('Konto erstellen').filter({ visible: true }).first()).toBeVisible();
+  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen
+  await page.getByRole('button', { name: 'Konto erstellen', exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByText('Wie möchtest du BringMove nutzen?').filter({ visible: true }).first()).toBeVisible();
+  if (kind !== 'customer') await page.getByRole('radio', { name: new RegExp(`^${kind === 'driver' ? 'Als Kurier' : 'Als Transportunternehmen'}`) }).filter({ visible: true }).last().click();
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
     await page.getByRole('button', { name: /Rechtsform/ }).filter({ visible: true }).last().click();
@@ -85,6 +86,8 @@ export async function verifyCustomer(page: Page, phone = '0151 23456789') {
 
 export async function login(page: Page, mail: string) {
   await tap(page, 'Anmelden');
+  // Auswahl „Schön, dass du wieder da bist!“ – Anmeldeformular ist für Kunden und Kuriere gleich
+  await page.getByRole('button', { name: 'Als Kunde weiter' }).filter({ visible: true }).last().click();
   await fill(page, 'E-Mail', mail);
   await fill(page, 'Passwort', PASSWORD);
   await btn(page, 'Anmelden').click();
@@ -139,18 +142,22 @@ export async function logout(page: Page) {
   await tap(page, 'Profil');
   await tap(page, 'Abmelden');
   await btn(page, 'Abmelden').click();
-  await expect(page.getByText('Du hast bereits ein Konto?').last()).toBeVisible();
+  await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();
 }
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
 export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
-  // Übersicht („Transport anfragen“) oder Landingpage („Jetzt Lieferung buchen“) – nur das tatsächlich klickbare Element
+  // Übersicht („Transport anfragen“), sonst Gäste-Menü („Lieferung buchen“) – nur das tatsächlich klickbare Element
   const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
   let done = false;
   for (const el of all) {
     if (await el.click({ trial: true, timeout: 1500 }).then(() => true, () => false)) { await el.click(); done = true; break; }
   }
-  if (!done) throw new Error('Kein Buchungseinstieg gefunden');
+  if (!done) {
+    // Gäste-Startseite: Buchen steht im Menü oben rechts
+    await page.getByRole('button', { name: 'Menü öffnen' }).filter({ visible: true }).last().click();
+    await page.getByRole('button', { name: 'Lieferung buchen' }).filter({ visible: true }).last().click();
+  }
   await fillRequest(page, title, opts);
   // Preis-Orientierung für Kunden vor dem Veröffentlichen
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
