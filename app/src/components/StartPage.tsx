@@ -1,6 +1,6 @@
 /*
  * BringMove-Startseite für Gäste (neues Design 21.12.2026, ohne Tab-Leiste, ohne Scrollen):
- * Logo, Willkommen, Slogan, ein Hintergrundbild (kein Wischen), „Konto erstellen“, „Anmelden“, Hilfe.
+ * Logo, Willkommen, Slogan, Hintergrundvideos über dem Standbild (StartVideo, kein Wischen), „Konto erstellen“, „Anmelden“, Hilfe.
  * Kein Menü, kein Umschauen ohne Konto (Wunsch Eigentümer 21.12.2026): Buchen, Marktplatz und
  * Festpreis-Kuriere gibt es nach der Anmeldung. Kurier/Unternehmen wählt man bei „Konto erstellen“.
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { T, ToastView, MAX_W } from './ui';
 import { Logo } from './Start';
+import { StartVideo } from './StartVideo';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 
@@ -26,8 +27,10 @@ export function StartPage() {
   return (
     <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
       <View style={{ flex: 1, width, overflow: 'hidden' }}>
-        {/* Ein Hintergrundbild über die ganze Fläche (Wunsch Eigentümer 21.12.2026: kein Wischen) */}
+        {/* Standbild über die ganze Fläche (bleibt, bis das erste Video läuft; kein Wischen) */}
         <Image source={BG} resizeMode="cover" accessibilityLabel="Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
+        {/* Darüber kurze Szenen als Video, die ineinander überblenden (nur Web-App) */}
+        <StartVideo />
 
         {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
         <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '52%' }}>
