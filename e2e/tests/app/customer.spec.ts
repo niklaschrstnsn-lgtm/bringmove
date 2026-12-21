@@ -17,8 +17,8 @@ test('Registrieren: sagt, was fehlt; E-Mail lässt sich in der Demo direkt best�
   const errors = watchErrors(page);
   await open(page);
   await btn(page, 'Konto erstellen').click();
-  await expect(page.getByText('Wie möchtest du BringMove nutzen?').filter({ visible: true }).first()).toBeVisible();
-  await btn(page, 'Konto erstellen').click();
+  await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Jetzt registrieren').click();
   await expect(page.getByText('Es fehlt noch: Vorname, Nachname, E-Mail, Passwort, Zustimmung zu AGB und Datenschutz.')).toBeVisible();
   await expect(page.getByText('Bitte Vornamen angeben.')).toBeVisible();
   await back(page);

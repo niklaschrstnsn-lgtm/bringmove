@@ -54,25 +54,27 @@ export function GoogleButton({ onCredential, mode = 'signin', divider = true }: 
   );
 }
 
-export function OrEmail() {
+export function OrEmail({ label = 'oder mit E-Mail' }: { label?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T size={14} color={C.muted}>oder mit E-Mail</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
+      <View style={{ flex: 1, height: 1, backgroundColor: C.line }} /><T size={14} color={C.muted}>{label}</T><View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
     </View>
   );
 }
 
-/** Google- und Apple-Knopf zusammen (Apple nur auf Apple-Geräten), darunter „oder mit E-Mail“ – nichts, wenn beides aus ist */
-export function SocialButtons({ mode = 'signin', onGoogle, onApple, onError }: { mode?: 'signin' | 'signup'; onGoogle: (credential: string) => void; onApple: (r: AppleResult) => void; onError?: (msg: string) => void }) {
+/** Google- und Apple-Knopf zusammen (Apple nur auf Apple-Geräten), darunter „oder mit E-Mail“ – nichts, wenn beides aus ist.
+ *  `below`: Knöpfe stehen unter dem Formular, dann kommt „oder“ davor statt „oder mit E-Mail“ danach (Registrierung). */
+export function SocialButtons({ mode = 'signin', onGoogle, onApple, onError, below }: { mode?: 'signin' | 'signup'; onGoogle: (credential: string) => void; onApple: (r: AppleResult) => void; onError?: (msg: string) => void; below?: boolean }) {
   const g = useGoogleClientId(), a = useAppleConfig();
   // Browser-Demo ohne Schlüssel: Knöpfe trotzdem zeigen (Apple nur auf Apple-Geräten), Antippen gibt einen Hinweis
   const demo = isDemo() && Platform.OS === 'web';
   if (!g && !a && !demo) return null;
   return (
     <View style={{ gap: 12 }}>
+      {below && <OrEmail label="oder" />}
       <AppleButton mode={mode} onCredential={onApple} onError={onError} demo={demo && isAppleDevice()} />
       {g ? <GoogleButton mode={mode} onCredential={onGoogle} divider={false} /> : demo && <DemoGoogle mode={mode} onPress={() => onError?.(DEMO_HINT('Google'))} />}
-      <OrEmail />
+      {!below && <OrEmail />}
     </View>
   );
 }

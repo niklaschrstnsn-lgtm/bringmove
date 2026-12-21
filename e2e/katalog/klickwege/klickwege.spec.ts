@@ -35,11 +35,11 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   let w = new Weg(page, '01-kunde-registrieren', 'Erster Besuch: als Kunde registrieren und Handynummer bestätigen', 'Gast → Kunde');
   await abschnitt(w, async () => {
     await w.tippe('Startseite für Gäste (ohne Anmeldung, ohne Tab-Leiste)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
-    await sieht(page, 'Wie möchtest du BringMove nutzen?');
-    await fill(page, 'Vorname', 'Kim'); await fill(page, 'Nachname', 'Kunde'); await fill(page, 'E-Mail', kunde);
-    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort wiederholen', PASSWORD);
+    await sieht(page, 'Werde Teil unserer Community');
+    await fill(page, 'Vorname', 'Kim'); await fill(page, 'Nachname', 'Kunde'); await fill(page, 'E-Mail-Adresse', kunde);
+    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
-    await w.tippe('Registrierung ausgefüllt (Auge zeigt das Passwort, Wiederholung, Zustimmung)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
+    await w.tippe('Registrierung ausgefüllt (Auge zeigt das Passwort, Bestätigung, Zustimmung)', 'Tippen auf „Jetzt registrieren“', B(page, 'Jetzt registrieren'));
     await sieht(page, 'Registrierung abschließen');
     await fill(page, 'Handynummer', '0151 23456789');
     await w.tippe('Handynummer bestätigen (Pflicht für Kunden vor dem Buchen)', 'Tippen auf „Code per SMS senden“', B(page, 'Code per SMS senden'));
@@ -103,12 +103,12 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '04-kurier-werden', 'Als Kurier registrieren und Prüfung einreichen', 'Gast → Kurier');
   await abschnitt(w, async () => {
     await w.tippe('Startseite für Gäste', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
-    await w.tippe('Registrierung: Kontoart wählen', 'Tippen auf „Als Kurier“', page.getByRole('radio', { name: /^Als Kurier/ }).filter({ visible: true }));
-    await fill(page, 'Vorname', 'Fiona'); await fill(page, 'Nachname', 'Kurier'); await fill(page, 'E-Mail', kurier);
-    await fill(page, 'Handynummer (Pflicht)', '0151 11112222');
-    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort wiederholen', PASSWORD);
+    await w.tippe('Registrierung: Umschalter Kunde/Kurier', 'Tippen auf „Als Kurier“', page.getByRole('radio', { name: /^Als Kurier/ }).filter({ visible: true }));
+    await fill(page, 'Vorname', 'Fiona'); await fill(page, 'Nachname', 'Kurier'); await fill(page, 'E-Mail-Adresse', kurier);
+    await fill(page, 'Telefonnummer *', '0151 11112222');
+    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
-    await w.tippe('Registrierung als Kurier (Handynummer Pflicht)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
+    await w.tippe('Registrierung als Kurier (Telefonnummer Pflicht, Schritt 1 von 4)', 'Tippen auf „Weiter“', B(page, 'Weiter'));
     await sieht(page, /Schritt \d von \d/);
     await w.bild('Anmeldung Schritt 1: Geburtsdatum');
     await onboardSchritte(page, w);
@@ -243,11 +243,11 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '12-kaufen', 'Käufer findet den Artikel und sendet eine Kaufanfrage; Verkäufer nimmt an', 'Käufer / Verkäufer');
   await abschnitt(w, async () => {
     await klick(B(page, 'Konto erstellen'));
-    await sieht(page, 'Wie möchtest du BringMove nutzen?');
-    await fill(page, 'Vorname', 'Kai'); await fill(page, 'Nachname', 'Kauf'); await fill(page, 'E-Mail', kaeufer);
-    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort wiederholen', PASSWORD);
+    await sieht(page, 'Werde Teil unserer Community');
+    await fill(page, 'Vorname', 'Kai'); await fill(page, 'Nachname', 'Kauf'); await fill(page, 'E-Mail-Adresse', kaeufer);
+    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
-    await klick(B(page, 'Konto erstellen'));
+    await klick(B(page, 'Jetzt registrieren'));
     await verifyCustomer(page, '0151 55556666');
     await w.tippe('Übersicht des Käufers', 'Tippen auf „Markt“', TAB(page, 'Marktplatz'));
     await w.tippe('Marktplatz mit einem Inserat', 'Tippen auf das Inserat', TXT(page, 'Eichenkommode mit drei Schubladen'));

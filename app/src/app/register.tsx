@@ -1,9 +1,19 @@
+/*
+ * Registrierung im neuen Design (Vorlage des Eigentümers 21.12.2026):
+ * Kopfbild mit Logo und „Registrieren“, Umschalter „Als Kunde“ / „Als Kurier“, Felder als Karten,
+ * Vorteile-Karte, bei Kurier/Unternehmen Schrittanzeige und Hinweis zur Prüfung,
+ * „Jetzt registrieren“ bzw. „Weiter“, darunter Google/Apple und „Einloggen“.
+ * Alles von vorher bleibt: Transportunternehmen (unter „Weitere Kontoarten“), Vor- und Nachname,
+ * Passwortregeln + Auge, Einladungscode (Testphase), Zustimmung, Datenschutz-Link, „Es fehlt noch …“.
+ */
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import { Button, Check, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
+import { Image, Platform, Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
+import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
-import { C } from '@/lib/theme';
+import { C, F } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { ApiError, get } from '@/lib/api';
 import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
@@ -11,18 +21,91 @@ import type { AppleResult } from '@/components/AppleButton';
 import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
 import { Soon } from '@/components/Soon';
+import { Logo } from '@/components/Start';
 
 type Kind = 'customer' | 'driver' | 'company';
-const KINDS: { kind: Kind; title: string; sub: string }[] = [
-  { kind: 'customer', title: 'Als Kunde', sub: 'Kaufen, verkaufen und Transporte buchen' },
-  { kind: 'driver', title: 'Als Kurier', sub: 'Zu Fuß, mit dem Rad oder dem Auto liefern und Geld verdienen – kaufen und verkaufen geht auch' },
-  { kind: 'company', title: 'Als Transportunternehmen', sub: 'Spedition, Kurierdienst, Umzugsfirma oder andere Transport-Dienstleister – auch mit Marktplatz' },
-];
+const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
+const HEAD_KURIER = require('@/assets/images/brand/register-kurier.jpg');
+const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen' };
+const PERKS: Record<Kind, { title: string; lines: string[] }> = {
+  customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Passende Kurier-Angebote erhalten', 'Sicher und zuverlässig'] },
+  driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Faire Bezahlung', 'Einfach & sicher'] },
+  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Fahrer per Einladungscode ins Team holen', 'Auszahlung auf dein Firmenkonto'] },
+};
+const STEPS: Record<'driver' | 'company', string[]> = {
+  driver: ['Persönliche Daten', 'Führerschein (optional)', 'Verifizierung', 'Fertig'],
+  company: ['Persönliche Daten', 'Firmendaten', 'Verifizierung', 'Fertig'],
+};
+const CHECK_TEXT: Record<'driver' | 'company', string> = {
+  driver: 'Im nächsten Schritt brauchen wir Geburtsdatum, wie du unterwegs bist, Ausweis und ein Live-Selfie – mit Auto auch Führerschein und Fahrzeug. Vor- und Nachname müssen mit deinem Ausweis übereinstimmen. Unser Team prüft alles von Hand.',
+  company: 'Im nächsten Schritt brauchen wir Anschrift, Steuer- und Registerdaten, die Gewerbeanmeldung und den Ausweis des Ansprechpartners. Ausgezahlt wird auf ein Konto deines Unternehmens. Unser Team prüft alles von Hand.',
+};
 
-function KindIcon({ kind, on }: { kind: Kind; on: boolean }) {
-  const color = on ? C.blue : C.navy;
-  if (kind === 'customer') return <IconFill name="user" size={26} color={color} />;
-  return <Icon name={kind === 'driver' ? 'car' : 'truck'} size={28} color={color} />;
+/** Schild mit Haken (gefüllt, wie in der Vorlage) */
+function ShieldOk({ size = 40 }: { size?: number }) {
+  return <Svg width={size} height={size * 1.1} viewBox="0 0 40 44"><Path d="M20 2 4 8v12c0 11 7 19 16 22 9-3 16-11 16-22V8L20 2Z" fill={C.blue} /><Path d="m12 22 6 6 11-12" stroke="#fff" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>;
+}
+
+/** Eingabefeld als Karte: Symbol links, Platzhalter = Bezeichnung (klein darüber, sobald etwas drinsteht), Hinweis darunter, Auge bei Passwörtern */
+function RegField({ icon, label, hint, value, onChangeText, error, secure, keyboardType, autoCapitalize = 'none' }: {
+  icon: IconName; label: string; hint?: string; value: string; onChangeText: (v: string) => void; error?: string; secure?: boolean; keyboardType?: KeyboardTypeOptions; autoCapitalize?: 'none' | 'words';
+}) {
+  const [focus, setFocus] = useState(false);
+  const [show, setShow] = useState(false);
+  return (
+    <View style={{ gap: 5, flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
+        <Icon name={icon} size={23} color={C.blue} />
+        <View style={{ flex: 1 }}>
+          {!!value && <T size={12} color={C.muted}>{label}</T>}
+          <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#66718F" value={value} onChangeText={onChangeText}
+            onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} secureTextEntry={secure && !show} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false}
+            style={[{ fontFamily: F.medium, fontSize: 16.5, color: C.ink, paddingVertical: 2 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+          {!!hint && <T size={12.5} color={C.muted}>{hint}</T>}
+        </View>
+        {secure && <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
+          style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}><Icon name={show ? 'eye' : 'eyeOff'} size={22} color={C.navy} /></Pressable>}
+      </View>
+      {!!error && <T size={13} color={C.red}>{error}</T>}
+    </View>
+  );
+}
+
+function Steps({ labels }: { labels: string[] }) {
+  return (
+    <View accessibilityLabel={`Schritt 1 von ${labels.length}: ${labels[0]}`} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+      {labels.map((l, i) => (
+        <View key={l} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
+            <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : '#D5DEEF' }} />
+            <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? C.blue : C.soft, borderWidth: i === 0 ? 3 : 0, borderColor: '#C9D8FA' }}>
+              <T w="bold" size={16} color={i === 0 ? '#fff' : C.navy}>{i + 1}</T>
+            </View>
+            <View style={{ flex: 1, height: 2, backgroundColor: i === labels.length - 1 ? 'transparent' : '#D5DEEF' }} />
+          </View>
+          <T w={i === 0 ? 'bold' : 'medium'} size={12.5} color={i === 0 ? C.blue : C.muted} center>{l}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
+  const opts: { k: Kind; label: string; icon: IconName }[] = [{ k: 'customer', label: 'Als Kunde', icon: 'user' }, { k: 'driver', label: 'Als Kurier', icon: 'car' }];
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: '#fff', shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+      {opts.map(o => {
+        const on = kind === o.k;
+        return (
+          <Pressable key={o.k} onPress={() => onPick(o.k)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label}
+            style={{ flex: 1, height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: on ? C.blue : 'transparent' }}>
+            <Icon name={o.icon} size={23} color={on ? '#fff' : C.navy} />
+            <T w="semibold" size={16.5} color={on ? '#fff' : C.navy}>{o.label}</T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 export default function Register() {
@@ -39,14 +122,15 @@ export default function Register() {
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const company = kind === 'company';
-  // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Konto erstellen“
+  // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Jetzt registrieren“ / „Weiter“
   const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Handynummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Wiederholung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zur Testphase'), beta && !betaCode.trim() && 'Einladungscode',
+    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Telefonnummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zur Testphase'), beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
+  const [why, setWhy] = useState(false);
   async function submit() {
     if (missing.length) { setTried(true); if (missing.includes('Einladungscode')) setCodeOpen(true); return; }
     setBusy(true); setErr(null);
@@ -79,57 +163,108 @@ export default function Register() {
       router.replace(r.role === 'driver' ? '/driver' : '/customer');
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
+  const pro = kind === 'customer' ? null : kind;
+  const errOf = (k: string, msg: string) => (tried && missing.includes(k) ? msg : undefined);
   return (
-    <Screen header={<HeaderSub title="Registrieren" />} footer={<><ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText><Button label="Konto erstellen" onPress={submit} loading={busy} /></>}>
-      <T w="extrabold" size={28} color={C.navy}>Konto erstellen</T>
-      <T size={15} color={C.muted}>Wie möchtest du BringMove nutzen?</T>
-      {gs ? <Info>{`Du registrierst dich mit deinem ${gs.provider === 'apple' ? 'Apple' : 'Google'}-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info> : <SocialButtons mode="signup" onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
-      <View style={{ gap: 10 }} accessibilityRole="radiogroup">
-        {KINDS.map(({ kind: k, title, sub }) => {
-          const on = kind === k;
-          return (
-            <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : '#fff', padding: 12 }}>
-              <View style={{ width: 32, alignItems: 'center' }}><KindIcon kind={k} on={on} /></View>
-              <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{title}</T><T size={13} color={C.muted}>{sub}</T></View>
-              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : '#C3CBDC', alignItems: 'center', justifyContent: 'center' }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue }} />}</View>
-            </Pressable>
-          );
-        })}
-        <View accessibilityLabel="Geschäft oder Dienstleister – bald verfügbar" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.greyBg, padding: 12 }}>
-          <View style={{ width: 32, alignItems: 'center' }}><Icon name="store" size={26} color={C.greyText} /></View>
-          <View style={{ flex: 1 }}><T w="bold" size={16} color={C.greyText}>Als Geschäft oder Dienstleister</T><T size={13} color={C.greyText}>Eigener Shop, Montage, Alltagshilfe</T></View>
-          <Soon long />
+    <Screen padded={false} gap={0} bg="#F6F8FD">
+      {/* Kopf: Bild mit Logo, „Registrieren“ und Untertitel */}
+      <View style={{ height: 300, overflow: 'hidden' }}>
+        <Image source={pro ? HEAD_KURIER : HEAD_KUNDE} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel={pro ? 'Kurier mit Rucksack in der Stadt' : 'Stadt im Abendlicht'} />
+        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
+          <Defs><LinearGradient id="regL" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#fff" stopOpacity="0.92" /><Stop offset="0.6" stopColor="#fff" stopOpacity="0.55" /><Stop offset="1" stopColor="#fff" stopOpacity="0" /></LinearGradient></Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#regL)" />
+        </Svg>
+        <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}>
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
+            <Icon name="back" size={22} color={C.navy} />
+          </Pressable>
+          <View style={{ marginTop: 6 }}><Logo height={44} /></View>
+          <T w="extrabold" size={36} color={C.navy} style={{ marginTop: 10 }}>Registrieren</T>
+          <T w="semibold" size={16.5} color={C.navy}>{SUB[kind]}</T>
         </View>
       </View>
-      {company && <>
-        <T w="bold" size={18} color={C.navy}>Unternehmen</T>
-        <Field icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" placeholder="Name deiner Firma" error={tried && missing.includes('Firmenname') ? 'Bitte den Firmennamen angeben.' : undefined} />
-        <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
-        <T w="bold" size={18} color={C.navy}>Ansprechpartner</T>
-      </>}
-      <Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={tried && missing.includes('Vorname') ? 'Bitte Vornamen angeben.' : undefined} />
-      <Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={tried && missing.includes('Nachname') ? 'Bitte Nachnamen angeben.' : undefined} />
-      {!gs && <Field icon="mail" label={company ? 'Geschäftliche E-Mail' : 'E-Mail'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={tried && missing.includes('E-Mail') ? 'Bitte E-Mail angeben.' : tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined} />}
-      <Field icon="phone" label={kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="+49 …" error={tried && missing.includes('Handynummer') ? 'Für Kuriere und Unternehmen Pflicht.' : undefined} />
-      {!gs && <><Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" error={tried && missing.includes('Passwort') ? 'Bitte ein Passwort wählen.' : tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined} />
-      <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
-      <Field icon="lock" label="Passwort wiederholen" value={f.password2} onChangeText={set('password2')} secure autoCapitalize="none" error={tried && missing.includes('Passwort-Wiederholung') ? 'Die Passwörter stimmen nicht überein.' : undefined} /></>}
-      {beta && (codeOpen || betaCode
-        ? <Field icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} autoCapitalize="none" error={tried && missing.includes('Einladungscode') ? 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.' : undefined} />
-        : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
-      <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich nehme an der Testphase teil und habe die Datenschutzerklärung gelesen.'} />
-      {!termsLive && <T size={13} color={C.muted}>In der Testphase gibt es noch keine echten Zahlungen. Zum offiziellen Start bitten wir dich, unseren AGB zuzustimmen.</T>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
-        {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
-        <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
+
+      {/* Weißes Feld über dem Bild */}
+      <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
+        <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <T size={13.5} color={C.muted}>Weitere Kontoarten:</T>
+          <Pressable onPress={() => setKind('company')} accessibilityRole="radio" accessibilityState={{ checked: company }} accessibilityLabel="Als Transportunternehmen"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: company ? C.blue : '#D5DEEF', backgroundColor: company ? C.soft : '#fff' }}>
+            <Icon name="truck" size={17} color={company ? C.blue : C.navy} /><T w="semibold" size={13.5} color={company ? C.blue : C.navy}>Transportunternehmen</T>
+          </Pressable>
+          <View accessibilityLabel="Geschäft oder Dienstleister – bald verfügbar" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, backgroundColor: C.greyBg }}>
+            <Icon name="store" size={17} color={C.greyText} /><T w="semibold" size={13.5} color={C.greyText}>Geschäft/Dienstleister</T><Soon />
+          </View>
+        </View>
+
+        {pro && <View style={{ paddingVertical: 4 }}><Steps labels={STEPS[pro]} /></View>}
+
+        {gs && <Info>{`Du registrierst dich mit deinem ${gs.provider === 'apple' ? 'Apple' : 'Google'}-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info>}
+
+        {company && <>
+          <T w="bold" size={17} color={C.navy}>Unternehmen</T>
+          <RegField icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" error={errOf('Firmenname', 'Bitte den Firmennamen angeben.')} />
+          <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
+          <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>
+        </>}
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <RegField icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', 'Bitte Vornamen angeben.')} />
+          <RegField icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', 'Bitte Nachnamen angeben.')} />
+        </View>
+        {!gs && <RegField icon="mail" label={company ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
+          error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
+        <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
+          hint={kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
+          error={errOf('Telefonnummer', 'Für Kuriere und Unternehmen Pflicht.')} />
+        {!gs && <>
+          <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
+            error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />
+          <RegField icon="lock" label="Passwort bestätigen" value={f.password2} onChangeText={set('password2')} secure error={errOf('Passwort-Bestätigung', 'Die Passwörter stimmen nicht überein.')} />
+        </>}
+
+        {/* Vorteile */}
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
+          {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : <ShieldOk />}
+          <View style={{ flex: 1, gap: 4 }}>
+            <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
+            {PERKS[kind].lines.map(l => <View key={l} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="check" size={17} color={C.navy} strokeWidth={2.6} /><T size={14.5} color={C.ink} style={{ flex: 1 }}>{l}</T></View>)}
+          </View>
+        </View>
+
+        {/* Kurier/Unternehmen: Prüfung */}
+        {pro && (
+          <Pressable onPress={() => setWhy(!why)} accessibilityRole="button" accessibilityState={{ expanded: why }} accessibilityLabel="Verifizierung erforderlich – mehr erfahren"
+            style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E4EAF6' }}>
+            <ShieldOk size={38} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <T w="bold" size={16} color={C.navy}>Verifizierung erforderlich</T>
+              <T size={14} color={C.muted}>{company ? 'Deine Firmendaten werden geprüft, bevor du Aufträge annehmen kannst.' : 'Deine Angaben werden geprüft, um als Kurier tätig zu sein.'}</T>
+              {why && <T size={14} color={C.ink} style={{ marginTop: 4 }}>{CHECK_TEXT[pro]}</T>}
+            </View>
+            <IconFill name="info" size={22} color={C.blue} />
+          </Pressable>
+        )}
+
+        {beta && (codeOpen || betaCode
+          ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.')} />
+          : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
+        <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich nehme an der Testphase teil und habe die Datenschutzerklärung gelesen.'} />
+        {!termsLive && <T size={13} color={C.muted}>In der Testphase gibt es noch keine echten Zahlungen. Zum offiziellen Start bitten wir dich, unseren AGB zuzustimmen.</T>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
+          {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
+          <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
+        </View>
+
+        <ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText>
+        <Button label={pro ? 'Weiter' : 'Jetzt registrieren'} arrow onPress={submit} loading={busy} />
+        {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>
+          <T size={15} color={C.muted}>Du hast bereits ein Konto?</T>
+          <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(kind === 'customer' ? '/login?role=customer' : '/login?role=driver')} />
+        </View>
       </View>
-      <ErrorText>{err}</ErrorText>
-      <Info tone="grey">{kind === 'customer'
-        ? 'Im nächsten Schritt bestätigst du deine Handynummer per SMS – das dauert nur eine Minute.'
-        : company
-          ? 'Im nächsten Schritt brauchen wir Anschrift, Steuer- und Registerdaten, die Gewerbeanmeldung und den Ausweis des Ansprechpartners. Ausgezahlt wird auf ein Konto deines Unternehmens.'
-          : 'Im nächsten Schritt brauchen wir Geburtsdatum, Ausweis, ein Live-Selfie und dein Fahrzeug. Vor- und Nachname müssen mit deinem Ausweis übereinstimmen.'}</Info>
     </Screen>
   );
 }

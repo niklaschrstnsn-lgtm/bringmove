@@ -41,10 +41,11 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
 }
 
 export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
-  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen
+  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier, Unternehmen unter „Weitere Kontoarten“)
   await page.getByRole('button', { name: 'Konto erstellen', exact: true }).filter({ visible: true }).last().click();
-  await expect(page.getByText('Wie möchtest du BringMove nutzen?').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
   if (kind !== 'customer') await page.getByRole('radio', { name: new RegExp(`^${kind === 'driver' ? 'Als Kurier' : 'Als Transportunternehmen'}`) }).filter({ visible: true }).last().click();
+  const submit = kind === 'customer' ? 'Jetzt registrieren' : 'Weiter';
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
     await page.getByRole('button', { name: /Rechtsform/ }).filter({ visible: true }).last().click();
@@ -52,8 +53,8 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   }
   await fill(page, 'Vorname', p.first);
   await fill(page, 'Nachname', p.last);
-  await fill(page, kind === 'company' ? 'Geschäftliche E-Mail' : 'E-Mail', p.email);
-  if (p.phone) await fill(page, kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)', p.phone);
+  await fill(page, kind === 'company' ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse', p.email);
+  if (p.phone) await fill(page, kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *', p.phone);
   await fill(page, 'Passwort', PASSWORD);
   // Auge zeigt das Passwort an und verbirgt es wieder
   const pw = page.getByLabel('Passwort', { exact: true }).filter({ visible: true }).last();
@@ -62,12 +63,12 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   await page.getByRole('button', { name: 'Passwort verbergen' }).filter({ visible: true }).first().click();
   await expect(pw).toHaveAttribute('type', 'password');
   // Wiederholung muss passen
-  await fill(page, 'Passwort wiederholen', PASSWORD + 'x');
+  await fill(page, 'Passwort bestätigen', PASSWORD + 'x');
   await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB/ }).click();
-  await btn(page, 'Konto erstellen').click();
+  await btn(page, submit).click();
   await expect(page.getByText('Die Passwörter stimmen nicht überein.').filter({ visible: true }).first()).toBeVisible();
-  await fill(page, 'Passwort wiederholen', PASSWORD);
-  await btn(page, 'Konto erstellen').click();
+  await fill(page, 'Passwort bestätigen', PASSWORD);
+  await btn(page, submit).click();
 }
 
 /** Kunde: Handynummer per Code (Demo zeigt den Code an) und Ausweisfotos → geprüft (Demo prüft automatisch) */
