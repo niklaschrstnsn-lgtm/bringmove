@@ -1,0 +1,133 @@
+# Klicktests (Playwright) und Seitenrundgang mit Screenshots – nur gegen Browser-Demo und lokalen Testserver.
+# Keine Secrets, keine echten Dienste, keine Produktionsdaten, kein Deploy. Läuft auf kostenlosen Standard-Runnern
+# (öffentliches Repository). Ergebnisse: Zusammenfassung im Lauf, Artefakte nur wenige Tage aufbewahrt.
+name: Klicktests und Seitenrundgang
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  workflow_dispatch:
+    inputs:
+      rundgang:
+        description: 'Seitenrundgang mit Screenshots ausführen'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: klicktests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  klicktests:
+    name: Klicktests (App + Konsole)
+    # Bei „labeled“ nur, wenn das Label den Rundgang anfordert – sonst läuft der Job doppelt
+    if: github.event.action != 'labeled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # nur für den Ergebnis-Kommentar am PR
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            backend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Klicktests
+        id: e2e
+        working-directory: e2e
+        run: npx playwright test --trace off --reporter=list,json 2>&1 | tee e2e.log; exit ${PIPESTATUS[0]}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-ergebnis.json
+      - name: Zusammenfassung
+        if: always()
+        working-directory: e2e
+        run: |
+          {
+            echo "## Klicktests"
+            if [ -f e2e-ergebnis.json ]; then
+              node -e "const r=require('./e2e-ergebnis.json').stats;console.log('Bestanden: '+r.expected+' · fehlgeschlagen: '+r.unexpected+' · unsicher: '+r.flaky+' · übersprungen: '+r.skipped)"
+            fi
+            echo; echo "Browser-Demo (Backend im Browser) und Konsole mit frischer Datenbank. Kein natives Android/iOS, keine echten Dienste."
+            echo; echo '```'; grep -E "✘|failed|passed|flaky" e2e.log | tail -40; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Ergebnis als Kommentar am PR
+        # Nur bei PRs aus diesem Repository (bei Forks hat der Token keine Schreibrechte)
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let zeile = 'Kein Ergebnis (Lauf abgebrochen?).';
+            try { const r = JSON.parse(fs.readFileSync('e2e/e2e-ergebnis.json', 'utf8')).stats; zeile = `Bestanden: ${r.expected} · fehlgeschlagen: ${r.unexpected} · unsicher: ${r.flaky} · übersprungen: ${r.skipped}`; } catch {}
+            const marke = '<!-- klicktests-ergebnis -->';
+            const body = `${marke}\n**Klicktests** (${context.sha.slice(0, 7)}): ${zeile}\n\nBrowser-Demo und Konsole mit frischer Datenbank, keine echten Dienste. Details: [Lauf](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
+            const { owner, repo } = context.repo; const issue_number = context.issue.number;
+            const alt = (await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number })).find(c => c.body?.startsWith(marke));
+            if (alt) await github.rest.issues.updateComment({ owner, repo, comment_id: alt.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+      - name: Fehlerbilder hochladen
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klicktests-fehler
+          path: e2e/test-results/
+          retention-days: 5
+          if-no-files-found: ignore
+
+  rundgang:
+    name: Seitenrundgang mit Screenshots
+    # Nur auf Anforderung: Label „seitenrundgang“ am PR oder manueller Start
+    if: (github.event_name == 'workflow_dispatch' && inputs.rundgang) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'seitenrundgang'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            backend/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Rundgang (App + Konsole)
+        working-directory: e2e
+        run: npx playwright test -c katalog.config.ts --trace off
+      - name: Seitenkatalog erzeugen
+        if: always()
+        run: node e2e/katalog/bericht.mjs katalog-bericht lauf-${{ github.run_number }}
+      - name: Zusammenfassung
+        if: always()
+        run: |
+          {
+            echo "## Seitenrundgang"
+            grep -A4 "^## Abdeckung" katalog-bericht/SEITENKATALOG_*.md || echo "Kein Katalog erzeugt."
+            echo; echo "Screenshots und Katalog: Artefakt **seitenkatalog** (5 Tage). Dauerhaft im Repository nur auf einem Arbeitsbranch unter docs/pruefung/."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seitenkatalog
+          path: katalog-bericht/
+          retention-days: 5
+          if-no-files-found: warn

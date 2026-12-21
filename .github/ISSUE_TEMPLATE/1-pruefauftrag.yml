@@ -1,0 +1,44 @@
+name: Prüfauftrag (Seite oder Ablauf)
+description: Eine Seite oder einen Ablauf der App bzw. Konsole prüfen lassen
+title: "Prüfung: "
+labels: ["prüfauftrag", "status:offen"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Für die systematische App-Prüfung. Grundlage: Seitenkatalog unter `docs/pruefung/`.
+        **Keine Zugangsdaten, Codes oder personenbezogenen Daten eintragen.** Das Repository ist öffentlich.
+  - type: input
+    id: route
+    attributes:
+      label: Route oder Ansicht
+      description: z. B. `customer/order/[id]` oder Konsole `#/orders`
+    validations:
+      required: true
+  - type: dropdown
+    id: rolle
+    attributes:
+      label: Rolle
+      options: [Gast, Kunde, Fahrer, Unternehmen/Teamfahrer, Käufer, Verkäufer, Händler, Konsole Inhaber, Konsole Administration, Konsole Support, Konsole Nur lesen]
+    validations:
+      required: true
+  - type: checkboxes
+    id: aspekte
+    attributes:
+      label: Was soll geprüft werden?
+      options:
+        - label: Design (Farben, Abstände, Typografie)
+        - label: Verständlichkeit und Nutzerführung
+        - label: Barrierearmut (Kontrast, Beschriftungen, Bedienung ohne Maus)
+        - label: Funktionen und Fehlerfälle
+        - label: Fehlende Elemente
+        - label: Code der Seite
+  - type: textarea
+    id: details
+    attributes:
+      label: Hinweise
+  - type: dropdown
+    id: prio
+    attributes:
+      label: Priorität
+      options: [P2, P1, P0]

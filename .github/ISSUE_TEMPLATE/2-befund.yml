@@ -1,0 +1,42 @@
+name: Befund oder Fehler
+description: Einen konkreten Mangel an einer Seite festhalten
+title: "Befund: "
+labels: ["befund", "status:offen"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Keine Zugangsdaten, Codes oder personenbezogenen Daten eintragen.** Das Repository ist öffentlich."
+  - type: input
+    id: route
+    attributes:
+      label: Route oder Ansicht
+    validations:
+      required: true
+  - type: input
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Pfad im Repository (z. B. docs/pruefung/screenshots/…) oder Link
+  - type: textarea
+    id: ist
+    attributes:
+      label: Ist-Zustand
+    validations:
+      required: true
+  - type: textarea
+    id: soll
+    attributes:
+      label: Soll-Zustand
+      description: Muss zum BringMove-Konzept und zu den Beschlüssen passen (docs/DECISIONS.md)
+    validations:
+      required: true
+  - type: dropdown
+    id: art
+    attributes:
+      label: Art
+      options: [Design, Verständlichkeit, Barrierearmut, Funktion, Fehler, Fehlendes Element, Sicherheit/Datenschutz]
+  - type: dropdown
+    id: prio
+    attributes:
+      label: Priorität
+      options: [P2, P1, P0]

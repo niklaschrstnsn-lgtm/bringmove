@@ -1,0 +1,35 @@
+name: Umsetzungsauftrag
+description: Eine geprüfte Verbesserung auf einem Arbeitsbranch umsetzen lassen
+title: "Umsetzung: "
+labels: ["umsetzung", "status:offen"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Umsetzung **nur auf einem eigenen Branch mit Draft-PR**. Kein Merge nach `main` und kein Deploy ohne ausdrückliches Ja des Eigentümers.
+        Nach jeder Umsetzung: neue Screenshots (vorher/nachher) und Testergebnisse im PR.
+        Änderungen an Zahlungslogik, Datenschutz, Berechtigungen oder Produktionsdaten: erst stoppen und den Eigentümer fragen.
+  - type: input
+    id: befunde
+    attributes:
+      label: Zugehörige Befunde
+      description: z. B. #12, #15
+  - type: textarea
+    id: auftrag
+    attributes:
+      label: Was genau soll geändert werden?
+    validations:
+      required: true
+  - type: textarea
+    id: abnahme
+    attributes:
+      label: Abnahmekriterien
+      description: Woran erkennt man, dass es fertig ist?
+    validations:
+      required: true
+  - type: checkboxes
+    id: grenzen
+    attributes:
+      label: Grenzen
+      options:
+        - label: Berührt keine Zahlungslogik, keinen Datenschutz, keine Berechtigungen und keine Produktionsdaten (sonst erst Eigentümer fragen)

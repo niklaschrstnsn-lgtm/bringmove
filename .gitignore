@@ -6,3 +6,6 @@ marketing/werbevideo/clips/
 marketing/werbevideo/export/
 marketing/screenshots/
 __pycache__/
+
+# Seitenrundgang: Rohbilder (Ergebnis wird mit e2e/katalog/bericht.mjs nach docs/pruefung/ übernommen)
+e2e/katalog-out/
