@@ -42,7 +42,7 @@ export default function Login() {
       if (publish && draft) {
         if (me.registration.done < me.registration.steps) { router.replace('/customer/verify'); return; }
         await publishDraft(draft as Req); await saveDraft(null); await refreshAll();
-        showToast({ title: 'Anfrage veröffentlicht', text: 'Fahrer in deiner Nähe werden informiert.' });
+        showToast({ title: 'Anfrage veröffentlicht', text: 'Kuriere in deiner Nähe werden informiert.' });
       } else showToast({ title: `Willkommen zurück, ${me.firstName}!` });
       router.replace('/customer');
     }
@@ -50,7 +50,7 @@ export default function Login() {
   return (
     <Screen header={<HeaderSub title="Anmelden" />}>
       <Logo />
-      <T center>{role === 'driver' ? 'Melde dich im Fahrerbereich an.' : 'Melde dich an, um fortzufahren.'}</T>
+      <T center>{role === 'driver' ? 'Melde dich im Kurierbereich an.' : 'Melde dich an, um fortzufahren.'}</T>
       <GoogleButton onCredential={withGoogle} />
       <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />

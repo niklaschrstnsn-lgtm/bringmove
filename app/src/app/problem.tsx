@@ -16,7 +16,7 @@ export default function Problem() {
   const orders = useQuery({ queryKey: ['problemOrders', me?.role], queryFn: () => get<Order[]>(isDriver ? '/driver/rides' : '/orders'), enabled: !!token });
   const ride = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), enabled: isDriver });
   const list = [...(ride.data?.ride ? [ride.data.ride] : []), ...(orders.data ?? [])].filter(o => o.status !== 'expired');
-  const types = isDriver ? ['Verkäufer nicht erreichbar', 'Gegenstand passt nicht ins Fahrzeug', 'Abweichung von der Beschreibung', 'Sonstiges'] : ['Gegenstand beschädigt', 'Abweichung von der Beschreibung', 'Fahrer nicht erschienen / zu spät', 'Sonstiges'];
+  const types = isDriver ? ['Verkäufer nicht erreichbar', 'Gegenstand passt nicht ins Fahrzeug', 'Abweichung von der Beschreibung', 'Sonstiges'] : ['Gegenstand beschädigt', 'Abweichung von der Beschreibung', 'Kurier nicht erschienen / zu spät', 'Sonstiges'];
   const [orderId, setOrderId] = useState<string | null>(order ?? null);
   const [type, setType] = useState(''); const [desc, setDesc] = useState(''); const [photos, setPhotos] = useState<{ id: string; local: string }[]>([]);
   const [pick, setPick] = useState(false);

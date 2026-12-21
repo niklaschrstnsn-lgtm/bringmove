@@ -179,10 +179,10 @@ export const templates = {
     note: { tone: 'warn', text: 'Warst du das nicht? Dann melde dich bitte umgehend beim Support – wir sperren dein Konto, bis alles geklärt ist.' },
   }),
   waitlistConfirm: (role: 'driver' | 'customer' | 'company' | 'market', name: string, token: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Fahrer' : role === 'company' ? 'Bitte bestätige die Anmeldung deines Unternehmens' : 'Bitte bestätige deine Anmeldung',
+    subject: role === 'driver' ? 'Bitte bestätige deine Anmeldung als Kurier' : role === 'company' ? 'Bitte bestätige die Anmeldung deines Unternehmens' : 'Bitte bestätige deine Anmeldung',
     heading: name ? `Hallo ${name}, nur noch ein Klick` : 'Nur noch ein Klick', kicker: 'Warteliste', tone: 'blue', icon: '✉', help: false,
     lines: [role === 'driver'
-      ? 'Danke für dein Interesse, als Fahrer bei BringMove mitzumachen. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald die Fahrer-Registrierung in der App startet.'
+      ? 'Danke für dein Interesse, als Kurier bei BringMove mitzumachen. Bitte bestätige deine Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald die Kurier-Registrierung in der App startet.'
       : role === 'company'
         ? 'Danke für das Interesse deines Unternehmens an BringMove. Bitte bestätige die Anmeldung – dann sagen wir dir per E-Mail Bescheid, sobald sich Transportunternehmen in der App registrieren können.'
         : role === 'market'
@@ -193,20 +193,20 @@ export const templates = {
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
   launch: (role: 'driver' | 'customer' | 'company' | 'market', name: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Die Fahrer-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : 'BringMove ist da',
+    subject: role === 'driver' ? 'Die Kurier-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : 'BringMove ist da',
     heading: name ? `Hallo ${name}, es geht los!` : 'Es geht los!', kicker: 'BringMove ist da', tone: 'green', icon: '★', help: false,
     steps: role === 'customer'
-      ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von geprüften Fahrern vergleichen und eines annehmen.']
+      ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von geprüften Kurieren vergleichen und eines annehmen.']
       : role === 'market'
-        ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Fahrer gleich mitbuchen.']
+        ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Kurier gleich mitbuchen.']
       : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis, Führerschein, Live-Selfie und Fahrzeug einreichen.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
     lines: [role === 'driver'
-      ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Fahrer und übernimm nach der Prüfung deine ersten Aufträge in deiner Region.'
+      ? 'Die BringMove-App ist verfügbar. Lade sie herunter, registriere dich als Kurier und übernimm nach der Prüfung deine ersten Aufträge in deiner Region.'
       : role === 'company'
         ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App „Als Transportunternehmen“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
         : role === 'market'
           ? 'Der BringMove-Marktplatz ist verfügbar. Kauf und verkauf gebrauchte Möbel und Geräte in deiner Region – die Lieferung buchst du gleich mit.'
-          : 'Die BringMove-App ist verfügbar. Lade sie herunter und lass dir deinen nächsten Einkauf von einem Fahrer aus der Region bringen.'],
+          : 'Die BringMove-App ist verfügbar. Lade sie herunter und lass dir deinen nächsten Einkauf von einem Kurier aus der Region bringen.'],
     button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'customer' || role === 'market' ? '#app' : 'fahrer/#anmelden'}` },
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
@@ -220,13 +220,13 @@ const EVENT_MAIL: Record<string, EventCfg> = {
   // Aufträge
   offer_accepted: { kicker: 'Neuer Auftrag', tone: 'green', icon: '✓', button: 'Fahrt öffnen', price: true,
     steps: ['Die genaue Abholadresse steht jetzt in der App unter „Meine Fahrt“.', 'Sei pünktlich im vereinbarten Zeitfenster am Abholort.', 'Lass dir dort den 6-stelligen Abholcode geben und mach die Pflichtfotos.'] },
-  direct_booking: { kicker: 'Direktbuchung', tone: 'blue', icon: '★', button: 'Buchung ansehen', price: true, after: 'Bestätige oder lehne die Buchung bald ab – sonst bekommt der Kunde Angebote von anderen Fahrern.' },
+  direct_booking: { kicker: 'Direktbuchung', tone: 'blue', icon: '★', button: 'Buchung ansehen', price: true, after: 'Bestätige oder lehne die Buchung bald ab – sonst bekommt der Kunde Angebote von anderen Kurieren.' },
   ride_assigned: { kicker: 'Neue Fahrt für dich', tone: 'blue', icon: '→', button: 'Fahrt öffnen',
     steps: ['Die Abholadresse findest du in der App unter „Meine Fahrt“.', 'Am Abholort gibt dir der Verkäufer den Abholcode.', 'Bei der Übergabe bestätigt der Kunde mit seinem Übergabe-Code.'] },
-  driver_assigned: { kicker: 'Dein Fahrer steht fest', tone: 'green', icon: '✓', button: 'Auftrag ansehen' },
+  driver_assigned: { kicker: 'Dein Kurier steht fest', tone: 'green', icon: '✓', button: 'Auftrag ansehen' },
   rescheduled: { kicker: 'Neuer Termin', tone: 'blue', icon: '↻', button: 'Fahrt öffnen' },
   cancelled: { kicker: 'Storniert', tone: 'orange', icon: '✕', after: 'Der Termin ist für dich wieder frei.' },
-  driver_cancelled: { kicker: 'Fahrer hat storniert', tone: 'orange', icon: '!', button: 'Angebote ansehen', after: 'Dir entstehen keine Kosten. Bereits bezahlte Beträge werden erstattet.' },
+  driver_cancelled: { kicker: 'Kurier hat storniert', tone: 'orange', icon: '!', button: 'Angebote ansehen', after: 'Dir entstehen keine Kosten. Bereits bezahlte Beträge werden erstattet.' },
   code_locked: { kicker: 'Sicherheitssperre', tone: 'red', icon: '!', warn: true, button: 'Auftrag ansehen', after: 'Zu deiner Sicherheit ist die Code-Eingabe gesperrt, bis unser Team den Fall geprüft hat.' },
   delivered: { kicker: 'Erledigt', tone: 'green', icon: '✓', button: 'Öffnen', price: true, after: 'Den Beleg findest du in der App beim Auftrag.' },
   refund: { kicker: 'Erstattung', tone: 'green', icon: '€', button: 'Auftrag ansehen', after: 'Die Gutschrift erscheint je nach Bank in wenigen Werktagen auf deinem Konto.' },

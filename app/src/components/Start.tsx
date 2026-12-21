@@ -49,11 +49,11 @@ export function Hero({ onMenu, greeting }: { onMenu: () => void; greeting?: stri
 
 /* ---------- So funktioniert BringMove ---------- */
 const STEPS: { label: string; icon: 'cart' | 'car' | 'done' | 'box' }[] = [
-  { label: 'Buchung\nerstellen', icon: 'cart' }, { label: 'Angebote\nerhalten', icon: 'car' }, { label: 'Fahrer\nwählen', icon: 'done' }, { label: 'Lieferung\nerhalten', icon: 'box' },
+  { label: 'Buchung\nerstellen', icon: 'cart' }, { label: 'Angebote\nerhalten', icon: 'car' }, { label: 'Kurier\nwählen', icon: 'done' }, { label: 'Lieferung\nerhalten', icon: 'box' },
 ];
 export function Steps() {
   return (
-    <View accessibilityLabel="So funktioniert BringMove: 1. Buchung erstellen, 2. Angebote erhalten, 3. Fahrer wählen, 4. Lieferung erhalten" style={{ paddingHorizontal: 12, marginTop: -26 }}>
+    <View accessibilityLabel="So funktioniert BringMove: 1. Buchung erstellen, 2. Angebote erhalten, 3. Kurier wählen, 4. Lieferung erhalten" style={{ paddingHorizontal: 12, marginTop: -26 }}>
       <View style={{ position: 'absolute', left: '17%', right: '17%', top: 11, height: 2, backgroundColor: '#C9D7F5' }} />
       <View style={{ position: 'absolute', left: '17%', right: '17%', top: 50, height: 2, backgroundColor: '#DCE5F7' }} />
       <View style={{ flexDirection: 'row' }}>
@@ -104,7 +104,7 @@ export function RegisterCards() {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: stack ? 'column' : 'row', gap: 12 }}>
         {card('user', 'Als Kunde registrieren', 'Kaufen, verkaufen, liefern lassen', 'customer', false)}
-        {card('car', 'Als Fahrer registrieren', 'Verdiene Geld mit deinem Auto', 'driver', true)}
+        {card('car', 'Als Kurier registrieren', 'Zu Fuß, mit Rad oder Auto Geld verdienen', 'driver', true)}
       </View>
       <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
         <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
@@ -130,9 +130,9 @@ export function DriverPromo({ onPress }: { onPress: () => void }) {
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 16, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
       <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
       <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
-        <T w="bold" size={18} color={C.navy}>Mit deinem Auto Geld verdienen?</T>
+        <T w="bold" size={18} color={C.navy}>Als Kurier Geld verdienen?</T>
         <T size={13.5} color={C.ink}>Entdecke Lieferaufträge in deiner Nähe und verdiene Geld – mit Auto, Fahrrad oder zu Fuß.</T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Jetzt Fahrer werden</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}><T w="bold" size={14.5} color={C.blue}>Jetzt Kurier werden</T><Icon name="right" size={16} color={C.blue} strokeWidth={2.6} /></View>
       </View>
     </Pressable>
   );
@@ -151,8 +151,8 @@ export function HelpCard() {
 
 /* ---------- Laufende Aufträge (nur echte Daten) ---------- */
 const STATUS: Record<string, { label: string; tone: 'blue' | 'green' | 'orange' }> = {
-  open: { label: 'Warte auf Angebote', tone: 'blue' }, confirmed: { label: 'Bestätigt', tone: 'green' }, at_pickup: { label: 'Fahrer am Abholort', tone: 'blue' },
-  in_transit: { label: 'Unterwegs', tone: 'blue' }, at_dropoff: { label: 'Fahrer am Lieferort', tone: 'orange' },
+  open: { label: 'Warte auf Angebote', tone: 'blue' }, confirmed: { label: 'Bestätigt', tone: 'green' }, at_pickup: { label: 'Kurier am Abholort', tone: 'blue' },
+  in_transit: { label: 'Unterwegs', tone: 'blue' }, at_dropoff: { label: 'Kurier am Lieferort', tone: 'orange' },
 };
 export function RunningOrders({ orders }: { orders: Order[] }) {
   if (!orders.length) return null;
@@ -198,7 +198,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
   const guest = [
     item('box', 'Lieferung buchen', onBook), item('truck', 'Fahrer mit Festpreis', () => router.push('/listings')), item('tag', 'Marktplatz', () => router.push('/market')), item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
-    item('car', 'Als Fahrer registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
+    item('car', 'Als Kurier registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
     item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz & meine Daten', () => router.push('/privacy')),
   ];

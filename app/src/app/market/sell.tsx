@@ -187,7 +187,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       {attrDefs.length > 0 && <>
         <T w="bold" size={16} color={C.navy}>Angaben (optional)</T>
         {dims.length > 0 && <>
-          <T size={13} color={C.muted}>Maße in cm – Käufer und Fahrer sehen so sofort, ob es passt.</T>
+          <T size={13} color={C.muted}>Maße in cm – Käufer und Kuriere sehen so sofort, ob es passt.</T>
           <View style={{ flexDirection: 'row', gap: 8 }}>{dims.map(d => <View key={d.key} style={{ flex: 1 }}>{attrField(d)}</View>)}</View>
         </>}
         {otherAttrs.map(attrField)}

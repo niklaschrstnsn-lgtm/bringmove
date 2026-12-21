@@ -23,7 +23,7 @@ export function MessageList() {
           {t.unread > 0 && <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
         </Pressable>
       ))}
-      {q.data && !q.data.length && <Empty icon="msg" title="Noch keine Nachrichten" text="Hier landen deine Chats mit Fahrern, Käufern, Verkäufern und dem Support." />}
+      {q.data && !q.data.length && <Empty icon="msg" title="Noch keine Nachrichten" text="Hier landen deine Chats mit Kurieren, Käufern, Verkäufern und dem Support." />}
     </>
   );
 }
@@ -31,6 +31,6 @@ export function MessageList() {
 export default function Messages() {
   const { token } = useSession();
   const header = <HeaderTitle title="Nachrichten" right={token ? <Bell /> : undefined} />;
-  if (!token) return <Screen header={header}><Empty icon="msg" title="Melde dich an" text="Nachrichten mit Fahrern siehst du nach der Anmeldung."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
+  if (!token) return <Screen header={header}><Empty icon="msg" title="Melde dich an" text="Nachrichten mit Kurieren siehst du nach der Anmeldung."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
   return <Screen header={header} padded={false} gap={0} onRefresh={refreshAll}><MessageList /></Screen>;
 }

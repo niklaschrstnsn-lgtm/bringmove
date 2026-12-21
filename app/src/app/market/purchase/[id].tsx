@@ -96,17 +96,17 @@ export default function PurchaseScreen() {
         : 'Du bezahlst privat beim Verkäufer, z. B. bar bei der Übergabe. Kein Käuferschutz von BringMove – zahle nie im Voraus an Unbekannte und schau dir den Artikel vorher an. Bestätige danach „Artikel erhalten“.'}</Info>}
       {t && <Card padded onPress={!seller ? () => router.push(`/customer/order/${t.id}`) : undefined} style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={16} color={C.navy}>BringMove-Transport</T><Badge label={t.statusLabel} tone={t.status === 'delivered' ? 'green' : activeT ? 'blue' : 'grey'} /></View>
-        <T size={14}>Abholung {t.date.split('-').reverse().join('.')}, {t.slot} Uhr{t.driver ? ` · Fahrer ${t.driver}` : ''}</T>
-        {seller && activeT && t.status !== 'delivered' && <T size={13.5} color={C.muted}>Den Abholcode bekommst du per SMS, sobald ein Fahrer bestätigt ist. Gib ihn erst bei der Übergabe weiter.</T>}
+        <T size={14}>Abholung {t.date.split('-').reverse().join('.')}, {t.slot} Uhr{t.driver ? ` · Kurier ${t.driver}` : ''}</T>
+        {seller && activeT && t.status !== 'delivered' && <T size={13.5} color={C.muted}>Den Abholcode bekommst du per SMS, sobald ein Kurier bestätigt ist. Gib ihn erst bei der Übergabe weiter.</T>}
         {!seller && <T size={13.5} color={C.blue} w="semibold">Auftrag ansehen</T>}
       </Card>}
       {seller && p.handover === 'bringmove' && p.canSharePickup && (addr ? <Card padded style={{ gap: 10 }}>
-        <T w="bold" size={16} color={C.navy}>Abholadresse für den Fahrer</T>
+        <T w="bold" size={16} color={C.navy}>Abholadresse für den Kurier</T>
         <Field icon="pin" label="Straße und Hausnummer" value={addr.street} onChangeText={v => setAddr({ ...addr, street: v })} placeholder="Straße und Hausnummer" />
         <T size={13.5} color={C.muted}>PLZ {p.item.zip} ({DISTRICTS[p.item.zip] ?? p.item.district}) wie im Inserat.</T>
         <Select icon="stairs" label="Stockwerk" value={String(addr.floor)} onChange={(v: string) => setAddr({ ...addr, floor: Number(v) })} options={FLOORS} />
         {addr.floor > 0 && <Check on={addr.elevator} onPress={() => setAddr({ ...addr, elevator: !addr.elevator })} label="Es gibt einen Aufzug, in den der Artikel passt" />}
-        <T size={13.5} color={C.muted}>Sehen nur der Käufer und der Fahrer, der den Transport übernimmt. Deine Handynummer bekommt nur der Fahrer, für den Abholcode per SMS.</T>
+        <T size={13.5} color={C.muted}>Sehen nur der Käufer und der Kurier, der den Transport übernimmt. Deine Handynummer bekommt nur der Kurier, für den Abholcode per SMS.</T>
         <ErrorText>{error}</ErrorText>
         <Button label={p.pickup ? 'Adresse speichern' : 'Abholadresse freigeben'} disabled={addr.street.trim().length < 5 || !/\d/.test(addr.street)} loading={busy} onPress={sharePickup} />
         <LinkBtn label="Abbrechen" color={C.muted} size={14} onPress={() => setAddr(null)} />
@@ -117,7 +117,7 @@ export default function PurchaseScreen() {
           <Button label="Abholadresse angeben" kind="outline" onPress={() => { setError(null); setAddr({ street: '', floor: 0, elevator: false }); }} /></>)}
       {!seller && p.status === 'accepted' && p.handover === 'bringmove' && !activeT && <Info>{me?.role !== 'customer'
         ? 'Der Artikel ist für dich reserviert. Einen Transport kannst du mit einem Kundenkonto buchen.'
-        : p.pickup ? `Der Verkäufer hat die Abholadresse freigegeben. Buche jetzt den Transport (ca. ${money(p.transport?.from)}–${money(p.transport?.to)}) – Abholadresse und Telefonnummer übernehmen wir. Der Fahrer sammelt kein Geld für den Verkäufer ein.`
+        : p.pickup ? `Der Verkäufer hat die Abholadresse freigegeben. Buche jetzt den Transport (ca. ${money(p.transport?.from)}–${money(p.transport?.to)}) – Abholadresse und Telefonnummer übernehmen wir. Der Kurier sammelt kein Geld für den Verkäufer ein.`
         : 'Der Artikel ist für dich reserviert. Sobald der Verkäufer die Abholadresse freigibt, kannst du hier den Transport buchen – wir sagen dir Bescheid.'}</Info>}
       {!seller && p.status === 'accepted' && p.handover === 'pickup' && <Info>Der Artikel ist für dich reserviert. Vereinbare im Chat, wann du ihn abholst.</Info>}
 
