@@ -4,14 +4,8 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 ## 1. So arbeitet der Eigentümer (bitte genau so weitermachen)
 - **Sprache:** Deutsch, „du“, kurz und konkret. Der Eigentümer ist kein Programmierer: Schritte für ihn immer als nummerierte Klick-Anleitung mit direkten Links.
-- **Selbstständig arbeiten:** Nicht ständig nachfragen. Eigene PRs **selbst nach `main` mergen**, sobald grün sind:
-  - Backend-Tests
-  - Lint und Typecheck
-  - Demo-Build
-  - Klicktests (`e2e`)
-
-  Danach Demo neu veröffentlichen (siehe 5.).
-- **Fragen nur bei:** Geld, neuen Konten im Namen des Eigentümers, Verträgen/AGB akzeptieren, rechtlichen Entscheidungen.
+- **Freigaberegeln (seit 21.12.2026, ersetzen das frühere „selbst mergen“):** Ohne ausdrückliches Okay des Eigentümers keine Codeänderungen, keine Merges (auch nicht eigener PRs), keine Deployments, keine Zahlungen, keine Änderungen an produktiven Daten. Arbeit als Draft-PR vorlegen, nach Prüfungen (Backend-Tests, Lint und Typecheck, Demo-Build, Klicktests) Ergebnis melden und warten. Demo nur nach Freigabe neu veröffentlichen (siehe 5.). Details `CLAUDE.md` und `docs/DECISIONS.md`.
+- **Außerdem immer fragen bei:** Geld, neuen Konten im Namen des Eigentümers, Verträgen/AGB akzeptieren, rechtlichen Entscheidungen.
 - **Bilder:** Braucht die Website oder App ein Bild, schreib dem Eigentümer einen **fertigen ChatGPT-Bild-Prompt**. Er erzeugt das Bild und schickt es in den Chat. Jeder Prompt nennt Format, Motiv, Licht, Farben (Navy #00185f, Blau #1E40AF, warmes Papierweiß #faf7f2) und schließt Logos, Markennamen, Schrift und Wasserzeichen aus. Achtung: KI-Bilder von Darmstadt erfinden Gebäude und Inschriften, solche Bilder nicht verwenden.
 - **Keine Fake-Daten:** keine Testkonten, keine erfundenen Namen oder Beispieldaten in App und Demo.
 - **Sicherheit:**
