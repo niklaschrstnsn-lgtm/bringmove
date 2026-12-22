@@ -18,6 +18,7 @@ import { ContactCheck } from '@/components/ContactCheck';
 import { TradeUploadCard } from '@/components/TradeInfo';
 import { PushCard } from '@/components/PushCard';
 import { ago, dmy, money, carryShort, isoDate, sizeName } from '@/lib/format';
+import { mollieStatusText } from '@/components/MollieAccount';
 
 export function JobCard({ o }: { o: Order }) {
   const now = useNow();
@@ -165,6 +166,9 @@ export default function DriverHome() {
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
     {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben und Geld zu bekommen" />}
+    {/* Mollie aktiv, Konto noch nicht bereit: ohne Konto keine Angebote (courierpay.ts) */}
+    {d?.payoutAccount?.required && !d.payoutAccount.ready && <Task icon="card" kicker="Wichtig" title="Auszahlungskonto bei Mollie einrichten" text={d.payoutAccount.status === 'none' ? 'Ohne Konto bei Mollie kannst du noch keine Angebote abgeben.' : `Stand: ${mollieStatusText(d.payoutAccount)}`}>
+      <Button label={d.payoutAccount.status === 'none' ? 'Jetzt einrichten' : 'Stand ansehen'} onPress={() => router.push('/driver/payout-account')} style={{ marginTop: 8 }} /></Task>}
     <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
   </>;
   const locked = (t: string) => <OnlineCard online={false} locked={t} />;

@@ -45,7 +45,15 @@ const stripeProvider: Provider = {
 };
 /* Mollie: Grundlage steht (mollie.ts), die Bezahlseite beim Buchen kommt in Schritt 4 – bis dahin 503 wie bisher.
  * `test` richtet sich nach dem Schlüssel (test_… = Testzahlung), damit „Testzahlung“ mit einem Mollie-Testschlüssel sichtbar bleibt. */
-const mollieProvider: Provider = { ...stripeProvider, name: 'mollie', get test() { return paymentIsTest('mollie'); } };
+const mollieProvider: Provider = {
+  ...stripeProvider, name: 'mollie', get test() { return paymentIsTest('mollie'); },
+  // Bezahlt wird über die Bezahlseite (checkout.ts), nie im Hintergrund
+  authorize: () => fail(503, 'payment_unavailable', 'Bitte buche über die Bezahlseite.'),
+  // Nach dem PIN: das Geld bleibt bis zur Weiterleitung (Schritt 6) im Marktplatz-Guthaben bei Mollie – hier nichts zu tun
+  capture: () => {},
+  // Storno vor der Abholung: die volle Erstattung bei Mollie stößt checkout.ts an (processMollieRefunds, mit Wiederholung)
+  release: () => {},
+};
 // Unbekannte Anbieter lassen den Server gar nicht erst starten (paymentConfigProblem in mollie.ts, Prüfung in server.ts)
 export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : config.paymentProvider === 'mollie' ? mollieProvider : testProvider);
 
@@ -73,6 +81,12 @@ export function authorizeOrder(orderId: string, customerId: string, amount: numb
   run(`INSERT INTO payments (id, order_id, customer_id, amount_cents, status, provider, provider_ref, test, created_at, updated_at)
        VALUES (?,?,?,?, 'authorized', ?, ?, ?, ?, ?)`, id('pay'), orderId, o.customer_id, amount, p.name, ref, p.test ? 1 : 0, now(), now());
 }
+/** Mollie (checkout.ts): Zahlung ist laut Mollie „paid“ → Zahlungsdatensatz wie nach dem Einziehen anlegen (Status `authorized` = bezahlt,
+ *  Freigabe nach dem PIN). Nur aus der Webhook-/Abgleich-Verarbeitung aufrufen, nie aus einer App-Anfrage. */
+export function recordMolliePaid(orderId: string, customerId: string, amountCents: number, ref: string, test: boolean) {
+  run(`INSERT INTO payments (id, order_id, customer_id, amount_cents, status, provider, provider_ref, test, mollie_status, created_at, updated_at)
+       VALUES (?,?,?,?, 'authorized', 'mollie', ?, ?, 'paid', ?, ?)`, id('pay'), orderId, customerId, amountCents, ref, test ? 1 : 0, now(), now());
+}
 /** Nach dem Übergabe-PIN: freigeben und aufteilen */
 export function captureOrder(orderId: string) {
   const pay = latest(orderId);
@@ -85,7 +99,7 @@ export function releaseOrder(orderId: string) {
   const pay = latest(orderId);
   if (!pay || pay.status !== 'authorized') return;
   provider().release(pay.provider_ref);
-  run(`UPDATE payments SET status = 'released', updated_at = ? WHERE id = ?`, now(), pay.id);
+  run(`UPDATE payments SET status = 'released', updated_at = ?${pay.provider === 'mollie' ? ", mollie_status = 'refund_pending'" : ''} WHERE id = ?`, now(), pay.id);
 }
 /** Support: freigegebene Zahlung erstatten (ganz) */
 export function refundOrder(orderId: string) {
@@ -127,4 +141,14 @@ export function listPayments(status?: string) {
   return all(`SELECT p.*, o.title, u.first_name, u.last_name FROM payments p JOIN orders o ON o.id = p.order_id JOIN users u ON u.id = p.customer_id
     ${status ? 'WHERE p.status = ?' : ''} ORDER BY p.created_at DESC LIMIT 300`, ...(status ? [status] : []))
     .map((p: Row) => ({ orderId: p.order_id, title: p.title, customer: `${p.first_name} ${p.last_name}`, amount: p.amount_cents / 100, status: p.status, label: LABEL[p.status as PaymentStatus], test: !!p.test, provider: p.provider, at: p.created_at }));
+}
+
+/* ---------- Bezahlseite (Mollie, checkout.ts) – Stand für die App ---------- */
+export const CHECKOUT_HOLD_MS = 30 * 60_000; // so lange bleibt das gewählte Angebot für die laufende Zahlung reserviert
+/** Letzter Bezahlversuch eines Auftrags (für Kunde: Rückkehrseite, „Zahlung fortsetzen“). Ohne Mollie immer null. */
+export function checkoutOut(orderId: string) {
+  const c = one('SELECT * FROM checkouts WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', orderId);
+  if (!c) return null;
+  const open = c.status === 'open' && (c.expires_at as number) > now();
+  return { id: c.id as string, offerId: c.offer_id as string, status: (c.status === 'open' && !open ? 'expired' : c.status) as string, amount: (c.amount_cents as number) / 100, test: !!c.test, url: open ? (c.checkout_url as string | null) : null, expiresAt: c.expires_at as number };
 }

@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
 import { Linking, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { PriceBreakdown, ReportButton } from '@/components/Legal';
+import { PriceBreakdown, ReportButton, WithdrawalCheck } from '@/components/Legal';
+import { openMollie } from '@/lib/mollie';
 import { TipCard } from '@/components/Tip';
-import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
+import { Avatar, Button, Card, Chip, CodeShow, ErrorText, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -17,9 +18,12 @@ const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2,
 export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
-  const { run, busy } = useAction();
+  const { run, busy, error } = useAction();
   const { showToast } = useSession();
   const [cancel, setCancel] = useState(false);
+  const [consent, setConsent] = useState(false);
+  // Direktbuchung mit Mollie: Kurier hat bestätigt, Kunde bezahlt jetzt auf der Bezahlseite
+  const payNow = async () => { const r = await run(() => post<{ checkoutUrl: string }>(`/orders/${id}/pay`, { withdrawalConsent: true })); if (r?.checkoutUrl) openMollie(r.checkoutUrl); };
   if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
   const o = q.data, d = o.driver;
   const ride = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'].includes(o.status);
@@ -41,11 +45,21 @@ export default function OrderDetail() {
         <Button label="Neuen Termin wählen" onPress={() => router.push(`/customer/reschedule/${o.id}`)} style={{ marginTop: 8 }} />
         {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
       {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
-      {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
+      {o.status === 'open' && o.payPending && <Soft style={{ gap: 10 }}><Chip label="Kurier hat bestätigt · jetzt bezahlen" tone="orange" dot />
+        <T>{o.direct?.driver?.company ?? o.direct?.driver?.name ?? 'Der Kurier'} kann „{o.title}“ übernehmen. Gesamtpreis <T w="bold">{money(o.payPending.price)}</T>. Erst mit der Zahlung ist die Buchung fest.</T>
+        <WithdrawalCheck on={consent} onChange={setConsent} />
+        <ErrorText>{error}</ErrorText>
+        <Button label="Zahlungspflichtig buchen" disabled={!consent} loading={busy} onPress={payNow} />
+        <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
+      {o.status === 'open' && !o.payPending && o.checkout?.status === 'open' && o.checkout.url && <Soft style={{ gap: 8 }}><Chip label="Zahlung läuft" tone="blue" dot />
+        <T>Du hast die Zahlung über {money(o.checkout.amount)} begonnen. Gebucht ist erst, wenn sie bestätigt ist.</T>
+        <Button label="Zahlung fortsetzen" onPress={() => openMollie(o.checkout!.url!)} />
+        <LinkBtn label="Stand prüfen" size={14} onPress={() => router.push(`/customer/pay/${o.id}` as any)} /></Soft>}
+      {o.status === 'open' && o.direct?.waiting && !o.payPending && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtpreis <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
         <T size={13} color={C.muted}>Kann der Kurier nicht, wird deine Anfrage automatisch für alle Kuriere in der Nähe sichtbar.</T>
         <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
-      {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
+      {o.status === 'open' && !o.direct?.waiting && !o.payPending && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
         <LinkBtn label="Anfrage zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : o.cancelledBy === 'staff' ? 'Dieser Auftrag wurde von unserem Team beendet.' : 'Dieser Auftrag wurde storniert.'}</Info>}

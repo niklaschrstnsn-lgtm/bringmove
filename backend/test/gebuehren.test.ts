@@ -109,7 +109,7 @@ test('Trinkgeld nach der Lieferung: einmal, 1–50 €, 100 % an den Kurier, Ver
   assert.equal((await call('GET', `/orders/${oid}/receipt`, c.token)).body.tip, 5);
 });
 
-test('Mollie ist vorbereitet, aber nicht angeschlossen: Buchen scheitert mit 503, kein Rückfall auf Testgeld', async () => {
+test('Mollie ohne erreichbaren Zugang: Buchen scheitert, kein Rückfall auf Testgeld', async () => {
   const c = await customer(), d = await courier();
   const oid = (await call('POST', '/orders', c.token, base())).body.id;
   await call('POST', `/orders/${oid}/offer`, d.token, { price: 40 });
@@ -117,7 +117,9 @@ test('Mollie ist vorbereitet, aber nicht angeschlossen: Buchen scheitert mit 503
   config.paymentProvider = 'mollie';
   try {
     const r = await call('POST', `/orders/${oid}/offers/${f.id}/accept`, c.token, { withdrawalConsent: true });
-    assert.equal(r.status, 503); assert.equal(r.body.error, 'payment_unavailable');
+    // Ohne Schlüssel erreicht die Bezahlseite Mollie nicht (502) – nie eine Testzahlung, nie eine Bestätigung
+    assert.ok([502, 503].includes(r.status), String(r.status)); assert.equal(r.body.error, 'payment_unavailable');
     assert.equal(one('SELECT status FROM orders WHERE id = ?', oid)!.status, 'open');
+    assert.equal(one('SELECT COUNT(*) n FROM payments WHERE order_id = ?', oid)!.n, 0);
   } finally { config.paymentProvider = 'test'; }
 });
