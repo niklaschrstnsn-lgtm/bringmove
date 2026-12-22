@@ -109,12 +109,12 @@ function Home({ children }: { children: ReactNode }) {
 }
 
 /** Schwebende Karte mit Online-Schalter; `locked` = noch nicht möglich (Prüfung läuft) */
-function OnlineCard({ online, onChange, locked }: { online: boolean; onChange?: (v: boolean) => void; locked?: string }) {
+function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boolean; notifyOffline?: boolean; onChange?: (v: boolean) => void; locked?: string }) {
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18, minHeight: 72 }, HOME_SHADOW]}>
       {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
       <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
-        <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : 'Du erhältst keine neuen Anfragen')}</T></View>
+        <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Du erhältst keine neuen Anfragen')}</T></View>
       <Toggle value={online} onChange={onChange} locked={!!locked} label="Für Aufträge verfügbar" />
     </View>
   );
@@ -168,7 +168,7 @@ export default function DriverHome() {
     <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
   </>;
   const locked = (t: string) => <OnlineCard online={false} locked={t} />;
-  const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : 'Du erhältst keine neuen Anfragen.' });
+  const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : d?.workArea?.notifyOffline ? 'Neue Aufträge melden wir dir weiter, weil du das eingeschaltet hast.' : 'Du erhältst keine neuen Anfragen.' });
 
   if (!token || me?.role !== 'driver') return (
     <Screen header={header}>
@@ -220,7 +220,7 @@ export default function DriverHome() {
     const a = toDrop ? r.drop : r.pickup;
     const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
     return (
-      <Home>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} />}{pushPrompt}
+      <Home>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-PIN geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
@@ -255,7 +255,7 @@ export default function DriverHome() {
   const none = d.online && !!market.data && !jobs.length;
   return (
     <Home>
-      <OnlineCard online={d.online} onChange={setOnline} />
+      <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />
       {pushPrompt}{directList}{plannedList}
       <PromoCard image={CARD_KURIER} ratio={900 / 190} title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
         text={!d.online ? 'Geh online, um neue Anfragen zu bekommen.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>

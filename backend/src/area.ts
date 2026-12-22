@@ -55,6 +55,6 @@ export function setArea(uid: string, b: Record<string, any>) {
   if (zip !== null && !place(zip)) fail(400, 'validation', 'Bitte gib eine gültige PLZ an.');
   const r = Number(b.radiusKm);
   if (!RADIUS_OPTIONS.includes(r)) fail(400, 'validation', `Umkreis: ${RADIUS_OPTIONS.join(', ')} km.`);
-  run('UPDATE drivers SET base_zip = ?, radius_km = ?, notify_offline = ? WHERE user_id = ?', zip, r, b.notifyOffline ? 1 : 0, uid);
+  run('UPDATE drivers SET base_zip = ?, radius_km = ?, notify_offline = ? WHERE user_id = ?', zip, r, b.notifyOffline === true ? 1 : 0, uid);
   return areaOf(one('SELECT * FROM drivers WHERE user_id = ?', uid)!);
 }

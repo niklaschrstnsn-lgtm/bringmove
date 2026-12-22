@@ -43,8 +43,8 @@ function AreaForm({ a }: { a: AreaInfo }) {
       {ok && place.data && !place.data.serviced && <Info tone="grey">{`In ${place.data.name} ist BringMove noch nicht gestartet. Wir melden uns, sobald es dort losgeht – Aufträge in deinem Umkreis bekommst du trotzdem, falls er bis in ein aktives Gebiet reicht.`}</Info>}
       <T size={13} color={C.muted}>Es zählt nur die PLZ oben. Dein GPS-Standort wird dafür nicht benutzt.</T>
       <T w="bold" size={16} color={C.navy}>Benachrichtigungen</T>
-      <Check on={offline} onPress={() => setOffline(!offline)} label="Auch benachrichtigen, wenn ich offline bin – bei neuen Aufträgen und wenn ein Auftrag in meiner Nähe wieder frei wird" />
-      <Info>{offline ? 'Du bekommst Mitteilungen auch offline. Angebote abgeben kannst du erst, wenn du online bist.' : 'Du bekommst Mitteilungen nur, solange du online bist.'}</Info>
+      <Check on={offline} onPress={() => setOffline(!offline)} label="Auch neue Aufträge melden, wenn ich offline bin (freiwillig, jederzeit abschaltbar)" />
+      <Info>{offline ? 'Neue Aufträge melden wir dir auch offline. Angebote abgeben kannst du erst, wenn du online bist.' : 'Offline melden wir dir keine neuen Aufträge. Nachrichten und Mitteilungen zu deinen laufenden Aufträgen bekommst du trotzdem.'}</Info>
     </Screen>
   );
 }

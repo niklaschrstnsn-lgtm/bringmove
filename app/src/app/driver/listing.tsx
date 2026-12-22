@@ -62,6 +62,7 @@ function Editor({ l }: { l?: Listing }) {
   return (
     <Screen header={<HeaderSub title={l ? 'Angebot bearbeiten' : 'Neues Angebot'} />} footer={<View style={{ gap: 8 }}>{!valid && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={l ? 'Speichern' : 'Veröffentlichen'} disabled={!valid} loading={busy} onPress={save} /></View>}>
       {l && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><View><T w="bold" size={16} color={C.navy}>{f.active ? 'Aktiv' : 'Pausiert'}</T><T size={13} color={C.muted}>{f.active ? 'Kunden sehen und buchen dieses Angebot.' : 'Für Kunden unsichtbar.'}</T></View><Toggle value={f.active} onChange={set('active')} /></View>}
+      <Info>Solange dein Angebot aktiv ist, können Kunden es buchen und dir dazu schreiben. Darüber informieren wir dich auch, wenn du offline bist. Pausieren kannst du es jederzeit.</Info>
       <T w="bold" size={16} color={C.navy}>Fotos</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => pick(true, setDriverPic)} />

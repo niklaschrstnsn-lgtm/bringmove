@@ -72,7 +72,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Preise & Auszahlung', icon: 'wallet', text: 'Wie du Preise vereinbarst und dein Geld bekommst.',
     items: [
       ['Was bekomme ich?', PAYMENT_MODEL],
-      ['Wie komme ich an mein Geld?', 'Hinterlege unter „Meine Einnahmen“ dein Auszahlungskonto. E-Mail-Adresse und Handynummer müssen bestätigt sein. Nach der Übergabe steht dein Verdienst dort bereit. In der Testphase ist es Testgeld.'],
+      ['Wie komme ich an mein Geld?', 'Hinterlege unter „Meine Einnahmen“ dein Auszahlungskonto. E-Mail-Adresse und Handynummer müssen bestätigt sein. Nach bestätigter Übergabe steht dein Verdienst dort bereit, und du kannst die Auszahlung beantragen. Wann das Geld auf deinem Konto ankommt, hängt von der Zahlungsart und dem Zahlungsanbieter ab. In der Testphase ist es Testgeld.'],
       ['Wo sehe ich meine Lieferfahrten?', 'Unter Profil → „Meine Einnahmen“ stehen deine abgeschlossenen Lieferfahrten mit Lieferpreis, Provision und Auszahlung, dazu die Summen je Kalenderjahr.'],
       ['Steuern', 'Deine Einnahmen versteuerst du selbst. BringMove kann gesetzlich verpflichtet sein, deine Jahressummen an das Bundeszentralamt für Steuern zu melden.'],
     ],

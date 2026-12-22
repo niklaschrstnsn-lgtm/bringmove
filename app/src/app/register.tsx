@@ -31,7 +31,7 @@ const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', dr
 const PERKS: Record<Kind, { title: string; lines: string[] }> = {
   customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Angebote von Kurieren aus deiner Region', 'Übergabe mit Code und Fotos'] },
   driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Preise selbst festlegen', 'Ablehnen jederzeit ohne Nachteile'] },
-  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Fahrer per Einladungscode ins Team holen', 'Preise selbst festlegen', 'Auszahlung über BringMove'] },
+  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Kuriere per Einladungscode ins Team holen', 'Preise selbst festlegen', 'Auszahlung über BringMove'] },
 };
 const STEPS: Record<'driver' | 'company', string[]> = {
   driver: ['Konto', 'Angaben & Unterlagen', 'Prüfung', 'Startklar'],

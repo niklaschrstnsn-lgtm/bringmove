@@ -221,7 +221,13 @@ Stand Code: `PAYMENT_PROVIDER=test` (Testzahlung, kein Geld). `PAYMENT_PROVIDER=
 3. **Trinkgeld:** eigene Zahlung, 100 % an den Kurier.
 4. **Storno vor der Abholung oder Sperre durch das Team:** Vormerkung wird freigegeben.
 
-⚠ Offen: Wie lange kann ein Betrag je Zahlungsart vorgemerkt bleiben? Wer trägt die Mollie-Gebühren? Umsatzsteuer, Erstattungsfälle, PStTG.
+⚠ **Vormerkung passt nicht zu allen Terminen (22.12.2026, laut Mollie-Doku, nur Suchauszüge gelesen):** Bei Visa und American Express verfällt eine Vormerkung nach
+7 Tagen, bei Mastercard nach 30. Buchen kann man bis zu 14 Tage im Voraus. Vor dem Anschluss entscheiden: entweder beim Buchen einziehen und bei Mollie
+zurückhalten („Delayed Routing“, Aufteilung bis 90 Tage nach der Zahlung) oder kürzer im Voraus buchen lassen. Danach alle Texte „vorgemerkt“ prüfen.
+Wann das Geld beim Kurier ankommt, hängt bei Mollie von der Zahlungsart und dem Auszahlungsplan seines Mollie-Kontos ab. Deshalb nennt kein Text eine feste Frist.
+Quellen: https://docs.mollie.com/docs/place-a-hold-for-a-payment, https://docs.mollie.com/docs/delayed-routing
+
+⚠ Offen: Wer trägt die Mollie-Gebühren? Umsatzsteuer, Erstattungsfälle, PStTG.
 
 ## Teil E – Kurier-Abo (nur Struktur, nicht buchbar)
 

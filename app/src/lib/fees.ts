@@ -10,7 +10,7 @@ export const SERVICE_FEE_TEXT = `${SERVICE_FEE.toFixed(2).replace('.', ',')} €
 export const COMMISSION_PERCENT = 8;
 
 /** Zahlungsmodell in einem Satz – überall derselbe Wortlaut (Kuriersicht) */
-export const PAYMENT_MODEL = `Der Auftraggeber zahlt deinen Lieferpreis plus ${SERVICE_FEE_TEXT} Servicegebühr über BringMove. Vom Lieferpreis behält BringMove ${COMMISSION_PERCENT} % Provision, den Rest bekommst du ausgezahlt. Trinkgeld geht zu 100 % an dich.`;
+export const PAYMENT_MODEL = `Der Auftraggeber zahlt deinen Lieferpreis plus ${SERVICE_FEE_TEXT} Servicegebühr über BringMove. Mit dem Übergabe-PIN wird die Zahlung eingezogen: ${COMMISSION_PERCENT} % Provision vom Lieferpreis gehen an BringMove, der Rest wird für dich freigegeben. Trinkgeld geht zu 100 % an dich.`;
 /** Was bei Kurieren geprüft wird – statt pauschal „geprüfte Kuriere“ */
 export const CHECKED_TEXT = 'Geprüft werden bei Kurieren Ausweis und Live-Selfie, bei Lieferungen mit dem Auto auch Führerschein und Fahrzeugdaten. Versicherung und Steuern verantwortet jeder Kurier selbst.';
 

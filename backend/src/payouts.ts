@@ -182,7 +182,7 @@ export function requestPayout(auth: Auth) {
     for (const x of offsets) run(`INSERT INTO payout_items (payout_id, order_id, claim_id, kind, amount_cents, created_at) VALUES (?, (SELECT order_id FROM driver_claims WHERE id = ?), ?, 'claim_offset', ?, ?)`, pid, x.id, x.id, x.cents, now());
     settleOffsets(auth.userId);
     if (offsetOnly) notify(auth.userId, { type: 'payout_offset', title: 'Rückforderung verrechnet', body: `${money(offset)} wurden wie von dir vereinbart mit deinem Verdienst verrechnet. Es wird nichts überwiesen.`, important: true });
-    else notify(auth.userId, { type: 'payout_requested', title: 'Auszahlung beantragt', body: `${money(amount)} gehen in 1–2 Werktagen auf ${acc!.iban_masked}.${offset ? ` Mit deiner Zustimmung verrechnet: ${money(offset)}.` : ''}` });
+    else notify(auth.userId, { type: 'payout_requested', title: 'Auszahlung beantragt', body: `${money(amount)} für ${acc!.iban_masked}. Du bekommst Bescheid, sobald das Geld überwiesen ist.${offset ? ` Mit deiner Zustimmung verrechnet: ${money(offset)}.` : ''}` });
     return payoutOut(one('SELECT * FROM payouts WHERE id = ?', pid)!);
   });
 }
