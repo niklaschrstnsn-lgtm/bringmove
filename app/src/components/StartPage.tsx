@@ -6,7 +6,7 @@
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,21 +20,30 @@ import { useSession } from '@/lib/session';
 const BG = require('@/assets/images/brand/start-bg.jpg');
 const NAVY = '10,30,92'; // C.navy
 
+/**
+ * Als App installiert färbt Android den Bereich unter der Seite fest in der Farbe aus dem Manifest (weiß, passend zur Tab-Leiste);
+ * weder theme-color noch Seitenhintergrund ändern daran etwas. Dort läuft das Bild deshalb unten weiß aus statt dunkelblau.
+ */
+const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
+
 export function StartPage() {
   const { draft } = useSession();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
 
-  // Farbe von Statusleiste und Gestenleiste an den Verlauf angleichen, falls das Handy die Seite nicht bis ganz unten zeichnet
+  const [light] = useState(installedOnAndroid);
+  const fg = light ? C.navy : '#fff';
+
+  // Im Browser nimmt der Streifen unter der Seite die Hintergrundfarbe an: hier dunkelblau wie der Verlauf
   useFocusEffect(useCallback(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || light) return;
     const theme = document.querySelector('meta[name="theme-color"]');
     const before = theme?.getAttribute('content');
     document.body.style.backgroundColor = C.navy;
     theme?.setAttribute('content', C.navy);
     return () => { document.body.style.backgroundColor = ''; if (before) theme?.setAttribute('content', before); };
-  }, []));
+  }, [light]));
 
   return (
     <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
@@ -46,8 +55,8 @@ export function StartPage() {
 
         {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
         <Fade to="bottom" stops={[[0, WHITE, 0.97], [0.55, WHITE, 0.75], [1, WHITE, 0]]} style={{ height: '52%', minHeight: insets.top + 400 }} />
-        {/* Unten dunkelblau auslaufend (Knöpfe) */}
-        <Fade to="bottom" stops={[[0, NAVY, 0], [0.45, NAVY, 0.88], [1, NAVY, 1]]} style={{ top: 'auto', bottom: 0, height: '48%', minHeight: insets.bottom + 330 }} />
+        {/* Unten auslaufend hinter den Knöpfen: dunkelblau, in der installierten Android-App weiß */}
+        <Fade to="bottom" stops={light ? [[0, WHITE, 0], [0.45, WHITE, 0.9], [1, WHITE, 1]] : [[0, NAVY, 0], [0.45, NAVY, 0.88], [1, NAVY, 1]]} style={{ top: 'auto', bottom: 0, height: '48%', minHeight: insets.bottom + 330 }} />
 
         {/* Kopf: Logo mittig (kein Menü mehr, Wunsch Eigentümer 21.12.2026) */}
         <View style={{ paddingTop: insets.top + 14, alignItems: 'center' }}>
@@ -64,11 +73,11 @@ export function StartPage() {
         <View style={{ paddingHorizontal: 22, paddingBottom: insets.bottom + 22, gap: 14 }}>
 
           {draft && (
-            <View style={{ backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 18, padding: 12, gap: 6 }}>
-              <T w="bold" size={15} color="#fff" center>Deine Anfrage „{draft.title || 'Dein Gegenstand'}“ ist gespeichert</T>
+            <View style={{ backgroundColor: light ? C.soft : 'rgba(255,255,255,0.14)', borderRadius: 18, padding: 12, gap: 6 }}>
+              <T w="bold" size={15} color={fg} center>Deine Anfrage „{draft.title || 'Dein Gegenstand'}“ ist gespeichert</T>
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
-                <Pressable onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} accessibilityRole="button" hitSlop={8}><T w="bold" size={14.5} color={C.accent}>Anmelden und veröffentlichen</T></Pressable>
-                <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { step: '4' } })} accessibilityRole="button" hitSlop={8}><T w="semibold" size={14.5} color="#fff" style={{ textDecorationLine: 'underline' }}>Weiter bearbeiten</T></Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} accessibilityRole="button" hitSlop={8}><T w="bold" size={14.5} color={light ? C.blue : C.accent}>Anmelden und veröffentlichen</T></Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { step: '4' } })} accessibilityRole="button" hitSlop={8}><T w="semibold" size={14.5} color={fg} style={{ textDecorationLine: 'underline' }}>Weiter bearbeiten</T></Pressable>
               </View>
             </View>
           )}
@@ -76,12 +85,12 @@ export function StartPage() {
           <Pressable onPress={() => router.push('/register')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' }]}>
             <T w="bold" size={18} color="#fff">Konto erstellen</T>
           </Pressable>
-          <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.85 }]}>
+          <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, light && { borderWidth: 1.5, borderColor: C.navy }, pressed && { opacity: 0.85 }]}>
             <T w="bold" size={18} color={C.navy}>Anmelden</T>
           </Pressable>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 6 }}>
-            <T size={15} color="#fff">Du hast Fragen?</T>
-            <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}><T w="semibold" size={15} color="#fff" style={{ textDecorationLine: 'underline' }}>Hilfe</T></Pressable>
+            <T size={15} color={fg}>Du hast Fragen?</T>
+            <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}><T w="semibold" size={15} color={fg} style={{ textDecorationLine: 'underline' }}>Hilfe</T></Pressable>
           </View>
         </View>
       </View>

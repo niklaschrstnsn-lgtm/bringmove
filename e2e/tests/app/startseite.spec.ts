@@ -86,3 +86,20 @@ test('Gäste-Start: Verläufe hinter Text und Knöpfen bleiben auch nach dem Abm
   await btn(page, 'Anmelden').click();
   await expect.poll(bg).toBe('');
 });
+
+// Installierte Android-App: Der Bereich unter der Seite hat die feste Manifest-Farbe (weiß) – das Bild muss dort weiß auslaufen (Fehler vom 22.12.2026)
+test('Gäste-Start als installierte Android-App läuft unten weiß aus', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 15) Chrome/143.0 Mobile Safari/537.36' });
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = q => q.includes('display-mode: standalone') ? { ...real('all'), matches: true, media: q, addEventListener() {}, removeEventListener() {} } as MediaQueryList : real(q);
+  });
+  await open(page);
+  const fades = page.getByTestId('fade').filter({ visible: true });
+  await expect(fades).toHaveCount(2);
+  expect(await fades.nth(1).evaluate(e => getComputedStyle(e).backgroundImage)).toMatch(/rgb\(255, 255, 255\) 100%\)$/);
+  expect(await page.getByText('Du hast Fragen?').filter({ visible: true }).evaluate(e => getComputedStyle(e).color)).toBe('rgb(10, 30, 92)');
+  expect(await page.evaluate(() => document.body.style.backgroundColor)).toBe('');
+  await btn(page, 'Anmelden').click();
+  await expect(btn(page, 'Als Kunde weiter')).toBeVisible();
+});
