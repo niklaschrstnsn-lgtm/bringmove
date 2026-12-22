@@ -13,7 +13,7 @@ import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { orderMoney } from './refunds.ts';
-import { authorizeOrder, captureOrder, releaseOrder, paymentOut, paymentConfirmed } from './payments.ts';
+import { authorizeOrder, captureOrder, releaseOrder, paymentOut, paymentConfirmed, recordMolliePaid, checkoutOut } from './payments.ts';
 import { assertPayoutAccount } from './courierpay.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
@@ -32,7 +32,7 @@ import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
 export const uploadUrl = (file?: string | null) => file && !isPrivateFile(file) ? `${config.publicUrl}/uploads/${file}` : null;
-const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
+export const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
 const userName = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : 'Unbekannt'; };
 
 /** Andere Module (Marktplatz) hören auf Statuswechsel eines Auftrags – ohne Kreis-Import */
@@ -127,6 +127,8 @@ export function orderView(o: Row, auth: Auth) {
       pickupPhotos: photos(o.id, 'pickup'), deliveryPhotos: photos(o.id, 'delivery'),
       thread: o.driver_id ? `order:${o.id}` : null,
       payment: paymentOut(o.id),
+      // Mollie: laufender oder letzter Bezahlversuch; Direktbuchung, die der Kunde noch bezahlen muss
+      checkout: checkoutOut(o.id), payPending: (() => { const f = directPayOffer(o); return f ? { offerId: f.id as string, price: customerCents(f.price_cents) / 100 } : null; })(),
     });
   } else if (isDriver) {
     // Genaue Adresse, Verkäufer-Kontakt und Kundenname erst nach bestätigter Zahlung
@@ -304,9 +306,32 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Rec
   return getOrder(orderId);
 }
 
+/** Kann dieses Angebot jetzt noch gebucht werden? (vor der Bezahlseite und noch einmal, wenn Mollie „paid“ meldet) */
+export function bookableProblem(o: Row, f: Row | null | undefined): null | { code: string; message: string } {
+  if (o.status !== 'open') return { code: 'state', message: 'Für diese Anfrage wurde bereits ein Angebot angenommen.' };
+  if (!f || f.status !== 'pending') return { code: 'offer_gone', message: 'Dieses Angebot ist nicht mehr verfügbar.' };
+  if (o.direct_driver_id && o.direct_driver_id !== f.driver_id) return { code: 'offer_gone', message: 'Dieses Angebot ist nicht mehr verfügbar.' };
+  if (slotTaken(f.driver_id, o.win_date, o.win_slot, o.id)) return { code: 'driver_busy', message: 'Dieser Kurier ist zu diesem Zeitfenster inzwischen ausgebucht. Bitte wähle ein anderes Angebot.' };
+  return null;
+}
+/** Mollie hat „paid“ gemeldet (checkout.ts): Auftrag jetzt verbindlich bestätigen. false = nicht mehr buchbar (dann wird erstattet). */
+export function confirmPaidOffer(orderId: string, offerId: string, paid: { ref: string; test: boolean; amountCents: number }): boolean {
+  const o = getOrder(orderId), f = one('SELECT * FROM offers WHERE id = ? AND order_id = ?', offerId, orderId);
+  if (bookableProblem(o, f)) return false;
+  const direct = !!o.direct_driver_id;
+  confirmWithOffer(o, f!, direct ? `Bezahlt – Direktbuchung bei ${userName(f!.driver_id)} ist fest` : `Bezahlt – Angebot von ${userName(f!.driver_id)} angenommen`, paid);
+  notify(f!.driver_id, { orderId, type: 'offer_accepted', title: direct ? 'Kunde hat bezahlt – Buchung fest' : 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
+  return true;
+}
+/** Mollie: Direktbuchung, die der Kurier bestätigt hat und die der Kunde noch bezahlen muss (sein offenes Angebot) */
+export const directPayOffer = (o: Row) => (o.status === 'open' && o.direct_driver_id ? one(`SELECT * FROM offers WHERE order_id = ? AND driver_id = ? AND status = 'pending'`, o.id, o.direct_driver_id) : null);
+
 /** Auftrag mit einem Angebot bestätigen: übrige Angebote ablehnen, Chat starten, Abholcode an den Verkäufer */
-function confirmWithOffer(o: Row, f: Row, eventText: string) {
-  authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents)); // Gesamtbetrag über die Plattform; scheitert die Zahlung, bleibt alles offen
+function confirmWithOffer(o: Row, f: Row, eventText: string, paid?: { ref: string; test: boolean; amountCents: number }) {
+  // Testanbieter: Gesamtbetrag hier einziehen; scheitert die Zahlung, bleibt alles offen.
+  // Mollie: bezahlt wurde schon auf der Bezahlseite (checkout.ts) – nur den Zahlungsdatensatz anlegen.
+  if (paid) recordMolliePaid(o.id, o.customer_id, paid.amountCents, paid.ref, paid.test);
+  else authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents));
   const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
@@ -346,6 +371,12 @@ export function acceptDirect(auth: Auth, orderId: string) {
   const fid = id('f');
   const mode = fittingModes(driverRow(auth.userId)!, o, tripKm(o))[0] ?? 'car';
   run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, mode, status, created_at, updated_at) VALUES (?,?,?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, o.helpers ?? 0, mode, now(), now());
+  if (config.paymentProvider === 'mollie') {
+    // Mit Mollie zahlt der Kunde selbst auf der Bezahlseite – erst danach ist die Buchung fest (checkout.ts)
+    event(o.id, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${offerPrice(l.price_cents)}) – wartet auf die Zahlung`);
+    notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Kurier hat bestätigt – jetzt bezahlen', body: `${userName(auth.userId)} kann „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr abholen. Bezahle jetzt, dann ist die Buchung fest.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
+    return getOrder(orderId);
+  }
   confirmWithOffer(o, one('SELECT * FROM offers WHERE id = ?', fid)!, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${offerPrice(l.price_cents)})`);
   notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Buchung bestätigt', body: `${userName(auth.userId)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Vereinbart: ${offerPrice(l.price_cents)}.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   return getOrder(orderId);

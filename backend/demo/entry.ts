@@ -15,7 +15,13 @@ Object.assign(g.process.env, {
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
   AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
-const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
+// Mollie-Vorschau (Schritt 4, nur Demo und Klicktests): bringmove.preview.mollie = 1 → Zahlungsanbieter Mollie gegen die Attrappe.
+// Bezahlseite und Kontoeinrichtung von „Mollie“ sind dann eigene Demo-Seiten der App (demo-mollie:…), es fließt kein Geld.
+const MOLLIE_PREVIEW = g.localStorage?.getItem('bringmove.preview.mollie') === '1';
+if (MOLLIE_PREVIEW) Object.assign(g.process.env, {
+  PAYMENT_PROVIDER: 'mollie', MOLLIE_API_KEY: 'test_demoDemoDemoDemoDemoDemo1', MOLLIE_CLIENT_ID: 'app_demoDemoDemo1', MOLLIE_CLIENT_SECRET: 'demo-secret-demo-secret-1', MOLLIE_ACCESS_TOKEN: 'access_demoDemoDemo1',
+});
+const KEY = MOLLIE_PREVIEW ? 'bringmove.demo.mollie.v1' : 'bringmove.demo.v2'; // eigener Speicher: die Attrappe vergisst beim Neuladen ihre Zahlungen
 let app: any, resetDb: () => void;
 
 const ready = (async () => {
@@ -29,6 +35,26 @@ const ready = (async () => {
   const dbMod = await import('../src/db.ts');
   resetDb = dbMod.resetDb; // keine Beispieldaten: die Demo startet leer wie der Echtbetrieb
   app = await appMod.buildApp();
+  if (MOLLIE_PREVIEW) {
+    const M = await import('../src/mollie.ts');
+    const { createMollieFake } = await import('../src/mollie-fake.ts');
+    const fake = createMollieFake({ checkout: id => `demo-mollie:zahlung:${id}`, clientLink: id => `demo-mollie:konto:${id}`, dashboard: org => `demo-mollie:angaben:${org}` });
+    M.useMollieTransport(fake.transport);
+    // Nur in der Demo: was sonst auf den Seiten von Mollie passiert
+    app.post('/api/demo/mollie/zahlung', async (req: any) => {
+      const { id, status } = req.body ?? {};
+      fake.setStatus(String(id), status === 'paid' ? 'paid' : 'canceled');
+      await app.handle('POST', '/api/mollie/webhook', { 'content-type': 'application/x-www-form-urlencoded' }, { id: String(id) });
+      return { redirect: fake.payments.get(String(id))?.redirectUrl ?? null };
+    });
+    app.post('/api/demo/mollie/konto', async (req: any) => {
+      const { id, status } = req.body ?? {};
+      const r = fake.authorize(String(id));
+      if (status === 'completed' || status === 'needs-data') fake.setOnboarding(r.orgId, status);
+      return { code: r.code };
+    });
+    app.post('/api/demo/mollie/angaben', async (req: any) => { fake.setOnboarding(String(req.body?.org ?? ''), 'completed'); return { ok: true }; });
+  }
 })();
 
 let timer: any;

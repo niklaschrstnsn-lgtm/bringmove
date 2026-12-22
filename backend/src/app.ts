@@ -14,6 +14,7 @@ import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
 import { paymentIsTest } from './mollie.ts';
+import { registerCheckoutRoutes, checkoutActive, startCheckout, processCheckouts, processMollieRefunds } from './checkout.ts';
 import { registerMollieConnectRoutes, mollieAccountOut, assertLegacyPayouts, refreshAccounts } from './mollieconnect.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
@@ -449,8 +450,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
-  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
-  app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
+  app.post('/api/orders/:oid/offers/:fid/accept', async req => {
+    const a = requireAuth(req, 'customer'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any;
+    // Mit Mollie: erst die Bezahlseite, bestätigt wird nach „paid“ (checkout.ts). Mit dem Testanbieter wie bisher sofort.
+    if (checkoutActive()) { const { checkoutUrl } = await startCheckout(a, p.oid, p.fid, B(req)); return { ...O.orderView(O.getOrder(p.oid), a), checkoutUrl }; }
+    return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a);
+  });
+  app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); const v = O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); if (checkoutActive()) void processMollieRefunds(); return v; });
   app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
   app.post('/api/orders/:oid/rating', async req => { const a = requireAuth(req); return O.orderView(O.rateOrder(a, (req.params as any).oid, B(req))!, a); });
@@ -793,6 +799,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerTeamRoutes(app);
   registerTipRoutes(app);
   registerMollieConnectRoutes(app);
+  registerCheckoutRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);
@@ -814,6 +821,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
   // Async: Fehler werden je Konto in refreshAccounts abgefangen; ein Fehler im Ganzen landet im Log statt als unbehandelte Ablehnung
   registerJob('mollie.accounts', 'Mollie: Prüfstand der Auszahlungskonten nachsehen', 30 * 60_000, () => { void refreshAccounts().catch(e => console.error('Mollie-Konten:', (e as Error).message)); });
+  registerJob('mollie.checkouts', 'Mollie: abgelaufene Bezahlversuche abgleichen, Erstattungen ausführen', 60_000, () => { void processCheckouts().catch(e => console.error('Mollie-Zahlungen:', (e as Error).message)); });
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());

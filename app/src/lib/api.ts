@@ -104,6 +104,7 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob,
 export type Role = 'customer' | 'driver' | 'admin';
 export type Hint = { id: string; year: number; stage: number; title: string; text: string };
 /** Stand des Mollie-Kontos eines Kuriers oder Unternehmens – ohne Tokens und ohne Konto-ID */
+export type Checkout = { id: string; offerId: string; status: 'open' | 'paid' | 'canceled' | 'expired' | 'failed' | 'refund_pending' | 'refunded'; amount: number; test: boolean; url: string | null; expiresAt: number };
 export type PayoutAccount = { required: boolean; ready: boolean; status: 'none' | 'link_created' | 'needs-data' | 'in-review' | 'completed' | 'company'; viaCompany?: boolean; enabled: boolean; needsData: boolean; dashboardUrl: string | null; checkedAt: number | null };
 export type Me = {
   homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
@@ -143,6 +144,8 @@ export type Order = {
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
   payment?: Payment | null;
+  /** Mollie: letzter Bezahlversuch (url nur, solange er läuft) und Direktbuchung, die noch zu bezahlen ist */
+  checkout?: Checkout | null; payPending?: { offerId: string; price: number } | null;
   issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;

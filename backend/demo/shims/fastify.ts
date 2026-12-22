@@ -11,13 +11,13 @@ export default function Fastify(_opts?: any) {
   };
   const app: any = {
     log: { info() {}, warn() {}, error: (e: any) => console.error(e) },
-    register: async () => {}, setErrorHandler(fn: any) { onError = fn; }, setNotFoundHandler() {}, addHook() {}, decorate() {},
+    register: async () => {}, setErrorHandler(fn: any) { onError = fn; }, setNotFoundHandler() {}, addHook() {}, decorate() {}, addContentTypeParser() {},
     get: add('GET'), post: add('POST'), put: add('PUT'), patch: add('PATCH'), delete: add('DELETE'),
     async handle(method: string, url: string, headers: Record<string, string>, body: any, file?: any) {
       const [path, qs = ''] = url.split('?');
       const query = Object.fromEntries(new URLSearchParams(qs));
       let status = 200, sent: any, didSend = false;
-      const reply = { status(c: number) { status = c; return reply; }, code(c: number) { status = c; return reply; }, header() { return reply; }, send(x: any) { sent = x; didSend = true; return reply; } };
+      const reply = { status(c: number) { status = c; return reply; }, code(c: number) { status = c; return reply; }, header() { return reply; }, send(x: any) { sent = x; didSend = true; return reply; }, redirect(to: string) { status = 302; sent = { redirect: to }; didSend = true; return reply; } };
       for (const r of routes) {
         if (r.method !== method) continue;
         const m = r.re.exec(path); if (!m) continue;

@@ -3,12 +3,13 @@
  * Kurier: eigenes Konto (Adresse wird für Mollie vorausgefüllt). Unternehmen: Konto auf die Firma, gilt für das ganze Team.
  * Teamfahrer: nichts einzurichten. BringMove sieht die IBAN nicht – die liegt bei Mollie. */
 import { useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, Card, Chip, ErrorText, Field, IconFill, Info, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useMe } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { post, type PayoutAccount } from '@/lib/api';
+import { openMollie } from '@/lib/mollie';
 
 /** Rückmeldungen nach dem Rücksprung von Mollie (?mollie=…) */
 export const MOLLIE_RESULT: Record<string, { ok: boolean; text: string }> = {
@@ -29,7 +30,7 @@ const STATUS: Record<PayoutAccount['status'], { label: string; tone: 'green' | '
   company: { label: 'Über dein Unternehmen', tone: 'green' },
 };
 
-const open = (url: string) => { if (Platform.OS === 'web') window.location.assign(url); else Linking.openURL(url).catch(() => {}); };
+const open = openMollie;
 
 /** Kurze Statuszeile für Einnahmen und Profil */
 export function mollieStatusText(p: PayoutAccount) {

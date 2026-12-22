@@ -633,6 +633,23 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-22-04-mollie-kurierkonten',
     up: db => { addCols(db, 'mollie_accounts', ['dashboard_url TEXT']); },
   },
+  {
+    // Bezahlseite beim Buchen (Schritt 4): eine Zahlung bei Mollie je Buchungsversuch. Der Auftrag wird erst nach „paid“
+    // bestätigt (dann entsteht die Zeile in `payments`), vorher bleibt er offen. Eigene Tabelle, damit `payments` unverändert bleibt.
+    id: '2026-12-22-05-checkouts',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS checkouts (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, offer_id TEXT NOT NULL, customer_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        status TEXT NOT NULL CHECK (status IN ('open','paid','canceled','expired','failed','refund_pending','refunded')),
+        provider_ref TEXT, checkout_url TEXT, mollie_status TEXT, test INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL, paid_at INTEGER, refunded_at INTEGER, refund_ref TEXT, last_error TEXT,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS checkouts_ref ON checkouts(provider_ref) WHERE provider_ref IS NOT NULL');
+      db.exec('CREATE INDEX IF NOT EXISTS checkouts_order ON checkouts(order_id, created_at)');
+      db.exec('CREATE INDEX IF NOT EXISTS checkouts_status ON checkouts(status, expires_at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

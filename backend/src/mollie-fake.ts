@@ -18,7 +18,8 @@ const euro = (c: number) => ({ currency: 'EUR', value: (c / 100).toFixed(2) });
 const parse = (a: any) => { if (a?.currency !== 'EUR' || !/^\d+\.\d{2}$/.test(String(a?.value))) return null; const [e, c] = String(a.value).split('.'); return Number(e) * 100 + Number(c); };
 const err = (status: number, title: string, detail: string): MollieResponse => ({ status, json: { status, title, detail } });
 
-export function createMollieFake() {
+/** hrefs: Demo leitet auf eigene Seiten statt auf mollie.com (demo-mollie:…) */
+export function createMollieFake(hrefs: { checkout?: (id: string) => string; clientLink?: (id: string) => string; dashboard?: (orgId: string) => string } = {}) {
   let seq = 0;
   const next = (p: string) => `${p}_fake${(++seq).toString().padStart(6, '0')}`;
   const payments = new Map<string, FakePayment>();
@@ -42,7 +43,7 @@ export function createMollieFake() {
       const id = next('cl'), orgId = next('org');
       clientLinks.set(id, { body: b, orgId });
       onboarding.set(orgId, { status: 'needs-data', canReceivePayments: false, canReceiveSettlements: false });
-      return { status: 201, json: { resource: 'client-link', id, _links: { clientLink: { href: `https://my.mollie.com/dashboard/client-link/${id}` } } } };
+      return { status: 201, json: { resource: 'client-link', id, _links: { clientLink: { href: hrefs.clientLink ? hrefs.clientLink(id) : `https://my.mollie.com/dashboard/client-link/${id}` } } } };
     }
     if (req.path === '/oauth2/tokens' && req.method === 'POST') {
       if (!req.basic) return err(401, 'Unauthorized', 'OAuth-Client-Zugangsdaten fehlen.');
@@ -60,7 +61,7 @@ export function createMollieFake() {
       if (!orgId || !req.token?.startsWith('access_')) return err(401, 'Unauthorized', 'Unbekannter Zugriffstoken.');
       if (req.path === '/v2/organizations/me') return { status: 200, json: { resource: 'organization', id: orgId } };
       const o = onboarding.get(orgId)!;
-      return { status: 200, json: { resource: 'onboarding', ...o, _links: o.status === 'needs-data' ? { dashboard: { href: "https://my.mollie.com/dashboard/onboarding" } } : {} } };
+      return { status: 200, json: { resource: 'onboarding', ...o, _links: o.status === 'needs-data' ? { dashboard: { href: hrefs.dashboard ? hrefs.dashboard(orgId) : 'https://my.mollie.com/dashboard/onboarding' } } : {} } };
     }
     return null;
   }
@@ -69,7 +70,7 @@ export function createMollieFake() {
   const paymentJson = (p: FakePayment) => ({
     resource: 'payment', id: p.id, mode: 'test', status: p.status, amount: euro(p.amountCents), amountRefunded: euro(p.refundedCents),
     description: p.description, metadata: p.metadata, redirectUrl: p.redirectUrl, webhookUrl: p.webhookUrl,
-    _links: p.status === 'open' ? { checkout: { href: `https://www.mollie.com/checkout/test-mode?id=${p.id}` } } : {},
+    _links: p.status === 'open' ? { checkout: { href: hrefs.checkout ? hrefs.checkout(p.id) : `https://www.mollie.com/checkout/test-mode?id=${p.id}` } } : {},
   });
 
   function handle(req: MollieRequest): MollieResponse {
@@ -83,7 +84,7 @@ export function createMollieFake() {
       const b: any = req.body ?? {};
       const amount = parse(b.amount);
       if (amount == null || amount <= 0) return err(422, 'Unprocessable Entity', 'Der Betrag ist ungültig.');
-      if (!/^https:\/\//.test(String(b.webhookUrl ?? '')) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(String(b.webhookUrl ?? ''))) return err(422, 'Unprocessable Entity', 'webhookUrl fehlt oder ist ungültig.');
+      if (!/^https:\/\//.test(String(b.webhookUrl ?? '')) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(String(b.webhookUrl ?? '')) && !/^demo:\//.test(String(b.webhookUrl ?? ''))) return err(422, 'Unprocessable Entity', 'webhookUrl fehlt oder ist ungültig.');
       const p: FakePayment = { id: next('tr'), status: 'open', amountCents: amount, description: String(b.description ?? ''), metadata: b.metadata ?? {}, redirectUrl: String(b.redirectUrl ?? ''), webhookUrl: String(b.webhookUrl), refundedCents: 0 };
       payments.set(p.id, p);
       return { status: 201, json: paymentJson(p) };

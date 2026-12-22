@@ -5,11 +5,12 @@ import { useTermsLive } from '@/lib/legal';
 import { PushCard } from '@/components/PushCard';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
+import { Avatar, Button, Card, Empty, ErrorText, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { CHECKED_TEXT, useFees } from '@/lib/fees';
 import { ContactCheck, contactOpen } from '@/components/ContactCheck';
-import { useMe } from '@/lib/session';
+import { useMe, useSession } from '@/lib/session';
+import { openMollie } from '@/lib/mollie';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
@@ -18,9 +19,10 @@ export default function Offers() {
   const termsLive = useTermsLive();
   const { id, accept: acceptParam } = useLocalSearchParams<{ id: string; accept?: string }>();
   const o = useOrder(id), offers = useOffers(id);
-  const { run, busy } = useAction();
+  const { run, busy, error, setError } = useAction();
   const fees = useFees();
   const me = useMe();
+  const { showToast } = useSession();
   const locked = contactOpen(me); // Buchen erst mit bestätigter E-Mail und Handynummer
   const [chosen, setChosen] = useState<Offer | null>(null);
   // „Annehmen“ in der Push-Mitteilung: genau dieses Angebot mit Bestätigung öffnen (einmal)
@@ -32,8 +34,13 @@ export default function Offers() {
   if (!o.data) return <Screen header={<HeaderSub title="Kurierangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
-    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`, { withdrawalConsent: true }), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
-    setPick(null); setConsent(false); if (r) router.dismissTo('/customer');
+    // Mit Mollie kommt eine Bezahlseite zurück: dorthin weiter, bestätigt wird erst nach der Zahlung (Rückkehrseite /customer/pay)
+    const r = await run(() => post<{ checkoutUrl?: string }>(`/orders/${id}/offers/${pick!.id}/accept`, { withdrawalConsent: true }));
+    if (!r) return; // Fehler bleibt im Fenster sichtbar
+    setPick(null); setConsent(false);
+    // Erst das Fenster zu Ende schließen lassen, sonst bleibt es im Browser über der nächsten Seite stehen
+    if (r.checkoutUrl) { const url = r.checkoutUrl; setTimeout(() => openMollie(url), 350); return; }
+    { showToast({ title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' }); router.dismissTo('/customer'); }
   };
   return (
     <Screen header={<HeaderSub title="Kurierangebote" />}>
@@ -64,8 +71,9 @@ export default function Offers() {
           <Info>{`Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
-      <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
+      <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); setError(null); }} title="Buchung abschließen" actions={<>
         {locked ? <ContactCheck me={me} what="zu buchen" onOpen={() => setPick(null)} /> : <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <ErrorText>{error}</ErrorText>
         <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}

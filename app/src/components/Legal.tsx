@@ -18,7 +18,7 @@ import { get, post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 
 /** Solange der Server nur Testzahlungen kennt (/api/meta.paymentTest), muss das bei jedem Preis stehen – sonst liefert jemand ohne Geld */
-function TestPay({ courier }: { courier?: boolean }) {
+export function TestPay({ courier }: { courier?: boolean }) {
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest?: boolean }>('/meta'), staleTime: 3600_000 });
   if (!meta.data?.paymentTest) return null;
   return <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: '#FFF6EC' }}><Icon name="warn" size={18} color={C.accent} />

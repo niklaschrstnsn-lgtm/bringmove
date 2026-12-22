@@ -19,6 +19,7 @@ const { one, run, now } = await import('../src/db.ts');
 const M = await import('../src/mollie.ts');
 const { createMollieFake } = await import('../src/mollie-fake.ts');
 const { realPayouts } = await import('../src/payouts.ts');
+const shared = createMollieFake(); M.useMollieTransport(shared.transport); // nie echtes Mollie in Tests
 const app = await buildApp();
 createTestAccounts();
 const call = async (method: string, url: string, token?: string, payload?: any) => { const r = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} }); return { status: r.statusCode, body: r.json() }; };
@@ -78,13 +79,13 @@ test('Mit Mollie: kein Angebot und keine Festpreis-Angebote ohne fertiges Auszah
   run(`INSERT INTO mollie_accounts (user_id, organization_id, onboarding_status, can_receive, test, created_at, updated_at) VALUES (?, 'org_test1', 'in-review', 0, 1, ?, ?)`, driverId, now(), now());
   r = await call('POST', `/orders/${o.id}/offer`, f, { price: 30 });
   assert.equal(r.status, 409); assert.match(r.body.message, /noch nicht fertig geprüft/);
-  // Fertig geprüft → Angebot geht; Buchen bleibt bis Schritt 4 gesperrt (503), nie Rückfall auf Testgeld
+  // Fertig geprüft → Angebot geht; Buchen führt zur Bezahlseite (Schritt 4), nie Rückfall auf Testgeld
   run(`UPDATE mollie_accounts SET onboarding_status = 'completed', can_receive = 1 WHERE user_id = ?`, driverId);
   r = await call('POST', `/orders/${o.id}/offer`, f, { price: 30 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const offer = (await call('GET', `/orders/${o.id}/offers`, k)).body[0];
   r = await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k, { withdrawalConsent: true });
-  assert.equal(r.status, 503); assert.equal(r.body.error, 'payment_unavailable');
+  assert.equal(r.status, 200); assert.match(r.body.checkoutUrl, /mollie\.com\/checkout/);
   assert.equal(one('SELECT COUNT(*) n FROM payments WHERE order_id = ?', o.id)!.n, 0);
   assert.equal(one('SELECT status FROM orders WHERE id = ?', o.id)!.status, 'open');
 });
@@ -137,7 +138,7 @@ test('Attrappe: Zahlung, Idempotenz, Weiterleitung erst nach „paid“, Erstatt
     assert.equal((await M.molliePayments.get(p.id)).id, p.id);
     // Jede schreibende Anfrage trägt einen Idempotency-Key
     assert.ok(fake.calls.filter(c => c.method === 'POST').every(c => !!c.idempotencyKey));
-  } finally { M.useMollieTransport(null); }
+  } finally { M.useMollieTransport(shared.transport); }
 });
 
 test('Server startet mit Live-Schlüssel nicht (Echtgeld-Sperre geschlossen)', async () => {
