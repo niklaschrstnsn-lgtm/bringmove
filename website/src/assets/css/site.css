@@ -784,7 +784,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .role-opt input:focus-visible + span { outline: 3px solid var(--sky); outline-offset: 2px; }
 .waitlist [hidden] { display: none !important; }
 .waitlist .field-err[data-err="role"]:empty { display: none; }
-@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .role-pick legend { grid-column: 1 / -1; } }
+@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .role-pick legend, .role-opt:last-of-type { grid-column: 1 / -1; } }
 .app-cta .waitlist { max-width: 680px; }
 
 /* Fahrer-Seite: Unternehmen */
@@ -1216,28 +1216,6 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .trust-photo figcaption b { color: var(--navy); }
 .tp-ic { background: var(--amber-100); color: var(--amber); }
 
-/* Marktplatz */
-.market { display: grid; gap: 36px; align-items: center; }
-@media (min-width: 960px) { .market { grid-template-columns: 1.1fr .9fr; gap: 64px; } }
-.market-points { display: grid; gap: 18px; margin-top: 26px; }
-.market-points li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
-.market-points b { display: block; color: var(--navy); font-family: var(--font-display); font-size: 1.08rem; letter-spacing: -.01em; }
-.market-points span:not(.mp-ic) { color: var(--muted); font-size: .96rem; }
-.mp-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--blue-50); color: var(--blue); }
-.market-visual { position: relative; display: grid; justify-items: center; padding: 28px 16px 8px; border-radius: var(--r-lg); background: var(--tint); }
-.mk-card { width: min(300px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
-.mk-photo { display: grid; place-items: center; height: 150px; background: linear-gradient(135deg, #e7efe6, #d5e3d3); color: #2f5d3a; }
-.mk-photo--b { height: 90px; background: linear-gradient(135deg, #f3e7d6, #e9d6bb); color: #7a4f1c; }
-.mk-body { display: grid; gap: 2px; padding: 12px 14px; }
-.mk-body b { color: var(--navy); font-family: var(--font-display); }
-.mk-meta { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .85rem; }
-.mk-price { color: var(--navy); font-weight: 700; font-size: 1.1rem; }
-.mk-actions { display: flex; gap: 8px; padding: 0 14px 14px; }
-.mk-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 600; font-size: .9rem; }
-.mk-btn--ghost { background: var(--surface); color: var(--navy); border: 1.5px solid var(--line-2); }
-.mk-card--small { width: min(260px, 88%); margin-top: 14px; justify-self: end; display: grid; grid-template-columns: 90px 1fr; }
-.mk-card--small .mk-photo { height: auto; }
-.mk-note { margin-top: 10px; font-size: .78rem; color: var(--muted); }
 
 @media (min-width: 900px) { .rules { grid-template-columns: minmax(0, 1fr); } }
 /* Fahrer-Teaser hell */
@@ -1246,7 +1224,6 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .driver-teaser-copy > p:not(.kicker) { color: var(--ink-2); }
 .driver-teaser .ticks li { color: var(--ink); }
 .driver-teaser .ticks .ic { background: var(--amber-100); color: var(--amber); }
-.market-copy .sub { margin-top: 14px; }
 /* „So wirst du Fahrer“ hell */
 #werden .timeline::before { border-left-color: var(--line-2); }
 #werden .tl-dot { background: var(--surface); border-color: var(--line-2); }
@@ -1381,10 +1358,6 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .kat p { margin-top: 3px; color: var(--muted); font-size: .84rem; line-height: 1.35; }
 @media (min-width: 900px) { .kat > div { padding: 14px 18px 16px; } .kat h3 { font-size: 1.1rem; } .kat p { font-size: .9rem; } }
 .kats-more { margin-top: 14px; color: var(--muted); font-size: .95rem; text-align: center; }
-.mk-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 72%; }
-.mk-photo--b img { object-position: 50% 50%; }
-.mk-photo { position: relative; overflow: hidden; }
-.mk-photo img { position: absolute; inset: 0; }
 
 /* ---------- Design-Prüfung 08.12.2026 ---------- */
 /* Warteliste-Knopf im Kopf auf dem Handy (neben dem Menü) */
@@ -1398,9 +1371,6 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .kat > div { flex: 1; background: var(--surface); border-top: 1px solid var(--line); }
 /* Weniger Leerraum nach „Deine Vorteile“ */
 #vorteile { padding-bottom: clamp(40px, 4vw + 20px, 72px); }
-/* Beispiel-Inserate: Knöpfe sind nur Anschauung */
-.mk-actions { pointer-events: none; opacity: .85; }
-.mk-note { font-size: .85rem; color: var(--ink-2, #3b4256); }
 /* Kontrast: Orange-Akzente dunkler */
 .driver-banner .kicker, #werden .tl-tag { color: #9a5b00 !important; }
 /* Fahrerseite am Computer: Überschrift ohne Trennung */
