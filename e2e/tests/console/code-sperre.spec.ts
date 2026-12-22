@@ -16,6 +16,8 @@ async function account(request: APIRequestContext, role: 'customer' | 'driver', 
   const headers = { authorization: 'Bearer ' + (await reg.json()).token };
   const { devCode } = await (await request.post('/api/me/phone/send-code', { headers, data: {} })).json();
   expect((await request.post('/api/me/phone/verify', { headers, data: { code: devCode } })).ok()).toBeTruthy();
+  const { devToken } = await (await request.post('/api/me/email/send-verification', { headers, data: {} })).json();
+  expect((await request.post('/api/auth/email/verify', { data: { token: devToken } })).ok()).toBeTruthy();
   return headers;
 }
 const upload = async (request: APIRequestContext, headers: Record<string, string>) =>

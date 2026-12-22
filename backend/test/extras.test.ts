@@ -124,20 +124,16 @@ test('Sammel-E-Mail für Konten ohne Push; nicht mit Push, nicht abbestellt, hö
   await call('PATCH', '/me', k, { settings: { emails: true } });
 });
 
-test('Kontaktdaten im Marktplatz-Chat: Nachricht geht raus, Absender bekommt einen Hinweis', async () => {
+test('Chat-Filter vor der Buchung: Kontaktdaten, Links und Umgehungsversuche werden nicht zugestellt', async () => {
   const it = (await call('POST', '/market/items', k, item(0, { title: 'Bücherregal', category: 'moebel' }))).body;
   const thread = encodeURIComponent(`item:${it.id}:${testAccountId(1)}`);
-  let r = await call('POST', `/threads/${thread}/messages`, f, { body: 'Ist das Regal noch da?' });
-  assert.equal(r.status, 200); assert.equal(r.body.warning, undefined);
-  r = await call('POST', `/threads/${thread}/messages`, f, { body: 'Ruf mich an: 0151 2345 6789 oder per WhatsApp' });
-  assert.deepEqual(r.body.warning.found, ['Telefonnummer', 'Kontakt oder Zahlung außerhalb von BringMove']);
-  r = await call('POST', `/threads/${thread}/messages`, k, { body: 'Überweis bitte vorab an DE89 3704 0044 0532 0130 00' });
-  assert.deepEqual(r.body.warning.found, ['IBAN']);
-  assert.match(r.body.warning.text, /Bleib für deinen Schutz in BringMove/);
-  assert.equal(all('SELECT * FROM messages WHERE thread = ?', decodeURIComponent(thread)).length, 3, 'nichts blockiert');
-  // Support-Chat: kein Hinweis
-  r = await call('POST', `/threads/${encodeURIComponent(`support:${testAccountId(0)}`)}/messages`, k, { body: 'Meine Nummer ist 0151 2345 6789' });
-  assert.equal(r.body.warning, undefined);
+  assert.equal((await call('POST', `/threads/${thread}/messages`, f, { body: 'Ist das Regal noch da?' })).status, 200);
+  const r = await call('POST', `/threads/${thread}/messages`, f, { body: 'Ruf mich an: 0151 2345 6789 oder per WhatsApp' });
+  assert.equal(r.body.error, 'contact_blocked'); assert.match(r.body.message, /Telefonnummer, Kontakt oder Zahlung/);
+  assert.equal((await call('POST', `/threads/${thread}/messages`, k, { body: 'Überweis bitte vorab an DE89 3704 0044 0532 0130 00' })).body.error, 'contact_blocked');
+  assert.equal(all('SELECT * FROM messages WHERE thread = ?', decodeURIComponent(thread)).length, 1, 'nur die harmlose Nachricht');
+  // Support-Chat: kein Filter
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(`support:${testAccountId(0)}`)}/messages`, k, { body: 'Meine Nummer ist 0151 2345 6789' })).status, 200);
 });
 
 test('Foto-Metadaten: JPEG verliert Exif/GPS (Drehung bleibt), PNG verliert Textblöcke, Unbekanntes bleibt', () => {

@@ -30,7 +30,7 @@ test('Registrieren: sagt, was fehlt; E-Mail lässt sich in der Demo direkt best�
   await expect(page.getByText('E-Mail-Adresse bestätigt').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Weiter').click();
   await expect(page.getByText('E-Mail noch nicht bestätigt').filter({ visible: true })).toHaveCount(0);
-  await verifyCustomer(page);
+  await verifyCustomer(page, undefined, { mail: false });
   await createRequest(page, 'Kleiderschrank', { assembly: 'Abbau + Aufbau' });
   await expect(page.getByText('Abbau und Aufbau').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Anfrage veröffentlichen').click();

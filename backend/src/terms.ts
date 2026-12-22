@@ -22,6 +22,14 @@ export function requireTerms(uid: string) {
   if (u && termsRequired(u)) fail(403, 'terms_required', 'Bitte stimme zuerst unseren AGB zu.');
 }
 
+/** Buchen, Angebote abgeben, Auszahlung: nur mit bestätigter E-Mail-Adresse UND Handynummer (Eigentümer 21.12.2026) */
+export function requireVerifiedContact(uid: string, what: string) {
+  if (!config.contactCheck) return;
+  const u = one('SELECT email_verified, phone_verified FROM users WHERE id = ?', uid);
+  if (!u?.phone_verified) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer per SMS, um ${what}.`);
+  if (!u?.email_verified) fail(403, 'email_required', `Bitte bestätige zuerst deine E-Mail-Adresse, um ${what}. Den Link haben wir dir per E-Mail geschickt.`);
+}
+
 export function acceptTerms(uid: string) {
   if (!config.termsLive) fail(400, 'terms_not_live', 'Die AGB gelten noch nicht.');
   run('UPDATE users SET terms_version = ?, terms_accepted_at = ? WHERE id = ?', config.termsVersion, now(), uid);

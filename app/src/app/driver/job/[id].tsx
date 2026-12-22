@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ContractNotice } from '@/components/ContractNotice';
-import { DirectPayInfo, ReportButton } from '@/components/Legal';
+import { PayoutBreakdown, ReportButton } from '@/components/Legal';
+import { ContactCheck } from '@/components/ContactCheck';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MODE_LABEL, type Mode } from '@/components/Modes';
@@ -72,14 +73,15 @@ function JobBody({ o }: { o: Order }) {
           <Row icon="user" label="Fährt" value={o.assignedTo?.name ?? 'Du (Firmenkonto)'} />
           <Button label="Kurier zuweisen" kind="outline" onPress={() => router.push('/driver/team')} />
         </>}
-        {o.customer && !o.assignedTo && <Button label="Zur Fahrt" onPress={() => router.push('/driver/ride')} />}
+        {o.customer && !o.assignedTo && <Button label="Zur Lieferfahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
+        {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben" />}
         {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>{mine!.kind === 'accept' ? 'Zum Wunschpreis angenommen: ' : 'Dein Angebot: '}<T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
         {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
           {wish != null && <Card padded style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="extrabold" size={24} color={C.navy}>{money(wish)}</T></View>
-            {!counter && <DirectPayInfo price={wish} />}
+            {!counter && <PayoutBreakdown price={wish} />}
           </Card>}
           {guide != null && <Info>{`Private Mitnahme: Deine Fahrtkosten für diese Strecke liegen bei etwa ${money(guide)} (${money(o.priceHint?.perKm ?? 0)} je km). Das ist nur ein Richtwert – die Kostenteilung vereinbarst du selbst. Nimm den Gegenstand auf einem Weg mit, den du ohnehin fährst. Willst du mit Gewinn liefern, brauchst du ein Gewerbe.`}</Info>}
           {counter && <>
@@ -91,7 +93,7 @@ function JobBody({ o }: { o: Order }) {
             <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr" accessibilityRole="button"><Icon name="plus" size={20} color={C.blue} /></Pressable>
           </Card>
           {guide == null && <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable accessibilityRole="button" accessibilityState={{ selected: p === v }} key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>}
-          <DirectPayInfo price={p} />
+          <PayoutBreakdown price={p} />
           </>}
           {fit.length > 1 && <><T w="bold" size={16} color={C.navy}>Womit lieferst du?</T>
             <ChoiceChips options={fit.map(m => ({ value: m, label: MODE_LABEL[m] }))} value={mode ?? fit[0]} onChange={setMode} /></>}
@@ -135,7 +137,7 @@ function DirectBooking({ o }: { o: Order }) {
       </List>
       <AdButton o={o} />
       <Info>Lehnst du ab, wird die Anfrage für alle Kuriere in der Nähe sichtbar. Der Kunde wird informiert.</Info>
-      <DirectPayInfo price={o.direct!.price} />
+      <PayoutBreakdown price={o.direct!.price} />
       <ReportButton orderId={o.id} reportOrder />
       <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Kuriere sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
         <Field icon="doc" label="Grund für den Kunden (optional)" value={reason} onChangeText={setReason} placeholder="z. B. Kein Termin frei" />

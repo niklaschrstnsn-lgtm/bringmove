@@ -152,8 +152,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '07-kurier-abholung', 'Kurier holt ab (Code des Verkäufers + Fotos) und fährt zum Lieferort', 'Kurier');
   await abschnitt(w, async () => {
     await login(page, kurier);
-    await w.tippe('Start des Kuriers mit gebuchter Fahrt', 'Tippen auf „Meine Fahrt“', B(page, 'Meine Fahrt'));
-    await w.tippe('Meine Fahrt: Abholort, Navigation, Chat', 'Tippen auf „Ich bin am Abholort“', B(page, 'Ich bin am Abholort'));
+    await w.tippe('Start des Kuriers mit gebuchter Fahrt', 'Tippen auf „Lieferfahrt“', B(page, 'Lieferfahrt'));
+    await w.tippe('Lieferfahrt: Abholort, Navigation, Chat', 'Tippen auf „Ich bin am Abholort“', B(page, 'Ich bin am Abholort'));
     await expect(page.getByLabel('6-stelliger Code').last()).toBeVisible();
     await page.getByLabel('6-stelliger Code').last().fill(abholcode);
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());
@@ -184,8 +184,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '09-kurier-uebergabe', 'Kurier bestätigt die Übergabe und sieht den Verdienst', 'Kurier');
   await abschnitt(w, async () => {
     await login(page, kurier);
-    await klick(B(page, 'Meine Fahrt'));
-    await w.tippe('Meine Fahrt am Lieferort', 'Tippen auf „Übergabe bestätigen“', B(page, 'Übergabe bestätigen'));
+    await klick(B(page, 'Lieferfahrt'));
+    await w.tippe('Lieferfahrt am Lieferort', 'Tippen auf „Übergabe bestätigen“', B(page, 'Übergabe bestätigen'));
     await page.getByLabel('6-stelliger Code').last().fill(liefercode);
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Zustand/ }).last().click());

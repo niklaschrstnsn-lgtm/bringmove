@@ -1,18 +1,20 @@
 /* Kundenzahlung – austauschbarer Zahlungsanbieter.
  *
- * Neue Buchungen (orders.settlement = 'direct', Eigentümer 21.12.2026): Über BringMove läuft NUR die Servicegebühr (config.serviceFeeCents, 2,99 €).
- *   1. Buchung bestätigt        → Servicegebühr wird sofort eingezogen (chargeService), der Kontakt ist freigeschaltet
- *   2. Storno vor der Abholung  → Servicegebühr wird erstattet (releaseOrder)
- *   3. Klärung im Support       → Servicegebühr kann erstattet werden (refunds.ts)
- *   Den Lieferpreis rechnen Auftraggeber und Kurier direkt ab; BringMove hält, verteilt und speichert dazu keine Zahlung.
- *
- * Frühere Aufträge (settlement NULL): Gesamtbetrag vormerken → nach der Übergabe einziehen → Verdienst (payouts.ts).
+ * Ablauf (für jeden Anbieter gleich):
+ *   1. Angebot angenommen  → Zahlung wird VORGEMERKT (autorisiert, noch kein Geld bewegt)
+ *   2. Übergabe bestätigt  → Zahlung wird EINGEZOGEN; erst dann zählt der Fahrerverdienst als verfügbar
+ *   3. Storno vor Abholung → Vormerkung wird FREIGEGEBEN (Kunde zahlt nichts)
+ *   4. Klärung im Support  → bereits eingezogene Zahlung kann ERSTATTET werden (Konsole, ab Administration)
  *
  * Anbieter:
  *   - 'test' (Standard): Testmodus. Es fließt KEIN Geld. Kunde und Konsole sehen überall „Testzahlung“.
  *   - 'stripe': abgelehnt (Stripe hat das Konto nicht freigegeben), bleibt gesperrt.
- *   - 'mollie': vorgesehen für die Servicegebühr (normale Zahlung an BringMove, kein Mollie Connect, keine Aufteilung).
- *     Noch nicht angeschlossen → 503, kein Rückfall auf Testgeld. */
+ *   - 'mollie' (Mollie Connect for Marketplaces, geplant): noch nicht angeschlossen → 503. Vorgesehener Ablauf
+ *     („Delayed Routing“): Gesamtbetrag (Lieferpreis + Servicegebühr) beim Buchen einziehen und beim Anbieter
+ *     zurückhalten; erst nach der Übergabe-PIN aufteilen: Lieferpreis − Provision an das verbundene Konto des Kuriers,
+ *     Provision + Servicegebühr bleiben bei BringMove (paymentSplit). Trinkgeld geht vollständig an den Kurier.
+ *     Keine Barzahlung des Lieferpreises. Plan: docs/texte/RECHTSTEXTE_ENTWURF.md (Teil D).
+ * Gespeichert wird immer der Kundenbetrag (Lieferpreis + Servicegebühr) in Cent. */
 import { config } from './config.ts';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { fail } from './domain.ts';
@@ -43,6 +45,19 @@ const mollieProvider: Provider = { ...stripeProvider, name: 'mollie' }; // vorbe
 // Unbekannte oder nicht angeschlossene Anbieter fallen NIE stillschweigend auf Testgeld zurück
 export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : config.paymentProvider === 'mollie' ? mollieProvider : testProvider);
 
+/** Aufteilung eines Auftrags (vorbereitet für Mollie Connect, Split nach der Übergabe-PIN):
+ *  Kunde zahlt Lieferpreis + Pauschale; Kurier erhält Lieferpreis − Provision (+ Trinkgeld 100 %);
+ *  BringMove behält Provision + Pauschale. Beträge in Cent, Provision mit dem festgeschriebenen Satz des Auftrags. */
+export function paymentSplit(o: { price_cents: number | null; service_cents?: number | null; fee_percent?: number | null }, tipCents = 0) {
+  const price = o.price_cents ?? 0, service = o.service_cents ?? 0;
+  const fee = Math.round(price * (o.fee_percent ?? config.platformFeePercent) / 100);
+  return { customerCents: price + service, courierCents: price - fee + tipCents, platformCents: fee + service, tipCents };
+}
+
+/** Zahlung bestätigt? Erst dann werden genaue Adressen und Kontaktdaten freigegeben (orderView). Aufträge ohne
+ *  Zahlungsdatensatz (vor Einführung der Zahlung) zählen als bestätigt; angelegt wird eine Zahlung immer vor der Bestätigung. */
+export function paymentConfirmed(orderId: string) { const p = latest(orderId); return !p || ['authorized', 'captured', 'refunded'].includes(p.status); }
+
 const latest = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
 
 /** Bei Bestätigung eines Auftrags: Kundenbetrag vormerken (vor dem Bestätigen aufrufen – scheitert es, bleibt der Auftrag offen) */
@@ -54,10 +69,6 @@ export function authorizeOrder(orderId: string, customerId: string, amount: numb
   run(`INSERT INTO payments (id, order_id, customer_id, amount_cents, status, provider, provider_ref, test, created_at, updated_at)
        VALUES (?,?,?,?, 'authorized', ?, ?, ?, ?, ?)`, id('pay'), orderId, o.customer_id, amount, p.name, ref, p.test ? 1 : 0, now(), now());
 }
-/** Direktzahlungs-Modell: Servicegebühr bei der Buchung sofort einziehen (scheitert der Anbieter, bleibt der Auftrag offen) */
-export function chargeService(orderId: string, customerId: string, amount: number) {
-  authorizeOrder(orderId, customerId, amount); captureOrder(orderId);
-}
 /** Nach der Übergabe: einziehen */
 export function captureOrder(orderId: string) {
   const pay = latest(orderId);
@@ -65,15 +76,9 @@ export function captureOrder(orderId: string) {
   provider().capture(pay.provider_ref);
   run(`UPDATE payments SET status = 'captured', captured_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay.id);
 }
-/** Storno vor der Abholung (Kunde, Kurier oder Team): Vormerkung freigeben bzw. bereits gezahlte Servicegebühr erstatten */
+/** Storno vor der Abholung (Kunde oder Fahrer): Vormerkung freigeben */
 export function releaseOrder(orderId: string) {
   const pay = latest(orderId);
-  if (pay?.status === 'captured') {
-    const rest = pay.amount_cents - (pay.refunded_cents ?? 0);
-    if (rest > 0) provider().refund(pay.provider_ref, rest);
-    run(`UPDATE payments SET status = 'refunded', refunded_cents = amount_cents, refunded_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay.id);
-    return;
-  }
   if (!pay || pay.status !== 'authorized') return;
   provider().release(pay.provider_ref);
   run(`UPDATE payments SET status = 'released', updated_at = ? WHERE id = ?`, now(), pay.id);

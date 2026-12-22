@@ -1,5 +1,5 @@
 /* Marktplatz: Filter (Preis, Zustand, Umkreis), Suchauftrag speichern, Benachrichtigung bei neuem Treffer,
- * Kontaktdaten-Hinweis im Marktplatz-Chat */
+ * Kontaktfilter im Marktplatz-Chat */
 import { test, expect, type Page } from '@playwright/test';
 import { open, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, back, itemBasics, inbox, sell, skipBoost, marketPreview } from './helpers';
 
@@ -15,7 +15,7 @@ async function press(page: Page, name: string | RegExp) {
 // Über den Tab „Markt“ in der unteren Leiste
 const marketplace = (page: Page) => page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).last().click();
 
-test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warnt bei Telefonnummer', async ({ page }) => {
+test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat blockiert Telefonnummer', async ({ page }) => {
   const errors = watchErrors(page);
   const sucher = email('such'), verkaeufer = email('verk');
   await open(page);
@@ -76,9 +76,11 @@ test('Suchauftrag: mit Filtern speichern, neuer Treffer wird gemeldet, Chat warn
   await btn(page, 'Nachricht').click();
   const box = page.getByLabel('Nachricht schreiben').filter({ visible: true }).last();
   await box.fill('Gern! Ruf mich an: 0151 2345 6789');
-  await expect(page.getByText(/Telefonnummer erkannt/).filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText(/Bleib für deinen Schutz in BringMove/).filter({ visible: true }).first()).toBeVisible();
+  await box.press('Enter');
+  await expect(page.getByText(/^Nicht gesendet: Telefonnummer erkannt/).filter({ visible: true }).first()).toBeVisible();
   await box.fill('Ist das Sofa noch da?');
+  await box.press('Enter');
+  await expect(page.getByText('Ist das Sofa noch da?').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/Telefonnummer erkannt/).filter({ visible: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

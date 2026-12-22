@@ -10,8 +10,10 @@ import { marketLive } from '@/lib/market';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
 import { dmy, floorLabel } from '@/lib/format';
-import { EmailVerifyHint } from '@/components/EmailVerify';
+import { ContactCheck } from '@/components/ContactCheck';
+import { CheckLine } from '@/components/CheckLine';
 import { Soon } from '@/components/Soon';
+import { HintCard } from '@/components/HintCard';
 
 export default function Profile() {
   const { token, me, logout } = useSession();
@@ -97,7 +99,8 @@ export default function Profile() {
           <T size={14} color={me.bio ? C.ink : C.muted} numberOfLines={3}>{me.bio || (d ? 'Erzähl Kunden kurz, wer du bist – das schafft Vertrauen.' : 'Erzähl kurz etwas über dich – andere sehen es im Marktplatz.')}</T></View>}
           right={<T w="semibold" size={14} color={C.blue}>{me.bio ? 'Ändern' : 'Hinzufügen'}</T>} />
       </Card>
-      <EmailVerifyHint me={me} />
+      <ContactCheck me={me} what={d ? 'Angebote abzugeben und Geld zu bekommen' : 'zu buchen'} />
+      {d?.hint && <HintCard hint={d.hint} />}
       <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
       {!d ? <>
         <List>
@@ -137,14 +140,14 @@ export default function Profile() {
         {me.company && <>
           <T w="bold" size={18} color={C.navy}>Team</T>
           <Card onPress={() => router.push('/driver/team')} accessibilityLabel="Team verwalten">
-            <Row icon="users" label={<View style={{ gap: 2 }}><T size={15.5}>{d.teamSize ? `${d.teamSize} ${d.teamSize === 1 ? 'Kurier' : 'Kuriere'} im Team` : 'Noch keine Kuriere im Team'}</T><T size={13.5} color={C.muted}>Kuriere einladen und Fahrten zuweisen</T></View>} right={<Icon name="right" size={18} />} />
+            <Row icon="users" label={<View style={{ gap: 2 }}><T size={15.5}>{d.teamSize ? `${d.teamSize} ${d.teamSize === 1 ? 'Kurier' : 'Kuriere'} im Team` : 'Noch keine Kuriere im Team'}</T><T size={13.5} color={C.muted}>Kuriere einladen und Lieferfahrten zuweisen</T></View>} right={<Icon name="right" size={18} />} />
           </Card>
         </>}
         {me.employer && <>
           <T w="bold" size={18} color={C.navy}>Unternehmen</T>
           <Card padded style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={22} color={C.navy} /><T w="semibold" size={16}>{`Du fährst für ${me.employer.name}`}</T></View>
-            <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Fahrten zu und rechnet mit den Auftraggebern ab.</T>
+            <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Lieferfahrten zu und bekommt die Auszahlung.</T>
           </Card>
         </>}
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
@@ -176,6 +179,8 @@ export default function Profile() {
           <List>
             <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
             <Row icon="chart" label="Meine Einnahmen" onPress={() => router.push('/driver/earnings')} />
+            <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
+            {!me.company && <Row icon="tag" label="Kurier-Abo (freiwillig)" right={<Soon long />} onPress={showWithdrawal() ? () => router.push('/driver/subscription') : undefined} />}
           </List>
           {!me.company && <>
             <T w="bold" size={18} color={C.navy}>Für ein Unternehmen fahren</T>
@@ -184,10 +189,11 @@ export default function Profile() {
         </>}
         <T w="bold" size={18} color={C.navy}>Verifizierung</T>
         <Card padded style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'rejected' ? 'alert' : 'ok'} size={22} color={d.verification === 'rejected' ? C.orange : C.green} /><T size={16}>Ausweis – <T w="bold" color={d.verification === 'rejected' ? C.orange : C.green}>{d.verification === 'rejected' ? 'Nicht bestätigt' : d.verification === 'incomplete' ? 'Fehlt' : 'Geprüft'}</T></T></View>
-          <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.selfieStatus === 'ok' ? 'ok' : 'pending'} size={22} color={d.selfieStatus === 'ok' ? C.green : C.disabled} /><T size={16}>Live-Selfie – {d.selfieStatus === 'ok' ? <T w="bold" color={C.green}>Geprüft</T> : 'Prüfung ausstehend'}</T></View>
-          <View style={{ flexDirection: 'row', gap: 12 }}><IconFill name={d.verification === 'verified' ? 'ok' : 'pending'} size={22} color={d.verification === 'verified' ? C.green : C.disabled} /><T size={16}>Fahrzeugdaten – {d.verification === 'verified' ? <T w="bold" color={C.green}>Geprüft</T> : 'In Prüfung'}</T></View>
-          {d.lastSelfieAt && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={20} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}
+          <CheckLine label="Ausweis" state={d.checks.id} />
+          <CheckLine label="Live-Selfie" state={d.checks.selfie} />
+          {d.checks.vehicle && <CheckLine label="Führerschein & Fahrzeug" state={d.checks.vehicle} />}
+          {['incomplete', 'rejected'].includes(d.verification) && !me.employer && <Button label="Unterlagen einreichen" kind="outline" onPress={() => router.push('/driver/onboarding')} />}
+          {d.lastSelfieAt && d.checks.selfie !== 'missing' && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={20} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}
         </Card>
         <T w="bold" size={18} color={C.navy}>Bewertungen</T>
         <Card onPress={() => router.push(`/reviews/${me.id}`)} accessibilityLabel="Bewertungen ansehen">

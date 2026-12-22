@@ -16,7 +16,7 @@ export const CONTRACT_TEXT = {
     lines: [
       'Kuriere schicken dir Angebote mit ihrem eigenen Preis. Du entscheidest, ob und welches du annimmst.',
       CONTRACT_SENTENCE,
-      'Den Lieferpreis zahlst du direkt an den Kurier. An BringMove geht nur die Servicegebühr, wenn du buchst.',
+      'Du zahlst erst beim Buchen: Lieferpreis plus Servicegebühr, zusammen über BringMove.',
     ],
   },
   offer: {

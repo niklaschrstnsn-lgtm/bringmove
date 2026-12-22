@@ -28,7 +28,6 @@ export default function RideComplete() {
   const o = q.data;
   if (!o) return <View style={{ flex: 1, backgroundColor: '#fff' }}><Loading /></View>;
   const e = o.earning ?? { price: o.price ?? 0, fee: 0, net: o.price ?? 0 };
-  const direct = o.settlement === 'direct';
   const rated = !!o.myRating || stars > 0;
   const rate = async (n: number) => { setStars(n); await run(() => post(`/orders/${id}/rating`, { stars: n })); };
   return (
@@ -36,21 +35,21 @@ export default function RideComplete() {
       <Confetti width={width} height={height} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 20, justifyContent: 'center', gap: 6, paddingVertical: 12 }}>
         <SuccessCheck size={height < 720 ? 80 : 104} />
-        <FadeIn delay={500}><T w="extrabold" size={30} color={C.navy} center style={{ letterSpacing: -0.6, lineHeight: 36 }}>Fahrt abgeschlossen!</T></FadeIn>
+        <FadeIn delay={500}><T w="extrabold" size={30} color={C.navy} center style={{ letterSpacing: -0.6, lineHeight: 36 }}>Lieferfahrt abgeschlossen!</T></FadeIn>
         <FadeIn delay={620}><T size={16} color={C.muted} center>{o.title} · {short(o.pickup.district)} → {short(o.drop.district)}</T></FadeIn>
         <FadeIn delay={800} style={{ alignSelf: 'stretch', marginTop: 18 }}>
           <Card padded style={{ alignItems: 'center', gap: 4 }}>
-            <T size={14} color={C.muted}>{direct ? 'Vereinbarter Lieferpreis' : 'Dein Verdienst'}</T>
-            <CountUp value={e.net} delay={900} duration={1300} format={n => `${direct ? '' : '+'}${money(n)}`} style={{ fontFamily: F.extrabold, fontSize: height < 720 ? 38 : 44, color: C.green, letterSpacing: -1 }} />
-            {direct ? <T size={14} center>{`Den rechnest du direkt mit ${o.customer?.name ?? 'dem Auftraggeber'} ab, falls noch nicht geschehen. BringMove behält nichts ein.`}</T> : <View style={{ alignSelf: 'stretch', gap: 6, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Auftragspreis</T><T>{money(e.price)}</T></View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Vermittlungsprovision</T><T>−{money(e.fee)}</T></View>
-            </View>}
+            <T size={14} color={C.muted}>Dein Verdienst</T>
+            <CountUp value={e.net} delay={900} duration={1300} format={n => `+${money(n)}`} style={{ fontFamily: F.extrabold, fontSize: height < 720 ? 38 : 44, color: C.green, letterSpacing: -1 }} />
+            <View style={{ alignSelf: 'stretch', gap: 6, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Lieferpreis</T><T>{money(e.price)}</T></View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Provision BringMove{week.data ? ` (${week.data.feePercent} %)` : ''}</T><T>−{money(e.fee)}</T></View>
+            </View>
           </Card>
         </FadeIn>
         {week.data && <FadeIn delay={1100} style={{ alignSelf: 'stretch' }}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 16, padding: 14 }}>
-            <IconFill name="info" size={22} /><T style={{ flex: 1 }}>Diese Woche: <T w="bold">{money(week.data.week.total)}</T> aus {week.data.week.rides} Fahrt{week.data.week.rides === 1 ? '' : 'en'}</T></View>
+            <IconFill name="info" size={22} /><T style={{ flex: 1 }}>Diese Woche: <T w="bold">{money(week.data.week.total)}</T> aus {week.data.week.rides} Lieferfahrt{week.data.week.rides === 1 ? '' : 'en'}</T></View>
         </FadeIn>}
         <FadeIn delay={1250} style={{ alignItems: 'center', gap: 6, marginTop: 10 }}>
           <T w="semibold" color={C.navy}>{rated ? 'Danke für deine Bewertung!' : `Wie war es mit ${o.customer?.name ?? 'dem Kunden'}?`}</T>
@@ -59,7 +58,7 @@ export default function RideComplete() {
       </ScrollView>
       <FadeIn delay={1400} style={{ paddingHorizontal: 20, gap: 4 }}>
         <Button label="Nächsten Auftrag finden" onPress={() => router.replace('/driver')} />
-        <Button label="Einnahmen ansehen" kind="link" onPress={() => router.replace('/driver/earnings')} />
+        <Button label="Verdienst ansehen" kind="link" onPress={() => router.replace('/driver/earnings')} />
       </FadeIn>
     </View>
   );

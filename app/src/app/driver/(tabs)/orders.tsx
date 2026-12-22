@@ -25,15 +25,15 @@ export default function DriverOrders() {
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: seg === 'history' });
-  const title = seg === 'near' ? 'Transportaufträge\nin deiner Nähe' : seg === 'offers' ? 'Meine Angebote' : 'Meine Fahrten';
-  const sub = seg === 'near' ? (everywhere ? 'Alle Aufträge im Servicegebiet' : `Im Umkreis von ${area?.radiusKm ?? 10} km${area?.baseDistrict ? ` um ${short(area.baseDistrict)}` : ''}`) : seg === 'offers' ? 'Abgegebene Angebote und ihr Status' : `${me?.driver?.completedRides ?? 0} abgeschlossene Fahrten`;
+  const title = seg === 'near' ? 'Transportaufträge\nin deiner Nähe' : seg === 'offers' ? 'Meine Angebote' : 'Meine Lieferfahrten';
+  const sub = seg === 'near' ? (everywhere ? 'Alle Aufträge im Servicegebiet' : `Im Umkreis von ${area?.radiusKm ?? 10} km${area?.baseDistrict ? ` um ${short(area.baseDistrict)}` : ''}`) : seg === 'offers' ? 'Abgegebene Angebote und ihr Status' : `${me?.driver?.completedRides ?? 0} abgeschlossene Lieferfahrten`;
   let hist = rides.data ?? [];
   if (filter === 'Abgeschlossen') hist = hist.filter(o => o.status === 'delivered');
   if (filter === 'Storniert') hist = hist.filter(o => o.status === 'cancelled');
   if (filter === 'Problem/Klärung') hist = hist.filter(o => cases.data?.some(c => c.orderId === o.id));
   return (
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
-      <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: 'In der Nähe' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Fahrten' }]} />
+      <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: 'In der Nähe' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Lieferfahrten' }]} />
       {seg === 'near' && <>
         <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -67,7 +67,7 @@ export default function DriverOrders() {
             <View style={{ flex: 1, gap: 4 }}><T w="bold" size={18} color={C.navy}>{o.title}</T><T w="semibold">{dmy(o.times.delivered ?? o.times.cancelled ?? o.createdAt)}</T><T size={14}>{short(o.pickup.district)} → {short(o.drop.district)}</T>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>{o.status === 'delivered' ? <Chip label="Abgeschlossen" /> : <Chip label="Storniert" tone="grey" />}{o.status === 'delivered' && o.price != null && <T w="bold" color={C.navy}>{money(o.price)}</T>}</View>
               {!!o.customerRating && <Stars value={o.customerRating} size={17} />}</View></Card>
-        )) : <Empty icon="wheel" title="Keine Fahrten" text="Für diesen Filter gibt es keine Fahrten." />}
+        )) : <Empty icon="wheel" title="Keine Lieferfahrten" text="Für diesen Filter gibt es keine Lieferfahrten." />}
       </>}
     </Screen>
   );

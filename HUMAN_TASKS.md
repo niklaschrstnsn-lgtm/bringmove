@@ -12,7 +12,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ### H-01 · Zahlungsanbieter: Mollie Connect for Marketplaces (entschieden 10.12.2026 – Stripe hat abgelehnt)
 - **Priorität:** hoch (blockiert Start mit echtem Geld)
-- **Neu seit 21.12.2026 (Branch `design/neues-app-design`):** Für Transporte reicht ein **normales Mollie-Geschäftskonto**, weil nur die 2,99 € Servicegebühr über BringMove laufen. „Connect for Marketplaces“ und „Delayed routing“ (unten) braucht erst wieder der Marktplatz.
+- **Stand 22.12.2026 (Branch `design/neues-app-design`):** Der Gesamtbetrag (Lieferpreis + 2,99 €) läuft wieder über BringMove, 8 % Provision, Trinkgeld 100 % an den Kurier. Dafür ist **Mollie Connect for Marketplaces** nötig, ein normales Geschäftskonto reicht nicht.
 - **Warum:** BringMove darf Kundengeld nicht selbst annehmen und weiterleiten (ZAG, `docs/LEGAL_CHECKLIST.md` R-6). Mollie Connect for Marketplaces teilt Zahlungen auf (Plattform / Verkäufer / Fahrer) und hält den Anteil bis zum Erhalt zurück („Delayed routing“, bis 90 Tage). Verkäufer und Fahrer richten ihr Konto bei Mollie ein (Identität + IBAN liegen bei Mollie).
 - **Schritte:** 1) Auf mollie.com ein Geschäftskonto anlegen und die Prüfung abschließen. 2) Bei Mollie „Connect for Marketplaces“ und „Delayed routing“ beantragen (Formular bzw. Ansprechpartner bei Mollie). 3) Mir Bescheid geben – den **Test**-API-Schlüssel trägst du über das sichere Formular ein, das ich dir dann zeige (nie in den Chat).
 - **Optional:** Bei Stripe nach dem Grund der Ablehnung fragen.
@@ -88,6 +88,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ### H-13 · Plattformbetreiber-Meldung (DAC7) beim BZSt
 - **Priorität:** später (vor dem ersten meldepflichtigen Jahr mit Marktplatz-Verkäufen, siehe `docs/MASTERPLAN.md`)
+- **Neue Frage (22.12.2026):** Die Schwelle 30 Vorgänge / 2.000 € steht in § 4 Abs. 5 Nr. 4 PStTG beim Verkauf von **Waren**. Müssen Kuriere (Dienstleistung) schon ab dem ersten Auftrag gemeldet werden, und welche Angaben fehlen uns dafür? BringMove zählt vorsorglich alle Anbieter (Konsole → Auszahlungen → Jahressummen), meldet aber nichts automatisch.
 - **Schritte:** Mit Steuerberater klären, ob/ab wann BringMove meldepflichtig ist; Registrierung im BZSt-Portal.
 - **Status:** Offen
 

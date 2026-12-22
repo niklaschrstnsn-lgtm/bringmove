@@ -48,7 +48,7 @@ export default function Help() {
       <List>
         <Row icon="doc" label="Impressum" onPress={() => openLegal('impressum')} />
         <Row icon="shield" label="Datenschutzerklärung" onPress={() => openLegal('datenschutz')} />
-        {termsLive && <Row icon="doc" label="AGB" onPress={() => openLegal('agb')} />}
+        {termsLive ? <Row icon="doc" label="AGB" onPress={() => openLegal('agb')} /> : <Row icon="doc" label="AGB" value="Entwurf – gelten noch nicht" />}
       </List>
       <Button label="Zurück zur Startseite" kind="outline" onPress={() => router.replace('/')} />
     </HelpScreen>

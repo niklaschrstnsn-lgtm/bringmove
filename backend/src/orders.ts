@@ -1,5 +1,6 @@
 /* Auftrags-Logik: Status-Maschine, Angebote, Codes, Verspätung, Stornierung, Bewertung */
 import { all, one, run, tx, id, now, type Row } from './db.ts';
+import { assertNoContact } from './contact.ts';
 import { config } from './config.ts';
 import { isPrivateFile } from './files.ts';
 import {
@@ -11,7 +12,7 @@ import { notify, postMessage, sendSms } from './messaging.ts';
 import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { orderMoney } from './refunds.ts';
-import { authorizeOrder, chargeService, captureOrder, releaseOrder, paymentOut } from './payments.ts';
+import { authorizeOrder, captureOrder, releaseOrder, paymentOut, paymentConfirmed } from './payments.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { avatarUrlOf, bioOf } from './profile.ts';
@@ -21,7 +22,7 @@ import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
 import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
-import { customerCents, orderCustomerCents, serviceCents, serviceCentsFor, costGuideCents, directMode, isDirect } from './pricing.ts';
+import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
@@ -108,8 +109,7 @@ export function orderView(o: Row, auth: Auth) {
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
     weight: o.weight ?? null, ad: o.ad_url ? { url: o.ad_url, site: adSite(new URL(o.ad_url).hostname) } : null,
     notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o), assembly: assemblyOut(o), issue: issueOut(o),
-    // Abrechnung: 'direct' = Lieferpreis direkt an den Kurier, über BringMove nur die Servicegebühr; 'platform' = frühere Aufträge
-    settlement: isDirect(o) ? 'direct' : 'platform',
+    // Preisbestandteile: Lieferpreis des Kuriers und (für den Auftraggeber) die Servicegebühr
     ...(o.price_cents == null ? {} : { deliveryPrice: o.price_cents / 100, ...(isOwner || auth.role === 'admin' ? { serviceFee: (o.service_cents ?? 0) / 100 } : {}) }),
     // Kunde (und Admin): Gesamtpreis inkl. Servicegebühr; Fahrer: sein eigener Preis
     price: o.price_cents == null ? null : (isOwner || auth.role === 'admin' ? orderCustomerCents(o)! : o.price_cents) / 100,
@@ -139,9 +139,11 @@ export function orderView(o: Row, auth: Auth) {
       payment: paymentOut(o.id),
     });
   } else if (isDriver) {
+    // Genaue Adresse, Verkäufer-Kontakt und Kundenname erst nach bestätigter Zahlung
+    const released = paymentConfirmed(o.id);
     Object.assign(base, {
-      pickup: { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: codeVia(o) },
-      drop: afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
+      pickup: released ? { street: o.pickup_street, zip: o.pickup_zip, district: o.pickup_district, sellerName: o.seller_name || null, sellerPhone: o.seller_phone || null, codeVia: codeVia(o) } : { zip: o.pickup_zip, district: o.pickup_district },
+      drop: released && afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
       customer: { id: o.customer_id, name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
       deliveryCodeLength: String(o.delivery_code).length, // ältere Aufträge: 6 Stellen
@@ -217,7 +219,7 @@ export function priceHintFor(o: Row, helpers = o.helpers ?? 0): [number, number]
   return [lo + extra, hi + extra];
 }
 /** Richtwert für Kunden vor dem Veröffentlichen (ohne Anmeldung): gleiche Rechnung wie für Fahrer, als Endpreis in Cent
- *  (Fahrerpreis + Servicepauschale). Unvollständige Angaben (z. B. noch keine PLZ) zählen einfach nicht mit. */
+ *  (Fahrerpreis + Servicegebühr). Unvollständige Angaben (z. B. noch keine PLZ) zählen einfach nicht mit. */
 export function estimateFor(b: Record<string, any>, serviceCents: number) {
   const size = SIZES.includes(b.size) ? b.size : 'M';
   const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
@@ -231,8 +233,9 @@ export function estimateFor(b: Record<string, any>, serviceCents: number) {
 export function createOrder(auth: Auth, b: Record<string, any>) {
   // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
   const u = one('SELECT phone_verified FROM users WHERE id = ?', auth.userId)!;
-  if (!u.phone_verified) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
+  if (config.contactCheck && !u.phone_verified) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
   const title = str(b, 'title', { max: 80 }); checkTitle(title);
+  assertNoContact(title, 'der Bezeichnung'); assertNoContact(str(b, 'notes', { optional: true, max: 300 }) || '', 'den Hinweisen'); // sehen alle Kuriere vor der Buchung
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
   const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
   // Warenwert ist optional (0 = keine Angabe); eine Obergrenze gilt nur, wenn MAX_VALUE_CENTS > 0
@@ -277,8 +280,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   return getOrder(oid);
 }
 
-/** Preis in Mitteilungen an Kunden: Lieferpreis; im früheren Modell der Endpreis inkl. Pauschale */
-const offerPrice = (cents: number) => (directMode() ? `${money(cents)} Lieferpreis` : money(customerCents(cents)));
+/** Preis in Mitteilungen an Kunden: immer der Gesamtpreis inkl. Servicegebühr */
+const offerPrice = (cents: number) => `${money(customerCents(cents))} inkl. Servicegebühr`;
 /** Höchstbetrag nur als Schutz vor Tippfehlern – sonst sind Preise frei */
 export const PRICE_INPUT_MAX_EUR = 2000;
 /** Wunschpreis des Kunden (Lieferpreis ohne Servicegebühr): optional, frei wählbar, auf 0,50 € gerundet.
@@ -313,14 +316,12 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Rec
 
 /** Auftrag mit einem Angebot bestätigen: übrige Angebote ablehnen, Chat starten, Abholcode an den Verkäufer */
 function confirmWithOffer(o: Row, f: Row, eventText: string) {
-  // Über BringMove läuft nur die Servicegebühr; den Lieferpreis rechnen beide direkt ab. Scheitert die Zahlung, bleibt alles offen.
-  const direct = directMode();
-  if (direct) chargeService(o.id, o.customer_id, serviceCentsFor(f.price_cents)); else authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents));
+  authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents)); // Gesamtbetrag über die Plattform; scheitert die Zahlung, bleibt alles offen
   const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
-    // Servicegebühr und Abrechnungsart werden bei Bestätigung festgeschrieben – spätere Änderungen gelten nur für neue Buchungen
-    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, fee_percent = ?, settlement = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCentsFor(f.price_cents), direct ? 0 : config.platformFeePercent, direct ? 'direct' : null, now(), o.id);
+    // Servicegebühr und Provisionssatz werden bei Bestätigung festgeschrieben – spätere Änderungen gelten nur für neue Buchungen
+    run(`UPDATE orders SET status = 'confirmed', driver_id = ?, price_cents = ?, service_cents = ?, fee_percent = ?, confirmed_at = ?, reopened = 0 WHERE id = ?`, f.driver_id, f.price_cents, serviceCents(), config.platformFeePercent, now(), o.id);
     // Vereinbart ist die Helferzahl aus dem Angebot
     if (f.helpers != null) run('UPDATE orders SET helpers = ? WHERE id = ?', f.helpers, o.id);
     run('UPDATE orders SET mode = ? WHERE id = ?', f.mode ?? 'car', o.id);
@@ -349,7 +350,7 @@ function directForDriver(auth: Auth, orderId: string) {
 export function acceptDirect(auth: Auth, orderId: string) {
   assertCanWork(auth.userId, false);
   const o = directForDriver(auth, orderId);
-  if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Fahrt. Lehne die Buchung ab oder schreib dem Kunden.');
+  if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt. Lehne die Buchung ab oder schreib dem Kunden.');
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
   const fid = id('f');
   const mode = fittingModes(driverRow(auth.userId)!, o, tripKm(o))[0] ?? 'car';
@@ -386,7 +387,7 @@ export function cancelByCustomer(auth: Auth, orderId: string) {
   return getOrder(orderId);
 }
 
-/** Team nimmt einen gemeldeten Auftrag heraus (moderation.ts) – nur vor der Abholung; gezahlte Servicegebühr wird erstattet */
+/** Team nimmt einen gemeldeten Auftrag heraus (moderation.ts) – nur vor der Abholung; die vorgemerkte Zahlung wird freigegeben */
 export function blockOrder(orderId: string, reason: string) {
   const o = getOrder(orderId);
   if (!['open', 'confirmed'].includes(o.status)) fail(409, 'state', 'Nach Beginn der Abholung kann der Auftrag nicht mehr gesperrt werden. Sperre bei Bedarf das Konto.');
@@ -462,12 +463,12 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
 const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM offers WHERE order_id = ? AND driver_id = ?', orderId, uid)?.status;
 
 export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
-  if (employerOf(auth.userId)) fail(403, 'employee', 'Angebote gibt dein Unternehmen ab. Du bekommst Fahrten zugewiesen.');
+  if (employerOf(auth.userId)) fail(403, 'employee', 'Angebote gibt dein Unternehmen ab. Du bekommst Lieferfahrten zugewiesen.');
   assertCanWork(auth.userId);
   const o = getOrder(orderId);
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
   if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');
-  if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Fahrt.');
+  if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt.');
   const fits = fittingModes(driverRow(auth.userId)!, o, tripKm(o));
   if (!fits.length) fail(409, 'mode_mismatch', 'Dieser Auftrag passt nicht zu deiner Transportart oder deinem Fahrzeug.');
   const mode = b.mode == null || b.mode === '' ? fits[0] : String(b.mode) as Mode;
@@ -608,12 +609,11 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
     run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, now(), orderId);
     event(orderId, 'Übergabe bestätigt – Auftrag abgeschlossen');
   });
-  captureOrder(orderId); // nur frühere Aufträge: Gesamtbetrag einziehen
-  // Direktzahlung: kein Verdienst über BringMove zu buchen – der Lieferpreis geht direkt an den Kurier
-  const direct = isDirect(o), earning = direct ? o.price_cents as number : bookEarning(orderId);
+  captureOrder(orderId); // Zahlung einziehen
+  const earning = bookEarning(orderId); // Lieferpreis abzüglich Vermittlungsprovision
   emitOrder(orderId, 'delivered');
   notify(o.customer_id, { orderId, type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
-  notify(auth.userId, { orderId, type: 'delivered', title: 'Fahrt abgeschlossen', body: direct ? `${o.title} wurde übergeben. Den vereinbarten Lieferpreis (${money(earning)}) rechnest du direkt mit dem Auftraggeber ab.` : `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });
+  notify(auth.userId, { orderId, type: 'delivered', title: 'Lieferfahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });
   return getOrder(orderId);
 }
 export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>) {
@@ -634,15 +634,14 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
     // zuvor abgelehnte Angebote werden wieder gültig
     run(`UPDATE offers SET status = 'pending', updated_at = ? WHERE order_id = ? AND status = 'rejected'`, now(), orderId);
-    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, fee_percent = NULL, settlement = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
+    run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, fee_percent = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
   });
   releaseOrder(orderId);
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
   notifyNearby(getOrder(orderId), 'reopened', auth.userId); // wieder frei → Kuriere im Umkreis informieren
-  const feeBack = isDirect(o) ? ' Die Servicegebühr bekommst du zurück.' : '';
-  notify(o.customer_id, { orderId, type: 'driver_cancelled', title: 'Kurier hat storniert – deine Anfrage ist wieder offen', body: n ? `Du kannst ein anderes gültiges Angebot auswählen.${feeBack}` : `Wir informieren dich, sobald neue Angebote eingehen.${feeBack}`, link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
+  notify(o.customer_id, { orderId, type: 'driver_cancelled', title: 'Kurier hat storniert – deine Anfrage ist wieder offen', body: n ? `Du kannst ein anderes gültiges Angebot auswählen.` : `Wir informieren dich, sobald neue Angebote eingehen.`, link: n ? { screen: 'customer/offers', params: { id: orderId } } : undefined, important: true });
   return getOrder(orderId);
 }
 

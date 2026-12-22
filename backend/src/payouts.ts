@@ -8,7 +8,6 @@ import { notify } from './messaging.ts';
 import { uploadUrl } from './orders.ts';
 import { companyName } from './company.ts';
 import { earningCounts, earningForBalance, orderMoney, consentedOffsets, settleOffsets, reopenOffsets, claimsOf, payoutParts } from './refunds.ts';
-import { directMode } from './pricing.ts';
 import { paymentBasis, BASIS_LABEL, type PaymentBasis } from './payments.ts';
 import { audit, type Staff } from './staff.ts';
 import { sepaKeyStatus, sealSepaExport, openSepaExport, sha256 } from './sepa-crypto.ts';
@@ -83,27 +82,21 @@ export function account(uid: string) {
 
 export function earningsOverview(auth: Auth, weekOffset = 0) {
   const { available, notPayable, guarded, held, inReview, rows } = balance(auth.userId);
-  // Fahrten mit Direktzahlung: nur zur Übersicht (vereinbarter Lieferpreis) – BringMove weiß nicht, ob und wie gezahlt wurde
-  const directRows = all(`SELECT id, title, image, price_cents, delivered_at FROM orders WHERE driver_id = ? AND status = 'delivered' AND settlement = 'direct' ORDER BY delivered_at DESC`, auth.userId);
-  const agreed: { delivered_at: number; net: number }[] = [...rows as any[], ...directRows.map(r => ({ delivered_at: r.delivered_at, net: r.price_cents }))];
   // aktuelle Woche (Mo–So, Berliner Zeit)
   const today = berlinDate();
   const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
   const monday = addDays(today, -dow - 7 * Math.max(0, Math.min(52, weekOffset)));
   const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(monday, i), amount: 0, rides: 0 }));
-  for (const r of agreed) {
+  for (const r of rows) {
     const d = berlinDate(r.delivered_at); const slot = days.find(x => x.date === d);
     if (slot) { slot.amount += r.net / 100; slot.rides++; }
   }
   const lastWeekStart = addDays(monday, -7);
-  const lastWeek = agreed.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
+  const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
   // Trinkgeld (tips.ts): 100 % an den Kurier, getrennt vom Verdienst – wird mit Mollie direkt weitergeleitet, nicht über die Auszahlung
   const tipRows = all(`SELECT t.amount_cents, t.created_at, t.test, o.title FROM order_tips t JOIN orders o ON o.id = t.order_id WHERE t.driver_id = ? ORDER BY t.created_at DESC LIMIT 50`, auth.userId);
   const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test })) };
   return {
-    settlement: config.settlement,
-    direct: { total: directRows.reduce((s, r) => s + r.price_cents, 0) / 100, rides: directRows.length,
-      items: directRows.slice(0, 30).map(r => ({ orderId: r.id, title: r.title, image: uploadUrl(r.image), price: r.price_cents / 100, at: r.delivered_at })) },
     tips,
     available: available / 100, held: held / 100, inReview: inReview / 100, notPayable: notPayable / 100, guarded,
     // Mit ausdrücklicher Zustimmung zur Verrechnung vorgemerkt (wird bei der nächsten Auszahlung abgezogen)
@@ -124,16 +117,13 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
 }
 
 /* ---------- Konto verbinden ---------- */
-/** Neue Buchungen laufen ohne Geld für Kuriere über BringMove → keine Bankdaten erfassen, keine Auszahlungen anlegen */
-const noBankData = () => { if (directMode()) fail(410, 'direct_payment', 'BringMove speichert keine Bankdaten von Kurieren. Den Lieferpreis rechnest du direkt mit dem Auftraggeber ab.'); };
-/** Früher gespeichertes Auszahlungskonto löschen (nicht während einer laufenden Auszahlung) */
+/** Auszahlungskonto löschen (nicht während einer laufenden Auszahlung) */
 export function deleteAccount(auth: Auth) {
   if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Während eine Auszahlung läuft, kannst du die Bankdaten nicht löschen.');
   run('DELETE FROM payout_accounts WHERE user_id = ?', auth.userId);
   return { account: null };
 }
 export function setAccount(auth: Auth, b: Record<string, any>) {
-  noBankData();
   const u = one('SELECT first_name, last_name, password_hash FROM users WHERE id = ?', auth.userId)!;
   if (!verifyPassword(String(b.password ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Bitte bestätige mit deinem Passwort.');
   const holder = str(b, 'holder', { min: 3, max: 70 });
@@ -154,14 +144,13 @@ export function setAccount(auth: Auth, b: Record<string, any>) {
 
 /* ---------- Auszahlung ---------- */
 export function requestPayout(auth: Auth) {
-  noBankData();
   const acc = one('SELECT * FROM payout_accounts WHERE user_id = ?', auth.userId) ?? fail(400, 'no_account', 'Bitte verbinde zuerst dein Auszahlungskonto.');
   return tx(() => {
     if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Es läuft bereits eine Auszahlung.');
     const { available, notPayable, guarded, rows } = balance(auth.userId);
     // Auszahlungsschutz: Testverdienst bzw. Verdienst ohne echte Kundenzahlung ist nicht auszahlbar (vor der Mindestbetrags-Prüfung)
     if (guarded && notPayable > 0 && available < config.minPayoutCents)
-      fail(400, 'test_earnings', `${money(notPayable)} stammen aus Testfahrten oder Fahrten ohne echte Kundenzahlung und sind nicht auszahlbar.`);
+      fail(400, 'test_earnings', `${money(notPayable)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.`);
     // Nur Rückforderungen, denen der Fahrer ausdrücklich zugestimmt hat, werden verrechnet – nie automatisch
     const offsets: { id: string; cents: number }[] = [];
     let room = Math.max(0, available);
@@ -188,7 +177,7 @@ export function requestPayout(auth: Auth) {
       rest -= take;
     }
     // Mit Schutz darf kein nicht zugeordneter Rest entstehen: dann bricht der Antrag ab (Transaktion wird zurückgerollt)
-    if (rest !== 0 && guarded) fail(409, 'unassigned', 'Die Auszahlung konnte nicht vollständig echten Fahrten zugeordnet werden. Bitte wende dich an den Support.');
+    if (rest !== 0 && guarded) fail(409, 'unassigned', 'Die Auszahlung konnte nicht vollständig echten Lieferfahrten zugeordnet werden. Bitte wende dich an den Support.');
     if (rest !== 0) run(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) VALUES (?, NULL, 'unassigned', ?, ?)`, pid, rest, now());
     for (const x of offsets) run(`INSERT INTO payout_items (payout_id, order_id, claim_id, kind, amount_cents, created_at) VALUES (?, (SELECT order_id FROM driver_claims WHERE id = ?), ?, 'claim_offset', ?, ?)`, pid, x.id, x.id, x.cents, now());
     settleOffsets(auth.userId);
@@ -220,13 +209,13 @@ export function payoutCheck(p: Row): { ok: boolean; reasons: BlockReason[] } {
   const items = all('SELECT * FROM payout_items WHERE payout_id = ? ORDER BY id', p.id);
   const earning = items.filter(i => i.kind === 'earning'), offsets = items.filter(i => i.kind === 'claim_offset');
   // Bedingung 1: kein nicht zugeordneter Posten
-  if (items.some(i => i.kind === 'unassigned')) reasons.push({ code: 'unassigned', label: 'Betrag nicht vollständig Fahrten zugeordnet' });
+  if (items.some(i => i.kind === 'unassigned')) reasons.push({ code: 'unassigned', label: 'Betrag nicht vollständig Lieferfahrten zugeordnet' });
   // Vorzeichenregeln (beschädigte oder künftig falsch geschriebene Daten → „unklar“)
   if (earning.some(i => i.amount_cents < 0) || offsets.some(i => i.amount_cents <= 0) || items.some(i => i.kind === 'unassigned' && i.amount_cents !== 0) || !(p.amount_cents > 0))
     reasons.push({ code: 'unklar', label: 'unklar – unzulässige Beträge in der Auszahlung' });
   // Bedingung 2: jeder Verdienstposten über 0 gehört zu einer Fahrt mit echter Kundenzahlung
   for (const i of earning.filter(i => i.amount_cents > 0)) {
-    const b = i.order_id ? paymentBasis(i.order_id) : { basis: 'unklar' as PaymentBasis, reason: 'unklar – Posten ohne Fahrt' };
+    const b = i.order_id ? paymentBasis(i.order_id) : { basis: 'unklar' as PaymentBasis, reason: 'unklar – Posten ohne Lieferfahrt' };
     if (b.basis !== 'echt') reasons.push({ code: b.basis, label: b.reason, orderId: i.order_id ?? undefined });
   }
   // Bedingung 3: Summe der Verdienstposten = Auszahlungsbetrag + Verrechnung, auf den Cent
@@ -240,7 +229,7 @@ export function payoutCheck(p: Row): { ok: boolean; reasons: BlockReason[] } {
 /** Steht diese (beantragte) Auszahlung schon in einem früheren Export? → Nachrichtenkennung, sonst null (Plan 2.8.5a Nr. 5) */
 const exportConflictOf = (pid: string) => (one(`SELECT e.msg_id FROM sepa_export_items i JOIN sepa_exports e ON e.id = i.export_id WHERE i.payout_id = ?`, pid)?.msg_id as string | undefined) ?? null;
 
-const reasonText = (r: BlockReason[]) => r.map(x => x.label + (x.orderId ? ` (Fahrt ${x.orderId})` : '')).join('; ');
+const reasonText = (r: BlockReason[]) => r.map(x => x.label + (x.orderId ? ` (Lieferfahrt ${x.orderId})` : '')).join('; ');
 
 /** Statuswechsel durch das Team – serverseitige Regeln (Plan 2.9), bedingter Wechsel in einer Transaktion (2.6), eigenes Protokoll (2.7) */
 export function setPayoutStatus(pid: string, status: 'processing' | 'paid' | 'failed', reason?: string, actor: Staff | null = null, expected?: string) {

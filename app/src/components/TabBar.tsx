@@ -3,7 +3,7 @@
  * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
  * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz/Dienstleistungen „Bald“).
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
- * Kuriere: Start · Aufträge · „Meine Fahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
+ * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +34,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   ] : [
     { name: 'index', label: 'Start', icon: 'home', fill: 'home' },
     { name: 'orders', label: 'Aufträge', icon: 'box' },
-    { name: 'ride', label: 'Meine\nFahrt', icon: 'wheel' },
+    { name: 'ride', label: 'Lieferfahrt', icon: 'wheel' },
     market ? { name: 'market', label: 'Markt', icon: 'tag' } : { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
   ];
@@ -81,7 +81,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     </View>
     <Sheet visible={pick} onClose={() => setPick(false)} title="Was möchtest du machen?">
       <T color={C.muted}>Wähle aus, wie BringMove dir helfen soll.</T>
-      <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – verifizierte Kuriere und Nachbarn aus deiner Nähe holen es ab und bringen es dir." onPress={() => choose('/customer/request')} />
+      <Choice icon="truck" main title="Transport anfragen" text="Du hast etwas gekauft oder willst etwas bringen lassen – Kuriere aus deiner Region holen es ab und bringen es dir. Ausweis und Selfie jedes Kuriers werden geprüft." onPress={() => choose('/customer/request')} />
       {market && <>
         <Choice icon="tag" title="Artikel verkaufen" text="Stell deinen Gegenstand auf den BringMove-Marktplatz – auf Wunsch mit Lieferung." onPress={() => choose('/market/sell')} />
         <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />

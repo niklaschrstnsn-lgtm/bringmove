@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
 import { Linking, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ReportButton } from '@/components/Legal';
+import { PriceBreakdown, ReportButton } from '@/components/Legal';
+import { TipCard } from '@/components/Tip';
 import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
@@ -40,7 +41,7 @@ export default function OrderDetail() {
         {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
       {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
-        <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtkosten <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
+        <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtpreis <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
         <T size={13} color={C.muted}>Kann der Kurier nicht, wird deine Anfrage automatisch für alle Kuriere in der Nähe sichtbar.</T>
         <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
       {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
@@ -49,9 +50,9 @@ export default function OrderDetail() {
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : o.cancelledBy === 'staff' ? 'Dieser Auftrag wurde von unserem Team beendet.' : 'Dieser Auftrag wurde storniert.'}</Info>}
       {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
-        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.settlement === 'direct' ? o.deliveryPrice ?? o.price : o.price)}</T>}
-          {o.payment && <T size={13} color={o.payment.status === 'captured' ? C.green : C.muted}>{o.settlement === 'direct' ? `Servicegebühr ${money(o.serviceFee ?? 0)}${o.payment.test ? ' (Testzahlung)' : ''}` : o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
-      {d && o.settlement === 'direct' && o.status !== 'cancelled' && <Info>{`Lieferpreis ${money(o.deliveryPrice ?? 0)}: Den zahlst du direkt an ${firstName(d.name)}, z. B. bar bei der Übergabe, per PayPal oder Überweisung. Klärt das am besten vorher im Chat. Ein Trinkgeld gibst du ebenfalls direkt.`}</Info>}
+        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
+          {o.payment && <T size={13} color={o.payment.status === 'captured' ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
+      {d && o.price != null && o.status !== 'cancelled' && <PriceBreakdown total={o.price} partner={d.name} fee={o.serviceFee} />}
       {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
         <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{d.rating ? <><Stars value={d.rating} size={14} /><T size={14}>{rating(d.rating)}</T></> : <T size={14} color={C.muted}>Neu bei BringMove</T>}</View><T size={13} color={C.muted}>{vehicleText(d, o.mode)}</T></View>
         {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}
@@ -74,6 +75,7 @@ export default function OrderDetail() {
       {o.status === 'in_transit' && <Button label="Live-Standort anzeigen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
+      {o.status === 'delivered' && <TipCard o={o} test={o.payment?.test} />}
       {o.status === 'delivered' && !o.myRating && <Button label="Kurier bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
@@ -81,7 +83,7 @@ export default function OrderDetail() {
       {(o.status === 'confirmed' || (o.issue?.stage === 'pickup' && !o.issue.resolved && o.status === 'at_pickup')) && <LinkBtn label="Auftrag stornieren" color={C.red} onPress={() => setCancel(true)} />}
       {['delivered', 'cancelled', 'expired'].includes(o.status) && <Button label="Ähnlichen Transport erneut anfragen" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { from: o.id } })} />}
       <Sheet visible={cancel} onClose={() => setCancel(false)} title={o.status === 'open' ? (o.direct?.waiting ? 'Buchung zurückziehen?' : 'Anfrage zurückziehen?') : 'Auftrag stornieren?'} actions={<><Button label="Stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: o.status === 'open' ? (o.direct?.waiting ? 'Buchung zurückgezogen' : 'Anfrage zurückgezogen') : 'Auftrag storniert' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
-        <T>{o.status === 'open' ? (o.direct?.waiting ? 'Die Buchung wird zurückgezogen. Es entstehen keine Kosten.' : 'Die Anfrage wird zurückgezogen, Kuriere können nicht mehr anbieten. Es entstehen keine Kosten.') : `Bis zur Abholung ist die Stornierung kostenlos${o.settlement === 'direct' ? ', die Servicegebühr bekommst du zurück' : ''}. ${d?.name ?? 'Der Kurier'} wird informiert.`}</T>
+        <T>{o.status === 'open' ? (o.direct?.waiting ? 'Die Buchung wird zurückgezogen. Es entstehen keine Kosten.' : 'Die Anfrage wird zurückgezogen, Kuriere können nicht mehr anbieten. Es entstehen keine Kosten.') : `Bis zur Abholung ist die Stornierung kostenlos${o.price ? ', der ganze Betrag wird freigegeben' : ''}. ${d?.name ?? 'Der Kurier'} wird informiert.`}</T>
       </Sheet>
     </Screen>
   );

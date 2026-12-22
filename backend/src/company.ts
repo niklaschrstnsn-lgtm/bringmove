@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { one, all, run, now } from './db.ts';
 import { fail, str, num } from './domain.ts';
 import { requireAuth } from './auth.ts';
+import { recordConfirmations } from './trade.ts';
 import { addDocument } from './documents.ts';
 
 export const LEGAL_FORMS = ['Einzelunternehmen', 'GbR', 'e.K.', 'OHG', 'KG', 'GmbH', 'UG (haftungsbeschränkt)', 'GmbH & Co. KG', 'AG'] as const;
@@ -99,6 +100,7 @@ export function saveCompanyDetails(uid: string, b: Body) {
     str(b, 'name', { optional: true, min: 2, max: 100 }) || c!.name, form, str(b, 'street', { min: 3, max: 120 }), zip, str(b, 'city', { min: 2, max: 60 }),
     vat, taxNo, needsRegister ? registerNo : null, needsRegister ? registerCourt : null,
     num(b, 'fleetSize', 1, 500), heavy ? 1 : 0, heavy ? licenseNo : null, upload, now(), uid);
+  recordConfirmations(uid, ['company_insurance'], 'commercial');
 }
 
 export function registerCompanyRoutes(app: FastifyInstance) {

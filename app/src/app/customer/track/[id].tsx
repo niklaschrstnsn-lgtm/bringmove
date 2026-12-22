@@ -38,7 +38,7 @@ export default function LiveTrack() {
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={28} color={C.blue} />
             <View style={{ flex: 1 }}>{headline(o.status, t.data)}</View></View>
           {t.data?.street ? <T size={15} color={C.navy}>Fährt gerade: <T w="bold" color={C.navy}>{t.data.street}</T>{t.data.speedKmh ? ` · ${t.data.speedKmh} km/h` : ''}</T> : null}
-          {t.data?.simulated ? <T size={13} color={C.muted}>Demo: simulierte Fahrt. In der App siehst du den echten GPS-Standort.</T>
+          {t.data?.simulated ? <T size={13} color={C.muted}>Demo: simulierte Lieferfahrt. In der App siehst du den echten GPS-Standort.</T>
             : t.data?.locationAt ? <T size={13} color={C.muted}>Live · Standort aktualisiert {ago(t.data.locationAt)}{t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}</T>
             : <T size={13} color={C.muted}>Noch kein Live-Standort – Schätzung anhand der Strecke</T>}
           <View style={{ height: 1, backgroundColor: C.line }} />

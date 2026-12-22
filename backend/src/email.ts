@@ -196,7 +196,7 @@ export const templates = {
     subject: role === 'driver' ? 'Die Kurier-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : 'BringMove ist da',
     heading: name ? `Hallo ${name}, es geht los!` : 'Es geht los!', kicker: 'BringMove ist da', tone: 'green', icon: '★', help: false,
     steps: role === 'customer'
-      ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von geprüften Kurieren vergleichen und eines annehmen.']
+      ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von Kurieren aus deiner Region vergleichen und eines annehmen.']
       : role === 'market'
         ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Kurier gleich mitbuchen.']
       : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis, Führerschein, Live-Selfie und Fahrzeug einreichen.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
@@ -218,13 +218,13 @@ export const templates = {
 type EventCfg = { kicker: string; tone: Tone; icon: string; button?: string; steps?: string[]; after?: string; warn?: boolean; price?: boolean };
 const EVENT_MAIL: Record<string, EventCfg> = {
   // Aufträge
-  offer_accepted: { kicker: 'Neuer Auftrag', tone: 'green', icon: '✓', button: 'Fahrt öffnen', price: true,
-    steps: ['Die genaue Abholadresse steht jetzt in der App unter „Meine Fahrt“.', 'Sei pünktlich im vereinbarten Zeitfenster am Abholort.', 'Lass dir dort den 6-stelligen Abholcode geben und mach die Pflichtfotos.'] },
+  offer_accepted: { kicker: 'Neuer Auftrag', tone: 'green', icon: '✓', button: 'Lieferfahrt öffnen', price: true,
+    steps: ['Die genaue Abholadresse steht jetzt in der App unter „Lieferfahrt“.', 'Sei pünktlich im vereinbarten Zeitfenster am Abholort.', 'Lass dir dort den 6-stelligen Abholcode geben und mach die Pflichtfotos.'] },
   direct_booking: { kicker: 'Direktbuchung', tone: 'blue', icon: '★', button: 'Buchung ansehen', price: true, after: 'Bestätige oder lehne die Buchung bald ab – sonst bekommt der Kunde Angebote von anderen Kurieren.' },
-  ride_assigned: { kicker: 'Neue Fahrt für dich', tone: 'blue', icon: '→', button: 'Fahrt öffnen',
-    steps: ['Die Abholadresse findest du in der App unter „Meine Fahrt“.', 'Am Abholort gibt dir der Verkäufer den Abholcode.', 'Bei der Übergabe bestätigt der Kunde mit seinem Übergabe-Code.'] },
+  ride_assigned: { kicker: 'Neue Lieferfahrt für dich', tone: 'blue', icon: '→', button: 'Lieferfahrt öffnen',
+    steps: ['Die Abholadresse findest du in der App unter „Lieferfahrt“.', 'Am Abholort gibt dir der Verkäufer den Abholcode.', 'Bei der Übergabe bestätigt der Kunde mit seinem Übergabe-Code.'] },
   driver_assigned: { kicker: 'Dein Kurier steht fest', tone: 'green', icon: '✓', button: 'Auftrag ansehen' },
-  rescheduled: { kicker: 'Neuer Termin', tone: 'blue', icon: '↻', button: 'Fahrt öffnen' },
+  rescheduled: { kicker: 'Neuer Termin', tone: 'blue', icon: '↻', button: 'Lieferfahrt öffnen' },
   cancelled: { kicker: 'Storniert', tone: 'orange', icon: '✕', after: 'Der Termin ist für dich wieder frei.' },
   driver_cancelled: { kicker: 'Kurier hat storniert', tone: 'orange', icon: '!', button: 'Angebote ansehen', after: 'Dir entstehen keine Kosten. Bereits bezahlte Beträge werden erstattet.' },
   code_locked: { kicker: 'Sicherheitssperre', tone: 'red', icon: '!', warn: true, button: 'Auftrag ansehen', after: 'Zu deiner Sicherheit ist die Code-Eingabe gesperrt, bis unser Team den Fall geprüft hat.' },
@@ -273,7 +273,7 @@ export function appUrl(link?: { screen: string; params?: Record<string, string> 
 /** Ziel ohne mitgeschickten Link: passend zum Ereignis */
 const DEFAULT_TARGET: Record<string, string> = {
   verified: '/driver', rejected: '/driver/onboarding', suspended: '/driver', identity_ok: '/customer/request', identity_rejected: '/help', selfie_due: '/driver/selfie',
-  payout_paid: '/driver/earnings', payout_failed: '/driver/earnings', payout_account: '/driver/earnings', team_removed: '/driver', cancelled: '/driver',
+  payout_paid: '/driver/earnings', payout_failed: '/driver/payout-account', payout_account: '/driver/payout-account', team_removed: '/driver', cancelled: '/driver',
   offer_accepted: '/driver/ride', ride_assigned: '/driver/ride', rescheduled: '/driver/ride', direct_booking: '/driver',
   refund_info: '/driver/earnings', claim_review: '/driver/earnings', claim_confirmed: '/driver/earnings', claim_waived: '/driver/earnings', claim_settled: '/driver/earnings', payout_adjusted: '/driver/earnings', payout_offset: '/driver/earnings',
 };
@@ -281,12 +281,12 @@ const DEFAULT_TARGET: Record<string, string> = {
 export function eventMail(type: string, title: string, body: string, orderId?: string | null, forUserId?: string, link?: { screen: string; params?: Record<string, string> } | null): Mail | null {
   const cfg = EVENT_MAIL[type];
   if (!cfg) return null;
-  const o = orderId ? one('SELECT title, pickup_district, drop_district, win_date, win_slot, price_cents, service_cents, settlement, customer_id FROM orders WHERE id = ?', orderId) : null;
+  const o = orderId ? one('SELECT title, pickup_district, drop_district, win_date, win_slot, price_cents, service_cents, customer_id FROM orders WHERE id = ?', orderId) : null;
   const isCustomer = !!o && forUserId === o.customer_id;
-  // Kunde sieht den Endpreis inkl. Servicepauschale (pricing.ts), Anbieter seinen Preis
+  // Kunde sieht den Endpreis inkl. Servicegebühr (pricing.ts), Anbieter seinen Preis
   const shown = o && o.price_cents != null ? (isCustomer ? orderCustomerCents(o) : o.price_cents) : null;
   const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`],
-    ...(shown != null && (cfg.price || isCustomer) ? [[isCustomer ? (o.settlement === 'direct' ? 'Gesamtkosten inkl. Servicegebühr' : 'Preis') : 'Dein Preis', euro(shown)] as [string, string]] : [])] : [];
+    ...(shown != null && (cfg.price || isCustomer) ? [[isCustomer ? 'Gesamtpreis inkl. Servicegebühr' : 'Dein Preis', euro(shown)] as [string, string]] : [])] : [];
   const target = link ? appUrl(link) : orderId && isCustomer ? appUrl({ screen: 'customer/order', params: { id: orderId } }) : appUrl(null, DEFAULT_TARGET[type] ?? '/notifications');
   return {
     subject: title, heading: title, preheader: body, kicker: cfg.kicker, tone: cfg.tone, icon: cfg.icon,

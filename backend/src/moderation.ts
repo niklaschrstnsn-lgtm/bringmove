@@ -1,6 +1,6 @@
 /* Melden & Moderation (DSA-Meldeweg, Eigentümer 21.12.2026): Nutzer und Aufträge melden, Warteschlange für das Team.
  * Alle Meldungen stehen in `reports`: status (open/dismissed/actioned), reporter_id, target_type (user/order/item), target_id, reason,
- * details (= Beschreibung), created_at. Konten sperrt das Team im Nutzerprofil der Konsole, Aufträge hier (blockOrder).
+ * details (= Beschreibung), triage (red/yellow/green), created_at. Konten sperrt das Team im Nutzerprofil der Konsole, Aufträge hier (blockOrder).
  * Inserate melden: market.ts. Chat melden: app.ts (/api/threads/:thread/report). */
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now } from './db.ts';
@@ -18,6 +18,15 @@ export const PLATFORM_REASONS: Record<string, string> = {
   rules: 'Verstoß gegen Plattformregeln', other: 'Sonstiges',
 };
 export const reportLabel = (r: string) => PLATFORM_REASONS[r] ?? REPORT_REASONS[r] ?? r;
+/** Dringlichkeit (Ampel): Vorschlag nach Grund, das Team kann sie ändern (reports.triage). Rot = zuerst prüfen. Nur Reihenfolge für das
+ *  Team – der Gemeldete wird dadurch weder informiert noch eingeschränkt. */
+export type Triage = 'red' | 'yellow' | 'green';
+const RED = ['fraud', 'illegal', 'prohibited'], YELLOW = ['no_trade', 'rules', 'offensive', 'contact'];
+export const triageOf = (r: Record<string, any>): Triage => r.triage ?? (RED.includes(r.reason) ? 'red' : YELLOW.includes(r.reason) ? 'yellow' : 'green');
+const RANK: Record<Triage, number> = { red: 0, yellow: 1, green: 2 };
+/** Gruppen der Warteschlange: dringendste Meldung zuerst */
+export const byTriage = (a: { triage: Triage }, b: { triage: Triage }) => RANK[a.triage] - RANK[b.triage];
+export const worstTriage = (rows: Record<string, any>[]): Triage => rows.map(triageOf).sort((a, b) => RANK[a] - RANK[b])[0] ?? 'green';
 export const isReportReason = (r: string) => Object.hasOwn(PLATFORM_REASONS, r) || Object.hasOwn(REPORT_REASONS, r);
 
 function addReport(a: Auth, type: 'user' | 'order', target: string, b: Record<string, any>, context: string) {
@@ -35,10 +44,11 @@ const nameOf = (uid: string | null) => { const u = uid ? one('SELECT first_name,
 function orderReports() {
   return all(`SELECT target_id, COUNT(*) n, MAX(created_at) last FROM reports WHERE target_type = 'order' AND status = 'open' GROUP BY target_id ORDER BY last DESC LIMIT 200`).map(r => {
     const o = one('SELECT id, title, status, customer_id, notes FROM orders WHERE id = ?', r.target_id);
-    return { order: o ? { id: o.id, title: o.title, status: o.status, notes: o.notes || '', customer: { id: o.customer_id, name: nameOf(o.customer_id) }, canBlock: ['open', 'confirmed'].includes(o.status) } : { id: r.target_id, title: '–' },
-      count: r.n, reports: all(`SELECT id, reason, details, created_at, reporter_id FROM reports WHERE target_type = 'order' AND target_id = ? AND status = 'open' ORDER BY created_at`, r.target_id)
-        .map(x => ({ id: x.id, reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: nameOf(x.reporter_id) })) };
-  });
+    const rows = all(`SELECT id, reason, details, created_at, reporter_id, triage FROM reports WHERE target_type = 'order' AND target_id = ? AND status = 'open' ORDER BY created_at`, r.target_id);
+    return { triage: worstTriage(rows), order: o ? { id: o.id, title: o.title, status: o.status, notes: o.notes || '', customer: { id: o.customer_id, name: nameOf(o.customer_id) }, canBlock: ['open', 'confirmed'].includes(o.status) } : { id: r.target_id, title: '–' },
+      count: r.n, reports: rows
+        .map(x => ({ id: x.id, triage: triageOf(x), reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: nameOf(x.reporter_id) })) };
+  }).sort(byTriage);
 }
 function closeOrderReports(orderId: string, status: 'dismissed' | 'actioned', note: string) {
   for (const r of all(`SELECT id, reporter_id FROM reports WHERE target_type = 'order' AND target_id = ? AND status = 'open'`, orderId)) {
@@ -65,6 +75,14 @@ export function registerModerationRoutes(app: FastifyInstance) {
     if (o.customer_id === a.userId) fail(400, 'validation', 'Deinen eigenen Auftrag kannst du nicht melden. Melde bei Bedarf den Kurier.');
     orderView(o, a); // 404, wenn der Auftrag für dieses Konto nicht sichtbar ist
     return addReport(a, 'order', o.id, B(req), `Auftrag: ${o.title}`);
+  });
+  app.post('/api/staff/reports/:rid/triage', async req => {
+    const s = requireStaff(req, 'market.moderate'), rid = String((req.params as any).rid), t = String(B(req).triage ?? '');
+    if (!Object.hasOwn(RANK, t)) fail(400, 'validation', 'Bitte wähle Rot, Gelb oder Grün.');
+    if (!one(`SELECT 1 FROM reports WHERE id = ? AND status = 'open'`, rid)) fail(404, 'not_found', 'Offene Meldung nicht gefunden.');
+    run('UPDATE reports SET triage = ? WHERE id = ?', t, rid);
+    audit(s, 'Meldung eingestuft', rid, t);
+    return { ok: true };
   });
   app.get('/api/staff/market/order-reports', async req => { requireStaff(req, 'market.read'); return orderReports(); });
   app.post('/api/staff/market/order-reports/:oid/close', async req => {

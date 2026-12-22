@@ -31,6 +31,10 @@ test('Gemeldeter Auftrag: Team sieht Grund und sperrt ihn', async ({ page, reque
   await page.getByRole('button', { name: 'Gemeldete Aufträge' }).click();
   const card = page.locator('.card', { hasText: 'Kiste ohne Angaben' });
   await expect(card.getByText(/Unzulässiger Inhalt/)).toBeVisible();
+  // Ampel: „Unzulässiger Inhalt“ ist rot vorgeschlagen, das Team kann umstufen
+  await expect(card.getByLabel('Dringlichkeit')).toHaveValue('red');
+  await card.getByLabel('Dringlichkeit').selectOption('yellow');
+  await expect(card.getByText('Gelb – prüfen', { exact: true }).first()).toBeVisible();
   page.once('dialog', x => x.accept('Der Inhalt ist nicht erlaubt.'));
   await card.getByRole('button', { name: 'Auftrag sperren' }).click();
   await expect(page.locator('.card', { hasText: 'Kiste ohne Angaben' })).toHaveCount(0);

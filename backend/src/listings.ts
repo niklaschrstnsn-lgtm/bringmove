@@ -9,6 +9,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now, type Row } from './db.ts';
+import { assertNoContact } from './contact.ts';
 import { config } from './config.ts';
 import { customerCents } from './pricing.ts';
 import { fail, str, num, money, place, SIZES, berlinDate } from './domain.ts';
@@ -43,6 +44,7 @@ function parseListing(uid: string, b: Body, partial = false) {
   if (!partial || 'vehiclePhotoId' in b) out.vehicle_photo = ownPhoto(uid, b, 'vehiclePhotoId', 'ein Foto von deinem Fahrzeug');
   if (!partial || 'title' in b) out.title = str(b, 'title', { min: 5, max: 80 });
   if (!partial || 'description' in b) out.description = str(b, 'description', { optional: true, max: 600 }) || null;
+  for (const [k, where] of [['title', 'dem Titel'], ['description', 'der Beschreibung']] as const) if (out[k]) assertNoContact(out[k] as string, where);
   if (!partial || 'price' in b) out.price_cents = Math.round(num(b, 'price', 0, 2000) * 2) * 50; // auf 0,50 € runden
   if (!partial || 'maxSize' in b) {
     const s = str(b, 'maxSize'); if (!(SIZES as readonly string[]).includes(s)) fail(400, 'validation', 'Bitte wähle die maximale Größe.');
@@ -87,7 +89,7 @@ const photoUrl = (uploadId: string | null) => {
 export function listingView(l: Row, driverPublic: (uid: string) => any, viewer?: string) {
   const zips: string[] | null = l.zips ? JSON.parse(l.zips) : null;
   return {
-    // Anbieter sieht seinen Preis, alle anderen den Endpreis inkl. Servicepauschale
+    // Anbieter sieht seinen Preis, alle anderen den Endpreis inkl. Servicegebühr
     id: l.id, title: l.title, description: l.description, price: (viewer === l.driver_id ? l.price_cents : customerCents(l.price_cents)) / 100, maxSize: l.max_size, helpers: l.helpers,
     area: zips ? zips.map(z => ({ zip: z, name: place(z)?.name ?? z })) : 'all',
     driverPhoto: photoUrl(l.driver_photo), vehiclePhoto: photoUrl(l.vehicle_photo),

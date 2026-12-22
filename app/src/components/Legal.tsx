@@ -1,8 +1,8 @@
 /*
  * Bausteine für den rechtssicheren Abschluss (Wunsch Eigentümer 21.12.2026, Texte vor dem Start anwaltlich prüfen –
  * docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md):
- * - PriceBreakdown: Lieferpreis (direkt an den Kurier) und Servicegebühr (an BringMove) strikt getrennt, dazu die Summe
- * - DirectPayInfo: Kurier sieht, dass er seinen vollen Preis direkt vom Auftraggeber bekommt
+ * - PriceBreakdown: Lieferpreis + Servicegebühr = Gesamtpreis (eine Zahlung über BringMove)
+ * - PayoutBreakdown: Kurier sieht Lieferpreis − 8 % Provision = Auszahlung
  * - WithdrawalCheck: Zustimmung zum vorzeitigen Beginn der Vermittlung (Widerrufsrecht), nicht vorausgewählt, Pflicht
  * - ReportButton: „Nutzer/Auftrag melden“ – POST /api/users/:uid/report bzw. /api/orders/:oid/report
  */
@@ -12,7 +12,7 @@ import { Button, ChoiceChips, ErrorText, Field, Icon, LinkBtn, Radio, Sheet, T }
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { CONTRACT_SENTENCE } from './ContractNotice';
-import { useFees } from '@/lib/fees';
+import { payoutFor, useFees } from '@/lib/fees';
 import { post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 
@@ -22,30 +22,34 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
     <T size={strong ? 16 : 15} w={strong ? 'bold' : 'semibold'} color={C.navy}>{value}</T></View>;
 }
 
-/** Zwei Zahlungen, zwei Empfänger. total = Summe aus Lieferpreis + Servicegebühr */
-export function PriceBreakdown({ total, partner = 'den Kurier' }: { total: number; partner?: string }) {
-  const { serviceFee } = useFees();
-  const courier = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
+/** Eine Zahlung, klar aufgeschlüsselt. total = Lieferpreis + Servicegebühr */
+export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: number; partner?: string; /** Gebühr des gebuchten Auftrags (sonst aktuelle) */ fee?: number }) {
+  const fees = useFees(), serviceFee = fee ?? fees.serviceFee;
+  const price = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
   return (
-    <View style={{ gap: 10, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
-      <View style={{ gap: 2 }}><Line label="1. Jetzt an BringMove" value={money(serviceFee)} strong />
-        <T size={13} color={C.muted}>Vermittlungs- und Freischaltgebühr. Sie ist keine Anzahlung auf den Lieferpreis.</T></View>
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+      <View style={{ gap: 2 }}><Line label="Lieferpreis" value={money(price)} />
+        <T size={13} color={C.muted}>{`Diesen Preis hat ${partner} selbst festgelegt.`}</T></View>
+      <View style={{ gap: 2 }}><Line label="Servicegebühr BringMove" value={money(serviceFee)} />
+        <T size={13} color={C.muted}>Einmalig für die Vermittlung.</T></View>
       <View style={{ height: 1, backgroundColor: C.line }} />
-      <View style={{ gap: 2 }}><Line label={`2. Direkt an ${partner}`} value={money(courier)} strong />
-        <T size={13} color={C.muted}>Vereinbarter Lieferpreis. Ihr rechnet ihn direkt miteinander ab, z. B. bar bei der Übergabe, per PayPal oder Überweisung. Er läuft nicht über BringMove.</T></View>
-      <View style={{ height: 1, backgroundColor: C.line }} />
-      <Line label="Gesamtkosten für dich" value={money(total)} />
-      <T size={12.5} color={C.muted}>Tipp: Zahle den Lieferpreis erst, wenn dein Gegenstand da ist.</T>
+      <Line label="Gesamtpreis" value={money(total)} strong />
+      <T size={12.5} color={C.muted}>Du zahlst alles zusammen über BringMove. Nach der Übergabe kannst du freiwillig Trinkgeld geben, es geht zu 100 % an den Kurier.</T>
     </View>
   );
 }
 
-/** price = Preis, den der Kurier nennt */
-export function DirectPayInfo({ price }: { price: number }) {
+/** price = Lieferpreis, den der Kurier nennt */
+export function PayoutBreakdown({ price }: { price: number }) {
+  const { commissionPercent } = useFees();
+  const { fee, net } = payoutFor(price, commissionPercent);
   return (
-    <View style={{ gap: 6, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
-      <Line label="Du bekommst vom Auftraggeber" value={money(price)} strong />
-      <T size={13} color={C.muted}>Direkt von ihm, z. B. bar bei der Übergabe, per PayPal oder Überweisung. BringMove behält davon nichts ein und wickelt die Zahlung nicht ab.</T>
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+      <Line label="Lieferpreis" value={money(price)} />
+      <Line label={`Provision BringMove (${commissionPercent} %)`} value={`− ${money(fee)}`} />
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      <Line label="Du bekommst" value={money(net)} strong />
+      <T size={12.5} color={C.muted}>Der Auftraggeber zahlt über BringMove. Trinkgeld bekommst du ohne Abzug.</T>
     </View>
   );
 }

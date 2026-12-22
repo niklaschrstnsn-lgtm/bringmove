@@ -271,7 +271,7 @@
             kpi('Anfragen', T.requests, W.requests), kpi('Zugestellt', T.delivered, W.delivered),
             kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Fahrer', T.newDrivers, W.newDrivers),
             kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
-          el('p', { class: 'muted small' }, `Einnahmen = Servicegebühren zugestellter Aufträge (frühere Aufträge: zusätzlich Provision), Marktplatz-Gebühren und Werbung (noch Testzahlungen). Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
+          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung (noch Testzahlungen). Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
         el('div', { class: 'card' }, el('h2', {}, 'Wartet auf dich'),
           c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), x.hint ? el('span', { class: 'muted small' }, 'empfohlen') : el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
         el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Servicegebiete'), el('a', { href: '#/areas' }, 'Neue Stadt …')),
@@ -531,7 +531,22 @@
         shown.length ? shown.map(card) : empty(st === 'open' ? 'Keine offenen Rückforderungen.' : 'Keine Rückforderungen.')];
     },
 
+    /* Jahressummen je Kurier/Unternehmen (backend/src/psttg.ts) – nur auf Klick, jeder Abruf steht im Audit-Protokoll */
     async payouts() {
+      const yearsCard = () => {
+        const box = el('div', {}), now = new Date().getFullYear();
+        const year = el('select', { id: 'py-year' }, [now, now - 1, now - 2].map(y => el('option', { value: y }, y)));
+        return el('div', { class: 'card', id: 'provider-years' }, el('h2', {}, 'Jahressummen je Anbieter (PStTG)'),
+          el('p', { class: 'muted small' }, 'Abgeschlossene Aufträge und Lieferpreise je Kalenderjahr, nach Erstattungen und vor Provision. Die Schwelle 30 Aufträge / 2.000 € ist nur ein Hinweis: Ob sie für Transporte gilt oder schon ab dem ersten Auftrag gemeldet werden muss, klärt die Steuerberatung. Gemeldet wird nichts automatisch.'),
+          el('div', { class: 'row' }, el('label', { for: 'py-year' }, 'Jahr'), year, el('button', { class: 'secondary', onclick: async () => {
+            try {
+              const r = await api('GET', '/staff/provider-years?year=' + year.value);
+              box.replaceChildren(r.providers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Anbieter', 'Aufträge', 'Umsatz', 'Provision', 'Trinkgeld', 'Letzte 12 Monate', ''].map(h => el('th', {}, h)))),
+                el('tbody', {}, r.providers.map(p => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + p.id }, p.name)), el('td', {}, p.transactions), el('td', {}, euro(Math.round(p.revenue * 100))), el('td', {}, euro(Math.round(p.fee * 100))), el('td', {}, euro(Math.round(p.tips * 100))), el('td', { class: 'small' }, `${p.rolling.transactions} · ${euro(Math.round(p.rolling.revenue * 100))}`),
+                  el('td', {}, p.threshold ? pill('über 30 / 2.000 €', 'orange') : null)))))) : empty('Keine abgeschlossenen Aufträge in diesem Jahr.'));
+            } catch (e) { toast(e.message); }
+          } }, 'Anzeigen')), box);
+      };
       const [list, sx] = await Promise.all([api('GET', '/admin/payouts'), api('GET', '/admin/sepa-exports')]);
       const S = { requested: ['beantragt', 'orange'], processing: ['in Überweisung', 'blue'], paid: ['ausgezahlt', 'green'], failed: ['fehlgeschlagen', 'red'] };
       const B = { echt: 'green', test: 'orange', offen: 'orange', ohne: 'orange', unklar: 'red' };
@@ -596,7 +611,7 @@
             basisCell(p),
             el('td', {}, pill(...(S[p.status] || [p.status])), p.failReason ? el('div', { class: 'muted small' }, p.failReason) : null), el('td', { class: 'small' }, fmt(p.createdAt)),
             el('td', {}, actions(p))))))) : empty('Noch keine Auszahlungen.'),
-        el('h3', {}, 'SEPA-Exporte'), keyCard, exportsTable];
+        el('h3', {}, 'SEPA-Exporte'), keyCard, exportsTable, yearsCard()];
     },
 
     async stats() {
@@ -617,7 +632,7 @@
         el('h3', {}, 'Nutzer & Qualität'),
         el('div', { class: 'grid' }, tile(t.newCustomers, 'Neue Kunden'), tile(t.newDrivers, 'Neue Fahrer'), tile(t.activeDrivers, 'Fahrer mit Fahrten'),
           tile(t.avgRating == null ? '–' : `${String(t.avgRating).replace('.', ',')} ★`, `Ø Kundenbewertung (${t.ratings})`), tile(t.tickets, 'Support-Fälle')),
-        el('p', { class: 'muted small' }, 'Umsatz = vereinbarte Lieferpreise zugestellter Aufträge; sie werden direkt zwischen Kunde und Fahrer bezahlt. Provision gab es nur bei früheren Aufträgen.'),
+        el('p', { class: 'muted small' }, 'Umsatz = Lieferpreise zugestellter Aufträge. Davon behält BringMove die Provision, dazu kommt je Auftrag die Servicegebühr.'),
         ...(await systemCards())];
     },
 
@@ -866,6 +881,7 @@
           el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, t.history.map(h => el('li', {}, h.text, el('div', { class: 'muted small' }, fmt(h.at)))))))) ];
   }
 
+  const CHECK = { missing: 'fehlt', checking: 'in Prüfung', ok: 'geprüft', rejected: 'abgelehnt', due: 'neues Selfie nötig' };
   async function userDetail(uid) {
     const u = await api('GET', '/staff/users/' + encodeURIComponent(uid));
     const d = u.driver;
@@ -884,13 +900,21 @@
             ? el('button', { class: 'secondary', onclick: () => { if (confirm('Konto wieder entsperren?')) act(() => api('POST', `/staff/users/${u.id}/block`, { blocked: false }), 'Konto entsperrt'); } }, 'Entsperren')
             : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Sperre (intern, steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/users/${u.id}/block`, { reason: why }), 'Konto gesperrt'); } }, 'Konto sperren')) : null),
           u.company ? companyCard(u.company) : null,
-          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Selfie'), el('dd', {}, d.selfieStatus),
+          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Führerschein & Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
             el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Unterwegs mit'), el('dd', {}, d.modes || 'Auto'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
             el('dt', {}, 'Bewertung'), el('dd', {}, d.rating && d.rating.n ? `${d.rating.avg} ★ (${d.rating.n})` : '–')),
             can('drivers.verify') ? el('div', { class: 'row', style: 'margin-top:12px' },
               d.verification !== 'verified' ? el('button', { onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/verify`), 'Freigegeben') }, 'Freigeben') : null,
               d.verification === 'verified' ? el('button', { class: 'danger', onclick: () => { if (confirm('Fahrer vorübergehend sperren? Er geht sofort offline.')) act(() => api('POST', `/staff/drivers/${u.id}/suspend`, {}), 'Gesperrt'); } }, 'Sperren') : null,
-              el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/selfie-due`), 'Selfie angefordert') }, 'Live-Selfie anfordern')) : null) : null))];
+              el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/selfie-due`), 'Selfie angefordert') }, 'Live-Selfie anfordern')) : null) : null,
+          u.confirmations && u.confirmations.length ? el('div', { class: 'card', id: 'confirmations' }, el('h2', {}, 'Bestätigungen'),
+            u.confirmations.map(c => el('details', { style: 'padding:4px 0' }, el('summary', { class: 'small' }, `${c.label} · ${fmt(c.at)}`),
+              el('p', { class: 'small' }, c.text || 'Wortlaut nicht gespeichert (vor Einführung des Protokolls).'),
+              el('p', { class: 'muted small' }, `Textfassung ${c.version} · Status ${c.status === 'commercial' ? 'gewerblich' : c.status === 'private_cost_sharing' ? 'privat' : '–'}`)))) : null,
+          u.years && u.years.length ? el('div', { class: 'card' }, el('h2', {}, 'Je Kalenderjahr'), u.years.map(y => el('div', { class: 'small', style: 'padding:4px 0' },
+            `${y.year}: ${y.transactions} Aufträge · Umsatz ${euro(Math.round(y.revenue * 100))} · Provision ${euro(Math.round(y.fee * 100))}`, y.threshold ? [' ', pill('über 30 / 2.000 €', 'orange')] : null)),
+            u.hints && u.hints.length ? [el('h3', {}, 'Hinweise zu Gewerbe und Steuern'), u.hints.map(h => el('div', { class: 'small', style: 'padding:4px 0' }, `${h.title} · angezeigt ${fmt(h.at)} · ${h.confirmedAt ? 'gelesen ' + fmt(h.confirmedAt) : 'noch nicht gelesen'}`)),
+              el('p', { class: 'muted small' }, 'Nur Information. Ein ungelesener Hinweis ist kein Grund für eine Sperre.')] : null) : null))];
   }
 
   function companyCard(c) {
@@ -1009,6 +1033,10 @@
         r.items.map(x => el('tr', {}, el('td', {}, fmt(x.at)), el('td', {}, x.title), el('td', {}, x.user), el('td', {}, x.label), el('td', {}, euro(Math.round(x.amount * 100)), x.test ? ' ' : null, x.test ? pill('Testzahlung', 'orange') : null, x.refunded ? el('div', { class: 'muted small' }, `${euro(Math.round(x.refunded * 100))} erstattet`) : null), el('td', {}, x.until ? fmt(x.until) : '–'))))
         : el('p', { class: 'muted' }, 'Noch keine Werbung gekauft.')];
   }
+  /* Dringlichkeit einer Meldung (Ampel, backend/src/moderation.ts) */
+  const TRIAGE = { red: ['Rot – zuerst prüfen', 'red'], yellow: ['Gelb – prüfen', 'orange'], green: ['Grün – normal', 'green'] };
+  const triagePick = r => can('market.moderate') ? el('select', { 'aria-label': 'Dringlichkeit', style: 'width:auto;margin:0 8px 0 0', onchange: e => act(() => api('POST', `/staff/reports/${r.id}/triage`, { triage: e.target.value }), 'Einstufung gespeichert') },
+    Object.entries(TRIAGE).map(([k, v]) => el('option', { value: k, selected: k === r.triage ? 'selected' : null }, v[0]))) : pill(...TRIAGE[r.triage]);
   async function marketUserReports() {
     const list = await api('GET', '/staff/market/user-reports');
     const mod = can('market.moderate');
@@ -1016,8 +1044,8 @@
       el('p', { class: 'muted small' }, 'Gemeldete Konten. Sperren geht im Nutzerprofil (ab Administration). Danach hier „Maßnahme ergriffen“ – die Melder werden informiert.'),
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, can('users.read') ? el('a', { href: '#/users/' + x.user.id }, x.user.name) : x.user.name),
-          el('div', { class: 'muted small' }, [x.user.email, ROLE[x.user.role]].filter(Boolean).join(' · '))), x.user.blocked ? pill('gesperrt', 'red') : pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange')),
-        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, `${r.reason} (${r.by}, ${fmt(r.at)})`,
+          el('div', { class: 'muted small' }, [x.user.email, ROLE[x.user.role]].filter(Boolean).join(' · '))), el('div', {}, pill(...TRIAGE[x.triage]), ' ', x.user.blocked ? pill('gesperrt', 'red') : pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange'))),
+        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, triagePick(r), `${r.reason} (${r.by}, ${fmt(r.at)})`,
           // Meldungen aus dem Chat enthalten die letzten Nachrichten des Gemeldeten als Beleg (mehrzeilig)
           r.details ? el('div', { class: 'muted', style: 'white-space:pre-wrap;margin:4px 0 8px' }, r.details) : null))),
         mod ? el('div', { class: 'row' },
@@ -1033,9 +1061,9 @@
       el('p', { class: 'muted small' }, 'Gemeldete Transportaufträge. „Auftrag sperren“ beendet ihn vor der Abholung, informiert beide Seiten mit deinem Grund und erstattet die Servicegebühr. Konten sperren geht im Nutzerprofil (ab Administration).'),
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, can('orders.read') ? el('a', { href: '#/orders/' + x.order.id }, x.order.title) : x.order.title),
-          x.order.customer ? el('div', { class: 'muted small' }, 'Auftraggeber: ', can('users.read') ? el('a', { href: '#/users/' + x.order.customer.id }, x.order.customer.name) : x.order.customer.name) : null), pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange')),
+          x.order.customer ? el('div', { class: 'muted small' }, 'Auftraggeber: ', can('users.read') ? el('a', { href: '#/users/' + x.order.customer.id }, x.order.customer.name) : x.order.customer.name) : null), el('div', {}, pill(...TRIAGE[x.triage]), ' ', pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange'))),
         x.order.notes ? el('p', { class: 'small' }, 'Hinweise im Auftrag: ' + x.order.notes) : null,
-        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, `${r.reason} (${r.by}, ${fmt(r.at)})`, r.details ? el('div', { class: 'muted', style: 'white-space:pre-wrap;margin:4px 0 8px' }, r.details) : null))),
+        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, triagePick(r), `${r.reason} (${r.by}, ${fmt(r.at)})`, r.details ? el('div', { class: 'muted', style: 'white-space:pre-wrap;margin:4px 0 8px' }, r.details) : null))),
         mod ? el('div', { class: 'row' },
           el('button', { onclick: () => close(x, { status: 'dismissed' }, 'Meldungen geschlossen') }, 'Kein Verstoß'),
           el('button', { onclick: () => { const n = prompt('Welche Maßnahme? (intern, z. B. „Konto gesperrt“)'); if (n !== null) close(x, { status: 'actioned', note: n }, 'Meldungen geschlossen'); } }, 'Maßnahme ergriffen'),
@@ -1109,7 +1137,7 @@
     sel.addEventListener('change', () => { box.hidden = sel.value !== 'driver'; });
     return { box, value: () => sel.value === 'driver' ? Number(input.value) || undefined : undefined };
   };
-  const liabSelect = (idAttr, val, direct = false) => el('select', { id: idAttr }, LIAB.filter(([v]) => !(direct && v === 'driver')).map(([v, l]) => el('option', { value: v, selected: v === val ? true : null }, l)));
+  const liabSelect = (idAttr, val) => el('select', { id: idAttr }, LIAB.map(([v, l]) => el('option', { value: v, selected: v === val ? true : null }, l)));
   const adjustBox = idAttr => el('label', { class: 'row small', style: 'gap:8px;margin-top:8px;font-weight:500' }, el('input', { type: 'checkbox', id: idAttr }), 'Beantragte Auszahlung anpassen (nur nötig, wenn für diese Fahrt eine Auszahlung beantragt ist)');
   function explain(err, e) { err.textContent = e.code === 'payout_pending' ? e.message + ' Setze den Haken „Beantragte Auszahlung anpassen“ und sende erneut.' : e.message; }
   async function refundCard(o) {
@@ -1118,15 +1146,15 @@
     const card = el('div', { class: 'card', id: 'refunds' }, el('h2', {}, 'Zahlung & Erstattungen'),
       el('dl', { class: 'kv' }, el('dt', {}, 'Bezahlt'), el('dd', {}, euro(d.paidCents)), el('dt', {}, 'Erstattet'), el('dd', {}, euro(d.refundedCents)),
         el('dt', {}, 'Noch erstattbar'), el('dd', {}, euro(Math.round(d.refundable * 100))),
-        o.settlement === 'direct' ? [el('dt', {}, 'Hinweis'), el('dd', {}, 'Direktzahlung: Über BringMove lief nur die Servicegebühr. Den Lieferpreis klären Kunde und Fahrer direkt.')] : [el('dt', {}, 'Provision'), el('dd', {}, `${euro(d.feeNetCents)}${d.feeNetCents !== d.feeCents ? ` (ursprünglich ${euro(d.feeCents)})` : ''}`),
+        el('dt', {}, 'Provision'), el('dd', {}, `${euro(d.feeNetCents)}${d.feeNetCents !== d.feeCents ? ` (ursprünglich ${euro(d.feeCents)})` : ''}`),
         el('dt', {}, 'Fahrerverdienst'), el('dd', {}, `${euro(d.earningNetCents)}${d.earningNetCents !== d.earningCents ? ` (ursprünglich ${euro(d.earningCents)})` : ''}${d.earningInReviewCents ? ` · ${euro(d.earningInReviewCents)} in Prüfung` : ''}`),
-        el('dt', {}, 'Auszahlung an Fahrer'), el('dd', {}, `ausgezahlt ${euro(d.payoutParts.paid)} · beantragt ${euro(d.payoutParts.requested)}`)]));
+        el('dt', {}, 'Auszahlung an Fahrer'), el('dd', {}, `ausgezahlt ${euro(d.payoutParts.paid)} · beantragt ${euro(d.payoutParts.requested)}`)));
     for (const r of d.refunds) {
       const err = el('p', { class: 'error', role: 'alert' });
-      const sel = liabSelect('liab-' + r.id, r.liability, o.settlement === 'direct'), note = el('input', { id: 'liabnote-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' }), adj = adjustBox('adj-' + r.id), days = daysBox('liabdays-' + r.id, d, sel);
+      const sel = liabSelect('liab-' + r.id, r.liability), note = el('input', { id: 'liabnote-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' }), adj = adjustBox('adj-' + r.id), days = daysBox('liabdays-' + r.id, d, sel);
       card.append(el('div', { class: 'refund-row', style: 'border-top:1px solid #e5e7eb;padding:8px 0' },
         el('div', {}, el('strong', {}, euro(Math.round(r.amount * 100))), ' ', pill(r.liabilityLabel, LIAB_COLOR[r.liability]), r.claim ? [' ', pill('Rückforderung: ' + r.claim.statusLabel, CLAIM_COLOR[r.claim.status])] : null,
-          el('div', { class: 'muted small' }, `${fmt(r.at)} · ${r.reason}${r.caseId ? ' · Fall ' + r.caseId : ''} · Preisanteil ${euro(Math.round(r.pricePart * 100))}, Pauschale ${euro(Math.round(r.servicePart * 100))}`)),
+          el('div', { class: 'muted small' }, `${fmt(r.at)} · ${r.reason}${r.caseId ? ' · Fall ' + r.caseId : ''} · Preisanteil ${euro(Math.round(r.pricePart * 100))}, Servicegebühr ${euro(Math.round(r.servicePart * 100))}`)),
         el('details', {}, el('summary', { class: 'small' }, 'Verantwortung ändern'),
           el('label', { for: 'liab-' + r.id }, 'Verantwortung'), sel, el('label', { for: 'liabnote-' + r.id }, 'Begründung'), note, days.box, adj, err,
           el('button', { onclick: async () => { try { await api('POST', `/staff/refunds/${r.id}/liability`, { liability: sel.value, note: note.value.trim(), statementDays: days.value(), adjustPayout: adj.querySelector('input').checked }); toast('Verantwortung geändert'); render(); } catch (e) { explain(err, e); } } }, 'Speichern'))));
@@ -1136,7 +1164,7 @@
     if (d.refundable > 0) {
       const err = el('p', { class: 'error', role: 'alert' });
       const amount = el('input', { id: 'rf-amount', inputmode: 'decimal', placeholder: `leer = alles (${String(d.refundable.toFixed(2)).replace('.', ',')} €)` });
-      const reason = el('input', { id: 'rf-reason', maxlength: 300 }), sel = liabSelect('rf-liab', 'unclear', o.settlement === 'direct'), note = el('input', { id: 'rf-note', maxlength: 300 }), adj = adjustBox('rf-adjust'), days = daysBox('rf-days', d, sel);
+      const reason = el('input', { id: 'rf-reason', maxlength: 300 }), sel = liabSelect('rf-liab', 'unclear'), note = el('input', { id: 'rf-note', maxlength: 300 }), adj = adjustBox('rf-adjust'), days = daysBox('rf-days', d, sel);
       const cs = el('select', { id: 'rf-case' }, el('option', { value: '' }, 'kein Support-Fall'), o.tickets.map(t => el('option', { value: t.id }, `${t.id} · ${t.type}`)));
       const idemKey = 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       card.append(el('h3', {}, 'Erstatten'),
@@ -1185,7 +1213,7 @@
         el('div', {}, codeLockCard(o), el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
           el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),
         el('div', {}, el('div', { class: 'card' }, el('dl', { class: 'kv' }, el('dt', {}, 'Kategorie'), el('dd', {}, o.category), el('dt', {}, 'Termin'), el('dd', {}, `${o.date}, ${o.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${o.from} → ${o.to}`),
-          el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, o.settlement === 'direct' ? `${euro(o.priceCents)} Lieferpreis (Kunde zahlt direkt an den Fahrer) · Servicegebühr ${euro(o.serviceCents ?? 0)} an BringMove` : euro(o.priceCents)),
+          el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, o.serviceCents ? `${euro(o.priceCents + o.serviceCents)} (Lieferpreis ${euro(o.priceCents)} + Servicegebühr ${euro(o.serviceCents)})` : euro(o.priceCents)),
           el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),
           el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
           o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, { customer: 'Kunde', driver: 'Fahrer', staff: 'Team (gesperrt)' }[o.cancelledBy] ?? o.cancelledBy)] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,

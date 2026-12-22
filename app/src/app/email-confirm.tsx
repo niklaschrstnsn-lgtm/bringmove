@@ -31,7 +31,7 @@ export default function EmailConfirm() {
               <IconFill name="alert" size={48} color={C.red} />
               <T w="bold" size={20} color={C.navy} center>Das hat nicht geklappt</T>
               <T center>{err}</T>
-              <T center size={14} color={C.muted}>Im Profil kannst du unter „E-Mail noch nicht bestätigt“ einen neuen Link anfordern.</T>
+              <T center size={14} color={C.muted}>Im Profil kannst du unter „Jetzt bestätigen“ einen neuen Link anfordern.</T>
             </Soft>
           : <Soft style={{ alignItems: 'center', gap: 10 }}>
               <IconFill name="ok" size={52} color={C.green} />

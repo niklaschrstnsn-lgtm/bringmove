@@ -8,7 +8,7 @@ import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { companyOut } from './company.ts';
 import { paymentOut } from './payments.ts';
-import { orderCustomerCents, isDirect } from './pricing.ts';
+import { orderCustomerCents } from './pricing.ts';
 import { orderMoney } from './refunds.ts';
 import { feePercentOf } from './payouts.ts';
 import { tipOf } from './tips.ts';
@@ -23,7 +23,6 @@ export function receipt(orderId: string, userId: string) {
   const price = o!.price_cents / 100; // Fahrerpreis
   const service = (o!.service_cents ?? 0) / 100;
   const fee = (o!.fee_cents ?? Math.round(o!.price_cents * feePercentOf(o!) / 100)) / 100;
-  const direct = isDirect(o!); // Lieferpreis direkt an den Kurier, über BringMove nur die Servicegebühr
   const company = companyOut(o!.driver_id);
   // Erstattungen (refunds.ts): Originalwerte bleiben, der aktuelle Stand steht daneben
   const m = orderMoney(o!);
@@ -35,12 +34,11 @@ export function receipt(orderId: string, userId: string) {
     service: { title: o!.title, category: o!.category, size: o!.size, helpers: o!.helpers ?? 0, date: o!.win_date, slot: o!.win_slot, from: o!.pickup_district, to: o!.drop_district },
     customer: { name: name(o!.customer_id) },
     provider: { name: company?.name ?? name(o!.driver_id), company: company ? { legalForm: company.legalForm, address: [company.street, [company.zip, company.city].filter(Boolean).join(' ')].filter(Boolean).join(', '), vatId: company.vatId } : null },
-    // Kunde: Endpreis inkl. Servicepauschale; Anbieter: sein Preis
+    // Kunde: Endpreis inkl. Servicegebühr; Anbieter: sein Preis
     price: role === 'customer' ? orderCustomerCents(o!)! / 100 : price,
     ...(role === 'customer' && service > 0 ? { serviceFee: service } : {}),
     // Kunden sehen nur ihren Preis; Provision und Auszahlungsbetrag nur der Anbieter
-    settlement: direct ? 'direct' : 'platform', deliveryPrice: price,
-    ...(role === 'provider' && !direct ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
+    ...(role === 'provider' ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
     // Trinkgeld: freiwillig, 100 % an den Kurier, nicht Teil des Preises
     tip: tipOf(o!.id)?.amount ?? null,
     payment: role === 'customer' ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
@@ -52,12 +50,9 @@ export function receipt(orderId: string, userId: string) {
         current: { fee: m.feeNetCents / 100, net: m.earningNetCents / 100, inReview: m.earningInReviewCents / 100 },
       }),
     } : {}),
-    note: direct
-      ? (role === 'customer' ? 'Der Vertrag über die Lieferung besteht direkt zwischen dir und dem genannten Kurier; den Lieferpreis hast du direkt mit ihm abgerechnet. BringMove hat nur den Kontakt vermittelt und dafür die Servicegebühr erhalten. Dieser Beleg ist keine Rechnung.'
-        : 'Den Lieferpreis hast du direkt mit dem Auftraggeber abgerechnet. BringMove hat nur den Kontakt vermittelt und behält davon nichts ein. Dieser Beleg ist keine Rechnung.')
-      : role === 'customer'
+    note: role === 'customer'
       ? 'Leistung vermittelt über BringMove. Vertragspartner für den Transport ist der genannte Anbieter. Dieser Beleg ist keine Rechnung.'
-      : 'Die Vermittlungsprovision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',
+      : 'Die Provision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',
   };
 }
 

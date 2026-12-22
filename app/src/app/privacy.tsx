@@ -1,14 +1,16 @@
 import { Platform, Share } from 'react-native';
 import { openLegal, useTermsLive } from '@/lib/legal';
-import { Card, HeaderSub, List, Row, Screen, T } from '@/components/ui';
+import { Card, HeaderSub, Info, List, Row, Screen, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { get } from '@/lib/api';
 const S = [['Was Kuriere sehen', 'Vor der Bestätigung nur Stadtteil, Größe, Zeitfenster und Fotos. Die genaue Abholadresse nach deiner Bestätigung, die Lieferadresse erst nach bestätigter Abholung.'],
+  ['Zahlung', 'Bezahlt wird über BringMove. Für Auszahlungen speichern wir die IBAN von Kurieren verschlüsselt. Für die gesetzliche Meldepflicht zählen wir je Kalenderjahr Aufträge und Umsätze.'],
+  ['Chat', 'Ein automatischer Filter hält Telefonnummern, E-Mail-Adressen, Links und Bankdaten zurück, solange nicht bezahlt ist.'],
   ['Pflichtfotos', 'Fotos zeigen nur den Gegenstand – keine Personen, Hausnummern oder Kennzeichen. Sie dienen ausschließlich der Klärung von Schäden.'],
-  ['Standort', 'Der Standort von Kurieren wird nur während einer aktiven Fahrt übertragen, damit Kunden die Ankunftszeit sehen.'],
-  ['Prüfunterlagen', 'Ausweisfotos, Führerschein und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung.'],
+  ['Standort', 'Der Standort von Kurieren wird nur während einer aktiven Lieferfahrt übertragen, damit Kunden die Ankunftszeit sehen.'],
+  ['Prüfunterlagen', 'Ausweisfotos, Führerschein und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung. Ausweis-Rückseite und Führerschein löschen wir 30 Tage nach der Freigabe, den Rest mit deinem Konto. Nicht eingereichte Fotos verschwinden nach 24 Stunden.'],
   ['Speicherdauer', 'Gelesene Benachrichtigungen bleiben 90 Tage sichtbar.']];
 
 /** Datenauskunft (DSGVO Art. 15/20): JSON vom Server holen und als Datei speichern bzw. teilen */
@@ -27,10 +29,11 @@ export default function Privacy() {
   const { token } = useSession(); const { run } = useAction(); const termsLive = useTermsLive();
   return <Screen header={<HeaderSub title="Datenschutz" />}>
     <T size={14.5} color={C.muted}>Das Wichtigste in Kürze. Verbindlich ist die vollständige Datenschutzerklärung.</T>
+    {!termsLive && <Info icon="alert">Entwurf: Die Abschnitte zu Zahlung, Ausweisprüfung und Standort werden vor dem Start noch rechtlich geprüft.</Info>}
     <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card>
     <List>
       <Row label="Datenschutzerklärung (vollständig)" onPress={() => openLegal('datenschutz')} />
-      {termsLive && <Row label="AGB" onPress={() => openLegal('agb')} />}
+      {termsLive ? <Row label="AGB" onPress={() => openLegal('agb')} /> : <Row label="AGB" value="Entwurf – gelten noch nicht" />}
       <Row label="Impressum" onPress={() => openLegal('impressum')} />
     </List>
     {token && <>

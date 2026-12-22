@@ -40,10 +40,10 @@ ev(fahrer, 'Konto gesperrt', 'suspended', 'Kurierkonto vorübergehend gesperrt',
 ev(fahrer, 'Live-Selfie fällig', 'selfie_due', 'Live-Selfie fällig', 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.');
 ev(fahrer, 'Angebot angenommen', 'offer_accepted', 'Dein Angebot wurde angenommen', 'Grauer Sessel · Abholung 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis'));
 ev(fahrer, 'Direktbuchung', 'direct_booking', 'Neue Direktbuchung', 'Grauer Sessel · 10:00–12:00 Uhr · 25,00 € (Festpreis „Kleintransport Darmstadt“). Bitte bestätige oder lehne ab.', order('25,00 €', 'Dein Preis'));
-ev(fahrer, 'Teamkurier: neue Fahrt', 'ride_assigned', 'Neue Fahrt für dich', 'Grauer Sessel · Darmstadt-Bessungen → Darmstadt-Kranichstein · 03.12.2026, 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis').slice(0, 3));
+ev(fahrer, 'Teamkurier: neue Lieferfahrt', 'ride_assigned', 'Neue Lieferfahrt für dich', 'Grauer Sessel · Darmstadt-Bessungen → Darmstadt-Kranichstein · 03.12.2026, 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis').slice(0, 3));
 ev(fahrer, 'Neuer Termin', 'rescheduled', 'Neuer Termin vereinbart', 'Grauer Sessel: 04.12.2026, 14:00–16:00 Uhr (Abholung)', order('22,50 €', 'Dein Preis').slice(0, 3));
 ev(fahrer, 'Kunde hat storniert', 'cancelled', 'Auftrag storniert', 'Grauer Sessel wurde vom Kunden storniert.', order('22,50 €', 'Dein Preis').slice(0, 3));
-ev(fahrer, 'Fahrt abgeschlossen', 'delivered', 'Fahrt abgeschlossen', 'Grauer Sessel wurde übergeben. 20,25 € verdient.', order('22,50 €', 'Dein Preis'));
+ev(fahrer, 'Lieferfahrt abgeschlossen', 'delivered', 'Lieferfahrt abgeschlossen', 'Grauer Sessel wurde übergeben. 20,25 € verdient.', order('22,50 €', 'Dein Preis'));
 ev(fahrer, 'Nicht mehr im Team', 'team_removed', 'Nicht mehr im Team', 'Team Transporte GmbH hat dich aus dem Team genommen. Du kannst als selbstständiger Kurier weitermachen.');
 ev(fahrer, 'Auszahlung überwiesen', 'payout_paid', 'Auszahlung überwiesen', '86,40 € wurden auf DE89 •••• 3000 überwiesen.');
 ev(fahrer, 'Auszahlung fehlgeschlagen', 'payout_failed', 'Auszahlung fehlgeschlagen', 'Die Bank hat die Überweisung abgelehnt. Bitte prüfe dein Auszahlungskonto. Der Betrag ist wieder verfügbar.');

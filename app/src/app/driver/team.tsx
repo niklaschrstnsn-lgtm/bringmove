@@ -42,12 +42,12 @@ export default function TeamScreen() {
     <Screen header={<HeaderSub title="Team" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ gap: 4 }}>
         <T w="extrabold" size={26} color={C.navy}>Dein Team</T>
-        <T size={16}>Lade deine Kuriere ein und teile bestätigte Fahrten auf. Angebote und Abrechnung mit den Auftraggebern laufen weiter über {t.company}.</T>
+        <T size={16}>Lade deine Kuriere ein und teile bestätigte Lieferfahrten auf. Angebote und Auszahlungen laufen weiter über {t.company}.</T>
       </View>
-      <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Fahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine für jeden einsatzbereiten Kurier.`}</Info>
+      <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Lieferfahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine für jeden einsatzbereiten Kurier.`}</Info>
 
-      <T w="bold" size={18} color={C.navy}>Fahrten zuweisen</T>
-      {!t.rides.length ? <Empty icon="truck" title="Keine geplanten Fahrten" text="Sobald ein Kunde ein Angebot von dir annimmt, kannst du die Fahrt hier einem Kurier geben." />
+      <T w="bold" size={18} color={C.navy}>Lieferfahrten zuweisen</T>
+      {!t.rides.length ? <Empty icon="truck" title="Keine geplanten Lieferfahrten" text="Sobald ein Kunde ein Angebot von dir annimmt, kannst du die Lieferfahrt hier einem Kurier geben." />
         : t.rides.map(r => (
           <Card key={r.id} padded style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -67,12 +67,12 @@ export default function TeamScreen() {
       {t.members.map(m => (
         <Card key={m.id} padded style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{m.name}</T><T size={13} color={C.muted}>{`${m.plate ?? 'Kein Kennzeichen'} · ${m.ridesDone} Fahrt${m.ridesDone === 1 ? '' : 'en'} erledigt · ${m.ridesPlanned} geplant`}</T></View>
+            <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>{m.name}</T><T size={13} color={C.muted}>{`${m.plate ?? 'Kein Kennzeichen'} · ${m.ridesDone} Lieferfahrt${m.ridesDone === 1 ? '' : 'en'} erledigt · ${m.ridesPlanned} geplant`}</T></View>
             <Chip label={STATUS[m.status]?.label ?? m.status} tone={STATUS[m.status]?.tone ?? 'grey'} />
           </View>
           {confirmRemove === m.id
             ? <View style={{ gap: 8 }}>
-              <T size={14}>{`${m.name} aus dem Team nehmen? Geplante Fahrten gehen an dich zurück.`}</T>
+              <T size={14}>{`${m.name} aus dem Team nehmen? Geplante Lieferfahrten gehen an dich zurück.`}</T>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button label="Abbrechen" kind="grey" onPress={() => setConfirmRemove(null)} style={{ flex: 1 }} />
                 <Button label="Entfernen" loading={busy} onPress={async () => { await run(() => del(`/company/team/members/${m.id}`), { title: 'Kurier entfernt' }); setConfirmRemove(null); }} style={{ flex: 1 }} />

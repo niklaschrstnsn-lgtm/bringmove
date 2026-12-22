@@ -428,7 +428,7 @@ export function openDb(path = config.dbPath) {
   // Gewichtseinschätzung und Link zur Verkaufsanzeige (adlink.ts)
   if (!ocols.includes('weight')) db.exec('ALTER TABLE orders ADD COLUMN weight TEXT');
   if (!ocols.includes('ad_url')) db.exec('ALTER TABLE orders ADD COLUMN ad_url TEXT');
-  // Servicepauschale je Auftrag (pricing.ts), festgeschrieben bei Bestätigung
+  // Servicegebühr je Auftrag (pricing.ts), festgeschrieben bei Bestätigung
   if (!ocols.includes('service_cents')) db.exec('ALTER TABLE orders ADD COLUMN service_cents INTEGER');
   // Fahrzeugkatalog (vehicles.ts): Modell-ID oder frei eingegebenes Fahrzeug
   const dcols2 = (db.prepare('PRAGMA table_info(drivers)').all() as Row[]).map(c => c.name);

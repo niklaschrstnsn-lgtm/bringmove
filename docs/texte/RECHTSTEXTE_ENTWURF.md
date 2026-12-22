@@ -1,6 +1,6 @@
 # Rechtstexte – ENTWURF (nicht geprüft, nicht veröffentlicht)
 
-> **Stand 21.12.2026, erstellt von Claude Code auf Wunsch des Eigentümers.**
+> **Stand 22.12.2026, erstellt von Claude Code auf Wunsch des Eigentümers.**
 > Das ist **keine Rechtsberatung** und **kein freigegebener Text**. Alles hier ist eine Arbeitsgrundlage für den
 > Fachanwalt (IT-/Plattformrecht) und den Steuerberater. Nichts davon ist in App oder Website eingebaut.
 > Live sind weiterhin nur das freigegebene **Impressum** und die freigegebene **Datenschutzerklärung** auf bringmove.de
@@ -8,7 +8,7 @@
 >
 > Platzhalter stehen in `[ECKIGEN KLAMMERN]`. Offene Fragen sind mit **⚠ Offen** markiert.
 
-Zusammenhang: Mikrotexte in der App und offene Rechtsfragen zu Vertragshinweis, Eigenverantwortung und Direktzahlung
+Zusammenhang: Mikrotexte in der App und offene Rechtsfragen zu Vertragshinweis, Eigenverantwortung und Zahlung
 stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 
 ---
@@ -39,7 +39,7 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 ### § 3 Registrierung und Konto
 
 1. Die Nutzung setzt ein Konto voraus. Angaben müssen wahr und aktuell sein; jede Person darf nur ein Konto haben.
-2. Auftraggeber bestätigen ihre Handynummer, bevor sie verbindlich buchen. Kuriere durchlaufen eine Prüfung
+2. Auftraggeber und Kuriere bestätigen E-Mail-Adresse und Handynummer, bevor sie verbindlich buchen, Angebote abgeben oder Geld ausgezahlt bekommen. Kuriere durchlaufen eine Prüfung
    (Ausweis, Live-Selfie, bei Auto Führerschein und Fahrzeug), die das BringMove-Team von Hand vornimmt.
 3. Zugangsdaten sind geheim zu halten. Bei Verdacht auf Missbrauch ist BringMove sofort zu informieren.
 
@@ -49,7 +49,7 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
    zur vereinbarten Zeit abholbereit ist. Verbotene Gegenstände (Liste in der App) dürfen nicht angefragt werden.
 2. Der Auftraggeber wählt selbst, welches Angebot er annimmt. Den Preis vereinbaren Auftraggeber und Kurier frei.
 3. Abholcode und Übergabecode dienen dem Nachweis der Übergabe und dürfen erst bei der tatsächlichen Übergabe genannt werden.
-4. Stornierung: kostenlos bis zur Abholung, die Servicegebühr wird erstattet (Stand App). ⚠ Offen: Stornoregeln nach Abholung / bei Nichterscheinen.
+4. Stornierung: kostenlos bis zur Abholung, der gesamte Betrag wird freigegeben bzw. erstattet (Stand App). ⚠ Offen: Stornoregeln nach Abholung / bei Nichterscheinen.
 
 ### § 5 Regeln für Kuriere
 
@@ -73,16 +73,15 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 
 ### § 6 Preise, Gebühren, Zahlung
 
-1. **Zwei getrennte Zahlungen.** Für die Vermittlung und Freischaltung des Kontakts zahlt der Auftraggeber bei der
-   verbindlichen Buchung **2,99 € Servicegebühr** an BringMove. Sie ist **keine Anzahlung auf den Lieferpreis**.
-   Der vereinbarte **Lieferpreis** (bzw. die Fahrtkostenbeteiligung) wird **direkt zwischen Auftraggeber und Kurier**
-   abgerechnet, z. B. bar, per PayPal oder Überweisung.
-2. BringMove nimmt den Lieferpreis nicht entgegen, behält davon **keine Provision** ein und übernimmt dafür keine
-   Zahlungsabwicklung, Verwahrung oder Erstattung.
-3. Vor dem Buchen sieht der Auftraggeber Servicegebühr, Lieferpreis und Gesamtkosten getrennt.
-4. Die Servicegebühr wird über [ZAHLUNGSDIENSTLEISTER: Mollie B.V., geplant – noch nicht angebunden] gezahlt. Wird der
-   Auftrag vor der Abholung storniert, wird sie erstattet. ⚠ Offen: weitere Erstattungsfälle.
-5. ⚠ Offen: Umsatzsteuer auf die Servicegebühr / Kleinunternehmerregelung (§ 19 UStG) – „[USt-HINWEIS]“ erst nach
+1. Der Auftraggeber zahlt **eine Summe über BringMove**: den vereinbarten **Lieferpreis** und **2,99 € Servicegebühr** für die
+   Vermittlung. Vor dem Buchen sieht er Lieferpreis, Servicegebühr und Gesamtpreis.
+2. Vom Lieferpreis behält BringMove **8 % Provision** ein, die der Kurier trägt. Der Kurier sieht vor jedem Angebot, was er bekommt.
+   Es gilt der Satz, der bei der Buchung angezeigt wurde.
+3. **Trinkgeld** ist freiwillig und geht ohne Abzug an den Kurier.
+4. Zahlung und Auszahlung laufen über [ZAHLUNGSDIENSTLEISTER: Mollie B.V., geplant – noch nicht angebunden]. Der Betrag wird beim
+   Buchen vorgemerkt und nach bestätigter Übergabe eingezogen. Wird vor der Abholung storniert, wird alles freigegeben.
+   ⚠ Offen: weitere Erstattungsfälle; aufsichtsrechtliche Prüfung (ZAG).
+5. ⚠ Offen: Umsatzsteuer auf Servicegebühr und Provision / Kleinunternehmerregelung (§ 19 UStG) – „[USt-HINWEIS]“ erst nach
    Rücksprache mit dem Steuerberater.
 6. ⚠ Offen: Melde- und Sorgfaltspflichten nach dem PStTG werden extern geprüft; hier keine Aussage dazu treffen.
 
@@ -192,12 +191,12 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 | Transportaufträge | Adressen, Zeitfenster, Fotos des Gegenstands, Name/Telefon des Verkäufers, Abhol-/Übergabecodes, Pflichtfotos | lit. b; für Verkäuferdaten lit. f |
 | Kurierprüfung | Ausweis, Führerschein, Live-Selfie, Gewerbenachweis – privat gespeichert, nur Team mit Recht `documents.read`; Ausweis-Rückseite/Führerschein 30 Tage nach Freigabe gelöscht | lit. b, lit. c |
 | Standort der Kuriere | Während einer Fahrt; gelöscht bei Abschluss/Storno, spätestens nach 24 h ohne Fahrt | lit. b |
-| Bestätigung Eigenverantwortung / Widerruf | Zeitpunkte der Bestätigungen (Gewerbe/Versicherung/Selbstständigkeit, Widerrufs-Zustimmung) | lit. c, lit. f |
-| Zahlung | Nur die Servicegebühr: [Mollie B.V., Amsterdam] – noch nicht angebunden; heute Testmodus ohne Zahlungsdaten. Der Lieferpreis wird direkt gezahlt, BringMove speichert nur den vereinbarten Betrag und keine Bankdaten der Kuriere | lit. b |
+| Bestätigungen / Widerruf | Häkchen (Gewerbe/Steuern, Versicherung, keine Anstellung) mit Textfassung, Zeitpunkt und Status; gelesene Hinweise; Widerrufs-Zustimmung | lit. c, lit. f |
+| Zahlung und Auszahlung | [Mollie B.V., Amsterdam] – noch nicht angebunden; heute Testmodus ohne Zahlungsdaten. Kuriere: Kontoinhaber und IBAN (verschlüsselt gespeichert) | lit. b |
 | E-Mail und SMS | Brevo (E-Mails, SMS-Codes) | lit. b |
 | Mitteilungen | Expo Push (Store-App) bzw. Web-Push über den Push-Dienst des Browsers | lit. a (Einschalten per Tipp) |
 | Chat, Meldungen | Nachrichten; bei Meldungen die letzten Nachrichten des Gemeldeten als Beleg | lit. b, lit. f (DSA) |
-| Steuer-Meldung | ⚠ Offen: ob eine Meldung nach PStTG nötig ist (externe Prüfung) | lit. c |
+| Steuer-Meldung | Je Anbieter und Kalenderjahr Anzahl, Umsatz, Provision, Trinkgeld. ⚠ Offen: Umfang der Meldung nach PStTG (externe Prüfung) | lit. c |
 | Kontaktformular (Hilfe) | Anliegen, Nachricht, optional ein Bild → Support-Fall; nur für angemeldete Nutzer | lit. b |
 | Speicherdauer | Konto bis Löschung; Aufträge/Belege nach HGB/AO (6/10 Jahre) | — |
 | Gerätespeicher | Anmeldung, Entwürfe, Einstellungen im Browser-Speicher (technisch notwendig, § 25 Abs. 2 TDDDG) | — |
@@ -216,10 +215,15 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 Stand Code: `PAYMENT_PROVIDER=test` (Testzahlung, kein Geld). `PAYMENT_PROVIDER=mollie` antwortet bis zum Anschluss mit
 „Bezahlung noch nicht eingerichtet“ (503) – es gibt **keinen** stillen Rückfall auf Testgeld.
 
-1. **Buchen** („Zahlungspflichtig buchen“): normale Mollie-Zahlung über **2,99 € Servicegebühr** an BringMove. Kein Connect,
-   kein Aufteilen, keine Kurier-Konten bei Mollie.
-2. **Lieferpreis:** direkt zwischen Auftraggeber und Kurier, außerhalb der Plattform.
-3. **Übergabe:** Abholcode und 4-stelliger Übergabe-PIN sind reine Nachweise und lösen keine Zahlung aus.
-4. **Storno vor der Abholung oder Sperre durch das Team:** Servicegebühr wird erstattet.
+1. **Buchen** („Zahlungspflichtig buchen“): Mollie-Zahlung über Lieferpreis + 2,99 € wird vorgemerkt.
+2. **Übergabe:** Nach dem 4-stelligen Übergabe-PIN wird eingezogen und aufgeteilt (Mollie Connect): Lieferpreis minus 8 % an den Kurier,
+   8 % + 2,99 € an BringMove. Kuriere brauchen dafür ein geprüftes Konto bei Mollie.
+3. **Trinkgeld:** eigene Zahlung, 100 % an den Kurier.
+4. **Storno vor der Abholung oder Sperre durch das Team:** Vormerkung wird freigegeben.
 
-⚠ Offen: Mollie-Gebühren bei 2,99 €, Umsatzsteuer, Erstattungsfälle, PStTG (externe Prüfung).
+⚠ Offen: Wie lange kann ein Betrag je Zahlungsart vorgemerkt bleiben? Wer trägt die Mollie-Gebühren? Umsatzsteuer, Erstattungsfälle, PStTG.
+
+## Teil E – Kurier-Abo (nur Struktur, nicht buchbar)
+
+[PLATZHALTER: Leistungen, Preis, Laufzeit, Kündigung mit Kündigungsknopf (§ 312k BGB), Widerrufsbelehrung.] Feste Vorgabe des Eigentümers:
+freiwillig, keine Pflichtschichten, keine Nachteile beim Ablehnen oder ohne Abo.

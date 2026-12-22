@@ -1,4 +1,4 @@
-/* Frühere Aufträge (Gesamtbetrag über BringMove): Rückforderung nach einer Transport-Erstattung (Plan A) – Anzeige mit Frist, Stellungnahme vor der Entscheidung, Widerspruch danach, Zustimmung zur Verrechnung.
+/* Rückforderung nach einer Transport-Erstattung (Plan A) – Anzeige mit Frist, Stellungnahme vor der Entscheidung, Widerspruch danach, Zustimmung zur Verrechnung.
  * Die Browser-Demo hat keine Konsole: Fahrt, Auszahlung und die Schritte des Teams laufen über die Demo-API im Browser.
  * Nur für diesen Test wird dafür in der Demo-Datenbank ein Team-Zugang angelegt (Testzahlung, es fließt kein Geld). */
 import { test, expect, type Page } from '@playwright/test';
@@ -22,12 +22,14 @@ async function setup(page: Page) {
       const { token } = await R('POST', '/auth/register', undefined, { role, firstName: first, lastName: 'Rueck', email, password: PASSWORD, acceptTerms: true, phone: `0151 6${tag}${role === 'driver' ? 1 : 2}` });
       const { devCode } = await R('POST', '/me/phone/send-code', token, {});
       await R('POST', '/me/phone/verify', token, { code: devCode });
+      const { devToken } = await R('POST', '/me/email/send-verification', token, {});
+      await R('POST', '/auth/email/verify', undefined, { token: devToken });
       return { token, email };
     };
     const up = async (t: string) => (await R('POST', '/uploads', t, { __file: photo, mime: 'image/jpeg' })).id;
     const c = await account('customer', 'Kim');
     const d = await account('driver', 'Dana');
-    await R('POST', '/driver/onboarding', d.token, { trade: 'registered', tradePhotoId: await up(d.token), insuranceConfirmed: true, dutiesConfirmed: true, firstName: 'Dana', lastName: 'Rueck', birthDate: '12.03.1994',
+    await R('POST', '/driver/onboarding', d.token, { trade: 'registered', tradePhotoId: await up(d.token), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Dana', lastName: 'Rueck', birthDate: '12.03.1994',
       vehicleType: 'Kombi', vehiclePlate: 'DA-RF 18', idPhotoIds: [await up(d.token), await up(d.token)], licensePhotoIds: [await up(d.token), await up(d.token)], selfiePhotoId: await up(d.token) });
     await R('POST', '/driver/online', d.token, { online: true });
     const meta = await R('GET', '/meta');
@@ -36,10 +38,7 @@ async function setup(page: Page) {
     await R('POST', `/orders/${o.id}/offer`, d.token, { price: 100 });
     const offer = (await R('GET', `/orders/${o.id}/offers`, c.token))[0];
     const conf = await R('POST', `/orders/${o.id}/offers/${offer.id}/accept`, c.token, { withdrawalConsent: true });
-    // Neue Buchungen laufen über Direktzahlung – hier wird ein Auftrag aus dem früheren Modell nachgestellt
     const db = (globalThis as any).__BM_DB;
-    db.run('UPDATE orders SET settlement = NULL, fee_percent = 8 WHERE id = ?', [o.id]);
-    db.run(`UPDATE payments SET status = 'authorized', amount_cents = 10200, captured_at = NULL WHERE order_id = ?`, [o.id]);
     await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, {});
     await R('POST', `/orders/${o.id}/confirm-pickup`, d.token, { code: conf.pickupCode, photoIds: [await up(d.token), await up(d.token)] });
     await R('POST', `/orders/${o.id}/arrive-dropoff`, d.token, {});

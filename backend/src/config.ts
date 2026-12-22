@@ -33,6 +33,8 @@ export const config = {
   devOpenAdmin: env.NODE_ENV !== 'production' && (env.DEV_OPEN_ADMIN === 'true' || !!env.NODE_TEST_CONTEXT),
   autoApproveIdentity: env.AUTO_APPROVE_IDENTITY === 'true',
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
+  /** E-Mail und Handynummer müssen bestätigt sein (terms.ts). Abschaltbar nur zum Ausprobieren in der Demo – im Live-Betrieb immer an */
+  contactCheck: env.NODE_ENV === 'production' || env.CONTACT_CHECK !== 'off',
   adminKey: env.ADMIN_KEY ?? '',
   /** SMS-Versand: 'brevo' (nutzt BREVO_API_KEY, SMS-Guthaben bei Brevo nötig), 'twilio' oder leer = Entwicklungs-Postausgang.
    *  Ohne SMS_PROVIDER wird Twilio genommen, sobald TWILIO_* gesetzt sind. */
@@ -97,16 +99,14 @@ export const config = {
   appleClientId: (env.APPLE_CLIENT_ID ?? '').trim(),
   /** Bei Apple hinterlegte Rückkehr-Adresse (Return URL); Standard: <PUBLIC_URL>/app/login */
   appleRedirectUri: (env.APPLE_REDIRECT_URI ?? '').trim(),
-  /** Nur früheres Modell (settlement 'platform'): Provision vom Kurierpreis in Prozent. Neue Buchungen haben keine Provision. */
-  platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 8), // je Auftrag bei Bestätigung festgeschrieben (orders.fee_percent)
-  /** Servicegebühr von BringMove je Buchung (pricing.ts) – das Einzige, was der Auftraggeber über BringMove zahlt */
+  /** Vermittlungsprovision vom Lieferpreis in Prozent, trägt der Kurier; je Auftrag bei Bestätigung festgeschrieben (orders.fee_percent) */
+  platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 8),
+  /** Feste Servicegebühr je Buchung, zahlt der Auftraggeber zusätzlich zum Lieferpreis (pricing.ts) */
   serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 299),
-  /** Abrechnung des Lieferpreises (Eigentümer 21.12.2026): 'direct' = Auftraggeber und Kurier rechnen ihn direkt miteinander ab,
-   *  über BringMove läuft nur die Servicegebühr – keine Provision, keine Bankdaten der Kuriere. 'platform' ist das frühere Modell;
-   *  es gibt es nur noch für alte Aufträge (orders.settlement NULL) und für deren Tests, nie im Live-Betrieb. */
-  settlement: (env.SETTLEMENT === 'platform' && env.NODE_ENV !== 'production' ? 'platform' : 'direct') as 'direct' | 'platform',
   /** Unverbindlicher Richtwert für reine Fahrtkosten bei privaten Mitnahmen mit dem Auto (Cent je km) – kein Höchstpreis */
   costGuideCentsPerKm: Math.max(1, Math.round(Number(env.COST_GUIDE_CENTS_PER_KM ?? 35)) || 35),
+  /** Identitätsprüfung (kyc.ts): 'manual' = Team prüft in der Konsole; externer Dienstleister ist vorbereitet, aber nicht angeschlossen */
+  kycProvider: (env.KYC_PROVIDER ?? 'manual').trim() || 'manual',
   /** Frist zur Stellungnahme bei Rückforderungen (Tage). Kein fester Standard: bis zur anwaltlichen Festlegung (H-21) gibt das Team
    *  die Frist je Fall an; ist CLAIM_STATEMENT_DAYS gesetzt, wird sie vorgeschlagen. 0 = nicht gesetzt. */
   claimStatementDays: Math.max(0, Math.round(Number(env.CLAIM_STATEMENT_DAYS ?? 0)) || 0),

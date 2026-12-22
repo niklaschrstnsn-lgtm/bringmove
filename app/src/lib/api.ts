@@ -102,6 +102,7 @@ export async function uploadPhoto(uri: string, mime = 'image/jpeg', file?: Blob,
 
 /* ---------- Typen ---------- */
 export type Role = 'customer' | 'driver' | 'admin';
+export type Hint = { id: string; year: number; stage: number; title: string; text: string };
 export type Me = {
   homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
   id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
@@ -115,11 +116,12 @@ export type Me = {
   company?: Company | null;
   /** Teamfahrer: für welches Unternehmen */
   employer?: { id: string; name: string } | null;
-  phone: string | null; phoneVerified: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
+  phone: string | null; phoneVerified: boolean; /** false = Demo ohne Bestätigung */ contactCheck?: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; lastSelfieAt: number | null; online: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
+  driver?: { /** Offener Hinweis zu Gewerbe/Steuern */ hint?: Hint | null; verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; /** Prüfstand je Unterlage (backend/src/kyc.ts) – für Anzeigen immer diesen nehmen */ checks: { id: CheckState; selfie: CheckState; vehicle: CheckState | null }; lastSelfieAt: number | null; online: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
 };
+export type CheckState = 'missing' | 'checking' | 'ok' | 'rejected' | 'due';
 export type Company = {
   name: string; legalForm: string; street: string | null; zip: string | null; city: string | null; vatId: string | null; taxNo: string | null;
   registerNo: string | null; registerCourt: string | null; fleetSize: number | null; heavyVehicles: boolean; licenseNo: string | null;
@@ -145,8 +147,8 @@ export type Order = {
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
   myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
-  /** 'direct' = Lieferpreis direkt an den Kurier, über BringMove nur die Servicegebühr; 'platform' = frühere Aufträge */
-  settlement?: 'direct' | 'platform'; deliveryPrice?: number; serviceFee?: number;
+  /** Gesamtpreis = Lieferpreis + Servicegebühr */
+  deliveryPrice?: number; serviceFee?: number; tip?: { amount: number; at: number; test: boolean } | null;
   /** Unverbindlicher Richtwert; costGuide = reine Fahrtkosten bei privater Mitnahme */
   priceHint?: { min: number; max: number; km?: number | null; costGuide?: number | null; perKm?: number | null };
   customerRating?: number | null;
@@ -192,8 +194,9 @@ export type Claim = {
 };
 export type RefundLine = { at: number; amount: number; liability: string; liabilityLabel?: string; claim: Claim | { status: string; amount: number } | null };
 export type Earnings = {
-  /** Fahrten mit Direktzahlung: vereinbarte Lieferpreise, nur zur Übersicht */
-  direct?: { total: number; rides: number; items: { orderId: string; title: string; image: string | null; price: number; at: number }[] };
+  /** Summen je Kalenderjahr (backend/src/psttg.ts) */
+  /** Letzte 12 Monate */ rolling?: { transactions: number; revenue: number };
+  years?: { year: number; transactions: number; revenue: number; fee: number; tips: number }[];
   /** Trinkgeld (100 % an den Kurier, getrennt vom Verdienst) */
   tips?: { total: number; items: { title: string; amount: number; at: number; test: boolean }[] };
   available: number; held: number; inReview: number; offsetPending: number; minPayout: number; feePercent: number; totalEarned: number;
@@ -204,7 +207,6 @@ export type Earnings = {
   payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null; claims: Claim[];
 };
 export type Receipt = {
-  settlement?: 'direct' | 'platform'; deliveryPrice?: number;
   tip?: number | null;
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };

@@ -1,5 +1,5 @@
-/* Meine Fahrt – aktive Fahrt mit Schritten Abholung → Lieferung */
-import { ReportButton } from '@/components/Legal';
+/* Lieferfahrt – aktiver Auftrag mit Schritten Abholung → Lieferung */
+import { PayoutBreakdown, ReportButton } from '@/components/Legal';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -25,7 +25,7 @@ export default function Ride() {
   const [cancel, setCancel] = useState(false); const [reason, setReason] = useState(REASONS[0]);
   const header = <HeaderMain role="driver" />;
   if (q.isLoading) return <Screen header={header}><Loading /></Screen>;
-  if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Fahrt" text={me?.employer ? `Sobald dir ${me.employer.name} eine Fahrt zuteilt, findest du sie hier.` : 'Sobald ein Kunde dein Angebot annimmt, findest du die Fahrt hier.'}>{!me?.employer && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} />}</Empty></Screen>;
+  if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Lieferfahrt" text={me?.employer ? `Sobald dir ${me.employer.name} eine Lieferfahrt zuteilt, findest du sie hier.` : 'Sobald ein Kunde dein Angebot annimmt, findest du die Lieferfahrt hier.'}>{!me?.employer && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} />}</Empty></Screen>;
   if (today && loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
   const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
   const flow = (
@@ -41,12 +41,12 @@ export default function Ride() {
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {['confirmed', 'at_pickup'].includes(r.status) && <Mini icon="clock" label={'Verspätung\nmelden'} onPress={() => router.push(`/driver/delay/${r.id}`)} />}
       <Mini icon="warn" label={'Problem\nmelden'} onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} />
-      {['confirmed', 'at_pickup'].includes(r.status) && !r.forCompany && <Mini icon="x" label={'Fahrt\nstornieren'} onPress={() => setCancel(true)} />}
+      {['confirmed', 'at_pickup'].includes(r.status) && !r.forCompany && <Mini icon="x" label={'Lieferfahrt\nstornieren'} onPress={() => setCancel(true)} />}
     </View>
   );
   const chat = <Button label="Chat mit Kunde" kind="outline" onPress={() => router.push(`/chat/${encodeURIComponent(r.thread!)}`)} />;
-  // Direktzahlung: Kurier und Auftraggeber rechnen den Lieferpreis selbst ab (Teamfahrer: das Unternehmen)
-  const payInfo = r.settlement === 'direct' && !r.forCompany ? <Info>{`Lieferpreis ${money(r.price)}: Den bekommst du direkt vom Auftraggeber. Klärt im Chat, ob bar, per PayPal oder Überweisung.`}</Info> : null;
+  // Auszahlung nach Provision (Teamfahrer: rechnet das Unternehmen ab)
+  const payInfo = r.forCompany ? null : <PayoutBreakdown price={r.price ?? 0} />;
   const delayInfo = r.delay ? ({ pending: `Neue Zeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung.`, accepted: `Neue Ankunftszeit ${r.delay.time} Uhr bestätigt.`, declined: 'Der Kunde hat die neue Zeit abgelehnt. Es gilt das vereinbarte Zeitfenster.' } as any)[r.delay.status] : null;
   return (
     <Screen header={header}>
@@ -78,7 +78,7 @@ export default function Ride() {
         {r.status === 'in_transit' && <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-dropoff`))) router.push(`/driver/drop/${r.id}`); }} />}
         {actions}
       </>}
-      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Fahrt stornieren?" actions={<><Button label="Fahrt stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Fahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
+      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Lieferfahrt stornieren?" actions={<><Button label="Lieferfahrt stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Lieferfahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Die Anfrage wird für den Kunden wieder geöffnet. Häufige Stornierungen wirken sich auf dein Konto aus.</T>
         {REASONS.map(x => <Radio key={x} label={x} on={reason === x} onPress={() => setReason(x)} />)}
       </Sheet>

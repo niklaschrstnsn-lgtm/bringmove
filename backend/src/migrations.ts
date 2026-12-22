@@ -519,6 +519,58 @@ export const MIGRATIONS: Migration[] = [
         WHEN trade_status = 'none' THEN 'private_cost_sharing' WHEN trade_status IN ('registered', 'later') THEN 'commercial' END) VIRTUAL`);
     },
   },
+  {
+    // Eine Zahlungswahrheit (Eigentümer 21.12.2026, letzte Fassung): Gesamtbetrag wieder über die Plattform, 8 % Provision.
+    // „Direktzahlung“ gab es nur auf dem Entwicklungsstand/in der Demo (Testzahlungen). Noch laufende Test-Aufträge werden auf den
+    // Gesamtbetrag vorgemerkt; echte Zahlungen (test = 0) und abgeschlossene Aufträge bleiben unverändert.
+    id: '2026-12-21-09-platform-payment',
+    up: db => {
+      const running = `SELECT id FROM orders WHERE settlement = 'direct' AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`;
+      db.exec(`UPDATE payments SET status = 'authorized', captured_at = NULL, amount_cents = (SELECT o.price_cents + COALESCE(o.service_cents, 0) FROM orders o WHERE o.id = payments.order_id)
+        WHERE test = 1 AND status = 'captured' AND order_id IN (${running})`);
+      db.exec(`UPDATE orders SET fee_percent = 8 WHERE id IN (${running}) AND id IN (SELECT order_id FROM payments WHERE test = 1)`);
+      db.exec(`UPDATE orders SET settlement = NULL WHERE settlement = 'direct' AND status NOT IN ('delivered','cancelled')`);
+    },
+  },
+  {
+    // Nachweis der Pflicht-Bestätigungen (nur anfügen, nie ändern): wer, welche Checkbox, welche Textfassung, wann, welcher Status.
+    // Altbestand: nur Bestätigungen übernehmen, die wirklich abgegeben wurden – independent_confirmed_at wurde zeitweise automatisch
+    // mitgesetzt und zählt deshalb nicht. Texte je Fassung: CONFIRMATIONS in trade.ts.
+    id: '2026-12-21-10-courier-confirmations',
+    up: db => {
+      db.exec(`CREATE TABLE courier_confirmations (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), checkbox_key TEXT NOT NULL, text_version TEXT NOT NULL,
+        accepted_at INTEGER NOT NULL, courier_status TEXT NOT NULL CHECK (courier_status IN ('private_cost_sharing','commercial')))`);
+      db.exec('CREATE INDEX courier_confirmations_user ON courier_confirmations(user_id, accepted_at)');
+      for (const [key, col] of [['duties', 'duties_confirmed_at'], ['insurance', 'insurance_confirmed_at']])
+        db.exec(`INSERT INTO courier_confirmations (id, user_id, checkbox_key, text_version, accepted_at, courier_status)
+          SELECT 'cc_alt_${key}_' || user_id, user_id, '${key}', 'altbestand', ${col}, courier_status FROM drivers WHERE ${col} IS NOT NULL AND courier_status IS NOT NULL`);
+    },
+  },
+  {
+    // Jahressummen je Anbieter für das Plattformen-Steuertransparenzgesetz (psttg.ts); wird aus den Aufträgen neu berechnet
+    id: '2026-12-21-11-provider-year-totals',
+    up: db => {
+      db.exec(`CREATE TABLE provider_year_totals (
+        user_id TEXT NOT NULL REFERENCES users(id), year INTEGER NOT NULL, transactions INTEGER NOT NULL, revenue_cents INTEGER NOT NULL,
+        fee_cents INTEGER NOT NULL, tip_cents INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, year))`);
+    },
+  },
+  {
+    // Hinweise in Stufen mit Lesebestätigung (hints.ts), Dringlichkeit der Meldungen (moderation.ts), Kurier-Abo nur als Struktur (subscription.ts)
+    id: '2026-12-21-12-hints-triage-subscription',
+    up: db => {
+      db.exec(`CREATE TABLE courier_hints (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), year INTEGER NOT NULL, stage INTEGER NOT NULL, text_version TEXT NOT NULL,
+        title TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL, confirmed_at INTEGER, UNIQUE (user_id, year, stage))`);
+      db.exec(`ALTER TABLE reports ADD COLUMN triage TEXT CHECK (triage IN ('red','yellow','green'))`); // NULL = Vorschlag nach Grund
+      db.exec(`CREATE TABLE courier_subscriptions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), plan TEXT NOT NULL CHECK (plan IN ('car','bike','foot')),
+        status TEXT NOT NULL CHECK (status IN ('active','cancelled','ended')), price_cents INTEGER NOT NULL, text_version TEXT NOT NULL,
+        started_at INTEGER NOT NULL, cancelled_at INTEGER, ends_at INTEGER)`);
+      db.exec('CREATE INDEX courier_subscriptions_user ON courier_subscriptions(user_id, status)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -1,4 +1,4 @@
-/* Registrierung abschließen: Handynummer per SMS-Code. Kunden brauchen keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026). */
+/* Kontakt bestätigen (Kunden und Kuriere): Handynummer per SMS-Code, E-Mail per Link. Kunden brauchen keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026). */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -18,16 +18,22 @@ export default function Verify() {
   const { run, busy, error } = useAction();
   const [phone, setPhone] = useState(''); const [sent, setSent] = useState<{ phone: string; devCode?: string } | null>(null); const [code, setCode] = useState('');
   const item = (done: boolean, label: string, sub: string) => <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}><IconFill name={done ? 'ok' : 'pending'} size={26} color={done ? C.green : C.disabled} /><View><T w="bold">{label}</T><T size={13} color={C.muted}>{sub}</T></View></View>;
+  const courier = me.role === 'driver';
   async function finish() {
     await refreshAll();
+    if (courier) {
+      showToast({ title: 'Handynummer bestätigt', text: me.emailVerified ? 'Du kannst jetzt Angebote abgeben.' : 'Bestätige noch deine E-Mail-Adresse.' });
+      if (me.emailVerified) router.dismissTo('/driver');
+      return;
+    }
     if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
     else showToast({ title: 'Handynummer bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
     if (title) router.push({ pathname: '/customer/request', params: { title } });
   }
   return (
-    <Screen header={<HeaderSub title="Handynummer bestätigen" />}>
-      <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>Damit nur echte Personen Transporte anfragen und dein Kurier dich erreicht.</T>
+    <Screen header={<HeaderSub title="Kontakt bestätigen" />}>
+      <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T><T size={16}>{courier ? 'E-Mail und Handynummer müssen bestätigt sein, bevor du Angebote abgibst oder dir Geld auszahlen lässt.' : 'Damit nur echte Personen Transporte anfragen. Zum Buchen brauchst du auch die bestätigte E-Mail-Adresse.'}</T>
       <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, me.phoneVerified ? 'Handynummer bestätigt' : 'Handynummer noch nicht bestätigt', me.phone ? me.phone.replace(/ /g, '\u00A0') : 'Noch nicht hinterlegt')}</Card>
       <EmailVerifyHint me={me} />
       {!me.phoneVerified ? <Soft style={{ gap: 12 }}>
@@ -42,7 +48,7 @@ export default function Verify() {
           <ErrorText>{error}</ErrorText>
           <Button label="Bestätigen" disabled={code.length !== 6} loading={busy} onPress={async () => { if (await run(() => post('/me/phone/verify', { code }))) { setSent(null); finish(); } }} />
         </>}
-      </Soft> : <Button label="Fertig" onPress={finish} />}
+      </Soft> : <Button label="Fertig" onPress={() => (courier ? router.dismissTo('/driver') : finish())} />}
       <Info tone="grey">Wir speichern nur, was für die Sicherheit der Übergabe nötig ist.</Info>
     </Screen>
   );

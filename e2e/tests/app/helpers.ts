@@ -16,7 +16,9 @@ export function watchErrors(page: Page) {
   return errors;
 }
 
-export async function open(page: Page) {
+/** contact = false: wie die Demo für Tester (ohne Bestätigung von E-Mail und Handynummer); sonst mit den Regeln des Live-Betriebs */
+export async function open(page: Page, { contact = true } = {}) {
+  if (contact) await page.addInitScript(() => localStorage.setItem('bringmove.preview.contact', '1'));
   await page.goto('/');
   await expect(page.getByText('Du hast Fragen?').last()).toBeVisible({ timeout: 30_000 });
 }
@@ -76,10 +78,19 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   await btn(page, submit).click();
 }
 
-/** Kunde: Handynummer per Code (Demo zeigt den Code an) und Ausweisfotos → geprüft (Demo prüft automatisch) */
-export async function verifyCustomer(page: Page, phone = '0151 23456789') {
+/** E-Mail-Adresse bestätigen (Demo zeigt statt der Mail einen Knopf) – auf der Seite „Kontakt bestätigen“ */
+export async function confirmEmail(page: Page) {
+  await btn(page, 'Erneut senden').click();
+  await btn(page, 'E-Mail jetzt bestätigen').click();
+  await expect(page.getByText('E-Mail-Adresse bestätigt').filter({ visible: true }).last()).toBeVisible();
+  await btn(page, /^Weiter$/).click();
+  await expect(page.getByText('E-Mail bestätigt', { exact: true }).filter({ visible: true }).last()).toBeVisible();
+}
+/** E-Mail und Handynummer bestätigen (Demo zeigt den Code an). phone = null: gespeicherte Nummer (Kuriere) */
+export async function verifyCustomer(page: Page, phone: string | null = '0151 23456789', { mail = true } = {}) {
   await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
-  await fill(page, 'Handynummer', phone);
+  if (mail) await confirmEmail(page);
+  if (phone) await fill(page, 'Handynummer', phone);
   await btn(page, 'Code per SMS senden').click();
   const hint = page.getByText(/Entwicklungsmodus: Dein Code ist \d{6}/);
   await expect(hint).toBeVisible();
@@ -101,15 +112,18 @@ export async function login(page: Page, mail: string) {
 
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
 /** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
-export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto']) {
+export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto'], { contact = true } = {}) {
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
-  await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
-  await btn(page, /^Weiter/).click();
-  // Private Fahrer: „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
+  // Private Kuriere: zuerst „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
   if (await page.getByText('Wie bist du unterwegs?').filter({ visible: true }).isVisible()) {
     for (const m of ['Auto', 'Lastenrad', 'Fahrrad', 'Zu Fuß']) if ((m === 'Auto') !== modes.includes(m)) await btn(page, m).click();
+    // Die Zahl der Schritte steht ab hier fest: mit Auto 7, ohne 5
+    await expect(page.getByText(`Schritt 1 von ${modes.includes('Auto') ? 7 : 5}`).filter({ visible: true }).last()).toBeVisible();
     await btn(page, /^Weiter/).click();
   }
+  await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
+  await btn(page, /^Weiter/).click();
+  await expect(page.getByText('Was mit deinem Foto passiert').filter({ visible: true }).last()).toBeVisible();
   const car = modes.includes('Auto');
   for (const doc of car ? ['Ausweis', 'Führerschein'] : ['Ausweis']) {
     await withPhoto(page, () => page.getByRole('button', { name: `${doc} Vorderseite fotografieren` }).click());
@@ -128,7 +142,7 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
   await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
   if (await btn(page, /^Weiter/).isVisible()) {
     await btn(page, /^Weiter/).click();
-    // Zwei Status: privat (nur Auto, Kostenteilung) oder gewerblich; dazu zwei Pflicht-Bestätigungen
+    // Zwei Status: privat (nur Auto, Kostenteilung) oder gewerblich; dazu drei Pflicht-Bestätigungen
     await expect(page.getByText('Wie lieferst du?').filter({ visible: true })).toBeVisible();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
     await btn(page, trade === 'none' ? 'Privat / Gelegentliche Mitnahme' : 'Gewerblich / Kleingewerbe').click();
@@ -139,8 +153,17 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
     await page.getByRole('checkbox', { name: /auf eigene Rechnung handle/ }).filter({ visible: true }).click();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
     await page.getByRole('checkbox', { name: /Privathaftpflichtversicherungen/ }).filter({ visible: true }).click();
+    await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    await page.getByRole('checkbox', { name: /nicht bei BringMove angestellt/ }).filter({ visible: true }).click();
   }
   await btn(page, 'Zur Prüfung einreichen').click();
+  await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible(); // Demo gibt automatisch frei
+  if (!contact) return;
+  // Angebote und Auszahlung erst mit bestätigter E-Mail und Handynummer
+  await expect(page.getByText('E-Mail-Adresse und Handynummer bestätigen').filter({ visible: true }).last()).toBeVisible();
+  await btn(page, 'Jetzt bestätigen').click();
+  await verifyCustomer(page, null);
+  await expect(page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).last()).toBeVisible();
 }
 export const dump = async (page: Page, tag = '') => console.log(`--- ${tag}\n`, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900), '\nBUTTONS:', (await page.getByRole('button').allInnerTexts()).join(' | '));
 

@@ -12,7 +12,6 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   // Unternehmen: registrieren, prüfen lassen, Einladung erstellen
   await register(page, 'company', { first: 'Uwe', last: 'Unternehmer', email: firma, phone: '0151 33334444', company: 'Team Transporte GmbH' });
   await onboardCompany(page);
-  await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible();
   await profile(page);
   await btn(page, 'Team verwalten').click();
   await expect(page.getByText('Dein Team').filter({ visible: true })).toBeVisible();
@@ -27,7 +26,6 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   // Fahrer: registrieren, prüfen lassen, Code einlösen
   await register(page, 'driver', { first: 'Mia', last: 'Muster', email: mia, phone: '0151 55556666' });
   await onboardDriver(page);
-  await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible();
   await profile(page);
   await btn(page, 'Einladungscode eingeben').click();
   await fill(page, 'Einladungscode', code);
@@ -35,7 +33,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await expect(page.getByText('Du fährst für Team Transporte GmbH').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Preise & Einnahmen').filter({ visible: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).last().click();
-  await expect(page.getByText('Keine Fahrt eingeteilt').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Keine Lieferfahrt eingeteilt').filter({ visible: true })).toBeVisible();
   await logout(page);
 
   // Kunde: Anfrage

@@ -12,6 +12,7 @@ import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import type { IconName } from './Icon';
 import { Soon } from './Soon';
 import { FadeIn } from './anim';
+import { DraftCard } from './DraftCard';
 import { RunningOrders } from './Start';
 import { CARD_KUNDE, HOME_BG, HOME_SHADOW, HomeHero, PromoCard, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
@@ -163,6 +164,7 @@ export function CustomerHome() {
       <HomeHero title={`Hallo ${me.firstName}!`} sub="Was möchtest du transportieren lassen?" profile="/customer/profile" />
       <View style={{ marginTop: -40, paddingHorizontal: 18, gap: 18 }}>
         <RequestSearch onBook={book} />
+        <DraftCard />
 
         {me.registration.done < me.registration.steps && (
           <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>

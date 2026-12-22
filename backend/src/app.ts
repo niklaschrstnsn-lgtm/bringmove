@@ -12,9 +12,10 @@ import { pipeline } from 'node:stream/promises';
 import { randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
+import { paymentConfirmed } from './payments.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
-import { termsStamp, termsRequired, requireTerms, acceptTerms } from './terms.ts';
+import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
@@ -42,7 +43,11 @@ import { registerCampaigns } from './campaigns.ts';
 import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
-import { contactFindings, warnsInThread, CONTACT_WARNING } from './contact.ts';
+import { assertMessageAllowed } from './contact.ts';
+import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
+import { openHint, registerHintRoutes } from './hints.ts';
+import { registerSubscriptionRoutes } from './subscription.ts';
+import { kycProvider, driverChecks } from './kyc.ts';
 import { customerCents, serviceCents } from './pricing.ts';
 import { registerModerationRoutes, isReportReason, reportLabel } from './moderation.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
@@ -89,8 +94,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now() }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
-    // Servicegebühr (über BringMove), Lieferpreis direkt an den Kurier, keine Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
-    fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.settlement === 'direct' ? 0 : config.platformFeePercent, settlement: config.settlement }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
+    // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
+    fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
   /* ================= Konto ================= */
   function me(uid: string) {
@@ -103,7 +108,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
       bio: u!.bio ?? null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
-      registration: { steps: 2, done: 1 + (u!.phone_verified ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
+      contactCheck: config.contactCheck, registration: { steps: 2, done: 1 + (u!.phone_verified || !config.contactCheck ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
       homeAddress: homeAddress(uid),
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
@@ -114,6 +119,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       const pub = O.driverPublic(uid)!;
       out.driver = {
         verification: d.verification, rejectReason: d.reject_reason, caseId: d.case_id, selfieStatus: d.selfie_status, lastSelfieAt: d.last_selfie_at,
+        // Was wirklich geprüft ist – „ok“ erst nach der Freigabe, nie allein wegen des Selfie-Standardwerts
+        checks: driverChecks(d), hint: openHint(uid),
         online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, modes: driverModes(d), workArea: areaOf(d),
         availability: { ...availabilityOf(d), summary: availabilitySummary(availabilityOf(d)) },
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
@@ -408,6 +415,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
     const pid = b.purchaseId ? String(b.purchaseId) : null;
     if (pid) { Object.assign(b, transportFor(pid, a.userId)); delete b.listingId; }
+    if (b.listingId) requireVerifiedContact(a.userId, 'zu buchen');
     const o = O.createOrder(a, b);
     if (pid) linkTransport(pid, o.id, slotEnd(o.win_date, o.win_slot));
     return O.orderView(O.getOrder(o.id)!, a);
@@ -427,7 +435,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
-  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
+  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
@@ -493,7 +501,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b, modes);
     const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
     const plate0 = car ? str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase() : null;
-    const status = config.autoApproveDrivers ? 'verified' : 'pending';
+    const status = kycProvider().start(a.userId).status;
     tx(() => {
       addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie');
       if (car) { addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); }
@@ -523,7 +531,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const veh = vehicleFromBody(b, { model: 'model', custom: 'custom', type: 'type', area: 'area' });
     const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
     const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
-    if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du Fahrzeugdaten nicht ändern.');
+    if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du Fahrzeugdaten nicht ändern.');
     run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
     return { recheck, user: me(a.userId) };
   });
@@ -534,7 +542,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     checkTradeModes(tradeOfDriver(a.userId), modes);
     const addsCar = modes.includes('car') && !before.includes('car');
     if (addsCar) {
-      if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Fahrt kannst du das nicht ändern.');
+      if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du das nicht ändern.');
       if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Fürs Auto brauchen wir Vorder- und Rückseite deines Führerscheins.');
       for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
       const veh = vehicleFromBody(b); const plate = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
@@ -546,9 +554,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     return { recheck: addsCar && d.verification === 'verified' && !config.autoApproveDrivers, user: me(a.userId) };
   });
   app.get('/api/modes', async () => ({ labels: MODE_LABEL, limits: limitsOut() }));
-  app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
+  app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); requireVerifiedContact(a.userId, 'Buchungen anzunehmen'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
   app.post('/api/orders/:oid/direct/decline', async req => { const a = requireAuth(req, 'driver'); return O.orderView(O.declineDirect(a, (req.params as any).oid, B(req)), a); });
-  app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); requireTerms(a.userId); return O.makeOffer(a, (req.params as any).oid, B(req)); });
+  app.post('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'Angebote abzugeben'); return O.makeOffer(a, (req.params as any).oid, B(req)); });
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
     app.post(`/api/orders/:oid/${path}`, async req => { const a = requireAuth(req, 'driver'); return O.orderView(fn(a, (req.params as any).oid, B(req)), a); });
@@ -560,12 +568,15 @@ export async function buildApp(): Promise<FastifyInstance> {
   rideAction('driver-cancel', (a, o, b) => O.cancelByDriver(a, o, b));
 
   /* Verdienst & Auszahlung */
-  app.get('/api/driver/earnings', async req => P.earningsOverview(requireAuth(req, 'driver'), Number((req.query as any).week ?? 0) || 0));
+  app.get('/api/driver/earnings', async req => {
+    const a = requireAuth(req, 'driver'); refreshProvider(a.userId);
+    return { ...P.earningsOverview(a, Number((req.query as any).week ?? 0) || 0), years: yearTotals(a.userId), rolling: rollingTotals(a.userId) };
+  });
   // Teamfahrer werden über ihr Unternehmen bezahlt
   const noEmployee = (uid: string) => { if (employerOf(uid)) fail(403, 'employee', 'Du fährst für ein Unternehmen – ausgezahlt wird an dein Unternehmen.'); };
-  app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.setAccount(a, B(req)); });
+  app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); requireVerifiedContact(a.userId, 'ein Auszahlungskonto zu hinterlegen'); return P.setAccount(a, B(req)); });
   app.delete('/api/driver/payout-account', async req => P.deleteAccount(requireAuth(req, 'driver')));
-  app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return P.requestPayout(a); });
+  app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); requireVerifiedContact(a.userId, 'eine Auszahlung zu beantragen'); return P.requestPayout(a); });
   app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });
   // Handelnde Person wie im allgemeinen Audit-Hook (Inhaber/Administration oder „Admin-Schlüssel“) – für die eigenen Protokolleinträge
   const actorOf = (req: any) => { try { return req.staff ?? (req.headers['x-admin-key'] || req.auth ? requireStaff(req) : null); } catch { return null; } };
@@ -638,9 +649,17 @@ export async function buildApp(): Promise<FastifyInstance> {
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
   });
+  /** Chat-Filter (contact.ts): vor bestätigter Zahlung keine Kontaktdaten, nie Absprachen an der Plattform vorbei. Support-Chat ohne Filter. */
+  function assertMessageAllowedIn(uid: string, thread: string, body: string) {
+    if (thread.startsWith('support:')) return;
+    const o = thread.match(/^order:(.+)$/), it = itemThreadAccess(uid, thread);
+    const buyer = it && thread.split(':')[2];
+    assertMessageAllowed(body, o ? paymentConfirmed(o[1]) : !!it && !!one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('accepted','completed','disputed')`, it.item.id, buyer));
+  }
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     const body = str(B(req), 'body', { max: 1000 });
+    assertMessageAllowedIn(a.userId, thread, body);
     // Spam-Schutz: Support-Chat ausgenommen (dort soll niemand ausgebremst werden)
     if (!thread.startsWith('support:')) {
       throttle('msgmin:' + a.userId, 20, 60_000, 'Du schreibst gerade sehr schnell. Bitte warte einen Moment.');
@@ -662,9 +681,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     }
     postMessage(thread, a.userId, body);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
-    // Kontaktdaten vor Kauf/Auftrag: Nachricht geht raus, der Absender bekommt einen Hinweis (contact.ts)
-    const found = warnsInThread(thread) ? contactFindings(body) : [];
-    return found.length ? { ok: true, warning: { found, text: CONTACT_WARNING } } : { ok: true };
+    return { ok: true };
   });
 
   /** Gesprächspartner melden (Belästigung, Betrugsversuch, Spam). Landet in der Konsole unter Marktplatz → „Gemeldete Nutzer“,
@@ -690,6 +707,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   registerModerationRoutes(app);
+  registerHintRoutes(app);
+  registerSubscriptionRoutes(app);
 
   /* ================= Support-Fälle ================= */
   const caseOut = (c: any) => ({ id: c.id, orderId: c.order_id, orderTitle: c.order_id ? O.getOrder(c.order_id)!.title : 'Allgemeines Anliegen', type: c.type, description: c.description, step: c.step, question: c.question, answer: c.answer, createdAt: c.created_at,
@@ -782,7 +801,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
   registerJob('documents.cleanup', 'Datenschutz: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen', 6 * 3600_000, () => cleanupDocuments());
   registerJob('documents.orphans', 'Datenschutz: nie eingereichte Ausweis-/Selfie-Fotos nach 24 Stunden löschen', 3600_000, () => cleanupOrphanDocuments());
-  registerJob('locations.cleanup', 'Datenschutz: alte Kurier-Standorte ohne laufende Fahrt löschen', 3600_000, () => O.cleanupLocations());
+  O.orderListeners.push((o, what) => { if (what === 'delivered' && o.driver_id) refreshProvider(o.driver_id); });
+  registerJob('psttg.totals', 'Steuer: Jahressummen je Anbieter abgleichen', 24 * 3600_000, () => refreshAllProviders());
+  registerJob('locations.cleanup', 'Datenschutz: alte Kurier-Standorte ohne laufende Lieferfahrt löschen', 3600_000, () => O.cleanupLocations());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
   // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf
@@ -820,7 +841,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     });
     app.get('/app/', async (_req, reply) => sendIndex(reply));
     app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
-      name: 'BringMove', short_name: 'BringMove', description: 'Transporte und Marktplatz – geprüfte Kuriere bringen deine Einkäufe.',
+      name: 'BringMove', short_name: 'BringMove', description: 'Kuriere aus deiner Region holen ab und liefern.',
       start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1E40AF', lang: 'de',
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));

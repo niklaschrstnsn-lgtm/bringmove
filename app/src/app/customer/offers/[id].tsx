@@ -8,7 +8,9 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useFees } from '@/lib/fees';
+import { CHECKED_TEXT, useFees } from '@/lib/fees';
+import { ContactCheck, contactOpen } from '@/components/ContactCheck';
+import { useMe } from '@/lib/session';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { get, post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
@@ -19,6 +21,8 @@ export default function Offers() {
   const o = useOrder(id), offers = useOffers(id);
   const { run, busy } = useAction();
   const fees = useFees();
+  const me = useMe();
+  const locked = contactOpen(me); // Buchen erst mit bestätigter E-Mail und Handynummer
   const [chosen, setChosen] = useState<Offer | null>(null);
   // „Annehmen“ in der Push-Mitteilung: genau dieses Angebot mit Bestätigung öffnen (einmal)
   const [fromPush, setFromPush] = useState(!!acceptParam);
@@ -48,7 +52,7 @@ export default function Offers() {
                 <Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} />
                 <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
-                  <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Lieferungen</T></Pressable>
                   <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name={MODE_ICON[f.mode ?? 'car']} size={15} color={C.muted} /><T size={13} color={C.muted}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
                 <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
                   {f.kind && <T w="semibold" size={12.5} color={f.kind === 'counter' ? C.muted : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}
@@ -59,17 +63,17 @@ export default function Offers() {
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
             </Card>
           ))}
-          <Info>{`Das sind die Lieferpreise der Kuriere. Du zahlst sie direkt an den Kurier. Dazu kommt beim Buchen einmalig ${money(fees.serviceFee)} Servicegebühr an BringMove.`}</Info>
+          <Info>{`Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
-        <WithdrawalCheck on={consent} onChange={setConsent} />
-        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
+        {locked ? <ContactCheck me={me} what="zu buchen" onOpen={() => setPick(null)} /> : <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
-          <T size={13} color={C.muted}>{`Mit der Buchung zahlst du ${money(fees.serviceFee)} an BringMove und schaltest den Kontakt frei. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du die Servicegebühr zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
-          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Die Servicegebühr wird nicht wirklich eingezogen.</Info>}
+          <T size={13} color={C.muted}>{`Der Gesamtpreis wird beim Buchen reserviert und erst nach der Übergabe eingezogen. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, zahlst du nichts. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
+          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}
           </>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>

@@ -7,6 +7,9 @@
  * - Prüfunterlagen (Ausweis, Führerschein, Selfie) werden nur aufgezählt; die Bilder selbst gibt das Team auf Anfrage heraus.
  * - Interne Notizen des Supports gehören nicht in den Export (Art. 15 Abs. 4 / Schutz Dritter – mit Anwalt prüfen).
  */
+import { confirmationsOf } from './trade.ts';
+import { yearTotals } from './psttg.ts';
+import { hintsOf } from './hints.ts';
 import { throttle } from './ratelimit.ts';
 import type { FastifyInstance } from 'fastify';
 import { all, one } from './db.ts';
@@ -74,6 +77,9 @@ export function exportUserData(uid: string) {
       // Standort wird nur während einer Fahrt gespeichert; hier der letzte bekannte Stand (falls vorhanden)
       letzterStandort: d.lat != null ? { lat: d.lat, lng: d.lng, am: iso(d.location_at) } : null,
       pruefunterlagen: all('SELECT kind, created_at FROM driver_documents WHERE user_id = ? ORDER BY created_at', uid).map(x => ({ art: x.kind, hochgeladen: iso(x.created_at) })),
+      bestaetigungen: confirmationsOf(uid).map(c => ({ checkbox: c.key, textfassung: c.version, wortlaut: c.text, status: c.status === 'commercial' ? 'gewerblich' : 'privat', am: iso(c.at) })),
+      jahressummen: yearTotals(uid).map(y => ({ jahr: y.year, auftraege: y.transactions, umsatz: y.revenue, provision: y.fee, trinkgeld: y.tips })),
+      hinweise: hintsOf(uid).map(h => ({ jahr: h.year, stufe: h.stage, titel: h.title, text: h.text, erstellt: iso(h.at), gelesen: iso(h.confirmedAt) })),
     } : null,
     unternehmen: company ? {
       name: company.name, rechtsform: company.legal_form, anschrift: [company.street, company.zip, company.city].filter(Boolean).join(', '),
@@ -88,7 +94,7 @@ export function exportUserData(uid: string) {
       trinkgeld: all('SELECT amount_cents, test, created_at FROM order_tips WHERE order_id = ?', o.id).map(t => ({ betrag: euro(t.amount_cents), testzahlung: !!t.test, am: iso(t.created_at) })),
     })),
     auftraegeAlsFahrer: asDriver.map(o => ({
-      ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), abrechnung: o.settlement === 'direct' ? 'direkt zwischen Auftraggeber und Kurier' : 'über BringMove (früheres Modell)', bewertungen: ratingsFor(o, 'driver'),
+      ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),
     })),
     angebote: all('SELECT f.order_id, f.price_cents, f.helpers, f.status, f.created_at, o.title FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? ORDER BY f.created_at', uid)
       .map(f => ({ auftrag: f.order_id, gegenstand: f.title, preis: euro(f.price_cents), helfer: f.helpers, status: f.status, am: iso(f.created_at) })),

@@ -1,6 +1,6 @@
 /**
  * Wunschpreis in der Anfrage (Schritt 4): unverbindlicher Vorschlag des Kunden, vorbelegt mit der Mitte des Richtwerts.
- * Kuriere nehmen ihn an („Auftrag annehmen“) oder senden ein Gegenangebot. Preise sind frei, der Lieferpreis geht direkt an den Kurier.
+ * Kuriere nehmen ihn an („Auftrag annehmen“) oder senden ein Gegenangebot. Preise sind frei.
  */
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { Icon, T } from '@/components/ui';
@@ -37,10 +37,10 @@ export function WishPrice({ value, onChange, error }: { value: string; onChange:
         <Pressable onPress={() => step(1)} accessibilityRole="button" accessibilityLabel="Wunschpreis 1 € mehr" style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={24} color={C.navy}>+</T></Pressable>
       </View>
       {total != null && <View style={{ gap: 4, padding: 12, borderRadius: 12, backgroundColor: C.soft }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={14}>Lieferpreis, direkt an den Kurier</T><T size={14}>{money(v)}</T></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={14}>Servicegebühr an BringMove</T><T size={14}>{money(serviceFee)}</T></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={15} color={C.navy}>Gesamtkosten</T><T w="bold" size={15} color={C.navy}>{money(total)}</T></View>
-        <T size={12.5} color={C.muted}>Jetzt zahlst du noch nichts. Die Servicegebühr fällt erst an, wenn du ein Angebot buchst.</T>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={14}>Lieferpreis</T><T size={14}>{money(v)}</T></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={14}>Servicegebühr BringMove</T><T size={14}>{money(serviceFee)}</T></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={15} color={C.navy}>Gesamtpreis</T><T w="bold" size={15} color={C.navy}>{money(total)}</T></View>
+        <T size={12.5} color={C.muted}>Jetzt zahlst du noch nichts. Bezahlt wird erst, wenn du ein Angebot buchst.</T>
       </View>}
       {!!error && <T size={13.5} color={C.red}>{error}</T>}
     </View>

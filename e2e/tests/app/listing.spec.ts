@@ -14,7 +14,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await withPhoto(page, () => btn(page, 'Dein Fahrzeug').click());
   await fill(page, 'Titel', 'Kleintransport Darmstadt');
   await fill(page, 'Festpreis', '40');
-  await expect(page.getByText(/ohne Abzug durch BringMove/)).toBeVisible();
+  await expect(page.getByText(/Du bekommst 36,80\s€ nach 8 % Provision/)).toBeVisible();
   await btn(page, 'Veröffentlichen').click();
   await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
   await logout(page);
@@ -26,6 +26,12 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await expect(page.getByText('42,99 €').filter({ visible: true }).first()).toBeVisible();
   await tap(page, 'Kleintransport Darmstadt');
   await btn(page, 'Kurier anschreiben').click();
+  // Vor der bezahlten Buchung: Telefonnummern werden nicht zugestellt, der Text bleibt stehen
+  const box = page.getByLabel('Nachricht schreiben').filter({ visible: true }).last();
+  await box.fill('Ruf mich an: 0151 2345 6789');
+  await box.press('Enter');
+  await expect(page.getByText(/^Nicht gesendet: Telefonnummer erkannt/).filter({ visible: true })).toBeVisible();
+  await expect(box).toHaveValue('Ruf mich an: 0151 2345 6789');
   await btn(page, 'Passt mein Gegenstand?').click();
   await expect(page.getByText('Passt mein Gegenstand?').filter({ visible: true }).first()).toBeVisible();
   await back(page);

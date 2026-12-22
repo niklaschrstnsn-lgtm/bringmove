@@ -20,7 +20,7 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   await expect(page.getByText(/Entwurf – noch nicht rechtlich geprüft/).filter({ visible: true })).toBeVisible();
   await back(page);
   await btn(page, /^Anfragen:/).click();
-  await expect(page.getByText(/verifizierte Kuriere und Nachbarn aus deiner Nähe/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Kuriere aus deiner Region holen es ab/).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Kurier-Angebote durchstöbern' }).filter({ visible: true }).last()).toBeVisible();
   expect(errors).toEqual([]);
 });

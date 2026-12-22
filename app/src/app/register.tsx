@@ -13,6 +13,7 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
+import { PAYMENT_MODEL } from '@/lib/fees';
 import { C, F } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { ApiError, get } from '@/lib/api';
@@ -28,13 +29,13 @@ const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
 const HEAD_KURIER = require('@/assets/images/brand/register-kurier.jpg');
 const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen' };
 const PERKS: Record<Kind, { title: string; lines: string[] }> = {
-  customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Passende Kurier-Angebote erhalten', 'Sicher und zuverlässig'] },
-  driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Preise frei vereinbaren', 'Einfach & sicher'] },
-  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Fahrer per Einladungscode ins Team holen', 'Preise selbst festlegen, direkt abrechnen'] },
+  customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Angebote von Kurieren aus deiner Region', 'Übergabe mit Code und Fotos'] },
+  driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Preise selbst festlegen', 'Ablehnen jederzeit ohne Nachteile'] },
+  company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Fahrer per Einladungscode ins Team holen', 'Preise selbst festlegen', 'Auszahlung über BringMove'] },
 };
 const STEPS: Record<'driver' | 'company', string[]> = {
-  driver: ['Persönliche Daten', 'Führerschein (optional)', 'Verifizierung', 'Fertig'],
-  company: ['Persönliche Daten', 'Firmendaten', 'Verifizierung', 'Fertig'],
+  driver: ['Konto', 'Angaben & Unterlagen', 'Prüfung', 'Startklar'],
+  company: ['Konto', 'Firma & Unterlagen', 'Prüfung', 'Startklar'],
 };
 const CHECK_TEXT: Record<'driver' | 'company', string> = {
   driver: 'Im nächsten Schritt brauchen wir Geburtsdatum, wie du unterwegs bist, Ausweis und ein Live-Selfie – mit Auto auch Führerschein und Fahrzeug. Vor- und Nachname müssen mit deinem Ausweis übereinstimmen. Unser Team prüft alles von Hand.',
@@ -71,15 +72,17 @@ function RegField({ icon, label, hint, value, onChangeText, error, secure, keybo
   );
 }
 
+/** Überblick ohne Nummern – gezählt wird nur im Onboarding (Schritt 1 von 7 …) */
+const STEP_ICONS: IconName[] = ['user', 'doc', 'shield', 'check'];
 function Steps({ labels }: { labels: string[] }) {
   return (
-    <View accessibilityLabel={`Schritt 1 von ${labels.length}: ${labels[0]}`} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+    <View accessibilityLabel={`Ablauf: ${labels.join(', ')}`} style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
       {labels.map((l, i) => (
         <View key={l} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
             <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : '#D5DEEF' }} />
             <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? C.blue : C.soft, borderWidth: i === 0 ? 3 : 0, borderColor: '#C9D8FA' }}>
-              <T w="bold" size={16} color={i === 0 ? '#fff' : C.navy}>{i + 1}</T>
+              <Icon name={STEP_ICONS[i]} size={19} color={i === 0 ? '#fff' : C.navy} />
             </View>
             <View style={{ flex: 1, height: 2, backgroundColor: i === labels.length - 1 ? 'transparent' : '#D5DEEF' }} />
           </View>
@@ -137,9 +140,10 @@ export default function Register() {
     try {
       const { companyName, legalForm, email, password, password2: _repeat, ...person } = f;
       const data = { ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms, ...(betaCode.trim() ? { betaCode: betaCode.trim() } : {}) };
-      if (gs) await (gs.provider === 'apple' ? apple : google)(gs.credential, data); else await register({ ...data, email, password });
-      showToast({ title: 'Konto erstellt', text: kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
-      router.replace(kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
+      const me = gs ? await (gs.provider === 'apple' ? apple : google)(gs.credential, data) : await register({ ...data, email, password });
+      const ready = kind === 'customer' && 'contactCheck' in me && me.contactCheck === false; // Demo ohne Bestätigung
+      showToast({ title: 'Konto erstellt', text: ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
+      router.replace(ready ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) {
       if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
       setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.');
@@ -248,12 +252,13 @@ export default function Register() {
         )}
 
         {kind === 'driver' && <Info tone="grey">Hinweis: Wenn du regelmäßig Lieferungen gegen Bezahlung übernimmst, brauchst du in Deutschland in der Regel ein Kleingewerbe (online meist in etwa 15 Minuten erledigt). Du handelst bei BringMove auf eigene Rechnung – Preis, Zeiten und Aufträge bestimmst du selbst.</Info>}
+        {pro && <Info tone="grey">{PAYMENT_MODEL}</Info>}
 
         {beta && (codeOpen || betaCode
           ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.')} />
           : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
         <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich nehme an der Testphase teil und habe die Datenschutzerklärung gelesen.'} />
-        {!termsLive && <T size={13} color={C.muted}>In der Testphase gibt es noch keine echten Zahlungen. Zum offiziellen Start bitten wir dich, unseren AGB zuzustimmen.</T>}
+        {!termsLive && <T size={13} color={C.muted}>In der Testphase gibt es noch keine echten Zahlungen. Unsere AGB sind noch ein Entwurf und gelten noch nicht. Zum offiziellen Start bitten wir dich um deine Zustimmung.</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
           {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
           <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
