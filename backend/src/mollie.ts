@@ -115,9 +115,12 @@ export const molliePayments = {
   /** Verzögerte Weiterleitung (Delayed Routing): erst nach „paid“, Ziel muss verbunden und geprüft sein */
   route: (paymentId: string, b: { amountCents: number; organizationId: string; description: string }, idempotencyKey: string) =>
     mollieCall<{ id: string; amount: Amount }>({ method: 'POST', path: `/v2/payments/${encodeURIComponent(paymentId)}/routes`, idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), destination: { type: 'organization', organizationId: b.organizationId } } }),
-  /** Erstattung. reverseRouting nur, wenn im Fall endgültig „Verantwortung Kurier“ entschieden ist (Eigentümer 22.12.2026) */
-  refund: (paymentId: string, b: { amountCents: number; description: string; reverseRouting: boolean }, idempotencyKey: string) =>
-    mollieCall<{ id: string; status: string; amount: Amount }>({ method: 'POST', path: `/v2/payments/${encodeURIComponent(paymentId)}/refunds`, idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), ...(b.reverseRouting ? { reverseRouting: true } : {}) } }),
+  /** Erstattung. Zurückgeholt wird beim Kurier nur, wenn im Fall endgültig „Verantwortung Kurier“ entschieden ist (Eigentümer 22.12.2026).
+   *  Volle Erstattung mit voller Rückholung: reverseRouting. Sonst (Teilbetrag) routingReversals mit Betrag und Konto des Kuriers. */
+  refund: (paymentId: string, b: { amountCents: number; description: string; reverseRouting: boolean; reversal?: { amountCents: number; organizationId: string } }, idempotencyKey: string) =>
+    mollieCall<{ id: string; status: string; amount: Amount }>({ method: 'POST', path: `/v2/payments/${encodeURIComponent(paymentId)}/refunds`, idempotencyKey, body: {
+      amount: eur(b.amountCents), description: b.description.slice(0, 255),
+      ...(b.reverseRouting ? { reverseRouting: true } : b.reversal && b.reversal.amountCents > 0 ? { routingReversals: [{ amount: eur(b.reversal.amountCents), source: { type: 'organization', organizationId: b.reversal.organizationId } }] } : {}) } }),
 };
 
 /* ---------- Kurierkonten (Schritt 3): Client Links + OAuth ----------

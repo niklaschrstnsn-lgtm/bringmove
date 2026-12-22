@@ -213,7 +213,7 @@ export type Earnings = {
   /** Auszahlungsschutz: nicht auszahlbarer Teil (Testfahrten, Fahrten ohne echte Kundenzahlung) und ob der Schutz aktiv ist (Live-Betrieb) */
   notPayable?: number; guarded?: boolean;
   week: { start: string; offset: number; days: { date: string; amount: number; rides: number }[]; total: number; rides: number; lastWeek: number };
-  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; original: { fee: number; earning: number }; inReview: number; refunds: RefundLine[]; at: number; held: boolean; basis?: 'echt' | 'test' | 'offen' | 'ohne' | 'unklar' }[];
+  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; original: { fee: number; earning: number }; inReview: number; refunds: RefundLine[]; at: number; held: boolean; basis?: 'echt' | 'test' | 'offen' | 'ohne' | 'unklar'; mollie?: 'routed' | 'waiting' | 'failed' | 'reversed' | null }[];
   payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null; claims: Claim[];
 };
 export type Receipt = {

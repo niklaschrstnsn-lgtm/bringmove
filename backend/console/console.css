@@ -156,3 +156,4 @@ a.feed .txt { overflow-wrap: anywhere; }
 .grid.mini .tile .n { font-size: 18px; }
 .grid.mini .tile .l { font-size: 12px; }
 @media (prefers-color-scheme: dark) { button.secondary, .btn.secondary { color: #A9C1FF; } }
+.warn-row td { background: var(--orange-bg); }

@@ -15,6 +15,7 @@ import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
 import { paymentIsTest } from './mollie.ts';
 import { registerCheckoutRoutes, checkoutActive, startCheckout, processCheckouts, processMollieRefunds } from './checkout.ts';
+import { registerMollieRouteRoutes, processRoutes, processOrderRefunds } from './mollieroutes.ts';
 import { registerMollieConnectRoutes, mollieAccountOut, assertLegacyPayouts, refreshAccounts } from './mollieconnect.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
@@ -800,6 +801,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerTipRoutes(app);
   registerMollieConnectRoutes(app);
   registerCheckoutRoutes(app);
+  registerMollieRouteRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);
@@ -822,6 +824,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Async: Fehler werden je Konto in refreshAccounts abgefangen; ein Fehler im Ganzen landet im Log statt als unbehandelte Ablehnung
   registerJob('mollie.accounts', 'Mollie: Prüfstand der Auszahlungskonten nachsehen', 30 * 60_000, () => { void refreshAccounts().catch(e => console.error('Mollie-Konten:', (e as Error).message)); });
   registerJob('mollie.checkouts', 'Mollie: abgelaufene Bezahlversuche abgleichen, Erstattungen ausführen', 60_000, () => { void processCheckouts().catch(e => console.error('Mollie-Zahlungen:', (e as Error).message)); });
+  // Nach dem PIN: Anteil an den Kurier weiterleiten; Erstattungen nach der Lieferung ausführen – beides mit Wiederholung (mollieroutes.ts)
+  registerJob('mollie.routes', 'Mollie: Anteile an Kuriere weiterleiten, Erstattungen nach der Lieferung ausführen', 5 * 60_000, () => {
+    void processRoutes().then(() => processOrderRefunds()).catch(e => console.error('Mollie-Weiterleitungen:', (e as Error).message));
+  });
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());

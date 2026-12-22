@@ -135,9 +135,9 @@ export async function processMollieRefunds() {
   for (const p of all(`SELECT * FROM payments WHERE provider = 'mollie' AND status = 'released' AND mollie_status = 'refund_pending' LIMIT 50`)) {
     try {
       await molliePayments.refund(p.provider_ref as string, { amountCents: p.amount_cents as number, description: 'BringMove: Storno vor der Abholung, volle Erstattung', reverseRouting: false }, `rf:pay:${p.id}`);
-      run(`UPDATE payments SET mollie_status = 'refunded', refunded_at = ?, updated_at = ? WHERE id = ?`, now(), now(), p.id);
+      run(`UPDATE payments SET mollie_status = 'refunded', mollie_error = NULL, refunded_at = ?, updated_at = ? WHERE id = ?`, now(), now(), p.id);
       refunded++;
-    } catch { errors++; }
+    } catch (e) { errors++; run('UPDATE payments SET mollie_error = ? WHERE id = ?', String((e as Error).message).slice(0, 300), p.id); }
   }
   return { refunded, errors };
 }

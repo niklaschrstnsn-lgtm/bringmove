@@ -16,6 +16,9 @@ import { ContactCheck } from '@/components/ContactCheck';
 import { mollieStatusText } from '@/components/MollieAccount';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 
+/** Stand der Weiterleitung an das Mollie-Konto (nur mit Mollie) – nie eine Frist bis zum Bankkonto nennen */
+const ROUTE_TEXT = { routed: 'bei Mollie', waiting: 'wird weitergeleitet', failed: 'wird geklärt', reversed: 'teils zurückgeholt' } as const;
+
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export const PAYOUT_STATUS: Record<Payout['status'], { label: string; tone: 'green' | 'blue' | 'grey' | 'orange' }> = {
   requested: { label: 'Beantragt', tone: 'blue' }, processing: { label: 'In Bearbeitung', tone: 'blue' }, paid: { label: 'Überwiesen', tone: 'green' }, failed: { label: 'Fehlgeschlagen', tone: 'orange' },
@@ -218,7 +221,9 @@ export default function EarningsScreen() {
           <Thumb uri={it.image} size={48} radius={10} />
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Provision</T></View>
           <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{notReal(it.basis) ? <T size={11} color={C.orange}>{e.guarded ? 'nicht auszahlbar' : 'Testfahrt'}</T> : it.held ? <T size={11} color={C.orange}>zurückgehalten</T>
-            : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T> : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
+            : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T>
+            : it.mollie ? <T size={11} color={it.mollie === 'routed' ? C.green : C.orange}>{ROUTE_TEXT[it.mollie]}</T>
+            : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
         </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Lieferfahrten.</T></Soft>}
       {!e.guarded && anyNotReal && <Info tone="grey">Testumgebung: Im Live-Betrieb ist Testverdienst nicht auszahlbar.</Info>}
       {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
