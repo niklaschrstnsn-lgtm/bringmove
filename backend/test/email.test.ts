@@ -145,3 +145,24 @@ test('Ereignis-Mails: gestaltet, mit Statuszeile und direktem Link in die App', 
   assert.match(warn.html, /\/app\/driver\/payout-account/);
   assert.doesNotMatch(warn.html, /Falls der Button nicht funktioniert/, 'Ersatzlink nur bei Einmal-Links');
 });
+
+test('Alle Mails: persönliche Anrede mit Vornamen, Logo, Slogan und Gruß', async () => {
+  const { eventMail, greetName, notifyEmail, renderMail, templates } = await import('../src/email.ts');
+  const mails = [templates.verifyEmail('Lea', 't'), templates.passwordReset('Lea', 't'), templates.passwordChanged('Lea'), templates.emailChangedNotice('Lea', 'neu@example.de'),
+    templates.waitlistConfirm('driver', 'Lea', 't', 'w'), templates.launch('company', 'Lea', 'w'), eventMail('delivered', 'Auftrag abgeschlossen', 'Zugestellt.', null, undefined, null, 'Lea')!];
+  for (const m of mails) {
+    const r = renderMail(m);
+    assert.match(r.html, /<h1[^>]*>Hallo Lea!<\/h1>/, m.subject); assert.match(r.text, /Hallo Lea!/, m.subject);
+    assert.match(r.html, /mail\/kopf-1\.png/); assert.match(r.html, /Menschen verbinden\. Dinge bewegen\./); assert.match(r.html, /Dein BringMove-Team/);
+  }
+  // Ohne Namen (Warteliste Kunden) neutral, nie „Hallo !“ oder „undefined“
+  const ohne = renderMail(templates.waitlistConfirm('customer', '', 't', 'w'));
+  assert.match(ohne.html, /<h1[^>]*>Hallo!<\/h1>/); assert.doesNotMatch(ohne.html, /undefined|null/);
+  // Name kommt bei App-Ereignissen aus dem Konto
+  const u = one('SELECT id, email, first_name FROM users WHERE deleted_at IS NULL LIMIT 1')!;
+  notifyEmail(u.id, { type: 'case_closed', title: 'Fall abgeschlossen', body: 'Erledigt.', important: true });
+  assert.match(one(`SELECT body_text FROM email_outbox WHERE to_email = ? AND template = 'event' ORDER BY id DESC LIMIT 1`, u.email)!.body_text, new RegExp(`Hallo ${u.first_name}!`));
+  // Namen, die wie Links oder Werbung aussehen, landen nicht in Mails an Fremde
+  assert.equal(greetName(' lea  marie '), 'Lea marie'); assert.equal(greetName('Dr. Lea'), 'Dr. Lea'); assert.equal(greetName('Zoë-Ann'), 'Zoë-Ann');
+  for (const bad of ['Gewinn www.boese.example', 'http://x', 'Code 1234', 'a@b', 'x'.repeat(41), '', null]) assert.equal(greetName(bad), '');
+});

@@ -2,10 +2,12 @@
  * Aufruf: npm run email:preview -- <Ausgabedatei.html> */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { config } from './config.ts';
-import { templates, eventMail, renderMail } from './email.ts';
+import { templates, eventMail, renderMail, MAIL_IMAGES } from './email.ts';
 
-// Für die Vorschau das Logo einbetten (bringmove.de ist noch nicht online). Im Versand bleibt es eine https-Adresse.
-if (!config.email.logoUrl) { try { config.email.logoUrl = 'data:image/png;base64,' + readFileSync(new URL('../../website/src/static/icon-192.png', import.meta.url)).toString('base64'); } catch { /* ohne Logo */ } }
+// Für die Vorschau die Bilder einbetten. Im Versand bleiben es https-Adressen der Website.
+config.email.imageUrl = 'mail-bild:';
+const pics = Object.values(MAIL_IMAGES).map(f => [`mail-bild:/${f}`, 'data:image/png;base64,' + readFileSync(new URL(`../../website/src/assets/img/mail/${f}`, import.meta.url)).toString('base64')]);
+const embed = (html: string) => pics.reduce((h, [from, to]) => h.replaceAll(from, to), html);
 
 const out = process.argv[2] || 'email-vorschau.html';
 type Group = { title: string; mails: [string, ReturnType<typeof renderMail>][] };
@@ -22,7 +24,7 @@ konto.mails.push(
 // Ereignis-Mails mit Beispiel-Auftrag (ohne Datenbank: Details werden direkt gesetzt)
 const order = (price: string, who = 'Preis'): [string, string][] => [['Auftrag', 'Grauer Sessel'], ['Strecke', 'Darmstadt-Bessungen → Darmstadt-Kranichstein'], ['Termin', '03.12.2026, 10:00–12:00 Uhr'], [who, price]];
 const ev = (g: Group, label: string, type: string, title: string, body: string, details?: [string, string][]) => {
-  const m = eventMail(type, title, body)!; if (details) m.details = details; g.mails.push([label, renderMail(m)]);
+  const m = eventMail(type, title, body, null, undefined, null, 'Lea')!; if (details) m.details = details; g.mails.push([label, renderMail(m)]);
 };
 const kunde = group('Kunden');
 ev(kunde, 'Kurier steht fest (Unternehmen)', 'driver_assigned', 'Dein Kurier steht fest', 'Mia M. von Team Transporte GmbH holt „Grauer Sessel“ ab.', order('24,50 €'));
@@ -55,13 +57,14 @@ ev(support, 'Fall abgeschlossen', 'case_closed', 'Fall BM-2051 abgeschlossen', '
 
 const sammel = group('Sammel-E-Mail & Warteliste');
 sammel.mails.push(['Zusammenfassung (ohne Push)', renderMail({
-  subject: '3 neue Benachrichtigungen bei BringMove', heading: '3 neue Benachrichtigungen', kicker: 'Zusammenfassung', tone: 'blue', icon: '✉', preheader: 'Neues Angebot für Grauer Sessel',
+  subject: '3 neue Benachrichtigungen bei BringMove', name: 'Lea', heading: '3 neue Benachrichtigungen', kicker: 'Zusammenfassung', tone: 'blue', icon: '✉', preheader: 'Neues Angebot für Grauer Sessel',
   lines: ['Das ist passiert, seit du zuletzt in der App warst:'],
   details: [['Neues Angebot', 'Grauer Sessel: 24,50 € inkl. 1 Helfer'], ['Neue Nachricht', 'Mia M.: Passt 10:30 Uhr?'], ['Suchauftrag', '2 neue Treffer für „Sofa“']],
   button: { label: 'BringMove öffnen', url: 'https://bringmove.de/app/notifications' },
   after: ['Du bekommst diese Zusammenfassung, weil auf deinem Gerät keine Push-Mitteilungen aktiv sind. Abbestellen: Profil → Benachrichtigungen → „Zusammenfassung per E-Mail“.'],
 })]);
 sammel.mails.push(
+  ['Warteliste bestätigen (Kunde, ohne Namen)', renderMail(templates.waitlistConfirm('customer', '', 'beispiel-token', 'w_beispiel'))],
   ['Warteliste bestätigen (Kuriere)', renderMail(templates.waitlistConfirm('driver', 'Lea', 'beispiel-token', 'w_beispiel'))],
   ['Start-Mail (Kunde)', renderMail(templates.launch('customer', 'Lea', 'w_beispiel'))],
   ['Start-Mail (Unternehmen)', renderMail(templates.launch('company', 'Lea', 'w_beispiel'))],
@@ -75,7 +78,7 @@ h2{max-width:1300px;margin:8px auto 12px;padding:0 16px;font-size:18px}h2 span{f
 @media(max-width:420px){.grid{grid-template-columns:1fr}}</style></head><body>
 <header><h1>BringMove – alle E-Mails</h1><div>${mails.length} Vorlagen · Vorschau ohne Versand · Beispieldaten</div></header>
 ${groups.map(g => `<h2>${g.title} <span>(${g.mails.length})</span></h2><div class="grid">
-${g.mails.map(([label, m]) => `<figure><figcaption>${label}<br><span class="subj">Betreff: ${m.subject.replace(/</g, '&lt;')}</span></figcaption><iframe loading="lazy" title="${label}" srcdoc="${m.html.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></figure>`).join('\n')}
+${g.mails.map(([label, m]) => `<figure><figcaption>${label}<br><span class="subj">Betreff: ${m.subject.replace(/</g, '&lt;')}</span></figcaption><iframe loading="lazy" title="${label}" srcdoc="${embed(m.html).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe></figure>`).join('\n')}
 </div>`).join('\n')}
 </body></html>`;
 writeFileSync(out, page);
