@@ -60,6 +60,7 @@ export default function Chat() {
         {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>Schreib die erste Nachricht.</T>}
         {reported && <View accessibilityRole="alert" style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}><T size={13} color={C.navy} center>Gemeldet – danke! Unser Team prüft den Chat. Antworte nicht auf Bitten um Vorkasse oder fremde Bezahllinks.</T></View>}
       </ScrollView>
+      <ToastView footer />
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
         {canWrite ? <>
           {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
@@ -79,7 +80,6 @@ export default function Chat() {
         <Field label="Was ist passiert? (optional)" value={details} onChangeText={setDetails} multiline />
         <ErrorText>{error}</ErrorText>
       </Sheet>
-      <ToastView />
     </KeyboardAvoidingView>
   );
 }

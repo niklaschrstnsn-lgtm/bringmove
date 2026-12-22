@@ -9,7 +9,6 @@ test('Kunde: Profilbild und Über mich speichern', async ({ page }) => {
   await page.getByRole('button', { name: /Profil/ }).filter({ visible: true }).last().click();
   await btn(page, 'Profilbild hinzufügen').click();
   await withPhoto(page, () => btn(page, 'Aus Mediathek wählen').click());
-  await expect(page.getByText('Profilbild gespeichert').first()).toBeVisible();
   await expect(btn(page, 'Profilbild ändern')).toBeVisible();
 
   await btn(page, 'Über mich hinzufügen').click();

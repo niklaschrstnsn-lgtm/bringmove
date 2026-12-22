@@ -74,12 +74,12 @@ export default function Profile() {
     try {
       // Fehler beim Hochladen sichtbar machen (früher still verschluckt)
       const up = await run(() => pickAndUpload(source, true, true));
-      if (up) await run(() => post('/me/avatar', { uploadId: up.id }), { title: 'Profilbild gespeichert' });
+      if (up) await run(() => post('/me/avatar', { uploadId: up.id }));
     } finally { setPhotoBusy(false); }
   }
   async function removePhoto() {
     setSheet(null); setPhotoBusy(true);
-    try { await run(() => del('/me/avatar'), { title: 'Profilbild entfernt' }); } finally { setPhotoBusy(false); }
+    try { await run(() => del('/me/avatar')); } finally { setPhotoBusy(false); }
   }
   const nameRow = <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft2 }}><Icon name="lock" size={22} /><View><T w="bold" size={16} color={C.navy}>{me.firstName} {me.lastName}</T><T size={13} color={C.muted}>Änderung nur über den Support</T></View></View>;
   return (
