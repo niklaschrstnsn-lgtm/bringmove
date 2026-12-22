@@ -186,13 +186,68 @@
       el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }), el('p', { class: 'muted' }, 'Support-Konsole – nur für Mitarbeitende.'),
       el('label', { for: 'email' }, 'E-Mail'), email, el('label', { for: 'pw' }, 'Passwort'), pw, codeBox,
       el('label', { for: 'keep', class: 'row small', style: 'gap:8px;margin-top:12px;font-weight:500' }, keep, 'Auf diesem Gerät angemeldet bleiben (nur eigenes Handy)'),
-      el('div', { style: 'margin-top:16px' }, el('button', { type: 'submit' }, 'Anmelden')),
+      el('div', { class: 'row', style: 'margin-top:16px;gap:12px;flex-wrap:wrap;align-items:center' }, el('button', { type: 'submit' }, 'Anmelden'),
+        el('a', { href: '#/passwort-vergessen', class: 'small' }, 'Passwort vergessen?')),
       hasPasskeys() ? el('div', { style: 'margin-top:10px' }, el('button', { type: 'button', class: 'secondary', onclick: async () => {
         err.textContent = '';
         try { const r = await passkeyLogin(); token = r.token; me = r.staff; store.set('bm-staff', token, keep.checked); if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/'; render(); }
         catch (x) { err.textContent = passkeyError(x); }
       } }, 'Fingerabdruck statt Passwort')) : null, err);
     $app.replaceChildren(form); email.focus();
+  }
+
+  /* ---------- Passwort vergessen: Link per E-Mail (ohne Anmeldung erreichbar) ---------- */
+  const PW_RULE = 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.';
+  const loginLink = () => el('p', { class: 'small', style: 'margin-top:14px' }, el('a', { href: '#', onclick: e => { e.preventDefault(); toLogin(''); } }, '← Zurück zur Anmeldung'));
+  function toLogin(msg) { loginMsg = msg; history.replaceState(null, '', location.pathname + location.search); render(); }
+  function renderForgot() {
+    document.title = 'Passwort vergessen – BringMove Support';
+    const err = el('div', { class: 'error', role: 'alert' });
+    const email = el('input', { type: 'email', id: 'fe', autocomplete: 'username', required: true });
+    const btn = el('button', { type: 'submit' }, 'Link schicken');
+    const form = el('form', { class: 'card login', onsubmit: async e => {
+      e.preventDefault(); err.textContent = ''; btn.disabled = true;
+      try {
+        await api('POST', '/staff/password/forgot', { email: email.value.trim() });
+        form.replaceChildren(el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }),
+          el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Schau in dein Postfach'),
+          el('p', { role: 'status' }, 'Wenn es zu dieser Adresse einen Konsolen-Zugang gibt, haben wir dir einen Link geschickt. Er ist 30 Minuten gültig und funktioniert nur einmal.'),
+          el('p', { class: 'muted small' }, 'Keine Mail da? Schau auch im Spam-Ordner nach. Deine Zwei-Faktor-Anmeldung bleibt eingeschaltet.'), loginLink());
+      } catch (x) { err.textContent = x.message; btn.disabled = false; }
+    } },
+      el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }),
+      el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Passwort vergessen?'),
+      el('p', { class: 'muted' }, 'Gib die E-Mail-Adresse deines Konsolen-Zugangs ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.'),
+      el('label', { for: 'fe' }, 'E-Mail'), email, err, el('div', { style: 'margin-top:16px' }, btn), loginLink());
+    $app.replaceChildren(form); email.focus();
+  }
+  function renderReset(resetToken) {
+    document.title = 'Neues Passwort – BringMove Support';
+    const err = el('div', { class: 'error', role: 'alert' });
+    const pw = el('input', { type: 'password', id: 'rn', autocomplete: 'new-password', required: true });
+    const rep = el('input', { type: 'password', id: 'rr', autocomplete: 'new-password', required: true });
+    const btn = el('button', { type: 'submit' }, 'Passwort speichern');
+    const head = [el('img', { class: 'logo', src: 'logo.png', width: 171, height: 36, alt: 'BringMove' }), el('h1', { style: 'font-size:1.3rem;margin:12px 0 8px' }, 'Neues Passwort festlegen')];
+    if (!resetToken) { $app.replaceChildren(el('div', { class: 'card login' }, head, el('p', { class: 'error' }, 'Der Link ist unvollständig. Fordere bitte einen neuen an.'), el('a', { href: '#/passwort-vergessen' }, 'Neuen Link anfordern'), loginLink())); return; }
+    const form = el('form', { class: 'card login', onsubmit: async e => {
+      e.preventDefault(); err.textContent = '';
+      if (pw.value !== rep.value) { err.textContent = 'Die beiden Passwörter stimmen nicht überein.'; rep.select(); return; }
+      btn.disabled = true;
+      try {
+        const r = await api('POST', '/staff/password/reset', { token: resetToken, password: pw.value });
+        // alte Anmeldung dieses Geräts ist ungültig (alle Sitzungen wurden beendet)
+        token = null; me = null; store.set('bm-staff', null);
+        toLogin(r.twoFactor ? 'Passwort geändert. Melde dich mit dem neuen Passwort und dem Code aus deiner Authenticator-App an.' : 'Passwort geändert. Melde dich jetzt mit dem neuen Passwort an.');
+      } catch (x) {
+        btn.disabled = false;
+        if (x.code === 'token_used' || x.code === 'token_expired' || x.code === 'invalid_token') form.replaceChildren(...head, el('p', { class: 'error', role: 'alert' }, x.message), el('a', { href: '#/passwort-vergessen' }, 'Neuen Link anfordern'), loginLink());
+        else err.textContent = x.message;
+      }
+    } },
+      ...head, el('p', { class: 'muted' }, 'Danach sind alle Geräte abgemeldet. Die Zwei-Faktor-Anmeldung bleibt eingeschaltet.'),
+      el('label', { for: 'rn' }, 'Neues Passwort'), pw, el('p', { class: 'muted small', style: 'margin:4px 0 0' }, PW_RULE),
+      el('label', { for: 'rr' }, 'Neues Passwort wiederholen'), rep, err, el('div', { style: 'margin-top:16px' }, btn), loginLink());
+    $app.replaceChildren(form); pw.focus();
   }
 
   /* ---------- Rahmen mit Navigation ---------- */
@@ -821,7 +876,10 @@
         repeat: el('input', { id: 'pr', type: 'password', autocomplete: 'new-password', required: true }) };
       const err = el('p', { class: 'error', role: 'alert' });
       const st = await api('GET', '/staff/me');
-      return [el('h1', {}, 'Mein Zugang'), await passkeyCard(st), await twoFactorCard(), el('h2', { style: 'margin-top:24px' }, 'Passwort ändern'),
+      const notice = el('div', { class: 'card', style: 'max-width:520px' }, el('h2', {}, 'Anmelde-Hinweise ', pill('an', 'green')),
+        el('p', { class: 'small' }, 'Nach jeder Anmeldung in der Konsole bekommst du eine Hinweis-Mail an ', el('b', {}, st.email || 'deine E-Mail-Adresse'), ' – mit Uhrzeit, Anmeldeart und Gerät. Warst du es nicht, ändere sofort dein Passwort.'),
+        el('p', { class: 'muted small' }, 'Passwort vergessen? Auf der Anmeldeseite unter „Passwort vergessen?“ bekommst du einen Link per E-Mail.'));
+      return [el('h1', {}, 'Mein Zugang'), await passkeyCard(st), await twoFactorCard(), notice, el('h2', { style: 'margin-top:24px' }, 'Passwort ändern'),
         el('form', { class: 'card', style: 'max-width:520px', onsubmit: async e => {
           e.preventDefault(); err.textContent = '';
           if (f.password.value !== f.repeat.value) { err.textContent = 'Die beiden neuen Passwörter stimmen nicht überein.'; return; }
@@ -1224,6 +1282,10 @@
   /* ---------- Router ---------- */
   let seq = 0;
   async function render() {
+    // ohne Anmeldung erreichbar: Passwort vergessen und der Link aus der E-Mail (#/neues-passwort?token=…)
+    const [route, query] = location.hash.slice(2).split('?');
+    if (route === 'passwort-vergessen') { ++seq; return renderForgot(); }
+    if (route === 'neues-passwort') { ++seq; return renderReset(new URLSearchParams(query || '').get('token')); }
     if (!token) return renderLogin();
     // Jarvis ist eine eigene Seite (jarvis.html); nach der Anmeldung dorthin zurück
     if (location.hash === '#/jarvis') { location.replace('jarvis.html'); return; }

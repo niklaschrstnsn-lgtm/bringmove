@@ -8,6 +8,7 @@
  *   /passwort-zuruecksetzen/?token=…    → POST /api/auth/password/reset (mit WEBAPP_DIR: /app/reset?token=…, danach direkt angemeldet)
  *   /warteliste-bestaetigen/?token=…    → POST /api/waitlist/confirm
  *   /abmelden/?token=…                  → POST /api/waitlist/unsubscribe
+ *   /console/#/neues-passwort?token=…   → POST /api/staff/password/reset (Konsole, staff.ts; Token steht hinter #, landet nicht im Server-Log)
  *
  * Tokens werden nur als HMAC gespeichert, sind zweckgebunden, laufen ab und gelten genau einmal.
  */
@@ -21,8 +22,8 @@ import { fail, str, isEmail, strongPassword } from './domain.ts';
 import { hashCode, hashPassword, requireAuth, requireAdmin } from './auth.ts';
 
 /* ---------------- Einmal-Links ---------------- */
-export type TokenPurpose = 'verify_email' | 'password_reset' | 'waitlist_confirm';
-const TTL: Record<TokenPurpose, number> = { verify_email: 48 * 3600_000, password_reset: 60 * 60_000, waitlist_confirm: 7 * 24 * 3600_000 };
+export type TokenPurpose = 'verify_email' | 'password_reset' | 'waitlist_confirm' | 'staff_password_reset';
+const TTL: Record<TokenPurpose, number> = { verify_email: 48 * 3600_000, password_reset: 60 * 60_000, waitlist_confirm: 7 * 24 * 3600_000, staff_password_reset: 30 * 60_000 };
 
 export function createToken(purpose: TokenPurpose, opts: { userId?: string | null; ref?: string | null } = {}) {
   const raw = randomBytes(32).toString('base64url');
@@ -166,6 +167,20 @@ ${m.marketing ? 'Du erhältst diese E-Mail, weil du dich für Neuigkeiten von Br
 }
 export const renderMail = render;
 
+/** Uhrzeit für Sicherheits-Mails, z. B. „22.12.2026, 19:23 Uhr“ */
+const berlinTime = () => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }).format(now()) + ' Uhr';
+/** Seite der Support-Konsole (wird vom Backend unter /console/ ausgeliefert) */
+const consoleUrl = (hash: string) => `${config.publicUrl}/console/${hash}`;
+/** Browser und Betriebssystem in Kurzform für die Anmelde-Mail – ohne IP-Adresse und ohne Versionsnummern */
+export function deviceLabel(ua: unknown) {
+  const s = typeof ua === 'string' ? ua.slice(0, 400) : '';
+  const browser = /Edg\//.test(s) ? 'Edge' : /OPR\/|Opera/.test(s) ? 'Opera' : /SamsungBrowser/.test(s) ? 'Samsung Internet' : /Firefox\//.test(s) ? 'Firefox'
+    : /Chrome\/|CriOS/.test(s) ? 'Chrome' : /Safari\//.test(s) ? 'Safari' : '';
+  const os = /Android/.test(s) ? 'Android' : /iPhone|iPad|iPod/.test(s) ? 'iPhone/iPad' : /Windows/.test(s) ? 'Windows' : /Mac OS X|Macintosh/.test(s) ? 'Mac'
+    : /CrOS/.test(s) ? 'ChromeOS' : /Linux/.test(s) ? 'Linux' : '';
+  return browser && os ? `${browser} auf ${os}` : browser || os || 'Unbekanntes Gerät';
+}
+
 export const templates = {
   verifyEmail: (name: string, token: string): Mail => ({
     subject: 'Bitte bestätige deine E-Mail-Adresse',
@@ -189,6 +204,34 @@ export const templates = {
     details: [['Wann', new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }).format(now()) + ' Uhr']],
     note: { tone: 'warn', text: 'Warst du das nicht? Dann setze dein Passwort sofort über „Passwort vergessen“ zurück und melde dich beim Support.' },
     button: { label: 'Passwort zurücksetzen', url: `${config.publicUrl}/app/forgot` },
+  }),
+  /* ----- Support-Konsole (staff.ts) ----- */
+  staffPasswordReset: (name: string, token: string): Mail => ({
+    subject: 'Passwort für die BringMove-Konsole zurücksetzen',
+    name, heading: 'Neues Konsolen-Passwort festlegen', kicker: 'Konsole · Passwort', tone: 'blue', icon: '🔑', help: false,
+    preheader: 'Der Link ist 30 Minuten gültig und funktioniert nur einmal.',
+    lines: ['Für deinen Zugang zur BringMove-Konsole wurde ein neues Passwort angefragt. Über den Button legst du es fest.'],
+    button: { label: 'Neues Passwort festlegen', url: consoleUrl(`#/neues-passwort?token=${encodeURIComponent(token)}`) },
+    note: { tone: 'info', text: 'Deine Zwei-Faktor-Anmeldung bleibt eingeschaltet: Beim nächsten Login brauchst du weiterhin den Code aus deiner Authenticator-App.' },
+    after: ['Der Link ist 30 Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail – dein Passwort bleibt unverändert.'],
+  }),
+  staffPasswordChanged: (name: string): Mail => ({
+    subject: 'Dein Konsolen-Passwort wurde geändert',
+    name, heading: 'Dein Konsolen-Passwort wurde geändert', kicker: 'Konsole · Sicherheit', tone: 'orange', icon: '!', help: false,
+    lines: ['Das Passwort für deinen Zugang zur BringMove-Konsole wurde über den Link aus der E-Mail neu festgelegt. Alle offenen Sitzungen wurden abgemeldet.'],
+    details: [['Wann', berlinTime()]],
+    note: { tone: 'warn', text: 'Warst du das nicht? Dann setze dein Passwort sofort erneut zurück und informiere einen weiteren Inhaber.' },
+    button: { label: 'Passwort erneut zurücksetzen', url: consoleUrl('#/passwort-vergessen') },
+  }),
+  staffLoginNotice: (name: string, method: string, device: string): Mail => ({
+    subject: 'Neue Anmeldung in der BringMove-Konsole',
+    name, heading: 'Neue Anmeldung in der Konsole', kicker: 'Konsole · Anmeldung', tone: 'blue', icon: '✓', help: false,
+    preheader: `${berlinTime()} · ${device}`,
+    lines: ['Mit deinem Zugang hat sich gerade jemand in der BringMove-Konsole angemeldet.'],
+    details: [['Wann', berlinTime()], ['Wie', method], ['Gerät', device]],
+    note: { tone: 'warn', text: 'Warst du das nicht? Dann ändere sofort dein Passwort und informiere einen weiteren Inhaber.' },
+    button: { label: 'Das war ich nicht – Passwort ändern', url: consoleUrl('#/passwort-vergessen') },
+    after: ['Diese Hinweis-Mail kommt nach jeder Anmeldung in der Konsole. Warst du es selbst, musst du nichts tun.'],
   }),
   emailChangedNotice: (name: string, newEmail: string): Mail => ({
     subject: 'Deine E-Mail-Adresse wurde geändert',
