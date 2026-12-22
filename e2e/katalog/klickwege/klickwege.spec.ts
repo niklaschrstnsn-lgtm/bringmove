@@ -3,7 +3,7 @@
  * Ein Weg, der scheitert, wird protokolliert; die übrigen laufen weiter. Kein Test – nur Dokumentation des Ablaufs. */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { Weg, klickbar } from './weg';
-import { open, back, verifyCustomer, onboardDriver, login, logout, email, fill, withPhoto, itemBasics, pickSlot, skipBoost, PASSWORD, marketPreview } from '../../tests/app/helpers';
+import { open, back, confirmEmail, verifyCustomer, onboardDriver, login, logout, email, fill, withPhoto, itemBasics, pickSlot, skipBoost, PASSWORD, marketPreview } from '../../tests/app/helpers';
 
 // Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
 test.beforeEach(async ({ page }) => { await marketPreview(page); });
@@ -39,13 +39,13 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   await abschnitt(w, async () => {
     await w.tippe('Startseite für Gäste (ohne Anmeldung, ohne Tab-Leiste)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
     await sieht(page, 'Werde Teil unserer Community');
-    await fill(page, 'Vorname', 'Kim'); await fill(page, 'Nachname', 'Kunde'); await fill(page, 'E-Mail-Adresse', kunde);
+    await fill(page, 'Vorname', 'Kim'); await fill(page, 'Nachname', 'Kunde'); await fill(page, 'E-Mail-Adresse', kunde); await fill(page, 'Telefonnummer', '0151 23456789');
     await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
     await w.tippe('Registrierung ausgefüllt (Auge zeigt das Passwort, Bestätigung, Zustimmung)', 'Tippen auf „Jetzt registrieren“', B(page, 'Jetzt registrieren'));
     await sieht(page, 'Registrierung abschließen');
-    await fill(page, 'Handynummer', '0151 23456789');
-    await w.tippe('Handynummer bestätigen (Pflicht für Kunden vor dem Buchen)', 'Tippen auf „Code per SMS senden“', B(page, 'Code per SMS senden'));
+    await confirmEmail(page);
+    await w.tippe('Handynummer bestätigen (Pflicht, vorher kommt niemand in die App)', 'Tippen auf „Code per SMS senden“', B(page, 'Code per SMS senden'));
     const hint = page.getByText(/Entwicklungsmodus: Dein Code ist \d{6}/);
     await expect(hint).toBeVisible();
     await page.getByLabel('6-stelliger Code').fill((await hint.innerText()).match(/\d{6}/)![0]);
@@ -112,6 +112,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
     await w.tippe('Registrierung als Kurier (Telefonnummer Pflicht, Schritt 1 von 4)', 'Tippen auf „Weiter“', B(page, 'Weiter'));
+    await verifyCustomer(page);
     await sieht(page, /Schritt \d von \d/);
     await w.bild('Anmeldung Schritt 1: Geburtsdatum');
     await onboardSchritte(page, w);

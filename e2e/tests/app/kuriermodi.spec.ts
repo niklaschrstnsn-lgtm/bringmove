@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, fill, createRequest, back, confirmEmail } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, fill, createRequest, back } from './helpers';
 
 // Freie Preise: Wunschpreis ohne Mindestwert, privater Kurier (gelegentliche Mitnahme) sieht nur einen Fahrtkosten-Richtwert; Auftrag melden
 test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, sendet Gegenangebot und kann den Auftrag melden', async ({ page }) => {
@@ -7,7 +7,7 @@ test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, 
   const kunde = email('wunsch'), fahrer = email('privat');
   await open(page);
   await register(page, 'customer', { first: 'Wanda', last: 'Wunsch', email: kunde });
-  await verifyCustomer(page, undefined, { mail: false }); // E-Mail bewusst noch offen
+  await verifyCustomer(page);
   await createRequest(page, 'Stehlampe');
   await expect(page.getByText('Dein Wunschpreis').filter({ visible: true })).toBeVisible();
   await fill(page, 'Wunschpreis (Lieferpreis in €)', '3000');
@@ -39,13 +39,6 @@ test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, 
   await login(page, kunde);
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
   await expect(page.getByText('Gegenangebot', { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  // Buchen geht erst mit bestätigter E-Mail
-  await btn(page, 'Angebot wählen').click();
-  await expect(btn(page, 'Zahlungspflichtig buchen')).toBeDisabled();
-  await expect(page.getByText('E-Mail-Adresse bestätigen').filter({ visible: true }).last()).toBeVisible();
-  await btn(page, 'Jetzt bestätigen').click();
-  await confirmEmail(page);
-  await back(page);
   await btn(page, 'Angebot wählen').click();
   await expect(page.getByRole('checkbox', { name: /vor Ablauf der Widerrufsfrist/ }).filter({ visible: true })).toBeVisible();
   expect(errors).toEqual([]);

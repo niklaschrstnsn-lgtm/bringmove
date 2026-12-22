@@ -452,7 +452,7 @@ export function registerEmailRoutes(app: FastifyInstance) {
     if (typeof raw !== 'string' || raw.length < 20 || raw.length > 100) fail(400, 'invalid_token', 'Der Link ist ungültig.');
     const t = one(`SELECT * FROM email_tokens WHERE token_hash = ? AND purpose = 'verify_email'`, hashCode(raw as string));
     if (!t) fail(400, 'invalid_token', 'Der Link ist ungültig.');
-    if (t!.expires_at < now()) fail(410, 'token_expired', 'Dieser Link ist abgelaufen. In der App kannst du unter Profil einen neuen anfordern.');
+    if (t!.expires_at < now()) fail(410, 'token_expired', 'Dieser Link ist abgelaufen. Melde dich in der App an, dort kannst du einen neuen anfordern.');
     const u = one('SELECT id, email, email_verified FROM users WHERE id = ? AND deleted_at IS NULL', t!.user_id);
     // Link gilt nur für die Adresse, an die er geschickt wurde
     if (!u || u.email.toLowerCase() !== String(t!.ref).toLowerCase()) fail(400, 'invalid_token', 'Dieser Link gehört zu einer älteren E-Mail-Adresse.');

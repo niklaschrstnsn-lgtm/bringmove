@@ -25,15 +25,13 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   expect(errors).toEqual([]);
 });
 
-test('Kunde: Suchfeld – unbekannter Gegenstand, Text bleibt über die Handynummer-Bestätigung erhalten', async ({ page }) => {
+test('Kunde: Suchfeld – unbekannter Gegenstand, Text geht in die Anfrage', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await register(page, 'customer', { first: 'Rosa', last: 'Start', email: email('start-rosen') });
-  await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).first()).toBeVisible();
-  await back(page);
+  await verifyCustomer(page, '0151 44443335');
   await page.getByLabel('Was soll transportiert werden?').filter({ visible: true }).fill('20 Rosen');
   await btn(page, 'Anfrage starten').click();
-  await verifyCustomer(page, '0151 44443335');
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('20 Rosen');
   // Nichts Falsches vorausgewählt: Kategorie und Größe sind Pflicht
   await expect(page.getByText('Bitte wählen', { exact: true }).filter({ visible: true })).toHaveCount(2);
@@ -102,4 +100,19 @@ test('Gäste-Start als installierte Android-App läuft unten weiß aus', async (
   expect(await page.evaluate(() => document.body.style.backgroundColor)).toBe('');
   await btn(page, 'Anmelden').click();
   await expect(btn(page, 'Als Kunde weiter')).toBeVisible();
+});
+
+// Wunsch Eigentümer 22.12.2026: Hinweise verdecken nichts mehr und „Willkommen zurück“ entfällt
+test('Hinweise stehen über der Leiste, ohne Inhalt zu verdecken, und lassen sich schließen', async ({ page }) => {
+  await open(page);
+  await register(page, 'customer', { first: 'Hanna', last: 'Hinweis', email: email('hinweis') });
+  await verifyCustomer(page); // danach: „Alles bestätigt“
+  const toast = page.getByTestId('toast').filter({ visible: true });
+  await expect(toast).toHaveCount(1);
+  const box = (await toast.boundingBox())!;
+  // Oberhalb endet der scrollbare Inhalt, unterhalb beginnt Leiste bzw. Fußknopf
+  const above = await toast.evaluate(e => e.previousElementSibling!.getBoundingClientRect().bottom);
+  expect(above).toBeLessThanOrEqual(box.y + 1);
+  await btn(page, 'Hinweis schließen').click();
+  await expect(toast).toHaveCount(0);
 });

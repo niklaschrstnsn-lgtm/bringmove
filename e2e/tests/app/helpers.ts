@@ -61,7 +61,8 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   await fill(page, 'Vorname', p.first);
   await fill(page, 'Nachname', p.last);
   await fill(page, kind === 'company' ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse', p.email);
-  if (p.phone) await fill(page, kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *', p.phone);
+  // Handynummer ist Pflicht (Eingangssperre); ohne Angabe bekommt jedes Konto eine eigene
+  await fill(page, kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *', p.phone ?? `0152 ${10000000 + n++}`);
   await fill(page, 'Passwort', PASSWORD);
   // Auge zeigt das Passwort an und verbirgt es wieder
   const pw = page.getByLabel('Passwort', { exact: true }).filter({ visible: true }).last();
@@ -78,16 +79,16 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   await btn(page, submit).click();
 }
 
-/** E-Mail-Adresse bestätigen (Demo zeigt statt der Mail einen Knopf) – auf der Seite „Kontakt bestätigen“ */
+/** E-Mail-Adresse bestätigen (Demo zeigt statt der Mail einen Knopf) – in der Eingangssperre „Registrierung abschließen“ */
 export async function confirmEmail(page: Page) {
   await btn(page, 'Erneut senden').click();
   await btn(page, 'E-Mail jetzt bestätigen').click();
   await expect(page.getByText('E-Mail-Adresse bestätigt').filter({ visible: true }).last()).toBeVisible();
-  await btn(page, /^Weiter$/).click();
-  await expect(page.getByText('E-Mail bestätigt', { exact: true }).filter({ visible: true }).last()).toBeVisible();
+  await btn(page, /^Weiter/).click();
+  await expect(page.getByText('E-Mail noch nicht bestätigt').filter({ visible: true })).toHaveCount(0);
 }
-/** E-Mail und Handynummer bestätigen (Demo zeigt den Code an). phone = null: gespeicherte Nummer (Kuriere) */
-export async function verifyCustomer(page: Page, phone: string | null = '0151 23456789', { mail = true } = {}) {
+/** Eingangssperre: E-Mail und Handynummer bestätigen (Demo zeigt den Code an). phone: andere Nummer als bei der Registrierung */
+export async function verifyCustomer(page: Page, phone: string | null = null, { mail = true } = {}) {
   await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
   if (mail) await confirmEmail(page);
   if (phone) await fill(page, 'Handynummer', phone);
@@ -97,8 +98,7 @@ export async function verifyCustomer(page: Page, phone: string | null = '0151 23
   const code = (await hint.innerText()).match(/\d{6}/)![0];
   await page.getByLabel('6-stelliger Code').fill(code);
   await btn(page, 'Bestätigen').click();
-  // Kunden: keine Ausweisprüfung – nach der Handynummer geht es direkt weiter
-  await expect(page.getByText('Handynummer bestätigt').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Registrierung abschließen').filter({ visible: true })).toHaveCount(0);
 }
 
 export async function login(page: Page, mail: string) {
@@ -113,6 +113,7 @@ export async function login(page: Page, mail: string) {
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
 /** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
 export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto'], { contact = true } = {}) {
+  if (contact) await verifyCustomer(page); // Eingangssperre kommt vor den Unterlagen
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
   // Private Kuriere: zuerst „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
   if (await page.getByText('Wie bist du unterwegs?').filter({ visible: true }).isVisible()) {
@@ -158,12 +159,6 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
   }
   await btn(page, 'Zur Prüfung einreichen').click();
   await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible(); // Demo gibt automatisch frei
-  if (!contact) return;
-  // Angebote und Auszahlung erst mit bestätigter E-Mail und Handynummer
-  await expect(page.getByText('E-Mail-Adresse und Handynummer bestätigen').filter({ visible: true }).last()).toBeVisible();
-  await btn(page, 'Jetzt bestätigen').click();
-  await verifyCustomer(page, null);
-  await expect(page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).last()).toBeVisible();
 }
 export const dump = async (page: Page, tag = '') => console.log(`--- ${tag}\n`, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900), '\nBUTTONS:', (await page.getByRole('button').allInnerTexts()).join(' | '));
 
@@ -214,6 +209,7 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
 
 /** Transportunternehmen: Firmendaten + Nachweis, danach die normale Fahrerprüfung (Demo gibt automatisch frei) */
 export async function onboardCompany(page: Page) {
+  await verifyCustomer(page);
   await expect(page.getByText(/Schritt 1 von \d/).filter({ visible: true }).first()).toBeVisible();
   await fill(page, 'Straße und Hausnummer', 'Rheinstraße 40');
   await fill(page, 'PLZ', '64283');
@@ -225,7 +221,7 @@ export async function onboardCompany(page: Page) {
   await withPhoto(page, () => tap(page, 'Handelsregisterauszug hochladen'));
   await page.getByRole('checkbox', { name: /Betriebshaftpflicht/ }).filter({ visible: true }).click();
   await btn(page, /^Weiter/).click();
-  await onboardDriver(page);
+  await onboardDriver(page, 'later', ['Auto'], { contact: false });
 }
 
 /** Inserat: Zustand und Größe wählen (nichts ist vorausgewählt) */

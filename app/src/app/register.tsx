@@ -121,7 +121,8 @@ export default function Register() {
   const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' ? params.role : 'customer');
   const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '', password2: '' });
   const [terms, setTerms] = useState(false);
-  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean }>('/meta'), staleTime: 3600_000 });
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean; contactGate?: boolean }>('/meta'), staleTime: 3600_000 });
+  const gate = !!meta.data?.contactGate; // E-Mail und Handynummer müssen vor dem ersten Öffnen der App bestätigt sein
   const beta = !!meta.data?.beta; const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
@@ -131,10 +132,11 @@ export default function Register() {
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', kind !== 'customer' && !f.phone.trim() && 'Telefonnummer', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zur Testphase'), beta && !betaCode.trim() && 'Einladungscode',
+    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zur Testphase'), beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
   const [why, setWhy] = useState(false);
+  const [noPhone, setNoPhone] = useState(false); // Pflicht prüft der Server (einzelne Konten sind ausgenommen)
   async function submit() {
     if (missing.length) { setTried(true); if (missing.includes('Einladungscode')) setCodeOpen(true); return; }
     setBusy(true); setErr(null);
@@ -143,10 +145,12 @@ export default function Register() {
       const data = { ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms, ...(betaCode.trim() ? { betaCode: betaCode.trim() } : {}) };
       const me = gs ? await (gs.provider === 'apple' ? apple : google)(gs.credential, data) : await register({ ...data, email, password });
       const ready = kind === 'customer' && 'contactCheck' in me && me.contactCheck === false; // Demo ohne Bestätigung
-      showToast({ title: 'Konto erstellt', text: ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
-      router.replace(ready ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
+      const gated = 'contactOpen' in me && !!me.contactOpen; // Eingangssperre sagt selbst, wie es weitergeht
+      if (!gated) showToast({ title: 'Konto erstellt', text: ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
+      router.replace(kind === 'customer' && (ready || gated) ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) {
       if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
+      setNoPhone(e instanceof ApiError && e.code === 'phone');
       setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.');
     } finally { setBusy(false); }
   }
@@ -218,8 +222,8 @@ export default function Register() {
         {!gs && <RegField icon="mail" label={company ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
           error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
         <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
-          hint={kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
-          error={errOf('Telefonnummer', 'Für Kuriere und Unternehmen Pflicht.')} />
+          hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
+          error={noPhone && !f.phone.trim() ? 'Bitte gib deine Handynummer an.' : undefined} />
         {!gs && <>
           <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
             error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />

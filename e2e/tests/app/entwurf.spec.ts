@@ -1,6 +1,6 @@
 /* Marktplatz: Inserieren ohne bestätigte Handynummer, Entwurf speichern, weiterbearbeiten, veröffentlichen, löschen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, back, email, watchErrors, btn, fill, PHOTO, itemBasics, sell, skipBoost, marketPreview } from './helpers';
+import { open, verifyCustomer, register, back, email, watchErrors, btn, fill, PHOTO, itemBasics, sell, skipBoost, marketPreview } from './helpers';
 
 // Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
 test.beforeEach(async ({ page }) => { await marketPreview(page); });
@@ -8,11 +8,11 @@ test.beforeEach(async ({ page }) => { await marketPreview(page); });
 const marketplace = (page: Page) => page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).last().click();
 const visible = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();
 
-test('Entwurf speichern und später veröffentlichen – ohne bestätigte Handynummer', async ({ page }) => {
+test('Entwurf speichern und später veröffentlichen', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await register(page, 'customer', { first: 'Erna', last: 'Entwurf', email: email('entw') }); // keine Handynummer bestätigt
-  await back(page); // Bestätigung überspringen
+  await register(page, 'customer', { first: 'Erna', last: 'Entwurf', email: email('entw') });
+  await verifyCustomer(page);
   await marketplace(page);
 
   // Erster Entwurf: nur Foto und Titel

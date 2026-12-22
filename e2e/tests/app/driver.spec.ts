@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { open, register, onboardDriver, onboardCompany, email, watchErrors, btn, back } from './helpers';
+import { open, verifyCustomer, register, onboardDriver, onboardCompany, email, watchErrors, btn, back } from './helpers';
 
 test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('fahrer'), phone: '0151 11112222' });
+  await verifyCustomer(page);
   // Vor dem Einreichen gilt nichts als geprüft (Fehler vom 21.12.2026: Selfie stand grün auf „Geprüft“)
   await expect(page.getByText('Schritt 1 von 7').filter({ visible: true })).toBeVisible();
   await back(page);
@@ -12,7 +13,7 @@ test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page 
   for (const doc of ['Ausweis', 'Live-Selfie', 'Führerschein & Fahrzeug']) await expect(page.getByLabel(`${doc}: Fehlt`).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Geprüft', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Unterlagen einreichen').click();
-  await onboardDriver(page, 'registered');
+  await onboardDriver(page, 'registered', ['Auto'], { contact: false });
   await btn(page, 'Online gehen').click();
   await expect(page.getByText('Du bist online').filter({ visible: true }).first()).toBeVisible();
   // Verfügbarkeit: über das Profil feste Zeiten wählen und eine Abwesenheit eintragen

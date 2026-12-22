@@ -33,8 +33,8 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
         <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
       ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
+      <ToastView footer={!!footer} />
       {footer ? <View style={[st.footer, { paddingBottom: 14 + insets.bottom }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
-      <ToastView />
     </KeyboardAvoidingView>
   );
 }
@@ -298,10 +298,13 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
     </Modal>
   );
 }
-export function ToastView() {
+/** Seiten mit Tab-Leiste (die Leiste berücksichtigt den unteren Rand selbst) */
+const TAB_PATH = /^\/(customer|driver)(\/(orders|new|messages|profile|market|ride))?$/;
+export function ToastView({ footer = false }: { footer?: boolean }) {
   const { toast, hideToast } = useSession();
   const insets = useSafeAreaInsets();
-  // Hinweis steht unten über Tab-Leiste bzw. Fußknopf (dort, wo der Daumen ist) und verschwindet, sobald man weiter navigiert.
+  // Hinweis hat einen eigenen Platz direkt über Tab-Leiste bzw. Fußknopf: Der Inhalt wird kürzer statt verdeckt (Wunsch Eigentümer 22.12.2026).
+  // Er verschwindet von selbst, per X oder sobald man weiter navigiert.
   // Ein Hinweis, der direkt vor einem Seitenwechsel kommt („Konto erstellt“), bleibt für die neue Seite stehen.
   const path = usePathname();
   const seen = useRef<{ toast: unknown; path: string; at: number } | null>(null);
@@ -312,9 +315,15 @@ export function ToastView() {
   }, [toast, path, hideToast]);
   if (!toast) return null;
   return (
-    <Pressable onPress={() => { hideToast(); toast.link?.(); }} style={[st.toast, { bottom: insets.bottom + 100 }]} accessibilityRole="alert">
-      <IconFill name="info" size={22} /><View style={{ flex: 1 }}><T w="bold" color={C.navy}>{toast.title}</T>{toast.text ? <T size={14}>{toast.text}</T> : null}</View>
-    </Pressable>
+    <View testID="toast" style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: 12, paddingTop: 8, paddingBottom: footer ? 8 : TAB_PATH.test(path) ? 18 : 12 + insets.bottom }}>
+      <View style={st.toast}>
+        <Pressable onPress={() => { hideToast(); toast.link?.(); }} accessibilityRole="alert" style={{ flex: 1, flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 10, paddingLeft: 12 }}>
+          <IconFill name="info" size={20} />
+          <View style={{ flex: 1 }}><T w="bold" size={15} color={C.navy} numberOfLines={2}>{toast.title}</T>{toast.text ? <T size={13.5} numberOfLines={3}>{toast.text}</T> : null}</View>
+        </Pressable>
+        <Pressable onPress={hideToast} accessibilityRole="button" accessibilityLabel="Hinweis schließen" style={{ width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={18} color={C.muted} /></Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -385,6 +394,6 @@ export const st = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(11,31,91,0.38)' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
-  toast: { position: 'absolute', left: 12, right: 12, maxWidth: MAX_W - 24, marginHorizontal: 'auto', flexDirection: 'row', gap: 12, alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: C.line, shadowColor: '#0B1F5B', shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: 16, borderWidth: 1, borderColor: C.line },
 });
 export { Icon, IconFill };

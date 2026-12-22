@@ -6,7 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { registerPushCategories, runPushAction } from './push';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { api, get, post, loadToken, setToken, setUnauthorizedHandler, storage, type Me } from './api';
 import { disableWebPush, refreshWebPush, useWebPushKey } from './webpush';
 
@@ -41,7 +41,8 @@ if (Platform.OS !== 'web') {
 /** Marktplatz: angemeldet als Tab in der unteren Leiste, sonst als eigene Seite */
 export const marketPath = (me?: Me | null) => me?.role === 'customer' ? '/customer/market' : me?.role === 'driver' ? '/driver/market' : '/market';
 /** Ziel aus einer Benachrichtigung in eine App-Route übersetzen */
-export function linkTo(link?: { screen: string; params?: Record<string, string> }) {
+type Link = { screen: string; params?: Record<string, string> };
+function targetOf(link?: Link): string | undefined {
   if (!link) return;
   const p = link.params ?? {};
   const map: Record<string, string> = {
@@ -50,7 +51,10 @@ export function linkTo(link?: { screen: string; params?: Record<string, string> 
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
-  const target = map[link.screen];
+  return map[link.screen];
+}
+export function linkTo(link?: Link) {
+  const target = targetOf(link);
   if (target) router.push(target as any);
 }
 
@@ -121,15 +125,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Neue ungelesene Benachrichtigungen als Toast anzeigen (für Web/ohne Push) */
+/** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
+const QUIET = /^\/(login|register|forgot|password|edit|bio|problem|chat|inbox|notifications|help\/kontakt|customer\/(request|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
+
+/** Neue ungelesene Benachrichtigungen als Toast anzeigen (für Web/ohne Push) – nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
 export function useNotificationToasts() {
   const { me, showToast } = useSession();
+  const path = usePathname();
   const seen = useRef<number | null>(null);
   useEffect(() => {
     if (!me) return;
-    if (seen.current != null && me.unreadNotifications > seen.current) {
-      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
+    if (!QUIET.test(path) && seen.current != null && me.unreadNotifications > seen.current) {
+      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && targetOf(n.link) !== path) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
     }
     seen.current = me.unreadNotifications;
-  }, [me, showToast]);
+  }, [me, path, showToast]);
 }

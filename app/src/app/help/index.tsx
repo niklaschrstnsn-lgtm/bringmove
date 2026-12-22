@@ -25,11 +25,11 @@ export default function Help() {
       <HelpSearch value={q} onChange={setQ} placeholder="Deine Frage suchen …" />
       {q.trim() ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />)
         : <T size={14} color={C.muted} center>Keine Treffer. Schreib uns gern über „Kontakt aufnehmen“.</T>) : <>
-        <HelpCard icon="user" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
-        <HelpCard icon="walk" accent title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
-        <HelpCard icon="help" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />
-        <HelpCard icon="mail" title="Kontakt aufnehmen" text="Schreibe uns direkt – wir helfen dir schnellstmöglich." onPress={() => router.push('/help/kontakt')} />
-        <HelpCard icon="shield" title="Sicherheit & Vertrauen" text="Alles rund um Sicherheit, Prüfungen und Datenschutz." onPress={() => router.push('/help/thema/sicherheit')} />
+        <HelpCard art="kunde" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
+        <HelpCard art="kurier" title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
+        <HelpCard art="fragen" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />
+        <HelpCard art="kontakt" title="Kontakt aufnehmen" text="Schreibe uns direkt – wir helfen dir schnellstmöglich." onPress={() => router.push('/help/kontakt')} />
+        <HelpCard art="sicherheit" title="Sicherheit & Vertrauen" text="Alles rund um Sicherheit, Prüfungen und Datenschutz." onPress={() => router.push('/help/thema/sicherheit')} />
       </>}
 
       {/* Bestehende Hilfe-Wege bleiben erreichbar */}
@@ -41,7 +41,7 @@ export default function Help() {
       </List>
       <Info tone="grey"><T w="bold" size={15}>Bei Gefahr sofort 110 wählen.</T></Info>
 
-      <HelpNote icon="handshake" title="Unser Versprechen" text="Dein Anliegen ist uns wichtig. Wir helfen dir schnell, kompetent und zuverlässig." />
+      <HelpNote art="info" title="Unser Versprechen" text="Dein Anliegen ist uns wichtig. Wir helfen dir schnell, kompetent und zuverlässig." />
 
       {/* Rechtliches: von der Startseite aus über „Hilfe“ mit zwei Tipps erreichbar */}
       <SectionHeader title="Rechtliches" />
