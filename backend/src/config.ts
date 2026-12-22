@@ -95,8 +95,9 @@ export const config = {
   paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),
-  /** AGB veröffentlicht? Im Vorstart (LAUNCH_MODE=waitlist) gibt es noch keine AGB-Seite → Testphasen-Zustimmung statt AGB */
-  termsLive: env.LAUNCH_MODE !== 'waitlist',
+  /** AGB veröffentlicht? Nicht im Vorstart (LAUNCH_MODE=waitlist) und nicht bei „offen ohne AGB“ (open) → keine AGB-Zustimmung.
+   * Sobald geprüfte AGB auf der Website stehen: LAUNCH_MODE entfernen, dann stimmen alle Konten einmal zu (terms.ts). */
+  termsLive: !['waitlist', 'open'].includes(env.LAUNCH_MODE ?? ''),
   /** Aktuelle AGB-Fassung: bei geänderten AGB hochzählen → alle Konten stimmen beim nächsten Öffnen neu zu (terms.ts) */
   termsVersion: (env.TERMS_VERSION ?? '1').trim() || '1',
   /** „Mit Google anmelden“: OAuth-Client-ID (Typ Webanwendung) aus der Google Cloud Console; leer = aus */

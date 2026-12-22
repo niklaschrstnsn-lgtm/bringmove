@@ -4,7 +4,6 @@ import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
 import { PushCard } from '@/components/PushCard';
 import { Pressable, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
@@ -12,7 +11,7 @@ import { CHECKED_TEXT, useFees } from '@/lib/fees';
 import { ContactCheck, contactOpen } from '@/components/ContactCheck';
 import { useMe } from '@/lib/session';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
-import { get, post, type Offer } from '@/lib/api';
+import { post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
 
 export default function Offers() {
@@ -30,7 +29,6 @@ export default function Offers() {
   const setPick = (f: Offer | null) => { setChosen(f); setFromPush(false); };
   const [cancel, setCancel] = useState(false);
   const [consent, setConsent] = useState(false);
-  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
   if (!o.data) return <Screen header={<HeaderSub title="Kurierangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
@@ -73,7 +71,6 @@ export default function Offers() {
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
           <T size={13} color={C.muted}>{`Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
-          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}
           </>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>

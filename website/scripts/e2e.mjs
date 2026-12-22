@@ -13,6 +13,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4300 + Math.floor(Math.random() * 500);
 const BASE = `http://localhost:${PORT}`;
 const WAITLIST = process.env.LAUNCH_MODE === 'waitlist'; // Vorstart: bundesweite Warteliste, keine AGB
+const OPEN = process.env.LAUNCH_MODE === 'open'; // App für alle offen, ohne AGB, mit Testzahlung
 const SHOTS = join(ROOT, 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
 
@@ -44,7 +45,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 
 try {
   await t('Seiten liefern Status 200 bzw. 404', async () => {
-    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', ...(WAITLIST ? [] : ['/agb/']), '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
     assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
   });
 
@@ -91,6 +92,24 @@ try {
     await page.fill('#zip-check', '00000'); await page.click('[data-zipcheck] button');
     await page.waitForFunction(() => /kennen wir nicht/.test(document.querySelector('#zip-result')?.textContent || ''));
     await page.locator('#region').screenshot({ path: join(SHOTS, 'region-bundesweit.png') });
+    await ctx.close();
+  });
+
+  if (OPEN) await t('Offen für alle: App-Knöpfe statt Warteliste, Testzahlung klar benannt, keine AGB', async () => {
+    const { page, ctx } = await open('/', { ...devices['Pixel 7'] });
+    assert.equal(await page.locator('[data-cta="hero_app"]').getAttribute('href'), '/app/');
+    assert.match(await page.textContent('[data-cta="hero_app"]'), /Jetzt Lieferung buchen/);
+    assert.ok(await page.locator('.hero-test', { hasText: 'kein echtes Geld' }).isVisible());
+    assert.equal(await page.locator('header', { hasText: 'Warteliste' }).count(), 0);
+    assert.equal(await page.locator('a[href="/agb/"]').count(), 0);
+    await page.goto(BASE + '/fahrer/');
+    assert.equal(await page.locator('[data-cta="driver_hero"]').getAttribute('href'), '/app/register?role=driver');
+    assert.ok(await page.locator('.hero-test', { hasText: 'noch kein echtes Geld' }).isVisible());
+    await page.screenshot({ path: join(SHOTS, 'offen-kurier.png') });
+    await page.goto(BASE + '/datenschutz/'); await page.click('main a[href="/datenschutz/app/"]');
+    assert.match(await page.textContent('h1'), /für die App/); assert.equal(await noOverflow(page), 0);
+    const meta = await (await fetch(BASE + '/api/meta')).json();
+    assert.equal(meta.terms, false); assert.equal(meta.beta, false); assert.equal(meta.paymentTest, true);
     await ctx.close();
   });
 

@@ -145,7 +145,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   async function createAccount(b: Record<string, any>, opts: { email: string; passwordHash: string; firstName: string; lastName: string; googleSub?: string; appleSub?: string; device?: string }) {
     const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : 'customer';
     const role = kind === 'customer' ? 'customer' : 'driver';
-    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'BringMove ist noch in der Testphase. Bitte gib einen gültigen Einladungscode ein.');
+    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'Für die Registrierung brauchst du im Moment einen Einladungscode. Bitte gib einen gültigen Einladungscode ein.');
     if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
     if (one('SELECT 1 FROM users WHERE email = ?', opts.email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
     if (!opts.firstName || !opts.lastName) fail(400, 'validation', 'Bitte gib Vor- und Nachnamen an.');
@@ -174,7 +174,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Massen-Registrierung bremsen (nur im Betrieb – Tests und Demo legen viele Konten von einer Adresse an)
     if (!config.dev) throttle('register:' + req.ip, 10, 60 * 60_000, 'Von deinem Anschluss wurden gerade sehr viele Konten angelegt. Bitte versuche es in einer Stunde noch einmal.');
     const email = str(b, 'email', { max: 120 }).toLowerCase(); if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
-    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'BringMove ist noch in der Testphase. Bitte gib einen gültigen Einladungscode ein.');
+    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'Für die Registrierung brauchst du im Moment einen Einladungscode. Bitte gib einen gültigen Einladungscode ein.');
     if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
     const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
     return createAccount(b, { email, passwordHash: hashPassword(pw), firstName: str(b, 'firstName', { max: 60 }), lastName: str(b, 'lastName', { max: 60 }), device: str(b, 'device', { optional: true, max: 80 }) });

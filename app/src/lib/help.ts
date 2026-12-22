@@ -36,7 +36,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
       ['Kann ich den Kurier bar bezahlen?', 'Nein, bezahlt wird nur über BringMove. Bittet dich jemand um Barzahlung oder Überweisung, melde es bitte. Ein Trinkgeld kannst du nach der Übergabe in der App geben. Es ist freiwillig und geht zu 100 % an den Kurier.'],
       ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Du bekommst dann den vollen Betrag zurück, auch die Servicegebühr.'],
       ['Gibt es einen Beleg?', 'Ja. Nach der Lieferung findest du den Beleg im Auftrag unter Aufträge → Vergangen.'],
-      ['Testphase', 'Solange BringMove in der Testphase ist, sind alle Zahlungen Testzahlungen. Es wird kein echtes Geld eingezogen.'],
+      ['Testzahlung', 'Zurzeit sind alle Zahlungen Testzahlungen. Es wird kein echtes Geld eingezogen, und Kuriere bekommen über BringMove noch nichts ausgezahlt.'],
     ],
   },
   sicherheit: {
@@ -72,7 +72,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Preise & Auszahlung', icon: 'wallet', text: 'Wie du Preise vereinbarst und dein Geld bekommst.',
     items: [
       ['Was bekomme ich?', PAYMENT_MODEL],
-      ['Wie komme ich an mein Geld?', 'Hinterlege unter „Meine Einnahmen“ dein Auszahlungskonto. E-Mail-Adresse und Handynummer müssen bestätigt sein. Nach bestätigter Übergabe steht dein Verdienst dort bereit, und du kannst die Auszahlung beantragen. Wann das Geld auf deinem Konto ankommt, hängt von der Zahlungsart und dem Zahlungsanbieter ab. In der Testphase ist es Testgeld.'],
+      ['Wie komme ich an mein Geld?', 'Hinterlege unter „Meine Einnahmen“ dein Auszahlungskonto. E-Mail-Adresse und Handynummer müssen bestätigt sein. Nach bestätigter Übergabe steht dein Verdienst dort bereit, und du kannst die Auszahlung beantragen. Wann das Geld auf deinem Konto ankommt, hängt von der Zahlungsart und dem Zahlungsanbieter ab. Zurzeit sind alle Zahlungen Testzahlungen: Es wird noch kein echtes Geld ausgezahlt.'],
       ['Wo sehe ich meine Lieferfahrten?', 'Unter Profil → „Meine Einnahmen“ stehen deine abgeschlossenen Lieferfahrten mit Lieferpreis, Provision und Auszahlung, dazu die Summen je Kalenderjahr.'],
       ['Steuern', 'Deine Einnahmen versteuerst du selbst. BringMove kann gesetzlich verpflichtet sein, deine Jahressummen an das Bundeszentralamt für Steuern zu melden.'],
     ],
