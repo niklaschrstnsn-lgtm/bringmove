@@ -6,9 +6,10 @@ import { join } from 'node:path';
 
 // Web-App unter /app/: Startseite, Rückfall auf index.html für App-Routen, Manifest, Sicherheits-Header
 const dir = mkdtempSync(join(tmpdir(), 'bm-webapp-'));
-writeFileSync(join(dir, 'index.html'), '<!doctype html><html><head><title>BringMove</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js" defer></script></body></html>');
+writeFileSync(join(dir, 'index.html'), '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="icon" href="/app/favicon.ico"/><title>BringMove</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js" defer></script></body></html>');
 mkdirSync(join(dir, '_expo/static/js/web'), { recursive: true });
 writeFileSync(join(dir, '_expo/static/js/web/entry-abc.js'), 'console.log(1)');
+for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico']) writeFileSync(join(dir, f), 'bild ' + f);
 writeFileSync(join(dir, 'sw.js'), 'self.addEventListener("push", () => {})');
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
@@ -27,6 +28,11 @@ test('Web-App wird unter /app/ ausgeliefert, App-Routen fallen auf index.html zu
   r = await app.inject({ url: '/app/customer/order/o_123' }); assert.equal(r.statusCode, 200); assert.match(r.body, /id="root"/);
   r = await app.inject({ url: '/app/_expo/static/js/web/entry-abc.js' }); assert.equal(r.statusCode, 200); assert.match(String(r.headers['cache-control']), /immutable/);
   r = await app.inject({ url: '/app/manifest.webmanifest' }); assert.equal(r.json().start_url, '/app/');
+  // Symbole mit Kennung aus dem Inhalt (neues Logo = neue Adresse), Dateien erreichbar; Android-Zuschnitt als eigenes Symbol
+  assert.deepEqual(r.json().icons.map((i: any) => i.purpose), ['any', 'any', 'maskable']);
+  for (const i of r.json().icons) { assert.match(i.src, /^\/app\/icon-[\w-]+\.png\?v=[a-f0-9]{10}$/); assert.equal((await app.inject({ url: i.src })).statusCode, 200); }
+  const html = (await app.inject({ url: '/app/' })).body;
+  assert.match(html, /apple-touch-icon\.png\?v=/); assert.match(html, /favicon\.ico\?v=/); assert.match(html, /viewport-fit=cover/); assert.match(html, /100dvh/);
   assert.equal((await app.inject({ url: '/api/gibtsnicht' })).statusCode, 404);
 });
 

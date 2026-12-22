@@ -9,7 +9,8 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image, Platform, Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import { Fade, WHITE } from '@/components/Fade';
 import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
@@ -174,10 +175,7 @@ export default function Register() {
       {/* Kopf: Bild mit Logo, „Registrieren“ und Untertitel */}
       <View style={{ height: 300, overflow: 'hidden' }}>
         <Image source={pro ? HEAD_KURIER : HEAD_KUNDE} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel={pro ? 'Kurier mit Rucksack in der Stadt' : 'Stadt im Abendlicht'} />
-        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
-          <Defs><LinearGradient id="regL" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#fff" stopOpacity="0.92" /><Stop offset="0.6" stopColor="#fff" stopOpacity="0.55" /><Stop offset="1" stopColor="#fff" stopOpacity="0" /></LinearGradient></Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#regL)" />
-        </Svg>
+        <Fade to="right" stops={[[0, WHITE, 0.92], [0.6, WHITE, 0.55], [1, WHITE, 0]]} />
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
             style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>

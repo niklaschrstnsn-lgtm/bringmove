@@ -25,7 +25,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
 }) {
   const insets = useSafeAreaInsets();
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
-  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28, gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
@@ -33,7 +33,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
         <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
       ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
-      {footer ? <View style={[st.footer, { paddingBottom: 14 + (insets.bottom && !footer ? 0 : 0) }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
+      {footer ? <View style={[st.footer, { paddingBottom: 14 + insets.bottom }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
       <ToastView />
     </KeyboardAvoidingView>
   );

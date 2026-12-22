@@ -9,7 +9,7 @@ import { mkdirSync, createWriteStream, unlinkSync } from 'node:fs';
 import { assertPrivateDirSafe, filePath, privateName } from './files.ts';
 import { resolve, extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
@@ -92,7 +92,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
 
   const B = (req: any) => (req.body ?? {}) as Record<string, any>;
-  app.get('/api/health', async () => ({ ok: true, time: now() }));
+  // commit: welcher Stand läuft (setzt Render beim Build), damit sich ein Deploy von außen prüfen lässt
+  app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
@@ -832,9 +833,23 @@ export async function buildApp(): Promise<FastifyInstance> {
    * Unbekannte Pfade unter /app/ liefern index.html (Expo Router übernimmt das Routing im Browser). */
   if (config.webAppDir && existsSync(resolve(config.webAppDir, 'index.html'))) {
     const webRoot = resolve(config.webAppDir);
-    const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8').replace('</head>',
-      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1353D4"><meta name="apple-mobile-web-app-capable" content="yes">' +
-      '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="/app/apple-touch-icon.png"></head>');
+    // Kennung aus dem Dateiinhalt: Ein neues Logo bekommt eine neue Adresse, damit Browser und Startbildschirm es übernehmen
+    const icon = (name: string) => { const f = resolve(webRoot, name); return `/app/${name}` + (existsSync(f) ? '?v=' + createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10) : ''); };
+    const manifest = {
+      id: '/app/', name: 'BringMove', short_name: 'BringMove', description: 'Kuriere aus deiner Region holen ab und liefern.',
+      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#FFFFFF', lang: 'de',
+      icons: [{ src: icon('icon-192.png'), sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: icon('icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: icon('icon-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
+    };
+    // viewport-fit=cover + 100dvh: Die Seite reicht bis unter die Gestenleiste, die Abstände kommen aus den Safe-Area-Werten (sonst farbiger Streifen
+    // unter der App). theme-color weiß wie die Tab-Leiste; die Gäste-Startseite setzt sie dunkelblau (StartPage.tsx)
+    const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8')
+      .replace(/(<meta name="viewport" content="[^"]*)"/, '$1, viewport-fit=cover"')
+      .replace('href="/app/favicon.ico"', () => `href="${icon('favicon.ico')}"`)
+      .replace('</head>',
+      '<style>@supports (height:100dvh){html,body{height:100dvh}}</style>' +
+      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#FFFFFF"><meta name="apple-mobile-web-app-capable" content="yes">' +
+      '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="' + icon('apple-touch-icon.png') + '"></head>');
     webBundle = /\/_expo\/static\/js\/web\/[^"']+\.js/.exec(indexHtml)?.[0] ?? null;
     // no-store: Browser dürfen die Startseite auch beim Zurückblättern nicht aus dem Speicher holen (sonst startet eine alte Version)
     const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(indexHtml); };
@@ -845,11 +860,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (m && m[0] !== '/app') return reply.redirect('/app' + req.url.slice(4), 301);
     });
     app.get('/app/', async (_req, reply) => sendIndex(reply));
-    app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
-      name: 'BringMove', short_name: 'BringMove', description: 'Kuriere aus deiner Region holen ab und liefern.',
-      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1353D4', lang: 'de',
-      icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
-    }));
+    app.get('/app/manifest.webmanifest', async (_req, reply) => reply.header('cache-control', 'no-cache').type('application/manifest+json').send(manifest));
     await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,
       setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : /\.html$|\/sw\.js$/.test(path) ? 'no-store' : 'public, max-age=300'); } });
     webAppFallback = sendIndex;

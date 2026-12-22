@@ -6,23 +6,35 @@
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
-import { Image, Pressable, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { useCallback } from 'react';
+import { Image, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { T, ToastView, MAX_W } from './ui';
 import { Logo } from './Start';
+import { Fade, WHITE } from './Fade';
 import { StartVideo } from './StartVideo';
 import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
+const NAVY = '10,30,92'; // C.navy
 
 export function StartPage() {
   const { draft } = useSession();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
+
+  // Farbe von Statusleiste und Gestenleiste an den Verlauf angleichen, falls das Handy die Seite nicht bis ganz unten zeichnet
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    const theme = document.querySelector('meta[name="theme-color"]');
+    const before = theme?.getAttribute('content');
+    document.body.style.backgroundColor = C.navy;
+    theme?.setAttribute('content', C.navy);
+    return () => { document.body.style.backgroundColor = ''; if (before) theme?.setAttribute('content', before); };
+  }, []));
 
   return (
     <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>
@@ -33,15 +45,9 @@ export function StartPage() {
         <StartVideo />
 
         {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
-        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '52%' }}>
-          <Defs><LinearGradient id="top" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#fff" stopOpacity="0.97" /><Stop offset="0.55" stopColor="#fff" stopOpacity="0.75" /><Stop offset="1" stopColor="#fff" stopOpacity="0" /></LinearGradient></Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#top)" />
-        </Svg>
+        <Fade to="bottom" stops={[[0, WHITE, 0.97], [0.55, WHITE, 0.75], [1, WHITE, 0]]} style={{ height: '52%', minHeight: insets.top + 400 }} />
         {/* Unten dunkelblau auslaufend (Knöpfe) */}
-        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', height: '48%' }}>
-          <Defs><LinearGradient id="bottom" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.navy} stopOpacity="0" /><Stop offset="0.45" stopColor={C.navy} stopOpacity="0.88" /><Stop offset="1" stopColor={C.navy} stopOpacity="1" /></LinearGradient></Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#bottom)" />
-        </Svg>
+        <Fade to="bottom" stops={[[0, NAVY, 0], [0.45, NAVY, 0.88], [1, NAVY, 1]]} style={{ top: 'auto', bottom: 0, height: '48%', minHeight: insets.bottom + 330 }} />
 
         {/* Kopf: Logo mittig (kein Menü mehr, Wunsch Eigentümer 21.12.2026) */}
         <View style={{ paddingTop: insets.top + 14, alignItems: 'center' }}>
