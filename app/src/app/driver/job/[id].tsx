@@ -64,6 +64,7 @@ function JobBody({ o }: { o: Order }) {
         {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {o.assembly && <Row icon="grid" label="Montage" value={`${o.assembly.label} (Werkzeug mitbringen)`} />}
+        {o.vehicleNeed && <Row icon="truck" label="Fahrzeug (Wunsch)" value={o.vehicleNeed.label} />}
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}
@@ -135,6 +136,7 @@ function DirectBooking({ o }: { o: Order }) {
         {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {o.assembly && <Row icon="grid" label="Montage" value={`${o.assembly.label} (Werkzeug mitbringen)`} />}
+        {o.vehicleNeed && <Row icon="truck" label="Fahrzeug (Wunsch)" value={o.vehicleNeed.label} />}
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht (Einschätzung)" value={weightLabel(o.weight)} />}

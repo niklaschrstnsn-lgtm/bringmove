@@ -28,6 +28,7 @@ import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
+import { needFrom, saveNeed, needOut, looseNeed } from './vehicleneed.ts';
 import { itemsFrom, isMulti, itemsTitle, largestSize, piecesIn, itemsHintEur, saveItems, itemRows, itemsOut, requireChecked, markChecked } from './items.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
@@ -99,6 +100,8 @@ export function orderView(o: Row, auth: Auth) {
     notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o), assembly: assemblyOut(o), issue: issueOut(o),
     // Mehrere Gegenstände (items.ts): Liste mit Anzahl/Größe und Abhak-Stand – null bei einem einzelnen Gegenstand
     items: itemsOut(o),
+    // Fahrzeug auswählen (vehicleneed.ts): gewünschte Mindeststufe – null = „Passend“
+    vehicleNeed: needOut(o),
     // Preisbestandteile: Lieferpreis des Kuriers und (für den Auftraggeber) die Servicegebühr
     ...(o.price_cents == null ? {} : { deliveryPrice: o.price_cents / 100, ...(isOwner || auth.role === 'admin' ? { serviceFee: (o.service_cents ?? 0) / 100 } : {}) }),
     // Kunde (und Admin): Gesamtpreis inkl. Servicegebühr; Fahrer: sein eigener Preis
@@ -222,7 +225,7 @@ export function estimateFor(b: Record<string, any>, serviceCents: number) {
   const a = String(b.assembly ?? 'none');
   const o = { size, helpers: n(b.helpers, 2), pickup_floor: n(b.pickupFloor, 30), drop_floor: n(b.dropFloor, 30), pickup_elevator: b.pickupElevator ? 1 : 0, drop_elevator: b.dropElevator ? 1 : 0,
     pickup_zip: String(b.pickupZip ?? ''), drop_zip: String(b.dropZip ?? ''), assembly: ASSEMBLY[a] && b.category === 'Möbel' ? a : 'none', weight: String(b.weight ?? 'unknown'),
-    items, pieces: items?.length ? piecesIn(items) : 1 };
+    items, pieces: items?.length ? piecesIn(items) : 1, vehicle_need: looseNeed(b.vehicleNeed) };
   const [lo, hi] = priceHintFor(o); const km = tripKm(o);
   return { min: lo * 100 + serviceCents, max: hi * 100 + serviceCents, km, modes: orderModes(o, km) };
 }
@@ -259,6 +262,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   if (b.listingId) requireWithdrawalConsent(b);
   const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot }) : null;
   const wish = wishFrom(b, listing != null);
+  const need = needFrom(b, size, items, listing != null);
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
   const oid = id('o');
@@ -269,6 +273,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ?, wish_price_cents = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, wish, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (isMulti(items)) saveItems(oid, items);
+    if (need) saveNeed(oid, need);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Preis von ${offerPrice(listing.price_cents)}`);

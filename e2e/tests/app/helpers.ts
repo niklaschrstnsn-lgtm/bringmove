@@ -171,7 +171,7 @@ export async function logout(page: Page) {
 }
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
-export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
+export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string } = {}) {
   // Übersicht („Transport anfragen“) – nur das tatsächlich klickbare Element
   const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
   let done = false;
@@ -184,13 +184,14 @@ export async function createRequest(page: Page, title: string, opts: { helpers?:
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
 }
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
-export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
+export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string } = {}) {
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Bezeichnung', title);
   if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
   if (opts.size) { await page.getByRole('button', { name: /Größe \(ca\.\)/ }).filter({ visible: true }).first().click(); await page.getByText(opts.size).last().click(); }
   if (opts.helpers) await tap(page, `${opts.helpers} Helfer`);
   if (opts.assembly) await btn(page, opts.assembly).click();
+  if (opts.vehicle) await btn(page, opts.vehicle).click(); // Fahrzeug auswählen (ab Größe Mittel)
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 2 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Straße und Hausnummer', 'Heidelberger Straße 12');

@@ -17,6 +17,7 @@
 import { fail, place, km as kmBetween } from './domain.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { piecesOf } from './items.ts';
+import { needOfOrder, vehicleMeets } from './vehicleneed.ts';
 
 export const MODES = ['car', 'cargobike', 'bike', 'foot'] as const;
 export type Mode = typeof MODES[number];
@@ -61,6 +62,8 @@ export function modeFits(mode: Exclude<Mode, 'car'>, o: OrderLike, km: number | 
 
 /** Welche Transportarten kommen für einen Auftrag grundsätzlich in Frage? (Auto immer) */
 export function orderModes(o: OrderLike, km: number | null): Mode[] {
+  // Gewünschte Fahrzeugstufe (vehicleneed.ts): nur noch Auto
+  if (needOfOrder(o)) return ['car'];
   return MODES.filter(m => m === 'car' || modeFits(m, o, km));
 }
 
@@ -72,6 +75,9 @@ export function carFits(d: Record<string, any>, size: string): boolean {
 
 /** Mit welchen seiner Transportarten kann der Fahrer den Auftrag übernehmen? Reihenfolge = Vorschlag */
 export function fittingModes(d: Record<string, any>, o: OrderLike, km: number | null): Mode[] {
+  // Mit gewünschter Fahrzeugstufe nur ein Auto, das sie erfüllt
+  const need = needOfOrder(o);
+  if (need) return driverModes(d).includes('car') && carFits(d, o.size) && vehicleMeets(d, need) ? ['car'] : [];
   return driverModes(d).filter(m => (m === 'car' ? carFits(d, o.size) : modeFits(m, o, km)))
     .sort((a, b) => MODES.indexOf(a) - MODES.indexOf(b));
 }

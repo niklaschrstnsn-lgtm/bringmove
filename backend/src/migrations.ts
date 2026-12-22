@@ -606,6 +606,16 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS order_items_order ON order_items(order_id, position);`);
     },
   },
+  {
+    // Fahrzeug auswählen (vehicleneed.ts): Mindest-Fahrzeugstufe einer Anfrage, keine Zeile = „Passend“. Nur neue Tabelle.
+    id: '2026-12-22-04-order-vehicle-needs',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_vehicle_needs (
+        order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+        need TEXT NOT NULL CHECK (need IN ('kombi','transporter')),
+        created_at INTEGER NOT NULL);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
