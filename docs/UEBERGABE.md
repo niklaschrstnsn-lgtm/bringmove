@@ -1,9 +1,9 @@
-# Übergabe an die nächste Claude-Code-Sitzung (Stand 22.12.2026)
+# Übergabe an die nächste Claude-Code-Sitzung (Stand 22.12.2026, abends, nach PR #145)
 
 Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/DECISIONS.md` (Einträge ab 17.12.2026).
 
 ## 0. Sofort loslegen
-1. **Auf dem richtigen Stand arbeiten:** Neue App und neue Website sind seit 22.12.2026 auf `main` (PR #139, Fehlerbehebungen PR #140 und #141, Freigabe des Eigentümers). Weitergearbeitet wird auf Branch **`design/neues-app-design`**, der auf diesem Stand aufbaut.
+1. **Auf dem richtigen Stand arbeiten:** Neue App und neue Website sind seit 22.12.2026 auf `main` (PR #139 bis #145, alle mit Freigabe des Eigentümers). Weitergearbeitet wird auf Branch **`design/neues-app-design`**, der auf diesem Stand aufbaut.
    ```bash
    git fetch origin design/neues-app-design
    git checkout -B design/neues-app-design origin/design/neues-app-design
@@ -25,25 +25,32 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **KI in der App** erst nach dem Codewort des Eigentümers, siehe `CLAUDE.md` und `docs/VERSCHMELZEN.md`. **Empfehlungsprogramm** ist vollständig entfernt und wird nicht neu gebaut.
 
 ## 2. Was live ist
-- **bringmove.de** (Render, Dienst `srv-dcbhu8e1egvs7394r3g0`): Website im Vorstart (`LAUNCH_MODE=waitlist`), App unter `/app` als geschlossene Testphase mit Einladungscode (den Code nie erfragen).
-- **Neuer Stand:** PR #139 (`c4a29bb`) und PR #140 (`27afb35`: Startvideos, App-Symbol, Streifen unten) sind seit 22.12.2026 online. PR #141 (`24ffb67`: Balken unter der Gestenleiste) ist ebenfalls online. PR #142 (`d27945d`: Eingangssperre E-Mail + SMS, Hilfe-Symbole, ruhigere Hinweise) und PR #143 (`51e28ad`: Passwort-Link öffnet die App) sind seit 22.12.2026 online. PR #144 (`7690055`: neue E-Mails) ist in `main`, der Deploy war beim Schreiben noch offen. Laufenden Stand prüfen: `https://bringmove.de/api/health` nennt `commit`. Generalprobe mit alten Datenbanken und Rückweg war in Ordnung (Beschreibung von PR #139).
-- **Öffnung für alle** (Entscheidung Eigentümer 22.12.2026, auch Buchen): fertig auf `design/neues-app-design`, Merge braucht sein Ja. Danach auf Render `LAUNCH_MODE` = `open` setzen und `BETA_CODE` löschen, siehe H-24. Noch offen bleiben: AGB, Widerruf und App-Datenschutz vom Anwalt, Knopf „Vertrag widerrufen“ (§ 356a BGB), Mollie Connect, Versicherung, Test mit zwei echten Handys.
+- **bringmove.de** läuft auf Render, Dienst `srv-dcbhu8e1egvs7394r3g0`. **Zuerst den laufenden Stand prüfen:** `https://bringmove.de/api/health` nennt `commit`, `https://bringmove.de/api/meta` nennt `beta` (true = Einladungscode noch nötig), `terms` und `paymentTest`.
+- **Beim Schreiben live:** `51e28ad` (PR #143) mit Einladungscode.
+- **In `main`, wartet auf den Deploy des Eigentümers:** `b6a5262` = PR #144 (neue E-Mails) und PR #145 (App für alle offen, Datenschutzseite für die App). Klick-Anleitung: `HUMAN_TASKS.md` H-24. Auf Render `LAUNCH_MODE` = `open` und `BETA_CODE` löschen; den Code nie erfragen.
+- **Öffnung samt Buchen** ist die Entscheidung des Eigentümers vom 22.12.2026, Claude hatte davon abgeraten. Der Hinweis „Testzahlung“ darf nicht verschwinden, bevor echte Zahlungen laufen.
+- **Nach dem Deploy prüfen:** `beta` ist false, Registrierung ohne Code geht, „Testzahlung“ steht an jedem Preis, `/datenschutz/app/` öffnet sich, eine Mail („Passwort vergessen“) sieht am Handy richtig aus, SMS kommt an.
+- **Rechtlich noch offen:** AGB, Widerruf und App-Datenschutz vom Anwalt, Knopf „Vertrag widerrufen“ (§ 356a BGB, seit 19.06.2026), Mollie Connect, Versicherung, Test mit zwei echten Handys.
+- **Rückweg:** `LAUNCH_MODE` = `waitlist` und einen Einladungscode setzen, neu deployen.
 - **autoDeploy ist aus:** Nach einem freigegebenen Merge klickt der Eigentümer selbst auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“.
 - Zahlungen laufen nur als **Testzahlung**. Echte Auszahlungen sind im Code gesperrt (`realPayouts.open = false`), Öffnen nur mit Freigabe.
 
 ## 3. Was in der neuen App und Website fertig ist
-- **App:** neues Logo und Farben, Gäste-Start mit Videos, Registrierung, Startseiten Kunde und Kurier, Hilfe, Google-/Apple-Anmeldung (braucht noch Zugänge, H-22), Marktplatz nur „Bald verfügbar“.
+- **App:** neues Logo und Farben, Gäste-Start mit Videos, Registrierung, Startseiten Kunde und Kurier, Hilfe, Google-/Apple-Anmeldung (braucht noch Zugänge, H-22), Marktplatz nur „Bald verfügbar“, Zugang nur mit bestätigter E-Mail und Handynummer, Passwort zurücksetzen in der App.
+- **E-Mails:** eigenes Design mit Logo, Vornamen und Darmstadt, Vorschau mit `cd backend && npm run email:preview -- datei.html`.
 - **Zahlung:** Kunde zahlt Lieferpreis + 2,99 € beim Buchen über BringMove, 8 % Provision vom Lieferpreis, Freigabe nach dem Übergabe-PIN, Trinkgeld 100 % an den Kurier, Storno vor der Abholung mit voller Erstattung. Mollie Connect ist nur vorbereitet.
 - **Kuriere:** „Privat / gelegentliche Mitnahme“ nur mit dem Auto, sonst gewerblich. Pflicht-Bestätigungen mit Protokoll, Prüfstand, Jahressummen für PStTG, Hinweise in Stufen, Melden mit Ampel, Abo nur als Struktur.
 - **Live-Standort:** freiwillig, je Auftrag, nur unterwegs, gerundet, ohne Verlauf. Neue Aufträge offline nur nach Einschalten.
-- **Website:** neuer Stand ohne Marktplatz, Start in Darmstadt, Warteliste bundesweit.
+- **Website:** neuer Stand ohne Marktplatz, Start in Darmstadt. Mit `LAUNCH_MODE=open` stehen dort „App öffnen“ und „Registrieren“ statt der Warteliste.
 - Einzelheiten zu jedem Punkt: `CLAUDE.md` („Eine Zahlungswahrheit“, „Live-Standort“, „Website auf aktuellem Stand“).
 
 ## 4. Wie es weitergeht
 **Als Nächstes (Claude):**
 1. Ablauf „Transport anfragen bis Beleg“ ins neue Design bringen (Startseiten als Vorbild, Funktionen bleiben).
 2. Danach Kurier-Alltag und Transportunternehmen im neuen Design.
-3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigaben für PR #139, #140 und #141 sind verbraucht.
+3. Knopf „Vertrag widerrufen“ vorschlagen, sobald der Anwalt sagt, für welche Verträge er gilt (oder wenn der Eigentümer ihn vorher will).
+4. Google-Anmeldung einschalten, sobald der Eigentümer die Client-ID auf Render hat (H-22).
+5. Weitere Merges nur mit neuem Ja des Eigentümers, alle Freigaben bis PR #145 sind verbraucht.
 
 **Wartet auf ein Ja des Eigentümers:**
 - **PR #134** (Regeln zum 8-%-Modell vom 17.12.) ist durch das neue Zahlungsmodell zum Teil überholt. Vor einem Merge abgleichen.
@@ -53,6 +60,8 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 **Erledigt:** PR #121 (ältere Website-Fassung) ist seit 22.12.2026 auf Wunsch des Eigentümers ohne Merge geschlossen. Nicht wieder öffnen oder mergen. Der Branch `website/aktueller-stand` bleibt als Vorlage für `/partner/` und die Warteliste für Monteure und Geschäfte.
 
 **Macht der Eigentümer:**
+- **Sofort:** App öffnen und neu deployen (H-24).
+- **Entscheiden:** Wer zahlt bei vergeblicher Anfahrt oder wenn niemand annimmt? Soll es eine Transportversicherung geben? (H-25)
 - **Mollie:** Connect for Marketplaces beantragen, Fragen dazu in `HUMAN_TASKS.md` H-01.
 - **Anwalt:** AGB, Widerruf, App-Datenschutz, Checkbox- und Abo-Texte, private Mitnahme, Live-Standort, Ausweisprüfung, Zurückhalten der Zahlung. Vollständige Entwürfe mit Fragenliste: https://claude.ai/artifact/G2Rj9DBJMF5cHtGmbDcCDn (gleicher Text in `docs/recht/AGB_ENTWURF.md` und `docs/recht/DATENSCHUTZ_APP_ENTWURF.md`), Widerruf in `docs/texte/RECHTSTEXTE_ENTWURF.md`, `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 - **Steuerberater:** PStTG ab dem ersten Auftrag?, Umsatzsteuer, Kleinunternehmer.
@@ -62,9 +71,10 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 ## 5. Demo und Website-Vorschau
 - **Demo-App:** https://claude.ai/artifact/1hc2V87MzEgNX2LjZoy9tR (Slug `05ab560a-3c92-4066-b22f-16d5cc13d166`)
 - **Website-Vorschau:** https://claude.ai/artifact/DJ98i2zr8baVkUG2SyurKv (Slug `639251f0-c3de-42a2-9aff-33def7d8652d`)
-- Beide gehören dem Konto, das sie angelegt hat, und sind **privat**. Ein anderes Claude-Konto kann sie nicht ändern und vermutlich auch nicht öffnen. Dann einmal **neu anlegen**:
+- **E-Mail-Vorschau:** https://claude.ai/artifact/1Lfps7jF6gXzjVqAyXZJxW · **AGB und Datenschutz für den Anwalt:** https://claude.ai/artifact/G2Rj9DBJMF5cHtGmbDcCDn (Text auch in `docs/recht/`)
+- Alle gehören dem Konto, das sie angelegt hat, und sind **privat** (der Eigentümer kann sie dort teilen). Ein anderes Claude-Konto kann sie nicht ändern und vermutlich auch nicht öffnen. Dann einmal **neu anlegen**:
   1. App: `node demo/build.mjs` im Hauptordner, alle Dateien aus `demo/dist` mit `publish_files` ohne Slug, Titel „BringMove App – neues Design (Demo)“.
-  2. Website: `cd website && LAUNCH_MODE=waitlist WEB_APP_URL= node build.mjs && LAUNCH_MODE=waitlist node scripts/preview.mjs`, alle Dateien aus `website/preview`.
+  2. Website: `cd website && LAUNCH_MODE=open WEB_APP_URL= node build.mjs && LAUNCH_MODE=open node scripts/preview.mjs`, alle Dateien aus `website/preview`.
   3. Neue Links und Slugs hier eintragen und dem Eigentümer schicken. Bei späteren Updates die neue `js/entry-*.js` hochladen und die alte entfernen.
 - In der Demo sind E-Mail- und SMS-Bestätigung ausgeschaltet, Daten liegen nur im Browser. Kunde und Kurier lassen sich im selben Browser nacheinander testen.
 
@@ -72,7 +82,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **GitHub:** Das neue Konto braucht Zugriff auf `niklaschrstnsn-lgtm/bringmove` (dasselbe GitHub-Konto verbinden).
 - **Migrationen:** letzte ist `2026-12-22-02-snippet-refund`. Neue immer ans Ende, bestehende nie ändern.
 - **Klicktests:** nur ein Lauf gleichzeitig (Ports 4310/4311). Bleibt ein Server hängen, nur den eigenen Prozess beenden.
-- **Gesperrte Seiten:** bringmove.de, docs.expo.dev und docs.mollie.com sind aus der Cloud-Umgebung meist nicht erreichbar. Live-Prüfungen macht der Eigentümer am Handy.
+- **Gesperrte Seiten:** docs.expo.dev und docs.mollie.com sind aus der Cloud-Umgebung meist nicht erreichbar. bringmove.de war es zuletzt nur, weil der Eigentümer den Host für die Umgebung freigegeben hatte; im anderen Konto eventuell neu freigeben.
 - `backend/test/listing.test.ts` hängt selten von der Uhrzeit ab. Schlägt er einmal fehl, erneut laufen lassen.
 
 ## 7. Werbeplan Darmstadt (Anfang Dezember besprochen)
