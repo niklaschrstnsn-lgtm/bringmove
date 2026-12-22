@@ -13,6 +13,7 @@
     "test:e2e": "node build.mjs && node scripts/e2e.mjs",
     "test": "npm run check && npm run test:e2e",
     "images": "node scripts/generate-images.mjs",
+    "images:mail": "node scripts/generate-mail-images.mjs",
     "preview": "node build.mjs && node scripts/preview.mjs"
   }
 }
