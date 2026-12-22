@@ -1,7 +1,7 @@
 /**
  * Eingangssperre (Eigentümer 22.12.2026): Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App.
  * Liegt über der ganzen App, solange der Server me.contactOpen meldet (backend/src/terms.ts); er lehnt bis dahin auch alle anderen Anfragen ab.
- * Nur die Seite aus der Bestätigungs-Mail (/email-confirm) bleibt frei. Bestätigt man die E-Mail auf einem anderen Gerät, geht es hier von selbst weiter.
+ * Nur die Seiten aus den Mails (/email-confirm, /reset) bleiben frei. Bestätigt man die E-Mail auf einem anderen Gerät, geht es hier von selbst weiter.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -29,7 +29,7 @@ export function ContactGate() {
     void refreshAll(); // die Seiten darunter wurden bis eben abgelehnt
     showToast({ title: 'Alles bestätigt', text: 'Willkommen bei BringMove!' });
   }, [me, open, showToast]);
-  if (!me || !open || path === '/email-confirm') return null;
+  if (!me || !open || path === '/email-confirm' || path === '/reset') return null;
   return <Gate me={me} open={open} />;
 }
 

@@ -57,6 +57,18 @@ test('Mit Web-App führt der Bestätigungslink in die App (/app/email-confirm)',
   assert.equal(v.statusCode, 200);
 });
 
+test('Mit Web-App führt der Passwort-Link in die App (/app/reset) und die Anmeldung klappt danach sofort', async () => {
+  const { one } = await import('../src/db.ts');
+  const email = 'app-link@example.de', post = (url: string, payload: object) => app.inject({ method: 'POST', url: '/api/auth/' + url, payload });
+  await post('password/forgot', { email }); await new Promise(r => setTimeout(r, 50)); // Versand läuft im Hintergrund
+  const m = one(`SELECT body_text FROM email_outbox WHERE to_email = ? AND template = 'passwordReset' ORDER BY id DESC LIMIT 1`, email)!;
+  assert.ok(!/passwort-zuruecksetzen/.test(m.body_text), 'nicht mehr auf die Website');
+  const url = String(m.body_text).match(/https?:\/\/\S+\/app\/reset\?token=([\w.%-]+)/); assert.ok(url, 'Link zeigt auf die App');
+  const r = await post('password/reset', { token: decodeURIComponent(url![1]), password: 'Neu!Passwort22' });
+  assert.equal(r.statusCode, 200); assert.equal(r.json().email, email);
+  assert.equal((await post('login', { email, password: 'Neu!Passwort22' })).statusCode, 200);
+});
+
 test('Groß geschriebenes /App leitet auf /app um (statt 404)', async () => {
   for (const [url, to] of [['/App', '/app'], ['/APP/', '/app/'], ['/App/customer/x?y=1', '/app/customer/x?y=1']]) {
     const r = await app.inject({ url }); assert.equal(r.statusCode, 301, url); assert.equal(r.headers.location, to);

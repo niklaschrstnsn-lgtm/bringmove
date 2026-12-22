@@ -5,7 +5,7 @@
  *
  * Links in den Mails zeigen auf Seiten der Website (WEBSITE_URL), die den Token an die API schicken:
  *   /e-mail-bestaetigen/?token=…        → POST /api/auth/email/verify (mit WEBAPP_DIR: /app/email-confirm?token=…)
- *   /passwort-zuruecksetzen/?token=…    → POST /api/auth/password/reset
+ *   /passwort-zuruecksetzen/?token=…    → POST /api/auth/password/reset (mit WEBAPP_DIR: /app/reset?token=…, danach direkt angemeldet)
  *   /warteliste-bestaetigen/?token=…    → POST /api/waitlist/confirm
  *   /abmelden/?token=…                  → POST /api/waitlist/unsubscribe
  *
@@ -160,7 +160,7 @@ export const templates = {
     subject: 'Dein Link zum Zurücksetzen des Passworts',
     heading: `Hallo ${name}`, kicker: 'Passwort zurücksetzen', tone: 'blue', icon: '🔑',
     lines: ['Du hast angefragt, dein Passwort für BringMove zurückzusetzen. Über den Button legst du ein neues fest.'],
-    button: { label: 'Neues Passwort festlegen', url: link('/passwort-zuruecksetzen/', token) },
+    button: { label: 'Neues Passwort festlegen', url: config.webAppDir ? `${config.publicUrl}/app/reset?token=${encodeURIComponent(token)}` : link('/passwort-zuruecksetzen/', token) },
     after: ['Der Link ist 60 Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail – dein Passwort bleibt unverändert.'],
   }),
   passwordChanged: (name: string): Mail => ({
@@ -426,13 +426,13 @@ export function registerEmailRoutes(app: FastifyInstance) {
     throttle('ip:' + req.ip, 20, 15 * 60_000);
     const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
     const t = consumeToken('password_reset', b.token);
-    const u = one('SELECT id FROM users WHERE id = ? AND deleted_at IS NULL', t.user_id) ?? fail(400, 'invalid_token', 'Der Link ist ungültig.');
+    const u = one('SELECT id, email FROM users WHERE id = ? AND deleted_at IS NULL', t.user_id) ?? fail(400, 'invalid_token', 'Der Link ist ungültig.');
     run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), u!.id);
     run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', u!.id);
     // Wer den Link aus dem Postfach nutzt, beweist damit auch die E-Mail-Adresse
     run('UPDATE users SET email_verified = 1 WHERE id = ?', u!.id);
     await onPasswordChanged(u!.id);
-    return { ok: true };
+    return { ok: true, email: u!.email }; // damit die App gleich anmelden kann (app/reset.tsx)
   });
 
   app.post('/api/me/email/send-verification', async req => {
