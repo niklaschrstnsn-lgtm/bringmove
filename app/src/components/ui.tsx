@@ -1,6 +1,6 @@
 /* BringMove UI-Bausteine */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, useWindowDimensions, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
@@ -9,21 +9,30 @@ import { Icon, IconFill, type IconName } from './Icon';
 import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { PulseDot } from './anim';
+import { CLEAR_BUTTON_H, TextScaleCtx, scaledSize, useClearView } from '@/lib/view';
 
 /* ---------- Text ---------- */
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
-export function T({ w = 'regular', size = 15, color = C.ink, style, center, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean }) {
+export function T({ w = 'regular', size: base = 15, color = C.ink, style, center, fixed, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean; /** nie vergrößern („Klar & groß“), z. B. kleine Zahlen-Badges */ fixed?: boolean }) {
+  // „Klar & groß“ (lib/view.ts): Schrift × 1,2, mindestens 18 px; eine eigene Zeilenhöhe wächst mit, sonst würde sie die Schrift abschneiden
+  const k = useContext(TextScaleCtx), scale = fixed ? 1 : k;
+  const size = scaledSize(base, scale);
+  const own = scale !== 1 ? StyleSheet.flatten(style) : undefined;
+  const grown = own && typeof own.lineHeight === 'number' ? { lineHeight: Math.round(own.lineHeight * size / base) } : null;
   // Bricolage (extrabold) hat hohe Großbuchstaben: etwas Luft oben, sonst schneidet eine enge Zeilenhöhe das „K“ an
-  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style]} />;
+  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style, grown]} />;
 }
 export const H1 = (p: { children: ReactNode; style?: any }) => <T w="extrabold" size={32} color={C.navy} style={[{ letterSpacing: -0.6, lineHeight: 36 }, p.style]}>{p.children}</T>;
 
 /* ---------- Layout ---------- */
 export const MAX_W = 720;
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white, bleed = false }: {
+export function Screen({ header, children, footer: own, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white, bleed = false, help = true }: {
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
+  /** „Klar & groß“: unten fest ein Knopf zur Hilfe (nicht auf Seiten mit eigener Fußleiste, nicht in Hilfe und Chat) */ help?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const clear = useClearView().on, path = usePathname();
+  const footer = own ?? (clear && help && !/^\/(help|chat)/.test(path) ? <Button label="Hilfe & Support" kind="outline" onPress={() => router.push('/help')} /> : null);
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
   const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
@@ -41,6 +50,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
 
 export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   const { me, token } = useSession();
+  const clear = useClearView().on;
   const left = role === 'customer'
     ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Deutschland</T></View></View>
     : <View style={[st.row, { gap: 8 }]}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Kurierbereich</T></View>;
@@ -48,7 +58,7 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
   return (
     <View style={st.header}>{left}
       <View style={[st.row, { gap: 14 }]}><Bell />
-        <Pressable accessibilityRole="button" onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={st.avatar}>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.push(role === 'customer' ? '/customer/profile' : '/driver/profile')} accessibilityLabel="Profil öffnen" style={clear ? st.textBtn : st.avatar}>{clear ? <T w="bold" color={C.blue}>Profil</T> : null}{clear ? null : <>{me?.avatarUrl ? <Image source={{ uri: me.avatarUrl }} style={{ width: 38, height: 38, borderRadius: 19 }} /> : <T w="bold" size={17} color="#fff">{me?.firstName?.[0] ?? ''}</T>}</>}</Pressable>
       </View>
     </View>
   );
@@ -58,15 +68,21 @@ export function Bell(_: { count?: number }) {
   const { me } = useSession();
   const customer = me?.role === 'customer' || !marketLive();
   const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
+  // „Klar & groß“: kein reines Symbol, sondern Text mit Anzahl
+  const clear = useClearView().on;
+  if (clear) return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={st.textBtn}>
+    <T w="bold" color={C.blue}>{n ? `Meldungen (${n > 99 ? '99+' : n})` : 'Meldungen'}</T>
+  </Pressable>;
   return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name={customer ? 'bell' : 'mail'} size={26} />
-    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
+    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" fixed style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
   </Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
+  const clear = useClearView().on;
   return (
-    <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }]}>
-      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>
+    <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }, clear && { flexWrap: 'wrap' }]}>
+      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={[{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }, clear && { width: 'auto', height: 56, flexDirection: 'row', gap: 4, paddingRight: 6 }]}><Icon name="back" size={24} />{clear && <T w="bold" color={C.blue}>Zurück</T>}</Pressable>
       <View style={{ flex: 1 }}><T w="bold" size={19} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>
       {right}
     </View>
@@ -80,6 +96,8 @@ export function HeaderTitle({ title, sub, right }: { title: string; sub?: string
 export function Button({ label, onPress, kind = 'primary', disabled, loading, arrow, small, style }: {
   label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
+  // „Klar & groß“: jeder Knopf mindestens 64 px hoch und so breit wie möglich
+  const clear = useClearView().on;
   const off = disabled || kind === 'grey';
   // Neues Design (21.12.2026): Hauptknopf Königsblau mit weißer Schrift, Umriss dunkelblau
   const bg = off ? C.grey : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
@@ -87,7 +105,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   return (
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
       style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
-        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.navy }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
+        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.navy }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style, clear && { minHeight: CLEAR_BUTTON_H, alignSelf: 'stretch' }]}>
       {loading ? <ActivityIndicator color={fg} /> : <><T w={kind === 'primary' ? 'bold' : 'semibold'} size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
     </Pressable>
   );
@@ -108,7 +126,7 @@ export function Info({ children, tone = 'blue', onClose, plain, icon }: { childr
     <View style={[st.info, plain && { backgroundColor: 'transparent', padding: 0 }]}>
       <IconFill name={icon ?? 'info'} size={22} color={tone === 'grey' ? C.slate : C.blue} />
       <View style={{ flex: 1 }}>{isText(children) ? <T size={15}>{children}</T> : children}</View>
-      {onClose && <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} hitSlop={10}><Icon name="x" size={22} /></Pressable>}
+      {onClose && <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="x" size={22} /><InfoCloseText /></Pressable>}
     </View>
   );
 }
@@ -198,7 +216,7 @@ export const List = ({ children }: { children: ReactNode }) => {
   return <Card>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</Card>;
 };
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
-  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label}
+  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} aria-checked={value}
     style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
@@ -280,13 +298,38 @@ export function CodeInput({ value, onChange, error, length = 6 }: { value: strin
     </Pressable>
   );
 }
-export function CodeShow({ code }: { code: string }) {
+/** „Klar & groß“: Text neben dem Schließen-Kreuz, damit es kein reines Symbol ist */
+function InfoCloseText() { return useClearView().on ? <T w="semibold" color={C.blue}>Schließen</T> : null; }
+/** Code oder PIN zum Nennen. `say`: klarer Satz darunter – nur im Modus „Klar & groß“, dort groß und in Dreiergruppen */
+export function CodeShow({ code, say }: { code: string; say?: string }) {
+  const clear = useClearView().on;
+  if (clear) {
+    const rows = code.length > 4 ? [code.slice(0, 3), code.slice(3)] : [code];
+    return <View accessibilityLabel={`Code ${[...code].join(' ')}`} style={{ alignItems: 'center', gap: 10, marginVertical: 10 }}>
+      {rows.map((r, j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>{[...r].map((c, i) => <View key={i} style={st.codeShowBig}><T w="extrabold" size={44} fixed color={C.navy}>{c}</T></View>)}</View>)}
+      {say && <T w="bold" color={C.navy} center>{say}</T>}
+    </View>;
+  }
   return <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 8 }}>{[...code].map((c, i) => <View key={i} style={st.codeShow}><T w="extrabold" size={28} color={C.navy}>{c}</T></View>)}</View>;
 }
 
 /* ---------- Sheet & Toast ---------- */
 export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const clear = useClearView().on, { height } = useWindowDimensions();
+  // „Klar & groß“: mit großer Schrift passt nicht alles auf den Bildschirm – Inhalt und Knöpfe scrollen gemeinsam, nichts rutscht heraus
+  if (clear) return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose} />
+      <View style={[st.sheet, { paddingBottom: 16 + insets.bottom, maxHeight: Math.round(height * 0.92) }]}>
+        <View style={st.grab} />
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>
+          <T w="bold" size={21} color={C.navy}>{title}</T>{children}
+          {actions ? <View style={{ gap: 8, marginTop: 6 }}>{actions}</View> : null}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={st.overlay} onPress={onClose} />
@@ -391,6 +434,8 @@ export const st = StyleSheet.create({
   segOn: { backgroundColor: '#fff', ...shadow },
   codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   codeShow: { width: 44, height: 56, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  codeShowBig: { width: 62, height: 78, borderRadius: 14, backgroundColor: C.soft, borderWidth: 2, borderColor: '#C9D7F7', alignItems: 'center', justifyContent: 'center' },
+  textBtn: { minHeight: 48, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(11,31,91,0.38)' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },

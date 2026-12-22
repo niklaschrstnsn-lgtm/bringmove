@@ -3,7 +3,8 @@ import { MODE_ICON, ModeLine } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { useClearView } from '@/lib/view';
 import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
@@ -21,6 +22,7 @@ export default function Profile() {
   const { run, busy, error } = useAction();
   const [sheet, setSheet] = useState<'logout' | 'delete' | 'avatar' | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const view = useClearView();
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name={me?.role === 'driver' ? 'wheel' : 'user'} size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
@@ -51,7 +53,9 @@ export default function Profile() {
         {me?.role === 'customer' && <>
           <Row icon="pin" label={<T size={15.5} color={C.greyText}>Gespeicherte Adressen</T>} right={<Soon long />} />
           <Row icon="card" label={<T size={15.5} color={C.greyText}>Zahlungsarten</T>} right={<Soon long />} />
-          <Row icon="expand" label={<T size={15.5} color={C.greyText}>Ansicht „Einfach & groß“</T>} right={<Soon long />} />
+          {/* „Klar & groß“ (lib/view.ts): nur auf diesem Gerät gespeichert */}
+          <Row icon="expand" label={<View><T size={15.5}>Ansicht: Klar & groß</T><T size={13} color={C.muted}>Größere Schrift, große Knöpfe, einfache Startseite</T></View>}
+            right={<Toggle value={view.on} onChange={view.set} label="Ansicht: Klar & groß" />} />
         </>}
       </List>
       {group('Hilfe & Rechtliches')}

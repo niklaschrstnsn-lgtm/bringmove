@@ -67,7 +67,7 @@ export default function OrderDetail() {
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
-      {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} />{o.pickup.codeVia === 'customer'
+      {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} say={o.pickup.codeVia === 'customer' ? 'Diese Zahl dem Verkäufer schicken. Er sagt sie dem Kurier.' : 'Diese Zahl hat der Verkäufer per SMS bekommen. Er sagt sie dem Kurier.'} />{o.pickup.codeVia === 'customer'
         ? <><T size={13.5}>Schick diesen Code dem Verkäufer, z. B. im Kleinanzeigen-Chat. Er nennt ihn {firstName(d.name)} bei der Übergabe.</T><Button label="Code an Verkäufer schicken" kind="outline" onPress={shareCode} /></>
         : <T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName || 'den Verkäufer'} gesendet. {firstName(d.name)} braucht ihn bei der Abholung.</T>}</Card>}
       {ride && d && (o.status === 'at_dropoff'

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
+import { Bell, Button, Card, HeaderTitle, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import type { IconName } from './Icon';
 import { Soon } from './Soon';
 import { FadeIn } from './anim';
@@ -22,6 +22,7 @@ import { marketLive } from '@/lib/market';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
+import { useClearView } from '@/lib/view';
 
 /** Einstieg Marktplatz (Kaufen & Verkaufen) */
 export function MarketEntry() {
@@ -145,8 +146,44 @@ function Region() {
   );
 }
 
+/** „Klar & groß“: großer Knopf mit Symbol und Text über die ganze Breite */
+function BigChoice({ icon, label, sub, onPress, main }: { icon: IconName; label: string; sub: string; onPress: () => void; main?: boolean }) {
+  const fg = main ? '#fff' : C.navy;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => [{ minHeight: 96, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 14, backgroundColor: main ? (pressed ? C.blueDark : C.blue) : (pressed ? C.soft : '#fff'), borderWidth: main ? 0 : 2, borderColor: C.navy }, main && HOME_SHADOW]}>
+      <Icon name={icon} size={36} color={fg} />
+      <View style={{ flex: 1 }}><T w="bold" size={21} color={fg}>{label}</T><T size={15} color={main ? '#fff' : C.muted}>{sub}</T></View>
+    </Pressable>
+  );
+}
+
+/** Startseite im Modus „Klar & groß“: drei große Knöpfe, nur die eine wichtige Aufgabe, keine Zusatz- oder Werbekarten */
+function ClearHome({ book, active, unrated }: { book: () => void; active: Order[]; unrated?: Order }) {
+  const { me } = useSession();
+  const view = useClearView();
+  if (!me) return null;
+  return (
+    <Screen header={<HeaderTitle title={`Hallo ${me.firstName}!`} sub="Was möchtest du tun?" right={<Bell />} />} help={false} onRefresh={refreshAll} gap={16}>
+      {me.registration.done < me.registration.steps && (
+        <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ padding: 16, gap: 4, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
+          <T w="bold" color={C.navy}>Registrierung abschließen</T><T>Bitte bestätige zuerst deine Handynummer.</T>
+        </Card>
+      )}
+      <NextTask active={active} unrated={unrated} />
+      <BigChoice main icon="truck" label="Transport anfragen" sub="Etwas abholen und bringen lassen" onPress={book} />
+      <BigChoice icon="box" label="Meine Aufträge" sub={active.length ? (active.length === 1 ? `Läuft gerade: ${active[0].title}` : `${active.length} laufen gerade, z. B. ${active[0].title}`) : 'Stand, Codes und Belege'} onPress={() => router.navigate('/customer/orders' as any)} />
+      <BigChoice icon="headset" label="Hilfe" sub="Fragen, Chat mit dem Support" onPress={() => router.push('/help')} />
+      <Pressable onPress={() => view.set(false)} accessibilityRole="button" style={{ alignSelf: 'center', minHeight: 56, justifyContent: 'center', paddingHorizontal: 8 }}>
+        <T w="semibold" color={C.blue}>Zur normalen Ansicht</T>
+      </Pressable>
+    </Screen>
+  );
+}
+
 export function CustomerHome() {
   const { me, logout } = useSession();
+  const view = useClearView();
   const active = useOrders('active', true);
   const past = useOrders('past', true);
   const now = useNow(60_000);
@@ -158,6 +195,7 @@ export function CustomerHome() {
   };
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
+  if (view.on) return <ClearHome book={() => book()} active={running} unrated={unrated} />;
 
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
@@ -187,6 +225,10 @@ export function CustomerHome() {
         <Tiles />
         <Region />
 
+        {/* dezenter Einstieg in „Klar & groß“ (auch unter Profil → Einstellungen) */}
+        <Pressable onPress={() => view.set(true)} accessibilityRole="button" accessibilityLabel="Ansicht: Klar & groß einschalten" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
+          <Icon name="expand" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Ansicht: Klar & groß</T>
+        </Pressable>
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
           <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
         </Pressable>

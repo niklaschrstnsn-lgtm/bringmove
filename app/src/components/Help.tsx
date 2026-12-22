@@ -12,6 +12,7 @@ import { Logo } from '@/components/Start';
 import { C, F } from '@/lib/theme';
 import { FaqItem } from '@/lib/faq';
 import { HELP_TOPICS } from '@/lib/help';
+import { useClearView } from '@/lib/view';
 
 const HEAD = require('@/assets/images/brand/welcome-darmstadt.jpg');
 export const HELP_BG = '#F6F8FD';
@@ -21,6 +22,7 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Ganze Hilfe-Seite: Kopf mit Bild + weißes Feld darüber. */
 export function HelpScreen({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer?: ReactNode }) {
+  const clear = useClearView().on; // „Klar & groß“: Zurück mit Text
   return (
     <Screen padded={false} gap={0} bg={HELP_BG} footer={footer}>
       <View style={{ height: 270, overflow: 'hidden' }}>
@@ -29,8 +31,8 @@ export function HelpScreen({ title, sub, children, footer }: { title: string; su
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
-              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
-              <Icon name="back" size={22} color={C.navy} />
+              style={[{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }, clear && { width: 'auto', height: 48, borderRadius: 24, flexDirection: 'row', gap: 4, paddingHorizontal: 12 }]}>
+              <Icon name="back" size={22} color={C.navy} />{clear && <T w="bold" color={C.navy}>Zurück</T>}
             </Pressable>
             <Logo height={34} />
           </View>

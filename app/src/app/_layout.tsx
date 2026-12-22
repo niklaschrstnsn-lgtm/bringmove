@@ -18,6 +18,7 @@ import { ContactGate } from '@/components/ContactGate';
 import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
 import { useLocationSharing } from '@/lib/location';
+import { ClearViewProvider } from '@/lib/view';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -30,13 +31,14 @@ function Root() {
   const [intro, setIntro] = useState(true);
   const done = useCallback(() => setIntro(false), []);
   if (!ready || !fonts) return null; // natives Startbild bleibt sichtbar
-  return <>
+  // „Klar & groß“ (lib/view.ts): Schalter auf dem Gerät, wirkt nur für Kunden
+  return <ClearViewProvider>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#fff' }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
     <ContactGate />
     <TermsGate />
     {intro && <Intro onDone={done} />}
     <StatusBar style={intro ? 'light' : 'dark'} />
-  </>;
+  </ClearViewProvider>;
 }
 
 export default function Layout() {

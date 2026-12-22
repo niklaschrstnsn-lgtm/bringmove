@@ -19,6 +19,7 @@ import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
 import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
+import { useClearView } from '@/lib/view';
 const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;
 
 function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl: { pickup?: Place; drop?: Place }) {
@@ -89,6 +90,7 @@ function withAd(x: Req, url: string): Req {
 
 function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
+  const clear = useClearView().on; // „Klar & groß“: Abbrechen mit Text statt Haus-Symbol
   const home = me?.homeAddress;
   // Direktbuchung: nur Zeiten, zu denen der Anbieter fährt
   const sched = listing?.schedule;
@@ -199,7 +201,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
   const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
-    <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
+    <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen">{clear ? <T w="bold" color={C.blue}>Abbrechen</T> : <Icon name="home" size={24} />}</Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
         <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && !!token && !consent} /></>}>
       {Stepper}

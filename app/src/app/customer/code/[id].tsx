@@ -31,7 +31,7 @@ export default function HandoverCode() {
         <Button label="Code anzeigen" disabled={!(c1 && c2)} loading={busy} onPress={() => run(() => post(`/orders/${id}/reveal-code`))} />
       </> : <>
         <T center style={{ marginTop: 12 }}>Nenne {d.name} diesen Code:</T>
-        <CodeShow code={o.deliveryCode} />
+        <CodeShow code={o.deliveryCode} say={`Diese Zahl dem Kurier sagen. Erst, wenn alles in Ordnung ist.`} />
         <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator color={C.blue} /><T color={C.muted}>Warte auf Bestätigung durch {firstName(d.name)} …</T></View>
         <Info>Mit der Eingabe des Codes ist die Übergabe abgeschlossen. Gib den Code nicht vorab weiter.</Info>
       </>}
