@@ -26,8 +26,8 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 ## 2. Was live ist
 - **bringmove.de** läuft auf Render, Dienst `srv-dcbhu8e1egvs7394r3g0`. **Zuerst den laufenden Stand prüfen:** `https://bringmove.de/api/health` nennt `commit`, `https://bringmove.de/api/meta` nennt `beta` (true = Einladungscode noch nötig), `terms` und `paymentTest`.
-- **Beim Schreiben live:** `51e28ad` (PR #143) mit Einladungscode.
-- **In `main`, wartet auf den Deploy des Eigentümers:** `b6a5262` = PR #144 (neue E-Mails) und PR #145 (App für alle offen, Datenschutzseite für die App). Klick-Anleitung: `HUMAN_TASKS.md` H-24. Auf Render `LAUNCH_MODE` = `open` und `BETA_CODE` löschen; den Code nie erfragen.
+- **Live seit 22.12.2026, abends:** `b6a5262` = `main` mit PR #144 (neue E-Mails) und PR #145 (App für alle offen, Datenschutzseite für die App).
+- **Beim Schreiben war `BETA_CODE` auf Render noch gesetzt** (`beta: true`), Neue brauchten also weiter den Einladungscode. Der Eigentümer löscht ihn und deployt neu (`HUMAN_TASKS.md` H-24); den Code nie erfragen.
 - **Öffnung samt Buchen** ist die Entscheidung des Eigentümers vom 22.12.2026, Claude hatte davon abgeraten. Der Hinweis „Testzahlung“ darf nicht verschwinden, bevor echte Zahlungen laufen.
 - **Nach dem Deploy prüfen:** `beta` ist false, Registrierung ohne Code geht, „Testzahlung“ steht an jedem Preis, `/datenschutz/app/` öffnet sich, eine Mail („Passwort vergessen“) sieht am Handy richtig aus, SMS kommt an.
 - **Rechtlich noch offen:** AGB, Widerruf und App-Datenschutz vom Anwalt, Knopf „Vertrag widerrufen“ (§ 356a BGB, seit 19.06.2026), Mollie Connect, Versicherung, Test mit zwei echten Handys.

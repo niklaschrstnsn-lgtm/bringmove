@@ -146,8 +146,8 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 2. Render → Dienst `bringmove` → Environment: `PHONE_EXEMPT_EMAILS` anlegen, Wert = deine E-Mail-Adressen mit Komma getrennt. Diese Konten brauchen keine Handynummer, aber den Link aus der E-Mail.
 3. „Manual Deploy“. Danach einmal mit einer anderen Adresse und echter Handynummer registrieren und beide Bestätigungen testen.
 
-### H-24 · App für alle öffnen (5 Minuten, PR #145 ist gemergt, kann sofort losgehen)
-1. Render → Dienst `bringmove` → Environment: `LAUNCH_MODE` auf `open` ändern, `BETA_CODE` löschen, `WEBAPP_DIR` bleibt `../app/dist`. Speichern.
+### H-24 · App für alle öffnen (5 Minuten; Stand 22.12.2026: neuer Code ist live, nur `BETA_CODE` ist noch gesetzt)
+1. Render → Dienst `bringmove` → Environment: `LAUNCH_MODE` muss `open` sein, `BETA_CODE` löschen, `WEBAPP_DIR` bleibt `../app/dist`. Speichern.
 2. „Manual Deploy“ → „Deploy latest commit“.
 3. Einmal ohne Einladungscode registrieren. An jedem Preis muss „Testzahlung“ stehen.
 4. Zurück: `LAUNCH_MODE` auf `waitlist` und `BETA_CODE` neu setzen, wieder deployen.
