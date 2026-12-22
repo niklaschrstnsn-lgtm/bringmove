@@ -26,6 +26,10 @@ services:
       - { key: WEB_APP_URL, value: "" }
       # Geschlossene Testphase (Website bleibt Vorstart): WEBAPP_DIR=../app/dist und BETA_CODE (Einladungscode) im Dashboard setzen
       - { key: BETA_CODE, sync: false }
+      # Mollie Connect (Eigentümer 22.12.2026, HUMAN_TASKS.md H-01): nur im Dashboard eintragen, nie ins Repo.
+      #   MOLLIE_API_KEY = test_… (live_… lässt den Server nicht starten, solange die Echtgeld-Sperre im Code zu ist)
+      #   MOLLIE_CLIENT_ID / MOLLIE_CLIENT_SECRET = OAuth-App für die Kurierkonten
+      #   PAYMENT_PROVIDER erst auf „mollie“ stellen, wenn Schritt 4 (Bezahlseite) gemergt ist – vorher ist Buchen damit gesperrt.
       # Konten ohne Handynummer-Pflicht: E-Mail-Adressen mit Komma getrennt (nur im Dashboard eintragen, das Repo ist öffentlich)
       - { key: PHONE_EXEMPT_EMAILS, sync: false }
       # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)

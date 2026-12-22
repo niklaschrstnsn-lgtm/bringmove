@@ -8,6 +8,15 @@ if (config.dev && /^https:\/\//.test(config.publicUrl) && process.env.ALLOW_DEV_
   console.error('Abbruch: PUBLIC_URL ist eine https-Adresse, aber NODE_ENV ist nicht "production". Bitte NODE_ENV=production setzen (siehe docs/SECURITY.md).');
   process.exit(1);
 }
+/* Zahlungskonfiguration (Mollie-Grundlage, Eigentümer 22.12.2026), fail-closed: unbekannter Anbieter, falsches Schlüsselformat
+ * oder ein Live-Schlüssel bei geschlossener Echtgeld-Sperre → kein Start. Render behält dann die laufende Version. */
+{
+  const { paymentConfigProblem, mollieMode } = await import('./mollie.ts');
+  const { realPayouts } = await import('./payouts.ts');
+  const problem = paymentConfigProblem({ provider: config.paymentProvider, apiKey: config.mollie.apiKey }, realPayouts.open);
+  if (problem) { console.error(`Abbruch: ${problem}`); process.exit(1); }
+  if (config.paymentProvider === 'mollie') console.log(`Mollie: ${mollieMode() === 'test' ? 'Testmodus (test_-Schlüssel, „Testzahlung“ bleibt sichtbar)' : 'Live-Modus'}`);
+}
 if (config.devOpenAdmin && !config.adminKey) console.warn('Achtung: DEV_OPEN_ADMIN=true – /api/admin/* ist ohne Anmeldung erreichbar. Nur lokal verwenden!');
 
 const app = await buildApp();

@@ -14,6 +14,7 @@ import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { orderMoney } from './refunds.ts';
 import { authorizeOrder, captureOrder, releaseOrder, paymentOut, paymentConfirmed } from './payments.ts';
+import { assertPayoutAccount } from './courierpay.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { avatarUrlOf, bioOf } from './profile.ts';
@@ -338,6 +339,7 @@ function directForDriver(auth: Auth, orderId: string) {
 /** Anbieter bestätigt die Direktbuchung zum Festpreis des Angebots */
 export function acceptDirect(auth: Auth, orderId: string) {
   assertCanWork(auth.userId, false);
+  assertPayoutAccount(auth.userId); // Mollie: nur mit fertigem Auszahlungskonto (courierpay.ts)
   const o = directForDriver(auth, orderId);
   if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt. Lehne die Buchung ab oder schreib dem Kunden.');
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
@@ -454,6 +456,7 @@ const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM of
 export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   if (employerOf(auth.userId)) fail(403, 'employee', 'Angebote gibt dein Unternehmen ab. Du bekommst Lieferfahrten zugewiesen.');
   assertCanWork(auth.userId);
+  assertPayoutAccount(auth.userId); // Mollie: nur mit fertigem Auszahlungskonto (courierpay.ts)
   const o = getOrder(orderId);
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
   if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');

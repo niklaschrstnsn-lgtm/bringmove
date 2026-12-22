@@ -13,6 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
+import { paymentIsTest } from './mollie.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
@@ -95,7 +96,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   // commit: welcher Stand läuft (setzt Render beim Build), damit sich ein Deploy von außen prüfen lässt
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: paymentIsTest(), beta: !!config.betaCode, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -368,6 +369,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       onAccountDeleted(a.userId);
       onPayeeAccountDeleted(a.userId);
+      // Mollie: Zugangsdaten sofort löschen; die Konto-ID bleibt, damit offene Weiterleitungen zugeordnet bleiben (Konto liegt bei Mollie)
+      run('UPDATE mollie_accounts SET access_token_enc = NULL, refresh_token_enc = NULL, token_expires_at = NULL, state_hash = NULL, updated_at = ? WHERE user_id = ?', now(), a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);

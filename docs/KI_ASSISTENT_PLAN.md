@@ -72,6 +72,8 @@ Beispieldaten, simulierte Fahrer/Verkäufer/Shops, Mock-Antworten, Prototyp-Rout
 
 ## 8. Senioren-Ansicht „Einfach & groß“ (Wunsch Eigentümer, 17.12.2026)
 
+> **Abgelöst am 22.12.2026 (Eigentümer):** Statt dieser Ansicht kommt der schlanke Anzeigemodus **„Klar & groß“** in der normalen App (Du-Form, App-Farben, ohne KI, ohne eigene Bildschirme), siehe `docs/DECISIONS.md`. Der Text unten bleibt nur als Hintergrund.
+
 **Ziel:** Ältere Menschen können BringMove sehr leicht bedienen. Kein Schnickschnack, aber eine echte Erleichterung: etwas abholen und bringen lassen, ohne Fachbegriffe und ohne viele Entscheidungen.
 
 **Vorlagen:**
