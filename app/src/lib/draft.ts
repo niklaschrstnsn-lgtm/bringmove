@@ -1,5 +1,6 @@
 import { post, uploadPhoto, type Order } from './api';
 import { addDays, isoDate } from './format';
+import { itemsTitle, largestSize, type ItemIn } from '@/components/Items';
 
 export type Photo = { id?: string; url: string; local?: string };
 export type Req = { title: string; category: string; size: string; value: string; photos: Photo[]; pickupStreet: string; pickupZip: string; sellerName: string; sellerPhone: string;
@@ -10,6 +11,8 @@ export type Req = { title: string; category: string; size: string; value: string
   weight?: string; adUrl?: string;
   /** Montage-Service: none/disassemble/assemble/both (nur Möbel) */
   assembly?: string;
+  /** Mehrere Gegenstände: Liste statt Bezeichnung/Größe (Titel und Größe ergeben sich daraus) */
+  multi?: boolean; items?: ItemIn[];
   /** Wunschpreis (Lieferpreis in €, Text wie eingegeben; '' = Vorschlag aus dem Richtwert, '0' = Nachbarschaftshilfe) */
   wishPrice?: string;
   /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
@@ -24,6 +27,8 @@ export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.inde
 export async function publishDraft(r: Req, extra: Record<string, unknown> = {}): Promise<Order> {
   const photoIds: string[] = [];
   for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
-  const { noSellerPhone, wishPrice: _wish, ...rest } = r;
-  return post<Order>('/orders', { ...rest, weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds, ...extra });
+  const { noSellerPhone, wishPrice: _wish, multi, items, ...rest } = r;
+  // Mehrere Gegenstände: Liste mitschicken, Titel/Größe wie im Backend daraus ableiten
+  const list = multi && items?.length ? { items: items.map(i => ({ ...i, name: i.name.trim() })), title: itemsTitle(items), size: largestSize(items) } : {};
+  return post<Order>('/orders', { ...rest, ...list, weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds, ...extra });
 }

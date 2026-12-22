@@ -11,6 +11,7 @@ import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { post } from '@/lib/api';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel } from '@/lib/format';
+import { ItemsList } from '@/components/Items';
 
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
 
@@ -63,6 +64,8 @@ export default function OrderDetail() {
         <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {o.assembly && <Row icon="grid" label="Montage" value={o.assembly.label} />}
+        {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
+          <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} stage={o.status === 'delivered' ? 'delivery' : ['in_transit', 'at_dropoff'].includes(o.status) ? 'pickup' : undefined} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}

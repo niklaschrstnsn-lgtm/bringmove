@@ -1276,6 +1276,10 @@
           el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
           o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, { customer: 'Kunde', driver: 'Fahrer', staff: 'Team (gesperrt)' }[o.cancelledBy] ?? o.cancelledBy)] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,
           el('dt', {}, 'Auftrags-ID'), el('dd', { class: 'mono' }, o.id))),
+          o.items ? el('div', { class: 'card' }, el('h2', {}, `Gegenstände (${o.items.pieces} Teile)`),
+            el('table', {}, el('thead', {}, el('tr', {}, ['Anzahl', 'Bezeichnung', 'Größe', 'Abgeholt', 'Übergeben'].map(h => el('th', {}, h)))),
+              el('tbody', {}, o.items.list.map(i => el('tr', {}, el('td', {}, `${i.quantity} ×`), el('td', {}, i.name), el('td', {}, i.size),
+                el('td', {}, i.pickedUp ? pill('ja', 'green') : '–'), el('td', {}, i.delivered ? pill('ja', 'green') : '–')))))) : null,
           o.tickets.length ? el('div', { class: 'card' }, el('h2', {}, 'Support-Fälle'), o.tickets.map(t => el('div', { class: 'small' }, el('a', { href: '#/tickets/' + t.id }, t.id), ` · ${t.type} · ${t.status}`))) : null, refunds))];
   }
 

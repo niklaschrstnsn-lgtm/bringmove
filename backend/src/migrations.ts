@@ -590,6 +590,22 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-22-02-snippet-refund',
     up: db => { db.prepare('UPDATE canned_responses SET body = replace(body, ?, ?)').run('Die vorgemerkte Zahlung wird dann freigegeben.', 'Du bekommst dann den vollen Betrag zurück.'); },
   },
+  {
+    // Mehrere Gegenstände je Transport (items.ts): eigene Tabelle, `orders` bleibt unverändert (Freigabe Eigentümer 22.12.2026)
+    id: '2026-12-22-03-order-items',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_items (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        size TEXT NOT NULL CHECK (size IN ('XS','S','M','L')),
+        picked_up_at INTEGER, delivered_at INTEGER,
+        created_at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS order_items_order ON order_items(order_id, position);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

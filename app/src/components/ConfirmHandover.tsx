@@ -6,6 +6,7 @@ import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn
 import { C } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post, type Order } from '@/lib/api';
+import { ItemsChecklist } from './Items';
 
 export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'delivery' }) {
   const isPick = kind === 'pickup';
@@ -15,10 +16,13 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const left = isPick ? o.pickupAttemptsLeft ?? 3 : o.deliveryAttemptsLeft ?? 3;
   const locked = left <= 0;
   const len = isPick ? 6 : o.deliveryCodeLength ?? 4;
-  const ok = code.length === len && photos.every(Boolean) && !locked;
+  // Mehrere Gegenstände: jede Position abhaken (das Backend prüft es ebenfalls)
+  const [checked, setChecked] = useState<string[]>([]);
+  const allChecked = !o.items || o.items.list.every(i => checked.includes(i.id));
+  const ok = code.length === len && photos.every(Boolean) && !locked && allChecked;
   const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
   const submit = async () => {
-    const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id) }),
+    const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id), ...(o.items ? { checkedItems: checked } : {}) }),
       isPick ? { title: 'Abholung bestätigt', text: 'Die Lieferadresse ist jetzt freigegeben.' } : undefined);
     if (r) router.replace(isPick ? '/driver/ride' : `/driver/complete/${o.id}`); else setCode('');
   };
@@ -32,6 +36,11 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   return (
     <Screen header={<HeaderSub title={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} right={<Bell />} />}>
       <Chip label={isPick ? 'Am Abholort' : 'Am Lieferort'} tone="blue" dot big wide />
+      {o.items && <>
+        <T w="bold" size={21} color={C.navy}>{isPick ? `Alle ${o.items.pieces} Teile eingeladen?` : `Alle ${o.items.pieces} Teile übergeben?`}</T>
+        <ItemsChecklist list={o.items.list} checked={checked} stage={kind} onToggle={id => setChecked(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]))} />
+        <T size={13.5} color={C.muted}>Fehlt etwas oder passt es nicht? Tippe unten auf „Problem melden“ – bestätige erst, wenn alles stimmt.</T>
+      </>}
       <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-PIN des Kunden eingeben'}</T>
       <CodeInput length={len} value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
       <ErrorText>{locked ? 'Zu viele Fehlversuche. Bitte kontaktiere den Support.' : error}</ErrorText>
