@@ -26,7 +26,7 @@ import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
-import { tipOf } from './tips.ts';
+import { tipOf, tipPendingOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 import { queueCourierRoute, processRoutes } from './mollieroutes.ts';
@@ -111,6 +111,8 @@ export function orderView(o: Row, auth: Auth) {
     // Wunschpreis als Lieferpreis (ohne Servicegebühr); Kunde sieht in der App zusätzlich den Endpreis
     wishPrice: o.wish_price_cents == null ? null : o.wish_price_cents / 100,
     tip: o.status === 'delivered' && (isOwner || isDriver || auth.role === 'admin') ? tipOf(o.id) : null,
+    // Laufende oder abgebrochene Trinkgeld-Zahlung bei Mollie – nur für den Kunden
+    ...(o.status === 'delivered' && isOwner ? { tipPending: tipPendingOf(o.id) } : {}),
     // Live-Standort: ob er für diesen Auftrag geteilt wird – nur für Kunde und den Kurier, der fährt
     ...(o.status === 'in_transit' && (isOwner || rideDriverId(o) === auth.userId) ? { locationSharing: !!activeShare(o) } : {}),
   };

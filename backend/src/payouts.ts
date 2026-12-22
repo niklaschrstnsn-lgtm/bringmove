@@ -95,8 +95,10 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
   const lastWeekStart = addDays(monday, -7);
   const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
   // Trinkgeld (tips.ts): 100 % an den Kurier, getrennt vom Verdienst – wird mit Mollie direkt weitergeleitet, nicht über die Auszahlung
-  const tipRows = all(`SELECT t.amount_cents, t.created_at, t.test, o.title FROM order_tips t JOIN orders o ON o.id = t.order_id WHERE t.driver_id = ? ORDER BY t.created_at DESC LIMIT 50`, auth.userId);
-  const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test })) };
+  const tipRows = all(`SELECT t.amount_cents, COALESCE(t.paid_at, t.created_at) created_at, t.test, t.route_status, o.title FROM order_tips t JOIN orders o ON o.id = t.order_id WHERE t.driver_id = ? AND t.status = 'paid' ORDER BY t.created_at DESC LIMIT 50`, auth.userId);
+  // Test und echt getrennt summieren: Testtrinkgeld ist kein Geld (Mollie-Testschlüssel oder Testanbieter)
+  const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, testTotal: tipRows.filter(t => t.test).reduce((s2, t) => s2 + t.amount_cents, 0) / 100,
+    items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test, route: t.route_status ? (t.route_status === 'created' ? 'routed' : t.route_status === 'failed' ? 'failed' : 'waiting') : null })) };
   return {
     tips,
     available: available / 100, held: held / 100, inReview: inReview / 100, notPayable: notPayable / 100, guarded,

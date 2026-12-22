@@ -495,12 +495,12 @@
       const err = el('p', { class: 'error', role: 'alert' });
       const go = async (path, body, ok) => { err.textContent = ''; try { await api('POST', path, body); toast(ok); render(); } catch (e) { err.textContent = e.message; } };
       const routeRow = r => el('tr', { class: r.warn ? 'warn-row' : null },
-        el('td', {}, el('a', { href: '#/orders/' + r.orderId }, r.title), r.test ? el('div', { class: 'muted small' }, 'Testmodus') : null),
+        el('td', {}, el('a', { href: '#/orders/' + r.orderId }, r.title), el('div', { class: 'muted small' }, [r.kind === 'tip' ? 'Trinkgeld (100 %, Gebühr trägt BringMove)' : 'Anteil Kurier', r.test ? 'Testmodus' : null].filter(Boolean).join(' · '))),
         el('td', {}, el('a', { href: '#/users/' + r.userId }, r.courier)), el('td', {}, euro(Math.round(r.amount * 100))),
         el('td', {}, pill(r.statusLabel, r.status === 'failed' ? 'red' : 'orange'), r.holdReason ? el('div', { class: 'small' }, r.holdReason) : null,
           r.lastError ? el('div', { class: 'small error' }, `Letzter Fehler: ${r.lastError}`) : null, r.attempts ? el('div', { class: 'muted small' }, `${r.attempts} Versuch${r.attempts === 1 ? '' : 'e'}${r.nextTryAt ? ' · nächster ' + fmt(r.nextTryAt) : ''}`) : null),
         el('td', { class: 'small' }, `bis ${fmt(r.deadlineAt)}`, el('div', { class: r.warn ? 'error' : 'muted' }, r.warn ? `Noch ${r.daysLeft} Tage – bitte klären` : `noch ${r.daysLeft} Tage`)),
-        el('td', {}, el('button', { class: 'secondary', 'aria-label': `Weiterleitung für ${r.title} erneut versuchen`, onclick: () => go(`/staff/mollie/routes/${r.id}/retry`, {}, 'Erneut versucht') }, 'Erneut versuchen')));
+        el('td', {}, el('button', { class: 'secondary', 'aria-label': `Weiterleitung für ${r.title} erneut versuchen`, onclick: () => go(r.kind === 'tip' ? `/staff/mollie/tips/${r.id}/retry` : `/staff/mollie/routes/${r.id}/retry`, {}, 'Erneut versucht') }, 'Erneut versuchen')));
       const refundRow = r => {
         const note = el('input', { id: 'adv-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' });
         return el('tr', {},
@@ -518,7 +518,7 @@
       const table = (heads, rows) => el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, heads.map(h => el('th', {}, h)))), el('tbody', {}, rows)));
       return [el('h1', {}, 'Weiterleitungen & Erstattungen'),
         !q.active ? el('p', { class: 'note' }, 'Mollie ist nicht eingeschaltet (PAYMENT_PROVIDER ist nicht „mollie“). Hier erscheint erst etwas, wenn Zahlungen über Mollie laufen.') : null,
-        el('p', { class: 'muted small' }, `Nach dem Übergabe-PIN wird der Anteil des Kuriers (Lieferpreis − Provision) an sein Mollie-Konto weitergeleitet. Mollie erlaubt das bis ${q.deadlineDays} Tage nach der Zahlung – ab Tag ${q.warnDays} steht hier eine Warnung. Vorübergehende Fehler werden automatisch mit wachsendem Abstand wiederholt. Erstattungen trägt BringMove, außer im Streitfall wird endgültig „Verantwortung Kurier“ entschieden.`),
+        el('p', { class: 'muted small' }, `Nach dem Übergabe-PIN wird der Anteil des Kuriers (Lieferpreis − Provision) an sein Mollie-Konto weitergeleitet, Trinkgeld immer vollständig. Mollie erlaubt das bis ${q.deadlineDays} Tage nach der Zahlung – ab Tag ${q.warnDays} steht hier eine Warnung. Vorübergehende Fehler werden automatisch mit wachsendem Abstand wiederholt. Erstattungen trägt BringMove, außer im Streitfall wird endgültig „Verantwortung Kurier“ entschieden.`),
         q.counts.routesWarn ? el('p', { class: 'error', role: 'status' }, `${q.counts.routesWarn} Weiterleitung${q.counts.routesWarn === 1 ? '' : 'en'}: Frist läuft bald ab.`) : null,
         err,
         el('h2', {}, `Offene Weiterleitungen an Kuriere (${q.routes.length})`),

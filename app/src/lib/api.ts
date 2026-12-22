@@ -157,7 +157,8 @@ export type Order = {
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
   myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
   /** Gesamtpreis = Lieferpreis + Servicegebühr */
-  deliveryPrice?: number; serviceFee?: number; tip?: { amount: number; at: number; test: boolean } | null;
+  deliveryPrice?: number; serviceFee?: number; tip?: { amount: number; at: number; test: boolean; route?: 'routed' | 'waiting' | 'failed' | null } | null;
+  tipPending?: { amount: number; status: string; url: string | null } | null;
   /** Unverbindlicher Richtwert; costGuide = reine Fahrtkosten bei privater Mitnahme */
   priceHint?: { min: number; max: number; km?: number | null; costGuide?: number | null; perKm?: number | null };
   customerRating?: number | null;
@@ -208,7 +209,7 @@ export type Earnings = {
   /** Letzte 12 Monate */ rolling?: { transactions: number; revenue: number };
   years?: { year: number; transactions: number; revenue: number; fee: number; tips: number }[];
   /** Trinkgeld (100 % an den Kurier, getrennt vom Verdienst) */
-  tips?: { total: number; items: { title: string; amount: number; at: number; test: boolean }[] };
+  tips?: { total: number; testTotal?: number; items: { title: string; amount: number; at: number; test: boolean; route?: 'routed' | 'waiting' | 'failed' | null }[] };
   available: number; held: number; inReview: number; offsetPending: number; minPayout: number; feePercent: number; totalEarned: number;
   /** Auszahlungsschutz: nicht auszahlbarer Teil (Testfahrten, Fahrten ohne echte Kundenzahlung) und ob der Schutz aktiv ist (Live-Betrieb) */
   notPayable?: number; guarded?: boolean;
@@ -218,6 +219,7 @@ export type Earnings = {
 };
 export type Receipt = {
   tip?: number | null;
+  tipInfo?: { test: boolean; route: 'routed' | 'waiting' | 'failed' | null; at: number; note: string } | null;
   number: string; role: 'customer' | 'provider'; orderId: string; deliveredAt: number; confirmedAt: number | null;
   service: { title: string; category: string; size: string; helpers?: number; date: string; slot: string; from: string; to: string };
   customer: { name: string }; provider: { name: string; company: { legalForm: string | null; address: string; vatId: string | null } | null };

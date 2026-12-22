@@ -27,7 +27,9 @@ test('Inhaber: offene Weiterleitungen und Erstattungen sehen und erneut versuche
   const queue = {
     active: true, warnDays: 60, deadlineDays: 90, counts: { routesFailed: 1, routesWarn: 1, refundsFailed: 1, refundsWaiting: 1 },
     routes: [{ id: 'rt_1', orderId: 'o_1', title: 'Kleiderschrank', courier: 'Kai Konto', userId: 'u_1', amount: 27, status: 'failed', statusLabel: 'Fehlgeschlagen', attempts: 3,
-      lastError: '422 Die Summe der Weiterleitungen übersteigt den Zahlbetrag.', holdReason: null, nextTryAt: null, paidAt: t - 62 * DAY, deadlineAt: t + 28 * DAY, daysLeft: 28, warn: true, test: true }],
+      lastError: '422 Die Summe der Weiterleitungen übersteigt den Zahlbetrag.', holdReason: null, nextTryAt: null, paidAt: t - 62 * DAY, deadlineAt: t + 28 * DAY, daysLeft: 28, warn: true, test: true, kind: 'courier' },
+      { id: 'tip_1', kind: 'tip', orderId: 'o_4', title: 'Kommode', courier: 'Kai Konto', userId: 'u_1', amount: 5, status: 'pending', statusLabel: 'Wartet / wird versucht', attempts: 1,
+        lastError: '404 Not Found', holdReason: null, nextTryAt: t + 60_000, paidAt: t, deadlineAt: t + 90 * DAY, daysLeft: 90, warn: false, test: true }],
     refunds: [
       { kind: 'nach_lieferung', kindLabel: 'Erstattung nach der Lieferung', id: 'rf_1', orderId: 'o_2', title: 'Sofa', amount: 32, state: 'waiting_decision', stateLabel: 'Wartet auf Entscheidung (Verantwortung Kurier)', reverse: 0, liability: 'driver', claimStatus: 'review', attempts: 0, lastError: null, nextTryAt: null, createdAt: t, canAdvance: true },
       { kind: 'storno', kindLabel: 'Storno vor der Abholung (volle Erstattung)', id: 'pay_3', orderId: 'o_3', title: 'Lampe', amount: 24.99, state: 'failed', stateLabel: 'Fehlgeschlagen – wird jede Minute erneut versucht', reverse: 0, liability: 'platform', claimStatus: null, attempts: null, lastError: 'Störung bei Mollie', nextTryAt: null, createdAt: t, canAdvance: false },
@@ -42,7 +44,7 @@ test('Inhaber: offene Weiterleitungen und Erstattungen sehen und erneut versuche
     return body.note?.length >= 5 ? r.fulfill({ json: { ok: true } }) : r.fulfill({ status: 400, json: { error: 'validation', message: 'Bitte begründe, warum vorab erstattet wird (mind. 5 Zeichen).' } });
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Offene Weiterleitungen an Kuriere (1)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Offene Weiterleitungen an Kuriere (2)' })).toBeVisible();
   await expect(page.getByText('1 Weiterleitung: Frist läuft bald ab.')).toBeVisible();
   await expect(page.getByText('Noch 28 Tage – bitte klären')).toBeVisible();
   await expect(page.getByText(/Letzter Fehler: 422/)).toBeVisible();
@@ -52,7 +54,10 @@ test('Inhaber: offene Weiterleitungen und Erstattungen sehen und erneut versuche
   await page.getByRole('button', { name: 'Weiterleitung für Kleiderschrank erneut versuchen' }).click();
   await expect(page.getByText('Erneut versucht')).toBeVisible();
   await page.getByRole('button', { name: 'Erstattung für Lampe erneut versuchen' }).click();
-  expect(posts.map(p => new URL(p.url).pathname)).toEqual(['/api/staff/mollie/routes/rt_1/retry', '/api/staff/mollie/refunds/storno/pay_3/retry']);
+  await expect(page.getByText('Trinkgeld (100 %, Gebühr trägt BringMove) · Testmodus')).toBeVisible();
+  await page.getByRole('button', { name: 'Weiterleitung für Kommode erneut versuchen' }).click();
+  await expect.poll(() => posts.length).toBe(3);
+  expect(posts.map(p => new URL(p.url).pathname)).toEqual(['/api/staff/mollie/routes/rt_1/retry', '/api/staff/mollie/refunds/storno/pay_3/retry', '/api/staff/mollie/tips/tip_1/retry']);
 
   // Wartende Erstattung: erklärt, dass nur nach endgültiger Entscheidung beim Kurier zurückgeholt wird; vorab nur mit Begründung
   await expect(page.getByText('Zurückgeholt wird beim Kurier nur, wenn die Rückforderung endgültig bestätigt wird.', { exact: false })).toBeVisible();

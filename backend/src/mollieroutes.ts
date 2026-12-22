@@ -27,17 +27,18 @@ import { molliePayments, MollieError } from './mollie.ts';
 import { earningForBalance } from './refunds.ts';
 import { requireStaff, audit, type Staff } from './staff.ts';
 import { processMollieRefunds } from './checkout.ts';
+import { openTipRoutes, retryTipRoute } from './tips.ts';
 
 const DAY = 86_400_000;
 export const ROUTE_DEADLINE_DAYS = 90;
 export const ROUTE_WARN_DAYS = 60;
 /** Abstände zwischen den Versuchen in Minuten; danach alle 12 Stunden */
 const BACKOFF_MIN = [1, 5, 30, 120, 360];
-const backoff = (attempts: number) => (BACKOFF_MIN[attempts - 1] ?? 720) * 60_000;
+export const backoff = (attempts: number) => (BACKOFF_MIN[attempts - 1] ?? 720) * 60_000;
 const mollieActive = () => config.paymentProvider === 'mollie';
-const errText = (e: unknown) => String(e instanceof MollieError ? `${e.status ? e.status + ' ' : ''}${e.message}` : (e as Error).message).slice(0, 300);
+export const errText = (e: unknown) => String(e instanceof MollieError ? `${e.status ? e.status + ' ' : ''}${e.message}` : (e as Error).message).slice(0, 300);
 /** 404 heißt bei Weiterleitungen meist „noch nicht so weit“ (Zahlung oder Konto bei Mollie noch nicht bereit) – also erneut versuchen */
-const retryable = (e: unknown, route = false) => e instanceof MollieError ? e.retryable || (route && e.status === 404) : true;
+export const retryable = (e: unknown, route = false) => e instanceof MollieError ? e.retryable || (route && e.status === 404) : true;
 
 const molliePayment = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? AND provider = 'mollie' ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
 const courierRoute = (orderId: string) => one(`SELECT * FROM payment_routes WHERE order_id = ? AND kind = 'courier' ORDER BY created_at DESC LIMIT 1`, orderId);
@@ -211,7 +212,7 @@ const company = (uid: string) => one('SELECT name FROM companies WHERE user_id =
 function routeOut(rt: Row) {
   const pay = one('SELECT * FROM payments WHERE id = ?', rt.payment_id)!, o = one('SELECT * FROM orders WHERE id = ?', rt.order_id)!;
   const t = now(), deadline = deadlineOf(pay);
-  return { id: rt.id, orderId: rt.order_id, title: o.title, courier: company(rt.user_id) ?? person(rt.user_id), userId: rt.user_id,
+  return { id: rt.id, kind: 'courier', orderId: rt.order_id, title: o.title, courier: company(rt.user_id) ?? person(rt.user_id), userId: rt.user_id,
     amount: (rt.status === 'pending' || rt.status === 'failed' ? routeAmount(o, pay) : rt.amount_cents) / 100,
     status: rt.status, statusLabel: ROUTE_LABEL[rt.status], attempts: rt.attempts, lastError: rt.last_error, holdReason: rt.hold_reason, nextTryAt: rt.next_try_at,
     paidAt: pay.created_at, deadlineAt: deadline, daysLeft: Math.max(0, Math.ceil((deadline - t) / DAY)), warn: t >= warnOf(pay), test: !!rt.test };
@@ -224,7 +225,8 @@ function orderRefundOut(r: Row) {
     attempts: r.attempts, lastError: r.last_error, nextTryAt: r.next_try_at, createdAt: r.created_at, canAdvance: r.mollie_state === 'waiting_decision' };
 }
 export function mollieQueue() {
-  const routes = all(`SELECT * FROM payment_routes WHERE status IN ('pending','failed') ORDER BY created_at`).map(routeOut);
+  const routes = [...all(`SELECT * FROM payment_routes WHERE status IN ('pending','failed') ORDER BY created_at`).map(routeOut),
+    ...openTipRoutes().map(t => ({ ...t, courier: company(t.userId) ?? person(t.userId), statusLabel: ROUTE_LABEL[t.status] }))];
   const refunds = [
     ...all(`SELECT * FROM order_refunds WHERE mollie_state IN ('waiting_decision','pending','failed') ORDER BY created_at`).map(orderRefundOut),
     ...all(`SELECT p.*, o.title FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.provider = 'mollie' AND p.status = 'released' AND p.mollie_status = 'refund_pending' ORDER BY p.updated_at`)
@@ -289,6 +291,13 @@ export function registerMollieRouteRoutes(app: FastifyInstance) {
   const P = (req: any) => (req.params ?? {}) as Record<string, string>;
   app.get('/api/staff/mollie/queue', async req => { requireStaff(req, 'payouts.manage'); return mollieQueue(); });
   app.post('/api/staff/mollie/routes/:id/retry', async req => retryRoute(requireStaff(req, 'payouts.manage'), P(req).id));
+  /** Trinkgeld-Weiterleitung (100 % an den Kurier) erneut versuchen */
+  app.post('/api/staff/mollie/tips/:id/retry', async req => {
+    const staff = requireStaff(req, 'payouts.manage');
+    const t = await retryTipRoute(P(req).id);
+    audit(staff, 'Trinkgeld-Weiterleitung erneut versucht', t.order_id, `Trinkgeld ${t.id}`);
+    return { id: t.id, status: t.route_status, lastError: t.route_error };
+  });
   app.post('/api/staff/mollie/refunds/:kind/:id/retry', async req => retryRefund(requireStaff(req, 'payouts.manage'), P(req).kind, P(req).id));
   app.post('/api/staff/mollie/refunds/:id/advance', async req => advanceRefund(requireStaff(req, 'payouts.manage'), P(req).id, (req.body ?? {}) as Record<string, any>));
 }
