@@ -13,7 +13,9 @@ import { fail } from './domain.ts';
 
 export const payoutAccountRequired = () => config.paymentProvider === 'mollie';
 
-export function payoutAccountState(uid: string): { required: boolean; ready: boolean; status: string } {
+export function payoutAccountState(uid: string): { required: boolean; ready: boolean; status: string; viaCompany?: boolean } {
+  // Teamfahrer: das Geld geht an das Mollie-Konto des Unternehmens, sie brauchen kein eigenes
+  if (one(`SELECT 1 FROM drivers WHERE user_id = ? AND account_type = 'employee'`, uid)) return { required: false, ready: true, status: 'company', viaCompany: true };
   const required = payoutAccountRequired();
   const a = one('SELECT onboarding_status, can_receive FROM mollie_accounts WHERE user_id = ?', uid);
   const status = String(a?.onboarding_status ?? 'none');

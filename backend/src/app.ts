@@ -14,6 +14,7 @@ import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
 import { paymentIsTest } from './mollie.ts';
+import { registerMollieConnectRoutes, mollieAccountOut, assertLegacyPayouts, refreshAccounts } from './mollieconnect.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
@@ -131,6 +132,8 @@ export async function buildApp(): Promise<FastifyInstance> {
         // Live-Standort: nur gesetzt, solange der Kurier ihn für einen Auftrag teilt
         locationSharing: currentShare(uid),
         accountType: d.account_type, trade: tradeOut(d),
+        // Auszahlungskonto bei Mollie (nur Stand, keine Tokens/Konto-ID); required = alte IBAN-/SEPA-Wege sind gesperrt
+        payoutAccount: mollieAccountOut(uid),
       };
       // Teamfahrer: für welches Unternehmen; Firmenkonto: Größe des Teams
       if (d.account_type === 'employee' && d.company_id) out.employer = { id: d.company_id, name: companyName(d.company_id) };
@@ -587,9 +590,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   // Teamfahrer werden über ihr Unternehmen bezahlt
   const noEmployee = (uid: string) => { if (employerOf(uid)) fail(403, 'employee', 'Du fährst für ein Unternehmen – ausgezahlt wird an dein Unternehmen.'); };
-  app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); requireVerifiedContact(a.userId, 'ein Auszahlungskonto zu hinterlegen'); return P.setAccount(a, B(req)); });
+  app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); assertLegacyPayouts(); requireVerifiedContact(a.userId, 'ein Auszahlungskonto zu hinterlegen'); return P.setAccount(a, B(req)); });
   app.delete('/api/driver/payout-account', async req => P.deleteAccount(requireAuth(req, 'driver')));
-  app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); requireVerifiedContact(a.userId, 'eine Auszahlung zu beantragen'); return P.requestPayout(a); });
+  app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); assertLegacyPayouts(); requireVerifiedContact(a.userId, 'eine Auszahlung zu beantragen'); return P.requestPayout(a); });
   app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });
   // Handelnde Person wie im allgemeinen Audit-Hook (Inhaber/Administration oder „Admin-Schlüssel“) – für die eigenen Protokolleinträge
   const actorOf = (req: any) => { try { return req.staff ?? (req.headers['x-admin-key'] || req.auth ? requireStaff(req) : null); } catch { return null; } };
@@ -789,6 +792,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerCompanyRoutes(app);
   registerTeamRoutes(app);
   registerTipRoutes(app);
+  registerMollieConnectRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);
@@ -808,6 +812,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
+  // Async: Fehler werden je Konto in refreshAccounts abgefangen; ein Fehler im Ganzen landet im Log statt als unbehandelte Ablehnung
+  registerJob('mollie.accounts', 'Mollie: Prüfstand der Auszahlungskonten nachsehen', 30 * 60_000, () => { void refreshAccounts().catch(e => console.error('Mollie-Konten:', (e as Error).message)); });
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());

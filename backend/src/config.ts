@@ -100,6 +100,8 @@ export const config = {
     apiKey: (env.MOLLIE_API_KEY ?? '').trim(),
     clientId: (env.MOLLIE_CLIENT_ID ?? '').trim(),
     clientSecret: (env.MOLLIE_CLIENT_SECRET ?? '').trim(),
+    /** Erweiterter Zugriffstoken (access_…, Recht clients.write) – legt die Mollie-Konten der Kuriere per Client Link an */
+    accessToken: (env.MOLLIE_ACCESS_TOKEN ?? '').trim(),
   },
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),

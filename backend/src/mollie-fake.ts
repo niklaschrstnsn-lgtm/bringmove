@@ -27,6 +27,43 @@ export function createMollieFake() {
   const orgs = new Map<string, { completed: boolean }>();
   const idem = new Map<string, { body: string; res: MollieResponse }>();
   const faults: number[] = [];
+  // Kurierkonten: Client Links → Autorisierung (code) → Tokens → Konto + Prüfstand
+  type Onb = { status: 'needs-data' | 'in-review' | 'completed'; canReceivePayments: boolean; canReceiveSettlements: boolean };
+  const clientLinks = new Map<string, { body: any; orgId: string }>();
+  const codes = new Map<string, string>();          // code → orgId (einmal verwendbar)
+  const tokens = new Map<string, string>();         // access_… / refresh_… → orgId
+  const onboarding = new Map<string, Onb>();
+
+  function connect(req: MollieRequest): MollieResponse | null {
+    if (req.path === '/v2/client-links' && req.method === 'POST') {
+      if (!req.token?.startsWith('access_')) return err(401, 'Unauthorized', 'Für Client Links ist ein erweiterter Zugriffstoken nötig.');
+      const b: any = req.body ?? {};
+      if (!b.owner?.email || !b.owner?.givenName || !b.owner?.familyName || !b.name || !b.address?.streetAndNumber || !b.address?.postalCode || !b.address?.city || !b.address?.country) return err(422, 'Unprocessable Entity', 'Pflichtangaben fehlen.');
+      const id = next('cl'), orgId = next('org');
+      clientLinks.set(id, { body: b, orgId });
+      onboarding.set(orgId, { status: 'needs-data', canReceivePayments: false, canReceiveSettlements: false });
+      return { status: 201, json: { resource: 'client-link', id, _links: { clientLink: { href: `https://my.mollie.com/dashboard/client-link/${id}` } } } };
+    }
+    if (req.path === '/oauth2/tokens' && req.method === 'POST') {
+      if (!req.basic) return err(401, 'Unauthorized', 'OAuth-Client-Zugangsdaten fehlen.');
+      const b: any = req.body ?? {};
+      let orgId: string | undefined;
+      if (b.grant_type === 'authorization_code') { orgId = codes.get(String(b.code)); codes.delete(String(b.code)); }
+      else if (b.grant_type === 'refresh_token') orgId = tokens.get(String(b.refresh_token));
+      if (!orgId) return err(400, 'Bad Request', 'invalid_grant');
+      const access = next('access'), refresh = b.grant_type === 'refresh_token' ? String(b.refresh_token) : next('refresh');
+      tokens.set(access, orgId); tokens.set(refresh, orgId);
+      return { status: 200, json: { access_token: access, refresh_token: refresh, expires_in: 3600, token_type: 'bearer', scope: 'onboarding.read onboarding.write organizations.read' } };
+    }
+    if (req.path === '/v2/organizations/me' || req.path === '/v2/onboarding/me') {
+      const orgId = tokens.get(String(req.token ?? ''));
+      if (!orgId || !req.token?.startsWith('access_')) return err(401, 'Unauthorized', 'Unbekannter Zugriffstoken.');
+      if (req.path === '/v2/organizations/me') return { status: 200, json: { resource: 'organization', id: orgId } };
+      const o = onboarding.get(orgId)!;
+      return { status: 200, json: { resource: 'onboarding', ...o, _links: o.status === 'needs-data' ? { dashboard: { href: "https://my.mollie.com/dashboard/onboarding" } } : {} } };
+    }
+    return null;
+  }
   const calls: MollieRequest[] = [];
 
   const paymentJson = (p: FakePayment) => ({
@@ -36,7 +73,9 @@ export function createMollieFake() {
   });
 
   function handle(req: MollieRequest): MollieResponse {
-    const m = req.path.match(/^\/payments(?:\/([^/]+))?(?:\/(routes|refunds))?$/);
+    const c = connect(req);
+    if (c) return c;
+    const m = req.path.match(/^\/v2\/payments(?:\/([^/]+))?(?:\/(routes|refunds))?$/);
     if (!m) return err(404, 'Not Found', `Unbekannter Pfad ${req.path}`);
     const [, pid, sub] = m;
     if (!pid) {
@@ -104,6 +143,14 @@ export function createMollieFake() {
     setStatus(id: string, status: 'paid' | 'canceled' | 'expired' | 'failed') { const p = payments.get(id); if (!p) throw new Error(`Unbekannte Zahlung ${id}`); p.status = status; },
     /** Verbundenes Mollie-Konto eines Kuriers (completed = Prüfung durch Mollie abgeschlossen) */
     addOrganization(id: string, completed = true) { orgs.set(id, { completed }); },
+    clientLinks,
+    /** Kurier hat sein Konto über den Client Link eingerichtet und BringMove erlaubt → Code für den Rücksprung */
+    authorize(clientLinkId: string) { const l = clientLinks.get(clientLinkId); if (!l) throw new Error(`Unbekannter Client Link ${clientLinkId}`); const code = next('auth'); codes.set(code, l.orgId); return { code, orgId: l.orgId }; },
+    /** Prüfstand bei Mollie ändern (completed + Auszahlung möglich = Weiterleitungen erlaubt) */
+    setOnboarding(orgId: string, status: 'needs-data' | 'in-review' | 'completed', canReceive = status === 'completed') {
+      onboarding.set(orgId, { status, canReceivePayments: canReceive, canReceiveSettlements: canReceive });
+      orgs.set(orgId, { completed: status === 'completed' && canReceive });
+    },
     /** Nächste Antwort(en) stören: 0 = Netzfehler, sonst HTTP-Status */
     failNext(...statuses: number[]) { faults.push(...statuses); },
   };

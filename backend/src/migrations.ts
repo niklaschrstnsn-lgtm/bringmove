@@ -628,6 +628,11 @@ export const MIGRATIONS: Migration[] = [
       addCols(db, 'order_tips', ['provider TEXT', 'provider_ref TEXT', 'mollie_status TEXT', 'checkout_url TEXT']);
     },
   },
+  {
+    // Mollie-Konten der Kuriere (Schritt 3): Link zu Mollies Assistenten, solange dort noch Angaben fehlen (needs-data)
+    id: '2026-12-22-04-mollie-kurierkonten',
+    up: db => { addCols(db, 'mollie_accounts', ['dashboard_url TEXT']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

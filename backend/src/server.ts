@@ -16,6 +16,7 @@ if (config.dev && /^https:\/\//.test(config.publicUrl) && process.env.ALLOW_DEV_
   const problem = paymentConfigProblem({ provider: config.paymentProvider, apiKey: config.mollie.apiKey }, realPayouts.open);
   if (problem) { console.error(`Abbruch: ${problem}`); process.exit(1); }
   if (config.paymentProvider === 'mollie') console.log(`Mollie: ${mollieMode() === 'test' ? 'Testmodus (test_-Schlüssel, „Testzahlung“ bleibt sichtbar)' : 'Live-Modus'}`);
+  if (config.paymentProvider === 'mollie') { const { connectMissing } = await import('./mollie.ts'); const m = connectMissing(); if (m.length) console.warn(`HINWEIS: Einrichtung der Kurierkonten bei Mollie ist aus – es fehlt: ${m.join(', ')}.`); }
 }
 if (config.devOpenAdmin && !config.adminKey) console.warn('Achtung: DEV_OPEN_ADMIN=true – /api/admin/* ist ohne Anmeldung erreichbar. Nur lokal verwenden!');
 
