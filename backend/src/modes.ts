@@ -10,22 +10,25 @@
  *   Fahrrad    XS/S, bis ca. 15 kg, bis 8 km
  *   Lastenrad  bis M, bis ca. 40 kg, bis 8 km
  *   Auto       wie bisher nach Fahrzeug
+ * Mehrere Gegenstände (items.ts): zusätzlich höchstens 2 Teile zu Fuß, 3 mit dem Fahrrad, 6 mit dem Lastenrad
+ * (Vorschlag 22.12.2026, vom Eigentümer anpassbar).
  * Strecke = Luftlinie zwischen den PLZ-Mittelpunkten (tripKm). Gewicht kommt aus der Einschätzung des Kunden.
  */
 import { fail, place, km as kmBetween } from './domain.ts';
 import { vehicleInfo } from './vehicles.ts';
+import { piecesOf } from './items.ts';
 
 export const MODES = ['car', 'cargobike', 'bike', 'foot'] as const;
 export type Mode = typeof MODES[number];
 export const MODE_LABEL: Record<Mode, string> = { car: 'Auto', cargobike: 'Lastenrad', bike: 'Fahrrad', foot: 'Zu Fuß' };
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
-type Limit = { maxSize: 'XS' | 'S' | 'M'; maxKm: number; kg: number; weights: string[] };
+type Limit = { maxSize: 'XS' | 'S' | 'M'; maxKm: number; kg: number; weights: string[]; maxPieces: number };
 /** Grenzen der Transportarten ohne Auto. `weights`: erlaubte Gewichtseinschätzungen (null = keine Angabe) */
 export const MODE_LIMITS: Record<Exclude<Mode, 'car'>, Limit> = {
-  foot: { maxSize: 'XS', maxKm: 2, kg: 5, weights: ['light', 'unknown'] },
-  bike: { maxSize: 'S', maxKm: 8, kg: 15, weights: ['light', 'unknown'] },
-  cargobike: { maxSize: 'M', maxKm: 8, kg: 40, weights: ['light', 'medium', 'unknown'] },
+  foot: { maxSize: 'XS', maxKm: 2, kg: 5, weights: ['light', 'unknown'], maxPieces: 2 },
+  bike: { maxSize: 'S', maxKm: 8, kg: 15, weights: ['light', 'unknown'], maxPieces: 3 },
+  cargobike: { maxSize: 'M', maxKm: 8, kg: 40, weights: ['light', 'medium', 'unknown'], maxPieces: 6 },
 };
 
 /** Transportarten eines Fahrers (alte Konten ohne Angabe = Auto) */
@@ -49,6 +52,8 @@ export function modeFits(mode: Exclude<Mode, 'car'>, o: OrderLike, km: number | 
   const l = MODE_LIMITS[mode];
   if (RANK[o.size] == null || RANK[o.size] > RANK[l.maxSize]) return false;
   if (o.weight && !l.weights.includes(o.weight)) return false;
+  // Mehrere Gegenstände: Stückzahl aus der Anfrage (o.pieces) oder aus dem gespeicherten Auftrag
+  if ((o.pieces ?? piecesOf(o.id)) > l.maxPieces) return false;
   // Tragehilfe oder Möbelmontage gehören zum Auto-Transport
   if ((o.helpers ?? 0) > 0 || (o.assembly && o.assembly !== 'none')) return false;
   return km != null && km <= l.maxKm;

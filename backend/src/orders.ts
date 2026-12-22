@@ -28,6 +28,7 @@ import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
+import { itemsFrom, isMulti, itemsTitle, largestSize, piecesIn, itemsHintEur, saveItems, itemRows, itemsOut, requireChecked, markChecked } from './items.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
 export const uploadUrl = (file?: string | null) => file && !isPrivateFile(file) ? `${config.publicUrl}/uploads/${file}` : null;
@@ -96,6 +97,8 @@ export function orderView(o: Row, auth: Auth) {
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
     weight: o.weight ?? null, ad: o.ad_url ? { url: o.ad_url, site: adSite(new URL(o.ad_url).hostname) } : null,
     notes: o.notes || '', offerCount: pending.length, totalOffers: offers.length, carry: carryOut(o), assembly: assemblyOut(o), issue: issueOut(o),
+    // Mehrere Gegenstände (items.ts): Liste mit Anzahl/Größe und Abhak-Stand – null bei einem einzelnen Gegenstand
+    items: itemsOut(o),
     // Preisbestandteile: Lieferpreis des Kuriers und (für den Auftraggeber) die Servicegebühr
     ...(o.price_cents == null ? {} : { deliveryPrice: o.price_cents / 100, ...(isOwner || auth.role === 'admin' ? { serviceFee: (o.service_cents ?? 0) / 100 } : {}) }),
     // Kunde (und Admin): Gesamtpreis inkl. Servicegebühr; Fahrer: sein eigener Preis
@@ -204,17 +207,22 @@ export function priceHintFor(o: Row, helpers = o.helpers ?? 0): [number, number]
   const [lo, hi] = PRICE_HINT[o.size];
   const stairs = (o.pickup_elevator ? 0 : Math.max(0, o.pickup_floor ?? 0)) + (o.drop_elevator ? 0 : Math.max(0, o.drop_floor ?? 0));
   const dist = Math.min(MAX_KM_EXTRA, Math.round(Math.max(0, (tripKm(o) ?? 0) - FREE_KM) * EURO_PER_KM));
-  const extra = helpers * 15 + stairs * 2 + dist + assemblySides(o) * ASSEMBLY_HINT_EUR;
+  // Mehrere Gegenstände: weitere Teile (items.ts) – aus der Anfrage (o.items) oder dem gespeicherten Auftrag
+  const items = o.items ?? (o.id ? itemRows(o.id) : null);
+  const extra = helpers * 15 + stairs * 2 + dist + assemblySides(o) * ASSEMBLY_HINT_EUR + itemsHintEur(items);
   return [lo + extra, hi + extra];
 }
 /** Richtwert für Kunden vor dem Veröffentlichen (ohne Anmeldung): gleiche Rechnung wie für Fahrer, als Endpreis in Cent
  *  (Fahrerpreis + Servicegebühr). Unvollständige Angaben (z. B. noch keine PLZ) zählen einfach nicht mit. */
 export function estimateFor(b: Record<string, any>, serviceCents: number) {
-  const size = SIZES.includes(b.size) ? b.size : 'M';
+  // Unvollständige Liste (z. B. noch ohne Bezeichnung) zählt beim Richtwert trotzdem mit Anzahl und Größe
+  const items = Array.isArray(b.items) ? b.items.slice(0, 10).map((x: any) => ({ quantity: Math.min(20, Math.max(1, Math.round(Number(x?.quantity) || 1))), size: SIZES.includes(x?.size) ? x.size : 'M' })) : null;
+  const size = items?.length ? largestSize(items) : SIZES.includes(b.size) ? b.size : 'M';
   const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
   const a = String(b.assembly ?? 'none');
   const o = { size, helpers: n(b.helpers, 2), pickup_floor: n(b.pickupFloor, 30), drop_floor: n(b.dropFloor, 30), pickup_elevator: b.pickupElevator ? 1 : 0, drop_elevator: b.dropElevator ? 1 : 0,
-    pickup_zip: String(b.pickupZip ?? ''), drop_zip: String(b.dropZip ?? ''), assembly: ASSEMBLY[a] && b.category === 'Möbel' ? a : 'none', weight: String(b.weight ?? 'unknown') };
+    pickup_zip: String(b.pickupZip ?? ''), drop_zip: String(b.dropZip ?? ''), assembly: ASSEMBLY[a] && b.category === 'Möbel' ? a : 'none', weight: String(b.weight ?? 'unknown'),
+    items, pieces: items?.length ? piecesIn(items) : 1 };
   const [lo, hi] = priceHintFor(o); const km = tripKm(o);
   return { min: lo * 100 + serviceCents, max: hi * 100 + serviceCents, km, modes: orderModes(o, km) };
 }
@@ -223,10 +231,12 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
   const u = one('SELECT email, phone_verified FROM users WHERE id = ?', auth.userId)!;
   if (config.contactCheck && !u.phone_verified && !phoneExempt(u.email)) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
-  const title = str(b, 'title', { max: 80 }); checkTitle(title);
+  // Mehrere Gegenstände: Titel und Größe ergeben sich aus der Liste (größte Position), sonst wie bisher
+  const items = itemsFrom(b.items);
+  const title = items ? itemsTitle(items) : str(b, 'title', { max: 80 }); checkTitle(title);
   assertNoContact(title, 'der Bezeichnung'); assertNoContact(str(b, 'notes', { optional: true, max: 300 }) || '', 'den Hinweisen'); // sehen alle Kuriere vor der Buchung
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
-  const size = str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
+  const size = items ? largestSize(items) : str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
   // Warenwert ist optional (0 = keine Angabe); eine Obergrenze gilt nur, wenn MAX_VALUE_CENTS > 0
   const raw = b.value === undefined || b.value === null ? '' : String(b.value).trim().replace(',', '.');
   const value = raw === '' ? 0 : Math.round(Number(raw) * 100);
@@ -258,6 +268,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
       oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), secureCode4(), now()); // Abholcode 6-stellig, Übergabe-PIN 4-stellig
     run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ?, wish_price_cents = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, wish, oid);
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
+    if (isMulti(items)) saveItems(oid, items);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Preis von ${offerPrice(listing.price_cents)}`);
@@ -573,12 +584,15 @@ export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew:
 
 export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = ownRide(auth, orderId, ['at_pickup']);
+  // Mehrere Gegenstände: erst alles abhaken (vor dem Code – ein fehlender Haken kostet keinen Versuch)
+  const items = requireChecked(orderId, b.checkedItems, 'pickup');
   checkCode(o, b.code, 'pickup');
   tx(() => {
     attachPhotos(auth, orderId, b.photoIds, 'pickup');
     run(`UPDATE orders SET status = 'in_transit', pickup_at = ? WHERE id = ?`, now(), orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
-    event(orderId, 'Abholung bestätigt');
+    if (items) markChecked(orderId, 'pickup');
+    event(orderId, items ? `Abholung bestätigt – alle ${piecesIn(items)} Teile abgehakt` : 'Abholung bestätigt');
   });
   emitOrder(orderId, 'picked_up');
   notify(o.customer_id, { type: 'in_transit', title: 'Dein Gegenstand ist unterwegs', body: `Ankunft voraussichtlich ${hm(trackInfo(getOrder(orderId)).eta!)} Uhr.`, link: { screen: 'customer/track', params: { id: orderId } } });
@@ -592,11 +606,13 @@ export function arriveDropoff(auth: Auth, orderId: string) {
 }
 export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = ownRide(auth, orderId, ['at_dropoff']);
+  const items = requireChecked(orderId, b.checkedItems, 'delivery');
   checkCode(o, b.code, 'delivery');
   tx(() => {
     attachPhotos(auth, orderId, b.photoIds, 'delivery');
     run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, now(), orderId);
-    event(orderId, 'Übergabe bestätigt – Auftrag abgeschlossen');
+    if (items) markChecked(orderId, 'delivery');
+    event(orderId, items ? `Übergabe bestätigt – alle ${piecesIn(items)} Teile übergeben – Auftrag abgeschlossen` : 'Übergabe bestätigt – Auftrag abgeschlossen');
   });
   captureOrder(orderId); // Zahlung freigeben und aufteilen
   const earning = bookEarning(orderId); // Lieferpreis abzüglich Vermittlungsprovision

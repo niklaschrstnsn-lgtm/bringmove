@@ -158,6 +158,8 @@ export type Order = {
   customerRating?: number | null;
   earning?: { price: number; fee: number; net: number } | null;
   assembly?: { kind: string; label: string } | null;
+  /** Mehrere Gegenstände: Liste mit Abhak-Stand (null = einzelner Gegenstand) */
+  items?: { pieces: number; list: { id: string; name: string; quantity: number; size: string; pickedUp: boolean; delivered: boolean }[] } | null;
   /** Firmenkonto: welcher Teamfahrer fährt; Teamfahrer: für welches Unternehmen */
   assignedTo?: { id: string; name: string } | null; forCompany?: string | null;
   weight?: 'light' | 'medium' | 'heavy' | 'unknown' | null; ad?: { url: string; site: string | null } | null;

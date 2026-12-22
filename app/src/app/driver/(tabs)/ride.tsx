@@ -11,6 +11,7 @@ import { useSession } from '@/lib/session';
 import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Order } from '@/lib/api';
 import { hm, money, carryShort, carryLong, isoDate, nb } from '@/lib/format';
+import { ItemsList } from '@/components/Items';
 
 const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
 export default function Ride() {
@@ -56,6 +57,8 @@ export default function Ride() {
           <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}><IconFill name="pin" size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Abholung</T><T>{r.pickup.street},{'\n'}{r.pickup.zip} {r.pickup.district}</T>{(r.pickup.sellerName || r.pickup.sellerPhone) && <T size={13} color={C.muted}>Verkäufer: {[r.pickup.sellerName && `Klingel: ${r.pickup.sellerName}`, r.pickup.sellerPhone].filter(Boolean).join(' · ')}</T>}{r.pickup.codeVia === 'customer' && <T size={13} color={C.muted}>Den Abholcode hat der Verkäufer vom Kunden bekommen. Fragen klärst du mit dem Kunden im Chat.</T>}</View></View>
           {!!carryShort(r.carry) && <Info icon="alert">{carryLong(r.carry)}</Info>}
           {r.assembly && <Info icon="alert">{`${r.assembly.label} – Werkzeug mitbringen.`}</Info>}
+          {r.items && <View style={{ padding: 14, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}><T w="bold" size={16} color={C.navy}>{`Gegenstände (${r.items.pieces} Teile)`}</T>
+            <ItemsList items={r.items} stage={['in_transit', 'at_dropoff'].includes(r.status) ? 'pickup' : undefined} /></View>}
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
         {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Absprache mit dem Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}

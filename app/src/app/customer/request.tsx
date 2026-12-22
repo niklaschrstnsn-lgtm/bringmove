@@ -13,6 +13,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
+import { ItemsEditor, itemsTitle, itemLine, largestSize, piecesIn, type ItemIn } from '@/components/Items';
 import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
@@ -24,7 +25,14 @@ const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe
 function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl: { pickup?: Place; drop?: Place }) {
   const e: Record<string, string> = {};
   // Transport aus Kauf: Gegenstand und Abholung stehen fest (kommen aus dem Kauf)
-  if (step === 1 && !r.purchaseId) {
+  if (step === 1 && !r.purchaseId && r.multi) {
+    // Mehrere Gegenstände: jede Position braucht eine Bezeichnung (Fehler je Position: item0, item1 …)
+    (r.items ?? []).forEach((it, i) => {
+      if (it.name.trim().length < 3) e['item' + i] = 'Bitte gib eine Bezeichnung ein.';
+      else if (PROHIBITED.test(it.name)) e['item' + i] = 'Dieser Gegenstand darf nicht transportiert werden.';
+    });
+    if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
+  } else if (step === 1 && !r.purchaseId) {
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
     else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
     if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
@@ -99,7 +107,8 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: '' };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: from.value != null ? String(from.value).replace('.', ',') : '', pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
       sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}),
-      weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '' };
+      weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '',
+      ...(from.items ? { multi: true, items: from.items.list.map(i => ({ name: i.name, quantity: i.quantity, size: i.size })) } : {}) };
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
     const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
     // Kauf mit freigegebener Abholadresse: alles außer Lieferung, Zeit und Tragehilfe steht fest
@@ -119,7 +128,8 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
   });
   // Grobe Preisspanne vor dem Veröffentlichen (Gesamtkosten inkl. Servicegebühr; Fahrer nennen ihren eigenen Preis)
   const estBody = { size: r.size, weight: r.weight ?? 'unknown', category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
-    dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
+    dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none',
+    ...(r.multi && r.items?.length ? { items: r.items.map(i => ({ quantity: i.quantity, size: i.size })) } : {}) };
   const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
@@ -136,11 +146,19 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
+  // Mehrere Gegenstände: Titel und Größe folgen der Liste (wie im Backend), damit Richtwert und Übersicht stimmen
+  const setItems = (items: ItemIn[]) => setR(x => ({ ...x, items, title: itemsTitle(items), size: largestSize(items) }));
+  const toggleMulti = () => setR(x => {
+    if (x.multi) return { ...x, multi: false };
+    const items = x.items?.length ? x.items : [{ name: x.title.trim(), quantity: 1, size: x.size || 'M' }, { name: '', quantity: 1, size: 'S' }];
+    return { ...x, multi: true, items, title: itemsTitle(items), size: largestSize(items) };
+  });
   const [adNote, setAdNote] = useState(() => !!ad && !!adGuess(ad)?.title);
   const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
   const zipPlaces = { pickup: zipOk(r.pickupZip) ? pickupPlace : undefined, drop: zipOk(r.dropZip) ? dropPlace : undefined };
   const zipName = (z: string) => DISTRICTS[z] ?? (z === r.pickupZip ? pickupPlace?.name : dropPlace?.name) ?? z;
   const errs: Record<string, string> = showErr ? errorsFor(r, step, slotsOn, zipPlaces) : {};
+  const itemErrs = Object.fromEntries(Object.entries(errs).filter(([k]) => k.startsWith('item')).map(([k, v]) => [Number(k.slice(4)), v]));
   const slots = slotsOn(r.day);
 
   async function addPhoto() {
@@ -214,11 +232,13 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
             : <T size={13} color={C.muted}>Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de. Der Kurier sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen.</T>}
         </Soft>}
         {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
-        <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
+        <Check on={!!r.multi} onPress={toggleMulti} label="Mehrere Gegenstände in einem Transport" />
+        {r.multi ? <ItemsEditor items={r.items ?? []} onChange={setItems} maxSize={listing?.maxSize} errors={itemErrs} />
+          : <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />}
         <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} error={errs.category} />
-        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />
-        <Field icon="tag" label="Warenwert (optional)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
-        <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
+        {!r.multi && <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />}
+        <Field icon="tag" label={r.multi ? 'Warenwert aller Teile zusammen (optional)' : 'Warenwert (optional)'} value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
+        <T w="bold" size={16} color={C.navy}>{r.multi && !purchase ? 'Wie schwer ist das schwerste Teil ungefähr?' : 'Wie schwer ist es ungefähr?'}</T>
         <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {
           // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
           const maxHelpers = listing ? listing.helpers : 2;
@@ -286,8 +306,8 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
       </>}
       {step === 4 && <>
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
-        <Sum icon="box" label="Gegenstand" value={`${r.title} · ${r.category}`} onPress={purchase ? undefined : () => setStep(1)} />
-        <Sum icon="expand" label="Größe & Gewicht" value={`${sizeName(r.size)} · ${weightLabel(r.weight ?? 'unknown')}`} onPress={() => setStep(1)} />
+        <Sum icon="box" label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : 'Gegenstand'} value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category}` : `${r.title} · ${r.category}`} onPress={purchase ? undefined : () => setStep(1)} />
+        <Sum icon="expand" label="Größe & Gewicht" value={`${r.multi && !purchase ? `Größtes Teil: ${sizeName(r.size)}` : sizeName(r.size)} · ${weightLabel(r.weight ?? 'unknown')}`} onPress={() => setStep(1)} />
         {!!r.value.trim() && <Sum icon="shield" label="Warenwert" value={money(Number(r.value.replace(',', '.')))} onPress={() => setStep(1)} />}
         {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
