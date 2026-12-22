@@ -356,15 +356,28 @@
     });
   }
 
+  /* ---------- Farbe unter der Seite (Gestenleiste auf Android): passend zum Inhalt am unteren Rand ---------- */
+  const atEdge = { hero: false, footer: false };
+  const edge = () => {
+    const bar = document.querySelector('[data-sticky-cta].is-visible');
+    doc.dataset.edge = (bar && getComputedStyle(bar).display !== 'none') || atEdge.hero ? 'dark' : atEdge.footer ? 'footer' : 'light';
+  };
+  if ('IntersectionObserver' in window) {
+    for (const [key, sel] of [['hero', '.hero--photo'], ['footer', '.site-footer']]) {
+      const el = document.querySelector(sel);
+      if (el) new IntersectionObserver(([en]) => { atEdge[key] = en.isIntersecting; edge(); }, { rootMargin: '-99% 0px 0px 0px' }).observe(el);
+    }
+  }
+
   /* ---------- Fahrer-Seite: mobile Sticky-CTA ---------- */
   const sticky = $('[data-sticky-cta]');
   if (sticky && 'IntersectionObserver' in window) {
     sticky.hidden = false;
-    let heroOut = false, formIn = false;
-    const upd = () => sticky.classList.toggle('is-visible', heroOut && !formIn);
+    let heroOut = false, formIn = false, footIn = false;
+    const upd = () => { sticky.classList.toggle('is-visible', heroOut && !formIn && !footIn); edge(); };
     new IntersectionObserver(([en]) => { heroOut = !en.isIntersecting; upd(); }).observe($('.hero'));
     new IntersectionObserver(([en]) => { formIn = en.isIntersecting; upd(); }, { rootMargin: '0px 0px 10% 0px' }).observe($(sticky.dataset.target || '#anmelden'));
-    new IntersectionObserver(([en]) => { if (en.isIntersecting) { formIn = true; upd(); } }).observe($('.site-footer'));
+    new IntersectionObserver(([en]) => { footIn = en.isIntersecting; upd(); }).observe($('.site-footer'));
   }
 
   /* ---------- Seiten aus E-Mail-Links (Bestätigen, Passwort, Abmelden) ---------- */

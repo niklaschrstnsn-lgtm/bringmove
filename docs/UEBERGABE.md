@@ -3,7 +3,7 @@
 Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/DECISIONS.md` (Einträge ab 17.12.2026).
 
 ## 0. Sofort loslegen
-1. **Auf dem richtigen Stand arbeiten:** Neue App und neue Website sind seit 22.12.2026 auf `main` (PR #139, Freigabe des Eigentümers). Weitergearbeitet wird auf Branch **`design/neues-app-design`**, der auf diesem Stand aufbaut.
+1. **Auf dem richtigen Stand arbeiten:** Neue App und neue Website sind seit 22.12.2026 auf `main` (PR #139 und Fehlerbehebung PR #140, Freigabe des Eigentümers). Weitergearbeitet wird auf Branch **`design/neues-app-design`**, der auf diesem Stand aufbaut.
    ```bash
    git fetch origin design/neues-app-design
    git checkout -B design/neues-app-design origin/design/neues-app-design
@@ -26,7 +26,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 ## 2. Was live ist
 - **bringmove.de** (Render, Dienst `srv-dcbhu8e1egvs7394r3g0`): Website im Vorstart (`LAUNCH_MODE=waitlist`), App unter `/app` als geschlossene Testphase mit Einladungscode (den Code nie erfragen).
-- **Neuer Stand (PR #139):** gemergt, aber erst nach „Manual Deploy“ des Eigentümers online. Beim Eigentümer nachfragen, ob das schon passiert ist. Generalprobe mit alten Datenbanken und Rückweg war in Ordnung (Beschreibung von PR #139).
+- **Neuer Stand:** PR #139 (`c4a29bb`) und PR #140 (`27afb35`: Startvideos, App-Symbol, Streifen unten) sind seit 22.12.2026 online. Laufenden Stand prüfen: `https://bringmove.de/api/health` nennt `commit`. Generalprobe mit alten Datenbanken und Rückweg war in Ordnung (Beschreibung von PR #139).
 - **Für alle öffnen erst nach:** Datenschutzerklärung für die App, AGB und Widerruf vom Anwalt, Mollie Connect, Versicherung, Test mit zwei echten Handys.
 - **autoDeploy ist aus:** Nach einem freigegebenen Merge klickt der Eigentümer selbst auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“.
 - Zahlungen laufen nur als **Testzahlung**. Echte Auszahlungen sind im Code gesperrt (`realPayouts.open = false`), Öffnen nur mit Freigabe.
@@ -43,12 +43,12 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 **Als Nächstes (Claude):**
 1. Ablauf „Transport anfragen bis Beleg“ ins neue Design bringen (Startseiten als Vorbild, Funktionen bleiben).
 2. Danach Kurier-Alltag und Transportunternehmen im neuen Design.
-3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigabe für PR #139 ist verbraucht.
+3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigaben für PR #139 und #140 sind verbraucht.
 
 **Wartet auf ein Ja des Eigentümers:**
 - **PR #134** (Regeln zum 8-%-Modell vom 17.12.) ist durch das neue Zahlungsmodell zum Teil überholt. Vor einem Merge abgleichen.
-- **PR #135** (Stellungnahmefrist 7 Tage) und **PR #137** (Freigaberegeln für `main`) sind fertig vorgelegt. **PR #138** ist der Prüf-PR mit ChatGPT, nicht mergen.
-- **PR #115** ist durch #126 ersetzt.
+- **PR #135** (Stellungnahmefrist 7 Tage): noch gebraucht, muss an den neuen Stand angepasst werden; **PR #134** (Regeln dazu) danach schließen, der Gebührenteil ist überholt. **PR #117** (Löschregeln, für den Anwalt) und **PR #118** (KI bucht nur mit Einverständnis) bleiben offen. **PR #138** ist der Prüf-PR mit ChatGPT, nicht mergen.
+- Am 22.12.2026 auf Wunsch des Eigentümers ohne Merge geschlossen: **#115, #125, #127, #128, #132, #137** – nicht wieder öffnen.
 
 **Erledigt:** PR #121 (ältere Website-Fassung) ist seit 22.12.2026 auf Wunsch des Eigentümers ohne Merge geschlossen. Nicht wieder öffnen oder mergen. Der Branch `website/aktueller-stand` bleibt als Vorlage für `/partner/` und die Warteliste für Monteure und Geschäfte.
 

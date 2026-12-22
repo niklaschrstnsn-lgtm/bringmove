@@ -201,6 +201,27 @@ try {
     await ctx.close();
   });
 
+  await t('Gestenleiste: kein weißer Balken unten, Knopf und Fußzeile nicht verdeckt', async () => {
+    const NAVY = 'rgb(10, 30, 92)', FOOT = 'rgb(6, 18, 56)', WHITE = 'rgb(255, 255, 255)';
+    for (const path of ['/', '/fahrer/']) {
+      const { page, ctx } = await open(path, { viewport: { width: 393, height: 780 }, isMobile: true, hasTouch: true });
+      const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 48, bottomMax: 48 } });
+      const root = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+      await page.waitForTimeout(400); assert.equal(await root(), NAVY, path + ' oben');
+      await page.evaluate(() => window.scrollTo({ top: 1800, behavior: 'instant' })); await page.waitForTimeout(700);
+      const bar = await page.locator('[data-sticky-cta]').evaluate(e => ({ bg: getComputedStyle(e).backgroundColor, bottom: e.getBoundingClientRect().bottom, btn: e.firstElementChild.getBoundingClientRect().bottom }));
+      assert.equal(bar.bg, NAVY); assert.equal(await root(), NAVY, path + ' Knopfleiste'); assert.equal(Math.round(bar.bottom), 780); assert.ok(bar.btn <= 780 - 48, 'Knopf über der Gestenleiste');
+      await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })); await page.waitForTimeout(700);
+      assert.equal(await root(), FOOT, path + ' Fußzeile'); assert.equal(await page.locator('[data-sticky-cta]').evaluate(e => e.classList.contains('is-visible')), false);
+      const foot = await page.locator('.site-footer').evaluate(e => ({ bottom: e.getBoundingClientRect().bottom, text: Math.max(...[...e.querySelectorAll('p,a')].map(x => x.getBoundingClientRect().bottom)) }));
+      assert.ok(Math.abs(foot.bottom - 780) < 1.5, 'Fußzeile bis zum Rand'); assert.ok(foot.text <= 780 - 48, 'Text über der Gestenleiste');
+      await ctx.close();
+    }
+    const { page, ctx } = await open('/kontakt/', { viewport: { width: 393, height: 780 }, isMobile: true });
+    await page.waitForTimeout(400); assert.ok([WHITE, FOOT].includes(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)));
+    await ctx.close();
+  });
+
   await t('Sicherheits-Header und keine externen Anfragen', async () => {
     const res = await fetch(BASE + '/');
     assert.match(res.headers.get('content-security-policy'), /default-src 'self'/);
