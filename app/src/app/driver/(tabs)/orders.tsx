@@ -54,6 +54,7 @@ export default function DriverOrders() {
               {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
               {o.items && <T w="semibold" size={13} color={C.navy}>{`${o.items.pieces} Teile`}</T>}
               {o.vehicleNeed && <T w="semibold" size={13} color={C.navy}>{o.vehicleNeed.label}</T>}
+              {o.express && <T w="semibold" size={13} color={C.orange}>{o.express.offersOpen ? `Sofort · ${o.express.offerLabel}` : o.express.label}</T>}
               {o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}
               <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
             {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}

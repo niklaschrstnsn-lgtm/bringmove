@@ -161,6 +161,8 @@ export type Order = {
   /** Mehrere Gegenstände: Liste mit Abhak-Stand (null = einzelner Gegenstand) */
   /** Fahrzeug auswählen: gewünschte Mindeststufe (null = passend) */
   vehicleNeed?: { level: 'kombi' | 'transporter'; label: string } | null;
+  /** Sofort-Transport: Angebotsfrist und Ende des 2-Stunden-Fensters */
+  express?: { offerDeadline: number; windowEnd: number; offersOpen: boolean; label: string; offerLabel: string } | null;
   items?: { pieces: number; list: { id: string; name: string; quantity: number; size: string; pickedUp: boolean; delivered: boolean }[] } | null;
   /** Firmenkonto: welcher Teamfahrer fährt; Teamfahrer: für welches Unternehmen */
   assignedTo?: { id: string; name: string } | null; forCompany?: string | null;

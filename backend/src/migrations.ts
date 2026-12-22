@@ -616,6 +616,17 @@ export const MIGRATIONS: Migration[] = [
         created_at INTEGER NOT NULL);`);
     },
   },
+  {
+    // Sofort-Transport (express.ts): 2-Stunden-Fenster und 15-Minuten-Angebotsfrist, keine Zeile = normale Anfrage. Nur neue Tabelle.
+    id: '2026-12-22-05-order-express',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_express (
+        order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+        offer_deadline_at INTEGER NOT NULL,
+        window_end_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
