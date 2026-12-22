@@ -85,9 +85,9 @@ export type Mail = {
 };
 
 /* Farben wie in der App (app/src/lib/theme.ts) */
-const B = { blue: '#1E40AF', navy: '#0B1F5B', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F2F5FB', orangeBg: '#FDEEE3', orange: '#9A4410' };
+const B = { blue: '#1353D4', navy: '#0A1E5C', ink: '#1B2443', muted: '#4F5B7D', line: '#E3E8F3', soft: '#EDF2FE', bg: '#F2F5FB', orangeBg: '#FDEEE3', orange: '#9A4410' };
 const TONES: Record<Tone, { fg: string; bg: string; bar: string }> = {
-  blue: { fg: '#1E40AF', bg: '#E8EFFE', bar: '#1E40AF' },
+  blue: { fg: '#1353D4', bg: '#E8EFFE', bar: '#1353D4' },
   green: { fg: '#0E7A43', bg: '#E3F6EC', bar: '#16A35A' },
   orange: { fg: '#9A4410', bg: '#FDEEE3', bar: '#E8772E' },
   red: { fg: '#B42318', bg: '#FDE8E7', bar: '#D92D20' },
@@ -100,7 +100,7 @@ function render(m: Mail) {
   const year = new Date(now()).getFullYear();
   const footer = [config.email.footerAddress || 'BringMove · Darmstadt'];
   const links = [['Hilfe', `${config.websiteUrl}/kontakt/`], ['Datenschutz', `${config.websiteUrl}/datenschutz/`], ['Impressum', `${config.websiteUrl}/impressum/`]];
-  const logo = `<img src="${esc(config.email.logoUrl || `${config.websiteUrl}/icon-192.png`)}" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px;background:${B.blue}">`;
+  const logo = `<img src="${esc(config.email.logoUrl || `${config.websiteUrl}/icon-192.png`)}" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px;background:#ffffff">`;
   const kicker = m.kicker ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr>
 ${m.icon ? `<td width="34" height="34" align="center" style="width:34px;height:34px;background:${tone.bg};border-radius:17px;font:700 17px/34px ${FONT};color:${tone.fg}">${esc(m.icon)}</td><td style="width:10px">&nbsp;</td>` : ''}
 <td style="background:${tone.bg};border-radius:99px;padding:7px 13px;font:700 13px/1 ${FONT};color:${tone.fg};letter-spacing:.2px">${esc(m.kicker)}</td></tr></table>` : '';
@@ -124,7 +124,7 @@ ${m.steps.map((t, i) => `<tr><td width="28" valign="top" style="width:28px;paddi
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
 <tr><td style="background:${B.navy};border-radius:20px 20px 0 0;padding:18px 30px" class="bm-pad"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="padding-right:10px;vertical-align:middle">${logo}</td>
-<td style="vertical-align:middle;font:700 21px/1 Montserrat,${FONT};color:#ffffff;letter-spacing:.6px">BRING<span style="color:#8DB0FF">MOVE</span></td></tr></table></td></tr>
+<td style="vertical-align:middle;font:700 21px/1 Montserrat,${FONT};color:#ffffff;letter-spacing:-.2px">BringMove</td></tr></table></td></tr>
 <tr><td style="height:4px;background:${tone.bar};font-size:0;line-height:0">&nbsp;</td></tr>
 <tr><td style="background:#ffffff;border:1px solid ${B.line};border-top:0;border-radius:0 0 20px 20px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:30px 30px 8px" class="bm-pad">

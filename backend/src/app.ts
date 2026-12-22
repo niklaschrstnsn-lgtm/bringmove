@@ -828,7 +828,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   if (config.webAppDir && existsSync(resolve(config.webAppDir, 'index.html'))) {
     const webRoot = resolve(config.webAppDir);
     const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8').replace('</head>',
-      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1E40AF"><meta name="apple-mobile-web-app-capable" content="yes">' +
+      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#1353D4"><meta name="apple-mobile-web-app-capable" content="yes">' +
       '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="/app/apple-touch-icon.png"></head>');
     webBundle = /\/_expo\/static\/js\/web\/[^"']+\.js/.exec(indexHtml)?.[0] ?? null;
     // no-store: Browser dürfen die Startseite auch beim Zurückblättern nicht aus dem Speicher holen (sonst startet eine alte Version)
@@ -842,7 +842,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     app.get('/app/', async (_req, reply) => sendIndex(reply));
     app.get('/app/manifest.webmanifest', async (_req, reply) => reply.type('application/manifest+json').send({
       name: 'BringMove', short_name: 'BringMove', description: 'Kuriere aus deiner Region holen ab und liefern.',
-      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1E40AF', lang: 'de',
+      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#1353D4', lang: 'de',
       icons: [{ src: '/app/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
     }));
     await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,

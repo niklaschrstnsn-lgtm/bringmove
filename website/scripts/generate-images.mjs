@@ -14,16 +14,16 @@ const img = f => data(join(ROOT, 'src/assets/img', f), f.endsWith('.webp') ? 'im
 const base = `<style>
 @font-face{font-family:J;src:url(${font('bricolage.woff2')});font-weight:200 800}
 @font-face{font-family:I;src:url(${font('instrument.woff2')});font-weight:100 900}
-*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;overflow:hidden;font-family:I;color:#fff;position:relative;background:#00185f}
+*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;overflow:hidden;font-family:I;color:#fff;position:relative;background:#0a1e5c}
 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ov{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,24,95,.95) 0%,rgba(0,24,95,.85) 45%,rgba(0,24,95,.2) 80%)}
+.ov{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,30,92,.95) 0%,rgba(10,30,92,.85) 45%,rgba(10,30,92,.2) 80%)}
 .wrap{position:absolute;inset:0;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;width:820px}
 .brand{display:flex;align-items:center;gap:14px;font-family:J;font-weight:800;font-size:42px;letter-spacing:-.035em}
 .brand img{height:50px;background:#fff;border-radius:12px;padding:6px 8px}.brand img.lw{height:58px;background:none;padding:0}
 h1{font-family:J;font-weight:800;font-size:66px;line-height:1.02;letter-spacing:-.04em}h1 span{color:#7ea6ff}
 p{font-size:28px;color:#d3dcf7;line-height:1.35;margin-top:22px}
 .tag{display:inline-flex;align-items:center;gap:12px;font-size:23px;font-weight:600;padding:12px 22px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);width:max-content}
-.tag i{width:12px;height:12px;border-radius:50%;background:#7ea6ff}
+.tag i{width:12px;height:12px;border-radius:50%;background:#ff7a00}
 .phone{position:absolute;right:70px;top:70px;width:290px;filter:drop-shadow(0 30px 40px rgba(0,12,51,.5))}
 </style>`;
 
@@ -33,8 +33,8 @@ const og = (title, text, tag, phone) => `<!doctype html><meta charset="utf-8">${
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const shots = {
-  'og-home.png': og('Du kaufst etwas. <span>Wir bringen es zu dir.</span>', 'Private Fahrer aus deiner Region holen deinen Einkauf ab und bringen ihn zu dir.', 'Startet in Darmstadt & Umgebung', 'app-start.webp'),
-  'og-fahrer.png': og('Dein Auto. Deine Zeit. <span>Dein Nebenverdienst.</span>', 'Übernimm Abholungen und Lieferungen in Darmstadt – wann es dir passt.', 'Jetzt als Fahrer vormerken', 'app-fahrer.webp'),
+  'og-home.png': og('Menschen verbinden. <span>Dinge bewegen.</span>', 'Kuriere aus deiner Region holen ab und bringen es zu dir – mit Auto, Rad oder zu Fuß.', 'Start in Darmstadt', 'app-start.webp'),
+  'og-fahrer.png': og('Dein Weg. Deine Zeit. <span>Dein Preis.</span>', 'Lieferungen in deiner Nähe übernehmen – mit Auto, Rad oder zu Fuß.', 'Jetzt als Kurier dabei sein', 'app-fahrer.webp'),
 };
 for (const [name, html] of Object.entries(shots)) {
   await page.setContent(html, { waitUntil: 'load' });

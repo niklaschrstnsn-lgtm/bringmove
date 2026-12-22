@@ -341,7 +341,7 @@
           : data.inArea
           ? `Die PLZ ${esc(body.zip)} liegt im Startgebiet${data.district ? ` (${esc(data.district)})` : ''}.`
           : `Die PLZ ${esc(body.zip)} liegt noch nicht im Startgebiet – wir melden uns trotzdem, sobald BringMove dorthin kommt.`;
-        const what = { driver: 'sobald die Fahrer-Registrierung in der App startet', company: 'sobald sich Transportunternehmen in der App registrieren können', customer: 'sobald du die App nutzen kannst', market: 'sobald der Marktplatz in deiner Region startet' }[r];
+        const what = { driver: 'sobald die Kurier-Registrierung in der App startet', company: 'sobald sich Transportunternehmen in der App registrieren können', customer: 'sobald du die App nutzen kannst', market: 'sobald der Marktplatz in deiner Region startet' }[r];
         const doi = `<p><b>Bitte bestätige noch deine Anmeldung:</b> Wir haben dir gerade eine E-Mail an <b>${esc(body.email)}</b> geschickt. Erst nach dem Klick auf den Link bist du auf der Liste. Schau auch im Spam-Ordner nach.</p>`;
         const done = document.createElement('div');
         done.className = 'form-done'; done.setAttribute('role', 'status'); done.tabIndex = -1;

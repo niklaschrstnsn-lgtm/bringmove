@@ -160,7 +160,7 @@ try {
     assert.equal(await page.locator('input[name="role"]:checked').count(), 0);
     await page.locator('label.role-opt', { hasText: 'Kunde' }).click();
     assert.equal(await page.locator('#wl-name').isVisible(), false);
-    await page.locator('label.role-opt', { hasText: 'Fahrer' }).first().click();
+    await page.locator('label.role-opt', { hasText: 'Kurier' }).first().click();
     assert.ok(await page.locator('#wl-name').isVisible());
     assert.ok(await page.locator('#wl-vehicle').isVisible());
     await ctx.close();

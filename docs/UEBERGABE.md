@@ -1,5 +1,7 @@
 # Übergabe an die nächste Claude-Code-Sitzung (Stand 09.12.2026, abends)
 
+> **Neuester Stand 22.12.2026:** Neues Design, Zahlungsmodell (Lieferpreis + 2,99 €, 8 % Provision) und die neue Website liegen auf Branch `design/neues-app-design`, **nicht gemergt, nicht deployt**. Merge und Deploy nur mit ausdrücklichem Ja des Eigentümers (gilt vor Abschnitt 1). Demo-App: https://claude.ai/artifact/1hc2V87MzEgNX2LjZoy9tR (Slug `05ab560a-3c92-4066-b22f-16d5cc13d166`), Website-Vorschau: https://claude.ai/artifact/DJ98i2zr8baVkUG2SyurKv (Slug `639251f0-c3de-42a2-9aff-33def7d8652d`). Einzelheiten in `CLAUDE.md` („Eine Zahlungswahrheit“, „Website auf aktuellem Stand“).
+
 Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/PROJECT_STATUS.md`.
 
 ## 1. So arbeitet der Eigentümer (bitte genau so weitermachen)

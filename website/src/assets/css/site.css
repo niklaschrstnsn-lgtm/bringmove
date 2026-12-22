@@ -1,7 +1,7 @@
 /* =====================================================================
    BringMove – Website Design System
    Idee: „Nachbarschaft, digital“ – ruhiges Navy als Vertrauensanker,
-   Blau für Handlungen, warmes Papierweiß statt klinischem Weiß, Bernstein sparsam als Akzent.
+   Blau für Handlungen, klares Weiß mit hellblauen Flächen, Orange der Logo-Nadel sparsam als Akzent.
    Schriften: Bricolage Grotesque (Headlines) · Instrument Sans (Text) · Icons: Lucide (ISC)
    ===================================================================== */
 
@@ -11,30 +11,31 @@
 :root {
   color-scheme: light;
   /* Marke – abgestimmt auf App und Logo */
-  --navy-950: #000c33;
-  --navy-900: #00114a;
-  --navy: #00185f;          /* Logo-Schrift */
+  --navy-950: #061238;
+  --navy-900: #081849;
+  --navy: #0a1e5c;          /* Logo-Schrift */
   --navy-700: #0a2a85;
   --navy-500: #4a5b94;
-  --blue: #1e40af;          /* Primärfarbe: tiefes Königsblau (Buttons, Akzente) */
-  --blue-700: #18348f;
+  --blue: #1353d4;          /* Primärfarbe: tiefes Königsblau (Buttons, Akzente) */
+  --blue-700: #0e43b3;
   --sky: #7ea6ff;           /* Akzent auf dunklem Grund */
-  --blue-100: #e3ebfe;      /* App-Flächen */
-  --blue-50: #f1f5ff;
+  --blue-100: #dfe9fe;      /* App-Flächen */
+  --blue-50: #edf2fe;
   /* Neutrale */
-  --paper: #faf7f2;
-  --tint: #f3eee5;
+  --paper: #ffffff;
+  --tint: #f2f6fe;
   --surface: #ffffff;
   --ink: #14213d;
   --ink-2: #3a4560;
   --muted: #5b6478;
-  --line: #ece5d8;
-  --line-2: #d9d0c0;
-  --amber: #b86e00;         /* Akzent: Hinweise, Vertrauen – sparsam */
-  --amber-100: #fdf0db;
+  --line: #e3e8f3;
+  --line-2: #c9d4ea;
+  --orange: #ff7a00;        /* Orange der Logo-Nadel */
+  --amber: #c2570a;         /* Akzent: Hinweise, Vertrauen – sparsam */
+  --amber-100: #fff0e2;
   --ok: #16884a;
   --err: #c0262d;
-  --app-blue: #1e40af;
+  --app-blue: #1353d4;
 
   --font-display: "Bricolage", "Instrument", system-ui, sans-serif;
   --font-body: "Instrument", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -83,7 +84,7 @@ ul, ol { padding: 0; list-style: none; }
 .kicker--light { color: var(--sky); }
 .eyebrow { display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px 7px 12px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: .88rem; font-weight: 600; color: var(--navy); box-shadow: var(--shadow-sm); margin-bottom: 22px; }
 .eyebrow--light { background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .16); color: #fff; box-shadow: none; }
-.pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--sky); box-shadow: 0 0 0 0 rgb(64 120 255 / .6); animation: pulse 2.4s infinite; }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 0 rgb(64 120 255 / .6); animation: pulse 2.4s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(64 120 255 / .55); } 70% { box-shadow: 0 0 0 10px rgb(64 120 255 / 0); } 100% { box-shadow: 0 0 0 0 rgb(64 120 255 / 0); } }
 
 /* ---------- Buttons ---------- */
@@ -92,8 +93,8 @@ ul, ol { padding: 0; list-style: none; }
 .btn:active { transform: translateY(0) scale(.98); }
 .btn .ic { transition: transform .2s var(--ease); }
 .btn:hover .ic { transform: translateX(3px); }
-.btn--primary { --bg: var(--blue); box-shadow: 0 10px 24px -10px rgb(30 64 175 / .7); }
-.btn--primary:hover { --bg: var(--blue-700); box-shadow: 0 16px 30px -12px rgb(30 64 175 / .75); }
+.btn--primary { --bg: var(--blue); box-shadow: 0 10px 24px -10px rgb(19 83 212 / .7); }
+.btn--primary:hover { --bg: var(--blue-700); box-shadow: 0 16px 30px -12px rgb(19 83 212 / .75); }
 .btn--dark { --bg: var(--navy); }
 .btn--dark:hover { --bg: var(--navy-700); }
 .btn--ghost { --bg: transparent; --fg: var(--navy); border-color: var(--line-2); }
@@ -109,8 +110,8 @@ ul, ol { padding: 0; list-style: none; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
 
 /* ---------- Header ---------- */
-.site-header { position: sticky; top: 0; z-index: 50; height: var(--header-h); background: rgb(250 247 242 / .85); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid transparent; transition: border-color .25s, background-color .25s; }
-.site-header.is-scrolled { border-bottom-color: var(--line); background: rgb(250 247 242 / .95); }
+.site-header { position: sticky; top: 0; z-index: 50; height: var(--header-h); background: rgb(255 255 255 / .85); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); border-bottom: 1px solid transparent; transition: border-color .25s, background-color .25s; }
+.site-header.is-scrolled { border-bottom-color: var(--line); background: rgb(255 255 255 / .95); }
 .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--navy); font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; letter-spacing: -.035em; }
 .brand b { font-weight: 800; color: inherit; }
@@ -581,7 +582,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 @media (min-width: 640px) { .waitlist-fields { grid-template-columns: 1fr 1fr; } .waitlist-fields > :not(.field--half) { grid-column: 1 / -1; } }
 @media (min-width: 960px) { .signup { grid-template-columns: .9fr 1.1fr; gap: 64px; align-items: center; } }
 
-.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: rgb(250 247 242 / .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .35s var(--ease); }
+.sticky-cta { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: rgb(255 255 255 / .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); transform: translateY(110%); transition: transform .35s var(--ease); }
 .sticky-cta.is-visible { transform: none; }
 @media (min-width: 900px) { .sticky-cta { display: none; } }
 
@@ -625,7 +626,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .social a { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgb(255 255 255 / .06); }
 .footer-bottom { display: grid; gap: 10px; margin-top: 56px; padding-top: 24px; border-top: 1px solid rgb(255 255 255 / .1); font-size: .85rem; color: #8790b3; }
 .site-footer--slim { padding: 40px 0; }
-.site-footer--slim .footer-bottom { margin: 0; padding-block: 0; border: 0; gap: 18px; }
+.site-footer--slim .footer-bottom { margin: 0 auto; padding-block: 0; border: 0; gap: 18px; }
 .footer-inline { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 @media (min-width: 900px) {
   .footer-top { grid-template-columns: 1.2fr 1.5fr; }
@@ -705,7 +706,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 }
 .shot-note { margin-top: 10px; font-size: .8rem; color: #b7c3ea; text-align: center; }
 .hero--photo .proof { position: relative; }
-.btn--primary { box-shadow: 0 10px 24px -10px rgb(30 64 175 / .7); }
+.btn--primary { box-shadow: 0 10px 24px -10px rgb(19 83 212 / .7); }
 
 /* App-Einblick */
 .section--app { background: linear-gradient(180deg, var(--paper) 0%, var(--blue-100) 100%); overflow: hidden; }
@@ -906,7 +907,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .carry-card figcaption { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; color: var(--navy); }
 .cc-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--tint); font-size: .9rem; font-weight: 600; color: var(--muted); text-align: center; }
 .cc-seg span { padding: 9px 4px; border-radius: 10px; }
-.cc-seg .on { background: var(--blue); color: #fff; box-shadow: 0 8px 16px -8px rgb(30 64 175 / .8); }
+.cc-seg .on { background: var(--blue); color: #fff; box-shadow: 0 8px 16px -8px rgb(19 83 212 / .8); }
 .carry-card.is-in .cc-seg .on { animation: segIn .7s var(--ease-out) .5s both; }
 @keyframes segIn { from { transform: translateX(-100%); opacity: .4; } to { transform: none; opacity: 1; } }
 .cc-rows { display: grid; }
