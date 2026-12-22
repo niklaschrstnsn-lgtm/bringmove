@@ -44,10 +44,11 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 3. Merge vorbereiten, wenn der Eigentümer es sagt. App und Website gehen dabei zusammen live.
 
 **Wartet auf ein Ja des Eigentümers:**
-- **PR #121** (andere Website-Fassung) schließen. Empfehlung: nicht mergen, `design/neues-app-design` ersetzt sie.
 - **PR #134** (Regeln zum 8-%-Modell vom 17.12.) ist durch das neue Zahlungsmodell zum Teil überholt. Vor einem Merge abgleichen.
 - **PR #135** (Stellungnahmefrist 7 Tage) und **PR #137** (Freigaberegeln für `main`) sind fertig vorgelegt. **PR #138** ist der Prüf-PR mit ChatGPT, nicht mergen.
 - **PR #115** ist durch #126 ersetzt.
+
+**Erledigt:** PR #121 (ältere Website-Fassung) ist seit 22.12.2026 auf Wunsch des Eigentümers ohne Merge geschlossen. Nicht wieder öffnen oder mergen. Der Branch `website/aktueller-stand` bleibt als Vorlage für `/partner/` und die Warteliste für Monteure und Geschäfte.
 
 **Macht der Eigentümer:**
 - **Mollie:** Connect for Marketplaces beantragen, Fragen dazu in `HUMAN_TASKS.md` H-01.
