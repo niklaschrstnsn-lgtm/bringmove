@@ -34,7 +34,7 @@ export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: 
         <T size={13} color={C.muted}>Einmalig für die Vermittlung.</T></View>
       <View style={{ height: 1, backgroundColor: C.line }} />
       <Line label="Gesamtpreis" value={money(total)} strong />
-      <T size={12.5} color={C.muted}>Du zahlst alles zusammen über BringMove. Nach der Übergabe kannst du freiwillig Trinkgeld geben, es geht zu 100 % an den Kurier.</T>
+      <T size={12.5} color={C.muted}>Du zahlst alles zusammen beim Buchen über BringMove. Der Kurier bekommt seinen Anteil erst nach der bestätigten Übergabe. Nach der Übergabe kannst du freiwillig Trinkgeld geben, es geht zu 100 % an den Kurier.</T>
     </View>
   );
 }
@@ -49,7 +49,7 @@ export function PayoutBreakdown({ price }: { price: number }) {
       <Line label={`Provision BringMove (${commissionPercent} %)`} value={`− ${money(fee)}`} />
       <View style={{ height: 1, backgroundColor: C.line }} />
       <Line label="Du bekommst" value={money(net)} strong />
-      <T size={12.5} color={C.muted}>Der Auftraggeber zahlt über BringMove. Trinkgeld bekommst du ohne Abzug.</T>
+      <T size={12.5} color={C.muted}>Der Auftraggeber zahlt beim Buchen über BringMove. Freigabe nach dem Übergabe-PIN. Trinkgeld bekommst du ohne Abzug.</T>
     </View>
   );
 }

@@ -2,7 +2,7 @@
  *
  * Fahrer meldet am Abhol- bzw. Lieferort → Auftrag bekommt einen offenen „Problem“-Vermerk (Status bleibt),
  * automatisch entsteht ein Support-Fall, der Kunde wird sofort benachrichtigt und kann wählen:
- *   - Abholung: neuen Termin vereinbaren (Fahrer bleibt) oder kostenlos stornieren (Zahlung wird freigegeben)
+ *   - Abholung: neuen Termin vereinbaren (Fahrer bleibt) oder kostenlos stornieren (voller Betrag zurück)
  *   - Übergabe: neuen Liefertermin vereinbaren; alles Weitere klärt der Support
  * Über eine Anfahrtspauschale für den Fahrer entscheidet der Support im Fall (keine Automatik). */
 import { endSharingFor } from './location.ts';

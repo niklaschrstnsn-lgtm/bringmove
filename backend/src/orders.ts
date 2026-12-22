@@ -375,7 +375,7 @@ export function cancelByCustomer(auth: Auth, orderId: string) {
   return getOrder(orderId);
 }
 
-/** Team nimmt einen gemeldeten Auftrag heraus (moderation.ts) – nur vor der Abholung; die vorgemerkte Zahlung wird freigegeben */
+/** Team nimmt einen gemeldeten Auftrag heraus (moderation.ts) – nur vor der Abholung; der Kunde bekommt den vollen Betrag zurück */
 export function blockOrder(orderId: string, reason: string) {
   const o = getOrder(orderId);
   if (!['open', 'confirmed'].includes(o.status)) fail(409, 'state', 'Nach Beginn der Abholung kann der Auftrag nicht mehr gesperrt werden. Sperre bei Bedarf das Konto.');
@@ -597,7 +597,7 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
     run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, now(), orderId);
     event(orderId, 'Übergabe bestätigt – Auftrag abgeschlossen');
   });
-  captureOrder(orderId); // Zahlung einziehen
+  captureOrder(orderId); // Zahlung freigeben und aufteilen
   const earning = bookEarning(orderId); // Lieferpreis abzüglich Vermittlungsprovision
   emitOrder(orderId, 'delivered');
   notify(o.customer_id, { orderId, type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });

@@ -357,7 +357,7 @@ export type Row = Record<string, any>;
 const SNIPPET_DEFAULTS: [string, string, string][] = [
   ['Begrüßung', 'Allgemein', 'Hallo {vorname},\ndanke für deine Nachricht. Ich schaue mir das sofort an und melde mich gleich bei dir.'],
   ['Mehr Infos nötig', 'Allgemein', 'Hallo {vorname},\ndamit ich dir helfen kann, brauche ich noch ein paar Angaben: Um welchen Auftrag geht es, und was genau ist passiert? Fotos helfen uns sehr.'],
-  ['Storno kostenlos', 'Auftrag', 'Hallo {vorname},\nbis zur Abholung kannst du deinen Auftrag in der App kostenlos stornieren: Auftrag öffnen → „Auftrag stornieren“. Die vorgemerkte Zahlung wird dann freigegeben.'],
+  ['Storno kostenlos', 'Auftrag', 'Hallo {vorname},\nbis zur Abholung kannst du deinen Auftrag in der App kostenlos stornieren: Auftrag öffnen → „Auftrag stornieren“. Du bekommst dann den vollen Betrag zurück.'],
   ['Erstattung veranlasst', 'Zahlung', 'Hallo {vorname},\nwir haben die Erstattung veranlasst. Je nach Bank dauert es ein paar Werktage, bis der Betrag wieder auf deinem Konto ist.'],
   ['Prüfung läuft', 'Fahrer', 'Hallo {vorname},\ndeine Unterlagen sind bei uns eingegangen und werden gerade geprüft. Du bekommst eine Nachricht, sobald die Prüfung abgeschlossen ist.'],
   ['Abschluss', 'Abschluss', 'Hallo {vorname},\nich schließe den Fall jetzt ab. Wenn noch etwas offen ist, schreib uns einfach hier im Chat. Viele Grüße, dein BringMove-Team'],

@@ -32,9 +32,9 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Zahlung & Gebühren', icon: 'card', text: 'Alle Infos zu Preisen und Zahlungen.',
     items: [
       ['Was kostet ein Transport?', `Den Lieferpreis legt der Kurier fest. Dazu kommen einmalig ${SERVICE_FEE_TEXT} Servicegebühr. Den Gesamtpreis siehst du vor dem Buchen aufgeschlüsselt.`],
-      ['Wann bezahle ich?', 'Beim Buchen wird der Gesamtpreis reserviert. Eingezogen wird er erst, wenn die Übergabe mit deinem Code bestätigt ist.'],
+      ['Wann bezahle ich?', 'Beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem Code bestätigt ist.'],
       ['Kann ich den Kurier bar bezahlen?', 'Nein, bezahlt wird nur über BringMove. Bittet dich jemand um Barzahlung oder Überweisung, melde es bitte. Ein Trinkgeld kannst du nach der Übergabe in der App geben. Es ist freiwillig und geht zu 100 % an den Kurier.'],
-      ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Der reservierte Betrag wird dann vollständig freigegeben.'],
+      ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Du bekommst dann den vollen Betrag zurück, auch die Servicegebühr.'],
       ['Gibt es einen Beleg?', 'Ja. Nach der Lieferung findest du den Beleg im Auftrag unter Aufträge → Vergangen.'],
       ['Testphase', 'Solange BringMove in der Testphase ist, sind alle Zahlungen Testzahlungen. Es wird kein echtes Geld eingezogen.'],
     ],
@@ -99,7 +99,7 @@ export const TOP_FAQ: [string, string][] = [
   ['Wie wird ein Kurier geprüft?', 'Ausweis und Live-Selfie, beim Auto auch Führerschein und Fahrzeug. Unser Team prüft alles von Hand, bevor ein Kurier Aufträge sehen kann.'],
   ['Sind meine Daten sicher?', 'Kuriere sehen vor der Buchung nur den Stadtteil. Prüfunterlagen liegen geschützt und werden teilweise nach 30 Tagen gelöscht. Deine Daten kannst du jederzeit im Profil abrufen.'],
   ['Was passiert bei Problemen?', 'Melde das Problem direkt im Auftrag oder über „Kontakt aufnehmen“ und füge Fotos hinzu. Unser Team kümmert sich darum und du siehst den Stand unter „Deine Fälle“.'],
-  ['Wie kann ich meine Bestellung stornieren?', 'Öffne den Auftrag unter „Aufträge“ und tippe auf „Auftrag stornieren“ (vor der Buchung: „Anfrage zurückziehen“). Bis zur Abholung ist das kostenlos.'],
+  ['Wie kann ich meine Bestellung stornieren?', 'Öffne den Auftrag unter „Aufträge“ und tippe auf „Auftrag stornieren“ (vor der Buchung: „Anfrage zurückziehen“). Bis zur Abholung ist das kostenlos, und du bekommst den vollen Betrag zurück.'],
 ];
 
 /** Anliegen im Kontaktformular. */

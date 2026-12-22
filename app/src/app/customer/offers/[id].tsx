@@ -72,7 +72,7 @@ export default function Offers() {
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
-          <T size={13} color={C.muted}>{`Der Gesamtpreis wird beim Buchen reserviert und erst nach der Übergabe eingezogen. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, zahlst du nichts. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
+          <T size={13} color={C.muted}>{`Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
           {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}
           </>}
       </Sheet>

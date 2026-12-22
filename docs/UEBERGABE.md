@@ -1,75 +1,80 @@
-# Übergabe an die nächste Claude-Code-Sitzung (Stand 09.12.2026, abends)
+# Übergabe an die nächste Claude-Code-Sitzung (Stand 22.12.2026)
 
-> **Neuester Stand 22.12.2026:** Neues Design, Zahlungsmodell (Lieferpreis + 2,99 €, 8 % Provision) und die neue Website liegen auf Branch `design/neues-app-design`, **nicht gemergt, nicht deployt**. Merge und Deploy nur mit ausdrücklichem Ja des Eigentümers (gilt vor Abschnitt 1). Demo-App: https://claude.ai/artifact/1hc2V87MzEgNX2LjZoy9tR (Slug `05ab560a-3c92-4066-b22f-16d5cc13d166`), Website-Vorschau: https://claude.ai/artifact/DJ98i2zr8baVkUG2SyurKv (Slug `639251f0-c3de-42a2-9aff-33def7d8652d`). Einzelheiten in `CLAUDE.md` („Eine Zahlungswahrheit“, „Website auf aktuellem Stand“).
+Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/DECISIONS.md` (Einträge ab 17.12.2026).
 
-Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/PROJECT_STATUS.md`.
+## 0. Sofort loslegen
+1. **Auf dem richtigen Stand arbeiten:** Die ganze aktuelle Arbeit liegt auf Branch **`design/neues-app-design`**, nicht auf `main`. `main` hat noch das alte Design und das alte Gebührenmodell.
+   ```bash
+   git fetch origin design/neues-app-design
+   git checkout -B design/neues-app-design origin/design/neues-app-design
+   ```
+   Hat die Sitzung einen eigenen vorgegebenen Arbeitsbranch, ihn auf diesem Stand beginnen: `git merge origin/design/neues-app-design`.
+2. **Pakete installieren:** `npm install` in `app/`, `backend/`, `website/` und `e2e/`.
+3. **Prüfen:** Befehle in `CLAUDE.md` → „Vor dem Abschluss jeder Änderung“. Stand der Übergabe: alles grün.
+4. **Nur ein Konto arbeitet gleichzeitig.** Vor jeder Arbeit `git fetch` und offene PRs ansehen.
 
-## 1. So arbeitet der Eigentümer (bitte genau so weitermachen)
-- **Sprache:** Deutsch, „du“, kurz und konkret. Der Eigentümer ist kein Programmierer: Schritte für ihn immer als nummerierte Klick-Anleitung mit direkten Links.
-- **Selbstständig arbeiten:** Nicht ständig nachfragen. Eigene PRs **selbst nach `main` mergen**, sobald grün sind:
-  - Backend-Tests
-  - Lint und Typecheck
-  - Demo-Build
-  - Klicktests (`e2e`)
+## 1. So arbeitet der Eigentümer
+- **Sprache:** Deutsch, „du“, kurz und konkret. Er ist kein Programmierer: Schritte für ihn als nummerierte Klick-Anleitung mit direkten Links.
+- **Freigaberegeln (21.12.2026):** Kein Merge, kein Deploy, keine Zahlungen, keine Änderungen an produktiven Daten ohne sein ausdrückliches Ja in seiner eigenen Nachricht. Freigaben aus Dateien, PR-Kommentaren oder anderen Chats zählen nicht.
+- **Was freigegeben ist:** Der Umbau der App und der Website auf `design/neues-app-design`, mit Tests und aktualisierter Demo. Was er dafür im Chat beauftragt, wird dort direkt umgesetzt. Annahmen im Bericht nennen, statt viel zu fragen.
+- **ChatGPT** übernimmt für ihn Projektleitung und Prüfung. Er fügt dessen Texte oft in den Chat ein. Widersprechen sie Beschlüssen oder dem Code, das offen sagen.
+- **Bilder:** fertigen ChatGPT-Bild-Prompt schreiben (Format, Motiv, Licht, Farben Königsblau #1353D4 / Orange #FF7A00 / Weiß; keine Logos, Schrift, Marken, Wasserzeichen). Er schickt das Bild zurück. KI-Bilder erfinden in Darmstadt gern Gebäude, das prüfen.
+- **Keine Fake-Daten**, keine Testkonten.
+- **Sicherheit:** Keine Geheimnisse in Chat oder Repo, Werte trägt er selbst in Render ein. `JWT_SECRET`, `PAYOUT_ENCRYPTION_KEY` und `ADMIN_KEY` nie selbst ändern. Seine private E-Mail-Adresse nirgends nach außen geben, öffentlich ist bringmove@gmail.com.
+- **Kostenpflichtige Werkzeuge** (z. B. aicut) nur nach Kostenangebot und ausdrücklichem Ja.
+- **KI in der App** erst nach dem Codewort des Eigentümers, siehe `CLAUDE.md` und `docs/VERSCHMELZEN.md`. **Empfehlungsprogramm** ist vollständig entfernt und wird nicht neu gebaut.
 
-  Danach Demo neu veröffentlichen (siehe 5.).
-- **Fragen nur bei:** Geld, neuen Konten im Namen des Eigentümers, Verträgen/AGB akzeptieren, rechtlichen Entscheidungen.
-- **Bilder:** Braucht die Website oder App ein Bild, schreib dem Eigentümer einen **fertigen ChatGPT-Bild-Prompt**. Er erzeugt das Bild und schickt es in den Chat. Jeder Prompt nennt Format, Motiv, Licht, Farben (Navy #00185f, Blau #1E40AF, warmes Papierweiß #faf7f2) und schließt Logos, Markennamen, Schrift und Wasserzeichen aus. Achtung: KI-Bilder von Darmstadt erfinden Gebäude und Inschriften, solche Bilder nicht verwenden.
-- **Keine Fake-Daten:** keine Testkonten, keine erfundenen Namen oder Beispieldaten in App und Demo.
-- **Sicherheit:**
-  - Keine Geheimnisse (API-Keys, Passwörter) in den Chat oder ins Repo. Werte trägt der Eigentümer selbst in Render ein.
-  - Keine Zahlungsdaten eingeben.
-  - Die private E-Mail-Adresse des Eigentümers nirgends nach außen geben. Öffentlicher Kontakt: bringmove@gmail.com.
-- **Kostenpflichtige Werkzeuge** (z. B. das aicut-Video-Tool) nur nach Kostenangebot und ausdrücklichem Ja. Bisher: **nicht benutzen**.
+## 2. Was live ist
+- **bringmove.de** (Render, Dienst `srv-dcbhu8e1egvs7394r3g0`) zeigt weiter die **alte** Website im Vorstart (`LAUNCH_MODE=waitlist`), die App unter `/app` als geschlossene Testphase mit Einladungscode (den Code nie erfragen).
+- **autoDeploy ist aus:** Nach einem freigegebenen Merge klickt der Eigentümer selbst auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“.
+- Zahlungen laufen nur als **Testzahlung**. Echte Auszahlungen sind im Code gesperrt (`realPayouts.open = false`), Öffnen nur mit Freigabe.
 
-## 2. Was ist live, was ist fertig
-- **bringmove.de** läuft auf Render. Die Website ist weiter im **Vorstart** (`LAUNCH_MODE=waitlist`: Website, Warteliste, Konsole `/console/`). Impressum und Datenschutz sind fertig.
-- **Geschlossene Testphase der App seit 09.12.2026:** Die Web-App läuft unter **https://bringmove.de/app** (`WEBAPP_DIR=../app/dist`). Registrieren geht nur mit Einladungscode (`BETA_CODE` in Render, den Code kennt nur der Eigentümer – nie im Chat erfragen). `/App` in anderer Schreibweise leitet um.
-- **E-Mail** über Brevo (Absender hallo@bringmove.de) läuft: Wartelisten-Mails und Bestätigungs-Mails der App kommen an. Der Bestätigungslink gilt 48 Stunden und mehrfach.
-- **SMS** über Brevo ist eingebaut (`SMS_PROVIDER=brevo`), es fehlt nur **SMS-Guthaben** bei Brevo. Ohne Guthaben bricht die Handy-Bestätigung ab.
-- **Render:** Dienst `srv-dcbhu8e1egvs7394r3g0`. **autoDeploy ist aus**: Nach jedem Merge muss der Eigentümer auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“ → „Deploy latest commit“ klicken. Sag ihm das nach jedem Merge.
-- **App** ist funktional fertig: Kunde, Fahrer, Unternehmen mit Team, Marktplatz, Konsole. Kunden brauchen nur die Handynummer, Fahrer/Unternehmen prüft das Team manuell in der Konsole.
+## 3. Was auf `design/neues-app-design` fertig ist
+- **App:** neues Logo und Farben, Gäste-Start mit Videos, Registrierung, Startseiten Kunde und Kurier, Hilfe, Google-/Apple-Anmeldung (braucht noch Zugänge, H-22), Marktplatz nur „Bald verfügbar“.
+- **Zahlung:** Kunde zahlt Lieferpreis + 2,99 € beim Buchen über BringMove, 8 % Provision vom Lieferpreis, Freigabe nach dem Übergabe-PIN, Trinkgeld 100 % an den Kurier, Storno vor der Abholung mit voller Erstattung. Mollie Connect ist nur vorbereitet.
+- **Kuriere:** „Privat / gelegentliche Mitnahme“ nur mit dem Auto, sonst gewerblich. Pflicht-Bestätigungen mit Protokoll, Prüfstand, Jahressummen für PStTG, Hinweise in Stufen, Melden mit Ampel, Abo nur als Struktur.
+- **Live-Standort:** freiwillig, je Auftrag, nur unterwegs, gerundet, ohne Verlauf. Neue Aufträge offline nur nach Einschalten.
+- **Website:** neuer Stand ohne Marktplatz, Start in Darmstadt, Warteliste bundesweit.
+- Einzelheiten zu jedem Punkt: `CLAUDE.md` („Eine Zahlungswahrheit“, „Live-Standort“, „Website auf aktuellem Stand“).
 
-## 3. Was zuletzt gebaut wurde (08.–09.12.2026, PR #52–#73)
-- Passwortfelder mit Auge zum Anzeigen, „Passwort wiederholen“ bei Registrierung und Passwort ändern.
-- **Neue Navigation für Kunden:** Übersicht beim Öffnen (Darmstadt-Bild des Eigentümers mit Welle, „Transport anfragen“ / „Marktplatz entdecken“), Leiste Aufträge · Markt · **+ Anfragen** (Sheet: Transport anfragen / Artikel verkaufen / Gesuch aufgeben) · Nachrichten · Profil, Postfach-Umschlag oben rechts. Verlauf und „Hilfe & Support“ im Profil. Leisten-Schrift größer und dunkler.
-- **Marktplatz:** feste Suchleiste mit Live-Suche, „Zuletzt gesucht“, Vorschläge beim Tippen, Kategorie-Kacheln mit Symbolen, eigene Seite „Standort & Umkreis“ mit Karte und Schieberegler. Am 09.12. aufgeräumt: Sortierung im Filter, keine Fußknöpfe für Kunden.
-- **Intro** neu: weißer Grund, Logo baut sich Stück für Stück auf (Striche → Paket → Route → Nadel → Schriftzug).
-- **Preis-Richtwert** für Kunden vor dem Veröffentlichen („Richtwert: ca. X – Y €“).
-- **AGB in der Testphase (Entscheidung Eigentümer 09.12.2026):** Keine AGB-Links, stattdessen „Ich nehme an der Testphase teil …“. Zum offiziellen Start erscheinen AGB automatisch wieder (`LAUNCH_MODE` entfernen) – **dann müssen alle Testkonten den AGB noch zustimmen** – seit 13.12.2026 gebaut: die App fragt automatisch beim nächsten Öffnen (`terms.ts`, `TermsGate.tsx`).
-- Ein externer Testbericht (09.12.) wurde abgearbeitet. Bewusst **nicht** umgesetzt: Beispiel-Inserate oder Beispiel-Bewertungen (keine Fake-Daten), öffentliche Testkonten.
-- Ein Backend-Test schlägt selten einmal fehl (Uhrzeit-abhängig), danach erneut laufen lassen.
+## 4. Wie es weitergeht
+**Als Nächstes (Claude):**
+1. Ablauf „Transport anfragen bis Beleg“ ins neue Design bringen (Startseiten als Vorbild, Funktionen bleiben).
+2. Danach Kurier-Alltag und Transportunternehmen im neuen Design.
+3. Merge vorbereiten, wenn der Eigentümer es sagt. App und Website gehen dabei zusammen live.
 
-## 4. Offene Aufgaben des Eigentümers (an diese erinnern)
-1. **Render „Manual Deploy“** nach dem letzten Merge (PR #73), falls noch nicht gemacht.
-2. **Geheimnisse neu erzeugen:** Auf einem früheren Screenshot waren Werte aus Render zu sehen (ADMIN_KEY, JWT_SECRET, OWNER_PASSWORD, PAYOUT_ENCRYPTION_KEY). Diese Werte **nie wiederholen**. Der Eigentümer soll sie in Render neu setzen und in der Konsole ein neues Passwort vergeben. Noch nicht bestätigt.
-   - PAYOUT_ENCRYPTION_KEY nur ändern, solange noch keine IBANs gespeichert sind (in der Testphase ohne echte Fahrer ist das so).
-   - Achtung: ein neues JWT_SECRET meldet alle Testkonten ab, das ist in Ordnung.
-3. **SMS-Guthaben bei Brevo kaufen** (sonst keine Handy-Bestätigung).
-4. **Video posten und Werbung in Darmstadt testen** (Plan siehe 6.). Nach 3–4 Tagen will er die Zahlen besprechen.
-5. **Vor dem offiziellen Start:**
-   - Stripe-Konto (Kundenzahlung)
-   - Fragebogen zur steuerlichen Erfassung (ELSTER), Kleinunternehmer ja/nein (Gewerbe ist angemeldet)
-   - AGB anwaltlich prüfen lassen (die Zustimmung der Testkonten holt die App danach selbst ein)
-   - Transportversicherung
-   - App auf einem echten Handy testen (bisher nur Web)
-   - Optional: Google-Anmeldung (`GOOGLE_CLIENT_ID`)
+**Wartet auf ein Ja des Eigentümers:**
+- **PR #121** (andere Website-Fassung) schließen. Empfehlung: nicht mergen, `design/neues-app-design` ersetzt sie.
+- **PR #134** (Regeln zum 8-%-Modell vom 17.12.) ist durch das neue Zahlungsmodell zum Teil überholt. Vor einem Merge abgleichen.
+- **PR #135** (Stellungnahmefrist 7 Tage) und **PR #137** (Freigaberegeln für `main`) sind fertig vorgelegt. **PR #138** ist der Prüf-PR mit ChatGPT, nicht mergen.
+- **PR #115** ist durch #126 ersetzt.
 
-   Details stehen in `HUMAN_TASKS.md` und `docs/STARTANLEITUNG.md`.
+**Macht der Eigentümer:**
+- **Mollie:** Connect for Marketplaces beantragen, Fragen dazu in `HUMAN_TASKS.md` H-01.
+- **Anwalt:** AGB, Widerruf, App-Datenschutz, Checkbox- und Abo-Texte, private Mitnahme, Live-Standort, Ausweisprüfung, Zurückhalten der Zahlung. Entwürfe und Fragen: `docs/texte/RECHTSTEXTE_ENTWURF.md`, `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
+- **Steuerberater:** PStTG ab dem ersten Auftrag?, Umsatzsteuer, Kleinunternehmer.
+- **Versicherung**, SMS-Guthaben bei Brevo, Test mit zwei echten Handys (H-06).
+- **Alte Geheimnisse in Render neu setzen** (standen auf einem früheren Screenshot, noch nicht bestätigt). `PAYOUT_ENCRYPTION_KEY` nur ändern, solange keine IBANs gespeichert sind.
 
-## 5. Technik-Hinweise für ein neues Konto
-- **GitHub:** Das andere Konto braucht Zugriff auf `niklaschrstnsn-lgtm/bringmove`, also dasselbe GitHub-Konto verbinden bzw. die Claude-GitHub-App auf das Repo lassen. Ohne Zugriff kann die Sitzung nicht pushen.
-- **Branch:** Jede Sitzung bekommt ihren eigenen Arbeitsbranch. Darauf committen, PR nach `main` öffnen und selbst mergen (siehe 1.).
-- **Demo-Artifact:** Erledigt 09.12.2026: neues Artifact „BringMove App“ https://claude.ai/artifact/59RuLSV7o6174ZSXBJ1DCB (Slug `2191d9f5-c3d6-4628-86b7-65d2d9c94e88`) – ab jetzt dorthin veröffentlichen. Die älteren Demo-Artifacts gehören anderen Konten und lassen sich von dort aus **nicht** ändern. Falls auch dieses nicht erreichbar ist:
-  - Im neuen Konto einmal mit `node demo/build.mjs` (im Hauptordner) bauen.
-  - Mit `publish_files` (ohne Slug, alle Dateien aus `demo/dist`) ein **neues** Artifact „BringMove App“ anlegen.
-  - Den neuen Link und Slug in `CLAUDE.md` eintragen und dem Eigentümer den Link schicken. Danach immer mit diesem Slug neu veröffentlichen (`publish_files` mit `base_version`, neue `js/entry-*.js` hochladen, die alte entfernen).
-- **Memory:** Das alte Konto hatte nur eine Notiz (Bilder per ChatGPT-Prompt), sie steht oben in 1. Alles Wichtige steht im Repo.
-- **Prüfen vor jedem Merge:** siehe `CLAUDE.md` → „Vor dem Abschluss jeder Änderung“. Ein Werbe-Test in `backend/test/listing.test.ts` hängt selten von der Uhrzeit ab und schlägt dann einmal fehl. In dem Fall einfach erneut laufen lassen.
-- **Website-Vorschau lokal:** `cd website && LAUNCH_MODE=waitlist WEB_APP_URL= node build.mjs`, dann `dist/` mit `python3 -m http.server 4399 -d dist` ausliefern.
-- Die Live-Seite bringmove.de ist aus der Cloud-Umgebung meist **nicht erreichbar** (Proxy). Live-Prüfungen macht der Eigentümer auf seinem Handy.
+## 5. Demo und Website-Vorschau
+- **Demo-App:** https://claude.ai/artifact/1hc2V87MzEgNX2LjZoy9tR (Slug `05ab560a-3c92-4066-b22f-16d5cc13d166`)
+- **Website-Vorschau:** https://claude.ai/artifact/DJ98i2zr8baVkUG2SyurKv (Slug `639251f0-c3de-42a2-9aff-33def7d8652d`)
+- Beide gehören dem Konto, das sie angelegt hat, und sind **privat**. Ein anderes Claude-Konto kann sie nicht ändern und vermutlich auch nicht öffnen. Dann einmal **neu anlegen**:
+  1. App: `node demo/build.mjs` im Hauptordner, alle Dateien aus `demo/dist` mit `publish_files` ohne Slug, Titel „BringMove App – neues Design (Demo)“.
+  2. Website: `cd website && LAUNCH_MODE=waitlist WEB_APP_URL= node build.mjs && LAUNCH_MODE=waitlist node scripts/preview.mjs`, alle Dateien aus `website/preview`.
+  3. Neue Links und Slugs hier eintragen und dem Eigentümer schicken. Bei späteren Updates die neue `js/entry-*.js` hochladen und die alte entfernen.
+- In der Demo sind E-Mail- und SMS-Bestätigung ausgeschaltet, Daten liegen nur im Browser. Kunde und Kurier lassen sich im selben Browser nacheinander testen.
 
-## 6. Werbeplan Darmstadt (mit dem Eigentümer besprochen)
+## 6. Technik-Hinweise
+- **GitHub:** Das neue Konto braucht Zugriff auf `niklaschrstnsn-lgtm/bringmove` (dasselbe GitHub-Konto verbinden).
+- **Migrationen:** letzte ist `2026-12-22-02-snippet-refund`. Neue immer ans Ende, bestehende nie ändern.
+- **Klicktests:** nur ein Lauf gleichzeitig (Ports 4310/4311). Bleibt ein Server hängen, nur den eigenen Prozess beenden.
+- **Gesperrte Seiten:** bringmove.de, docs.expo.dev und docs.mollie.com sind aus der Cloud-Umgebung meist nicht erreichbar. Live-Prüfungen macht der Eigentümer am Handy.
+- `backend/test/listing.test.ts` hängt selten von der Uhrzeit ab. Schlägt er einmal fehl, erneut laufen lassen.
+
+## 7. Werbeplan Darmstadt (Anfang Dezember besprochen)
+
+> **Vor dem Schalten Texte anpassen:** „Geprüfte Fahrer“ und „Festpreis vorher“ passen nicht mehr. Jetzt gilt „Kuriere aus deiner Region“ und „Gesamtpreis vor der Buchung“. Keine Werbung für den Marktplatz (kommt später).
 
 **Budget**
 - Erst normal posten.

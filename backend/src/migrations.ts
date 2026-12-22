@@ -585,6 +585,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec('UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL, street = NULL, heading = NULL, speed = NULL');
     },
   },
+  {
+    // Zahlung beim Buchen, Freigabe nach dem PIN: unveränderten Textbaustein „Storno kostenlos“ angleichen (eigene Fassungen des Teams bleiben)
+    id: '2026-12-22-02-snippet-refund',
+    up: db => { db.prepare('UPDATE canned_responses SET body = replace(body, ?, ?)').run('Die vorgemerkte Zahlung wird dann freigegeben.', 'Du bekommst dann den vollen Betrag zurück.'); },
+  },
 ];
 
 export function runMigrations(db: Db) {

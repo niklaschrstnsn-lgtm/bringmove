@@ -480,7 +480,7 @@
       const tab = (v, l) => el('button', { class: st === v ? 'on' : null, onclick: () => { views.payments.st = v; render(); } }, l);
       return [el('h1', {}, 'Kundenzahlungen'),
         list.some(p => p.test) ? el('p', { class: 'note' }, 'Testmodus: Diese Zahlungen sind nicht echt – es wird kein Geld eingezogen oder erstattet.') : null,
-        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('authorized', 'Vorgemerkt'), tab('captured', 'Bezahlt'), tab('refunded', 'Erstattet'), tab('released', 'Freigegeben')),
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('authorized', 'Wartet auf Übergabe'), tab('captured', 'Freigegeben'), tab('refunded', 'Erstattet'), tab('released', 'Storniert')),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Kunde', 'Betrag', 'Status', 'Datum', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(p => el('tr', {}, el('td', {}, el('a', { href: '#/orders/' + p.orderId }, p.title)), el('td', {}, p.customer), el('td', {}, euro(Math.round(p.amount * 100))),
             el('td', {}, pill(p.label, C[p.status]), p.test ? el('div', { class: 'muted small' }, 'Testzahlung') : null), el('td', { class: 'small' }, fmt(p.at)),

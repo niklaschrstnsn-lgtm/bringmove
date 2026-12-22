@@ -78,8 +78,9 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 2. Vom Lieferpreis behält BringMove **8 % Provision** ein, die der Kurier trägt. Der Kurier sieht vor jedem Angebot, was er bekommt.
    Es gilt der Satz, der bei der Buchung angezeigt wurde.
 3. **Trinkgeld** ist freiwillig und geht ohne Abzug an den Kurier.
-4. Zahlung und Auszahlung laufen über [ZAHLUNGSDIENSTLEISTER: Mollie B.V., geplant – noch nicht angebunden]. Der Betrag wird beim
-   Buchen vorgemerkt und nach bestätigter Übergabe eingezogen. Wird vor der Abholung storniert, wird alles freigegeben.
+4. Zahlung und Auszahlung laufen über [ZAHLUNGSDIENSTLEISTER: Mollie B.V., geplant – noch nicht angebunden]. Der Auftraggeber
+   bezahlt den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird nach Bestätigung durch den Übergabe-PIN freigegeben. Wird vor der
+   Abholung storniert, erhält der Auftraggeber den vollen Betrag zurück.
    ⚠ Offen: weitere Erstattungsfälle; aufsichtsrechtliche Prüfung (ZAG).
 5. ⚠ Offen: Umsatzsteuer auf Servicegebühr und Provision / Kleinunternehmerregelung (§ 19 UStG) – „[USt-HINWEIS]“ erst nach
    Rücksprache mit dem Steuerberater.
@@ -215,17 +216,21 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 Stand Code: `PAYMENT_PROVIDER=test` (Testzahlung, kein Geld). `PAYMENT_PROVIDER=mollie` antwortet bis zum Anschluss mit
 „Bezahlung noch nicht eingerichtet“ (503) – es gibt **keinen** stillen Rückfall auf Testgeld.
 
-1. **Buchen** („Zahlungspflichtig buchen“): Mollie-Zahlung über Lieferpreis + 2,99 € wird vorgemerkt.
-2. **Übergabe:** Nach dem 4-stelligen Übergabe-PIN wird eingezogen und aufgeteilt (Mollie Connect): Lieferpreis minus 8 % an den Kurier,
-   8 % + 2,99 € an BringMove. Kuriere brauchen dafür ein geprüftes Konto bei Mollie.
-3. **Trinkgeld:** eigene Zahlung, 100 % an den Kurier.
-4. **Storno vor der Abholung oder Sperre durch das Team:** Vormerkung wird freigegeben.
+**Entscheidung Eigentümer 22.12.2026:** beim Buchen einziehen, nach dem Übergabe-PIN freigeben. Eine reine Vormerkung scheidet aus: Laut
+Mollie-Doku (nur Suchauszüge gelesen) verfällt sie bei Visa und American Express nach 7 Tagen, gebucht wird bis zu 14 Tage im Voraus.
 
-⚠ **Vormerkung passt nicht zu allen Terminen (22.12.2026, laut Mollie-Doku, nur Suchauszüge gelesen):** Bei Visa und American Express verfällt eine Vormerkung nach
-7 Tagen, bei Mastercard nach 30. Buchen kann man bis zu 14 Tage im Voraus. Vor dem Anschluss entscheiden: entweder beim Buchen einziehen und bei Mollie
-zurückhalten („Delayed Routing“, Aufteilung bis 90 Tage nach der Zahlung) oder kürzer im Voraus buchen lassen. Danach alle Texte „vorgemerkt“ prüfen.
-Wann das Geld beim Kurier ankommt, hängt bei Mollie von der Zahlungsart und dem Auszahlungsplan seines Mollie-Kontos ab. Deshalb nennt kein Text eine feste Frist.
-Quellen: https://docs.mollie.com/docs/place-a-hold-for-a-payment, https://docs.mollie.com/docs/delayed-routing
+1. **Buchen** („Zahlungspflichtig buchen“): Mollie zieht Lieferpreis + 2,99 € ein, der Betrag bleibt zunächst ungeteilt („Delayed Routing“, bis 90 Tage).
+2. **Übergabe:** Nach dem 4-stelligen Übergabe-PIN wird aufgeteilt: Lieferpreis minus 8 % an das Mollie-Konto des Kuriers,
+   8 % + 2,99 € an BringMove. Kuriere brauchen dafür ein geprüftes Konto bei Mollie. Wann das Geld auf ihrem Bankkonto ankommt, hängt von
+   der Zahlungsart und dem Auszahlungsplan ihres Mollie-Kontos ab. Deshalb nennt kein Text eine feste Frist.
+3. **Trinkgeld:** eigene Zahlung, 100 % an den Kurier.
+4. **Storno vor der Abholung oder Sperre durch das Team:** volle Erstattung, auch der Servicegebühr.
+
+Quellen: https://docs.mollie.com/docs/delayed-routing, https://docs.mollie.com/docs/place-a-hold-for-a-payment
+
+⚠ Mit Mollie und Anwalt klären: Ist das Zurückhalten beim Zahlungsdienst reguläres Delayed Routing oder eine Verwahrung/Treuhand, und darf
+BringMove es so ohne eigene Erlaubnis (ZAG)? Bis dahin kein Text mit „Treuhand“. Was passiert mit Beträgen, die nach 90 Tagen noch nicht
+aufgeteilt sind (laut Doku fallen sie an die Plattform)? Wer trägt die Mollie-Gebühren bei Storno und Erstattung?
 
 ⚠ Offen: Wer trägt die Mollie-Gebühren? Umsatzsteuer, Erstattungsfälle, PStTG.
 

@@ -1,5 +1,7 @@
 # BringMove – Projektstand & Bestandsaufnahme
 
+> **Achtung:** Diese Bestandsaufnahme ist vom 06.12.2026. Der aktuelle Stand steht in `docs/UEBERGABE.md` (22.12.2026).
+
 Stand: 06.12.2026 · Pflege: CEO-Sitzung (Claude Code). Diese Datei ist der Einstieg für jede neue Sitzung – zusammen mit `CLAUDE.md`, `HUMAN_TASKS.md`, `docs/ROADMAP.md` und dem langfristigen Plan `docs/MASTERPLAN.md` (Kauf-/Verkaufs-/Transportplattform, freigegeben 06.12.2026).
 
 ## Wiederaufnahme in einer neuen Sitzung
