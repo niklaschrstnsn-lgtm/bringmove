@@ -57,7 +57,8 @@ export function cents(a: Amount | { currency: string; value: string }): number {
 }
 
 /* ---------- Transport ---------- */
-export type MollieRequest = { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; path: string; body?: Record<string, unknown>; idempotencyKey?: string; token?: string };
+/** path beginnt mit /v2/… (API) oder /oauth2/… (Token-Tausch). token = anderer Bearer (z. B. Zugriffstoken eines Kurierkontos), basic = OAuth-Client-Zugangsdaten */
+export type MollieRequest = { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; path: string; body?: Record<string, unknown>; idempotencyKey?: string; token?: string; basic?: string };
 export type MollieResponse = { status: number; json: any };
 export type MollieTransport = (req: MollieRequest) => Promise<MollieResponse>;
 
@@ -69,11 +70,11 @@ export class MollieError extends Error {
   }
 }
 
-const API = 'https://api.mollie.com/v2';
+const API = 'https://api.mollie.com';
 const httpTransport: MollieTransport = async req => {
   const key = req.token ?? config.mollie.apiKey;
-  if (!key) throw new MollieError(0, 'no_key', 'Kein Mollie-Schlüssel gesetzt.', false);
-  const headers: Record<string, string> = { authorization: `Bearer ${key}`, accept: 'application/hal+json' };
+  if (!req.basic && !key) throw new MollieError(0, 'no_key', 'Kein Mollie-Schlüssel gesetzt.', false);
+  const headers: Record<string, string> = { authorization: req.basic ? `Basic ${req.basic}` : `Bearer ${key}`, accept: 'application/hal+json' };
   if (req.body) headers['content-type'] = 'application/json';
   if (req.idempotencyKey) headers['idempotency-key'] = req.idempotencyKey;
   let r: Response;
@@ -109,12 +110,45 @@ export type MolliePayment = { id: string; status: 'open' | 'pending' | 'authoriz
 
 export const molliePayments = {
   create: (b: { amountCents: number; description: string; redirectUrl: string; webhookUrl: string; metadata: Record<string, string> }, idempotencyKey: string) =>
-    mollieCall<MolliePayment>({ method: 'POST', path: '/payments', idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), redirectUrl: b.redirectUrl, webhookUrl: b.webhookUrl, metadata: b.metadata } }),
-  get: (id: string) => mollieCall<MolliePayment>({ method: 'GET', path: `/payments/${encodeURIComponent(id)}` }),
+    mollieCall<MolliePayment>({ method: 'POST', path: '/v2/payments', idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), redirectUrl: b.redirectUrl, webhookUrl: b.webhookUrl, metadata: b.metadata } }),
+  get: (id: string) => mollieCall<MolliePayment>({ method: 'GET', path: `/v2/payments/${encodeURIComponent(id)}` }),
   /** Verzögerte Weiterleitung (Delayed Routing): erst nach „paid“, Ziel muss verbunden und geprüft sein */
   route: (paymentId: string, b: { amountCents: number; organizationId: string; description: string }, idempotencyKey: string) =>
-    mollieCall<{ id: string; amount: Amount }>({ method: 'POST', path: `/payments/${encodeURIComponent(paymentId)}/routes`, idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), destination: { type: 'organization', organizationId: b.organizationId } } }),
+    mollieCall<{ id: string; amount: Amount }>({ method: 'POST', path: `/v2/payments/${encodeURIComponent(paymentId)}/routes`, idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), destination: { type: 'organization', organizationId: b.organizationId } } }),
   /** Erstattung. reverseRouting nur, wenn im Fall endgültig „Verantwortung Kurier“ entschieden ist (Eigentümer 22.12.2026) */
   refund: (paymentId: string, b: { amountCents: number; description: string; reverseRouting: boolean }, idempotencyKey: string) =>
-    mollieCall<{ id: string; status: string; amount: Amount }>({ method: 'POST', path: `/payments/${encodeURIComponent(paymentId)}/refunds`, idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), ...(b.reverseRouting ? { reverseRouting: true } : {}) } }),
+    mollieCall<{ id: string; status: string; amount: Amount }>({ method: 'POST', path: `/v2/payments/${encodeURIComponent(paymentId)}/refunds`, idempotencyKey, body: { amount: eur(b.amountCents), description: b.description.slice(0, 255), ...(b.reverseRouting ? { reverseRouting: true } : {}) } }),
+};
+
+/* ---------- Kurierkonten (Schritt 3): Client Links + OAuth ----------
+ * Ablauf: BringMove legt mit einem erweiterten Zugriffstoken (MOLLIE_ACCESS_TOKEN, Recht clients.write) einen Client Link an
+ * → Kurier richtet sein Konto bei Mollie ein und erlaubt der BringMove-App den Zugriff → Mollie leitet mit `code` und `state`
+ * auf /api/mollie/oauth/callback zurück → Code gegen Zugriffs- und Erneuerungstoken tauschen (OAuth-Client-Zugangsdaten)
+ * → Konto-ID und Prüfstand bei Mollie abfragen. Erneuerungstoken nur verschlüsselt speichern. */
+export const MOLLIE_SCOPES = 'onboarding.read onboarding.write organizations.read';
+export const mollieRedirectUri = () => `${config.publicUrl}/api/mollie/oauth/callback`;
+
+/** Was für die Kurierkonten fehlt (leer = alles da). Fehlt etwas, ist die Einrichtung in der App aus – der Server startet trotzdem. */
+export function connectMissing(c = config.mollie): string[] {
+  const m: string[] = [];
+  if (!/^app_[A-Za-z0-9]{10,}$/.test(c.clientId)) m.push('MOLLIE_CLIENT_ID');
+  if (c.clientSecret.length < 16) m.push('MOLLIE_CLIENT_SECRET');
+  if (!/^access_[A-Za-z0-9]{10,}$/.test(c.accessToken)) m.push('MOLLIE_ACCESS_TOKEN');
+  return m;
+}
+const clientBasic = () => btoa(`${config.mollie.clientId}:${config.mollie.clientSecret}`);
+
+export type MollieTokens = { access_token: string; refresh_token: string; expires_in: number; scope?: string };
+export type MollieOnboarding = { status: 'needs-data' | 'in-review' | 'completed'; canReceivePayments: boolean; canReceiveSettlements: boolean; _links?: { dashboard?: { href: string } } };
+
+export const mollieConnect = {
+  /** Neues Mollie-Konto vorausgefüllt anlegen; Antwort enthält den Link, an den BringMove noch client_id, state und scope hängt */
+  clientLink: (b: { owner: { email: string; givenName: string; familyName: string; locale: string }; name: string; address: { streetAndNumber: string; postalCode: string; city: string; country: string } }, idempotencyKey: string) =>
+    mollieCall<{ id: string; _links: { clientLink: { href: string } } }>({ method: 'POST', path: '/v2/client-links', token: config.mollie.accessToken, idempotencyKey, body: b }),
+  exchangeCode: (code: string) =>
+    mollieCall<MollieTokens>({ method: 'POST', path: '/oauth2/tokens', basic: clientBasic(), body: { grant_type: 'authorization_code', code, redirect_uri: mollieRedirectUri() } }),
+  refresh: (refreshToken: string) =>
+    mollieCall<MollieTokens>({ method: 'POST', path: '/oauth2/tokens', basic: clientBasic(), body: { grant_type: 'refresh_token', refresh_token: refreshToken, redirect_uri: mollieRedirectUri() } }),
+  organization: (accessToken: string) => mollieCall<{ id: string; name?: string }>({ method: 'GET', path: '/v2/organizations/me', token: accessToken }),
+  onboarding: (accessToken: string) => mollieCall<MollieOnboarding>({ method: 'GET', path: '/v2/onboarding/me', token: accessToken }),
 };

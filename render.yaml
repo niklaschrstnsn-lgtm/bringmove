@@ -29,6 +29,7 @@ services:
       # Mollie Connect (Eigentümer 22.12.2026, HUMAN_TASKS.md H-01): nur im Dashboard eintragen, nie ins Repo.
       #   MOLLIE_API_KEY = test_… (live_… lässt den Server nicht starten, solange die Echtgeld-Sperre im Code zu ist)
       #   MOLLIE_CLIENT_ID / MOLLIE_CLIENT_SECRET = OAuth-App für die Kurierkonten
+      #   MOLLIE_ACCESS_TOKEN = erweiterter Zugriffstoken (access_…, Recht clients.write) für die Client Links der Kurierkonten
       #   PAYMENT_PROVIDER erst auf „mollie“ stellen, wenn Schritt 4 (Bezahlseite) gemergt ist – vorher ist Buchen damit gesperrt.
       # Konten ohne Handynummer-Pflicht: E-Mail-Adressen mit Komma getrennt (nur im Dashboard eintragen, das Repo ist öffentlich)
       - { key: PHONE_EXEMPT_EMAILS, sync: false }

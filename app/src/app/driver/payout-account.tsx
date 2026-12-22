@@ -1,7 +1,7 @@
-/* Auszahlungskonto verbinden: Kontoinhaber + IBAN, Bestätigung mit Passwort */
+/* Auszahlungskonto: mit Mollie (me.driver.payoutAccount.required) das Mollie-Konto, sonst wie bisher Kontoinhaber + IBAN mit Passwort */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Field, HeaderSub, Icon, IconFill, Info, Screen, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
@@ -9,6 +9,7 @@ import { useMe } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { get, type Earnings } from '@/lib/api';
 import { api } from '@/lib/api';
+import { MollieAccount } from '@/components/MollieAccount';
 
 /** IBAN in 4er-Blöcken anzeigen */
 const fmt = (s: string) => s.replace(/\s+/g, '').toUpperCase().replace(/(.{4})/g, '$1 ').trim();
@@ -20,6 +21,14 @@ function ibanOk(raw: string) {
 }
 
 export default function PayoutAccount() {
+  const me = useMe();
+  const { mollie } = useLocalSearchParams<{ mollie?: string }>();
+  // Mit Mollie: kein IBAN-Formular bei BringMove – das Bankkonto liegt bei Mollie (Eigentümer 22.12.2026)
+  if (me.driver?.payoutAccount?.required || me.driver?.payoutAccount?.viaCompany) return <Screen header={<HeaderSub title="Auszahlungskonto" />}><MollieAccount result={mollie} /></Screen>;
+  return <IbanAccount />;
+}
+
+function IbanAccount() {
   const me = useMe();
   const e = useQuery({ queryKey: ['earnings', 0], queryFn: () => get<Earnings>('/driver/earnings') });
   const [holder, setHolder] = useState(me.company?.name ?? `${me.firstName} ${me.lastName}`);

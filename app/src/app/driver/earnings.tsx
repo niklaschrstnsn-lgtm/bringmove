@@ -13,6 +13,7 @@ import { dmy, isoToDmy, money } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { PAYMENT_MODEL } from '@/lib/fees';
 import { ContactCheck } from '@/components/ContactCheck';
+import { mollieStatusText } from '@/components/MollieAccount';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -66,6 +67,7 @@ export default function EarningsScreen() {
   const [week, setWeek] = useState(0);
   const q = useQuery({ queryKey: ['earnings', week], queryFn: () => get<Earnings>(`/driver/earnings?week=${week}`), refetchInterval: 15000 });
   const { me } = useSession();
+  const mollie = me?.driver?.payoutAccount; // mit Mollie: kein „Jetzt auszahlen“ und kein IBAN-Konto bei BringMove
   const { run, busy } = useAction();
   const [confirm, setConfirm] = useState(false);
   const [dispute, setDispute] = useState<Claim | null>(null);
@@ -124,11 +126,13 @@ export default function EarningsScreen() {
           {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
           {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
           {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
+          {mollie?.required ? <T size={13.5} color="#DCE6FF">Dein Anteil wird nach dem Übergabe-PIN über Mollie an dich weitergeleitet.</T> : <>
           <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
           {!e.account ? <T size={13} color="#DCE6FF" center>Verbinde zuerst dein Bankkonto.</T>
             : !running && e.available < e.minPayout ? <T size={13} color="#DCE6FF" center>Auszahlungen ab {money(e.minPayout)} möglich.</T> : null}
+          </>}
         </View>
       </FadeIn>
 
@@ -152,8 +156,10 @@ export default function EarningsScreen() {
       <FadeIn delay={80}>
         <Card onPress={() => router.push('/driver/payout-account')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
           <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={24} color={C.blue} /></View>
+          {mollie?.required || mollie?.viaCompany ? <><View style={{ flex: 1 }}><T w="bold" color={C.navy}>Auszahlungskonto bei Mollie</T><T size={13} color={C.muted}>{mollieStatusText(mollie)}</T></View><Icon name="right" size={20} /></> : <>
           <View style={{ flex: 1 }}>{e.account ? <><T w="bold" color={C.navy}>{e.account.iban}</T><T size={13} color={C.muted}>{e.account.holder}</T></> : <><T w="bold" color={C.navy}>Bankkonto verbinden</T><T size={13} color={C.muted}>Für Auszahlungen per SEPA-Überweisung</T></>}</View>
           {e.account ? <T w="semibold" size={14} color={C.blue}>Ändern</T> : <Icon name="right" size={20} />}
+          </>}
         </Card>
       </FadeIn>
 
