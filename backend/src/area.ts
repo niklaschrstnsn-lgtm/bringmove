@@ -1,9 +1,9 @@
-/* Einsatzgebiet der Fahrer: Standort (Stadtteil oder aktueller GPS-Standort) und Umkreis in km.
+/* Einsatzgebiet der Fahrer: gewählte PLZ und Umkreis in km. Der GPS-Standort zählt hier bewusst nie (Vorgabe Eigentümer 22.12.2026, location.ts).
  * - Der Markt zeigt standardmäßig nur Aufträge im Umkreis (mit Entfernung), auf Wunsch alle.
  * - Neue Anfragen und wieder frei gewordene Aufträge werden nur Fahrern im Umkreis gemeldet:
  *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist –
  *   und nur, wenn Tag und Zeitfenster zur Verfügbarkeit des Fahrers passen (availability.ts). */
-import { all, one, run, now, type Row } from './db.ts';
+import { all, one, run, type Row } from './db.ts';
 import { place, km, fail } from './domain.ts';
 import { notify } from './messaging.ts';
 import { config } from './config.ts';
@@ -12,16 +12,14 @@ import { fittingModes, tripKmOf } from './modes.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25, 50];
-const FRESH_GPS = 30 * 60_000;
 
 export type Area = { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean };
 export function areaOf(d: Row): Area {
   return { baseZip: d.base_zip ?? null, baseDistrict: d.base_zip ? place(d.base_zip)?.name ?? null : null, radiusKm: d.radius_km ?? 10, notifyOffline: !!d.notify_offline };
 }
 
-/** Bezugspunkt: frischer GPS-Standort (online), sonst gewählter Stadtteil, sonst keiner (= keine Einschränkung) */
+/** Bezugspunkt: gewählte PLZ, sonst keiner (= keine Einschränkung) */
 export function basePoint(d: Row): { lat: number; lng: number } | null {
-  if (d.online && d.lat != null && now() - (d.location_at ?? 0) < FRESH_GPS) return { lat: d.lat, lng: d.lng };
   const z = d.base_zip && place(d.base_zip);
   return z ? { lat: z.lat, lng: z.lng } : null;
 }

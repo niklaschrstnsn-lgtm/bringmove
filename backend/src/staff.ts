@@ -1,6 +1,7 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import { endSharingOf } from './location.ts';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
@@ -501,6 +502,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       fail(409, 'active_ride', 'Das Konto hat eine laufende Fahrt. Bitte zuerst die Fahrt klären (Ticket), dann sperren.');
     tx(() => {
       run('UPDATE users SET blocked_at = ?, blocked_reason = ? WHERE id = ?', now(), reason, uid);
+      endSharingOf(uid, 'finished');
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid);
       run('UPDATE drivers SET online = 0 WHERE user_id = ?', uid);
       run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE driver_id = ? AND status = 'pending'`, now(), uid);

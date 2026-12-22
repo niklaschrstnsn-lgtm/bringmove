@@ -47,6 +47,7 @@ export default function Profile() {
         <Row icon="bell" label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />
         <Row icon="lock" label="Passwort" onPress={() => router.push('/password')} />
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
+        {me?.role === 'driver' && <Row icon="pin" label="Live-Standort & Datenschutz" value={d?.locationSharing ? 'Aktiv' : 'Aus'} onPress={() => router.push('/driver/location')} />}
         {me?.role === 'customer' && <>
           <Row icon="pin" label={<T size={15.5} color={C.greyText}>Gespeicherte Adressen</T>} right={<Soon long />} />
           <Row icon="card" label={<T size={15.5} color={C.greyText}>Zahlungsarten</T>} right={<Soon long />} />

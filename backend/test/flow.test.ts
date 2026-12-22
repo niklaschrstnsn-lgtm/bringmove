@@ -101,10 +101,13 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [p1, p2] });
   assert.equal(r.body.status, 'in_transit'); assert.equal(r.body.drop.street, 'Frankfurter Landstraße 88');
   r = await call('GET', `/orders/${oid}/track`, c); assert.ok(r.body.eta > Date.now());
-  // Live-Verfolgung: Position mit Straße, Wegpunkte, Restzeit; Fremde sehen nichts
-  await call('POST', '/driver/location', d, { lat: 49.865, lng: 8.652, street: 'Heidelberger Straße', heading: 10, speed: 8 });
+  // Live-Verfolgung: nur mit Freigabe des Kuriers (Einzelheiten in location.test.ts); Fremde sehen nichts
+  assert.equal(r.body.driverPosition, null); assert.equal(r.body.sharing, false);
+  const consent = (await call('GET', '/driver/location-sharing', d)).body.consent;
+  assert.equal((await call('POST', `/orders/${oid}/location-sharing`, d, { share: true, version: consent.version })).status, 200);
+  await call('POST', '/driver/location', d, { lat: 49.86512, lng: 8.65234, heading: 10 });
   r = await call('GET', `/orders/${oid}/track`, c);
-  assert.equal(r.body.street, 'Heidelberger Straße'); assert.equal(r.body.speedKmh, 29); assert.equal(r.body.trail.length, 1);
+  assert.deepEqual(r.body.driverPosition, { lat: 49.865, lng: 8.652 }); assert.equal(r.body.sharing, true);
   assert.ok(r.body.remainingMin >= 1); assert.equal(r.body.etaSource, 'estimate'); assert.equal(r.body.target, 'drop'); assert.ok(r.body.drop.lat);
   assert.equal((await call('GET', `/orders/${oid}/track`, d2)).status, 404);
 
@@ -123,9 +126,9 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.equal(r.body.fee, 2.25); assert.equal(r.body.net, 20.25); assert.equal(r.body.role, 'provider');
   assert.equal((await call('GET', `/orders/${oid}/receipt`, d2)).status, 404);
 
-  // Nach der Zustellung sind die Wegpunkte gelöscht
-  await call('POST', '/driver/location', d, { lat: 49.87, lng: 8.65 });
-  assert.equal(one('SELECT COUNT(*) n FROM ride_track WHERE order_id = ?', oid)!.n, 0);
+  // Nach der Zustellung nimmt der Server keinen Standort mehr an
+  assert.equal((await call('POST', '/driver/location', d, { lat: 49.87, lng: 8.65 })).body.active, false);
+  assert.equal(one('SELECT COUNT(*) n FROM location_shares WHERE lat IS NOT NULL')!.n, 0);
 
   // E-Mail zum Ereignis: Kunde bekommt „Auftrag abgeschlossen“ mit Auftragsdaten
   const mail = one(`SELECT * FROM email_outbox WHERE to_email = 'kunde@test.de' AND template = 'event' AND subject = 'Auftrag abgeschlossen'`);

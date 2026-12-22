@@ -5,6 +5,7 @@
  *   - Abholung: neuen Termin vereinbaren (Fahrer bleibt) oder kostenlos stornieren (Zahlung wird freigegeben)
  *   - Übergabe: neuen Liefertermin vereinbaren; alles Weitere klärt der Support
  * Über eine Anfahrtspauschale für den Fahrer entscheidet der Support im Fall (keine Automatik). */
+import { endSharingFor } from './location.ts';
 import { one, run, tx, now, type Row } from './db.ts';
 import { fail, str, slotAvailable } from './domain.ts';
 import { canDrive } from './team.ts';
@@ -41,6 +42,7 @@ export function reportIssue(auth: Auth, orderId: string, b: Record<string, any>)
     run('UPDATE orders SET issue_stage = ?, issue_reason = ?, issue_note = ?, issue_at = ?, issue_resolved_at = NULL, issue_case_id = ? WHERE id = ?', stage, reason, note || null, now(), cid, orderId);
     run('INSERT INTO cases (id, user_id, order_id, type, description, created_at, updated_at, priority, category) VALUES (?,?,?,?,?,?,?,?,?)', cid, auth.userId, orderId,
       stage === 'pickup' ? 'Abholung nicht möglich' : 'Übergabe nicht möglich', `${label}${note ? ` – ${note}` : ''}`, now(), now(), stage === 'delivery' ? 'high' : 'normal', 'Auftrag');
+    endSharingFor(orderId, 'issue');
     photoIds.forEach(pid => run('INSERT INTO case_photos (case_id, upload_id) VALUES (?,?)', cid, pid));
     run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Vom Fahrer gemeldet', now());
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `${stage === 'pickup' ? 'Abholung' : 'Übergabe'} nicht möglich: ${label} (Fall ${cid})`, now());

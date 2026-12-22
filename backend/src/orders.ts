@@ -25,6 +25,7 @@ import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
+import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
@@ -37,23 +38,8 @@ export type OrderEvent = 'picked_up' | 'delivered' | 'cancelled' | 'expired' | '
 export const orderListeners: ((o: Row, what: OrderEvent) => void)[] = [];
 export function emitOrder(orderId: string, what: OrderEvent) { const o = one('SELECT * FROM orders WHERE id = ?', orderId); if (o) for (const l of orderListeners) { try { l(o, what); } catch (e) { console.error('orderListener:', (e as Error).message); } } }
 
-/** Datenschutz: Standort des Fahrers nach der Fahrt löschen (wenn er keine weitere laufende Fahrt hat) */
-const ACTIVE_RIDE = `status IN ('confirmed','at_pickup','in_transit','at_dropoff')`;
-export function forgetLocation(uid: string | null | undefined) {
-  if (!uid) return;
-  const busy = one(`SELECT 1 FROM orders WHERE ${ACTIVE_RIDE} AND (driver_id = ? OR assigned_driver_id = ?)`, uid, uid);
-  if (!busy) run('UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL WHERE user_id = ?', uid);
-}
-orderListeners.push((o, what) => {
-  if (what !== 'delivered' && what !== 'cancelled') return;
-  forgetLocation(o.driver_id); if (o.assigned_driver_id) forgetLocation(o.assigned_driver_id);
-});
-/** Job: Standorte ohne laufende Fahrt, die älter als 24 Stunden sind, löschen */
-export function cleanupLocations() {
-  return run(`UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL WHERE lat IS NOT NULL AND location_at < ?
-    AND user_id NOT IN (SELECT driver_id FROM orders WHERE ${ACTIVE_RIDE} AND driver_id IS NOT NULL)
-    AND user_id NOT IN (SELECT assigned_driver_id FROM orders WHERE ${ACTIVE_RIDE} AND assigned_driver_id IS NOT NULL)`, now() - 86400_000);
-}
+/** Datenschutz: Mit Zustellung oder Storno endet der Live-Standort, die Position wird gelöscht (location.ts) */
+orderListeners.push((o, what) => { if (what === 'delivered' || what === 'cancelled') endSharingFor(o.id, 'finished'); });
 
 export function driverPublic(uid: string) {
   const u = one('SELECT u.id, u.first_name, u.last_name, d.vehicle_type, d.vehicle_plate, d.vehicle_model, d.vehicle_custom, d.vehicle_area, d.modes FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', uid);
@@ -122,6 +108,8 @@ export function orderView(o: Row, auth: Auth) {
     // Wunschpreis als Lieferpreis (ohne Servicegebühr); Kunde sieht in der App zusätzlich den Endpreis
     wishPrice: o.wish_price_cents == null ? null : o.wish_price_cents / 100,
     tip: o.status === 'delivered' && (isOwner || isDriver || auth.role === 'admin') ? tipOf(o.id) : null,
+    // Live-Standort: ob er für diesen Auftrag geteilt wird – nur für Kunde und den Kurier, der fährt
+    ...(o.status === 'in_transit' && (isOwner || rideDriverId(o) === auth.userId) ? { locationSharing: !!activeShare(o) } : {}),
   };
   if (isOwner || auth.role === 'admin') {
     Object.assign(base, {
@@ -597,7 +585,7 @@ export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any
 }
 export function arriveDropoff(auth: Auth, orderId: string) {
   const o = ownRide(auth, orderId, ['in_transit']);
-  run(`UPDATE orders SET status = 'at_dropoff', at_dropoff_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Kurier am Lieferort');
+  run(`UPDATE orders SET status = 'at_dropoff', at_dropoff_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Kurier am Lieferort'); endSharingFor(orderId, 'arrived');
   notify(o.customer_id, { type: 'at_dropoff', title: 'Übergabe bestätigen', body: `${userName(auth.userId)} ist am Lieferort. Prüfe deinen Gegenstand und zeige dann den Code.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
   return getOrder(orderId);
 }
@@ -647,18 +635,16 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
 
 /* ---------- Live-Standort / ETA ---------- */
 export function trackInfo(o: Row) {
-  const d = o.driver_id ? one('SELECT lat, lng, location_at FROM drivers WHERE user_id = ?', rideDriverId(o)) : null;
+  const pos = sharedPosition(o); // nur mit Freigabe des Kuriers für diesen Auftrag
   const target = ['in_transit', 'at_dropoff'].includes(o.status) ? place(o.drop_zip)! : place(o.pickup_zip)!;
   const start = place(o.pickup_zip)!;
-  const fresh = d?.lat != null && now() - d.location_at < 10 * 60_000;
-  const pos = fresh ? { lat: d!.lat, lng: d!.lng } : null;
   let eta: number | null = null, progress = 0;
   if (o.status === 'in_transit') {
     const total = km(start, target) || 1;
     if (pos) { const rest = km(pos, target); eta = now() + etaMinutes(rest) * 60_000; progress = Math.max(0, Math.min(0.97, 1 - rest / total)); }
     else { const mins = etaMinutes(total); eta = (o.pickup_at ?? now()) + mins * 60_000; progress = Math.max(0.05, Math.min(0.95, (now() - o.pickup_at) / (mins * 60_000))); }
   } else if (o.status === 'at_dropoff' || o.status === 'delivered') progress = 1;
-  return { status: o.status, eta, progress, driverPosition: pos, from: start, to: target, locationAt: fresh ? d!.location_at : null };
+  return { status: o.status, eta, progress, driverPosition: pos ? { lat: pos.lat, lng: pos.lng } : null, heading: pos?.heading ?? null, from: start, to: target, locationAt: pos?.at ?? null };
 }
 
 export const isActive = (s: string) => ACTIVE.includes(s);

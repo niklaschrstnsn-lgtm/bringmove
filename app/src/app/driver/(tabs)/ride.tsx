@@ -8,25 +8,21 @@ import { Button, Card, Chip, Empty, HeaderMain, Icon, IconFill, Info, Loading, M
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { useRideLocation } from '@/lib/location';
+import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Order } from '@/lib/api';
 import { hm, money, carryShort, carryLong, isoDate, nb } from '@/lib/format';
-import { LocationCard } from './index';
 
 const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
 export default function Ride() {
   const { me } = useSession();
   const q = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), refetchInterval: 5000 });
   const r = q.data?.ride;
-  // Standort erst am Tag der Fahrt (bzw. sobald sie begonnen hat)
   const today = !!r && (r.status !== 'confirmed' || r.window.date <= isoDate());
-  const loc = useRideLocation(today);
   const { run, busy } = useAction();
   const [cancel, setCancel] = useState(false); const [reason, setReason] = useState(REASONS[0]);
   const header = <HeaderMain role="driver" />;
   if (q.isLoading) return <Screen header={header}><Loading /></Screen>;
   if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Lieferfahrt" text={me?.employer ? `Sobald dir ${me.employer.name} eine Lieferfahrt zuteilt, findest du sie hier.` : 'Sobald ein Kunde dein Angebot annimmt, findest du die Lieferfahrt hier.'}>{!me?.employer && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} />}</Empty></Screen>;
-  if (today && loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
   const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
   const flow = (
     <View style={{ gap: 4 }}>
@@ -72,6 +68,7 @@ export default function Ride() {
         <Chip label={`Abholung bestätigt · ${hm(r.times.pickup!)} Uhr`} big wide />
         <View style={{ gap: 4 }}><T w="bold" size={21} color={C.navy}>Lieferung</T><T size={17}>{r.drop.street},{'\n'}{r.drop.zip} {r.drop.district}</T>{!!r.notes && <T size={13} color={C.muted}>{r.notes}</T>}</View>
         {r.status === 'in_transit' ? <Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /> : <Button label="Übergabe bestätigen" onPress={() => router.push(`/driver/drop/${r.id}`)} />}
+        <LiveShareCard o={r} />
         {payInfo}{chat}
         <Soft style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 }}><IconFill name="pin" size={26} /><T size={14} style={{ flex: 1 }}><T w="bold" size={14}>Am Lieferort:</T>{'\n'}Lass dir den {r.deliveryCodeLength ?? 4}-stelligen Übergabe-Code geben und mache die Pflichtfotos.</T>
           <View style={{ width: 90, height: 70, borderRadius: 10, overflow: 'hidden' }}><MapSvg progress={1} car={false} seed={3} height={70} /></View></Soft>
@@ -79,7 +76,7 @@ export default function Ride() {
         {actions}
       </>}
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Lieferfahrt stornieren?" actions={<><Button label="Lieferfahrt stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Lieferfahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
-        <T>Die Anfrage wird für den Kunden wieder geöffnet. Häufige Stornierungen wirken sich auf dein Konto aus.</T>
+        <T>Die Anfrage wird für den Kunden wieder geöffnet, und er kann ein anderes Angebot wählen.</T>
         {REASONS.map(x => <Radio key={x} label={x} on={reason === x} onPress={() => setReason(x)} />)}
       </Sheet>
     </Screen>

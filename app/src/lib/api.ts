@@ -119,7 +119,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; /** false = Demo ohne Bestätigung */ contactCheck?: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { /** Offener Hinweis zu Gewerbe/Steuern */ hint?: Hint | null; verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; /** Prüfstand je Unterlage (backend/src/kyc.ts) – für Anzeigen immer diesen nehmen */ checks: { id: CheckState; selfie: CheckState; vehicle: CheckState | null }; lastSelfieAt: number | null; online: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
+  driver?: { /** Offener Hinweis zu Gewerbe/Steuern */ hint?: Hint | null; verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; /** Prüfstand je Unterlage (backend/src/kyc.ts) – für Anzeigen immer diesen nehmen */ checks: { id: CheckState; selfie: CheckState; vehicle: CheckState | null }; lastSelfieAt: number | null; online: boolean; /** Laufende Freigabe des Live-Standorts */ locationSharing?: { orderId: string; title: string; since: number } | null; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
 };
 export type CheckState = 'missing' | 'checking' | 'ok' | 'rejected' | 'due';
 export type Company = {
@@ -143,6 +143,8 @@ export type Order = {
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
+  /** Unterwegs: teilt der Kurier seinen Live-Standort für diesen Auftrag? */
+  locationSharing?: boolean;
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
@@ -180,7 +182,8 @@ export type Track = {
   status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null;
   remainingKm: number | null; remainingMin: number | null; etaSource: 'route' | 'estimate'; simulated: boolean;
   pickup: { lat: number; lng: number }; drop: { lat: number; lng: number }; target: 'pickup' | 'drop';
-  street: string | null; heading: number | null; speedKmh: number | null; trail: [number, number][]; route: [number, number][];
+  /** Teilt der Kurier seinen Live-Standort für diesen Auftrag? (nur ungefähre Position, kein Verlauf) */
+  sharing: boolean; heading: number | null; route: [number, number][];
 };
 export type Payout = { id: string; amount: number; status: 'requested' | 'processing' | 'paid' | 'failed'; iban: string; reference: string; createdAt: number; paidAt: number | null; failReason: string | null };
 /** Rückforderung nach einer Transport-Erstattung (refunds.ts) – keine endgültige Schuld, Widerspruch möglich */

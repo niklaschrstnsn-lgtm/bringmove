@@ -28,7 +28,8 @@ import * as P from './payouts.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { registerRefundRoutes } from './refunds.ts';
-import { recordPosition, liveTrack } from './tracking.ts';
+import { liveTrack } from './tracking.ts';
+import { cleanupSharing, currentShare, endOnLogout, endSharingOf, recordPosition, setSharing, sharingOut } from './location.ts';
 import { setArea, areaOf, RADIUS_OPTIONS } from './area.ts';
 import { setAvailability, availabilityOut, availabilityOf, availabilitySummary } from './availability.ts';
 import { canDrive, registerTeamRoutes, employerOf } from './team.ts';
@@ -123,7 +124,9 @@ export async function buildApp(): Promise<FastifyInstance> {
         checks: driverChecks(d), hint: openHint(uid),
         online: !!d.online, vehicle: { plate: d.vehicle_plate, area: d.vehicle_area, custom: d.vehicle_custom, ...vehicleInfo(d) }, modes: driverModes(d), workArea: areaOf(d),
         availability: { ...availabilityOf(d), summary: availabilitySummary(availabilityOf(d)) },
-        rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides, locationAt: d.location_at,
+        rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides,
+        // Live-Standort: nur gesetzt, solange der Kurier ihn für einen Auftrag teilt
+        locationSharing: currentShare(uid),
         accountType: d.account_type, trade: tradeOut(d),
       };
       // Teamfahrer: für welches Unternehmen; Firmenkonto: Größe des Teams
@@ -217,7 +220,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(u!.id) };
   });
-  app.post('/api/auth/logout', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE id = ?', a.sid); return { ok: true }; });
+  app.post('/api/auth/logout', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE id = ?', a.sid); endOnLogout(a.userId); return { ok: true }; });
 
   app.get('/api/me', async req => me(requireAuth(req).userId));
   /** AGB-Zustimmung nachholen (Testkonten zum offiziellen Start, neue AGB-Fassung) */
@@ -443,7 +446,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/orders/:oid/track', async req => {
     const a = requireAuth(req); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId && !canDrive(o, a.userId)) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return liveTrack(o);
+    return liveTrack(o, a.userId);
   });
 
   /* ================= Fahrer ================= */
@@ -470,7 +473,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.post('/api/driver/online', async req => {
     const a = requireAuth(req, 'driver'); const on = !!B(req).online;
-    if (on) O.assertCanWork(a.userId, false);
+    if (on) O.assertCanWork(a.userId, false); else endSharingOf(a.userId, 'offline');
     run('UPDATE drivers SET online = ? WHERE user_id = ?', on ? 1 : 0, a.userId); return me(a.userId);
   });
   app.post('/api/driver/location', async req => {
@@ -564,6 +567,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   rideAction('confirm-pickup', (a, o, b) => O.confirmPickup(a, o, b));
   rideAction('arrive-dropoff', (a, o) => O.arriveDropoff(a, o));
   rideAction('confirm-delivery', (a, o, b) => O.confirmDelivery(a, o, b));
+  app.get('/api/driver/location-sharing', async req => sharingOut(requireAuth(req, 'driver').userId));
+  app.post('/api/orders/:oid/location-sharing', async req => { const a = requireAuth(req, 'driver'); setSharing(a, (req.params as any).oid, B(req)); return sharingOut(a.userId); });
   rideAction('delay', (a, o, b) => O.reportDelay(a, o, b));
   rideAction('driver-cancel', (a, o, b) => O.cancelByDriver(a, o, b));
 
@@ -803,7 +808,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('documents.orphans', 'Datenschutz: nie eingereichte Ausweis-/Selfie-Fotos nach 24 Stunden löschen', 3600_000, () => cleanupOrphanDocuments());
   O.orderListeners.push((o, what) => { if (what === 'delivered' && o.driver_id) refreshProvider(o.driver_id); });
   registerJob('psttg.totals', 'Steuer: Jahressummen je Anbieter abgleichen', 24 * 3600_000, () => refreshAllProviders());
-  registerJob('locations.cleanup', 'Datenschutz: alte Kurier-Standorte ohne laufende Lieferfahrt löschen', 3600_000, () => O.cleanupLocations());
+  registerJob('locations.cleanup', 'Datenschutz: Live-Standorte beenden und löschen, sobald der Auftrag nicht mehr unterwegs ist', 5 * 60_000, () => cleanupSharing());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
   // Jede Anfrage stößt höchstens alle 30 s eine Prüfung an (Demo und kleine Server ohne eigenen Takt); Tests rufen runDueJobs selbst auf

@@ -117,6 +117,8 @@ try {
     assert.match(await form.locator('[data-err="role"]').textContent(), /wie du BringMove nutzen/);
     await form.locator('label.role-opt', { hasText: 'Kunde' }).click();
     await page.fill('#wl-email', 'e2e-kunde@example.de'); await page.fill('#wl-zip', '64283');
+    // Datenschutz und Impressum sind vor dem Absenden sichtbar verlinkt
+    for (const l of ['Datenschutzerklärung', 'Impressum']) assert.ok(await form.locator('.wl-privacy').getByRole('link', { name: l }).isVisible(), l);
     await form.locator('input[name="consent"]').check();
     await form.locator('button[type="submit"]').click();
     await page.locator('.form-done').waitFor();

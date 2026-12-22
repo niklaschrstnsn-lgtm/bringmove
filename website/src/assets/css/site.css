@@ -498,7 +498,10 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .select select { padding-right: 42px; cursor: pointer; }
 .consent { display: flex; gap: 12px; align-items: flex-start; font-size: .88rem; line-height: 1.5; color: #c9d0ea; cursor: pointer; }
 .consent input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--blue); cursor: pointer; }
-.consent a { color: #fff; }
+.consent a, .wl-privacy a { color: #fff; }
+.wl-privacy { display: flex; gap: 10px; align-items: flex-start; font-size: .88rem; line-height: 1.5; color: #c9d0ea; }
+.wl-privacy .ic { flex: none; margin-top: 2px; }
+.wl-privacy b { color: #fff; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .waitlist .btn { justify-self: start; }
 .waitlist .btn--block { justify-self: stretch; }
@@ -516,7 +519,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .form-done a { color: #fff; }
 @media (min-width: 640px) {
   .waitlist--inline { grid-template-columns: 1fr 150px; }
-  .waitlist--inline .consent, .waitlist--inline [data-err="consent"], .waitlist--inline .btn, .waitlist--inline .form-status, .waitlist--inline .form-done { grid-column: 1 / -1; }
+  .waitlist--inline .consent, .waitlist--inline .wl-privacy, .waitlist--inline [data-err="consent"], .waitlist--inline .btn, .waitlist--inline .form-status, .waitlist--inline .form-done { grid-column: 1 / -1; }
 }
 
 /* ---------- Fahrer-Seite ---------- */

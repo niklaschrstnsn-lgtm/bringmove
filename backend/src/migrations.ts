@@ -571,6 +571,20 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX courier_subscriptions_user ON courier_subscriptions(user_id, status)');
     },
   },
+  {
+    // Live-Standort nur mit Freigabe je Auftrag (location.ts). Bisher gespeicherte Standorte und Wegpunkte werden gelöscht,
+    // die alten Spalten in drivers und die Tabelle ride_track bleiben leer und ungenutzt.
+    id: '2026-12-22-01-location-sharing',
+    up: db => {
+      db.exec(`CREATE TABLE location_shares (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id), text_version TEXT NOT NULL,
+        started_at INTEGER NOT NULL, ended_at INTEGER, end_reason TEXT, lat REAL, lng REAL, heading INTEGER, located_at INTEGER)`);
+      db.exec('CREATE UNIQUE INDEX location_shares_order ON location_shares(order_id) WHERE ended_at IS NULL');
+      db.exec('CREATE UNIQUE INDEX location_shares_user ON location_shares(user_id) WHERE ended_at IS NULL');
+      db.exec('DELETE FROM ride_track');
+      db.exec('UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL, street = NULL, heading = NULL, speed = NULL');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

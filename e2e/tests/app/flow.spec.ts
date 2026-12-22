@@ -58,7 +58,28 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await btn(page, 'Ich bin am Abholort').click();
   await handover(page, pickupCode, 'Abholung bestätigen');
   await expect(page.getByText(/Abholung bestätigt/).filter({ visible: true }).first()).toBeVisible();
+  // Live-Standort: aus, bis der Kurier ihn für diesen Auftrag einschaltet; beenden geht jederzeit
+  await expect(page.getByText('Live-Standort ist aus').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Live-Standort teilen').click();
+  await btn(page, 'Für diesen Auftrag teilen').click();
+  await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Teilen beenden').click();
+  await expect(page.getByText('Live-Standort ist aus').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Live-Standort teilen').click();
+  await btn(page, 'Für diesen Auftrag teilen').click();
+  await expect(btn(page, 'Teilen beenden')).toBeVisible();
+  await logout(page);
+  // Die Auftragskarte führt den Kunden direkt zur Karte, dort steht der Hinweis
+  await login(page, kunde);
+  await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/simulierte Lieferfahrt/).filter({ visible: true })).toBeVisible();
+  await back(page); await logout(page);
+  // Ankunft beendet das Teilen von selbst
+  await login(page, fahrer);
+  await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Lieferort').click();
+  await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText('Übergabe-PIN des Kunden eingeben')).toBeVisible();
   await back(page);
   await logout(page);

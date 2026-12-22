@@ -54,3 +54,5 @@ Freiwillig, keine Pflichtschichten, keine Nachteile beim Ablehnen, ohne Abo dies
 11. **Hinweise und „Verdacht ohne Gewerbe“:** Ab wann muss das Team bei Kenntnis handeln?
 12. **Bestandskuriere:** Sie haben das dritte Häkchen nicht bestätigt. Nachholen?
 13. **Ausweisprüfung:** externer Dienst, Auftragsverarbeitung und Speicherdauer der Ausweis-Vorderseite.
+14. **Live-Standort der Kuriere:** Reicht die freiwillige Einwilligung je Auftrag (Text in `backend/src/location.ts`), auch bei Teamfahrern von Unternehmen? Wie lange darf der Nachweis der Einwilligung aufbewahrt werden? Ist eine Datenschutz-Folgenabschätzung nötig? Welche Verträge braucht es für Kartendienste (OpenStreetMap, OpenRouteService)?
+15. **Ausweisprüfung von Hand:** Darf das Team Ausweis- und Selfie-Fotos selbst sichten und speichern, oder braucht es einen externen Prüfdienst mit Auftragsverarbeitungsvertrag? Welche Aussage dazu ist auf der Website zulässig?

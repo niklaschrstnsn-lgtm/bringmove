@@ -35,13 +35,13 @@ function AreaForm({ a }: { a: AreaInfo }) {
       <View style={{ gap: 4 }}><T w="extrabold" size={26} color={C.navy}>Wo möchtest du fahren?</T><T size={16}>Du bekommst nur Aufträge, deren Abholung in deinem Umkreis liegt.</T></View>
       <ZipField label="Mein Standort (PLZ)" icon="pin" value={zip} onChange={setZip} mode="any" source="driver" />
       {!zip ? <View style={{ gap: 2 }}>
-        <T size={13} color={C.muted}>Kein fester Standort: Es zählt dein aktueller GPS-Standort, solange du online bist.</T>
+        <T size={13} color={C.muted}>Ohne PLZ siehst du Aufträge aus allen Gebieten. Mit PLZ gilt dein Umkreis.</T>
       </View> : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Kein fester Standort" size={14} color={C.muted} onPress={() => setZip('')} /></View>}
       <T w="bold" size={16} color={C.navy}>Umkreis</T>
       <ChoiceChips options={a.radiusOptions.map(r => ({ value: r, label: `${r} km` }))} value={radius} onChange={setRadius} />
       {ok && <RadiusMap zip={zip} km={radius} />}
       {ok && place.data && !place.data.serviced && <Info tone="grey">{`In ${place.data.name} ist BringMove noch nicht gestartet. Wir melden uns, sobald es dort losgeht – Aufträge in deinem Umkreis bekommst du trotzdem, falls er bis in ein aktives Gebiet reicht.`}</Info>}
-      <T size={13} color={C.muted}>Solange du online bist und GPS an ist, zählt dein aktueller Standort. Sonst die PLZ oben.</T>
+      <T size={13} color={C.muted}>Es zählt nur die PLZ oben. Dein GPS-Standort wird dafür nicht benutzt.</T>
       <T w="bold" size={16} color={C.navy}>Benachrichtigungen</T>
       <Check on={offline} onPress={() => setOffline(!offline)} label="Auch benachrichtigen, wenn ich offline bin – bei neuen Aufträgen und wenn ein Auftrag in meiner Nähe wieder frei wird" />
       <Info>{offline ? 'Du bekommst Mitteilungen auch offline. Angebote abgeben kannst du erst, wenn du online bist.' : 'Du bekommst Mitteilungen nur, solange du online bist.'}</Info>

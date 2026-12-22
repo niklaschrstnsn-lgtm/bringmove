@@ -1,45 +1,64 @@
-/* Standort während einer aktiven Fahrt an das Backend senden (Live-Karte, Straße und Fahrzeit beim Kunden).
- * Alle 5 s bzw. 15 m; nur solange eine Fahrt läuft. */
+/* Live-Standort teilen – freiwillig, je Auftrag (backend/src/location.ts).
+ * Die App sendet ausschließlich, solange der Server für dieses Konto eine laufende Freigabe meldet (me.driver.locationSharing).
+ * Es läuft nichts im Hintergrund: Ist die App zu, wird nichts gesendet. */
 import { useEffect, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
-import { isDemo, post } from './api';
+import { get, isDemo, post } from './api';
+import { refreshAll, useSession } from './session';
 
+const INTERVAL = 10_000;
 let sub: Location.LocationSubscription | null = null;
+let wanted = false; // verhindert, dass ein noch startender Empfang nach dem Beenden weiterläuft
 let lastSent = 0;
-let lastGeocode = 0;
-let street: string | null = null;
 
-export function useRideLocation(active: boolean) {
-  const [granted, setGranted] = useState<boolean | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!active) { sub?.remove(); sub = null; return; }
-      if (isDemo()) { setGranted(true); return; } // Demo im Browser: Standort wird simuliert
-      const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
-      if (cancelled) return;
-      const ok = status === 'granted'; setGranted(ok);
-      if (!ok || sub) return;
-      try {
-        sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5_000, distanceInterval: 15 }, async pos => {
-          if (Date.now() - lastSent < 5_000) return; lastSent = Date.now();
-          const { latitude: lat, longitude: lng, heading, speed } = pos.coords;
-          // Straßenname über den Geocoder des Handys (iOS/Android, ohne Zusatzdienst); höchstens alle 20 s
-          if (Platform.OS !== 'web' && Date.now() - lastGeocode > 20_000) {
-            lastGeocode = Date.now();
-            try { const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }); street = a?.street ?? a?.name ?? street; } catch { /* ohne Straße */ }
-          }
-          post('/driver/location', { lat, lng, street, heading: heading != null && heading >= 0 ? heading : null, speed: speed != null && speed >= 0 ? speed : null }).catch(() => {});
-        });
-      } catch { /* z. B. Web ohne Standortdienst */ }
-    })();
-    return () => { cancelled = true; };
-  }, [active]);
-  const openSettings = async () => {
-    const r = await Location.requestForegroundPermissionsAsync().catch(() => null);
-    if (r?.status === 'granted') { setGranted(true); return; }
-    if (Platform.OS !== 'web') Linking.openSettings();
-  };
-  return { granted, openSettings };
+function stop() { wanted = false; sub?.remove(); sub = null; }
+async function start() {
+  if (wanted) return;
+  wanted = true;
+  try {
+    // Hier nie fragen: Die Geräte-Freigabe holt askPermission() nach dem Tipp auf „Live-Standort teilen“
+    if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') { wanted = false; return; }
+    const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: INTERVAL, distanceInterval: 50 }, pos => {
+      if (!wanted || Date.now() - lastSent < INTERVAL) return;
+      lastSent = Date.now();
+      const { latitude, longitude, heading } = pos.coords;
+      // Schon auf dem Gerät auf etwa 100 m runden – die genaue Position verlässt es nicht
+      const rough = (x: number) => Math.round(x * 1000) / 1000;
+      post<{ active: boolean }>('/driver/location', { lat: rough(latitude), lng: rough(longitude), heading: heading != null && heading >= 0 ? heading : null })
+        .then(r => { if (!r.active) { stop(); void refreshAll(); } }).catch(() => {});
+    });
+    if (wanted) sub = s; else s.remove();
+  } catch { wanted = false; /* z. B. Browser ohne Standortdienst */ }
 }
+
+/** Einmal im Wurzel-Layout: startet und beendet das Senden passend zur Freigabe */
+export function useLocationSharing() {
+  const { me, token } = useSession();
+  const on = !!token && !!me?.driver?.locationSharing;
+  useEffect(() => { if (on && !isDemo()) void start(); else stop(); }, [on, me]);
+}
+
+/** Geräte-Freigabe (nur im Vordergrund) – wird erst nach dem Tipp des Kuriers abgefragt */
+export async function askPermission(): Promise<boolean> {
+  if (isDemo()) return true; // Demo im Browser: Standort wird simuliert
+  return (await Location.requestForegroundPermissionsAsync().catch(() => null))?.status === 'granted';
+}
+/** Teilen läuft, aber das Gerät gibt den Standort nicht (mehr) frei? */
+export function useDeviceBlocked(active: boolean) {
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (active && !isDemo()) Location.getForegroundPermissionsAsync().then(p => { if (alive) setBlocked(p.status !== 'granted'); }).catch(() => {});
+    return () => { alive = false; };
+  }, [active]);
+  return active && blocked;
+}
+export const openDeviceSettings = () => { if (Platform.OS !== 'web') void Linking.openSettings(); };
+
+export type SharingInfo = {
+  consent: { version: string; text: string }; active: { orderId: string; title: string; since: number } | null;
+  log: { orderId: string; title: string; startedAt: number; endedAt: number | null; endReason: string | null }[];
+};
+export const getSharing = () => get<SharingInfo>('/driver/location-sharing');
+export const setSharing = (orderId: string, share: boolean, version?: string) => post<SharingInfo>(`/orders/${orderId}/location-sharing`, { share, version });

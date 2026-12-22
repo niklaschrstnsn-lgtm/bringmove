@@ -1,3 +1,4 @@
+import { LiveBadge } from '@/components/LiveShare';
 import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
 import { Linking, Share, View } from 'react-native';
@@ -72,7 +73,8 @@ export default function OrderDetail() {
       {ride && d && (o.status === 'at_dropoff'
         ? <Card padded style={{ gap: 8 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${o.id}`)} /></Card>
         : <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="lock" size={22} color={C.muted} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><T size={13} color={C.muted}>Wird freigegeben, sobald {firstName(d.name)} am Lieferort ist.</T></View></Card>)}
-      {o.status === 'in_transit' && <Button label="Live-Standort anzeigen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
+      {o.status === 'in_transit' && o.locationSharing && <LiveBadge />}
+      {o.status === 'in_transit' && <Button label="Lieferung verfolgen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
       {o.status === 'delivered' && <TipCard o={o} test={o.payment?.test} />}

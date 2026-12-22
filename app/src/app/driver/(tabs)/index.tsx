@@ -11,7 +11,7 @@ import { CARD_KURIER, HOME_BG, HOME_SHADOW, HomeHero, PromoCard, TrustCard } fro
 import { C, F } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
-import { useRideLocation } from '@/lib/location';
+import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
 import { ContactCheck } from '@/components/ContactCheck';
@@ -68,15 +68,6 @@ export function Overview({ count }: { count: number }) {
       </View>
     </Card>
   );
-}
-export function LocationCard({ ride, onOpen }: { ride: Order; onOpen: () => void }) {
-  return <>
-    <Card style={{ padding: 12, gap: 10 }}><Chip label="Auf dem Weg zur Abholung" tone="blue" dot /><View style={{ flexDirection: 'row', gap: 12 }}><Thumb uri={ride.image} size={88} /><View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{ride.title}</T><T size={13.5}>{ride.pickup.street},{'\n'}{ride.pickup.district}</T></View></View></Card>
-    <Task icon="pinOff" inline title={'Standortfreigabe\nerforderlich'} text="Ohne Standortfreigabe kann die Lieferfahrt nicht weitergehen. Bitte erlaube den Zugriff auf deinen Standort in den Einstellungen." />
-    <Button label="Einstellungen öffnen" onPress={onOpen} />
-    <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: ride.id } })} />
-    <Button label="Navigation starten" kind="grey" />
-  </>;
 }
 function BoxSearch() {
   return <Svg width={150} height={96} viewBox="0 0 150 96"><Path d="M20 40 50 26l30 14v30L50 84 20 70z" fill="#5B8CFF" /><Path d="M20 40l30 14 30-14" fill="none" stroke="#fff" strokeWidth={2} />
@@ -167,7 +158,6 @@ export default function DriverHome() {
   const myListings = useQuery({ queryKey: ['my-listings'], queryFn: () => get<Listing[]>('/driver/listings'), enabled: !!ok && !me?.employer });
   const listingCard = !!ok && myListings.data && <ListingPromo listings={myListings.data} />;
   const directList = !!direct.data?.length && <><SectionHeader title="Direktbuchungen – bitte bestätigen" />{direct.data.map(o => <JobCard key={o.id} o={o} />)}</>;
-  const loc = useRideLocation(!!current);
   const later = [...(planned && nextRide ? [nextRide] : []), ...(ride.data?.upcoming ?? [])];
   const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Lieferfahrt' : `Geplante Lieferfahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
   const stats = <Stats active={(current ? 1 : 0) + later.length} done={d?.completedRides ?? 0} rating={d?.rating ?? null} />;
@@ -226,7 +216,6 @@ export default function DriverHome() {
 
   const r = current;
   if (r) {
-    if (loc.granted === false) return <Screen header={header}><LocationCard ride={r} onOpen={loc.openSettings} /></Screen>;
     const toDrop = ['in_transit', 'at_dropoff'].includes(r.status);
     const a = toDrop ? r.drop : r.pickup;
     const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
@@ -236,6 +225,7 @@ export default function DriverHome() {
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-PIN geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
         {r.delay?.status === 'pending' && <Info>{`Neue Ankunftszeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung des Kunden.`}</Info>}
+        <LiveShareCard o={r} onlyActive />
         <SectionHeader title="Meine aktive Lieferfahrt" />
         <Card style={{ overflow: 'hidden' }}>
           <View style={{ padding: 14, paddingBottom: 6 }}><Chip label={lbl} tone="blue" dot /></View>
