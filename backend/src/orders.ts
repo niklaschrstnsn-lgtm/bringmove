@@ -29,6 +29,7 @@ import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
+import { queueCourierRoute, processRoutes } from './mollieroutes.ts';
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
 export const uploadUrl = (file?: string | null) => file && !isPrivateFile(file) ? `${config.publicUrl}/uploads/${file}` : null;
@@ -634,6 +635,8 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
   });
   captureOrder(orderId); // Zahlung freigeben und aufteilen
   const earning = bookEarning(orderId); // Lieferpreis abzüglich Vermittlungsprovision
+  // Mollie: Anteil des Kuriers an sein Mollie-Konto weiterleiten (mit Wiederholung im Hintergrund, mollieroutes.ts)
+  if (queueCourierRoute(orderId)) void processRoutes();
   emitOrder(orderId, 'delivered');
   notify(o.customer_id, { orderId, type: 'delivered', title: 'Auftrag abgeschlossen', body: `${o.title} wurde zugestellt. Wie war's?`, link: { screen: 'customer/rate', params: { id: orderId } } });
   notify(auth.userId, { orderId, type: 'delivered', title: 'Lieferfahrt abgeschlossen', body: `${o.title} wurde übergeben. ${money(earning)} verdient.`, link: { screen: 'driver/earnings' } });

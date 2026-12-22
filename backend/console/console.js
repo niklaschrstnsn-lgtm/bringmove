@@ -30,6 +30,7 @@
   const PRIO = { low: ['Niedrig', ''], normal: ['Normal', 'blue'], high: ['Hoch', 'orange'], urgent: ['Dringend', 'red'] };
   const STEP_COLOR = ['blue', 'orange', 'orange', 'green', ''];
   const pill = (text, color) => el('span', { class: `pill ${color || ''}` }, text);
+  const MOLLIE_REFUND = { waiting_decision: 'wartet auf Entscheidung', pending: 'wird gesendet', failed: 'fehlgeschlagen', sent: 'ausgeführt' };
   const empty = text => el('div', { class: 'empty' }, text);
   function toast(t) { const n = document.getElementById('toast'); n.textContent = t; n.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => n.classList.remove('show'), 2600); }
 
@@ -198,7 +199,7 @@
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
     ['#/cockpit', 'Cockpit', 'stats.read'], ['jarvis.html', 'Jarvis', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
-    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'],
+    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'], ['#/mollie', 'Weiterleitungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
@@ -486,6 +487,46 @@
             el('td', {}, pill(p.label, C[p.status]), p.test ? el('div', { class: 'muted small' }, 'Testzahlung') : null), el('td', { class: 'small' }, fmt(p.at)),
             // Erstatten (voll/teilweise, mit Verantwortung) im Auftrag – dort stehen auch Auszahlungsstand und bisherige Erstattungen
             el('td', {}, p.status === 'captured' ? el('button', { class: 'danger', onclick: () => { location.hash = '#/orders/' + p.orderId; } }, 'Erstatten …') : null)))))) : empty('Noch keine Zahlungen.')];
+    },
+
+    /** Mollie: Anteile an Kuriere (nach dem PIN) und Erstattungen, die noch laufen – mit „Erneut versuchen“ */
+    async mollie() {
+      const q = await api('GET', '/staff/mollie/queue');
+      const err = el('p', { class: 'error', role: 'alert' });
+      const go = async (path, body, ok) => { err.textContent = ''; try { await api('POST', path, body); toast(ok); render(); } catch (e) { err.textContent = e.message; } };
+      const routeRow = r => el('tr', { class: r.warn ? 'warn-row' : null },
+        el('td', {}, el('a', { href: '#/orders/' + r.orderId }, r.title), r.test ? el('div', { class: 'muted small' }, 'Testmodus') : null),
+        el('td', {}, el('a', { href: '#/users/' + r.userId }, r.courier)), el('td', {}, euro(Math.round(r.amount * 100))),
+        el('td', {}, pill(r.statusLabel, r.status === 'failed' ? 'red' : 'orange'), r.holdReason ? el('div', { class: 'small' }, r.holdReason) : null,
+          r.lastError ? el('div', { class: 'small error' }, `Letzter Fehler: ${r.lastError}`) : null, r.attempts ? el('div', { class: 'muted small' }, `${r.attempts} Versuch${r.attempts === 1 ? '' : 'e'}${r.nextTryAt ? ' · nächster ' + fmt(r.nextTryAt) : ''}`) : null),
+        el('td', { class: 'small' }, `bis ${fmt(r.deadlineAt)}`, el('div', { class: r.warn ? 'error' : 'muted' }, r.warn ? `Noch ${r.daysLeft} Tage – bitte klären` : `noch ${r.daysLeft} Tage`)),
+        el('td', {}, el('button', { class: 'secondary', 'aria-label': `Weiterleitung für ${r.title} erneut versuchen`, onclick: () => go(`/staff/mollie/routes/${r.id}/retry`, {}, 'Erneut versucht') }, 'Erneut versuchen')));
+      const refundRow = r => {
+        const note = el('input', { id: 'adv-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' });
+        return el('tr', {},
+          el('td', {}, el('a', { href: '#/orders/' + r.orderId }, r.title), el('div', { class: 'muted small' }, r.kindLabel)), el('td', {}, euro(Math.round(r.amount * 100)),
+            r.reverse ? el('div', { class: 'muted small' }, `davon ${euro(Math.round(r.reverse * 100))} beim Kurier zurückholen`) : null),
+          el('td', {}, pill(r.stateLabel, r.state === 'failed' ? 'red' : 'orange'), r.lastError ? el('div', { class: 'small error' }, `Letzter Fehler: ${r.lastError}`) : null,
+            r.attempts ? el('div', { class: 'muted small' }, `${r.attempts} Versuch${r.attempts === 1 ? '' : 'e'}${r.nextTryAt ? ' · nächster ' + fmt(r.nextTryAt) : ''}`) : null,
+            r.state === 'waiting_decision' ? el('div', { class: 'small' }, 'Zurückgeholt wird beim Kurier nur, wenn die Rückforderung endgültig bestätigt wird. ', el('a', { href: '#/claims' }, 'Zu den Rückforderungen')) : null),
+          el('td', {}, r.canAdvance
+            ? el('details', {}, el('summary', {}, 'Jetzt erstatten …'), el('p', { class: 'small' }, 'BringMove trägt den Betrag, beim Kurier wird nichts zurückgeholt. Eine spätere Rückforderung ist dann nur noch per Überweisung möglich.'),
+              el('label', { for: 'adv-' + r.id }, 'Begründung'), note,
+              el('button', { onclick: () => go(`/staff/mollie/refunds/${r.id}/advance`, { note: note.value.trim() }, 'Erstattung vorab ausgeführt') }, 'Jetzt erstatten'))
+            : el('button', { class: 'secondary', 'aria-label': `Erstattung für ${r.title} erneut versuchen`, onclick: () => go(`/staff/mollie/refunds/${r.kind}/${r.id}/retry`, {}, 'Erneut versucht') }, 'Erneut versuchen')));
+      };
+      const table = (heads, rows) => el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, heads.map(h => el('th', {}, h)))), el('tbody', {}, rows)));
+      return [el('h1', {}, 'Weiterleitungen & Erstattungen'),
+        !q.active ? el('p', { class: 'note' }, 'Mollie ist nicht eingeschaltet (PAYMENT_PROVIDER ist nicht „mollie“). Hier erscheint erst etwas, wenn Zahlungen über Mollie laufen.') : null,
+        el('p', { class: 'muted small' }, `Nach dem Übergabe-PIN wird der Anteil des Kuriers (Lieferpreis − Provision) an sein Mollie-Konto weitergeleitet. Mollie erlaubt das bis ${q.deadlineDays} Tage nach der Zahlung – ab Tag ${q.warnDays} steht hier eine Warnung. Vorübergehende Fehler werden automatisch mit wachsendem Abstand wiederholt. Erstattungen trägt BringMove, außer im Streitfall wird endgültig „Verantwortung Kurier“ entschieden.`),
+        q.counts.routesWarn ? el('p', { class: 'error', role: 'status' }, `${q.counts.routesWarn} Weiterleitung${q.counts.routesWarn === 1 ? '' : 'en'}: Frist läuft bald ab.`) : null,
+        err,
+        el('h2', {}, `Offene Weiterleitungen an Kuriere (${q.routes.length})`),
+        q.routes.length ? table(['Auftrag', 'Kurier / Unternehmen', 'Anteil', 'Stand', 'Frist', ''], q.routes.map(routeRow)) : empty('Keine offenen Weiterleitungen.'),
+        el('h2', {}, `Offene Erstattungen (${q.refunds.length})`),
+        q.refunds.length ? table(['Auftrag', 'Betrag', 'Stand', ''], q.refunds.map(refundRow)) : empty('Keine offenen Erstattungen.'),
+        q.recent.length ? el('details', {}, el('summary', {}, `Zuletzt weitergeleitet (${q.recent.length})`),
+          table(['Auftrag', 'Kurier / Unternehmen', 'Anteil', 'Stand'], q.recent.map(r => el('tr', {}, el('td', {}, el('a', { href: '#/orders/' + r.orderId }, r.title)), el('td', {}, r.courier), el('td', {}, euro(Math.round(r.amount * 100))), el('td', {}, pill(r.statusLabel, r.status === 'reversed' ? 'orange' : 'green')))))) : null];
     },
 
     /** Rückforderungen gegen Fahrer/Unternehmen: nie automatisch – Prüfung mit Belegen, Widerspruch, Erlass */
@@ -1154,6 +1195,7 @@
       const sel = liabSelect('liab-' + r.id, r.liability), note = el('input', { id: 'liabnote-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' }), adj = adjustBox('adj-' + r.id), days = daysBox('liabdays-' + r.id, d, sel);
       card.append(el('div', { class: 'refund-row', style: 'border-top:1px solid #e5e7eb;padding:8px 0' },
         el('div', {}, el('strong', {}, euro(Math.round(r.amount * 100))), ' ', pill(r.liabilityLabel, LIAB_COLOR[r.liability]), r.claim ? [' ', pill('Rückforderung: ' + r.claim.statusLabel, CLAIM_COLOR[r.claim.status])] : null,
+          r.mollie ? [' ', pill('Mollie: ' + (MOLLIE_REFUND[r.mollie.state] || r.mollie.state), r.mollie.state === 'failed' ? 'red' : r.mollie.state === 'sent' ? 'green' : 'orange'), r.mollie.reverse ? el('span', { class: 'muted small' }, ` · ${euro(Math.round(r.mollie.reverse * 100))} beim Kurier zurückgeholt`) : null] : null,
           el('div', { class: 'muted small' }, `${fmt(r.at)} · ${r.reason}${r.caseId ? ' · Fall ' + r.caseId : ''} · Preisanteil ${euro(Math.round(r.pricePart * 100))}, Servicegebühr ${euro(Math.round(r.servicePart * 100))}`)),
         el('details', {}, el('summary', { class: 'small' }, 'Verantwortung ändern'),
           el('label', { for: 'liab-' + r.id }, 'Verantwortung'), sel, el('label', { for: 'liabnote-' + r.id }, 'Begründung'), note, days.box, adj, err,

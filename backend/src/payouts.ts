@@ -10,6 +10,7 @@ import { companyName } from './company.ts';
 import { earningCounts, earningForBalance, orderMoney, consentedOffsets, settleOffsets, reopenOffsets, claimsOf, payoutParts } from './refunds.ts';
 import { paymentBasis, BASIS_LABEL, type PaymentBasis } from './payments.ts';
 import { audit, type Staff } from './staff.ts';
+import { routeStateFor } from './mollieroutes.ts';
 import { sepaKeyStatus, sealSepaExport, openSepaExport, sha256 } from './sepa-crypto.ts';
 
 /* ---------- IBAN ---------- */
@@ -108,7 +109,7 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
       // Ursprüngliche Werte bleiben sichtbar; Erstattungen stehen als eigene Zeilen dabei
       return { orderId: r.id, title: r.title, image: uploadUrl(r.image), price: r.price_cents / 100, fee: m.feeNetCents / 100, earning: m.earningNetCents / 100,
         original: { fee: r.fee_cents / 100, earning: r.driver_earning_cents / 100 }, inReview: m.earningInReviewCents / 100,
-        refunds: m.refunds.map(x => ({ at: x.at, amount: x.amount, liability: x.liability, liabilityLabel: x.liabilityLabel, claim: x.claim })), at: r.delivered_at, held: !!r.held, basis: r.basis as PaymentBasis };
+        refunds: m.refunds.map(x => ({ at: x.at, amount: x.amount, liability: x.liability, liabilityLabel: x.liabilityLabel, claim: x.claim })), at: r.delivered_at, held: !!r.held, basis: r.basis as PaymentBasis, mollie: routeStateFor(r.id) };
     }),
     claims: claimsOf(auth.userId),
     payouts: all('SELECT * FROM payouts WHERE user_id = ? ORDER BY created_at DESC LIMIT 20', auth.userId).map(payoutOut),

@@ -12,7 +12,7 @@ import { MollieError, type MollieRequest, type MollieResponse, type MollieTransp
 
 type FakePayment = { id: string; status: string; amountCents: number; description: string; metadata: Record<string, string>; redirectUrl: string; webhookUrl: string; refundedCents: number };
 type FakeRoute = { id: string; paymentId: string; amountCents: number; organizationId: string; reversedCents: number };
-type FakeRefund = { id: string; paymentId: string; amountCents: number; reverseRouting: boolean };
+type FakeRefund = { id: string; paymentId: string; amountCents: number; reverseRouting: boolean; reversedCents: number };
 
 const euro = (c: number) => ({ currency: 'EUR', value: (c / 100).toFixed(2) });
 const parse = (a: any) => { if (a?.currency !== 'EUR' || !/^\d+\.\d{2}$/.test(String(a?.value))) return null; const [e, c] = String(a.value).split('.'); return Number(e) * 100 + Number(c); };
@@ -101,7 +101,7 @@ export function createMollieFake(hrefs: { checkout?: (id: string) => string; cli
       if (!orgs.get(org)?.completed) return err(404, 'Not Found', 'Das Zielkonto ist nicht verbunden oder nicht geprüft.');
       if (amount == null || amount <= 0) return err(422, 'Unprocessable Entity', 'Der Betrag ist ungültig.');
       const routed = routes.filter(r => r.paymentId === p.id).reduce((s, r) => s + r.amountCents - r.reversedCents, 0);
-      if (routed + amount > p.amountCents - p.refundedCents) return err(422, 'Unprocessable Entity', 'Die Summe der Weiterleitungen übersteigt den Zahlbetrag.');
+      if (routed + amount > p.amountCents) return err(422, 'Unprocessable Entity', 'Die Summe der Weiterleitungen übersteigt den Zahlbetrag.');
       const r: FakeRoute = { id: next('rt'), paymentId: p.id, amountCents: amount, organizationId: org, reversedCents: 0 };
       routes.push(r);
       return { status: 201, json: { resource: 'route', id: r.id, paymentId: p.id, amount: euro(amount), destination: { type: 'organization', organizationId: org } } };
@@ -113,9 +113,24 @@ export function createMollieFake(hrefs: { checkout?: (id: string) => string; cli
     if (p.status !== 'paid') return err(422, 'Unprocessable Entity', 'Nur bezahlte Zahlungen können erstattet werden.');
     if (amount == null || amount <= 0 || p.refundedCents + amount > p.amountCents) return err(422, 'Unprocessable Entity', 'Der Erstattungsbetrag ist zu hoch.');
     const reverse = b.reverseRouting === true;
+    if (reverse && b.routingReversals) return err(422, 'Unprocessable Entity', 'reverseRouting und routingReversals schließen sich aus.');
+    if (reverse && amount !== p.amountCents - p.refundedCents) return err(422, 'Unprocessable Entity', 'reverseRouting nur bei voller Erstattung.');
+    // Teil-Rückholung: Betrag je Konto, höchstens was dorthin noch weitergeleitet ist
+    for (const rr of (Array.isArray(b.routingReversals) ? b.routingReversals : []) as any[]) {
+      const want = parse(rr.amount), org = String(rr.source?.organizationId ?? '');
+      const open = routes.filter(x => x.paymentId === p.id && x.organizationId === org);
+      const left = open.reduce((s2, x) => s2 + x.amountCents - x.reversedCents, 0);
+      if (want == null || want <= 0 || want > left) return err(422, 'Unprocessable Entity', 'Die Rückholung übersteigt den weitergeleiteten Betrag.');
+    }
+    for (const rr of (Array.isArray(b.routingReversals) ? b.routingReversals : []) as any[]) {
+      let want = parse(rr.amount)!;
+      for (const x of routes.filter(y => y.paymentId === p.id && y.organizationId === String(rr.source.organizationId))) { const t = Math.min(want, x.amountCents - x.reversedCents); x.reversedCents += t; want -= t; }
+    }
     if (reverse) for (const r of routes.filter(x => x.paymentId === p.id)) r.reversedCents = r.amountCents; // volle Rückholung
     p.refundedCents += amount;
-    const rf: FakeRefund = { id: next('re'), paymentId: p.id, amountCents: amount, reverseRouting: reverse };
+    const partial = (Array.isArray(b.routingReversals) ? b.routingReversals : []).reduce((s2: number, rr: any) => s2 + (parse(rr.amount) ?? 0), 0);
+    const full = reverse ? routes.filter(x => x.paymentId === p.id).reduce((s2, x) => s2 + x.amountCents, 0) : 0;
+    const rf: FakeRefund = { id: next('re'), paymentId: p.id, amountCents: amount, reverseRouting: reverse, reversedCents: reverse ? full : partial };
     refunds.push(rf);
     return { status: 201, json: { resource: 'refund', id: rf.id, paymentId: p.id, status: 'pending', amount: euro(amount) } };
   }

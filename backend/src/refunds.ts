@@ -25,6 +25,7 @@ import { notify } from './messaging.ts';
 import { provider } from './payments.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { requireStaff, audit, type Staff } from './staff.ts';
+import { planMollieRefund, releaseWaitingRefund, reversalDone, refundWaiting, routedRemaining, processOrderRefunds } from './mollieroutes.ts';
 
 export const LIABILITIES = ['unclear', 'platform', 'driver', 'customer', 'goodwill'] as const;
 export type Liability = typeof LIABILITIES[number] | 'legacy';
@@ -87,7 +88,8 @@ export function driverReversal(o: Row, r: Row) {
 export function payoutParts(orderId: string) {
   const s = (st: string[]) => one(`SELECT COALESCE(SUM(i.amount_cents), 0) n FROM payout_items i JOIN payouts p ON p.id = i.payout_id
     WHERE i.order_id = ? AND i.kind = 'earning' AND p.status IN (${st.map(() => '?').join(',')})`, orderId, ...st)!.n as number;
-  return { paid: s(['processing', 'paid']), requested: s(['requested']) }; // „processing“ (SEPA-Datei erzeugt) gilt sicherheitshalber als ausgezahlt
+  // Mit Mollie: an das Konto des Kuriers weitergeleiteter Anteil gilt als ausgezahlt (nicht mehr zurückzuhalten)
+  return { paid: s(['processing', 'paid']) + routedRemaining(orderId), requested: s(['requested']) }; // „processing“ (SEPA-Datei erzeugt) gilt sicherheitshalber als ausgezahlt
 }
 
 /** Verdienst einer Fahrt, wie er ins Guthaben zählt:
@@ -141,7 +143,8 @@ export function orderMoney(o: Row) {
 export function refundOut(r: Row, c?: Row) {
   return { id: r.id, at: r.created_at, amount: r.amount_cents / 100, pricePart: r.price_part_cents / 100, servicePart: r.service_part_cents / 100,
     liability: r.liability as Liability, liabilityLabel: LIABILITY_LABEL[r.liability as Liability], reason: r.reason, caseId: r.case_id,
-    claim: c ? claimOut(c) : null };
+    claim: c ? claimOut(c) : null,
+    mollie: r.mollie_state ? { state: r.mollie_state, reverse: (r.reverse_cents ?? 0) / 100, lastError: r.last_error ?? null, advancedAt: r.advanced_at ?? null } : null };
 }
 export function claimOut(c: Row) {
   const offset = one(`SELECT COALESCE(SUM(i.amount_cents), 0) n FROM payout_items i JOIN payouts p ON p.id = i.payout_id WHERE i.claim_id = ? AND i.kind = 'claim_offset' AND p.status != 'failed'`, c.id)!.n as number;
@@ -267,8 +270,11 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
     if (rev.earning > 0) planClaim(o!, rev.earning, !!b.adjustPayout);
   }
 
-  // Zahlungsanbieter zuerst; erst nach Erfolg wird gebucht (Testmodus: es fließt kein Geld)
-  provider().refund(pay!.provider_ref, amount);
+  // Zahlungsanbieter zuerst; erst nach Erfolg wird gebucht (Testmodus: es fließt kein Geld).
+  // Mollie: gebucht wird sofort, ausgeführt im Hintergrund mit Wiederholung (mollieroutes.ts) – ggf. erst nach der Entscheidung
+  const viaMollie = pay!.provider === 'mollie';
+  if (!viaMollie) provider().refund(pay!.provider_ref, amount);
+  let waiting = false;
 
   const rid = id('rf');
   tx(() => {
@@ -282,14 +288,17 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
     if (!upd.changes) fail(409, 'refund_conflict', 'Für diese Zahlung wurde gerade eine andere Erstattung gebucht. Bitte lade die Seite neu und prüfe den Betrag.');
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId,
       `${full ? 'Zahlung erstattet' : 'Teilerstattung'}: ${money(amount)} (Verantwortung: ${LIABILITY_LABEL[liability]})`, now());
-    notify(o!.customer_id, { orderId, type: 'refund', title: full ? 'Zahlung erstattet' : 'Teilbetrag erstattet', important: true,
-      body: `Für „${o!.title}“ wurden ${money(amount)} erstattet.` });
     if (liability === 'driver') openClaim(staff, o!, one('SELECT * FROM order_refunds WHERE id = ?', rid)!, liabilityNote, !!b.adjustPayout, days);
-    else if (o!.driver_id) notify(o!.driver_id, { orderId, type: 'refund_info', title: 'Erstattung an den Kunden', link: { screen: 'driver/earnings' },
+    if (viaMollie) waiting = planMollieRefund(rid);
+    notify(o!.customer_id, { orderId, type: 'refund', title: waiting ? 'Erstattung beschlossen' : full ? 'Zahlung erstattet' : 'Teilbetrag erstattet', important: true,
+      body: waiting ? `Für „${o!.title}“ bekommst du ${money(amount)} zurück. Wir klären vorher noch einen Punkt mit dem Kurier – sobald das entschieden ist, geht das Geld an dich zurück.`
+        : viaMollie ? `Für „${o!.title}“ werden dir ${money(amount)} erstattet.` : `Für „${o!.title}“ wurden ${money(amount)} erstattet.` });
+    if (liability !== 'driver' && o!.driver_id) notify(o!.driver_id, { orderId, type: 'refund_info', title: 'Erstattung an den Kunden', link: { screen: 'driver/earnings' },
       body: `Zu „${o!.title}“ wurden dem Kunden ${money(amount)} erstattet. Verantwortung: ${LIABILITY_LABEL[liability]}. Dein Verdienst aus dieser Fahrt bleibt unverändert.`
         + (liability === 'unclear' ? ' Sollte sich das nach Prüfung ändern, wirst du vorher informiert und kannst widersprechen.' : '') });
     audit(staff, full ? 'Zahlung erstattet' : 'Teilerstattung', orderId, `${money(amount)} · ${LIABILITY_LABEL[liability]} · ${reason}`);
   });
+  if (viaMollie && !waiting) void processOrderRefunds(rid);
   const r = one('SELECT * FROM order_refunds WHERE id = ?', rid)!;
   return { ...refundOut(r, claimOfRefund(rid)), duplicate: false };
 }
@@ -300,14 +309,15 @@ export function setLiability(staff: Staff | null, refundId: string, b: { liabili
   if (!(LIABILITIES as readonly string[]).includes(to)) fail(400, 'liability', 'Unbekannte Verantwortung.');
   const note = text(b, 'note', 5, 300, 'Bitte begründe die Änderung (mind. 5 Zeichen).');
   const days = to === 'driver' ? statementDays(b) : 0;
-  return tx(() => {
+  const out = tx(() => {
     const r = one('SELECT * FROM order_refunds WHERE id = ?', refundId) ?? fail(404, 'not_found', 'Erstattung nicht gefunden.');
     if (r!.liability === to) fail(409, 'same', 'Diese Verantwortung ist bereits eingetragen.');
     const o = one('SELECT * FROM orders WHERE id = ?', r!.order_id)!;
     // Wirkung der bisherigen Zuordnung aufheben
     const c = claimOfRefund(refundId);
     if (c) {
-      if (SETTLED_PAID.includes(c.status) || claimOut(c).offset > 0) fail(409, 'claim_settled', 'Die Rückforderung ist bereits beglichen. Eine Rückzahlung an den Fahrer muss gesondert geklärt werden.');
+      if (SETTLED_PAID.includes(c.status) || claimOut(c).offset > 0 || reversalDone(refundId)) fail(409, 'claim_settled', 'Die Rückforderung ist bereits beglichen. Eine Rückzahlung an den Fahrer muss gesondert geklärt werden.');
+      if (to !== 'driver' && refundWaiting(refundId)) releaseWaitingRefund(refundId, 0); // ohne Rückholung, BringMove trägt
       if (c.status !== 'waived') {
         run(`UPDATE driver_claims SET status = 'waived', decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
           `Verantwortung geändert: ${note}`, staff?.label ?? 'System', now(), now(), c.id);
@@ -327,6 +337,8 @@ export function setLiability(staff: Staff | null, refundId: string, b: { liabili
     const r2 = one('SELECT * FROM order_refunds WHERE id = ?', refundId)!;
     return refundOut(r2, claimOfRefund(refundId));
   });
+  if (config.paymentProvider === 'mollie') void processOrderRefunds();
+  return out;
 }
 
 /* ---------- Rückforderungen: Entscheidungen des Teams ---------- */
@@ -335,7 +347,7 @@ export function setLiability(staff: Staff | null, refundId: string, b: { liabili
 export function confirmClaim(staff: Staff | null, claimId: string, b: { evidence?: string; note?: string; amountCents?: number }) {
   const evidence = text(b, 'evidence', 10, 1000, 'Bitte nenne die Belege, auf die sich die Entscheidung stützt (mind. 10 Zeichen).');
   const note = text(b, 'note', 5, 500, 'Bitte begründe die Entscheidung (mind. 5 Zeichen).');
-  return tx(() => {
+  const out = tx(() => {
     const c = one('SELECT * FROM driver_claims WHERE id = ?', claimId) ?? fail(404, 'not_found', 'Rückforderung nicht gefunden.');
     if (!OPEN_CLAIM.includes(c!.status)) fail(409, 'state', 'Diese Rückforderung ist bereits entschieden.');
     // Erst nach Stellungnahme des Fahrers oder nach Ablauf seiner Frist – nie vorher
@@ -348,27 +360,37 @@ export function confirmClaim(staff: Staff | null, claimId: string, b: { evidence
       if (!Number.isFinite(a) || a < 1 || a > c!.amount_cents) fail(400, 'amount', `Der Betrag muss zwischen 0,01 € und ${money(c!.amount_cents)} liegen.`);
       amount = a;
     }
-    const withheld = Math.min(c!.withheld_cents, amount);
+    const held = Math.min(c!.withheld_cents, amount);
+    // Mollie: Anteil ist schon beim Kurier und die Erstattung wartet → jetzt (endgültig „Verantwortung Kurier“) dort zurückholen
+    const reversed = refundWaiting(c!.refund_id) ? Math.min(amount - held, routedRemaining(c!.order_id)) : 0;
+    const withheld = held + reversed;
     const status = amount - withheld <= 0 ? 'settled_order' : 'confirmed';
     run(`UPDATE driver_claims SET amount_cents = ?, withheld_cents = ?, status = ?, evidence = ?, decision_note = ?, decided_by = ?, decided_at = ?, settled_at = ?, updated_at = ? WHERE id = ?`,
       amount, withheld, status, evidence, note, staff?.label ?? 'System', now(), status === 'settled_order' ? now() : null, now(), claimId);
+    if (refundWaiting(c!.refund_id)) releaseWaitingRefund(c!.refund_id, reversed);
     const o = one('SELECT id, title FROM orders WHERE id = ?', c!.order_id)!;
     notify(c!.user_id, { orderId: o.id, type: 'claim_confirmed', title: 'Rückforderung nach Prüfung bestätigt', important: true, link: { screen: 'driver/earnings' },
       body: `Zu „${o.title}“: ${money(amount)}. Begründung: ${note}. `
-        + (withheld ? `${money(withheld)} werden mit dem noch nicht ausgezahlten Verdienst dieser Fahrt verrechnet. ` : '')
+        + (held ? `${money(held)} werden mit dem noch nicht ausgezahlten Verdienst dieser Fahrt verrechnet. ` : '')
+        + (reversed ? `${money(reversed)} werden über Mollie von deinem weitergeleiteten Anteil dieser Fahrt zurückgeholt. ` : '')
         + (amount - withheld > 0 ? `Offen: ${money(amount - withheld)}. Du kannst überweisen oder einer Verrechnung mit deiner nächsten Auszahlung ausdrücklich zustimmen. Nichts wird ohne deine Zustimmung verrechnet. ` : '')
         + 'Wenn du nicht einverstanden bist, kannst du widersprechen – dann wird der Fall erneut geprüft.' });
-    claimEvent(claimId, again ? 'decision_again' : 'decision', staff?.label ?? 'System', `Bestätigt: ${money(amount)} · Begründung: ${note} · Belege: ${evidence}`);
+    claimEvent(claimId, again ? 'decision_again' : 'decision', staff?.label ?? 'System', `Bestätigt: ${money(amount)}${reversed ? ` (davon ${money(reversed)} über Mollie zurückgeholt)` : ''} · Begründung: ${note} · Belege: ${evidence}`);
     audit(staff, again ? 'Rückforderung nach erneuter Prüfung bestätigt' : 'Rückforderung bestätigt', claimId, `${money(amount)} · ${note}`);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });
+  if (config.paymentProvider === 'mollie') void processOrderRefunds();
+  return out;
 }
 
 export function waiveClaim(staff: Staff | null, claimId: string, b: { note?: string }) {
   const note = text(b, 'note', 5, 500, 'Bitte begründe den Erlass (mind. 5 Zeichen).');
-  return tx(() => {
+  const out = tx(() => {
     const c = one('SELECT * FROM driver_claims WHERE id = ?', claimId) ?? fail(404, 'not_found', 'Rückforderung nicht gefunden.');
     if (c!.status === 'waived' || SETTLED_PAID.includes(c!.status) || claimOut(c!).offset > 0) fail(409, 'state', 'Diese Rückforderung kann nicht mehr erlassen werden.');
+    if (reversalDone(c!.refund_id)) fail(409, 'claim_settled', 'Der Betrag wurde über Mollie schon beim Kurier zurückgeholt. Eine Rückzahlung an den Kurier muss gesondert geklärt werden.');
+    // Mollie: wartende Erstattung geht jetzt ohne Rückholung raus – BringMove trägt sie
+    if (refundWaiting(c!.refund_id)) releaseWaitingRefund(c!.refund_id, 0);
     run(`UPDATE driver_claims SET status = 'waived', decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`, note, staff?.label ?? 'System', now(), now(), claimId);
     claimEvent(claimId, 'waived', staff?.label ?? 'System', note);
     const o = one('SELECT id, title FROM orders WHERE id = ?', c!.order_id)!;
@@ -377,6 +399,8 @@ export function waiveClaim(staff: Staff | null, claimId: string, b: { note?: str
     audit(staff, 'Rückforderung erlassen', claimId, note);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });
+  if (config.paymentProvider === 'mollie') void processOrderRefunds();
+  return out;
 }
 
 export function confirmTransfer(staff: Staff | null, claimId: string, b: { note?: string }) {
@@ -421,6 +445,7 @@ export function disputeClaim(auth: Auth, claimId: string, b: { text?: string; ph
   });
 }
 export function consentOffset(auth: Auth, claimId: string, b: { confirm?: boolean }) {
+  if (config.paymentProvider === 'mollie') fail(409, 'mollie_offset', 'Mit Auszahlung über Mollie ist eine Verrechnung mit späteren Auszahlungen noch nicht möglich. Du kannst den Betrag überweisen – melde dich dazu im Support-Chat.');
   if (b.confirm !== true) fail(400, 'confirm', 'Bitte bestätige die Verrechnung ausdrücklich.');
   return tx(() => {
     const c = ownClaim(auth, claimId);

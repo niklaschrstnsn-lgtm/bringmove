@@ -7,6 +7,7 @@ import { berlinDate, money, place } from './domain.ts';
 import { requireStaff, permissionsOf } from './staff.ts';
 import { serviceAreas } from './serviceareas.ts';
 import { orderMoney, refundStats } from './refunds.ts';
+import { mollieTodo } from './mollieroutes.ts';
 
 /** Mitternacht in Berlin (heute) als Zeitstempel */
 export function berlinMidnight(ts = now()) {
@@ -66,7 +67,13 @@ function feed(limit = 25): Ev[] {
 
 export function cockpit(perms: string[], userId: string | null = null) {
   const t = now(), today = berlinMidnight(t);
+  const mt = mollieTodo();
   const todo = [
+    // Mollie (mollieroutes.ts): Weiterleitungen nur bis 90 Tage nach der Zahlung möglich – ab Tag 60 warnen
+    { label: 'Weiterleitungen an Kuriere: Frist läuft ab (ab Tag 60)', n: mt.routesWarn, href: '#/mollie', perm: 'payouts.manage' },
+    { label: 'Weiterleitungen an Kuriere fehlgeschlagen', n: mt.routesFailed, href: '#/mollie', perm: 'payouts.manage' },
+    { label: 'Erstattungen über Mollie fehlgeschlagen', n: mt.refundsFailed, href: '#/mollie', perm: 'payouts.manage' },
+    { label: 'Erstattungen warten auf Entscheidung (Verantwortung Kurier)', n: mt.refundsWaiting, href: '#/mollie', perm: 'payouts.manage' },
     { label: 'Fahrer warten auf Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), href: '#/verify', perm: 'drivers.read' },
     { label: 'Selfies in Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE selfie_status = 'checking'`), href: '#/verify', perm: 'drivers.read' },
     { label: 'Identitäten zu prüfen', n: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`), href: '#/verify', perm: 'drivers.read' },

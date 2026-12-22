@@ -650,6 +650,19 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS checkouts_status ON checkouts(status, expires_at)');
     },
   },
+  {
+    // Weiterleitung nach dem PIN + Erstattungen nach der Lieferung über Mollie (Schritt 5–6).
+    // order_refunds.mollie_state: waiting_decision (Kurier-Anteil ist schon weitergeleitet, Rückforderung in Prüfung – Rückholung erst nach
+    // endgültiger Entscheidung) · pending (wird gesendet) · sent · failed (braucht das Team). reverse_cents = beim Kurier zurückgeholter Betrag.
+    id: '2026-12-22-06-mollie-weiterleitung',
+    up: db => {
+      addCols(db, 'order_refunds', ['mollie_state TEXT', 'reverse_cents INTEGER NOT NULL DEFAULT 0', 'attempts INTEGER NOT NULL DEFAULT 0', 'next_try_at INTEGER',
+        'last_error TEXT', 'advanced_at INTEGER', 'advanced_by TEXT', 'sent_at INTEGER']);
+      db.exec('CREATE INDEX IF NOT EXISTS order_refunds_mollie ON order_refunds(mollie_state, next_try_at)');
+      addCols(db, 'payment_routes', ['reversed_cents INTEGER NOT NULL DEFAULT 0', 'routed_at INTEGER', 'hold_reason TEXT']);
+      addCols(db, 'payments', ['mollie_error TEXT']);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
