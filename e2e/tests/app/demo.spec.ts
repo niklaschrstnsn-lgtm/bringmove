@@ -1,7 +1,7 @@
 /* Demo für Tester (Wunsch Eigentümer 22.12.2026): ohne Bestätigung von E-Mail und Handynummer vom Einstellen bis zum Buchen.
  * Live gilt die Bestätigung weiter – das prüfen die übrigen Tests (open() schaltet sie ein) und backend/test/vermittlung.test.ts. */
 import { test, expect } from '@playwright/test';
-import { open, register, createRequest, fillRequest, onboardDriver, login, logout, email, watchErrors, btn, back, consentWithdrawal } from './helpers';
+import { open, register, createRequest, fillRequest, onboardDriver, login, logout, email, watchErrors, btn, back, consentWithdrawal, confirmEmail, fill } from './helpers';
 
 test.use({ actionTimeout: 15_000 });
 
@@ -41,22 +41,39 @@ test('Demo: Anfrage einstellen, Kurier sieht sie und bietet an, Kunde bucht – 
   expect(errors).toEqual([]);
 });
 
-test('Nicht veröffentlichte Anfrage: Hinweis auf Startseite und unter Aufträge, solange die Bestätigung fehlt', async ({ page }) => {
+test('Eingangssperre: ohne E-Mail-Link und SMS-Code kommt man nicht in die App; Anfrage von vorher wartet als Entwurf', async ({ page }) => {
+  const errors = watchErrors(page);
   await open(page);
-  await register(page, 'customer', { first: 'Tina', last: 'Test', email: email('entwurf'), phone: '0151 77778889' });
-  await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
-  await page.waitForTimeout(1000); // Demo-Speicher wird verzögert geschrieben
-  await page.goto('/');
-  // Über den Mittelknopf geht es direkt in die Anfrage, die Bestätigung kommt erst beim Veröffentlichen
-  await btn(page, 'Anfragen').click();
-  await page.getByText('Transport anfragen', { exact: true }).filter({ visible: true }).last().click();
-  await fillRequest(page, 'Bücherregal');
-  await btn(page, 'Anfrage veröffentlichen').click();
-  await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
+  // Als Gast ausgefüllte Anfrage liegt als Entwurf auf dem Gerät
+  await page.evaluate(() => localStorage.setItem('bringmove.draft', JSON.stringify({ title: 'Bücherregal', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '', dropStreet: '', dropZip: '', notes: '', day: 'Morgen', slot: '' })));
+  await page.reload();
+  await register(page, 'customer', { first: 'Tina', last: 'Test', email: email('sperre') });
+  const gate = page.getByText('Registrierung abschließen').filter({ visible: true }).last();
+  await expect(gate).toBeVisible();
+  // Neu laden: die Sperre bleibt
+  await page.waitForTimeout(1000);
+  await page.goto('/'); await expect(gate).toBeVisible({ timeout: 30_000 });
+  // Vertippt? Neue Adresse, neuer Link
+  await btn(page, 'E-Mail-Adresse ändern').click();
+  const neu = email('richtig');
+  await fill(page, 'Neue E-Mail-Adresse', neu);
+  await btn(page, 'Ändern und Link senden').click();
+  await expect(page.getByText(neu, { exact: true }).filter({ visible: true })).toBeVisible();
+  await confirmEmail(page);
+  await expect(page.getByText('Bestätige noch deine Handynummer, dann kann es losgehen.').filter({ visible: true })).toBeVisible();
+  // Falscher Code öffnet nichts
+  await btn(page, 'Code per SMS senden').click();
+  const code = (await page.getByText(/Dein Code ist \d{6}/).innerText()).match(/\d{6}/)![0];
+  await page.getByLabel('6-stelliger Code').fill(code === '111111' ? '222222' : '111111');
+  await btn(page, 'Bestätigen').click();
+  await expect(page.getByText('Der Code stimmt nicht.').filter({ visible: true }).first()).toBeVisible();
+  await page.getByLabel('6-stelliger Code').fill(code);
+  await btn(page, 'Bestätigen').click();
+  await expect(gate).toHaveCount(0);
   await page.waitForTimeout(1000);
   await page.goto('/');
   await expect(page.getByText('„Bücherregal“ ist noch nicht veröffentlicht').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('tab', { name: 'Aufträge' }).filter({ visible: true }).last().click();
   await btn(page, 'Anfrage prüfen und veröffentlichen').click();
   await expect(page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last()).toHaveValue('Bücherregal');
+  expect(errors).toEqual([]);
 });

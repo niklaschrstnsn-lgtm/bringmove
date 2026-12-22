@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import { one, run, now } from './db.ts';
 import { fail } from './domain.ts';
+import { assertContactDone } from './terms.ts';
 
 /* ---------- Passwörter (scrypt) ---------- */
 export function hashPassword(pw: string) {
@@ -55,6 +56,7 @@ export function requireAuth(req: FastifyRequest, role?: Auth['role']): Auth {
   const s = one('SELECT s.revoked, u.deleted_at, u.blocked_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.user_id = ?', t!.sid, t!.sub);
   if (!s || s.revoked || s.deleted_at) fail(401, 'session_ended', 'Deine Sitzung wurde beendet. Bitte melde dich erneut an.');
   if (s!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
+  assertContactDone(t!.sub, req.url); // Eingangssperre: erst E-Mail und Handynummer bestätigen
   run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', now(), t!.sid);
   req.auth = { userId: t!.sub, sid: t!.sid, role: t!.role as Auth['role'] };
   if (role && req.auth.role !== role) fail(403, 'forbidden', 'Keine Berechtigung.');

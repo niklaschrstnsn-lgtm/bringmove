@@ -109,6 +109,8 @@ export type Me = {
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
   /** AGB müssen (noch einmal) bestätigt werden – TermsGate */
   termsRequired?: boolean;
+  /** Eingangssperre: noch offene Bestätigungen (ContactGate); null = Konto darf in die App */
+  contactOpen?: { email: boolean; phone: boolean } | null;
   /** Profilbild (alle Konten), sonst null */
   avatarUrl?: string | null;
   /** „Über mich“ (öffentlich), sonst null */

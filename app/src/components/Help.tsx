@@ -57,18 +57,19 @@ export function HelpSearch({ value, onChange, placeholder }: { value: string; on
   );
 }
 
-/** Runder Symbol-Kreis wie im Entwurf. */
-function Bubble({ icon, accent }: { icon: IconName; accent?: boolean }) {
-  return <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: accent ? '#FFF1E4' : '#E8EFFD' }}>
-    <Icon name={icon} size={25} color={accent ? C.accent : C.blue} /></View>;
-}
+/** Symbole des Eigentümers für die Hilfe-Übersicht (22.12.2026), Hintergrund durchsichtig */
+const HELP_ART = {
+  kunde: require('@/assets/images/brand/hilfe-kunde.png'), kurier: require('@/assets/images/brand/hilfe-kurier.png'), fragen: require('@/assets/images/brand/hilfe-fragen.png'),
+  kontakt: require('@/assets/images/brand/hilfe-kontakt.png'), sicherheit: require('@/assets/images/brand/hilfe-sicherheit.png'), info: require('@/assets/images/brand/hilfe-info.png'),
+};
+type HelpArt = keyof typeof HELP_ART;
 
 /** Große Karte im Hub: Symbol, Titel, Text, Pfeil. */
-export function HelpCard({ icon, title, text, onPress, accent }: { icon: IconName; title: string; text: string; onPress: () => void; accent?: boolean }) {
+export function HelpCard({ art, title, text, onPress }: { art: HelpArt; title: string; text: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 20, padding: 16, opacity: pressed ? 0.85 : 1 }, SHADOW]}>
-      <Bubble icon={icon} accent={accent} />
+      <Image source={HELP_ART[art]} resizeMode="contain" accessible={false} style={{ width: art === 'kurier' ? 68 : 46, height: art === 'kurier' ? 58 : 46, marginHorizontal: art === 'kurier' ? 0 : 11 }} />
       <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
       <Icon name="right" size={20} color={C.blue} />
     </Pressable>
@@ -92,11 +93,12 @@ export function HelpList({ rows }: { rows: { icon: IconName; title: string; text
 }
 
 /** Hinweiskarte mit Symbol (z. B. „Unser Versprechen“, „Deine Angaben“). */
-export function HelpNote({ icon, title, text, children }: { icon: IconName; title: string; text: string; children?: ReactNode }) {
+export function HelpNote({ icon, art, title, text, children }: { icon?: IconName; art?: HelpArt; title: string; text: string; children?: ReactNode }) {
   return (
     <View style={{ backgroundColor: '#EEF3FE', borderRadius: 20, padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><Icon name={icon} size={24} color={C.blue} /></View>
+        {art ? <Image source={HELP_ART[art]} resizeMode="contain" accessible={false} style={{ width: 42, height: 42, marginHorizontal: 3 }} />
+          : icon && <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><Icon name={icon} size={24} color={C.blue} /></View>}
         <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{title}</T><T size={14} color={C.ink}>{text}</T></View>
       </View>
       {children}

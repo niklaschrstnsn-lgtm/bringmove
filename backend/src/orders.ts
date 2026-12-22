@@ -1,4 +1,5 @@
 /* Auftrags-Logik: Status-Maschine, Angebote, Codes, Verspätung, Stornierung, Bewertung */
+import { phoneExempt } from './terms.ts';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { assertNoContact } from './contact.ts';
 import { config } from './config.ts';
@@ -220,8 +221,8 @@ export function estimateFor(b: Record<string, any>, serviceCents: number) {
 
 export function createOrder(auth: Auth, b: Record<string, any>) {
   // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
-  const u = one('SELECT phone_verified FROM users WHERE id = ?', auth.userId)!;
-  if (config.contactCheck && !u.phone_verified) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
+  const u = one('SELECT email, phone_verified FROM users WHERE id = ?', auth.userId)!;
+  if (config.contactCheck && !u.phone_verified && !phoneExempt(u.email)) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
   const title = str(b, 'title', { max: 80 }); checkTitle(title);
   assertNoContact(title, 'der Bezeichnung'); assertNoContact(str(b, 'notes', { optional: true, max: 300 }) || '', 'den Hinweisen'); // sehen alle Kuriere vor der Buchung
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');

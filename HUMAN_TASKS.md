@@ -141,6 +141,11 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Status:** Wartet auf Eigentümer
 
 ---
+### H-23 · Eingangssperre: Ausnahme eintragen und SMS prüfen (5 Minuten, vor dem nächsten Deploy)
+1. Brevo: Ist SMS-Guthaben da? Ohne Guthaben bekommt niemand einen Code und niemand Neues kommt in die App.
+2. Render → Dienst `bringmove` → Environment: `PHONE_EXEMPT_EMAILS` anlegen, Wert = deine E-Mail-Adressen mit Komma getrennt. Diese Konten brauchen keine Handynummer, aber den Link aus der E-Mail.
+3. „Manual Deploy“. Danach einmal mit einer anderen Adresse und echter Handynummer registrieren und beide Bestätigungen testen.
+
 ### Erledigt
 - 06.12.2026: Masterplan freigegeben; Provision 10 %, Marktplatz-Käufergebühr 5 % (mind. 0,50 €), gemeinsame Zahlung, keine Warenwert-Obergrenze (Haftung in AGB → H-08).
 - Provision, Kundengebühr, Mindestauszahlung, Domain, Kontakt-E-Mail festgelegt (siehe `docs/DECISIONS.md`).

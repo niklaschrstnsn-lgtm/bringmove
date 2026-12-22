@@ -25,6 +25,8 @@ services:
       - { key: WEB_APP_URL, value: "" }
       # Geschlossene Testphase (Website bleibt Vorstart): WEBAPP_DIR=../app/dist und BETA_CODE (Einladungscode) im Dashboard setzen
       - { key: BETA_CODE, sync: false }
+      # Konten ohne Handynummer-Pflicht: E-Mail-Adressen mit Komma getrennt (nur im Dashboard eintragen, das Repo ist öffentlich)
+      - { key: PHONE_EXEMPT_EMAILS, sync: false }
       # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: PUBLIC_URL, value: https://bringmove.de }

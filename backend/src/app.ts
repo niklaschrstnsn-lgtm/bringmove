@@ -15,7 +15,7 @@ import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
-import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact } from './terms.ts';
+import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
@@ -95,7 +95,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   // commit: welcher Stand läuft (setzt Render beim Build), damit sich ein Deploy von außen prüfen lässt
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -110,12 +110,13 @@ export async function buildApp(): Promise<FastifyInstance> {
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
       bio: u!.bio ?? null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
-      contactCheck: config.contactCheck, registration: { steps: 2, done: 1 + (u!.phone_verified || !config.contactCheck ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
+      contactCheck: config.contactCheck, registration: { steps: 2, done: 1 + (u!.phone_verified || !config.contactCheck || phoneExempt(u!.email) ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
       homeAddress: homeAddress(uid),
       unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
+      contactOpen: contactOpen(u!), // Eingangssperre: was noch bestätigt werden muss (null = drin)
     };
     if (d) {
       const pub = O.driverPublic(uid)!;
@@ -149,7 +150,10 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (one('SELECT 1 FROM users WHERE email = ?', opts.email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
     if (!opts.firstName || !opts.lastName) fail(400, 'validation', 'Bitte gib Vor- und Nachnamen an.');
     const uid = id('u');
-    if (kind !== 'customer' && !b.phone) fail(400, 'phone', 'Bitte gib eine Handynummer an, damit Kunden dich bei der Übergabe erreichen.');
+    if (!b.phone && !phoneExempt(opts.email)) {
+      if (kind !== 'customer') fail(400, 'phone', 'Bitte gib eine Handynummer an, damit Kunden dich bei der Übergabe erreichen.');
+      if (config.contactGate) fail(400, 'phone', 'Bitte gib deine Handynummer an. Wir schicken dir einen Code per SMS.');
+    }
     const phone = b.phone ? normPhone(String(b.phone)) : null;
     tx(() => {
       run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, terms_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',

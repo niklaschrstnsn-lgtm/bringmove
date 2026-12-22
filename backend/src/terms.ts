@@ -22,11 +22,28 @@ export function requireTerms(uid: string) {
   if (u && termsRequired(u)) fail(403, 'terms_required', 'Bitte stimme zuerst unseren AGB zu.');
 }
 
+/** Braucht dieses Konto keine bestätigte Handynummer? (Ausnahmeliste PHONE_EXEMPT_EMAILS; zählt nur mit bestätigter E-Mail-Adresse) */
+export const phoneExempt = (email: string) => config.phoneExemptEmails.includes(String(email).toLowerCase());
+
+/** Eingangssperre: Was muss dieses Konto noch bestätigen, bevor es die App nutzen darf? Team-Konten (Konsole) nie. */
+export function contactOpen(u: Record<string, any>): { email: boolean; phone: boolean } | null {
+  if (!config.contactGate || u.role === 'admin') return null;
+  const open = { email: !u.email_verified, phone: !u.phone_verified && !phoneExempt(u.email) };
+  return open.email || open.phone ? open : null;
+}
+/** Diese Routen gehen auch vor der Bestätigung: Status, Bestätigen, Angaben korrigieren, abmelden, Auskunft und Konto löschen */
+const BEFORE_CONTACT = /^\/api\/(auth\/|staff\/|admin\/|me$|me\/(phone|email)\/|me\/(terms|export|password|web-push|push-token)$)/;
+export function assertContactDone(uid: string, url: string) {
+  if (!config.contactGate || BEFORE_CONTACT.test(url.split('?')[0])) return;
+  const u = one('SELECT role, email, email_verified, phone_verified FROM users WHERE id = ?', uid);
+  if (u && contactOpen(u)) fail(403, 'contact_required', 'Bitte bestätige zuerst deine E-Mail-Adresse und deine Handynummer.');
+}
+
 /** Buchen, Angebote abgeben, Auszahlung: nur mit bestätigter E-Mail-Adresse UND Handynummer (Eigentümer 21.12.2026) */
 export function requireVerifiedContact(uid: string, what: string) {
   if (!config.contactCheck) return;
-  const u = one('SELECT email_verified, phone_verified FROM users WHERE id = ?', uid);
-  if (!u?.phone_verified) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer per SMS, um ${what}.`);
+  const u = one('SELECT email, email_verified, phone_verified FROM users WHERE id = ?', uid);
+  if (!u?.phone_verified && !phoneExempt(u?.email ?? '')) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer per SMS, um ${what}.`);
   if (!u?.email_verified) fail(403, 'email_required', `Bitte bestätige zuerst deine E-Mail-Adresse, um ${what}. Den Link haben wir dir per E-Mail geschickt.`);
 }
 

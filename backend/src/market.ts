@@ -22,7 +22,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { fail, str, street, zipServiced, areaState, place, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
-import { requireTerms } from './terms.ts';
+import { requireTerms, phoneExempt } from './terms.ts';
 import { notify, postMessage } from './messaging.ts';
 import { uploadUrl, orderListeners } from './orders.ts';
 import { serviceCents } from './pricing.ts';
@@ -158,9 +158,9 @@ function draftOut(d: Row, full: boolean) {
   return full ? { ...base, data, images: imgs } : base;
 }
 function requirePhone(uid: string, what: string) {
-  const u = one('SELECT phone_verified, blocked_at FROM users WHERE id = ?', uid);
+  const u = one('SELECT email, phone_verified, blocked_at FROM users WHERE id = ?', uid);
   if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
-  if (config.contactCheck && !u!.phone_verified) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer, um ${what}.`);
+  if (config.contactCheck && !u!.phone_verified && !phoneExempt(u!.email)) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer, um ${what}.`);
 }
 function event(pid: string, text: string) { run('INSERT INTO purchase_events (purchase_id, text, created_at) VALUES (?,?,?)', pid, text, now()); }
 

@@ -35,6 +35,12 @@ export const config = {
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
   /** E-Mail und Handynummer müssen bestätigt sein (terms.ts). Abschaltbar nur zum Ausprobieren in der Demo – im Live-Betrieb immer an */
   contactCheck: env.NODE_ENV === 'production' || env.CONTACT_CHECK !== 'off',
+  /** Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App (terms.ts contactOpen, Eigentümer 22.12.2026).
+   *  Im Live-Betrieb immer an; die älteren Backend-Tests schalten nur diese Eingangssperre ab (CONTACT_GATE=off) */
+  contactGate: env.NODE_ENV === 'production' || (env.CONTACT_CHECK !== 'off' && env.CONTACT_GATE !== 'off'),
+  /** Konten ohne Handynummer-Pflicht (E-Mail-Adressen, mit Komma getrennt; die E-Mail muss trotzdem bestätigt sein).
+   *  Nur auf Render eintragen, nie ins Repo schreiben – es ist öffentlich */
+  phoneExemptEmails: (env.PHONE_EXEMPT_EMAILS ?? '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   adminKey: env.ADMIN_KEY ?? '',
   /** SMS-Versand: 'brevo' (nutzt BREVO_API_KEY, SMS-Guthaben bei Brevo nötig), 'twilio' oder leer = Entwicklungs-Postausgang.
    *  Ohne SMS_PROVIDER wird Twilio genommen, sobald TWILIO_* gesetzt sind. */

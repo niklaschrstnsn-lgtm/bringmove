@@ -74,7 +74,7 @@ test('Marktplatz: verkaufen, suchen, merken, Preis vorschlagen, kaufen (privat),
   await page.getByRole('button', { name: 'Marktplatz' }).filter({ visible: true }).first().click();
   await btn(page, 'Mein Marktplatz').click();
   await press(page, /Eichenkommode/);
-  await expect(page.getByText(/bietet 70,00 €/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/bietet 70,00\s€/).filter({ visible: true })).toBeVisible();
   await btn(page, 'Annehmen').click();
   await expect(page.getByText('Angenommen – wartet auf Kaufanfrage').filter({ visible: true })).toBeVisible();
   await back(page);
