@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Fade, WHITE } from '@/components/Fade';
 import { Icon, type IconName } from '@/components/Icon';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Logo as BrandLogo } from '@/components/Start';
@@ -39,10 +39,7 @@ function Welcome({ onPick }: { onPick: (role: string) => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <Image source={BG} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '78%' }} accessibilityLabel="Kurier übergibt ein Paket" />
-      <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '45%' }}>
-        <Defs><LinearGradient id="lt" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#fff" stopOpacity="0.95" /><Stop offset="0.6" stopColor="#fff" stopOpacity="0.7" /><Stop offset="1" stopColor="#fff" stopOpacity="0" /></LinearGradient></Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#lt)" />
-      </Svg>
+      <Fade to="bottom" stops={[[0, WHITE, 0.95], [0.6, WHITE, 0.7], [1, WHITE, 0]]} style={{ height: '45%' }} />
       <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, height: insets.top + 50 }}>
         <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/')} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={26} color={C.navy} /></Pressable>
       </View>

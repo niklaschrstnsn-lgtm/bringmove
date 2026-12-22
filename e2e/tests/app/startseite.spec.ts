@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, back, tap, logout } from './helpers';
 
 // Startseiten nach dem Entwurf des Eigentümers (21.12.2026)
 test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', async ({ page }) => {
@@ -66,4 +66,23 @@ test('Kurier: Online-Schalter, Aufträge ansehen, Übersicht, Sicherheit', async
   await btn(page, 'Aufträge ansehen').click();
   await expect(page.getByText(/Transportaufträge/).filter({ visible: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// Live-Fehler vom 22.12.2026: Lag nach dem Abmelden eine versteckte Kopie der Seite im Stapel, fehlten die Verläufe und der Text
+// auf den dunklen Videos war nicht lesbar. Deshalb keine SVG-Verläufe mit id mehr (components/Fade.tsx).
+test('Gäste-Start: Verläufe hinter Text und Knöpfen bleiben auch nach dem Abmelden', async ({ page }) => {
+  await open(page);
+  await register(page, 'customer', { first: 'Vera', last: 'Verlauf', email: email('verlauf') });
+  await verifyCustomer(page, '0151 44443336');
+  await logout(page);
+  await expect(btn(page, 'Konto erstellen')).toBeVisible();
+  const fades = page.getByTestId('fade').filter({ visible: true });
+  await expect(fades).toHaveCount(2);
+  for (const f of await fades.all()) expect(await f.evaluate(e => getComputedStyle(e).backgroundImage)).toContain('linear-gradient');
+  expect(await page.locator('linearGradient').count()).toBe(0);
+  // Streifen unter der Seite (neuere Android-Browser) dunkelblau, auf anderen Seiten wieder hell
+  const bg = () => page.evaluate(() => document.body.style.backgroundColor);
+  expect(await bg()).toBe('rgb(10, 30, 92)');
+  await btn(page, 'Anmelden').click();
+  await expect.poll(bg).toBe('');
 });

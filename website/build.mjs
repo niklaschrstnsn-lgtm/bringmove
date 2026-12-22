@@ -63,9 +63,15 @@ for (const file of walk(join(SRC, 'assets'))) {
   const hashed = ['.css', '.js'].includes(ext) ? rel.replace(ext, `.${hash(buf)}${ext}`) : rel;
   mkdirSync(dirname(join(OUT, hashed)), { recursive: true });
   writeFileSync(join(OUT, hashed), buf);
-  assetMap['/' + rel] = '/' + hashed;
+  // Bilder behalten ihren Namen, bekommen aber eine Kennung an die Adresse – sonst zeigen Browser nach einem Austausch ein Jahr lang das alte Bild
+  assetMap['/' + rel] = '/' + hashed + (rel.startsWith('assets/img/') ? `?v=${hash(buf)}` : '');
 }
-for (const f of readdirSync(join(SRC, 'static'))) copyFileSync(join(SRC, 'static', f), join(OUT, f));
+const staticIcon = f => `/${f}?v=${hash(readFileSync(join(SRC, 'static', f)))}`;
+for (const f of readdirSync(join(SRC, 'static'))) {
+  if (/\.png$/.test(f)) assetMap['/' + f] = staticIcon(f);
+  if (f === 'site.webmanifest') writeFileSync(join(OUT, f), read(join(SRC, 'static', f)).replace(/"\/([\w-]+\.png)"/g, (m, p) => `"${staticIcon(p)}"`));
+  else copyFileSync(join(SRC, 'static', f), join(OUT, f));
+}
 
 /* ---------------- Fotos: vorhandene echte Fotos nutzen, sonst gestaltete Grafik ---------------- */
 const PHOTO_DIR = join(SRC, 'assets/img/photos');
@@ -203,7 +209,8 @@ function render(html, page) {
   html = html.replace(/<bm-icon ([^>]*)><\/bm-icon>/g, (_, a) => { const o = attrs(a); return icon(o.name, { size: +(o.size || 24), cls: o.class || '', label: o.label || '' }); });
   html = html.replace(/<bm-todo>([\s\S]*?)<\/bm-todo>/g, (_, t) => { todos.push(`${page.path}: ${t.replace(/<[^>]+>/g, '')}`); return WAITLIST ? '' : `<span class="todo" title="Offener Inhalt – vor Veröffentlichung ergänzen">${t}</span>`; });
   if (WAITLIST) html = html.replace(/\s*<li><a href="\/agb\/">AGB<\/a><\/li>/g, '');
-  html = html.replace(/(href|src)="(\/assets\/[^"]+)"/g, (m, k, p) => assetMap[p] ? `${k}="${assetMap[p]}"` : m);
+  html = html.replace(/(href|src)="(\/(?:assets\/[^"]+|[\w-]+\.png))"/g, (m, k, p) => assetMap[p] ? `${k}="${assetMap[p]}"` : m);
+  html = html.replace(/srcset="([^"]+)"/g, (m, v) => `srcset="${v.replace(/\/assets\/img\/[\w./-]+/g, p => assetMap[p] ?? p)}"`);
   return html;
 }
 

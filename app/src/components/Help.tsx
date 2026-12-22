@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { Image, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Fade, WHITE } from './Fade';
 import { Button, Icon, Screen, T } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { Logo } from '@/components/Start';
@@ -25,10 +25,7 @@ export function HelpScreen({ title, sub, children, footer }: { title: string; su
     <Screen padded={false} gap={0} bg={HELP_BG} footer={footer}>
       <View style={{ height: 270, overflow: 'hidden' }}>
         <Image source={HEAD} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel="Darmstadt" />
-        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
-          <Defs><LinearGradient id="helpL" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#fff" stopOpacity="0.94" /><Stop offset="0.62" stopColor="#fff" stopOpacity="0.6" /><Stop offset="1" stopColor="#fff" stopOpacity="0.05" /></LinearGradient></Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#helpL)" />
-        </Svg>
+        <Fade to="right" stops={[[0, WHITE, 0.94], [0.62, WHITE, 0.6], [1, WHITE, 0.05]]} />
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}

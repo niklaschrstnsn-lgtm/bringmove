@@ -5,8 +5,9 @@
 import { type ReactNode } from 'react';
 import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { Fade, WHITE } from './Fade';
 import { Avatar, Bell, Icon, T } from './ui';
 import { Logo } from './Start';
 import { C } from '@/lib/theme';
@@ -20,6 +21,7 @@ const HEAD = {
 export const CARD_KUNDE = require('@/assets/images/brand/card-kunde.png');
 export const CARD_KURIER = require('@/assets/images/brand/card-kurier.png');
 export const HOME_BG = '#F6F9FF';
+const END = '246,249,255'; // HOME_BG
 export const HOME_SHADOW = { shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 } as const;
 const HERO_H = 318;
 
@@ -34,18 +36,8 @@ export function HomeHero({ title, sub, profile }: { title: string; sub: string; 
       <View style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', aspectRatio: head.ratio, minHeight: '100%' }}>
         <Image source={head.image} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} accessibilityLabel="Residenzschloss Darmstadt" />
       </View>
-      <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
-        <Defs>
-          <LinearGradient id="homeTop" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#fff" stopOpacity="0.4" /><Stop offset="0.5" stopColor="#fff" stopOpacity="0.25" /><Stop offset="0.7" stopColor="#fff" stopOpacity="0" />
-          </LinearGradient>
-          <LinearGradient id="homeEnd" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0.84" stopColor={HOME_BG} stopOpacity="0" /><Stop offset="1" stopColor={HOME_BG} stopOpacity="1" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeTop)" />
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeEnd)" />
-      </Svg>
+      <Fade to="bottom" stops={[[0, WHITE, 0.4], [0.5, WHITE, 0.25], [0.7, WHITE, 0]]} />
+      <Fade to="bottom" stops={[[0.84, END, 0], [1, END, 1]]} />
       <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Logo height={38} />
