@@ -3,6 +3,7 @@
 # Aufruf aus dem Repo-Wurzelordner: bash scripts/build-prod.sh
 # LAUNCH_MODE=waitlist: nur Website + Warteliste + Konsole (Vorstart), Freigabeprüfung nur für Impressum/Datenschutz.
 # Testphase: LAUNCH_MODE=waitlist + WEBAPP_DIR=../app/dist + BETA_CODE=… → Website bleibt Vorstart, App unter /app nur mit Einladungscode.
+# Offen für alle: LAUNCH_MODE=open + WEBAPP_DIR=../app/dist, ohne BETA_CODE → Website mit „App öffnen“, ohne AGB, Testzahlung wird benannt.
 # WEBSITE_DRAFT=true baut die Website ohne Freigabeprüfung (nur für einen nicht öffentlichen Testlauf).
 set -euo pipefail
 cd "$(dirname "$0")/.."

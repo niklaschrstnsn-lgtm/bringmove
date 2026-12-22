@@ -26,8 +26,8 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 ## 2. Was live ist
 - **bringmove.de** (Render, Dienst `srv-dcbhu8e1egvs7394r3g0`): Website im Vorstart (`LAUNCH_MODE=waitlist`), App unter `/app` als geschlossene Testphase mit Einladungscode (den Code nie erfragen).
-- **Neuer Stand:** PR #139 (`c4a29bb`) und PR #140 (`27afb35`: Startvideos, App-Symbol, Streifen unten) sind seit 22.12.2026 online. PR #141 (`24ffb67`: Balken unter der Gestenleiste) ist ebenfalls online. PR #142 (`d27945d`: Eingangssperre E-Mail + SMS, Hilfe-Symbole, ruhigere Hinweise) ist seit 22.12.2026 online. Laufenden Stand prüfen: `https://bringmove.de/api/health` nennt `commit`. Generalprobe mit alten Datenbanken und Rückweg war in Ordnung (Beschreibung von PR #139).
-- **Für alle öffnen erst nach:** Datenschutzerklärung für die App, AGB und Widerruf vom Anwalt, Mollie Connect, Versicherung, Test mit zwei echten Handys.
+- **Neuer Stand:** PR #139 (`c4a29bb`) und PR #140 (`27afb35`: Startvideos, App-Symbol, Streifen unten) sind seit 22.12.2026 online. PR #141 (`24ffb67`: Balken unter der Gestenleiste) ist ebenfalls online. PR #142 (`d27945d`: Eingangssperre E-Mail + SMS, Hilfe-Symbole, ruhigere Hinweise) und PR #143 (`51e28ad`: Passwort-Link öffnet die App) sind seit 22.12.2026 online. PR #144 (`7690055`: neue E-Mails) ist in `main`, der Deploy war beim Schreiben noch offen. Laufenden Stand prüfen: `https://bringmove.de/api/health` nennt `commit`. Generalprobe mit alten Datenbanken und Rückweg war in Ordnung (Beschreibung von PR #139).
+- **Öffnung für alle** (Entscheidung Eigentümer 22.12.2026, auch Buchen): fertig auf `design/neues-app-design`, Merge braucht sein Ja. Danach auf Render `LAUNCH_MODE` = `open` setzen und `BETA_CODE` löschen, siehe H-24. Noch offen bleiben: AGB, Widerruf und App-Datenschutz vom Anwalt, Knopf „Vertrag widerrufen“ (§ 356a BGB), Mollie Connect, Versicherung, Test mit zwei echten Handys.
 - **autoDeploy ist aus:** Nach einem freigegebenen Merge klickt der Eigentümer selbst auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“.
 - Zahlungen laufen nur als **Testzahlung**. Echte Auszahlungen sind im Code gesperrt (`realPayouts.open = false`), Öffnen nur mit Freigabe.
 
@@ -54,7 +54,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 **Macht der Eigentümer:**
 - **Mollie:** Connect for Marketplaces beantragen, Fragen dazu in `HUMAN_TASKS.md` H-01.
-- **Anwalt:** AGB, Widerruf, App-Datenschutz, Checkbox- und Abo-Texte, private Mitnahme, Live-Standort, Ausweisprüfung, Zurückhalten der Zahlung. Entwürfe und Fragen: `docs/texte/RECHTSTEXTE_ENTWURF.md`, `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
+- **Anwalt:** AGB, Widerruf, App-Datenschutz, Checkbox- und Abo-Texte, private Mitnahme, Live-Standort, Ausweisprüfung, Zurückhalten der Zahlung. Vollständige Entwürfe mit Fragenliste: https://claude.ai/artifact/G2Rj9DBJMF5cHtGmbDcCDn (gleicher Text in `docs/recht/AGB_ENTWURF.md` und `docs/recht/DATENSCHUTZ_APP_ENTWURF.md`), Widerruf in `docs/texte/RECHTSTEXTE_ENTWURF.md`, `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 - **Steuerberater:** PStTG ab dem ersten Auftrag?, Umsatzsteuer, Kleinunternehmer.
 - **Versicherung**, SMS-Guthaben bei Brevo, Test mit zwei echten Handys (H-06).
 - **Alte Geheimnisse in Render neu setzen** (standen auf einem früheren Screenshot, noch nicht bestätigt). `PAYOUT_ENCRYPTION_KEY` nur ändern, solange keine IBANs gespeichert sind.

@@ -139,7 +139,7 @@ export default function EarningsScreen() {
       {!!e.tips?.items.length && <Card padded style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="heart" size={20} color={C.accent} /><T w="bold" size={16} color={C.navy}>Trinkgeld</T></View><T w="extrabold" size={18} color={C.navy}>{money(e.tips.total)}</T></View>
         {e.tips.items.slice(0, 5).map((t, i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={14} color={C.muted} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T><T size={14}>+{money(t.amount)}</T></View>)}
-        <T size={12.5} color={C.muted}>Trinkgeld bekommst du vollständig, ohne Provision. {e.tips.items.some(t => t.test) ? 'In der Testphase ist es Testgeld.' : ''}</T>
+        <T size={12.5} color={C.muted}>Trinkgeld bekommst du vollständig, ohne Provision. {e.tips.items.some(t => t.test) ? 'Zurzeit ist es eine Testzahlung ohne echtes Geld.' : ''}</T>
       </Card>}
 
       {/* Rückforderungen nach Erstattungen */}

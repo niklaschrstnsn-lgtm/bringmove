@@ -22,7 +22,7 @@ export default {
 
   /** Web-App (gleicher Server, siehe backend WEBAPP_DIR). Buttons „App öffnen“ / „Registrieren“ zeigen hierhin.
    *  Leer ('') = keine Web-App: Die Website bietet dann nur die Warteliste an. */
-  webApp: process.env.WEB_APP_URL ?? '/app/',
+  webApp: (process.env.WEB_APP_URL ?? '/app/') || (process.env.LAUNCH_MODE === 'open' ? '/app/' : ''),
 
   /** Kontakt */
   contact: {
@@ -50,6 +50,8 @@ export default {
   legalReady: {
     impressum: true,
     datenschutz: true,
+    /** Datenschutzerklärung der App (22.12.2026, nicht anwaltlich geprüft; veröffentlicht mit der Öffnung der App) */
+    datenschutzApp: true,
     agb: false,
   },
 };

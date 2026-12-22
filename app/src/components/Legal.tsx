@@ -7,14 +7,25 @@
  * - ReportButton: „Nutzer/Auftrag melden“ – POST /api/users/:uid/report bzw. /api/orders/:oid/report
  */
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Pressable, View } from 'react-native';
 import { Button, ChoiceChips, ErrorText, Field, Icon, LinkBtn, Radio, Sheet, T } from './ui';
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { CONTRACT_SENTENCE } from './ContractNotice';
 import { payoutFor, useFees } from '@/lib/fees';
-import { post } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
+
+/** Solange der Server nur Testzahlungen kennt (/api/meta.paymentTest), muss das bei jedem Preis stehen – sonst liefert jemand ohne Geld */
+function TestPay({ courier }: { courier?: boolean }) {
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest?: boolean }>('/meta'), staleTime: 3600_000 });
+  if (!meta.data?.paymentTest) return null;
+  return <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: '#FFF6EC' }}><Icon name="warn" size={18} color={C.accent} />
+    <T size={13} style={{ flex: 1 }}><T w="bold" size={13} color={C.navy}>Testzahlung: </T>{courier
+      ? 'Es fließt noch kein echtes Geld. Für diese Lieferung bekommst du über BringMove keine Auszahlung.'
+      : 'Es wird kein echtes Geld abgebucht, und der Kurier bekommt über BringMove noch keine Auszahlung.'}</T></View>;
+}
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
@@ -35,6 +46,7 @@ export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: 
       <View style={{ height: 1, backgroundColor: C.line }} />
       <Line label="Gesamtpreis" value={money(total)} strong />
       <T size={12.5} color={C.muted}>Du zahlst alles zusammen beim Buchen über BringMove. Der Kurier bekommt seinen Anteil erst nach der bestätigten Übergabe. Nach der Übergabe kannst du freiwillig Trinkgeld geben, es geht zu 100 % an den Kurier.</T>
+      <TestPay />
     </View>
   );
 }
@@ -50,6 +62,7 @@ export function PayoutBreakdown({ price }: { price: number }) {
       <View style={{ height: 1, backgroundColor: C.line }} />
       <Line label="Du bekommst" value={money(net)} strong />
       <T size={12.5} color={C.muted}>Der Auftraggeber zahlt beim Buchen über BringMove. Freigabe nach dem Übergabe-PIN. Trinkgeld bekommst du ohne Abzug.</T>
+      <TestPay courier />
     </View>
   );
 }

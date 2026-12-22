@@ -1,6 +1,6 @@
 /**
  * AGB-Zustimmung je Konto (13.12.2026).
- * In der Testphase (LAUNCH_MODE=waitlist) gibt es noch keine AGB – Konten stimmen der Testphase zu (terms_version = 'testphase').
+ * Solange es keine geprüften AGB gibt (LAUNCH_MODE=waitlist oder open), steht bei Konten terms_version = 'testphase' (= ohne AGB).
  * Sobald die AGB gelten (config.termsLive), muss jedes Konto der aktuellen Fassung (config.termsVersion) einmal zustimmen,
  * bevor es Aufträge bucht, Angebote abgibt, inseriert oder kauft. Neue AGB-Fassung = TERMS_VERSION in Render hochzählen.
  */

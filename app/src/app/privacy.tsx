@@ -29,7 +29,7 @@ export default function Privacy() {
   const { token } = useSession(); const { run } = useAction(); const termsLive = useTermsLive();
   return <Screen header={<HeaderSub title="Datenschutz" />}>
     <T size={14.5} color={C.muted}>Das Wichtigste in Kürze. Verbindlich ist die vollständige Datenschutzerklärung.</T>
-    {!termsLive && <Info icon="alert">Entwurf: Die Abschnitte zu Zahlung, Ausweisprüfung und Standort werden vor dem Start noch rechtlich geprüft.</Info>}
+    {!termsLive && <Info icon="alert">Die Bezahlung ist zurzeit eine Testzahlung. Den Zahlungsdienst ergänzen wir hier, bevor echte Zahlungen starten.</Info>}
     <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card>
     <List>
       <Row label="Datenschutzerklärung (vollständig)" onPress={() => openLegal('datenschutz')} />

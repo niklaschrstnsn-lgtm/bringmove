@@ -4,7 +4,7 @@
  * Vorteile-Karte, bei Kurier/Unternehmen Schrittanzeige und Hinweis zur Prüfung,
  * „Jetzt registrieren“ bzw. „Weiter“, darunter Google/Apple und „Einloggen“.
  * Alles von vorher bleibt: Transportunternehmen (unter „Weitere Kontoarten“), Vor- und Nachname,
- * Passwortregeln + Auge, Einladungscode (Testphase), Zustimmung, Datenschutz-Link, „Es fehlt noch …“.
+ * Passwortregeln + Auge, Einladungscode (nur mit BETA_CODE), Zustimmung, Datenschutz-Link, „Es fehlt noch …“.
  */
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -132,7 +132,7 @@ export default function Register() {
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
   const missing = [
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
-    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zur Testphase'), beta && !betaCode.trim() && 'Einladungscode',
+    !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zum Datenschutz-Hinweis'), beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
   const [why, setWhy] = useState(false);
@@ -257,10 +257,10 @@ export default function Register() {
         {pro && <Info tone="grey">{PAYMENT_MODEL}</Info>}
 
         {beta && (codeOpen || betaCode
-          ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'BringMove ist noch in der Testphase – ohne Einladungscode geht es noch nicht.')} />
+          ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
           : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
-        <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich nehme an der Testphase teil und habe die Datenschutzerklärung gelesen.'} />
-        {!termsLive && <T size={13} color={C.muted}>In der Testphase gibt es noch keine echten Zahlungen. Unsere AGB sind noch ein Entwurf und gelten noch nicht. Zum offiziellen Start bitten wir dich um deine Zustimmung.</T>}
+        <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich möchte ein Konto bei BringMove und habe die Datenschutzerklärung gelesen.'} />
+        {!termsLive && <T size={13} color={C.muted}>Zurzeit sind alle Zahlungen Testzahlungen: Es fließt kein echtes Geld. Unsere AGB folgen, dann bitten wir dich um deine Zustimmung.</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
           {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
           <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />

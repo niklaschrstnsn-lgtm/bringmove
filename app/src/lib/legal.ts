@@ -12,7 +12,7 @@ function siteUrl() {
 }
 export const SITE_URL = siteUrl().replace(/\/$/, '');
 
-export const LEGAL = { agb: '/agb/', datenschutz: '/datenschutz/', impressum: '/impressum/' } as const;
+export const LEGAL = { agb: '/agb/', datenschutz: '/datenschutz/app/', impressum: '/impressum/' } as const;
 export type LegalPage = keyof typeof LEGAL;
 export const LEGAL_LABEL: Record<LegalPage, string> = { agb: 'AGB', datenschutz: 'Datenschutzerklärung', impressum: 'Impressum' };
 
@@ -27,7 +27,7 @@ export function openLegal(page: LegalPage) {
 const WITHDRAWAL_APPROVED = false;
 export const showWithdrawal = () => WITHDRAWAL_APPROVED || isDemo();
 
-/** Sind die AGB schon veröffentlicht? In der Testphase (Vorstart) nicht – dann keine AGB-Links und Testphasen-Zustimmung. */
+/** Sind die AGB schon veröffentlicht? Solange nicht (LAUNCH_MODE waitlist/open): keine AGB-Links und keine AGB-Zustimmung. */
 export function useTermsLive() {
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ terms?: boolean }>('/meta'), staleTime: 3600_000 });
   return meta.data?.terms !== false;
