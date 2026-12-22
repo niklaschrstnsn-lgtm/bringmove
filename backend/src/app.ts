@@ -358,6 +358,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.delete('/api/me/web-push', async req => { const a = requireAuth(req); WP.removeSubscription(str(B(req), 'endpoint', { max: 1000 }), a.userId); return { ok: true }; });
   app.delete('/api/me', async req => {
     const a = requireAuth(req);
+    // Konsolen-Zugänge (Mitarbeiter, Inhaber) nie über die App löschen: sonst sperrt sich z. B. der letzte Inhaber selbst aus.
+    // Deaktivieren geht in der Konsole unter „Team“ (staff.ts, dort bleibt mindestens ein aktiver Inhaber).
+    if (a.role === 'admin' || one(`SELECT 1 FROM users WHERE id = ? AND role = 'admin'`, a.userId) || one('SELECT 1 FROM staff WHERE user_id = ?', a.userId))
+      fail(409, 'staff_account', 'Dieses Konto ist ein Zugang zur BringMove-Konsole und kann nicht in der App gelöscht werden. Ein Inhaber kann es in der Konsole unter „Team“ deaktivieren.');
     const active = one(`SELECT 1 FROM orders WHERE (customer_id = ? OR driver_id = ?) AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`, a.userId, a.userId);
     if (active) fail(409, 'active_order', 'Konto löschen ist nicht möglich, solange ein Auftrag läuft. Schließe zuerst deinen aktiven Auftrag ab.');
     const open = openSellerMoney(a.userId);

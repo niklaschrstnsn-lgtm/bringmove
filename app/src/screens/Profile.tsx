@@ -65,7 +65,9 @@ export default function Profile() {
       {group('Konto')}
       <List>
         <Row icon="logout" label="Abmelden" onPress={() => setSheet('logout')} />
-        <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />
+        {me?.role === 'admin'
+          ? <View style={{ padding: 16 }}><T size={13.5} color={C.muted}>Dieses Konto ist ein Zugang zur BringMove-Konsole und lässt sich nicht in der App löschen. Ein Inhaber kann es in der Konsole unter „Team“ deaktivieren.</T></View>
+          : <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />}
       </List>
     </>
   );
