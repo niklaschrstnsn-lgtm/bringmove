@@ -16,6 +16,8 @@ async function account(request: APIRequestContext, role: 'customer' | 'driver', 
   const headers = { authorization: 'Bearer ' + (await reg.json()).token };
   const { devCode } = await (await request.post('/api/me/phone/send-code', { headers, data: {} })).json();
   expect((await request.post('/api/me/phone/verify', { headers, data: { code: devCode } })).ok()).toBeTruthy();
+  const { devToken } = await (await request.post('/api/me/email/send-verification', { headers, data: {} })).json();
+  expect((await request.post('/api/auth/email/verify', { data: { token: devToken } })).ok()).toBeTruthy();
   return headers;
 }
 const upload = async (request: APIRequestContext, headers: Record<string, string>) =>
@@ -27,7 +29,7 @@ async function lockedPickup(request: APIRequestContext) {
   const staff = { authorization: 'Bearer ' + (await ok(request.post('/api/staff/login', { data: OWNER }))).token };
   const c = await account(request, 'customer', 'Lena');
   const d = await account(request, 'driver', 'Timo');
-  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, firstName: 'Timo', lastName: 'Sperre', birthDate: '12.03.1994',
+  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Timo', lastName: 'Sperre', birthDate: '12.03.1994',
     vehicleType: 'Kombi', vehiclePlate: 'DA-CS 42', idPhotoIds: [await upload(request, d), await upload(request, d)], licensePhotoIds: [await upload(request, d), await upload(request, d)], selfiePhotoId: await upload(request, d) } }));
   await ok(request.post(`/api/staff/drivers/${me.id}/verify`, { headers: staff, data: {} }));
   const dme = await ok(request.get('/api/me', { headers: d }));
@@ -37,7 +39,7 @@ async function lockedPickup(request: APIRequestContext) {
   const o = await ok(request.post('/api/orders', { headers: c, data: { title: 'Bücherregal', category: 'Möbel', size: 'M', pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day(), slot: meta.slots[2] } }));
   await ok(request.post(`/api/orders/${o.id}/offer`, { headers: d, data: { price: 40 } }));
   const offer = (await ok(request.get(`/api/orders/${o.id}/offers`, { headers: c })))[0];
-  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: {} }));
+  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: { withdrawalConsent: true } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: {} }));
   const photoIds = [await upload(request, d), await upload(request, d)];
   const wrong = conf.pickupCode === '111111' ? '222222' : '111111';

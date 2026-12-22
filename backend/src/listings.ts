@@ -9,10 +9,12 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now, type Row } from './db.ts';
+import { assertNoContact } from './contact.ts';
 import { config } from './config.ts';
 import { customerCents } from './pricing.ts';
 import { fail, str, num, money, place, SIZES, berlinDate } from './domain.ts';
 import { hasCar } from './modes.ts';
+import { withoutTrade } from './trade.ts';
 import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
@@ -42,7 +44,8 @@ function parseListing(uid: string, b: Body, partial = false) {
   if (!partial || 'vehiclePhotoId' in b) out.vehicle_photo = ownPhoto(uid, b, 'vehiclePhotoId', 'ein Foto von deinem Fahrzeug');
   if (!partial || 'title' in b) out.title = str(b, 'title', { min: 5, max: 80 });
   if (!partial || 'description' in b) out.description = str(b, 'description', { optional: true, max: 600 }) || null;
-  if (!partial || 'price' in b) out.price_cents = Math.round(num(b, 'price', 5, 500) * 2) * 50; // auf 0,50 € runden
+  for (const [k, where] of [['title', 'dem Titel'], ['description', 'der Beschreibung']] as const) if (out[k]) assertNoContact(out[k] as string, where);
+  if (!partial || 'price' in b) out.price_cents = Math.round(num(b, 'price', 0, 2000) * 2) * 50; // auf 0,50 € runden
   if (!partial || 'maxSize' in b) {
     const s = str(b, 'maxSize'); if (!(SIZES as readonly string[]).includes(s)) fail(400, 'validation', 'Bitte wähle die maximale Größe.');
     out.max_size = s;
@@ -86,7 +89,7 @@ const photoUrl = (uploadId: string | null) => {
 export function listingView(l: Row, driverPublic: (uid: string) => any, viewer?: string) {
   const zips: string[] | null = l.zips ? JSON.parse(l.zips) : null;
   return {
-    // Anbieter sieht seinen Preis, alle anderen den Endpreis inkl. Servicepauschale
+    // Anbieter sieht seinen Preis, alle anderen den Endpreis inkl. Servicegebühr
     id: l.id, title: l.title, description: l.description, price: (viewer === l.driver_id ? l.price_cents : customerCents(l.price_cents)) / 100, maxSize: l.max_size, helpers: l.helpers,
     area: zips ? zips.map(z => ({ zip: z, name: place(z)?.name ?? z })) : 'all',
     driverPhoto: photoUrl(l.driver_photo), vehiclePhoto: photoUrl(l.vehicle_photo),
@@ -180,6 +183,8 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
     const a = requireAuth(req, 'driver'); assertVerified(a.userId);
     // Festpreis-Angebote zeigen Fahrzeug und Ladefläche – nur mit Auto
     if (!hasCar(one('SELECT modes FROM drivers WHERE user_id = ?', a.userId) ?? {})) fail(409, 'car_only', 'Festpreis-Angebote gibt es nur mit Auto. Füge im Profil unter „Transportarten“ ein Auto hinzu.');
+    // Dauerhaft angebotene Fahrten sind keine gelegentliche Mitnahme auf eigenen Wegen → nur gewerblich
+    if (withoutTrade(a.userId)) fail(409, 'trade_required', 'Eigene Angebote mit festem Preis gibt es nur für gewerbliche Kuriere. Bei privater Mitnahme gibst du Angebote zu einzelnen Aufträgen ab.');
     const f = parseListing(a.userId, B(req));
     const active = one('SELECT COUNT(*) n FROM listings WHERE driver_id = ? AND active = 1 AND deleted_at IS NULL', a.userId)!.n;
     if (active >= MAX_ACTIVE_LISTINGS) fail(409, 'too_many', `Du kannst höchstens ${MAX_ACTIVE_LISTINGS} aktive Angebote haben.`);

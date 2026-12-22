@@ -16,9 +16,16 @@ export function watchErrors(page: Page) {
   return errors;
 }
 
-export async function open(page: Page) {
+/** contact = false: wie die Demo für Tester (ohne Bestätigung von E-Mail und Handynummer); sonst mit den Regeln des Live-Betriebs */
+export async function open(page: Page, { contact = true } = {}) {
+  if (contact) await page.addInitScript(() => localStorage.setItem('bringmove.preview.contact', '1'));
   await page.goto('/');
-  await expect(page.getByText('Du hast bereits ein Konto?').last()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Du hast Fragen?').last()).toBeVisible({ timeout: 30_000 });
+}
+/** Marktplatz ist vorerst aus (nur „Bald verfügbar“, Wunsch Eigentümer 21.12.2026). Die Demo zeigt ihn für die
+ *  Marktplatz-Klicktests, wenn der Gerätespeicher bringmove.preview.market = 1 ist – vor open() aufrufen. */
+export async function marketPreview(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
 }
 export const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).last();
 /** Zurück-Pfeil im Kopf (exakt, sonst trifft es z. B. „Buchung zurückziehen“) */
@@ -41,9 +48,11 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
 }
 
 export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
-  if (kind === 'company') await page.getByRole('link', { name: /Hier registrieren/ }).filter({ visible: true }).last().click();
-  else await tap(page, kind === 'customer' ? 'Als Kunde registrieren' : 'Als Kurier registrieren');
-  await expect(page.getByText('Konto erstellen').first()).toBeVisible();
+  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier, Unternehmen unter „Weitere Kontoarten“)
+  await page.getByRole('button', { name: 'Konto erstellen', exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
+  if (kind !== 'customer') await page.getByRole('radio', { name: new RegExp(`^${kind === 'driver' ? 'Als Kurier' : 'Als Transportunternehmen'}`) }).filter({ visible: true }).last().click();
+  const submit = kind === 'customer' ? 'Jetzt registrieren' : 'Weiter';
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
     await page.getByRole('button', { name: /Rechtsform/ }).filter({ visible: true }).last().click();
@@ -51,8 +60,8 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   }
   await fill(page, 'Vorname', p.first);
   await fill(page, 'Nachname', p.last);
-  await fill(page, kind === 'company' ? 'Geschäftliche E-Mail' : 'E-Mail', p.email);
-  if (p.phone) await fill(page, kind === 'customer' ? 'Handynummer' : 'Handynummer (Pflicht)', p.phone);
+  await fill(page, kind === 'company' ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse', p.email);
+  if (p.phone) await fill(page, kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *', p.phone);
   await fill(page, 'Passwort', PASSWORD);
   // Auge zeigt das Passwort an und verbirgt es wieder
   const pw = page.getByLabel('Passwort', { exact: true }).filter({ visible: true }).last();
@@ -61,18 +70,27 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   await page.getByRole('button', { name: 'Passwort verbergen' }).filter({ visible: true }).first().click();
   await expect(pw).toHaveAttribute('type', 'password');
   // Wiederholung muss passen
-  await fill(page, 'Passwort wiederholen', PASSWORD + 'x');
+  await fill(page, 'Passwort bestätigen', PASSWORD + 'x');
   await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB/ }).click();
-  await btn(page, 'Konto erstellen').click();
+  await btn(page, submit).click();
   await expect(page.getByText('Die Passwörter stimmen nicht überein.').filter({ visible: true }).first()).toBeVisible();
-  await fill(page, 'Passwort wiederholen', PASSWORD);
-  await btn(page, 'Konto erstellen').click();
+  await fill(page, 'Passwort bestätigen', PASSWORD);
+  await btn(page, submit).click();
 }
 
-/** Kunde: Handynummer per Code (Demo zeigt den Code an) und Ausweisfotos → geprüft (Demo prüft automatisch) */
-export async function verifyCustomer(page: Page, phone = '0151 23456789') {
-  await expect(page.getByText('Registrierung abschließen')).toBeVisible();
-  await fill(page, 'Handynummer', phone);
+/** E-Mail-Adresse bestätigen (Demo zeigt statt der Mail einen Knopf) – auf der Seite „Kontakt bestätigen“ */
+export async function confirmEmail(page: Page) {
+  await btn(page, 'Erneut senden').click();
+  await btn(page, 'E-Mail jetzt bestätigen').click();
+  await expect(page.getByText('E-Mail-Adresse bestätigt').filter({ visible: true }).last()).toBeVisible();
+  await btn(page, /^Weiter$/).click();
+  await expect(page.getByText('E-Mail bestätigt', { exact: true }).filter({ visible: true }).last()).toBeVisible();
+}
+/** E-Mail und Handynummer bestätigen (Demo zeigt den Code an). phone = null: gespeicherte Nummer (Kuriere) */
+export async function verifyCustomer(page: Page, phone: string | null = '0151 23456789', { mail = true } = {}) {
+  await expect(page.getByText('Registrierung abschließen').filter({ visible: true }).last()).toBeVisible();
+  if (mail) await confirmEmail(page);
+  if (phone) await fill(page, 'Handynummer', phone);
   await btn(page, 'Code per SMS senden').click();
   const hint = page.getByText(/Entwicklungsmodus: Dein Code ist \d{6}/);
   await expect(hint).toBeVisible();
@@ -85,6 +103,8 @@ export async function verifyCustomer(page: Page, phone = '0151 23456789') {
 
 export async function login(page: Page, mail: string) {
   await tap(page, 'Anmelden');
+  // Auswahl „Schön, dass du wieder da bist!“ – Anmeldeformular ist für Kunden und Kuriere gleich
+  await page.getByRole('button', { name: 'Als Kunde weiter' }).filter({ visible: true }).last().click();
   await fill(page, 'E-Mail', mail);
   await fill(page, 'Passwort', PASSWORD);
   await btn(page, 'Anmelden').click();
@@ -92,15 +112,18 @@ export async function login(page: Page, mail: string) {
 
 /** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
 /** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
-export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 'later', modes: string[] = ['Auto']) {
+export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto'], { contact = true } = {}) {
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
-  await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
-  await btn(page, /^Weiter/).click();
-  // Private Fahrer: „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
+  // Private Kuriere: zuerst „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
   if (await page.getByText('Wie bist du unterwegs?').filter({ visible: true }).isVisible()) {
     for (const m of ['Auto', 'Lastenrad', 'Fahrrad', 'Zu Fuß']) if ((m === 'Auto') !== modes.includes(m)) await btn(page, m).click();
+    // Die Zahl der Schritte steht ab hier fest: mit Auto 7, ohne 5
+    await expect(page.getByText(`Schritt 1 von ${modes.includes('Auto') ? 7 : 5}`).filter({ visible: true }).last()).toBeVisible();
     await btn(page, /^Weiter/).click();
   }
+  await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
+  await btn(page, /^Weiter/).click();
+  await expect(page.getByText('Was mit deinem Foto passiert').filter({ visible: true }).last()).toBeVisible();
   const car = modes.includes('Auto');
   for (const doc of car ? ['Ausweis', 'Führerschein'] : ['Ausweis']) {
     await withPhoto(page, () => page.getByRole('button', { name: `${doc} Vorderseite fotografieren` }).click());
@@ -115,22 +138,32 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' = 
     await fill(page, 'Marke und Modell', 'Testwagen Kombi');
     await fill(page, 'Kennzeichen', 'DA-E 2026');
   }
-  // Private Fahrer: letzter Schritt „Gewerbe & Versicherung“ (Unternehmen reichen direkt ein)
+  // Private Kuriere: letzter Schritt „Gewerbe, Versicherung & Eigenverantwortung“ (Unternehmen reichen direkt ein)
   await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
   if (await btn(page, /^Weiter/).isVisible()) {
     await btn(page, /^Weiter/).click();
-    await expect(page.getByText('Hast du ein Gewerbe angemeldet?').filter({ visible: true })).toBeVisible();
+    // Zwei Status: privat (nur Auto, Kostenteilung) oder gewerblich; dazu drei Pflicht-Bestätigungen
+    await expect(page.getByText('Wie lieferst du?').filter({ visible: true })).toBeVisible();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    await btn(page, trade === 'none' ? 'Privat / Gelegentliche Mitnahme' : 'Gewerblich / Kleingewerbe').click();
     if (trade === 'registered') {
       await btn(page, 'Ja, angemeldet').click();
       await withPhoto(page, () => btn(page, 'Gewerbeanmeldung hochladen').click());
-    } else {
-      await btn(page, 'Noch nicht').click();
-      await expect(page.getByText('So meldest du ein Kleingewerbe an').filter({ visible: true })).toBeVisible();
-    }
-    await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert|private Haftpflichtversicherung/ }).filter({ visible: true }).click();
+    } else if (trade === 'later') await expect(page.getByText('So meldest du ein Kleingewerbe an').filter({ visible: true })).toBeVisible();
+    await page.getByRole('checkbox', { name: /auf eigene Rechnung handle/ }).filter({ visible: true }).click();
+    await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    await page.getByRole('checkbox', { name: /Privathaftpflichtversicherungen/ }).filter({ visible: true }).click();
+    await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+    await page.getByRole('checkbox', { name: /nicht bei BringMove angestellt/ }).filter({ visible: true }).click();
   }
   await btn(page, 'Zur Prüfung einreichen').click();
+  await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible(); // Demo gibt automatisch frei
+  if (!contact) return;
+  // Angebote und Auszahlung erst mit bestätigter E-Mail und Handynummer
+  await expect(page.getByText('E-Mail-Adresse und Handynummer bestätigen').filter({ visible: true }).last()).toBeVisible();
+  await btn(page, 'Jetzt bestätigen').click();
+  await verifyCustomer(page, null);
+  await expect(page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).last()).toBeVisible();
 }
 export const dump = async (page: Page, tag = '') => console.log(`--- ${tag}\n`, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900), '\nBUTTONS:', (await page.getByRole('button').allInnerTexts()).join(' | '));
 
@@ -139,12 +172,12 @@ export async function logout(page: Page) {
   await tap(page, 'Profil');
   await tap(page, 'Abmelden');
   await btn(page, 'Abmelden').click();
-  await expect(page.getByText('Du hast bereits ein Konto?').last()).toBeVisible();
+  await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();
 }
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
 export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp } = {}) {
-  // Übersicht („Transport anfragen“) oder Landingpage („Jetzt Lieferung buchen“) – nur das tatsächlich klickbare Element
+  // Übersicht („Transport anfragen“) – nur das tatsächlich klickbare Element
   const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
   let done = false;
   for (const el of all) {
@@ -209,7 +242,7 @@ export async function pickSlot(page: Page) {
 
 /** Postfach oben rechts öffnen und Bereich wählen (Nachrichten oder Benachrichtigungen) */
 export async function inbox(page: Page, part: 'Nachrichten' | 'Benachrichtigungen') {
-  await page.getByRole('button', { name: /^Postfach/ }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: /^(Postfach|Benachrichtigungen öffnen)/ }).filter({ visible: true }).last().click();
   await page.getByRole('button', { name: new RegExp(`^${part}( \\(\\d+\\))?$`) }).filter({ visible: true }).last().click();
 }
 
@@ -218,14 +251,14 @@ export async function home(page: Page) {
   const on = page.getByRole('tab', { selected: true });
   await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
   if (await on.count()) await on.last().click();
-  await expect(page.getByText('Marktplatz entdecken').filter({ visible: true }).first()).toBeInViewport();
+  await expect(page.getByText('Was möchtest du transportieren lassen?').filter({ visible: true }).first()).toBeInViewport();
 }
 
 /** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */
 export async function sell(page: Page, label: 'Artikel verkaufen' | 'Gesuch aufgeben' = 'Artikel verkaufen') {
   const direct = page.getByRole('button', { name: label === 'Gesuch aufgeben' ? /Gesuch aufgeben$/ : label, exact: label !== 'Gesuch aufgeben' }).filter({ visible: true });
   if (await direct.count()) { await direct.last().click(); return; }
-  await btn(page, 'Anfragen: Transport oder Verkauf').click();
+  await btn(page, /^Anfragen:/).click();
   await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last().click();
 }
 
@@ -234,4 +267,9 @@ export async function skipBoost(page: Page) {
   await expect(page.getByText('Dein Inserat ist online').filter({ visible: true }).last()).toBeVisible();
   await page.getByRole('button', { name: 'Nein danke', exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Dein Inserat ist online').filter({ visible: true })).toHaveCount(0);
+}
+
+/** Buchen: Zustimmung zum Widerrufshinweis (Pflicht-Häkchen, nicht vorausgewählt) */
+export async function consentWithdrawal(page: Page) {
+  await page.getByRole('checkbox', { name: /vor Ablauf der Widerrufsfrist/ }).filter({ visible: true }).click();
 }

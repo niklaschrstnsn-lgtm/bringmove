@@ -1,6 +1,9 @@
 /* Marktplatz: Inserieren ohne bestätigte Handynummer, Entwurf speichern, weiterbearbeiten, veröffentlichen, löschen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, back, email, watchErrors, btn, fill, PHOTO, itemBasics, sell, skipBoost } from './helpers';
+import { open, register, back, email, watchErrors, btn, fill, PHOTO, itemBasics, sell, skipBoost, marketPreview } from './helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 const marketplace = (page: Page) => page.getByRole('tab', { name: 'Marktplatz' }).filter({ visible: true }).last().click();
 const visible = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).first()).toBeVisible();

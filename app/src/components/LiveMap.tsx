@@ -1,5 +1,5 @@
 /* Live-Karte mit OpenStreetMap-Kacheln – ohne Kartendienst-Schlüssel und ohne native Module (läuft auf Handy und im Web).
- * Zeigt Abholung, Ziel, gefahrene Strecke, optional die berechnete Route und den Fahrer mit Fahrtrichtung.
+ * Zeigt Abholung, Ziel, optional die berechnete Route und den Fahrer mit Fahrtrichtung.
  * Hinweis: Die Nutzungsregeln von OpenStreetMap erlauben das für kleine Mengen; bei vielen Nutzern eigenen Kachelserver nutzen. */
 import { useState } from 'react';
 import { Image, Linking, Pressable, View, type LayoutChangeEvent } from 'react-native';
@@ -14,8 +14,8 @@ const project = (p: Pt, z: number) => {
   return { x: ((p.lng + 180) / 360) * s, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * s };
 };
 
-export function LiveMap({ pickup, drop, driver, heading, trail = [], route = [], target = 'drop', height = 360 }: {
-  pickup: Pt; drop: Pt; driver?: Pt | null; heading?: number | null; trail?: [number, number][]; route?: [number, number][]; target?: 'pickup' | 'drop'; height?: number;
+export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'drop', height = 360 }: {
+  pickup: Pt; drop: Pt; driver?: Pt | null; heading?: number | null; route?: [number, number][]; target?: 'pickup' | 'drop'; height?: number;
 }) {
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
@@ -43,7 +43,6 @@ export function LiveMap({ pickup, drop, driver, heading, trail = [], route = [],
       {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
       {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
         {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.blue} strokeOpacity={0.45} strokeWidth={5} strokeDasharray="2 9" strokeLinecap="round" />}
-        {trail.length > 1 && <Polyline points={line(driver ? [...trail, [driver.lat, driver.lng]] : trail)} fill="none" stroke={C.blue} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />}
         {/* Abholung (grün) und Ziel (dunkelblau, Fahne) */}
         <Circle cx={P.x} cy={P.y} r={9} fill={C.green} stroke="#fff" strokeWidth={3} opacity={target === 'drop' ? 0.85 : 1} />
         <G x={D.x} y={D.y}><Circle r={12} fill={C.navy} stroke="#fff" strokeWidth={3} /><Path d="M-3 5 V-6 L5 -3 L-3 0" stroke="#fff" strokeWidth={2} fill="#fff" strokeLinejoin="round" /></G>

@@ -1,12 +1,12 @@
 <!--{
-  "title": "Fahrer werden – mit eigenem Auto | BringMove",
-  "ogTitle": "Dein Auto. Deine Zeit. Dein Nebenverdienst. – Fahrer bei BringMove",
-  "description": "Nebenbei Geld verdienen mit Auto, Fahrrad oder zu Fuß: Übernimm Abholungen und Lieferungen in deiner Region – wann es dir passt. Bald in ganz Deutschland. Jetzt vormerken lassen.",
+  "title": "Kurier werden mit Auto, Rad oder zu Fuß | BringMove",
+  "ogTitle": "Dein Weg. Deine Zeit. Dein Preis. – Kurier bei BringMove",
+  "description": "Lieferungen in deiner Region übernehmen – mit Auto, Rad oder zu Fuß. Du wählst die Aufträge und legst deinen Preis selbst fest. Start in Darmstadt.",
   "schema": ["org"],
-  "breadcrumb": "Fahrer werden",
+  "breadcrumb": "Kurier werden",
   "priority": 0.9,
   "ogImage": "og-fahrer.png",
-  "ogImageAlt": "BringMove sucht Fahrer und Transportunternehmen"
+  "ogImageAlt": "BringMove sucht Kuriere und Transportunternehmen"
 }-->
 <body class="page-driver">
 {{> header-landing}}
@@ -17,22 +17,22 @@
     {{> hero-bg}}
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Wir suchen Fahrer in ganz Deutschland{{else}}Wir suchen Fahrer in Darmstadt &amp; Umgebung{{/waitlist}}</p>
-        <h1 id="hero-title" class="display"><span class="line"><span>Dein Auto. Deine Zeit.</span></span> <span class="line"><span class="hl">Dein Neben&shy;verdienst.</span></span></h1>
-        <p class="lead">Übernimm private Abholungen und Lieferungen in deiner Nähe – mit deinem Auto, dem Fahrrad oder zu Fuß, und nur dann, wenn es dir passt. Du siehst die Aufträge, nennst deinen Preis und entscheidest selbst.</p>
+        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Kuriere gesucht · Start in Darmstadt{{else}}Kuriere gesucht in Darmstadt &amp; Umgebung{{/waitlist}}</p>
+        <h1 id="hero-title" class="display"><span class="line"><span>Dein Weg. Deine Zeit.</span></span> <span class="line"><span class="hl">Dein Preis.</span></span></h1>
+        <p class="lead">Übernimm Abholungen und Lieferungen in deiner Nähe – mit dem Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. Du siehst passende Aufträge, legst deinen Preis selbst fest und entscheidest, was du übernimmst.</p>
         <div class="cta-row">
-          <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">{{#waitlist}}Jetzt als Fahrer vormerken{{else}}Jetzt als Fahrer registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">{{#waitlist}}Jetzt als Kurier vormerken{{else}}Jetzt als Kurier registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
           <a class="btn btn--ghost-light btn--lg" href="#so">So funktioniert’s</a>
         </div>
         <ul class="hero-ticks">
-          <li><bm-icon name="car" size="18"></bm-icon>Dein eigenes Auto – BringMove stellt keine Fahrzeuge</li>
+          <li><bm-icon name="route" size="18"></bm-icon>Auto, Lastenrad, Fahrrad oder zu Fuß</li>
           <li><bm-icon name="toggle" size="18"></bm-icon>Online gehen, wann du willst</li>
-          <li><bm-icon name="hand" size="18"></bm-icon>Du wählst deine Aufträge – in deinem Umkreis</li>
+          <li><bm-icon name="hand" size="18"></bm-icon>Ablehnen hat keine Nachteile</li>
         </ul>
         <p class="hero-company"><bm-icon name="van" size="18"></bm-icon><span>Du hast ein Transportunternehmen? <a href="#unternehmen">So machst du als Firma mit</a></span></p>
       </div>
       <div class="hero-visual" data-tilt>
-        <img class="app-shot hero-shot" src="/assets/img/app/app-fahrer.webp" width="457" height="972" alt="Fahrer-Startseite der BringMove-App: Verfügbar-Schalter, Aufträge in der Nähe, eigene Angebote und Prüfstatus" fetchpriority="high">
+        <img class="app-shot hero-shot" src="/assets/img/app/app-fahrer.webp" width="458" height="972" alt="Kurier-Startseite der BringMove-App: Online-Schalter und neue Aufträge in der Nähe" fetchpriority="high">
         <p class="shot-note">App-Ansicht mit Beispieldaten</p>
         <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Angebot angenommen</b><small>Kommode · Heute 16–18 Uhr</small></span></div>
       </div>
@@ -44,29 +44,29 @@
     <div class="container">
       <header class="section-head reveal">
         <p class="kicker">So funktioniert’s</p>
-        <h2 id="so-title" class="h2">Du fährst. Du entscheidest. Du nennst den Preis.</h2>
-        <p class="sub">Kunden in deiner Nähe haben etwas gekauft und brauchen jemanden, der es abholt und bringt. Du bist dieser Jemand – wenn du willst.</p>
+        <h2 id="so-title" class="h2">Du entscheidest. Du nennst den Preis.</h2>
+        <p class="sub">Menschen in deiner Nähe brauchen jemanden, der etwas abholt und bringt. BringMove stellt den Kontakt her. Den Vertrag über die Lieferung schließt du direkt mit dem Kunden, bezahlt wird über BringMove. Vom Lieferpreis gehen {{feePercent}} Provision ab.</p>
       </header>
       <ol class="flow m-scroll" data-carousel>
         <li class="reveal"><span class="flow-n">1</span><bm-icon name="pin" size="26"></bm-icon><h3>Aufträge ansehen</h3><p>Du siehst Gegenstand, Größe, Fotos, Zeitfenster, Entfernung, Stockwerke und ob Helfer gewünscht sind. Die genaue Adresse kommt erst, wenn der Auftrag deiner ist.</p></li>
-        <li class="reveal"><span class="flow-n">2</span><bm-icon name="euro" size="26"></bm-icon><h3>Angebot abgeben</h3><p>Du legst deinen Preis selbst fest. Die App zeigt dir je nach Größe eine Orientierung.</p></li>
-        <li class="reveal"><span class="flow-n">3</span><bm-icon name="checkCircle" size="26"></bm-icon><h3>Kunde wählt dich</h3><p>Nimmt der Kunde dein Angebot an, ist der Auftrag fix und du bekommst die Abholadresse.</p></li>
+        <li class="reveal"><span class="flow-n">2</span><bm-icon name="euro" size="26"></bm-icon><h3>Preis festlegen</h3><p>Der Kunde nennt einen Wunschpreis. Du nimmst ihn an oder machst ein Gegenangebot. Die App zeigt nur einen unverbindlichen Richtwert.</p></li>
+        <li class="reveal"><span class="flow-n">3</span><bm-icon name="checkCircle" size="26"></bm-icon><h3>Kunde wählt dich</h3><p>Bucht der Kunde dein Angebot, ist der Auftrag fest. Dann bekommst du Adresse und Kontakt.</p></li>
         <li class="reveal"><span class="flow-n">4</span><bm-icon name="key" size="26"></bm-icon><h3>Abholen</h3><p>Beim Verkäufer bestätigst du die Abholung mit seinem Code und machst zwei Fotos vom Gegenstand.</p></li>
-        <li class="reveal"><span class="flow-n">5</span><bm-icon name="home" size="26"></bm-icon><h3>Liefern</h3><p>Beim Kunden: zwei Fotos, Übergabecode eingeben, fertig. Danach bewertet ihr euch gegenseitig.</p></li>
+        <li class="reveal"><span class="flow-n">5</span><bm-icon name="home" size="26"></bm-icon><h3>Liefern</h3><p>Beim Kunden: zwei Fotos, vierstelligen Übergabe-PIN eingeben, fertig. Danach bewertet ihr euch gegenseitig.</p></li>
       </ol>
       <div class="pay reveal">
         <figure class="pay-photo">
-          <img src="/assets/img/photos/fahrer-verdienst-760.webp" srcset="/assets/img/photos/fahrer-verdienst-760.webp 760w, /assets/img/photos/fahrer-verdienst-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="1050" loading="lazy" decoding="async" alt="Ein Fahrer zeigt lächelnd sein Handy mit dem Abschluss-Bildschirm der BringMove-App: Fahrt abgeschlossen, Verdienst plus 21,60 Euro nach 10 Prozent Provision">
-          <figcaption>App-Ansicht mit Beispieldaten</figcaption>
+          <img src="/assets/img/photos/fahrer-navigation-760.webp" srcset="/assets/img/photos/fahrer-navigation-760.webp 760w, /assets/img/photos/fahrer-navigation-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Ein Kurier tippt im Auto auf die Navigation in seinem Handy">
         </figure>
         <div class="pay-copy">
           <span class="pay-ic"><bm-icon name="wallet" size="26"></bm-icon></span>
-          <h3>Deine Vergütung</h3>
-          <p>Der Preis, den du anbietest und den der Kunde annimmt, ist der vereinbarte Preis für den Auftrag. Nach der Übergabe wird er deinem Guthaben gutgeschrieben – abzüglich {{feePercent}} Vermittlungsprovision für BringMove.</p>
+          <h3>Dein Preis, deine Auszahlung</h3>
+          <p>Den Lieferpreis legst du selbst fest. Der Kunde bezahlt beim Buchen über BringMove. Vom Lieferpreis gehen {{feePercent}} Provision ab, der Rest wird nach Bestätigung durch den Übergabe-PIN für dich freigegeben. Wann er auf deinem Konto ankommt, hängt von der Zahlungsart und dem Zahlungsanbieter ab.</p>
           <ul class="checks">
-            <li><bm-icon name="check" size="20"></bm-icon><span>Den Betrag siehst du direkt nach der Übergabe in der App.</span></li>
-            <li><bm-icon name="check" size="20"></bm-icon><span>Auszahlung ab <b>{{minPayout}}</b> Guthaben, meist in 1–2 Werktagen auf deinem Konto.</span></li>
-            <li><bm-icon name="check" size="20"></bm-icon><span>Kunden sehen vorher einen festen Endpreis – es wird nicht nachverhandelt.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Beispiel: Bei 30&nbsp;€ Lieferpreis gehen {{feeExample}} Provision ab, du bekommst <b>{{payoutExample}}</b>.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Was nach der Provision für dich bleibt, siehst du schon, bevor du ein Angebot abgibst.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span><b>Trinkgeld</b> geht zu 100&nbsp;% an dich.</span></li>
+            <li><bm-icon name="check" size="20"></bm-icon><span>Keine Anmelde- oder Monatsgebühr.</span></li>
           </ul>
         </div>
       </div>
@@ -82,10 +82,10 @@
         <h2 id="flex-title" class="h2">Nebenbei. Nicht nach Dienstplan.</h2>
       </header>
       <div class="bento">
-        <article class="tile tile--hero tile--photo reveal"><img class="tile-bg" src="/assets/img/photos/fahrer-abend-760.webp" srcset="/assets/img/photos/fahrer-abend-760.webp 760w, /assets/img/photos/fahrer-abend-1400.webp 1400w" sizes="(min-width: 1000px) 580px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt=""><bm-icon name="toggle" size="34"></bm-icon><h3>Online, wenn du Zeit hast</h3><p>Ein Schalter in der App: online oder offline. Keine Schichten, keine Mindeststunden, keine Verpflichtung, jeden Tag zu fahren.</p></article>
-        <article class="tile reveal"><bm-icon name="hand" size="28"></bm-icon><h3>Deine Auswahl</h3><p>Du gibst nur für Aufträge ein Angebot ab, die zu dir, deinem Auto und deinem Tag passen.</p></article>
-        <article class="tile reveal"><bm-icon name="car" size="28"></bm-icon><h3>Dein eigenes Auto</h3><p>BringMove stellt keine Fahrzeuge – du fährst mit deinem eigenen, vom Kleinwagen bis zum Transporter.</p></article>
-        <article class="tile reveal"><bm-icon name="route" size="28"></bm-icon><h3>Dein Einsatzgebiet</h3><p>Du legst deinen Standort und einen Umkreis von {{radiusRange}} fest. Neue Aufträge darin meldet dir die App – auf Wunsch auch, wenn du offline bist.</p></article>
+        <article class="tile tile--hero tile--photo reveal"><img class="tile-bg" src="/assets/img/photos/fahrer-abend-760.webp" srcset="/assets/img/photos/fahrer-abend-760.webp 760w, /assets/img/photos/fahrer-abend-1400.webp 1400w" sizes="(min-width: 1000px) 580px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt=""><bm-icon name="toggle" size="34"></bm-icon><h3>Online, wenn du Zeit hast</h3><p>Ein Schalter in der App: online oder offline. Keine Schichten, keine Mindeststunden, keine Pflicht.</p></article>
+        <article class="tile reveal"><bm-icon name="hand" size="28"></bm-icon><h3>Deine Auswahl</h3><p>Du gibst nur für Aufträge ein Angebot ab, die zu dir und deinem Tag passen. Ablehnen kostet dich weder Sichtbarkeit noch Bewertung.</p></article>
+        <article class="tile reveal"><bm-icon name="route" size="28"></bm-icon><h3>Deine Art zu liefern</h3><p>Mit dem eigenen Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. BringMove stellt keine Fahrzeuge.</p></article>
+        <article class="tile reveal"><bm-icon name="pin" size="28"></bm-icon><h3>Dein Einsatzgebiet</h3><p>Du gibst eine PLZ und einen Umkreis von {{radiusRange}} an. Bist du online, meldet dir die App neue Aufträge darin. Offline nur, wenn du das ausdrücklich einschaltest.</p></article>
         <article class="tile reveal"><bm-icon name="calendar" size="28"></bm-icon><h3>Gut planbar</h3><p>Zwei-Stunden-Zeitfenster, teils bis zu 14 Tage im Voraus.</p></article>
       </div>
     </div>
@@ -97,7 +97,7 @@
       <header class="section-head reveal">
         <p class="kicker">Welches Auto passt?</p>
         <h2 id="fz-title" class="h2">Für fast jedes Auto gibt es passende Aufträge.</h2>
-        <p class="sub">Kunden geben die Größe an: klein, mittel oder groß. Die Beispiele sind nur eine Orientierung – du entscheidest bei jedem Auftrag selbst anhand von Größe und Fotos.</p>
+        <p class="sub">Kunden geben die Größe an, von sehr klein bis groß. Die Beispiele sind nur eine Orientierung – du entscheidest bei jedem Auftrag selbst anhand von Größe und Fotos.</p>
       </header>
       <figure class="wide-photo wide-photo--cars reveal"><img src="/assets/img/photos/fahrzeuge-760.webp" srcset="/assets/img/photos/fahrzeuge-760.webp 760w, /assets/img/photos/fahrzeuge-1400.webp 1400w" sizes="(min-width: 1240px) 1160px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Kleinwagen, ein Kombi und ein Kleintransporter parken nebeneinander vor einem Altbau"></figure>
       <ul class="vehicles">
@@ -115,13 +115,13 @@
       <header class="section-head reveal">
         <p class="kicker">Kein Auto? Kein Problem.</p>
         <h2 id="oa-title" class="h2">Liefern geht auch mit dem Fahrrad oder zu Fuß.</h2>
-        <p class="sub">Nicht alles braucht einen Transporter. Kleine Dinge bringst du mit dem Rad, dem Lastenrad oder zu Fuß – ohne Führerschein. Du siehst nur Aufträge, die zu dir passen.</p>
+        <p class="sub">Nicht alles braucht einen Transporter. Kleine Dinge bringst du mit dem Rad, dem Lastenrad oder zu Fuß – ohne Führerschein. Du siehst nur Aufträge, die zu dir passen. Diese Lieferungen übernimmst du gewerblich, meist mit einem Kleingewerbe.</p>
       </header>
       <ul class="modes">
-        <li class="reveal"><figure><img src="/assets/img/photos/fahrrad-640.webp" srcset="/assets/img/photos/fahrrad-640.webp 640w, /assets/img/photos/fahrrad-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Ein Fahrer mit Helm und Lieferrucksack fährt auf dem Fahrrad durch eine Einkaufsstraße"></figure>
+        <li class="reveal"><figure><img src="/assets/img/photos/fahrrad-640.webp" srcset="/assets/img/photos/fahrrad-640.webp 640w, /assets/img/photos/fahrrad-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Ein Kurier mit Helm und Lieferrucksack fährt auf dem Fahrrad durch eine Einkaufsstraße"></figure>
           <div><h3>Fahrrad &amp; Lastenrad</h3><p>Fahrrad: kleine Dinge bis Größe S und etwa 15 kg, z. B. Schuhe, Bücher, Elektronik. Lastenrad: bis Größe M und etwa 40 kg, z. B. Stuhl oder Karton. Strecken bis etwa 8 km.</p></div></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/zufuss-640.webp" srcset="/assets/img/photos/zufuss-640.webp 640w, /assets/img/photos/zufuss-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Eine Fahrerin mit Lieferrucksack und Einkaufstüte geht zu Fuß durch die Stadt und schaut auf ihr Handy"></figure>
-          <div><h3>Zu Fuß</h3><p>Sehr Kleines, das in einen Rucksack passt – bis etwa 5 kg und rund 2 km Strecke. Ideal für Schlüssel, Handys, Kleidung oder kleine Einkäufe aus der Nachbarschaft.</p></div></li>
+        <li class="reveal"><figure><img src="/assets/img/photos/zufuss-640.webp" srcset="/assets/img/photos/zufuss-640.webp 640w, /assets/img/photos/zufuss-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Eine Kurierin mit Lieferrucksack und Einkaufstüte geht zu Fuß durch die Stadt und schaut auf ihr Handy"></figure>
+          <div><h3>Zu Fuß</h3><p>Sehr Kleines, das in einen Rucksack passt – bis etwa 5 kg und rund 2 km Strecke. Ideal für Schlüssel, Handys, Kleidung oder kleine Päckchen.</p></div></li>
       </ul>
     </div>
   </section>
@@ -131,15 +131,14 @@
     <div class="container werden">
       <header class="section-head reveal">
         <p class="kicker">In vier Schritten</p>
-        <h2 id="werden-title" class="h2">So wirst du BringMove-Fahrer.</h2>
+        <h2 id="werden-title" class="h2">So wirst du Kurier bei BringMove.</h2>
         <p class="sub">{{#waitlist}}Die Registrierung startet bald – direkt im Browser, ohne Download. Trag dich jetzt ein, dann melden wir uns.{{else}}Die Registrierung läuft vollständig in der App – direkt im Browser, ohne Download.{{/waitlist}}</p>
-        <img class="werden-glow" src="/assets/img/logo-glow.webp" width="600" height="516" alt="" loading="lazy" decoding="async">
       </header>
       <ol class="timeline">
         <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p>{{#waitlist}}<h3>Auf die Warteliste</h3><p><a href="#anmelden">Trag dich ein</a> – wir melden uns, sobald die Registrierung in deiner Region startet.</p>{{else}}<h3>App öffnen</h3><p><a href="{{webAppRegisterDriver}}">BringMove im Browser öffnen</a> – auf dem Handy oder am Computer. Apps für iPhone und Android folgen.</p>{{/waitlist}}</div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren</h3><p>Persönliche Daten · Womit du lieferst (Auto, Lastenrad, Fahrrad, zu Fuß) · Ausweis (Vorder- und Rückseite) · Live-Selfie. Mit Auto zusätzlich Führerschein und Fahrzeug mit Kennzeichen.</p></div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Wir prüfen Ausweis und Selfie, beim Auto auch Führerschein und Fahrzeug – meist innerhalb von 1–2 Werktagen. Du bekommst Bescheid, sobald du freigeschaltet bist.</p></div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; losfahren</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
+        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren</h3><p>Womit du lieferst · Persönliche Daten · Ausweis (Vorder- und Rückseite) · Live-Selfie · privat (nur mit dem Auto) oder gewerblich. Mit Auto zusätzlich Führerschein und Fahrzeug mit Kennzeichen.</p></div></li>
+        <li class="reveal"><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Unser Team sieht die Fotos von Ausweis und Selfie von Hand durch, beim Auto auch Führerschein und Fahrzeugdaten. Den Stand siehst du in der App.</p></div></li>
+        <li class="reveal"><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; loslegen</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
       </ol>
     </div>
   </section>
@@ -156,11 +155,12 @@
         <li class="reveal"><bm-icon name="calendar" size="26"></bm-icon><div><h3>Mindestens 18 Jahre</h3><p>Dein Geburtsdatum wird bei der Registrierung mit deinem Ausweis abgeglichen.</p></div></li>
         <li class="reveal"><bm-icon name="idCard" size="26"></bm-icon><div><h3>Ausweis – und mit Auto ein Führerschein</h3><p>Du fotografierst deinen Ausweis von beiden Seiten und machst ein Live-Selfie zur Bestätigung. Fährst du mit dem Auto, kommt der Führerschein dazu.</p></div></li>
         <li class="reveal"><bm-icon name="car" size="26"></bm-icon><div><h3>Auto, Fahrrad oder deine Füße</h3><p>Kleinwagen, Kombi, Van oder Transporter mit Kennzeichen – oder Fahrrad, Lastenrad und zu Fuß für kleine Lieferungen. <bm-todo>Klären: Muss das Auto auf dich zugelassen sein oder sind z. B. Familienautos erlaubt?</bm-todo></p></div></li>
-        <li class="reveal"><bm-icon name="phone" size="26"></bm-icon><div><h3>Smartphone mit Kamera &amp; Standort</h3><p>Für Fotos bei Abholung und Übergabe und für die Navigation. Ohne Standortfreigabe ist keine Navigation möglich.</p></div></li>
-        <li class="reveal" id="gewerbe"><bm-icon name="key" size="26"></bm-icon><div><h3>Kleingewerbe &amp; Versicherung</h3><p>Wer regelmäßig gegen Geld fährt, braucht ein Kleingewerbe – auch als Privatperson mit eigenem Auto. So geht’s: online beim Gewerbeamt deiner Stadt anmelden (meist über das Online-Serviceportal deiner Stadt oder Gemeinde), als Tätigkeit z. B. „Transport- und Kurierdienstleistungen mit eigenem Pkw/Transporter (bis 3,5 t)“. Das dauert etwa 15 Minuten, die Gebühr liegt meist bei 20–60 €. Als Kleinunternehmer berechnest du keine Umsatzsteuer. Du kannst dich bei BringMove schon vorher registrieren und die Gewerbeanmeldung in der App nachreichen. Kläre außerdem vor deiner ersten Fahrt mit deiner Versicherung (Kfz- oder Haftpflichtversicherung), dass bezahlte Transporte und die Ladung abgedeckt sind.</p></div></li>
-        <li class="reveal"><bm-icon name="pin" size="26"></bm-icon><div>{{#waitlist}}<h3>Unterwegs in deiner Region</h3><p>Du fährst in deiner Gegend. Wir starten Region für Region – dort, wo sich genug Fahrer und Kunden eintragen.</p>{{else}}<h3>Unterwegs im Startgebiet</h3><p>Alle Aufträge liegen in Darmstadt und Umgebung: {{districtNames}}.</p>{{/waitlist}}</div></li>
+        <li class="reveal"><bm-icon name="phone" size="26"></bm-icon><div><h3>Smartphone mit Kamera &amp; Navigation</h3><p>Für die Fotos bei Abholung und Übergabe. Die Navigation öffnet sich in deiner eigenen Karten-App. Deinen Live-Standort teilst du nur, wenn du willst: für einen einzelnen Auftrag, von der Abholung bis zur Ankunft. Ein Dauer-Tracking gibt es nicht.</p></div></li>
+        <li class="reveal" id="gewerbe"><bm-icon name="key" size="26"></bm-icon><div><h3>Privat oder gewerblich</h3><p><b>Privat / gelegentliche Mitnahme:</b> nur mit dem Auto, auf deinen eigenen Wegen und nur gegen eine Beteiligung an den Fahrtkosten, ohne Gewinn. <b>Gewerblich / Kleingewerbe:</b> für alle, die regelmäßig oder mit Gewinnabsicht liefern, und immer mit Fahrrad, Lastenrad oder zu Fuß. Dafür brauchst du ein eigenes Gewerbe, meist ein Kleingewerbe. Das meldest du bei deiner Stadt oder Gemeinde an, oft geht das online. Du kannst dich vorher registrieren und den Nachweis in der App nachreichen.</p></div></li>
+        <li class="reveal"><bm-icon name="shield" size="26"></bm-icon><div><h3>Passende Versicherung</h3><p>Private Kfz- und Haftpflichtversicherungen decken bezahlte Lieferungen in der Regel nicht ab. Das gilt mit dem Auto, dem Rad und zu Fuß. Kläre den Schutz mit deiner Versicherung, bevor du das erste Mal lieferst.</p></div></li>
+        <li class="reveal"><bm-icon name="pin" size="26"></bm-icon><div>{{#waitlist}}<h3>Unterwegs in deiner Region</h3><p>Du lieferst in deiner Gegend. Wir starten Region für Region – zuerst in Darmstadt, danach dort, wo sich genug Kuriere und Kunden eintragen.</p>{{else}}<h3>Unterwegs im Startgebiet</h3><p>Alle Aufträge liegen in Darmstadt und Umgebung: {{districtNames}}.</p>{{/waitlist}}</div></li>
       </ul>
-      <p class="fineprint reveal"><bm-icon name="info" size="18"></bm-icon><span>Einnahmen aus Fahrten können steuerpflichtig sein. Bitte informiere dich, was in deinem Fall gilt – wir dürfen keine Steuer- oder Rechtsberatung leisten. <bm-todo>Hinweise zu Steuern bzw. Gewerbe für private Fahrer rechtlich prüfen lassen.</bm-todo></span></p>
+      <p class="fineprint reveal"><bm-icon name="info" size="18"></bm-icon><span>Du handelst auf eigene Rechnung und bist nicht bei BringMove angestellt. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst. Wir dürfen keine Steuer- oder Rechtsberatung leisten. <bm-todo>Hinweise zu Gewerbe, Steuern und Versicherung anwaltlich prüfen lassen.</bm-todo></span></p>
     </div>
   </section>
 
@@ -170,7 +170,7 @@
       <header class="section-head reveal">
         <p class="kicker">Für Unternehmen</p>
         <h2 id="firma-title" class="h2">Du hast ein Transport&shy;unternehmen?</h2>
-        <p class="sub">Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister können BringMove genauso nutzen wie private Fahrer: Aufträge in ihrer Region ansehen, eigene Preise anbieten und selbst entscheiden, was ihr übernehmt.</p>
+        <p class="sub">Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister sehen Aufträge in ihrer Region, bieten eigene Preise an und entscheiden selbst, was sie übernehmen. Sie liefern immer gewerblich und in eigener Verantwortung. Eine private Mitnahme gibt es für Firmen nicht.</p>
       </header>
       <div class="company-grid">
         <div class="company-card reveal">
@@ -186,10 +186,10 @@
           </ul>
         </div>
         <div class="company-card company-card--navy reveal">
-          <figure class="company-photo"><img src="/assets/img/photos/transporter-gurte-760.webp" srcset="/assets/img/photos/transporter-gurte-760.webp 760w, /assets/img/photos/transporter-gurte-1400.webp 1400w" sizes="(min-width: 900px) 480px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Fahrer sichert Sessel, Waschmaschine und Fahrrad mit Spanngurten in einem Transporter"></figure>
+          <figure class="company-photo"><img src="/assets/img/photos/transporter-gurte-760.webp" srcset="/assets/img/photos/transporter-gurte-760.webp 760w, /assets/img/photos/transporter-gurte-1400.webp 1400w" sizes="(min-width: 900px) 480px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Kurier sichert Sessel, Waschmaschine und Fahrrad mit Spanngurten in einem Transporter"></figure>
           <h3>Abrechnung</h3>
-          <p>Die Vergütung geht auf das Konto deines Unternehmens. Es gilt dasselbe Modell wie für private Fahrer: {{feePercent}} Vermittlungsprovision, Auszahlung ab {{minPayout}} Guthaben, keine Anmelde- oder Monatsgebühr.</p>
-          <p>Deine Fahrer lädst du per Einladungscode in dein Team ein und teilst ihnen Fahrten zu. Für Kunden erscheint jedes Angebot unter eurem Firmennamen.</p>
+          <p>Der Kunde bezahlt über BringMove. Nach bestätigter Übergabe gehen {{feePercent}} Provision vom Lieferpreis ab, der Rest wird für dein Unternehmen freigegeben. Wann er auf dem Konto ankommt, hängt von der Zahlungsart und dem Zahlungsanbieter ab. Keine Anmelde- oder Monatsgebühr.</p>
+          <p>Dein Team lädst du per Einladungscode ein und verteilst dort die Lieferfahrten. Für Kunden erscheint jedes Angebot unter eurem Firmennamen.</p>
           <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">{{#waitlist}}Firma vormerken{{else}}Unternehmen registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
         </div>
       </div>
@@ -200,20 +200,22 @@
   <section class="section section--tint" id="faq" aria-labelledby="faq-title">
     <div class="container faq-wrap">
       <header class="section-head reveal">
-        <p class="kicker">Fahrer-FAQ</p>
-        <h2 id="faq-title" class="h2">Fragen von Fahrern</h2>
+        <p class="kicker">Kurier-FAQ</p>
+        <h2 id="faq-title" class="h2">Fragen von Kurieren</h2>
       </header>
       <div class="faq" data-faq>
-        <details class="faq-item"><summary>Wie kann ich Fahrer werden?</summary><div class="faq-a"><p>{{#waitlist}}Trag dich jetzt auf die Warteliste ein. Sobald es losgeht, registrierst du dich im Browser als Fahrer oder Unternehmen.{{else}}Öffne BringMove im Browser und registriere dich als Fahrer oder Unternehmen.{{/waitlist}} Du gibst deine Daten an, wählst, womit du lieferst, fotografierst deinen Ausweis und machst ein Live-Selfie. Mit Auto kommen Führerschein und Fahrzeug dazu. Nach der Prüfung kannst du loslegen.</p></div></details>
-        <details class="faq-item"><summary>Muss ich ein eigenes Auto besitzen?</summary><div class="faq-a"><p>Du brauchst ein Auto, mit dem du die Aufträge fährst – BringMove stellt keine Fahrzeuge. In der App hinterlegst du Fahrzeugtyp, Kennzeichen und Ladefläche. Ändern sich Fahrzeugtyp oder Kennzeichen, gibt es eine kurze Neuprüfung. <bm-todo>Regel zu Fahrzeugen, die nicht auf den Fahrer zugelassen sind, ergänzen.</bm-todo></p></div></details>
-        <details class="faq-item"><summary>Kann ich mich selbst mit Festpreis anbieten?</summary><div class="faq-a"><p>Ja. Nach der Prüfung legst du in der App bis zu 5 aktive Angebote an: Titel, Beschreibung, Festpreis, maximale Größe, die Stadtteile, in denen du fährst, und wie viele Helfer du mitbringst – dazu ein Foto von dir und von deinem Fahrzeug. Kunden können dich anschreiben und direkt buchen. Du bestätigst jede Buchung oder lehnst sie ab; dann wird die Anfrage für andere Fahrer sichtbar. Es gilt dieselbe Vermittlungsprovision von {{feePercent}}.</p></div></details>
-        <details class="faq-item"><summary>Kann ich selbst entscheiden, welche Aufträge ich annehme?</summary><div class="faq-a"><p>Ja. Du entscheidest, wann du online gehst und für welche Aufträge du ein Angebot abgibst. Musst du einen angenommenen Auftrag doch absagen, wird die Anfrage für andere Fahrer wieder geöffnet – für Kunden ist Verlässlichkeit aber wichtig.</p></div></details>
-        <details class="faq-item"><summary>Welche Aufträge sehe ich?</summary><div class="faq-a"><p>Aufträge in deinem Einsatzgebiet: Du legst in der App deinen Standort und einen Umkreis von {{radiusRange}} fest. Neue und wieder freie Aufträge darin meldet dir die App. Zu jedem Auftrag siehst du die Entfernung, Größe, Fotos, Zeitfenster, Stockwerke mit oder ohne Aufzug und ob der Kunde Helfer zum Tragen wünscht. Wenn du willst, kannst du dir auch alle Aufträge im Startgebiet anzeigen lassen. Hat der Kunde den Link zur Anzeige eingefügt, öffnest du sie direkt aus dem Auftrag; dazu gibt der Kunde das Gewicht grob an (leicht, mittel, schwer oder „weiß ich nicht“).</p></div></details>
-        <details class="faq-item"><summary>Wie werde ich freigeschaltet?</summary><div class="faq-a"><p>Wir prüfen deinen Ausweis und dein Live-Selfie, mit Auto auch Führerschein und Fahrzeugdaten. Das dauert meist 1–2 Werktage. Danach kannst du online gehen. Wird die Prüfung nicht bestätigt, kannst du deine Unterlagen erneut einreichen. Von Zeit zu Zeit bittet dich die App um ein neues Live-Selfie.</p></div></details>
-        <details class="faq-item"><summary>Wie funktioniert die Vergütung?</summary><div class="faq-a"><p>Vereinbart wird der Preis aus deinem angenommenen Angebot. Nach der Übergabe schreibt die App dir den Betrag abzüglich {{feePercent}} Vermittlungsprovision gut. Du hinterlegst einmal dein Konto (IBAN) und beantragst ab {{minPayout}} Guthaben eine Auszahlung – meist ist das Geld nach 1–2 Werktagen da. Ist zu einem Auftrag noch ein Problem offen, wird dieser Betrag erst nach der Klärung freigegeben.</p></div></details>
-        <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Du lieferst mit deinem eigenen Auto oder Rad – Kosten wie Sprit und Verschleiß trägst du selbst. Berücksichtige sie bei deinem Angebotspreis. BringMove behält von jedem abgeschlossenen Auftrag {{feePercent}} als Vermittlungsprovision ein. Eine Anmelde- oder Monatsgebühr gibt es nicht. Kunden zahlen deinen Preis plus eine Servicepauschale von {{serviceFee}} an BringMove – das geht nicht von deinem Verdienst ab.</p></div></details>
-        <details class="faq-item"><summary>Was passiert bei Problemen mit einem Auftrag?</summary><div class="faq-a"><p>Du meldest das Problem direkt in der App – etwa wenn der Verkäufer nicht erreichbar ist, der Gegenstand nicht ins Auto passt oder von der Beschreibung abweicht. Bei Verspätung schlägst du eine neue Zeit vor; bis der Kunde sie bestätigt, gilt das alte Zeitfenster. Der Support ist per Chat erreichbar.</p></div></details>
-        <details class="faq-item"><summary>Kann ich als Unternehmen mitmachen?</summary><div class="faq-a"><p>Ja. Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister registrieren sich in der App „Als Transportunternehmen“. Wir prüfen die Firmendaten, einen Nachweis wie Gewerbeanmeldung oder Handelsregisterauszug und die Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung, bei Fahrzeugen über 3,5 t zusätzlich die Güterkraftverkehrserlaubnis. Die Vergütung geht auf das Firmenkonto.</p></div></details>
+        <details class="faq-item"><summary>Wie kann ich Kurier werden?</summary><div class="faq-a"><p>{{#waitlist}}Trag dich jetzt auf die Warteliste ein. Sobald es losgeht, registrierst du dich im Browser als Kurier oder Unternehmen.{{else}}Öffne BringMove im Browser und registriere dich als Kurier oder Unternehmen.{{/waitlist}} Du wählst, womit du lieferst, gibst deine Daten an, fotografierst deinen Ausweis und machst ein Live-Selfie. Mit Auto kommen Führerschein und Fahrzeug dazu. Nach der Prüfung kannst du loslegen.</p></div></details>
+        <details class="faq-item"><summary>Brauche ich ein Auto?</summary><div class="faq-a"><p>Nein. Kleine und leichte Dinge lieferst du auch mit dem Fahrrad, dem Lastenrad oder zu Fuß. Für Größeres brauchst du ein Auto, BringMove stellt keine Fahrzeuge. In der App hinterlegst du Marke, Modell und Kennzeichen. Ändert sich das Fahrzeug, gibt es eine kurze Neuprüfung. <bm-todo>Regel zu Fahrzeugen, die nicht auf den Kurier zugelassen sind, ergänzen.</bm-todo></p></div></details>
+        <details class="faq-item"><summary>Brauche ich ein Gewerbe?</summary><div class="faq-a"><p>Bei der Registrierung wählst du zwischen zwei Möglichkeiten. „Privat / gelegentliche Mitnahme“ gibt es nur mit dem Auto: Du nimmst etwas auf deinem eigenen Weg mit und der Kunde beteiligt sich an den Fahrtkosten. Wer regelmäßig oder mit Gewinnabsicht liefert, wählt „Gewerblich / Kleingewerbe“ und braucht ein eigenes Gewerbe. Mit Fahrrad, Lastenrad oder zu Fuß gibt es nur diese Möglichkeit. Du handelst auf eigene Rechnung und kümmerst dich selbst um Gewerbe, Steuern und Versicherung.</p></div></details>
+        <details class="faq-item"><summary>Kann ich eigene Angebote einstellen?</summary><div class="faq-a"><p>Ja, wenn du mit dem Auto lieferst. Nach der Prüfung legst du bis zu 5 aktive Angebote an: Titel, Beschreibung, dein Preis, maximale Größe, dein Gebiet und wie viele Helfer du mitbringst – dazu ein Foto von dir und deinem Fahrzeug. Kunden können dich anschreiben und direkt buchen. Du bestätigst jede Buchung oder lehnst sie ab.</p></div></details>
+        <details class="faq-item"><summary>Kann ich Aufträge ablehnen?</summary><div class="faq-a"><p>Ja, jederzeit und ohne Nachteile. Du entscheidest, wann du online gehst und für welche Aufträge du ein Angebot abgibst. Es gibt keine Schichten, keine Mindestzahl und keine schlechtere Platzierung. Musst du einen gebuchten Auftrag absagen, wird die Anfrage für andere Kuriere wieder geöffnet.</p></div></details>
+        <details class="faq-item"><summary>Welche Aufträge sehe ich?</summary><div class="faq-a"><p>Aufträge in deinem Einsatzgebiet, die zu deiner Art zu liefern passen: Du legst in der App eine PLZ und einen Umkreis von {{radiusRange}} fest. Zu jedem Auftrag siehst du Entfernung, Größe, Gewicht, Fotos, Zeitfenster, Stockwerke und ob Helfer gewünscht sind. Die genaue Adresse und den Kontakt bekommst du nach der Buchung.</p></div></details>
+        <details class="faq-item"><summary>Wie werde ich freigeschaltet?</summary><div class="faq-a"><p>Unser Team prüft deinen Ausweis und dein Live-Selfie, mit Auto auch Führerschein und Fahrzeugdaten. Danach kannst du online gehen. Fehlt etwas, sagen wir dir genau, was. Von Zeit zu Zeit bittet dich die App um ein neues Live-Selfie.</p></div></details>
+        <details class="faq-item"><summary>Wie werde ich bezahlt?</summary><div class="faq-a"><p>Der Kunde bezahlt beim Buchen über BringMove, nicht bar bei dir. Vom Lieferpreis gehen {{feePercent}} Provision ab, der Rest wird nach Bestätigung durch den Übergabe-PIN für dich freigegeben. Wann das Geld auf deinem Konto ist, hängt von der Zahlungsart und dem Zahlungsanbieter ab. Die genauen Zeiten nennen wir, sobald die Zahlung eingerichtet ist. Dafür hinterlegst du dein Konto und bestätigst E-Mail-Adresse und Handynummer. Trinkgeld geht zu 100&nbsp;% an dich. Ist zu einem Auftrag noch ein Problem offen, wird der Betrag erst nach der Klärung frei.</p></div></details>
+        <details class="faq-item"><summary>Welche Kosten entstehen mir?</summary><div class="faq-a"><p>Sprit, Verschleiß und Versicherung trägst du selbst. Berücksichtige das bei deinem Preis. Je abgeschlossenem Auftrag gehen {{feePercent}} vom Lieferpreis als Provision an BringMove. Eine Anmelde- oder Monatsgebühr gibt es nicht. Kunden zahlen zusätzlich {{serviceFee}} Servicegebühr an BringMove, das geht nicht von deinem Preis ab.</p></div></details>
+        <details class="faq-item"><summary>Was ist mit Steuern?</summary><div class="faq-a"><p>Deine Einnahmen versteuerst du selbst. BringMove kann gesetzlich verpflichtet sein, deine Jahressummen an das Bundeszentralamt für Steuern zu melden. In der App siehst du deine Lieferungen und Einnahmen je Kalenderjahr.</p></div></details>
+        <details class="faq-item"><summary>Was passiert bei Problemen mit einem Auftrag?</summary><div class="faq-a"><p>Du meldest das Problem direkt in der App – etwa wenn der Verkäufer nicht erreichbar ist oder der Gegenstand von der Beschreibung abweicht. Bei Verspätung schlägst du eine neue Zeit vor; bis der Kunde sie bestätigt, gilt das alte Zeitfenster. Der Support ist per Chat erreichbar.</p></div></details>
+        <details class="faq-item"><summary>Kann ich als Unternehmen mitmachen?</summary><div class="faq-a"><p>Ja. Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister registrieren sich in der App als Transportunternehmen. Wir prüfen die Firmendaten, einen Nachweis wie Gewerbeanmeldung oder Handelsregisterauszug und die Bestätigung einer Betriebshaftpflicht- und Güterschadenversicherung, bei Fahrzeugen über 3,5&nbsp;t zusätzlich die Güterkraftverkehrserlaubnis. Ausgezahlt wird auf das Firmenkonto.</p></div></details>
       </div>
     </div>
   </section>
@@ -223,13 +225,13 @@
     <div class="container">
       <div class="signup reveal">
         <div class="signup-copy">
-          <p class="kicker kicker--light">Fahrer werden</p>
+          <p class="kicker kicker--light">Kurier werden</p>
           <h2 id="anmelden-title" class="h2">Sei von Anfang an dabei.</h2>
-          <p>{{#waitlist}}Trag dich ein – als privater Fahrer oder Unternehmen. Wir melden uns per E-Mail, sobald die Registrierung in deiner Region startet.{{else}}Du willst dich lieber erst später registrieren? Trag dich ein – als privater Fahrer oder Unternehmen – und wir melden uns per E-Mail, sobald die Apps für iPhone und Android da sind.{{/waitlist}}</p>
+          <p>{{#waitlist}}Trag dich ein – als Kurier oder Unternehmen. Wir melden uns per E-Mail, sobald die Registrierung in deiner Region startet.{{else}}Du willst dich lieber erst später registrieren? Trag dich ein – als Kurier oder Unternehmen – und wir melden uns per E-Mail, sobald es bei dir losgeht.{{/waitlist}}</p>
           <ul class="ticks">
             <li><bm-icon name="check" size="18"></bm-icon>Unverbindlich und kostenlos</li>
             <li><bm-icon name="check" size="18"></bm-icon>Nur eine E-Mail zum Start – kein Newsletter</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Jederzeit widerrufbar</li>
+            <li><bm-icon name="check" size="18"></bm-icon><span>Jederzeit widerrufbar. Wie das geht, steht in der <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutzerklärung</a>.</span></li>
           </ul>
           {{storeBadgesLight}}
         </div>
@@ -240,7 +242,7 @@
   </section>
 </main>
 <div class="sticky-cta" data-sticky-cta hidden>
-  <a class="btn btn--primary btn--block" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="sticky_mobile">{{#waitlist}}Jetzt als Fahrer vormerken{{else}}Jetzt als Fahrer registrieren{{/waitlist}}</a>
+  <a class="btn btn--primary btn--block" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="sticky_mobile">{{#waitlist}}Jetzt als Kurier vormerken{{else}}Jetzt als Kurier registrieren{{/waitlist}}</a>
 </div>
 {{> footer-landing}}
 </body>

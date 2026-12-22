@@ -16,6 +16,7 @@ import { SessionProvider, queryClient, useSession, useNotificationToasts } from 
 import { Intro } from '@/components/Intro';
 import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
+import { useLocationSharing } from '@/lib/location';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -23,6 +24,7 @@ function Root() {
   const { ready } = useSession();
   useNotificationToasts();
   useWebUpdates();
+  useLocationSharing();
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, BricolageGrotesque_700Bold, Montserrat_700Bold });
   const [intro, setIntro] = useState(true);
   const done = useCallback(() => setIntro(false), []);

@@ -17,6 +17,8 @@ async function account(request: APIRequestContext, role: 'customer' | 'driver', 
   const headers = { authorization: 'Bearer ' + (await reg.json()).token };
   const { devCode } = await (await request.post('/api/me/phone/send-code', { headers, data: {} })).json();
   expect((await request.post('/api/me/phone/verify', { headers, data: { code: devCode } })).ok()).toBeTruthy();
+  const { devToken } = await (await request.post('/api/me/email/send-verification', { headers, data: {} })).json();
+  expect((await request.post('/api/auth/email/verify', { data: { token: devToken } })).ok()).toBeTruthy();
   return headers;
 }
 async function upload(request: APIRequestContext, headers: Record<string, string>) {
@@ -25,21 +27,21 @@ async function upload(request: APIRequestContext, headers: Record<string, string
 const ok = async (p: Promise<any>) => { const r = await p; expect(r.ok(), `${r.url()} → ${await r.text()}`).toBeTruthy(); return r.json(); };
 
 /** Kunde bucht, geprüfter Fahrer liefert – Zahlung wird bei Übergabe eingezogen */
-async function deliveredRide(request: APIRequestContext) {
+async function deliveredRide(request: APIRequestContext, title = 'Kommode Eiche') {
   const staff = { authorization: 'Bearer ' + (await ok(request.post('/api/staff/login', { data: OWNER }))).token };
   const c = await account(request, 'customer', 'Klara');
   const d = await account(request, 'driver', 'Dario');
-  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, firstName: 'Dario', lastName: 'Erstattung', birthDate: '12.03.1994',
+  const me = await ok(request.post('/api/driver/onboarding', { headers: d, data: { trade: 'registered', tradePhotoId: await upload(request, d), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Dario', lastName: 'Erstattung', birthDate: '12.03.1994',
     vehicleType: 'Kombi', vehiclePlate: 'DA-RF 17', idPhotoIds: [await upload(request, d), await upload(request, d)], licensePhotoIds: [await upload(request, d), await upload(request, d)], selfiePhotoId: await upload(request, d) } }));
   await ok(request.post(`/api/staff/drivers/${me.id}/verify`, { headers: staff, data: {} }));
   const dme = await ok(request.get('/api/me', { headers: d }));
   if (dme.driver?.selfieStatus === 'checking') await ok(request.post(`/api/staff/drivers/${me.id}/selfie-ok`, { headers: staff, data: {} }));
   await ok(request.post('/api/driver/online', { headers: d, data: { online: true } }));
   const meta = await ok(request.get('/api/meta'));
-  const o = await ok(request.post('/api/orders', { headers: c, data: { title: 'Kommode Eiche', category: 'Möbel', size: 'M', value: 80, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day(), slot: meta.slots[3] } }));
+  const o = await ok(request.post('/api/orders', { headers: c, data: { title, category: 'Möbel', size: 'M', value: 80, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Familie Schneider', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 5', dropZip: '64283', date: day(), slot: meta.slots[3] } }));
   await ok(request.post(`/api/orders/${o.id}/offer`, { headers: d, data: { price: 100 } }));
   const offer = (await ok(request.get(`/api/orders/${o.id}/offers`, { headers: c })))[0];
-  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: {} }));
+  const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: { withdrawalConsent: true } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: {} }));
   await ok(request.post(`/api/orders/${o.id}/confirm-pickup`, { headers: d, data: { code: conf.pickupCode, photoIds: [await upload(request, d), await upload(request, d)] } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-dropoff`, { headers: d, data: {} }));
@@ -126,4 +128,22 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   await expect(page.getByText('Teilerstattung').first()).toBeVisible();
   expect(errors).toEqual([]);
   void oid;
+});
+
+test('Jahressummen je Anbieter und Bestätigungen des Kuriers mit Textfassung', async ({ page, request }) => {
+  await deliveredRide(request, 'Regal Buche');
+  await login(page);
+  await nav(page, /^Auszahlungen/).click();
+  const years = page.locator('#provider-years');
+  await years.getByRole('button', { name: 'Anzeigen' }).click();
+  const row = years.getByRole('row', { name: /Dario Erstattung/ }).first();
+  await expect(row).toContainText('100,00');
+  await row.getByRole('link', { name: 'Dario Erstattung' }).click();
+  // Nutzerseite: jede Pflicht-Bestätigung einzeln, mit Wortlaut, Fassung und gewähltem Status
+  const conf = page.locator('#confirmations');
+  await expect(conf.locator('details')).toHaveCount(3);
+  await conf.getByText(/Keine Anstellung bei BringMove/).click();
+  await expect(conf.getByText(/nicht bei BringMove angestellt/)).toBeVisible();
+  await expect(conf.locator('details[open]').getByText(/Textfassung 2026-12-21 · Status gewerblich/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je Kalenderjahr' })).toBeVisible();
 });

@@ -27,7 +27,7 @@ export function TradeUploadCard({ me }: { me: Me }) {
   const { run, busy, error } = useAction();
   const { showToast } = useSession();
   const t = me.driver?.trade;
-  if (!t || t.proofUploaded) return null;
+  if (!t || t.proofUploaded || t.status !== 'later') return null; // „ohne Gewerbe“: kein Druck, Nachweis geht später im Profil
   return (
     <Card padded style={{ gap: 10, borderWidth: 2, borderColor: C.orange }}>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="doc" size={28} color={C.orange} /><T w="bold" size={18} color={C.navy} style={{ flex: 1 }}>Gewerbeanmeldung fehlt noch</T></View>

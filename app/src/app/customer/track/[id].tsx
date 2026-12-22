@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, Button, Card, HeaderSub, Icon, Loading, MapSvg, Screen, T } from '@/components/ui';
 import { LiveMap } from '@/components/LiveMap';
+import { LiveBadge } from '@/components/LiveShare';
 import { C } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
 import { get, type Track } from '@/lib/api';
@@ -27,20 +28,21 @@ export default function LiveTrack() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
   const t = useQuery({ queryKey: ['track', id], queryFn: () => get<Track>(`/orders/${id}/track`), refetchInterval: 5000 });
-  if (!q.data) return <Screen header={<HeaderSub title="Live-Standort" />}><Loading /></Screen>;
+  if (!q.data) return <Screen header={<HeaderSub title="Lieferung verfolgen" />}><Loading /></Screen>;
   const o = q.data, d = o.driver!;
   return (
-    <Screen header={<HeaderSub title="Live-Standort" />} padded={false} gap={0}>
-      {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} trail={t.data.trail} route={t.data.route} target={t.data.target} height={380} />
+    <Screen header={<HeaderSub title="Lieferung verfolgen" />} padded={false} gap={0}>
+      {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} route={t.data.route} target={t.data.target} height={380} />
         : <MapSvg progress={t.data?.progress ?? 0} height={380} />}
       <View style={{ paddingHorizontal: 20, marginTop: -40 }}>
         <Card padded style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={28} color={C.blue} />
             <View style={{ flex: 1 }}>{headline(o.status, t.data)}</View></View>
-          {t.data?.street ? <T size={15} color={C.navy}>Fährt gerade: <T w="bold" color={C.navy}>{t.data.street}</T>{t.data.speedKmh ? ` · ${t.data.speedKmh} km/h` : ''}</T> : null}
-          {t.data?.simulated ? <T size={13} color={C.muted}>Demo: simulierte Fahrt. In der App siehst du den echten GPS-Standort.</T>
-            : t.data?.locationAt ? <T size={13} color={C.muted}>Live · Standort aktualisiert {ago(t.data.locationAt)}{t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}</T>
-            : <T size={13} color={C.muted}>Noch kein Live-Standort – Schätzung anhand der Strecke</T>}
+          {t.data?.sharing ? <><LiveBadge />
+              <T size={13} color={C.muted}>{t.data.simulated ? 'Demo: simulierte Lieferfahrt. In der App siehst du die ungefähre Position des Kuriers.'
+                : t.data.locationAt ? `Ungefähre Position, aktualisiert ${ago(t.data.locationAt)}${t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}`
+                  : 'Die Position erscheint gleich. Bis dahin ist die Ankunft geschätzt.'}</T></>
+            : o.status === 'in_transit' && t.data ? <T size={13} color={C.muted}>Kein Live-Standort für diesen Auftrag, die Ankunft ist geschätzt. Kuriere entscheiden freiwillig, ob sie ihn teilen. Fragen kannst du im Chat stellen.</T> : null}
           <View style={{ height: 1, backgroundColor: C.line }} />
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} /><View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><T size={13} color={C.muted}>{vehicleText(d, o.mode)}</T></View>
             {o.thread && <Button small kind="outline" label="Chat" onPress={() => router.push(`/chat/${encodeURIComponent(o.thread!)}`)} style={{ minWidth: 80 }} />}</View>

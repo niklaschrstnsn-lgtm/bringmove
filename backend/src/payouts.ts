@@ -37,9 +37,12 @@ export function decrypt(blob: string) {
 
 /* ---------- Verdienst ---------- */
 /** Bei Übergabe: Plattformgebühr abziehen und Fahrerverdienst festschreiben */
+/** Provisionssatz eines Auftrags: festgeschrieben bei Bestätigung, ältere Aufträge ohne Wert nach aktuellem Satz. */
+export function feePercentOf(o: { fee_percent?: number | null }) { return o.fee_percent ?? config.platformFeePercent; }
+
 export function bookEarning(orderId: string) {
-  const o = one('SELECT price_cents FROM orders WHERE id = ?', orderId)!;
-  const fee = Math.round(o.price_cents * config.platformFeePercent / 100);
+  const o = one('SELECT price_cents, fee_percent FROM orders WHERE id = ?', orderId)!;
+  const fee = Math.round(o.price_cents * feePercentOf(o) / 100);
   run('UPDATE orders SET fee_cents = ?, driver_earning_cents = ? WHERE id = ?', fee, o.price_cents - fee, orderId);
   return o.price_cents - fee;
 }
@@ -90,7 +93,11 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
   }
   const lastWeekStart = addDays(monday, -7);
   const lastWeek = rows.filter(r => { const d = berlinDate(r.delivered_at); return d >= lastWeekStart && d < monday; }).reduce((s, r) => s + r.net, 0) / 100;
+  // Trinkgeld (tips.ts): 100 % an den Kurier, getrennt vom Verdienst – wird mit Mollie direkt weitergeleitet, nicht über die Auszahlung
+  const tipRows = all(`SELECT t.amount_cents, t.created_at, t.test, o.title FROM order_tips t JOIN orders o ON o.id = t.order_id WHERE t.driver_id = ? ORDER BY t.created_at DESC LIMIT 50`, auth.userId);
+  const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test })) };
   return {
+    tips,
     available: available / 100, held: held / 100, inReview: inReview / 100, notPayable: notPayable / 100, guarded,
     // Mit ausdrücklicher Zustimmung zur Verrechnung vorgemerkt (wird bei der nächsten Auszahlung abgezogen)
     offsetPending: consentedOffsets(auth.userId).reduce((s, x) => s + x.open, 0) / 100, minPayout: config.minPayoutCents / 100, feePercent: config.platformFeePercent,
@@ -110,6 +117,12 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
 }
 
 /* ---------- Konto verbinden ---------- */
+/** Auszahlungskonto löschen (nicht während einer laufenden Auszahlung) */
+export function deleteAccount(auth: Auth) {
+  if (one(`SELECT 1 FROM payouts WHERE user_id = ? AND status IN ('requested','processing')`, auth.userId)) fail(409, 'payout_running', 'Während eine Auszahlung läuft, kannst du die Bankdaten nicht löschen.');
+  run('DELETE FROM payout_accounts WHERE user_id = ?', auth.userId);
+  return { account: null };
+}
 export function setAccount(auth: Auth, b: Record<string, any>) {
   const u = one('SELECT first_name, last_name, password_hash FROM users WHERE id = ?', auth.userId)!;
   if (!verifyPassword(String(b.password ?? ''), u.password_hash)) fail(400, 'wrong_password', 'Bitte bestätige mit deinem Passwort.');
@@ -137,7 +150,7 @@ export function requestPayout(auth: Auth) {
     const { available, notPayable, guarded, rows } = balance(auth.userId);
     // Auszahlungsschutz: Testverdienst bzw. Verdienst ohne echte Kundenzahlung ist nicht auszahlbar (vor der Mindestbetrags-Prüfung)
     if (guarded && notPayable > 0 && available < config.minPayoutCents)
-      fail(400, 'test_earnings', `${money(notPayable)} stammen aus Testfahrten oder Fahrten ohne echte Kundenzahlung und sind nicht auszahlbar.`);
+      fail(400, 'test_earnings', `${money(notPayable)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.`);
     // Nur Rückforderungen, denen der Fahrer ausdrücklich zugestimmt hat, werden verrechnet – nie automatisch
     const offsets: { id: string; cents: number }[] = [];
     let room = Math.max(0, available);
@@ -164,12 +177,12 @@ export function requestPayout(auth: Auth) {
       rest -= take;
     }
     // Mit Schutz darf kein nicht zugeordneter Rest entstehen: dann bricht der Antrag ab (Transaktion wird zurückgerollt)
-    if (rest !== 0 && guarded) fail(409, 'unassigned', 'Die Auszahlung konnte nicht vollständig echten Fahrten zugeordnet werden. Bitte wende dich an den Support.');
+    if (rest !== 0 && guarded) fail(409, 'unassigned', 'Die Auszahlung konnte nicht vollständig echten Lieferfahrten zugeordnet werden. Bitte wende dich an den Support.');
     if (rest !== 0) run(`INSERT INTO payout_items (payout_id, order_id, kind, amount_cents, created_at) VALUES (?, NULL, 'unassigned', ?, ?)`, pid, rest, now());
     for (const x of offsets) run(`INSERT INTO payout_items (payout_id, order_id, claim_id, kind, amount_cents, created_at) VALUES (?, (SELECT order_id FROM driver_claims WHERE id = ?), ?, 'claim_offset', ?, ?)`, pid, x.id, x.id, x.cents, now());
     settleOffsets(auth.userId);
     if (offsetOnly) notify(auth.userId, { type: 'payout_offset', title: 'Rückforderung verrechnet', body: `${money(offset)} wurden wie von dir vereinbart mit deinem Verdienst verrechnet. Es wird nichts überwiesen.`, important: true });
-    else notify(auth.userId, { type: 'payout_requested', title: 'Auszahlung beantragt', body: `${money(amount)} gehen in 1–2 Werktagen auf ${acc!.iban_masked}.${offset ? ` Mit deiner Zustimmung verrechnet: ${money(offset)}.` : ''}` });
+    else notify(auth.userId, { type: 'payout_requested', title: 'Auszahlung beantragt', body: `${money(amount)} für ${acc!.iban_masked}. Du bekommst Bescheid, sobald das Geld überwiesen ist.${offset ? ` Mit deiner Zustimmung verrechnet: ${money(offset)}.` : ''}` });
     return payoutOut(one('SELECT * FROM payouts WHERE id = ?', pid)!);
   });
 }
@@ -196,13 +209,13 @@ export function payoutCheck(p: Row): { ok: boolean; reasons: BlockReason[] } {
   const items = all('SELECT * FROM payout_items WHERE payout_id = ? ORDER BY id', p.id);
   const earning = items.filter(i => i.kind === 'earning'), offsets = items.filter(i => i.kind === 'claim_offset');
   // Bedingung 1: kein nicht zugeordneter Posten
-  if (items.some(i => i.kind === 'unassigned')) reasons.push({ code: 'unassigned', label: 'Betrag nicht vollständig Fahrten zugeordnet' });
+  if (items.some(i => i.kind === 'unassigned')) reasons.push({ code: 'unassigned', label: 'Betrag nicht vollständig Lieferfahrten zugeordnet' });
   // Vorzeichenregeln (beschädigte oder künftig falsch geschriebene Daten → „unklar“)
   if (earning.some(i => i.amount_cents < 0) || offsets.some(i => i.amount_cents <= 0) || items.some(i => i.kind === 'unassigned' && i.amount_cents !== 0) || !(p.amount_cents > 0))
     reasons.push({ code: 'unklar', label: 'unklar – unzulässige Beträge in der Auszahlung' });
   // Bedingung 2: jeder Verdienstposten über 0 gehört zu einer Fahrt mit echter Kundenzahlung
   for (const i of earning.filter(i => i.amount_cents > 0)) {
-    const b = i.order_id ? paymentBasis(i.order_id) : { basis: 'unklar' as PaymentBasis, reason: 'unklar – Posten ohne Fahrt' };
+    const b = i.order_id ? paymentBasis(i.order_id) : { basis: 'unklar' as PaymentBasis, reason: 'unklar – Posten ohne Lieferfahrt' };
     if (b.basis !== 'echt') reasons.push({ code: b.basis, label: b.reason, orderId: i.order_id ?? undefined });
   }
   // Bedingung 3: Summe der Verdienstposten = Auszahlungsbetrag + Verrechnung, auf den Cent
@@ -216,7 +229,7 @@ export function payoutCheck(p: Row): { ok: boolean; reasons: BlockReason[] } {
 /** Steht diese (beantragte) Auszahlung schon in einem früheren Export? → Nachrichtenkennung, sonst null (Plan 2.8.5a Nr. 5) */
 const exportConflictOf = (pid: string) => (one(`SELECT e.msg_id FROM sepa_export_items i JOIN sepa_exports e ON e.id = i.export_id WHERE i.payout_id = ?`, pid)?.msg_id as string | undefined) ?? null;
 
-const reasonText = (r: BlockReason[]) => r.map(x => x.label + (x.orderId ? ` (Fahrt ${x.orderId})` : '')).join('; ');
+const reasonText = (r: BlockReason[]) => r.map(x => x.label + (x.orderId ? ` (Lieferfahrt ${x.orderId})` : '')).join('; ');
 
 /** Statuswechsel durch das Team – serverseitige Regeln (Plan 2.9), bedingter Wechsel in einer Transaktion (2.6), eigenes Protokoll (2.7) */
 export function setPayoutStatus(pid: string, status: 'processing' | 'paid' | 'failed', reason?: string, actor: Staff | null = null, expected?: string) {

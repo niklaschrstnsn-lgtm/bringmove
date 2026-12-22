@@ -37,6 +37,7 @@ test('Transportunternehmen: registrieren, Firmendaten, Prüfung, Auszahlungskont
   let r = await call('POST', '/auth/register', undefined, { ...base, role: 'company', acceptTerms: true, companyName: 'Schnell Transporte GmbH', legalForm: 'Quatsch' });
   assert.equal(r.status, 400, 'ungültige Rechtsform');
   r = await call('POST', '/auth/register', undefined, { ...base, role: 'company', acceptTerms: true, companyName: 'Schnell Transporte GmbH', legalForm: 'GmbH' });
+  (await import('./fixtures.ts')).confirmContact(r.body.user.id);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const t = r.body.token as string;
   assert.equal(r.body.user.role, 'driver');

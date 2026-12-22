@@ -1,18 +1,19 @@
-/* Preise: Fahrerpreis vs. Kundenpreis
+/* Preise im Transport – die eine Zahlungswahrheit (Eigentümer 21.12.2026, letzte Fassung)
  *
- * Fahrer/Unternehmen nennen ihren Preis (offers.price_cents, listings.price_cents, orders.price_cents).
- * Kunden sehen und zahlen überall den Endpreis = Fahrerpreis + Servicepauschale (Entscheidung Eigentümer,
- * 01.12.2026: immer 2,00 €). Die Pauschale wird nicht gesondert beworben, steht aber auf dem Kundenbeleg
- * („inkl. Servicepauschale“). Die Vermittlungsprovision (10 %) wird weiterhin vom Fahrerpreis berechnet.
- * Bei Bestätigung wird die Pauschale im Auftrag festgeschrieben (orders.service_cents), damit spätere
- * Änderungen der Einstellung bestehende Aufträge nicht verändern. Alte Aufträge ohne Wert: 0 €.
+ *  - Kuriere/Unternehmen nennen ihren Lieferpreis (offers/listings/orders.price_cents) frei – ohne Mindest- oder Höchstpreis.
+ *  - Der Auftraggeber zahlt Lieferpreis + feste Servicegebühr (Standard 2,99 €) in einer Zahlung über die Plattform.
+ *  - Vom Lieferpreis geht die Vermittlungsprovision ab (Standard 8 %, trägt der Kurier); den Rest bekommt der Kurier.
+ *  - Trinkgeld ist freiwillig und geht zu 100 % an den Kurier (tips.ts).
+ * Gebühr und Provisionssatz werden bei der Bestätigung im Auftrag festgeschrieben (orders.service_cents, orders.fee_percent).
  */
 import { config } from './config.ts';
 
 export const serviceCents = () => config.serviceFeeCents;
-/** Endpreis für den Kunden zu einem Fahrerpreis (vor der Bestätigung: aktuelle Pauschale) */
+/** Unverbindlicher Richtwert für die reinen Fahrtkosten einer Strecke in Cent (auf 0,50 € gerundet); null ohne Strecke */
+export const costGuideCents = (km: number | null) => (km == null ? null : Math.max(50, Math.round(Math.max(km, 1) * config.costGuideCentsPerKm / 50) * 50));
+/** Gesamtpreis für den Kunden zu einem Lieferpreis (vor der Bestätigung: aktuelle Gebühr) */
 export const customerCents = (driverCents: number) => driverCents + serviceCents();
-/** Endpreis eines bestätigten Auftrags (festgeschriebene Pauschale) */
+/** Gesamtpreis eines bestätigten Auftrags (festgeschriebene Gebühr) */
 export const orderCustomerCents = (o: { price_cents?: number | null; service_cents?: number | null }) =>
   o.price_cents == null ? null : o.price_cents + (o.service_cents ?? 0);
 

@@ -1,0 +1,136 @@
+/**
+ * Bausteine des Hilfe-Bereichs im neuen Design: Kopf mit Darmstadt-Bild, Logo und Slogan,
+ * Suchfeld, große Karten, Themenzeilen und die Karte „Noch Fragen?“.
+ */
+import { useState, type ReactNode } from 'react';
+import { Image, Platform, Pressable, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Button, Icon, Screen, T } from '@/components/ui';
+import type { IconName } from '@/components/Icon';
+import { Logo } from '@/components/Start';
+import { C, F } from '@/lib/theme';
+import { FaqItem } from '@/lib/faq';
+import { HELP_TOPICS } from '@/lib/help';
+
+const HEAD = require('@/assets/images/brand/welcome-darmstadt.jpg');
+export const HELP_BG = '#F6F8FD';
+const SHADOW = { shadowColor: '#0A1E5C', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 } as const;
+
+const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** Ganze Hilfe-Seite: Kopf mit Bild + weißes Feld darüber. */
+export function HelpScreen({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <Screen padded={false} gap={0} bg={HELP_BG} footer={footer}>
+      <View style={{ height: 270, overflow: 'hidden' }}>
+        <Image source={HEAD} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel="Darmstadt" />
+        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
+          <Defs><LinearGradient id="helpL" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#fff" stopOpacity="0.94" /><Stop offset="0.62" stopColor="#fff" stopOpacity="0.6" /><Stop offset="1" stopColor="#fff" stopOpacity="0.05" /></LinearGradient></Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#helpL)" />
+        </Svg>
+        <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
+              style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
+              <Icon name="back" size={22} color={C.navy} />
+            </Pressable>
+            <Logo height={34} />
+          </View>
+          <T w="semibold" size={13.5} color={C.navy} style={{ marginTop: 2, marginLeft: 48 }}>Menschen verbinden. Dinge bewegen.</T>
+          <T accessibilityRole="header" w="extrabold" size={31} color={C.navy} style={{ marginTop: 18, lineHeight: 36 }}>{title}</T>
+          <T w="medium" size={15.5} color={C.navy} style={{ maxWidth: 300 }}>{sub}</T>
+        </View>
+      </View>
+      <View style={{ marginTop: -30, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: HELP_BG, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 30, gap: 14 }}>
+        {children}
+      </View>
+    </Screen>
+  );
+}
+
+export function HelpSearch({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 16, minHeight: 54, borderWidth: 1, borderColor: '#E4EAF6' }, SHADOW]}>
+      <Icon name="search" size={21} color={C.muted} />
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={C.muted} accessibilityLabel={placeholder}
+        style={[{ flex: 1, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 12 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+      {!!value && <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel="Suche leeren" hitSlop={8}><Icon name="x" size={18} color={C.muted} /></Pressable>}
+    </View>
+  );
+}
+
+/** Runder Symbol-Kreis wie im Entwurf. */
+function Bubble({ icon, accent }: { icon: IconName; accent?: boolean }) {
+  return <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: accent ? '#FFF1E4' : '#E8EFFD' }}>
+    <Icon name={icon} size={25} color={accent ? C.accent : C.blue} /></View>;
+}
+
+/** Große Karte im Hub: Symbol, Titel, Text, Pfeil. */
+export function HelpCard({ icon, title, text, onPress, accent }: { icon: IconName; title: string; text: string; onPress: () => void; accent?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 20, padding: 16, opacity: pressed ? 0.85 : 1 }, SHADOW]}>
+      <Bubble icon={icon} accent={accent} />
+      <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
+      <Icon name="right" size={20} color={C.blue} />
+    </Pressable>
+  );
+}
+
+/** Weiße Liste mit Themenzeilen (Ich bin Kunde / Kurier). */
+export function HelpList({ rows }: { rows: { icon: IconName; title: string; text: string; onPress: () => void }[] }) {
+  return (
+    <View style={[{ backgroundColor: '#fff', borderRadius: 20, overflow: 'hidden' }, SHADOW]}>
+      {rows.map((r, i) => (
+        <Pressable key={r.title} onPress={r.onPress} accessibilityRole="button" accessibilityLabel={r.title}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: '#EDF1F8', backgroundColor: pressed ? '#F6F8FD' : '#fff' })}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFD' }}><Icon name={r.icon} size={22} color={C.blue} /></View>
+          <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{r.title}</T><T size={13.5} color={C.muted}>{r.text}</T></View>
+          <Icon name="right" size={19} color={C.blue} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Hinweiskarte mit Symbol (z. B. „Unser Versprechen“, „Deine Angaben“). */
+export function HelpNote({ icon, title, text, children }: { icon: IconName; title: string; text: string; children?: ReactNode }) {
+  return (
+    <View style={{ backgroundColor: '#EEF3FE', borderRadius: 20, padding: 16, gap: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><Icon name={icon} size={24} color={C.blue} /></View>
+        <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{title}</T><T size={14} color={C.ink}>{text}</T></View>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** „Noch Fragen? Unser Support-Team hilft dir gerne weiter.“ + „Kontakt aufnehmen“. */
+export function MoreQuestions({ icon = 'headset' }: { icon?: IconName }) {
+  return (
+    <HelpNote icon={icon} title="Noch Fragen?" text="Unser Support-Team hilft dir gerne weiter.">
+      <Button label="Kontakt aufnehmen" kind="outline" arrow onPress={() => router.push('/help/kontakt')} />
+    </HelpNote>
+  );
+}
+
+/** Themenübersicht für Kunden bzw. Kuriere: Suche, Themenzeilen, „Noch Fragen?“. */
+export function TopicHub({ title, sub, keys }: { title: string; sub: string; keys: string[] }) {
+  const [q, setQ] = useState('');
+  const s = q.trim().toLowerCase();
+  const hits = s ? keys.flatMap(k => HELP_TOPICS[k].items).filter(([a, b]) => (a + ' ' + b).toLowerCase().includes(s)) : [];
+  return (
+    <HelpScreen title={title} sub={sub}>
+      <HelpSearch value={q} onChange={setQ} placeholder="Suche nach einem Thema …" />
+      {s ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />) : <T size={14} color={C.muted} center>Keine Treffer.</T>)
+        : <HelpList rows={[
+          ...keys.map(k => ({ icon: HELP_TOPICS[k].icon, title: HELP_TOPICS[k].title, text: HELP_TOPICS[k].text, onPress: () => router.push(`/help/thema/${k}`) })),
+          { icon: 'help' as const, title: 'Häufige Fragen', text: 'Antworten auf die wichtigsten Fragen.', onPress: () => router.push('/help/faq') },
+        ]} />}
+      <MoreQuestions />
+    </HelpScreen>
+  );
+}
+

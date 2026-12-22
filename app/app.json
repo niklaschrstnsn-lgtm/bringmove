@@ -14,12 +14,12 @@
       "infoPlist": {
         "NSCameraUsageDescription": "BringMove nutzt die Kamera für Fotos deines Gegenstands, Pflichtfotos und das Live-Selfie.",
         "NSPhotoLibraryUsageDescription": "BringMove nutzt deine Fotos, um deinen Gegenstand zu zeigen.",
-        "NSLocationWhenInUseUsageDescription": "Während einer Fahrt sehen Kunden deinen Standort und die Ankunftszeit."
+        "NSLocationWhenInUseUsageDescription": "Nur wenn du es für einen Auftrag einschaltest, sieht der Kunde unterwegs ungefähr, wo du bist und wann du ankommst."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -71,7 +71,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Während einer Fahrt sehen Kunden deinen Standort und die Ankunftszeit."
+          "locationWhenInUsePermission": "Nur wenn du es für einen Auftrag einschaltest, sieht der Kunde unterwegs ungefähr, wo du bist und wann du ankommst."
         }
       ]
     ],
@@ -85,6 +85,6 @@
         "projectId": ""
       }
     },
-    "backgroundColor": "#000000"
+    "backgroundColor": "#FFFFFF"
   }
 }

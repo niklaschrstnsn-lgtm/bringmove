@@ -25,12 +25,14 @@ async function upload(token: string) {
 const PW = 'Sicher!Passwort1';
 async function register(role: string, email: string, first: string) {
   const r = await call('POST', '/auth/register', undefined, { role, email, password: PW, acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${1000000 + Math.floor(Math.random() * 8999999)}` });
-  assert.equal(r.status, 200, JSON.stringify(r.body)); return { token: r.body.token as string, id: r.body.user.id as string };
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  (await import('./fixtures.ts')).confirmContact(r.body.user.id);
+  return { token: r.body.token as string, id: r.body.user.id as string };
 }
 async function verifiedDriver(email: string, first: string) {
   const d = await register('driver', email, first);
   const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
   return d;
@@ -82,9 +84,9 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   assert.equal((await call('GET', `/threads/${encodeURIComponent(thread)}/messages`, other.token)).status, 404, 'fremde Kunden lesen nicht mit');
 
   // Direktbuchung: Regeln des Angebots
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, size: 'L' })).body.error, 'listing_size');
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, helpers: 2 })).body.error, 'listing_helpers');
-  r = await call('POST', '/orders', c.token, { ...order, listingId: lid, helpers: 1 });
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, size: 'L' })).body.error, 'listing_size');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, helpers: 2 })).body.error, 'listing_helpers');
+  r = await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, helpers: 1 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const oid = r.body.id as string;
   assert.equal(r.body.direct.waiting, true); assert.equal(r.body.direct.price, 31, 'Kunde sieht Festpreis + 2 € Servicepauschale');
@@ -115,8 +117,8 @@ test('Fahrer-Angebot: Ablehnen veröffentlicht die Anfrage für alle; Gebiet und
   const lid = r.body.id as string;
   assert.deepEqual(r.body.area.map((a: any) => a.zip), ['64283']);
   const c = await verifiedCustomer('ole@kunde.de');
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid })).body.error, 'listing_area');
-  r = await call('POST', '/orders', c.token, { ...order, listingId: lid, pickupZip: '64283', dropZip: '64283', dropStreet: 'Rheinstraße 5' });
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid })).body.error, 'listing_area');
+  r = await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, pickupZip: '64283', dropZip: '64283', dropStreet: 'Rheinstraße 5' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const oid = r.body.id as string;
 
@@ -132,7 +134,7 @@ test('Fahrer-Angebot: Ablehnen veröffentlicht die Anfrage für alle; Gebiet und
   r = await call('PATCH', `/driver/listings/${lid}`, d.token, { active: false });
   assert.equal(r.body.active, false);
   assert.ok(!(await call('GET', '/listings')).body.some((l: any) => l.id === lid));
-  assert.equal((await call('POST', '/orders', c.token, { ...order, listingId: lid, pickupZip: '64283', dropZip: '64283' })).body.error, 'listing_unavailable');
+  assert.equal((await call('POST', '/orders', c.token, { ...order, withdrawalConsent: true, listingId: lid, pickupZip: '64283', dropZip: '64283' })).body.error, 'listing_unavailable');
   // Fremde dürfen nicht ändern; Löschen
   assert.equal((await call('PATCH', `/driver/listings/${lid}`, d2.token, { price: 1 })).status, 404);
   assert.equal((await call('DELETE', `/driver/listings/${lid}`, d.token)).status, 200);
@@ -153,9 +155,9 @@ test('Fahrzeugkatalog: Modell wählen, Klasse und Ladefläche ergeben sich darau
   const d = await register('driver', 'caddy@fahrer.de', 'Carla');
   const t = d.token;
   const docs = async () => ({ firstName: 'Carla', lastName: 'Test', birthDate: '12.03.1994', vehiclePlate: 'DA-CA 1', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
-  assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, ...(await docs()), vehicleModel: 'gibt-es-nicht' })).status, 400);
-  assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, ...(await docs()), vehicleModel: 'other', vehicleType: 'Van' })).status, 400, 'anderes Fahrzeug braucht einen Namen');
-  let r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, ...(await docs()), vehicleModel: 'vw-caddy-maxi' });
+  assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, ...(await docs()), vehicleModel: 'gibt-es-nicht' })).status, 400);
+  assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, ...(await docs()), vehicleModel: 'other', vehicleType: 'Van' })).status, 400, 'anderes Fahrzeug braucht einen Namen');
+  let r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, ...(await docs()), vehicleModel: 'vw-caddy-maxi' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.driver.vehicle.name, 'VW Caddy Maxi'); assert.equal(r.body.driver.vehicle.type, 'Van'); assert.equal(r.body.driver.vehicle.fits, 'L');
   assert.match(r.body.driver.vehicle.cargo, /^ca\. 2,3 × 1,3 × 1,3 m$/);

@@ -10,6 +10,8 @@ export type Req = { title: string; category: string; size: string; value: string
   weight?: string; adUrl?: string;
   /** Montage-Service: none/disassemble/assemble/both (nur Möbel) */
   assembly?: string;
+  /** Wunschpreis (Lieferpreis in €, Text wie eingegeben; '' = Vorschlag aus dem Richtwert, '0' = Nachbarschaftshilfe) */
+  wishPrice?: string;
   /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
   listingId?: string;
   /** Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen vom Server aus dem Kauf */
@@ -18,9 +20,10 @@ export const DAYS = ['Heute', 'Morgen', 'Übermorgen'];
 export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
 
 /** Wandelt den Entwurf in den API-Body um (lädt lokale Fotos vorher hoch) */
-export async function publishDraft(r: Req): Promise<Order> {
+/** extra: z. B. { withdrawalConsent: true } bei Direktbuchung (Zustimmung wird nicht im Entwurf gespeichert) */
+export async function publishDraft(r: Req, extra: Record<string, unknown> = {}): Promise<Order> {
   const photoIds: string[] = [];
   for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
-  const { noSellerPhone, ...rest } = r;
-  return post<Order>('/orders', { ...rest, weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds });
+  const { noSellerPhone, wishPrice: _wish, ...rest } = r;
+  return post<Order>('/orders', { ...rest, weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds, ...extra });
 }

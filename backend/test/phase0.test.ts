@@ -31,7 +31,7 @@ test('Angebot nennt die mitgebrachten Helfer; angenommen gilt die Helferzahl des
   assert.deepEqual(offers.map((x: any) => [x.helpers, x.requestedHelpers]), [[1, 2], [2, 2]]);
   const ev = (await call('GET', `/orders/${o.id}`, k)).body.events.map((e: any) => e.text).join(' | ');
   assert.match(ev, /inkl\. 1 Helfer/);
-  const done = (await call('POST', `/orders/${o.id}/offers/${offers[0].id}/accept`, k)).body;
+  const done = (await call('POST', `/orders/${o.id}/offers/${offers[0].id}/accept`, k, { withdrawalConsent: true })).body;
   assert.equal(done.status, 'confirmed'); assert.equal(done.carry.helpers, 1, 'vereinbart: 1 Helfer');
   const firmOffer = (await call('GET', '/driver/offers', firm)).body[0];
   assert.equal(firmOffer.status, 'rejected'); assert.equal(firmOffer.helpers, 2);

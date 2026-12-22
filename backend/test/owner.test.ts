@@ -47,10 +47,29 @@ test('Tragehilfe: Helfer, Stockwerk und Aufzug landen im Auftrag und in der Prei
   const dist = Math.min(15, Math.round(Math.max(0, (job.priceHint.km ?? 0) - 4)));
   assert.equal(job.priceHint.min, 28 + 30 + 6 + dist, 'Größe L + 2 Helfer + 3 Stockwerke ohne Aufzug (+ Entfernung)');
   assert.equal(job.priceHint.max, 40 + 30 + 6 + dist);
-  assert.equal(job.priceHint.floor, 17, 'Mindestpreis ohne Helfer: 60 % von 28 €');
+
   // Ohne Angaben: keine Helfer, Erdgeschoss
   const r2 = await call('POST', '/orders', k, { ...base, title: 'Lampe', size: 'S' });
   assert.deepEqual(r2.body.carry, { helpers: 0, pickupFloor: 0, pickupElevator: false, dropFloor: 0, dropElevator: false });
+});
+
+test('Offline kommen Meldungen zu neuen Aufträgen nur nach ausdrücklichem Einschalten', async () => {
+  ensureOwnerAccounts();
+  const login = async (email: string) => (await call('POST', '/auth/login', undefined, { email, password: OWNER_PASSWORD })).body.token as string;
+  const k = await login(OWNER_ACCOUNTS[0].email), f = await login(OWNER_ACCOUNTS[1].email);
+  const day = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const order = async (title: string) => { const r = await call('POST', '/orders', k, { title, category: 'Möbel', size: 'S', value: 20, pickupStreet: 'Heidelberger Straße 12', pickupZip: '64285', sellerName: 'Verkauf', sellerPhone: '0151 23456789', dropStreet: 'Rheinstraße 45', dropZip: '64283', date: day, slot: '16:00–18:00' }); assert.equal(r.status, 200, JSON.stringify(r.body)); };
+  const got = async (title: string) => (await call('GET', '/notifications', f)).body.some((n: any) => n.type === 'new_request' && n.body.includes(title));
+  const { one } = await import('../src/db.ts');
+  assert.equal(one(`SELECT dflt_value v FROM pragma_table_info('drivers') WHERE name = 'notify_offline'`)!.v, '0', 'bei der Anmeldung aus');
+  await call('POST', '/driver/online', f, { online: false });
+  // Nicht gesetzt oder kein echtes „ja“ → bleibt aus
+  for (const v of [undefined, 'true', 1]) assert.equal((await call('PATCH', '/driver/area', f, { baseZip: '64285', radiusKm: 10, notifyOffline: v })).body.notifyOffline, false);
+  await order('Hocker ohne Opt-in'); assert.equal(await got('Hocker ohne Opt-in'), false);
+  await call('PATCH', '/driver/area', f, { baseZip: '64285', radiusKm: 10, notifyOffline: true });
+  await order('Hocker mit Opt-in'); assert.equal(await got('Hocker mit Opt-in'), true);
+  await call('PATCH', '/driver/area', f, { baseZip: '64285', radiusKm: 10, notifyOffline: false });
+  await order('Hocker wieder aus'); assert.equal(await got('Hocker wieder aus'), false);
 });
 
 test('Umkreis: Markt und Benachrichtigungen nur im eingestellten Umkreis, auch offline auf Wunsch, „wieder frei“ nach Storno', async () => {
@@ -83,7 +102,7 @@ test('Umkreis: Markt und Benachrichtigungen nur im eingestellten Umkreis, auch o
   await call('POST', '/driver/online', u, { online: true });
   await call('POST', `/orders/${o.id}/offer`, u, { price: 20 });
   const offer = (await call('GET', `/orders/${o.id}/offers`, k)).body[0];
-  await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k);
+  await call('POST', `/orders/${o.id}/offers/${offer.id}/accept`, k, { withdrawalConsent: true });
   assert.equal((await call('POST', `/orders/${o.id}/driver-cancel`, u, { reason: 'Fahrzeug defekt' })).status, 200);
   const after = await notes(f);
   assert.ok(after.some((n: string) => n.startsWith('Auftrag in deiner Nähe wieder frei') && n.includes('Stuhl Umkreis')), JSON.stringify(after));

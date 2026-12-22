@@ -73,7 +73,7 @@ website/
 - Warteliste für Kunden und Fahrer: Client- und Server-Validierung, Honeypot gegen Bots, Drosselung, doppelte Einträge werden still aktualisiert, Einwilligung mit Versionsstempel, PLZ-Prüfung mit Rückmeldung zum Startgebiet, Fehlerzustände bei Server- und Netzfehlern
 - Verwaltung: `GET /api/admin/waitlist` (JSON oder `?format=csv`, Filter `?role=driver`) und `DELETE /api/admin/waitlist` (Löschung nach Art. 17 DSGVO). In Produktion ist dafür der Header `x-admin-key: $ADMIN_KEY` nötig.
 - UTM-Parameter werden ohne Cookies und ohne Browser-Speicher erfasst, mit der Eintragung gespeichert und von `/` nach `/fahrer/` weitergegeben
-- Store-Buttons erscheinen als „Demnächst“ (nicht klickbar). Sobald Links in `site.config.mjs` stehen, werden sie echte Links, und die Warteliste auf der Startseite blendet sich aus.
+- Store-Buttons erscheinen erst, wenn es die Store-Apps gibt. Sobald Links in `site.config.mjs` stehen, werden sie echte Links, und die Warteliste auf der Startseite blendet sich aus.
 - SEO: Titel, Descriptions, Canonical, Open Graph und Twitter Cards mit eigenen Vorschaubildern, JSON-LD (Organization, WebSite, FAQPage, BreadcrumbList), Sitemap, robots.txt, semantisches HTML, saubere Überschriften
 - Sicherheit: strikte Content-Security-Policy (keine Inline-Skripte oder -Styles), `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, keine externen Anfragen
 - Barrierefreiheit: Skip-Link, sichtbarer Fokus, Labels an allen Feldern, `aria-invalid` und Fehlermeldungen pro Feld, Tab-Steuerung per Tastatur, ausreichende Kontraste, `prefers-reduced-motion`
@@ -103,7 +103,7 @@ website/
 5. **Fahrer-Regeln klären:** Muss das Auto auf den Fahrer zugelassen sein? Gibt es Anforderungen an die Versicherung? Hinweise zu Steuern und Gewerbe
 6. **E-Mail-Versand** für die Warteliste einrichten. Empfohlen ist Double-Opt-in. Aktuell wird nur gespeichert, es geht noch keine E-Mail raus. Speicherdauer festlegen.
 7. **Identitätsprüfung im Betrieb:** Die Website sagt „Wir prüfen Ausweis, Live-Selfie und Fahrzeugdaten“. Das entspricht der App-Logik (Prüfung durch den Support). Das Backend bestätigt Selfies derzeit aber automatisch (`// Produktiv: Abgleich … über Ident-Dienst`). Vor dem Start muss der Prozess tatsächlich laufen.
-8. **Plattformen bestätigen:** Die Store-Badges nennen App Store und Google Play. Falls nur eine Plattform kommt, eine Zeile in `build.mjs → storeBadges` entfernen.
+8. **Store-Apps:** Plaketten für App Store und Google Play erscheinen automatisch, sobald die Links in `site.config.mjs` stehen – vorher zeigt die Website nichts davon.
 
 **Empfohlen**
 - Darmstadt-Bild ggf. durch ein echtes, lizenziertes Foto ersetzen (siehe „Bilder“).

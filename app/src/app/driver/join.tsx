@@ -14,7 +14,7 @@ export default function JoinCompany() {
   const [code, setCode] = useState('');
   const join = async () => {
     const r = await run(() => post<{ company: string }>('/company/join', { code: code.trim() }));
-    if (r) { showToast({ title: `Willkommen bei ${r.company}`, text: 'Dein Unternehmen teilt dir jetzt Fahrten zu.' }); router.back(); }
+    if (r) { showToast({ title: `Willkommen bei ${r.company}`, text: 'Dein Unternehmen teilt dir jetzt Lieferfahrten zu.' }); router.back(); }
   };
   return (
     <Screen header={<HeaderSub title="Einladungscode" />} footer={<Button label="Team beitreten" loading={busy} disabled={code.trim().length < 6} onPress={join} />}>
@@ -24,7 +24,7 @@ export default function JoinCompany() {
       </View>
       <Field icon="users" label="Einladungscode" value={code} onChangeText={v => setCode(v.toUpperCase())} autoCapitalize="none" placeholder="8 Zeichen" />
       <ErrorText>{error}</ErrorText>
-      <Info tone="grey">Danach teilt dir das Unternehmen Fahrten zu. Eigene Angebote, Festpreis-Angebote und Auszahlungen laufen dann über das Unternehmen; offene Angebote von dir werden zurückgezogen.</Info>
+      <Info tone="grey">Danach teilt dir das Unternehmen Lieferfahrten zu. Angebote und Auszahlungen laufen dann über das Unternehmen; offene Angebote von dir werden zurückgezogen.</Info>
     </Screen>
   );
 }

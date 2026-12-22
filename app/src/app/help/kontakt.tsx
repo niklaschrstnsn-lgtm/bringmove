@@ -1,0 +1,70 @@
+/** Hilfe → „Kontakt aufnehmen“: Anliegen, Nachricht (max. 1000 Zeichen), optional ein Foto. Wird als Support-Fall angelegt. */
+import { useState } from 'react';
+import { Image, Platform, Pressable, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { Button, ErrorText, Icon, Select, T } from '@/components/ui';
+import { HelpNote, HelpScreen } from '@/components/Help';
+import { C, F } from '@/lib/theme';
+import { useSession } from '@/lib/session';
+import { useAction, pickAndUpload } from '@/lib/hooks';
+import { post, type Case } from '@/lib/api';
+import { CONTACT_REASONS } from '@/lib/help';
+
+const MAX = 1000;
+
+export default function HelpContact() {
+  const { token, showToast } = useSession();
+  const [reason, setReason] = useState('');
+  const [msg, setMsg] = useState('');
+  const [file, setFile] = useState<{ id: string; local: string } | null>(null);
+  const [tried, setTried] = useState(false);
+  const { run, busy, error, setError } = useAction();
+  const sub = 'Schreibe uns einfach eine Nachricht – wir melden uns schnellstmöglich bei dir.';
+
+  if (!token) return (
+    <HelpScreen title="Kontakt aufnehmen" sub={sub}>
+      <HelpNote icon="user" title="Bitte melde dich an" text="Damit wir dir antworten können, brauchst du ein BringMove-Konto. Du kannst uns auch per E-Mail an bringmove@gmail.com schreiben." />
+      <Button label="Anmelden" onPress={() => router.push('/login')} />
+      <Button label="Zurück" kind="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/help'))} />
+    </HelpScreen>
+  );
+
+  const send = async () => {
+    setTried(true);
+    if (!reason) return setError('Bitte wähle dein Anliegen aus.');
+    if (msg.trim().length < 10) return setError('Bitte schreib uns ein paar Worte (mindestens 10 Zeichen).');
+    const c = await run(() => post<Case>('/cases', { type: `Kontakt: ${reason}`, description: msg.trim(), photoIds: file ? [file.id] : [] }));
+    if (c) { showToast({ title: 'Nachricht gesendet', text: 'Wir melden uns so schnell wie möglich bei dir.' }); router.replace(`/case/${c.id}`); }
+  };
+
+  return (
+    <HelpScreen title="Kontakt aufnehmen" sub={sub}>
+      <T w="bold" size={16} color={C.navy}>Anliegen auswählen *</T>
+      <Select label="Anliegen" icon="headset" value={reason} options={CONTACT_REASONS.map(r => ({ value: r, label: r }))} onChange={setReason} />
+
+      <T w="bold" size={16} color={C.navy}>Deine Nachricht *</T>
+      <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1.5, borderColor: tried && msg.trim().length < 10 ? C.red : '#E4EAF6', padding: 14 }}>
+        <TextInput value={msg} onChangeText={t => setMsg(t.slice(0, MAX))} multiline maxLength={MAX} accessibilityLabel="Deine Nachricht"
+          placeholder="Beschreibe kurz, wie wir dir helfen können." placeholderTextColor={C.muted}
+          style={[{ minHeight: 130, fontFamily: F.regular, fontSize: 16, color: C.ink, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+        <T size={12.5} color={C.muted} style={{ alignSelf: 'flex-end' }}>{msg.length}/{MAX}</T>
+      </View>
+
+      <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9D5EE', padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {file ? <Image source={{ uri: file.local }} style={{ width: 52, height: 52, borderRadius: 10 }} accessibilityLabel="Angehängtes Bild" />
+          : <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E8EFFD', alignItems: 'center', justifyContent: 'center' }}><Icon name="clip" size={24} color={C.blue} /></View>}
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={15} color={C.navy}>{file ? 'Datei angehängt' : 'Optional: Datei anhängen'}</T>
+          <T size={13} color={C.muted}>z. B. Screenshot oder Beleg</T>
+        </View>
+        {file ? <Pressable onPress={() => setFile(null)} accessibilityRole="button" accessibilityLabel="Datei entfernen" hitSlop={8}><Icon name="trash" size={20} color={C.red} /></Pressable>
+          : <Button small kind="outline" label="Datei auswählen" onPress={async () => { const up = await run(() => pickAndUpload('library')); if (up) setFile(up); }} />}
+      </View>
+
+      <HelpNote icon="shield" title="Deine Angaben" text="Deine Daten werden vertraulich behandelt und nur zur Bearbeitung deiner Anfrage genutzt." />
+      <ErrorText>{error}</ErrorText>
+      <Button label="Nachricht senden" loading={busy} onPress={send} />
+      <Button label="Zurück" kind="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/help'))} />
+    </HelpScreen>
+  );
+}

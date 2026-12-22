@@ -5,7 +5,7 @@
 > | Phase | Inhalt | Beispiele aus dem Bestand |
 > |---|---|---|
 > | **1** | **Bestehenden Transportbereich stabilisieren und startfähig machen** | P0 unten (Recht, Zahlungsanbieter Mollie, echte Geräte), Gebührenumstellung auf 8 % erst nach dokumentierter und freigegebener Regel (`GEBUEHRENMODELL_8_PROZENT_ENTWURF.md`), Stellungnahmefrist 7 Tage, Darmstadt-Pilot |
-> | 2 | Marktplatz verbessern und Händleranbindung ausbauen | Marktplatz-Plattformzahlung mit echtem Anbieter, Händlerprofile (`business.ts`), Website PR #121 (Warteliste „Geschäft“) |
+> | 2 | Marktplatz verbessern und Händleranbindung ausbauen | Marktplatz-Plattformzahlung mit echtem Anbieter, Händlerprofile (`business.ts`), Warteliste „Geschäft“ auf der Website (Vorlage: Branch `website/aktueller-stand`, PR #121 ohne Merge geschlossen) |
 > | 3 | Eigene BringMove-Shops entwickeln | Shop-Abo-Stufen (`IDEEN_KURIER_SHOPS_FOTOS.md` Teil 2), Shop-Seite aus `ALL_IN_ONE_GESAMTPLAN.md` |
 > | 4 | Weitere Dienstleistungen, Montage und Alltagshilfe | eigenständige Monteure, Reinigung, Garten, Alltagshilfe (`ALL_IN_ONE_GESAMTPLAN.md`) |
 > | 5 | KI-Funktionen für Kunden, schrittweise | KI-Assistent, Fotoerkennung – nur nach dem Codewort VERSCHMELZEN (`VERSCHMELZEN.md`) |

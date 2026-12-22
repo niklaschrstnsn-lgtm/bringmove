@@ -457,6 +457,139 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX IF NOT EXISTS idx_sepa_exports_key ON sepa_exports(key_id)');
     },
   },
+  {
+    // „Mit Apple anmelden“ (apple.ts): Apple-Konto-ID am Nutzer
+    id: '2026-12-21-02-apple-login',
+    up(db) {
+      addCols(db, 'users', ['apple_sub TEXT']);
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_apple_sub ON users(apple_sub) WHERE apple_sub IS NOT NULL');
+    },
+  },
+  {
+    // Kuriere in Eigenverantwortung (Wunsch Eigentümer 21.12.2026): auch ohne Gewerbe; dafür zwei Bestätigungen mit Zeitpunkt
+    // (Pflichten wie Gewerbe/Steuern selbst erfüllen · selbstständig, Verträge direkt mit Auftraggebern, BringMove vermittelt nur)
+    id: '2026-12-21-03-courier-own-responsibility',
+    up(db) {
+      addCols(db, 'drivers', ['duties_confirmed_at INTEGER', 'independent_confirmed_at INTEGER']);
+    },
+  },
+  {
+    // Zeitpunkt, zu dem der Kunde beim Buchen dem vorzeitigen Beginn der Vermittlung zugestimmt hat (Widerrufsrecht)
+    id: '2026-12-21-04-withdrawal-consent',
+    up: db => { addCols(db, 'orders', ['withdrawal_consent_at INTEGER']); },
+  },
+  {
+    // Provisionssatz je Auftrag festschreiben (Gebühren 8 % + 2 €, 21.12.2026). Bestehende Aufträge bleiben NULL = alter Satz wird
+    // über fee_cents (bereits gebucht) bzw. den aktuellen Satz bestimmt.
+    id: '2026-12-21-05-order-fee-percent',
+    up: db => {
+      addCols(db, 'orders', ['fee_percent REAL']);
+      // Bereits bestätigte, noch nicht abgerechnete Aufträge behalten den bisherigen Satz (vorher Standard 10 %)
+      const before = Number(process.env.PLATFORM_FEE_PERCENT ?? 10);
+      db.prepare(`UPDATE orders SET fee_percent = ? WHERE price_cents IS NOT NULL AND fee_cents IS NULL AND confirmed_at IS NOT NULL`).run(before);
+    },
+  },
+  {
+    // Wunschpreis des Kunden (Lieferpreis ohne Pauschale; 0 = Nachbarschaftshilfe, nur Trinkgeld) und Art des Angebots
+    // ('accept' = zum Wunschpreis, 'counter' = Gegenangebot, 'neighbor' = Nachbarschaftshilfe 0 €). Alte Zeilen: NULL.
+    id: '2026-12-21-06-wish-price',
+    up: db => { addCols(db, 'orders', ['wish_price_cents INTEGER']); addCols(db, 'offers', ['kind TEXT']); },
+  },
+  {
+    // Trinkgeld nach der Lieferung (100 % an den Kurier), höchstens eins je Auftrag
+    id: '2026-12-21-07-order-tips',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_tips (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id), customer_id TEXT NOT NULL, driver_id TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), provider TEXT NOT NULL, provider_ref TEXT, test INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS order_tips_driver ON order_tips(driver_id)');
+    },
+  },
+  {
+    // Reine Vermittlung (Eigentümer 21.12.2026): Lieferpreis direkt zwischen Auftraggeber und Kurier, über BringMove nur die
+    // Servicegebühr. settlement 'direct' wird bei Bestätigung gesetzt; bestehende Aufträge bleiben NULL = früheres Modell.
+    // courier_status (private_cost_sharing | commercial) ist aus Kontoart und trade_status berechnet – nie getrennt pflegen.
+    // „Nachbarschaftshilfe“ (nur auf dem Entwicklungsstand) entfällt: zu Fuß/Rad ist gewerblich, Nachweis nachreichen.
+    id: '2026-12-21-08-direct-settlement',
+    up: db => {
+      addCols(db, 'orders', ['settlement TEXT']);
+      db.exec(`UPDATE drivers SET trade_status = 'later' WHERE trade_status = 'neighbor'`);
+      db.exec(`ALTER TABLE drivers ADD COLUMN courier_status TEXT GENERATED ALWAYS AS (CASE
+        WHEN account_type = 'company' THEN 'commercial' WHEN account_type != 'individual' THEN NULL
+        WHEN trade_status = 'none' THEN 'private_cost_sharing' WHEN trade_status IN ('registered', 'later') THEN 'commercial' END) VIRTUAL`);
+    },
+  },
+  {
+    // Eine Zahlungswahrheit (Eigentümer 21.12.2026, letzte Fassung): Gesamtbetrag wieder über die Plattform, 8 % Provision.
+    // „Direktzahlung“ gab es nur auf dem Entwicklungsstand/in der Demo (Testzahlungen). Noch laufende Test-Aufträge werden auf den
+    // Gesamtbetrag vorgemerkt; echte Zahlungen (test = 0) und abgeschlossene Aufträge bleiben unverändert.
+    id: '2026-12-21-09-platform-payment',
+    up: db => {
+      const running = `SELECT id FROM orders WHERE settlement = 'direct' AND status IN ('confirmed','at_pickup','in_transit','at_dropoff')`;
+      db.exec(`UPDATE payments SET status = 'authorized', captured_at = NULL, amount_cents = (SELECT o.price_cents + COALESCE(o.service_cents, 0) FROM orders o WHERE o.id = payments.order_id)
+        WHERE test = 1 AND status = 'captured' AND order_id IN (${running})`);
+      db.exec(`UPDATE orders SET fee_percent = 8 WHERE id IN (${running}) AND id IN (SELECT order_id FROM payments WHERE test = 1)`);
+      db.exec(`UPDATE orders SET settlement = NULL WHERE settlement = 'direct' AND status NOT IN ('delivered','cancelled')`);
+    },
+  },
+  {
+    // Nachweis der Pflicht-Bestätigungen (nur anfügen, nie ändern): wer, welche Checkbox, welche Textfassung, wann, welcher Status.
+    // Altbestand: nur Bestätigungen übernehmen, die wirklich abgegeben wurden – independent_confirmed_at wurde zeitweise automatisch
+    // mitgesetzt und zählt deshalb nicht. Texte je Fassung: CONFIRMATIONS in trade.ts.
+    id: '2026-12-21-10-courier-confirmations',
+    up: db => {
+      db.exec(`CREATE TABLE courier_confirmations (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), checkbox_key TEXT NOT NULL, text_version TEXT NOT NULL,
+        accepted_at INTEGER NOT NULL, courier_status TEXT NOT NULL CHECK (courier_status IN ('private_cost_sharing','commercial')))`);
+      db.exec('CREATE INDEX courier_confirmations_user ON courier_confirmations(user_id, accepted_at)');
+      for (const [key, col] of [['duties', 'duties_confirmed_at'], ['insurance', 'insurance_confirmed_at']])
+        db.exec(`INSERT INTO courier_confirmations (id, user_id, checkbox_key, text_version, accepted_at, courier_status)
+          SELECT 'cc_alt_${key}_' || user_id, user_id, '${key}', 'altbestand', ${col}, courier_status FROM drivers WHERE ${col} IS NOT NULL AND courier_status IS NOT NULL`);
+    },
+  },
+  {
+    // Jahressummen je Anbieter für das Plattformen-Steuertransparenzgesetz (psttg.ts); wird aus den Aufträgen neu berechnet
+    id: '2026-12-21-11-provider-year-totals',
+    up: db => {
+      db.exec(`CREATE TABLE provider_year_totals (
+        user_id TEXT NOT NULL REFERENCES users(id), year INTEGER NOT NULL, transactions INTEGER NOT NULL, revenue_cents INTEGER NOT NULL,
+        fee_cents INTEGER NOT NULL, tip_cents INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, year))`);
+    },
+  },
+  {
+    // Hinweise in Stufen mit Lesebestätigung (hints.ts), Dringlichkeit der Meldungen (moderation.ts), Kurier-Abo nur als Struktur (subscription.ts)
+    id: '2026-12-21-12-hints-triage-subscription',
+    up: db => {
+      db.exec(`CREATE TABLE courier_hints (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), year INTEGER NOT NULL, stage INTEGER NOT NULL, text_version TEXT NOT NULL,
+        title TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL, confirmed_at INTEGER, UNIQUE (user_id, year, stage))`);
+      db.exec(`ALTER TABLE reports ADD COLUMN triage TEXT CHECK (triage IN ('red','yellow','green'))`); // NULL = Vorschlag nach Grund
+      db.exec(`CREATE TABLE courier_subscriptions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), plan TEXT NOT NULL CHECK (plan IN ('car','bike','foot')),
+        status TEXT NOT NULL CHECK (status IN ('active','cancelled','ended')), price_cents INTEGER NOT NULL, text_version TEXT NOT NULL,
+        started_at INTEGER NOT NULL, cancelled_at INTEGER, ends_at INTEGER)`);
+      db.exec('CREATE INDEX courier_subscriptions_user ON courier_subscriptions(user_id, status)');
+    },
+  },
+  {
+    // Live-Standort nur mit Freigabe je Auftrag (location.ts). Bisher gespeicherte Standorte und Wegpunkte werden gelöscht,
+    // die alten Spalten in drivers und die Tabelle ride_track bleiben leer und ungenutzt.
+    id: '2026-12-22-01-location-sharing',
+    up: db => {
+      db.exec(`CREATE TABLE location_shares (
+        id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id), text_version TEXT NOT NULL,
+        started_at INTEGER NOT NULL, ended_at INTEGER, end_reason TEXT, lat REAL, lng REAL, heading INTEGER, located_at INTEGER)`);
+      db.exec('CREATE UNIQUE INDEX location_shares_order ON location_shares(order_id) WHERE ended_at IS NULL');
+      db.exec('CREATE UNIQUE INDEX location_shares_user ON location_shares(user_id) WHERE ended_at IS NULL');
+      db.exec('DELETE FROM ride_track');
+      db.exec('UPDATE drivers SET lat = NULL, lng = NULL, location_at = NULL, street = NULL, heading = NULL, speed = NULL');
+    },
+  },
+  {
+    // Zahlung beim Buchen, Freigabe nach dem PIN: unveränderten Textbaustein „Storno kostenlos“ angleichen (eigene Fassungen des Teams bleiben)
+    id: '2026-12-22-02-snippet-refund',
+    up: db => { db.prepare('UPDATE canned_responses SET body = replace(body, ?, ?)').run('Die vorgemerkte Zahlung wird dann freigegeben.', 'Du bekommst dann den vollen Betrag zurück.'); },
+  },
 ];
 
 export function runMigrations(db: Db) {

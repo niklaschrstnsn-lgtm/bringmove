@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal } from './helpers';
 
 test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
   const errors = watchErrors(page);
@@ -16,10 +16,14 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await onboardDriver(page);
   await btn(page, 'Online gehen').click();
   await page.getByText('Kommode', { exact: true }).last().click();
-  await expect(page.getByText('Dein Angebot')).toBeVisible();
+  // Wunschpreis des Kunden: annehmen oder Gegenangebot (hier: Gegenangebot mit 1 Helfer)
+  await expect(page.getByText('Wunschpreis des Kunden')).toBeVisible();
+  await expect(btn(page, /^Auftrag annehmen \(/)).toBeVisible();
+  await btn(page, 'Gegenangebot senden').click();
+  await expect(page.getByText('Dein Gegenangebot')).toBeVisible();
   await page.getByRole('button', { name: '1 Helfer' }).click();
   await expect(page.getByText('Der Kunde wünscht 2 Helfer. Er sieht, dass du weniger mitbringst.')).toBeVisible();
-  await btn(page, 'Angebot abgeben').click();
+  await btn(page, 'Gegenangebot senden').click();
   await expect(page.getByText(/inkl\. 1 Helfer/).first()).toBeVisible();
   await back(page);
   await logout(page);
@@ -29,8 +33,15 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
   await expect(page.getByText('inkl. 1 Helfer').first()).toBeVisible();
   await expect(page.getByText('Nur 1 statt 2 gewünschter Helfer.')).toBeVisible();
+  await expect(page.getByText('Gegenangebot', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Angebot wählen').click();
   await expect(page.getByText('Buchung abschließen')).toBeVisible();
+  await expect(btn(page, 'Zahlungspflichtig buchen')).toBeDisabled();
+  // Eine Zahlung über BringMove: 52,00 € Lieferpreis + 2,99 € Servicegebühr
+  await expect(page.getByText('Servicegebühr BringMove').filter({ visible: true }).last()).toBeVisible();
+  await expect(page.getByText('54,99 €').filter({ visible: true }).last()).toBeVisible();
+  await expect(page.getByText(/ausschließlich direkt zwischen Auftraggeber und Kurier zustande/).filter({ visible: true }).last()).toBeVisible();
+  await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(page.getByText('Bestätigt').first()).toBeVisible();
 
@@ -43,12 +54,33 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
 
   // Fahrer: Abholung mit Code und Pflichtfotos
   await login(page, fahrer);
-  await page.getByText('Meine Fahrt', { exact: false }).last().click();
+  await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Abholort').click();
   await handover(page, pickupCode, 'Abholung bestätigen');
   await expect(page.getByText(/Abholung bestätigt/).filter({ visible: true }).first()).toBeVisible();
+  // Live-Standort: aus, bis der Kurier ihn für diesen Auftrag einschaltet; beenden geht jederzeit
+  await expect(page.getByText('Live-Standort ist aus').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Live-Standort teilen').click();
+  await btn(page, 'Für diesen Auftrag teilen').click();
+  await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Teilen beenden').click();
+  await expect(page.getByText('Live-Standort ist aus').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Live-Standort teilen').click();
+  await btn(page, 'Für diesen Auftrag teilen').click();
+  await expect(btn(page, 'Teilen beenden')).toBeVisible();
+  await logout(page);
+  // Die Auftragskarte führt den Kunden direkt zur Karte, dort steht der Hinweis
+  await login(page, kunde);
+  await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
+  await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/simulierte Lieferfahrt/).filter({ visible: true })).toBeVisible();
+  await back(page); await logout(page);
+  // Ankunft beendet das Teilen von selbst
+  await login(page, fahrer);
+  await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Lieferort').click();
-  await expect(page.getByText('Übergabe-Code des Kunden eingeben')).toBeVisible();
+  await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('Übergabe-PIN des Kunden eingeben')).toBeVisible();
   await back(page);
   await logout(page);
 
@@ -58,22 +90,23 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByRole('checkbox', { name: 'Der Gegenstand ist vollständig.' }).last().click({ timeout: 5000 });
   await page.getByRole('checkbox', { name: 'Ich habe keine Schäden festgestellt.' }).last().click();
   await btn(page, 'Code anzeigen').click();
-  const deliveryCode = await readCode(page, /diesen Code:/);
+  const deliveryCode = await readCode(page, /diesen Code:/, 4);
   await back(page);
   await logout(page);
 
   // Fahrer: Übergabe bestätigen
   await login(page, fahrer);
-  await page.getByText('Meine Fahrt', { exact: false }).last().click();
+  await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Übergabe bestätigen').click();
   await handover(page, deliveryCode, 'Übergabe bestätigen');
-  await expect(page.getByText('Fahrt abgeschlossen!').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('+46,80 €').filter({ visible: true })).toBeVisible(); // 52 € − 10 % Provision
+  await expect(page.getByText('Lieferfahrt abgeschlossen!').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('52,00 €', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('−4,16 €').filter({ visible: true }).first()).toBeVisible(); // 8 % Provision
   await page.getByRole('button', { name: '5 Sterne' }).last().click();
   await btn(page, 'Nächsten Auftrag finden').click();
   await logout(page);
 
-  // Kunde: Übergabe bestätigt → bewerten → Beleg mit Endpreis (Fahrerpreis + 2 € Servicepauschale)
+  // Kunde: Übergabe bestätigt → bewerten → Beleg mit Lieferpreis und Servicegebühr getrennt
   await login(page, kunde);
   await page.getByText('Aufträge', { exact: true }).last().click();
   await page.getByRole('button', { name: 'Vergangen' }).filter({ visible: true }).last().click();
@@ -87,25 +120,34 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
     await page.getByText('Aufträge', { exact: true }).last().click();
     await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   }
+  // Trinkgeld geht zu 100 % an den Kurier
+  await btn(page, /Trinkgeld geben$/).click();
+  await expect(page.getByText(/Trinkgeld gegeben/).filter({ visible: true }).first()).toBeVisible();
+  // Kurier lässt sich melden
+  await btn(page, 'Nutzer/Auftrag melden').click();
+  await page.getByRole('radio', { name: 'Missbrauch oder Betrug' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Melden', exact: true }).filter({ visible: true }).click();
+  await expect(page.getByText('Meldung eingegangen').filter({ visible: true }).first()).toBeVisible();
   await page.getByText('Beleg ansehen', { exact: true }).filter({ visible: true }).first().click();
-  await expect(page.getByText('54,00 €').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('inkl. 2,00 € Servicepauschale').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('54,99 €').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Lieferpreis', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Servicegebühr BringMove').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/inkl\. 1 Helfer/).filter({ visible: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 /** Liest einen 6-stelligen Code aus der Anzeige (Ziffern stehen in Einzelkästchen) */
-async function readCode(page: Page, near: string | RegExp) {
+async function readCode(page: Page, near: string | RegExp, digits = 6) {
   await expect(page.getByText(near).filter({ visible: true }).first()).toBeVisible();
   const text = await page.locator('body').innerText();
   const from = typeof near === 'string' ? text.indexOf(near) : text.search(near);
-  const m = text.slice(from).match(/(?:\d\s*){6}/);
+  const m = text.slice(from).match(new RegExp(`(?:\\d\\s*){${digits}}`));
   expect(m, 'Code gefunden').toBeTruthy();
   return m![0].replace(/\s/g, '');
 }
 /** Fahrer: Code eingeben, zwei Pflichtfotos, bestätigen */
 async function handover(page: Page, code: string, button: string) {
-  await page.getByLabel('6-stelliger Code').last().fill(code);
+  await page.getByLabel(`${code.length}-stelliger Code`).last().fill(code);
   await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());
   await withPhoto(page, () => page.getByRole('button', { name: /^Foto Zustand/ }).last().click());
   await btn(page, button).click();

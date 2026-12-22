@@ -1,7 +1,7 @@
 <!--{
-  "title": "BringMove – Kleinanzeigen-Käufe abholen und liefern lassen",
-  "ogTitle": "Du kaufst etwas. Wir bringen es zu dir. – BringMove",
-  "description": "Sofa, Regal oder Waschmaschine gekauft, aber kein Auto? Mit BringMove holen geprüfte Fahrer aus deiner Region deinen Einkauf ab und bringen ihn zu dir. Bald in ganz Deutschland – trag dich jetzt auf die Warteliste ein.",
+  "title": "BringMove – Kuriere aus deiner Region holen ab und liefern",
+  "ogTitle": "Menschen verbinden. Dinge bewegen. – BringMove",
+  "description": "Sofa, Karton oder Blumen: Kuriere aus deiner Region holen ab und bringen es zu dir – mit Auto, Rad oder zu Fuß. Start in Darmstadt, Warteliste bundesweit.",
   "schema": ["org", "website"],
   "priority": 1.0,
   "ogImage": "og-home.png"
@@ -15,9 +15,9 @@
     {{> hero-bg}}
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Bald in ganz Deutschland{{else}}Startet in Darmstadt &amp; Umgebung{{/waitlist}}</p>
-        <h1 id="hero-title" class="display"><span class="line"><span>Du kaufst etwas.</span></span> <span class="line"><span class="hl">Wir bringen es zu dir.</span></span></h1>
-        <p class="lead">Sofa, Regal oder Waschmaschine gekauft, aber kein Auto? <strong>Geprüfte Fahrer aus deiner Region</strong> holen es beim Verkäufer ab und bringen es zu dir – zum Festpreis, den du vorher kennst.</p>
+        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Start in Darmstadt · Warteliste bundesweit{{else}}Startet in Darmstadt &amp; Umgebung{{/waitlist}}</p>
+        <h1 id="hero-title" class="display"><span class="line"><span>Menschen verbinden.</span></span> <span class="line"><span class="hl">Dinge bewegen.</span></span></h1>
+        <p class="lead">Sofa gekauft, aber kein Auto? <strong>Kuriere aus deiner Region</strong> holen es ab und bringen es zu dir – mit dem Auto, dem Fahrrad oder zu Fuß. Du kannst einen Wunschpreis nennen, vergleichst die Angebote und siehst den Gesamtpreis inklusive Servicegebühr, bevor du buchst.</p>
         <div class="cta-row">
           <a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="hero_app">{{#waitlist}}Jetzt auf die Warteliste{{else}}Jetzt Lieferung buchen{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
           <a class="btn btn--ghost-light btn--lg" href="#ablauf">So funktioniert’s</a>
@@ -26,9 +26,9 @@
         <p class="hero-trust"><bm-icon name="checkCircle" size="18"></bm-icon><span>{{#waitlist}}Kostenlos eintragen – wir melden uns zum Start.{{else}}Läuft direkt im Browser – ohne Download.{{/waitlist}}</span></p>
       </div>
       <div class="hero-visual" data-tilt>
-        <img class="app-shot hero-shot" src="/assets/img/app/app-start.webp" width="458" height="972" alt="Startseite der BringMove-App: Transporter mit Sessel, vier Schritte von der Buchung bis zur Lieferung" fetchpriority="high">
+        <img class="app-shot hero-shot" src="/assets/img/app/app-start.webp" width="458" height="972" alt="Startseite der BringMove-App: Suchfeld „Was soll transportiert werden?“ und Knopf „Transport anfragen“" fetchpriority="high">
         <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Abholcode bestätigt</b><small>Sessel ist an Bord</small></span></div>
-        <div class="float-chip float-chip--b" aria-hidden="true"><span class="chip-ic"><bm-icon name="live" size="16"></bm-icon></span><span><b>Fahrer ist unterwegs</b><small>Live in der App verfolgen</small></span></div>
+        <div class="float-chip float-chip--b" aria-hidden="true"><span class="chip-ic"><bm-icon name="live" size="16"></bm-icon></span><span><b>Kurier ist unterwegs</b><small>Live-Standort für diesen Auftrag</small></span></div>
       </div>
     </div>
   </section>
@@ -36,10 +36,10 @@
   <!-- ============ VORTEILS-LEISTE ============ -->
   <div class="container strip-wrap">
     <ul class="strip" aria-label="BringMove auf einen Blick">
-      <li><span class="strip-ic"><bm-icon name="shield" size="26"></bm-icon></span><span><b>Geprüfte Fahrer</b><small>Ausweis und Führerschein geprüft</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="euro" size="26"></bm-icon></span><span><b>Festpreis vorher</b><small>Endpreis vor der Buchung</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="pin" size="26"></bm-icon></span><span><b>Aus deiner Region</b><small>Fahrer aus deiner Nähe</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="bag" size="26"></bm-icon></span><span><b>Bald: Marktplatz</b><small>Kaufen und liefern lassen</small></span></li>
+      <li><span class="strip-ic"><bm-icon name="shield" size="26"></bm-icon></span><span><b>Fotoprüfung vor dem Start</b><small>Unser Team sieht Ausweis und Selfie durch, beim Auto auch den Führerschein</small></span></li>
+      <li><span class="strip-ic"><bm-icon name="euro" size="26"></bm-icon></span><span><b>Preis vorher klar</b><small>Wunschpreis oder Gegenangebot, plus {{serviceFee}} Servicegebühr</small></span></li>
+      <li><span class="strip-ic"><bm-icon name="route" size="26"></bm-icon></span><span><b>Auto, Rad oder zu Fuß</b><small>Passend zu Größe und Strecke</small></span></li>
+      <li><span class="strip-ic"><bm-icon name="key" size="26"></bm-icon></span><span><b>Abholcode und PIN</b><small>Fotos bei Abholung und Lieferung</small></span></li>
     </ul>
   </div>
 
@@ -48,15 +48,15 @@
     <div class="container">
       <header class="section-head section-head--center reveal">
         <p class="kicker">So einfach funktioniert’s</p>
-        <h2 id="ablauf-title" class="h2">In vier Schritten vom Fund bis vor deine Tür.</h2>
+        <h2 id="ablauf-title" class="h2">In vier Schritten bis vor deine Tür.</h2>
       </header>
       <ol class="photo-steps">
-        <li class="reveal"><figure><img src="/assets/img/photos/kundin-handy-440.webp" width="440" height="520" loading="lazy" decoding="async" alt="Eine Frau schaut lächelnd auf ihr Handy"><span class="ps-n">1</span></figure><h3>Anfrage stellen</h3><p>Was, wo, wann – gern mit Fotos oder dem Link zur Anzeige.</p></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/fahrzeuge-760.webp" width="760" height="428" loading="lazy" decoding="async" alt="Kleinwagen, Kombi und Transporter am Straßenrand"><span class="ps-n">2</span></figure><h3>Fahrer wählen</h3><p>Fahrer schicken Festpreise. Du vergleichst Preis, Bewertung und Fahrzeug.</p></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/sessel-kofferraum-760.webp" width="760" height="570" loading="lazy" decoding="async" alt="Ein Fahrer lädt einen Sessel in den Kofferraum"><span class="ps-n">3</span></figure><h3>Abgeholt</h3><p>Der Verkäufer nennt seinen Abholcode, der Fahrer macht Fotos und fährt los.</p></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/uebergabe-code-760.webp" width="760" height="507" loading="lazy" decoding="async" alt="Übergabe vor der Haustür: Die Kundin zeigt dem Fahrer ihren Code in der App"><span class="ps-n">4</span></figure><h3>Geliefert</h3><p>Du prüfst den Artikel und bestätigst mit deinem Übergabecode.</p></li>
+        <li class="reveal"><figure><img src="/assets/img/photos/kundin-handy-440.webp" width="440" height="520" loading="lazy" decoding="async" alt="Eine Frau schaut lächelnd auf ihr Handy"><span class="ps-n">1</span></figure><h3>Anfrage stellen</h3><p>Was, wo, wann – mit Fotos oder dem Link zur Anzeige. Wenn du magst, nennst du gleich deinen Wunschpreis.</p></li>
+        <li class="reveal"><figure><img src="/assets/img/photos/fahrzeuge-760.webp" width="760" height="428" loading="lazy" decoding="async" alt="Kleinwagen, Kombi und Transporter am Straßenrand"><span class="ps-n">2</span></figure><h3>Kurier wählen</h3><p>Kuriere nehmen deinen Wunschpreis an oder machen ein Gegenangebot. Dazu kommen {{serviceFee}} Servicegebühr. Den Gesamtpreis siehst du, bevor du buchst.</p></li>
+        <li class="reveal"><figure><img src="/assets/img/photos/sessel-kofferraum-760.webp" width="760" height="570" loading="lazy" decoding="async" alt="Ein Kurier lädt einen Sessel in den Kofferraum"><span class="ps-n">3</span></figure><h3>Abgeholt</h3><p>Der Verkäufer nennt seinen Abholcode, der Kurier macht Fotos und bringt den Gegenstand zu dir.</p></li>
+        <li class="reveal"><figure><img src="/assets/img/photos/uebergabe-tisch-760.webp" width="760" height="507" loading="lazy" decoding="async" alt="Übergabe vor der Haustür: Ein Kurier reicht einen kleinen Tisch weiter"><span class="ps-n">4</span></figure><h3>Geliefert</h3><p>Du prüfst alles in Ruhe und nennst dem Kurier dann deinen vierstelligen Übergabe-PIN.</p></li>
       </ol>
-      <p class="steps-more reveal"><bm-icon name="sparkle" size="18"></bm-icon><span>Noch schneller: Fahrer können auch Festpreis-Fahrten anbieten, die du direkt buchst.</span></p>
+      <p class="steps-more reveal"><bm-icon name="sparkle" size="18"></bm-icon><span>Noch schneller: Stöbere in Kurier-Angeboten. Den Preis legen die Kuriere selbst fest, du buchst direkt.</span></p>
     </div>
   </section>
 
@@ -68,10 +68,10 @@
           <h2 id="vorteile-title" class="h2">Deine Vorteile mit BringMove</h2>
           <ul class="benefits-list">
             <li><bm-icon name="check" size="18"></bm-icon>Kein eigenes Auto nötig</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Endpreis vor der Buchung</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Fahrer vorab geprüft</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Fahrt live verfolgen</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Abhol- und Übergabecode</li>
+            <li><bm-icon name="check" size="18"></bm-icon>Lieferpreis plus {{serviceFee}} Servicegebühr, als Gesamtpreis vor der Buchung</li>
+            <li><bm-icon name="check" size="18"></bm-icon>Fotos von Ausweis und Selfie sieht unser Team durch, bevor ein Kurier Angebote abgeben kann</li>
+            <li><bm-icon name="check" size="18"></bm-icon>Lieferung live verfolgen: nur während einer aktiven Lieferung und wenn der Kurier seinen Standort teilt</li>
+            <li><bm-icon name="check" size="18"></bm-icon>Abholcode und Übergabe-PIN</li>
             <li><bm-icon name="check" size="18"></bm-icon>Fotos bei Abholung und Lieferung</li>
             <li><bm-icon name="check" size="18"></bm-icon>Bis zu zwei Helfer zum Tragen</li>
             <li><bm-icon name="check" size="18"></bm-icon>Hilfe direkt in der App</li>
@@ -82,41 +82,12 @@
     </div>
   </section>
 
-
-  <!-- ============ MARKTPLATZ ============ -->
-  <section class="section" id="marktplatz" aria-labelledby="markt-title">
-    <div class="container market">
-      <div class="market-copy reveal">
-        <p class="kicker">{{#waitlist}}Bald dabei: Marktplatz{{else}}Neu: Marktplatz{{/waitlist}}</p>
-        <h2 id="markt-title" class="h2">Kaufen, verkaufen – und die Lieferung gleich dazu.</h2>
-        <p class="sub">Auf dem BringMove-Marktplatz findest du Möbel, Geräte und mehr von Menschen aus deiner Gegend. Was dir gefällt, kaufst du – und buchst den Transport mit einem Tipp dazu.</p>
-        <ul class="market-points">
-          <li><span class="mp-ic"><bm-icon name="camera" size="22"></bm-icon></span><div><b>Inserat in zwei Minuten</b><span>Fotos, Preis, fertig. Inserieren kostet nichts.</span></div></li>
-          <li><span class="mp-ic"><bm-icon name="van" size="22"></bm-icon></span><div><b>Artikel und Lieferung in einer Zahlung</b><span>Kein Schleppen, kein Abstimmen mit drei Leuten.</span></div></li>
-          <li><span class="mp-ic"><bm-icon name="shield" size="22"></bm-icon></span><div><b>Aus deiner Nachbarschaft</b><span>Möbel, Geräte und mehr von Menschen aus deiner Umgebung.</span></div></li>
-        </ul>
-      </div>
-      <div class="market-visual reveal" aria-hidden="true">
-        <div class="mk-card">
-          <div class="mk-photo"><img src="/assets/img/kategorien/sofa.webp" width="370" height="460" alt=""></div>
-          <div class="mk-body"><b>Sofa, 3-Sitzer, grau</b><span class="mk-meta"><bm-icon name="pin" size="14"></bm-icon>Bessungen</span><span class="mk-price">180 €</span></div>
-          <div class="mk-actions"><span class="mk-btn">Kaufen</span><span class="mk-btn mk-btn--ghost"><bm-icon name="van" size="16"></bm-icon>Mit Lieferung</span></div>
-        </div>
-        <div class="mk-card mk-card--small">
-          <div class="mk-photo mk-photo--b"><img src="/assets/img/kategorien/fahrrad.webp" width="365" height="465" alt=""></div>
-          <div class="mk-body"><b>Stadtrad 28″</b><span class="mk-meta"><bm-icon name="pin" size="14"></bm-icon>Arheilgen</span><span class="mk-price">120 €</span></div>
-        </div>
-        <p class="mk-note">Beispiel-Inserate</p>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ WAS ============ -->
   <section class="section section--tint" id="was" aria-labelledby="was-title">
     <div class="container">
       <header class="section-head reveal">
-        <p class="kicker">Was wir bringen</p>
-        <h2 id="was-title" class="h2">Ob Sofa oder Handy: Wir bringen, was du gekauft hast.</h2>
+        <p class="kicker">Was Kuriere bringen</p>
+        <h2 id="was-title" class="h2">Ob Sofa oder Handy: Es kommt zu dir.</h2>
         <p class="sub">Große Möbel genauso wie kleine Sachen, für die du nicht extra quer durch die Stadt fahren willst. Ideal für Käufe über Kleinanzeigen, Marketplace &amp; Co.</p>
       </header>
       <ul class="kats">
@@ -127,16 +98,16 @@
         <li class="kat reveal"><img src="/assets/img/kategorien/k-waschmaschine.webp" width="800" height="600" loading="lazy" decoding="async" alt="Waschmaschine"><div><h3>Große Geräte</h3><p>Waschmaschine, Trockner, Kühlschrank</p></div></li>
         <li class="kat reveal"><img src="/assets/img/kategorien/k-fernseher.webp" width="800" height="600" loading="lazy" decoding="async" alt="Fernseher"><div><h3>Fernseher &amp; Lampen</h3><p>Fernseher, Lampen, Küchengeräte</p></div></li>
         <li class="kat reveal"><img src="/assets/img/kategorien/k-fahrrad.webp" width="800" height="600" loading="lazy" decoding="async" alt="Fahrrad"><div><h3>Fahrrad &amp; Sport</h3><p>Fahrräder, Kinderwagen, Sportgeräte</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-handy.webp" width="800" height="600" loading="lazy" decoding="async" alt="Smartphone"><div><h3>Kleine Sachen</h3><p>Handy, Laptop, Konsole – Übergabe mit Code</p></div></li>
+        <li class="kat reveal"><img src="/assets/img/kategorien/k-handy.webp" width="800" height="600" loading="lazy" decoding="async" alt="Smartphone"><div><h3>Kleine Sachen</h3><p>Handy, Laptop, Konsole – Übergabe mit PIN</p></div></li>
       </ul>
-      <p class="kats-more">Auch Kartons, Koffer und alles andere, was ins Auto passt.</p>
+      <p class="kats-more">Auch Kartons, Koffer und Blumen. Kleines kommt mit dem Rad oder zu Fuß, Großes mit dem Auto oder Transporter.</p>
       <div class="rules reveal">
         <div class="rules-list">
           <h3 class="h4">Gut zu wissen</h3>
           <ul class="checks">
-            <li><bm-icon name="stairs" size="20"></bm-icon><span><b>Stockwerk, Aufzug und bis zu zwei Helfer</b> gibst du gleich in der Anfrage an – der Fahrer plant danach.</span></li>
+            <li><bm-icon name="stairs" size="20"></bm-icon><span><b>Stockwerk, Aufzug und bis zu zwei Helfer</b> gibst du gleich in der Anfrage an – der Kurier plant danach.</span></li>
             <li><bm-icon name="pin" size="20"></bm-icon><span>Abholung <b>und</b> Lieferung liegen im <a href="#region">Startgebiet</a>.</span></li>
-            <li><bm-icon name="link" size="20"></bm-icon><span>Am einfachsten: <b>Link zur Anzeige</b> einfügen – von Kleinanzeigen, eBay, Facebook Marketplace, Vinted oder markt.de. Dann sieht der Fahrer Fotos und Maße selbst.</span></li>
+            <li><bm-icon name="link" size="20"></bm-icon><span>Am einfachsten: <b>Link zur Anzeige</b> einfügen – von Kleinanzeigen, eBay, Facebook Marketplace, Vinted oder markt.de. Dann sieht der Kurier Fotos und Maße selbst.</span></li>
             <li class="no"><bm-icon name="ban" size="20"></bm-icon><span><b>Nicht erlaubt:</b> {{prohibitedList}}.</span></li>
           </ul>
         </div>
@@ -151,8 +122,8 @@
     <div class="container region">
       <div class="region-copy reveal">
         <p class="kicker">{{#waitlist}}Wo geht’s los?{{else}}Startgebiet{{/waitlist}}</p>
-        <h2 id="region-title" class="h2">{{#waitlist}}Bald in ganz Deutschland – zuerst da, wo ihr seid.{{else}}Wir fangen bewusst klein an: in Darmstadt und Umgebung.{{/waitlist}}</h2>
-        <p class="sub">{{#waitlist}}Trag dich mit deiner PLZ auf die Warteliste ein – als Kunde, Fahrer oder Unternehmen. Wo die meisten Kunden und Fahrer zusammenkommen, startet BringMove zuerst. Jeder Eintrag bringt deine Stadt nach vorn.{{else}}Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.{{/waitlist}}</p>
+        <h2 id="region-title" class="h2">{{#waitlist}}Start in Darmstadt. Danach Stadt für Stadt.{{else}}Wir fangen bewusst klein an: in Darmstadt und Umgebung.{{/waitlist}}</h2>
+        <p class="sub">{{#waitlist}}Wir beginnen in Darmstadt und Umgebung. Auf die Warteliste kannst du dich in ganz Deutschland eintragen – als Kunde, Kurier oder Unternehmen. Wo die meisten zusammenkommen, geht es als Nächstes weiter.{{else}}Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.{{/waitlist}}</p>
         <form class="zipcheck" data-zipcheck novalidate>
           <label for="zip-check">{{#waitlist}}Wo wohnst du?{{else}}Liegt deine PLZ im Startgebiet?{{/waitlist}}</label>
           <div class="zipcheck-row">
@@ -166,7 +137,7 @@
 {{#waitlist}}      <div class="region-steps reveal">
         <ol class="rs-list">
           <li><span class="rs-n">1</span><div><b>Du trägst dich ein</b><span>Mit deiner PLZ – kostenlos und unverbindlich.</span></div></li>
-          <li><span class="rs-n">2</span><div><b>Wir sehen, wo es passt</b><span>Wo genug Kunden und Fahrer zusammenkommen, geht es los.</span></div></li>
+          <li><span class="rs-n">2</span><div><b>Wir starten in Darmstadt</b><span>Danach kommen die Regionen dazu, in denen sich genug Kunden und Kuriere eintragen.</span></div></li>
           <li><span class="rs-n">3</span><div><b>Du bekommst Bescheid</b><span>Per E-Mail, sobald BringMove in deiner Region startet.</span></div></li>
         </ol>
       </div>
@@ -182,13 +153,13 @@
   <section class="section section--tight" id="fahrer" aria-labelledby="fahrer-title">
     <div class="container">
       <div class="driver-banner reveal">
-        <img class="driver-banner-photo" src="/assets/img/photos/fahrer-verdienst-760.webp" width="760" height="570" loading="lazy" decoding="async" alt="Ein Fahrer zeigt lächelnd sein Handy mit der BringMove-App">
+        <img class="driver-banner-photo" src="/assets/img/photos/fahrrad-640.webp" width="640" height="480" loading="lazy" decoding="async" alt="Ein Kurier mit Lieferrucksack fährt auf dem Fahrrad durch die Stadt">
         <div class="driver-banner-copy">
-          <p class="kicker">Für Fahrer &amp; Transportunternehmen</p>
-          <h2 id="fahrer-title" class="h3">Du hast ein Auto und ab und zu Zeit?</h2>
-          <p>Übernimm Fahrten in deiner Nähe, wann es dir passt. Du nennst deinen Preis und entscheidest selbst.</p>
+          <p class="kicker">Für Kuriere &amp; Transportunternehmen</p>
+          <h2 id="fahrer-title" class="h3">Du bist mit Auto, Rad oder zu Fuß unterwegs?</h2>
+          <p>Übernimm Lieferungen in deiner Nähe, wann es dir passt. Den Preis legst du selbst fest, und Ablehnen hat keine Nachteile.</p>
         </div>
-        <a class="btn btn--primary btn--lg" href="/fahrer/" data-keep-utm data-track="cta_click" data-cta="home_driver_teaser">Jetzt Fahrer werden <bm-icon name="arrowRight" size="20"></bm-icon></a>
+        <a class="btn btn--primary btn--lg" href="/fahrer/" data-keep-utm data-track="cta_click" data-cta="home_driver_teaser">Jetzt Kurier werden <bm-icon name="arrowRight" size="20"></bm-icon></a>
       </div>
     </div>
   </section>
@@ -202,16 +173,15 @@
         <p class="sub">Noch etwas offen? <a href="/kontakt/">Schreib uns.</a></p>
       </header>
       <div class="faq" data-faq>
-        <details class="faq-item"><summary>Was ist BringMove?</summary><div class="faq-a"><p>BringMove ist eine App, die Menschen, die etwas gekauft haben, mit geprüften Fahrern aus der Region verbindet – Privatleuten mit eigenem Auto und Transportunternehmen. Die Fahrer holen den Gegenstand beim Verkäufer ab und bringen ihn zu dir. BringMove selbst fährt nicht, sondern vermittelt.</p></div></details>
-        <details class="faq-item"><summary>Was ist der BringMove-Marktplatz?</summary><div class="faq-a"><p>Auf dem Marktplatz bieten Menschen aus der Region gebrauchte Möbel, Geräte und mehr an. Du kannst direkt kaufen, einen Preis vorschlagen und die Lieferung durch einen BringMove-Fahrer gleich mitbuchen – Artikel und Transport bezahlst du dann zusammen. Inserieren ist kostenlos.{{#waitlist}} Der Marktplatz folgt kurz nach dem Start der Lieferungen.{{else}}{{/waitlist}}</p></div></details>
-        <details class="faq-item"><summary>Muss ich bei der Abholung dabei sein?</summary><div class="faq-a"><p>Nein. Der Verkäufer übergibt den Gegenstand und nennt dem Fahrer seinen Abholcode – den bekommt er per SMS oder, wenn er keine Nummer angeben möchte, von dir, z. B. im Kleinanzeigen-Chat. Du musst nur bei der Lieferung da sein, um den Artikel zu prüfen und die Übergabe mit deinem Code zu bestätigen.</p></div></details>
-        <details class="faq-item"><summary>Hilft mir jemand beim Tragen?</summary><div class="faq-a"><p>Ja, wenn du es angibst: In der Anfrage wählst du keine, einen oder zwei Helfer und nennst für Abholung und Lieferung Stockwerk und Aufzug. Der Fahrer bringt die Helfer mit und berücksichtigt das in seinem Festpreis – meist wird das Angebot dadurch etwas teurer.</p></div></details>
-        <details class="faq-item"><summary>Wie werden Fahrer ausgewählt?</summary><div class="faq-a"><p>Du wählst selbst: Zu jedem Angebot siehst du Preis, Bewertungen und Fahrzeug. Bevor Fahrer überhaupt Angebote abgeben können, prüfen wir Ausweis, Führerschein und Fahrzeugdaten, bei Transportunternehmen auch die Firmendaten. Im Angebot siehst du, ob ein Privatfahrer oder ein Unternehmen fährt.</p></div></details>
-        <details class="faq-item"><summary>Was kostet BringMove?</summary><div class="faq-a"><p>Den Preis legt der Fahrer in seinem Angebot fest. Vor der Buchung siehst du den Endpreis inklusive Abholung und Lieferung und entscheidest, ob du annimmst. Im Endpreis ist eine Servicepauschale von {{serviceFee}} für die Vermittlung enthalten. Du zahlst genau diesen Betrag – es kommen keine weiteren Kosten dazu.</p></div></details>
-        <details class="faq-item"><summary>Wie funktioniert die Zahlung?</summary><div class="faq-a"><p>Du bezahlst in der App. Nimmst du ein Angebot an, wird der Endpreis nur vorgemerkt – abgebucht wird er erst, wenn du die Übergabe mit deinem Code bestätigt hast. Stornierst du vor der Abholung, wird nichts berechnet. Welche Zahlungsarten es gibt, nennen wir hier, sobald sie feststehen.</p></div></details>
-        <details class="faq-item"><summary>Wo ist BringMove verfügbar?</summary><div class="faq-a"><p>{{#waitlist}}BringMove kommt nach und nach in ganz Deutschland. Wir starten zuerst in den Regionen, in denen sich die meisten Kunden und Fahrer auf die Warteliste eintragen. Trag dich mit deiner PLZ ein – wir melden uns, sobald es bei dir losgeht. Abholung und Lieferung müssen dann jeweils in einem freigeschalteten Gebiet liegen.{{else}}Wir starten in Darmstadt und Umgebung: {{districtNames}}. Abholadresse und Lieferadresse müssen beide im Startgebiet liegen. Weitere Städte sollen folgen.{{/waitlist}}</p></div></details>
-        <details class="faq-item"><summary>Welche Gegenstände können geliefert werden?</summary><div class="faq-a"><p>Möbel, Elektrogeräte, Kartons und Kisten, Fahrräder und Sportgeräte sowie Sonstiges. Nicht erlaubt sind {{prohibitedList}}. Ob ein Gegenstand ins Auto passt, entscheidet der Fahrer anhand deiner Angaben und Fotos.</p></div></details>
-        <details class="faq-item"><summary>Was passiert, wenn es Probleme bei einer Lieferung gibt?</summary><div class="faq-a"><p>Melde das Problem direkt in der App und füge Fotos hinzu – bei einer Beschädigung sind Fotos Pflicht. Du kannst den Stand deines Falls verfolgen und mit dem Support chatten. Erscheint ein Fahrer nicht, wird deine Anfrage wieder geöffnet und du kannst ein anderes Angebot wählen. Bis zur Abholung kannst du kostenlos stornieren.</p></div></details>
+        <details class="faq-item"><summary>Was ist BringMove?</summary><div class="faq-a"><p>BringMove vermittelt zwischen Menschen, die etwas transportieren lassen möchten, und Kurieren aus der Region – Privatleuten, Gewerbetreibenden und Transportunternehmen. Sie liefern mit dem Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. BringMove liefert nicht selbst: Der Vertrag über die Lieferung kommt direkt zwischen dir und dem Kurier zustande.</p></div></details>
+        <details class="faq-item"><summary>Muss ich bei der Abholung dabei sein?</summary><div class="faq-a"><p>Nein. Der Verkäufer übergibt den Gegenstand und nennt dem Kurier seinen Abholcode – den bekommt er per SMS oder, wenn er keine Nummer angeben möchte, von dir, z. B. im Kleinanzeigen-Chat. Du musst nur bei der Lieferung da sein, um alles zu prüfen und die Übergabe mit deinem PIN zu bestätigen.</p></div></details>
+        <details class="faq-item"><summary>Hilft mir jemand beim Tragen?</summary><div class="faq-a"><p>Ja, wenn du es angibst: In der Anfrage wählst du keine, einen oder zwei Helfer und nennst für Abholung und Lieferung Stockwerk und Aufzug. Im Angebot siehst du, wie viele Helfer der Kurier mitbringt. Helfer gibt es nur bei Lieferungen mit dem Auto.</p></div></details>
+        <details class="faq-item"><summary>Wie werden Kuriere geprüft?</summary><div class="faq-a"><p>Bevor Kuriere Angebote abgeben können, sieht unser Team die Fotos von Ausweis und Live-Selfie von Hand durch und vergleicht sie. Wer mit dem Auto liefert, reicht zusätzlich Führerschein und Fahrzeugdaten ein, Transportunternehmen ihre Firmendaten. Das ist eine Sichtprüfung der Fotos. Sie ist keine Garantie für die Echtheit der Dokumente oder die Zuverlässigkeit eines Kuriers. Führungszeugnisse fragen wir nicht ab. Um Versicherung, Steuern und Gewerbe kümmert sich jeder Kurier selbst. Zu jedem Angebot siehst du Preis, Bewertungen und womit geliefert wird – und wählst selbst aus.</p></div></details>
+        <details class="faq-item"><summary>Was kostet BringMove?</summary><div class="faq-a"><p>Du kannst einen Wunschpreis nennen. Kuriere nehmen ihn an oder machen ein Gegenangebot mit ihrem eigenen Preis. Der Preis des Angebots, das du auswählst, ist der Lieferpreis. Dazu kommt eine Servicegebühr von {{serviceFee}} für die Vermittlung. Den Gesamtpreis siehst du, bevor du buchst. Beispiel: Bei 30&nbsp;€ Lieferpreis zahlst du {{serviceExample}}. Trinkgeld ist freiwillig und geht zu 100&nbsp;% an den Kurier.</p></div></details>
+        <details class="faq-item"><summary>Wie funktioniert die Zahlung?</summary><div class="faq-a"><p>Du zahlst alles zusammen über BringMove, nicht bar beim Kurier. Den Gesamtpreis bezahlst du beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. Welche Zahlungsarten es gibt, nennen wir hier, sobald sie feststehen.</p></div></details>
+        <details class="faq-item"><summary>Wo ist BringMove verfügbar?</summary><div class="faq-a"><p>{{#waitlist}}Wir starten in Darmstadt und Umgebung. Auf die Warteliste kannst du dich in ganz Deutschland eintragen: Wo die meisten Kunden und Kuriere zusammenkommen, geht es danach weiter. Wir melden uns, sobald es bei dir losgeht. Abholung und Lieferung müssen jeweils in einem freigeschalteten Gebiet liegen.{{else}}Wir starten in Darmstadt und Umgebung: {{districtNames}}. Abholadresse und Lieferadresse müssen beide im Startgebiet liegen. Weitere Städte sollen folgen.{{/waitlist}}</p></div></details>
+        <details class="faq-item"><summary>Welche Gegenstände können geliefert werden?</summary><div class="faq-a"><p>Möbel, Elektrogeräte, Kartons und Kisten, Fahrräder und Sportgeräte sowie Sonstiges. Nicht erlaubt sind {{prohibitedList}}. Ob ein Gegenstand passt, entscheidet der Kurier anhand deiner Angaben und Fotos.</p></div></details>
+        <details class="faq-item"><summary>Was passiert, wenn es Probleme bei einer Lieferung gibt?</summary><div class="faq-a"><p>Melde das Problem direkt in der App und füge Fotos hinzu – bei einer Beschädigung sind Fotos Pflicht. Du kannst den Stand deines Falls verfolgen und mit dem Support chatten. Erscheint ein Kurier nicht, wird deine Anfrage wieder geöffnet und du kannst ein anderes Angebot wählen. Bis zur Abholung kannst du kostenlos stornieren und bekommst den vollen Betrag zurück.</p></div></details>
       </div>
     </div>
   </section>
@@ -223,10 +193,9 @@
         <div class="app-cta-copy">
           <p class="kicker kicker--light">{{#waitlist}}Warteliste{{else}}Die App{{/waitlist}}</p>
           <h2 id="app-title" class="h2">{{#waitlist}}Sei dabei, wenn’s bei dir losgeht.{{else}}Dein nächster Fund kommt zu dir.{{/waitlist}}</h2>
-          <p class="app-cta-soon">{{#waitlist}}Wir starten bald – zuerst dort, wo sich die meisten eintragen. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
+          <p class="app-cta-soon">{{#waitlist}}Wir starten in Darmstadt, danach folgen weitere Regionen. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
           {{#waitlist}}{{else}}<div class="cta-row app-cta-web"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="app_section">BringMove im Browser öffnen <bm-icon name="arrowRight" size="20"></bm-icon></a></div>{{/waitlist}}
-          <p class="app-cta-soon app-cta-note">Apps für iPhone und Android folgen. Trag dich ein, dann sagen wir dir Bescheid.</p>
-          <p class="app-cta-live">Lade dir die App, erstelle deine erste Anfrage und vergleiche die Angebote von Fahrern aus der Region.</p>
+          <p class="app-cta-live">Lade dir die App, erstelle deine erste Anfrage und vergleiche die Angebote von Kurieren aus deiner Region.</p>
           {{storeBadgesLight}}
           <form class="waitlist" data-waitlist novalidate>
 {{> waitlist-form}}</form>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
 import { PushCard } from '@/components/PushCard';
@@ -7,6 +8,9 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
+import { CHECKED_TEXT, useFees } from '@/lib/fees';
+import { ContactCheck, contactOpen } from '@/components/ContactCheck';
+import { useMe } from '@/lib/session';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { get, post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
@@ -16,18 +20,22 @@ export default function Offers() {
   const { id, accept: acceptParam } = useLocalSearchParams<{ id: string; accept?: string }>();
   const o = useOrder(id), offers = useOffers(id);
   const { run, busy } = useAction();
+  const fees = useFees();
+  const me = useMe();
+  const locked = contactOpen(me); // Buchen erst mit bestätigter E-Mail und Handynummer
   const [chosen, setChosen] = useState<Offer | null>(null);
   // „Annehmen“ in der Push-Mitteilung: genau dieses Angebot mit Bestätigung öffnen (einmal)
   const [fromPush, setFromPush] = useState(!!acceptParam);
   const pick = chosen ?? (fromPush ? offers.data?.find(f => f.id === acceptParam) ?? null : null);
   const setPick = (f: Offer | null) => { setChosen(f); setFromPush(false); };
   const [cancel, setCancel] = useState(false);
+  const [consent, setConsent] = useState(false);
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest: boolean }>('/meta'), staleTime: 3600_000 });
   if (!o.data) return <Screen header={<HeaderSub title="Kurierangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
-    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
-    setPick(null); if (r) router.dismissTo('/customer');
+    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`, { withdrawalConsent: true }), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
+    setPick(null); setConsent(false); if (r) router.dismissTo('/customer');
   };
   return (
     <Screen header={<HeaderSub title="Kurierangebote" />}>
@@ -44,9 +52,10 @@ export default function Offers() {
                 <Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} />
                 <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
-                  <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Fahrten</T></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Lieferungen</T></Pressable>
                   <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name={MODE_ICON[f.mode ?? 'car']} size={15} color={C.muted} /><T size={13} color={C.muted}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
-                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.price)}</T>
+                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
+                  {f.kind && <T w="semibold" size={12.5} color={f.kind === 'counter' ? C.muted : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}
                   {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>
               {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
@@ -54,14 +63,18 @@ export default function Offers() {
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
             </Card>
           ))}
-          <Info>Andere Angebote werden automatisch abgelehnt. Der Preis ist ein Festpreis inkl. Abholung und Lieferung – ohne weitere Gebühren.</Info>
+          <Info>{`Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
-      <Sheet visible={!!pick} onClose={() => setPick(null)} title="Buchung abschließen" actions={<><Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} /><Button label="Abbrechen" kind="link" onPress={() => setPick(null)} /></>}>
-        {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T><T w="extrabold" size={34} color={C.navy} center style={{ lineHeight: 42 }}>{money(pick.price)}</T>
+      <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
+        {locked ? <ContactCheck me={me} what="zu buchen" onOpen={() => setPick(null)} /> : <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
+        {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
-          <T size={13} color={C.muted}>Der Betrag wird bei Annahme vorgemerkt und erst nach der Übergabe eingezogen. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. {termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
-          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}</>}
+          <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
+          <T size={13} color={C.muted}>{`Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
+          {meta.data?.paymentTest && <Info tone="grey">Testmodus: Es wird kein echtes Geld eingezogen.</Info>}
+          </>}
       </Sheet>
       <Sheet visible={cancel} onClose={() => setCancel(false)} title="Anfrage zurückziehen?" actions={<><Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: 'Anfrage zurückgezogen' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Alle Kurierangebote verfallen.</T>

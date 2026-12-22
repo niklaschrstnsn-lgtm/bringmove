@@ -1,4 +1,6 @@
 /* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
+import { marketLive } from '@/lib/market';
+import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -47,7 +49,7 @@ function DraftRow({ d, onDelete }: { d: MarketDraft; onDelete: () => void }) {
   );
 }
 
-export default function Mine() {
+function Mine() {
   const [tab, setTab] = useState<Tab>('items');
   const items = useQuery({ queryKey: ['market-mine'], queryFn: () => get<MarketCard[]>('/market/my/items'), enabled: tab === 'items' });
   const buying = useQuery({ queryKey: ['market-purchases', 'buyer'], queryFn: () => get<Purchase[]>('/market/purchases?role=buyer'), enabled: tab === 'buying' });
@@ -85,3 +87,6 @@ export default function Mine() {
     </Screen>
   );
 }
+
+/** Marktplatz vorerst aus: nur „Bald verfügbar“ */
+export default function MineGate() { return marketLive() ? <Mine /> : <MarketSoon />; }

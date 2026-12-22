@@ -1,4 +1,9 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
+import { ContactCheck } from '@/components/ContactCheck';
+import { ContractNotice } from '@/components/ContractNotice';
+import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
+import { WishPrice, wishSuggestion, wishError, parseWish } from '@/components/WishPrice';
+import { useFees } from '@/lib/fees';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,7 +13,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, sizeName } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 
@@ -22,6 +27,8 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
   if (step === 1 && !r.purchaseId) {
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
     else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
+    if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
+    if (!r.size) e.size = 'Bitte wähle eine Größe.';
   }
   if (step === 1) {
     const v = Number(r.value.replace(',', '.'));
@@ -52,7 +59,7 @@ return (
 }
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string }>();
   const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
   // Direktbuchung über ein Fahrer-Angebot (Festpreis)
   const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
@@ -61,7 +68,7 @@ export default function RequestWizard() {
   const purchase = useQuery({ queryKey: ['market-purchase', params.purchase], queryFn: () => get<Purchase>(`/market/purchases/${params.purchase}`), enabled: !!params.purchase });
   if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} />;
+  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -80,7 +87,7 @@ function withAd(x: Req, url: string): Req {
   return { ...x, adUrl: url, ...(fresh && g.title ? { title: g.title } : {}), ...(fresh && g.category ? { category: g.category } : {}), ...(fresh && g.size ? { size: g.size } : {}) };
 }
 
-function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string }) {
+function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
   // Direktbuchung: nur Zeiten, zu denen der Anbieter fährt
@@ -104,21 +111,28 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
       value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers) };
     // Start mit Anzeigen-Link (z. B. /customer/request?ad=…): neue Anfrage, Vorschlag aus dem Link
-    const start = ad && adGuess(ad) ? withAd(withHome, ad) : (draft as Req) ?? withHome;
+    // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…); unbekannte Begriffe: Kategorie und Größe wählt der Kunde selbst
+    const start = ad && adGuess(ad) ? withAd(withHome, ad) : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) } : (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
-  // Grobe Preisspanne vor dem Veröffentlichen (Kundenpreis inkl. Servicepauschale; Fahrer nennen ihren eigenen Preis)
+  // Grobe Preisspanne vor dem Veröffentlichen (Gesamtkosten inkl. Servicegebühr; Fahrer nennen ihren eigenen Preis)
   const estBody = { size: r.size, weight: r.weight ?? 'unknown', category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
     dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
-  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing, staleTime: 60_000 });
+  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
   const [step, setStep] = useState(step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const fees = useFees();
+  // Wunschpreis: Eingabe des Kunden, sonst Vorschlag aus dem Richtwert (keine Kopie in den Zustand nötig)
+  const suggestion = wishSuggestion(estimate.data, fees.serviceFee);
+  const wishText = r.wishPrice ?? (suggestion == null ? '' : String(suggestion).replace('.', ','));
+  const wishErr = !listing && step === 4 && wishText !== '' ? wishError(parseWish(wishText)) : null;
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
@@ -147,11 +161,12 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
     if (Object.keys(e).length) { setShowErr(true); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
+    if (wishErr) { setShowErr(true); return; }
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
     if (me && me.registration.done < me.registration.steps) { await saveDraft(r); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
     try {
-      const o = await publishDraft(r);
+      const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : wishText === '' ? {} : { wishPrice: parseWish(wishText) });
       await saveDraft(null); await refreshAll();
       if (purchase) {
         showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
@@ -181,11 +196,12 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
     </View>
   );
 
-  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? `Zahlungspflichtig buchen · ${money(listing.price)}` : 'Anfrage veröffentlichen';
+  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
     <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
-      footer={<Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} />}>
+      footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && !!token && !consent} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
@@ -199,8 +215,8 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         </Soft>}
         {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
         <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />
-        <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} />
-        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} />
+        <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} error={errs.category} />
+        <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />
         <Field icon="tag" label="Warenwert (optional)" value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
         <T w="bold" size={16} color={C.navy}>Wie schwer ist es ungefähr?</T>
         <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {
@@ -279,14 +295,18 @@ function Wizard({ step0, from, listing, item, purchase, ad }: { step0: number; f
         <Sum icon="clock" label="Abholzeitfenster" value={`${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
+        {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} />}
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
           <Icon name="tag" size={22} color={C.blue} />
           <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.muted}>Inkl. Servicepauschale. Die Kuriere nennen dir ihren eigenen Preis – du entscheidest, welches Angebot du nimmst.</T>
+            <T size={13} color={C.muted}>Inkl. Servicegebühr. Unverbindliche Orientierung – den Preis vereinbarst du frei mit dem Kurier.</T>
             {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 8, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
+        {!listing && <WishPrice value={wishText} onChange={set('wishPrice')} error={showErr ? wishErr : null} />}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Kurier nicht, wird deine Anfrage für alle Kuriere sichtbar.` : 'Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
+        {!listing && <ContractNotice variant="request" />}
+        {listing && me && <ContactCheck me={me} what="zu buchen" />}
       </>}
       <Sheet visible={discard} onClose={() => setDiscard(false)} title="Anfrage verwerfen?" actions={<><Button label="Verwerfen" kind="danger" onPress={async () => { await saveDraft(null); setDiscard(false); router.dismissTo('/customer'); }} /><Button label="Weiter bearbeiten" kind="outline" onPress={() => setDiscard(false)} /></>}>
         <T>Deine Eingaben gehen verloren.</T>

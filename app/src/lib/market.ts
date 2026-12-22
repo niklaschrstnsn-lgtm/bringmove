@@ -1,7 +1,16 @@
 /* Marktplatz: gemeinsame Abfragen */
 import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { get, storage, type MarketMeta } from '@/lib/api';
+import { get, isDemo, storage, type MarketMeta } from '@/lib/api';
+
+/** Marktplatz vorerst aus (Wunsch Eigentümer 21.12.2026): In der App erscheint er nur als „Bald verfügbar“.
+ *  Code, Seiten und Backend bleiben vollständig erhalten und kommen später zurück.
+ *  Nur in der Browser-Demo bzw. Entwicklung lässt er sich für die Klicktests einschalten
+ *  (Gerätespeicher bringmove.preview.market = 1) – im Live-Betrieb nie. */
+export function marketLive(): boolean {
+  if (!isDemo() && !__DEV__) return false;
+  try { return (globalThis as any).localStorage?.getItem('bringmove.preview.market') === '1'; } catch { return false; }
+}
 
 export const useMarketMeta = () => useQuery({ queryKey: ['market-meta'], queryFn: () => get<MarketMeta>('/market/meta'), staleTime: 3600_000 });
 

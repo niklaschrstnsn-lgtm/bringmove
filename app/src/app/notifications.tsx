@@ -6,7 +6,7 @@ import { linkTo, refreshAll } from '@/lib/session';
 import { get, post, type Notification } from '@/lib/api';
 import { ago } from '@/lib/format';
 
-const ICON: Record<string, any> = { new_request: 'box', delivered: 'check', at_pickup: 'car', in_transit: 'truck', delay: 'clock', message: 'chat', case_question: 'headset', selfie_due: 'shieldFace', selfie_ok: 'check', verified: 'check' };
+const ICON: Record<string, any> = { new_request: 'box', delivered: 'check', at_pickup: 'car', in_transit: 'truck', delay: 'clock', message: 'chat', hint: 'info', case_question: 'headset', selfie_due: 'shieldFace', selfie_ok: 'check', verified: 'check' };
 /** Benachrichtigungen (auch im Postfach) */
 export function NotificationList() {
   const q = useQuery({ queryKey: ['notifications'], queryFn: () => get<Notification[]>('/notifications'), refetchInterval: 6000 });

@@ -117,6 +117,8 @@ try {
     assert.match(await form.locator('[data-err="role"]').textContent(), /wie du BringMove nutzen/);
     await form.locator('label.role-opt', { hasText: 'Kunde' }).click();
     await page.fill('#wl-email', 'e2e-kunde@example.de'); await page.fill('#wl-zip', '64283');
+    // Datenschutz und Impressum sind vor dem Absenden sichtbar verlinkt
+    for (const l of ['Datenschutzerklärung', 'Impressum']) assert.ok(await form.locator('.wl-privacy').getByRole('link', { name: l }).isVisible(), l);
     await form.locator('input[name="consent"]').check();
     await form.locator('button[type="submit"]').click();
     await page.locator('.form-done').waitFor();
@@ -160,7 +162,7 @@ try {
     assert.equal(await page.locator('input[name="role"]:checked').count(), 0);
     await page.locator('label.role-opt', { hasText: 'Kunde' }).click();
     assert.equal(await page.locator('#wl-name').isVisible(), false);
-    await page.locator('label.role-opt', { hasText: 'Fahrer' }).first().click();
+    await page.locator('label.role-opt', { hasText: 'Kurier' }).first().click();
     assert.ok(await page.locator('#wl-name').isVisible());
     assert.ok(await page.locator('#wl-vehicle').isVisible());
     await ctx.close();
@@ -263,20 +265,15 @@ try {
     assert.ok(await top('/') > ad, 'ohne Werbe-Link bleibt das Formular unten');
   });
 
-  await t('Marktplatz-Warteliste: Link ?rolle=marktplatz, ohne Namen, eigene Gruppe, Bestätigung', async () => {
+  await t('Marktplatz ist ausgenommen: kein Text, keine Auswahl, alter Link zählt als Kunde; frühere Einträge bleiben bestätigbar', async () => {
     const { page, ctx } = await open('/?rolle=marktplatz&utm_source=fb&utm_campaign=markt');
-    assert.ok(await page.locator('input[name="role"][value="market"]').isChecked());
-    assert.equal(await page.locator('#wl-name').isVisible(), false);
-    await page.fill('#wl-email', 'markt@example.de'); await page.fill('#wl-zip', '64289');
-    await page.locator('[data-waitlist] input[name="consent"]').check();
-    await page.locator('[data-waitlist] button[type="submit"]').click();
-    await page.locator('.form-done').waitFor();
-    const list = await (await fetch(BASE + '/api/admin/waitlist')).json();
-    assert.equal(list.items.find(r => r.email === 'markt@example.de')?.role, 'market');
-    assert.ok(list.byRole.market.total >= 1);
+    assert.equal(await page.locator('input[name="role"][value="market"]').count(), 0);
+    assert.ok(await page.locator('input[name="role"][value="customer"]').isChecked());
+    for (const path of ['/', '/fahrer/', '/kontakt/', '/warteliste-bestaetigen/']) assert.doesNotMatch(await (await fetch(BASE + path)).text(), /Marktplatz|App Store|Google Play|Demnächst/, path);
+    await api('/api/waitlist', { role: 'market', email: 'markt@example.de', zip: '64289', consent: true });
     const token = await mailToken('markt@example.de', 'waitlistConfirm');
     await page.goto(`${BASE}/warteliste-bestaetigen/?token=${encodeURIComponent(token)}`, { waitUntil: 'networkidle' });
-    await page.locator('[data-ok-market]:not([hidden])').waitFor();
+    await page.locator('[data-ok-customer]:not([hidden])').waitFor();
     await ctx.close();
   });
 

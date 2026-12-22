@@ -1,7 +1,7 @@
 /* Transport-Erstattungen (Plan A, 17.12.2026)
  *
  * Grundsätze:
- *  - Preislogik bleibt unverändert: 10 % Provision vom Fahrerpreis (bookEarning), 2 € Servicepauschale, festgeschriebene
+ *  - Preislogik: Provision je Auftrag (orders.fee_percent, Standard 8 %, bookEarning), 2 € Servicegebühr, festgeschriebene
  *    Auftragswerte (price/service/fee/driver_earning) werden NIE überschrieben. Erstattungen sind eigene Zeilen (order_refunds).
  *  - Jede Erstattung ist einer Fahrt und einem Betrag eindeutig zugeordnet (Teil- und Vollerstattung).
  *  - Verantwortung wird je Erstattung dokumentiert: ungeklärt (Standard, neutral), BringMove, Fahrer, Kunde, Kulanz
@@ -61,7 +61,7 @@ const claimsOfOrder = (orderId: string) => all('SELECT * FROM driver_claims WHER
 
 /* ---------- Beträge ---------- */
 
-/** Teilt einen Erstattungsbetrag auf: zuerst Fahrerpreis-Anteil, die Servicepauschale erst, wenn der Fahrerpreis voll erstattet ist.
+/** Teilt einen Erstattungsbetrag auf: zuerst Fahrerpreis-Anteil, die Servicegebühr erst, wenn der Fahrerpreis voll erstattet ist.
  *  (Damit geht die Pauschale bei Teilerstattungen nicht verloren, bei Vollerstattung wird alles erstattet.) */
 export function refundSplit(o: Row, pay: Row, amount: number) {
   const prior = refundsOf(o.id);
@@ -99,7 +99,7 @@ export function earningForBalance(o: Row) {
   return { net: (o.driver_earning_cents ?? 0) - legacy - withheld, inReview: review };
 }
 
-/** Zählt der Verdienst dieser Fahrt? Eingezogen, (teil)erstattet oder alte Aufträge ohne Zahlung. */
+/** Zählt der Verdienst dieser Fahrt? Freigegeben, (teil)erstattet oder alte Aufträge ohne Zahlung. */
 export const earningCounts = (orderId: string) => { const p = latestPayment(orderId); return !p || p.status === 'captured' || p.status === 'refunded'; };
 
 /** Gesamtbild einer Fahrt für Belege, Anzeigen, Export und Statistik */
@@ -249,7 +249,7 @@ export function refundTransport(staff: Staff | null, orderId: string, b: RefundI
 
   const o = one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
   const pay = latestPayment(orderId) ?? fail(404, 'not_found', 'Zu diesem Auftrag gibt es keine Zahlung.');
-  if (pay!.status !== 'captured') fail(409, 'state', 'Erstattet werden kann nur eine eingezogene Zahlung.');
+  if (pay!.status !== 'captured') fail(409, 'state', 'Erstattet werden kann nur eine freigegebene Zahlung.');
   const remaining = pay!.amount_cents - (pay!.refunded_cents ?? 0);
   if (remaining <= 0) fail(409, 'state', 'Diese Zahlung ist bereits vollständig erstattet.');
   const amount = parseAmount(b) ?? remaining;

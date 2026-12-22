@@ -1,0 +1,93 @@
+/*
+ * Bausteine für den rechtssicheren Abschluss (Wunsch Eigentümer 21.12.2026, Texte vor dem Start anwaltlich prüfen –
+ * docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md):
+ * - PriceBreakdown: Lieferpreis + Servicegebühr = Gesamtpreis (eine Zahlung über BringMove)
+ * - PayoutBreakdown: Kurier sieht Lieferpreis − 8 % Provision = Auszahlung
+ * - WithdrawalCheck: Zustimmung zum vorzeitigen Beginn der Vermittlung (Widerrufsrecht), nicht vorausgewählt, Pflicht
+ * - ReportButton: „Nutzer/Auftrag melden“ – POST /api/users/:uid/report bzw. /api/orders/:oid/report
+ */
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Button, ChoiceChips, ErrorText, Field, Icon, LinkBtn, Radio, Sheet, T } from './ui';
+import { C } from '@/lib/theme';
+import { money } from '@/lib/format';
+import { CONTRACT_SENTENCE } from './ContractNotice';
+import { payoutFor, useFees } from '@/lib/fees';
+import { post } from '@/lib/api';
+import { useAction } from '@/lib/hooks';
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+    <T size={strong ? 16 : 15} w={strong ? 'bold' : 'regular'} color={strong ? C.navy : C.ink} style={{ flex: 1 }}>{label}</T>
+    <T size={strong ? 16 : 15} w={strong ? 'bold' : 'semibold'} color={C.navy}>{value}</T></View>;
+}
+
+/** Eine Zahlung, klar aufgeschlüsselt. total = Lieferpreis + Servicegebühr */
+export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: number; partner?: string; /** Gebühr des gebuchten Auftrags (sonst aktuelle) */ fee?: number }) {
+  const fees = useFees(), serviceFee = fee ?? fees.serviceFee;
+  const price = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
+  return (
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+      <View style={{ gap: 2 }}><Line label="Lieferpreis" value={money(price)} />
+        <T size={13} color={C.muted}>{`Diesen Preis hat ${partner} selbst festgelegt.`}</T></View>
+      <View style={{ gap: 2 }}><Line label="Servicegebühr BringMove" value={money(serviceFee)} />
+        <T size={13} color={C.muted}>Einmalig für die Vermittlung.</T></View>
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      <Line label="Gesamtpreis" value={money(total)} strong />
+      <T size={12.5} color={C.muted}>Du zahlst alles zusammen beim Buchen über BringMove. Der Kurier bekommt seinen Anteil erst nach der bestätigten Übergabe. Nach der Übergabe kannst du freiwillig Trinkgeld geben, es geht zu 100 % an den Kurier.</T>
+    </View>
+  );
+}
+
+/** price = Lieferpreis, den der Kurier nennt */
+export function PayoutBreakdown({ price }: { price: number }) {
+  const { commissionPercent } = useFees();
+  const { fee, net } = payoutFor(price, commissionPercent);
+  return (
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+      <Line label="Lieferpreis" value={money(price)} />
+      <Line label={`Provision BringMove (${commissionPercent} %)`} value={`− ${money(fee)}`} />
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      <Line label="Du bekommst" value={money(net)} strong />
+      <T size={12.5} color={C.muted}>Der Auftraggeber zahlt beim Buchen über BringMove. Freigabe nach dem Übergabe-PIN. Trinkgeld bekommst du ohne Abzug.</T>
+    </View>
+  );
+}
+
+export const WITHDRAWAL_TEXT = 'Ich stimme ausdrücklich zu, dass BringMove vor Ablauf der Widerrufsfrist mit der Vermittlung beginnt, und weiß, dass mein Widerrufsrecht bei vollständiger Erbringung der Vermittlungsleistung erlischt.';
+/** Direkt über „Zahlungspflichtig buchen“, immer sichtbar: Vertragshinweis + Pflicht-Häkchen */
+export function WithdrawalCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (<View style={{ gap: 8 }}>
+    <T w="semibold" size={13} color={C.navy}>{CONTRACT_SENTENCE}</T>
+    <Pressable onPress={() => onChange(!on)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={WITHDRAWAL_TEXT}
+      style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 4 }}>
+      <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
+        {on && <Icon name="check" size={14} color="#fff" strokeWidth={3} />}</View>
+      <T size={13} style={{ flex: 1 }}>{WITHDRAWAL_TEXT}</T>
+    </Pressable>
+  </View>);
+}
+
+/** Gründe wie PLATFORM_REASONS in backend/src/moderation.ts */
+const REASONS: [string, string][] = [['no_trade', 'Verdacht auf gewerbliche Nutzung ohne Gewerbe'], ['fraud', 'Missbrauch oder Betrug'], ['illegal', 'Unzulässiger Inhalt'], ['rules', 'Verstoß gegen Plattformregeln'], ['other', 'Sonstiges']];
+/** userId = Person, orderId = Auftrag. reportOrder: Auch der Auftrag selbst kann gemeldet werden (nicht der eigene). */
+export function ReportButton({ userId, orderId, reportOrder }: { userId?: string; orderId?: string; reportOrder?: boolean }) {
+  const { run, busy, error } = useAction();
+  const [open, setOpen] = useState(false), [reason, setReason] = useState(''), [details, setDetails] = useState('');
+  const [what, setWhat] = useState<'user' | 'order'>(reportOrder ? 'order' : 'user');
+  const send = async () => {
+    const r = await run(() => post(what === 'order' ? `/orders/${orderId}/report` : `/users/${userId}/report`, { reason, details, ...(what === 'user' && orderId ? { orderId } : {}) }), { title: 'Meldung eingegangen' });
+    if (r) { setOpen(false); setReason(''); setDetails(''); }
+  };
+  return <>
+    <LinkBtn label="Nutzer/Auftrag melden" icon="flag" color={C.muted} size={14} onPress={() => setOpen(true)} />
+    <Sheet visible={open} onClose={() => setOpen(false)} title={what === 'order' ? 'Auftrag melden' : 'Nutzer melden'}
+      actions={<><Button label="Melden" kind="danger" disabled={!reason} loading={busy} onPress={send} /><Button label="Abbrechen" kind="link" onPress={() => setOpen(false)} /></>}>
+      {reportOrder && !!userId && <ChoiceChips options={[{ value: 'order' as const, label: 'Auftrag' }, { value: 'user' as const, label: 'Person' }]} value={what} onChange={setWhat} />}
+      <T size={14} color={C.muted}>Unser Team prüft jede Meldung. Die andere Seite erfährt nicht, wer gemeldet hat.</T>
+      <View>{REASONS.map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>
+      <Field label="Was ist passiert? (optional)" value={details} onChangeText={setDetails} multiline />
+      <ErrorText>{error}</ErrorText>
+    </Sheet>
+  </>;
+}

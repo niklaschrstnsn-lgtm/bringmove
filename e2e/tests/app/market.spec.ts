@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell, skipBoost, PASSWORD } from './helpers';
+import { open, back, register, verifyCustomer, login, logout, email, watchErrors, btn, fill, tap, withPhoto, itemBasics, pickSlot, sell, skipBoost, PASSWORD, marketPreview } from './helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 /** Klick mit Wiederholung: während des Screen-Wechsels kann noch die Karte des darunterliegenden Screens gefunden werden */
 async function press(page: Page, name: string | RegExp) {

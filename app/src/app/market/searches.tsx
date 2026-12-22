@@ -1,4 +1,6 @@
 /* Meine Suchaufträge: gespeicherte Marktplatz-Suchen mit Benachrichtigung bei neuen Treffern */
+import { marketLive } from '@/lib/market';
+import { MarketSoon } from '@/components/MarketSoon';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -10,7 +12,7 @@ import { useAction } from '@/lib/hooks';
 import { del, get, patch, type SavedSearch } from '@/lib/api';
 import { dmy } from '@/lib/format';
 
-export default function Searches() {
+function Searches() {
   const list = useQuery({ queryKey: ['market-searches'], queryFn: () => get<SavedSearch[]>('/market/searches') });
   const { run } = useAction();
   return (
@@ -45,3 +47,6 @@ export default function Searches() {
     </Screen>
   );
 }
+
+/** Marktplatz vorerst aus: nur „Bald verfügbar“ */
+export default function SearchesGate() { return marketLive() ? <Searches /> : <MarketSoon />; }

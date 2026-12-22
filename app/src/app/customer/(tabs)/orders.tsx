@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Bell, Button, Card, Chip, Empty, HeaderTitle, Icon, Screen, Segmented, T, Thumb } from '@/components/ui';
+import { DraftCard } from '@/components/DraftCard';
 import { PastList } from '@/components/PastList';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
@@ -17,6 +18,7 @@ export default function Orders() {
   return (
     <Screen header={<HeaderTitle title="Aufträge" right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'active' as const, label: n ? `Laufend (${n})` : 'Laufend' }, { value: 'past' as const, label: 'Vergangen' }]} />
+      {seg === 'active' && <DraftCard />}
       {seg === 'active' && active.data && !n && <Empty icon="box" title="Keine laufenden Aufträge" text="Tippe unten auf das Plus, um einen Transport anzufragen."><Button label="Transport anfragen" onPress={() => router.push('/customer/request')} style={{ marginTop: 10, alignSelf: 'stretch' }} /></Empty>}
       {seg === 'active' && active.data?.map(o => (
         <Card key={o.id} onPress={() => router.push(o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : `/customer/order/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 12, alignItems: 'center' }}>

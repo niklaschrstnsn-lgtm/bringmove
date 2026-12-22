@@ -6,7 +6,7 @@
 - Rollenprüfung serverseitig bei jedem Endpunkt; Fahrer sehen Adressen erst nach Annahme bzw. bestätigter Abholung.
 - Abhol-/Übergabecodes: 6 Ziffern, **im Klartext** in der Datenbank (nicht gehasht – frühere Angabe hier war falsch). Sehen kann sie nur der Kunde des Auftrags; Fahrer und Mitarbeiterkonten aller Rollen (auch Inhaber) bekommen über die API keinen Code (seit 20.12.2026, `orderView` in `orders.ts`, Test `backend/test/codes-access.test.ts`). Ausnahme: Der SMS-Postausgang (`/api/admin/sms`, nur Inhaber/Administration) enthält die Abholcode-SMS an Verkäufer. 3 Fehlversuche → gesperrt.
 - IBAN AES-256-GCM-verschlüsselt, Änderung nur mit Passwort, Sicherheitsbenachrichtigung.
-- Standort nur während aktiver Fahrt.
+- Live-Standort nur mit Freigabe des Kuriers je Auftrag, nur im Status „Unterwegs“, gerundet, ohne Verlauf, mit automatischem Ende und Löschung (`backend/src/location.ts`). Team und Firmenkonto sehen ihn nicht.
 - E-Mail-Links zweckgebunden und befristet, Passwort vergessen ohne Kontenaufzählung, Drosselung.
 - **Support-Konsole:** nur Konten mit Mitarbeiterrolle; Sperre nach 5 Fehlversuchen für 15 Minuten; Rollen mit geringsten Rechten; Kontaktdaten (Telefon, Geburtsdatum) nur ab Rolle Administration; Zugang entziehen beendet alle Sitzungen sofort; letzter Inhaber kann nicht entfernt werden; Audit-Protokoll; strenge Content-Security-Policy (keine Inline-Skripte), `X-Frame-Options: DENY`, `noindex`, `no-store`; Nutzerdaten werden ausschließlich als Text eingesetzt (kein `innerHTML`) – geprüft mit einem Skript-Text im Klicktest.
 

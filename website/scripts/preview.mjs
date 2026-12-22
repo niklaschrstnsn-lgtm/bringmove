@@ -1,6 +1,6 @@
 /* Erzeugt aus dist/ eine statische Vorschau ohne Backend (preview/): flache Dateinamen, relative Pfade,
  * CSS und JS eingebettet, Formular im Vorschau-Modus (es wird nichts gesendet). Für geteilte Vorschau-Links. */
-import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +15,7 @@ const js = readFileSync(join(DIST, 'assets/js', jsFile), 'utf8');
 
 const pages = { 'index.html': 'index.html', 'fahrer/index.html': 'fahrer.html', 'kontakt/index.html': 'kontakt.html', 'impressum/index.html': 'impressum.html', 'datenschutz/index.html': 'datenschutz.html', 'agb/index.html': 'agb.html' };
 for (const [src, dest] of Object.entries(pages)) {
+  if (!existsSync(join(DIST, src))) continue; // im Vorstart gibt es keine AGB-Seite
   let h = readFileSync(join(DIST, src), 'utf8');
   h = h.replace(/<link rel="(icon|apple-touch-icon|manifest|preload|stylesheet)"[^>]*>\n?/g, '')
     .replace(/<script src="[^"]+" defer><\/script>/, '')
@@ -25,7 +26,7 @@ for (const [src, dest] of Object.entries(pages)) {
     .replace(/(src|href|srcset)="\/assets\//g, '$1="assets/')
     .replace(/, \/assets\//g, ', assets/')
     // Web-App gibt es in der Vorschau nicht: App-Buttons öffnen stattdessen die App-Demo
-    .replace(/href="\/app\/[^"]*"/g, `href="${process.env.PREVIEW_APP_URL || 'https://claude.ai/artifact/TMfwT4khtKC7PKxGpbZVfr'}" target="_blank" rel="noopener"`)
+    .replace(/href="\/app\/[^"]*"/g, `href="${process.env.PREVIEW_APP_URL || 'https://claude.ai/artifact/1hc2V87MzEgNX2LjZoy9tR'}" target="_blank" rel="noopener"`)
     .replace(/href="\/#/g, 'href="index.html#')
     .replace(/href="\/"/g, 'href="index.html"')
     .replace(/href="\/(\w+)\/([?#][^"]*)?"/g, (_, p, rest = '') => `href="${p}.html${rest}"`);
@@ -33,11 +34,3 @@ for (const [src, dest] of Object.entries(pages)) {
 }
 console.log('✓ Vorschau in preview/ erzeugt');
 
-// Startseite als Fragment (Artifact-Hosting ergänzt doctype/html/head/body selbst)
-{
-  let h = readFileSync(join(OUT, 'index.html'), 'utf8');
-  const app = h.match(/<html lang="de" data-app="(\w+)">/)[1];
-  h = h.replace(/^<!doctype html>\n<html[^>]*>\n<head>\n/, `<script>document.documentElement.lang='de';document.documentElement.setAttribute('data-app','${app}')</script>\n`)
-    .replace(/<\/head>\n<body[^>]*>/, '').replace(/<\/body>\n<\/html>\n?$/, '');
-  writeFileSync(join(OUT, 'index.html'), h);
-}

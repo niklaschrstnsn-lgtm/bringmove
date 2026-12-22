@@ -1,11 +1,12 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import { endSharingOf } from './location.ts';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { fail, str, isEmail, strongPassword, maskPhone, HttpError, MAX_CODE_ATTEMPTS } from './domain.ts';
+import { fail, str, isEmail, strongPassword, maskPhone, HttpError, MAX_CODE_ATTEMPTS, berlinDate } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
 import { readFileSync } from 'node:fs';
@@ -16,6 +17,10 @@ import { reviewSelfie } from './documents.ts';
 import { filePath, privateName } from './files.ts';
 import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
 import { registrationOptions, finishRegistration, loginOptions, finishLogin, listPasskeys } from './passkeys.ts';
+import { confirmationsOf } from './trade.ts';
+import { driverChecks } from './kyc.ts';
+import { hintsOf } from './hints.ts';
+import { refreshProvider, yearTotals, yearReport } from './psttg.ts';
 import { encrypt, decrypt } from './payouts.ts';
 import { driverModes, MODE_LABEL } from './modes.ts';
 import { listPayments } from './payments.ts';
@@ -258,7 +263,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       },
       payouts: perms.includes('payouts.manage') ? { requested: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`) } : null,
       market: { review: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), reports: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open' AND target_type = 'item'`),
-        userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), businesses: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
+        orderReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'order'`), userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), businesses: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
       users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
     };
   });
@@ -390,8 +395,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
       id: u!.id, role: u!.role, name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? u!.phone : maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
       blocked: u!.blocked_at ? { at: u!.blocked_at, reason: u!.blocked_reason } : null,
-      driver: d ? { verification: d.verification, rejectReason: d.reject_reason, selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, modes: driverModes(d).map(m => MODE_LABEL[m]).join(', '),
+      driver: d ? { verification: d.verification, rejectReason: d.reject_reason, checks: driverChecks(d), selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, modes: driverModes(d).map(m => MODE_LABEL[m]).join(', '),
         rating: one(`SELECT ROUND(AVG(r.stars),1) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid) } : null,
+      confirmations: d ? confirmationsOf(uid) : [], years: d && permissionsOf(s.role).includes('payouts.manage') ? (refreshProvider(uid), yearTotals(uid)) : [], hints: d ? hintsOf(uid) : [],
       company: companyPublic(uid, contact),
       orders: all('SELECT * FROM orders WHERE customer_id = ? OR driver_id = ? ORDER BY created_at DESC LIMIT 30', uid, uid).map(orderSummary),
       tickets: all('SELECT id, type, step, created_at FROM cases WHERE user_id = ? ORDER BY created_at DESC', uid).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step], at: c.created_at })),
@@ -496,6 +502,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       fail(409, 'active_ride', 'Das Konto hat eine laufende Fahrt. Bitte zuerst die Fahrt klären (Ticket), dann sperren.');
     tx(() => {
       run('UPDATE users SET blocked_at = ?, blocked_reason = ? WHERE id = ?', now(), reason, uid);
+      endSharingOf(uid, 'finished');
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', uid);
       run('UPDATE drivers SET online = 0 WHERE user_id = ?', uid);
       run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE driver_id = ? AND status = 'pending'`, now(), uid);
@@ -543,7 +550,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
 
   /* ===== Aufträge ===== */
   function orderSummary(o: any) {
-    return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, valueCents: o.value_cents,
+    return { id: o.id, title: o.title, category: o.category, status: o.status, statusLabel: ORDER_STATUS[o.status] ?? o.status, priceCents: o.price_cents, serviceCents: o.service_cents ?? null, valueCents: o.value_cents,
       date: o.win_date, slot: o.win_slot, from: o.pickup_district, to: o.drop_district, customer: { id: o.customer_id, name: name(o.customer_id) }, driver: o.driver_id ? { id: o.driver_id, name: name(o.driver_id) } : null,
       createdAt: o.created_at, deliveredAt: o.delivered_at, cancelledBy: o.cancelled_by,
       // Nur ob ein Code gesperrt ist – die Codes selbst sieht die Konsole nie
@@ -592,6 +599,13 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const s = requireStaff(req, 'payouts.manage');
     const r = refundTransport(s, P(req).oid, B(req));
     return { ok: true, refund: r };
+  });
+
+  /** Jahressummen je Anbieter (PStTG) – nur Übersicht, keine automatische Meldung */
+  app.get('/api/staff/provider-years', async req => {
+    const s = requireStaff(req, 'payouts.manage'), year = Number(Q(req).year) || Number(berlinDate().slice(0, 4));
+    audit(s, 'Jahressummen je Anbieter angesehen', String(year), null);
+    return yearReport(year);
   });
 
   /* ===== Audit-Protokoll ===== */

@@ -1,9 +1,8 @@
 <fieldset class="role-pick">
   <legend>Wie möchtest du BringMove nutzen?</legend>
   <label class="role-opt"><input type="radio" name="role" value="customer"><span><b>Kunde</b><small>Transporte anfragen, Angebote vergleichen</small></span></label>
-  <label class="role-opt"><input type="radio" name="role" value="driver"><span><b>Fahrer</b><small>Mit dem eigenen Fahrzeug Geld verdienen</small></span></label>
+  <label class="role-opt"><input type="radio" name="role" value="driver"><span><b>Kurier</b><small>Mit Auto, Rad oder zu Fuß liefern</small></span></label>
   <label class="role-opt"><input type="radio" name="role" value="company"><span><b>Transportunternehmen</b><small>Spedition, Kurierdienst, Umzugsfirma …</small></span></label>
-  <label class="role-opt"><input type="radio" name="role" value="market"><span><b>Marktplatz</b><small>Gebrauchtes kaufen und verkaufen – mit Lieferung</small></span></label>
 </fieldset>
 <p class="field-err" data-err="role"></p>
 <div class="waitlist-fields">
@@ -28,13 +27,14 @@
     <p class="field-err" data-err="zip"></p>
   </div>
   <div class="field field--half" data-for="driver" hidden>
-    <label for="wl-vehicle">Fahrzeug <span class="opt">(optional)</span></label>
-    <div class="select"><select id="wl-vehicle" name="vehicleType"><option value="">Bitte wählen</option>{{vehicleOptions}}</select><bm-icon name="chevronDown" size="18"></bm-icon></div>
+    <label for="wl-vehicle">Auto <span class="opt">(optional)</span></label>
+    <div class="select"><select id="wl-vehicle" name="vehicleType"><option value="">Kein Auto / keine Angabe</option>{{vehicleOptions}}</select><bm-icon name="chevronDown" size="18"></bm-icon></div>
     <p class="field-err" data-err="vehicleType"></p>
   </div>
   <div class="hp" aria-hidden="true"><label for="wl-website">Website</label><input id="wl-website" name="website" tabindex="-1" autocomplete="off"></div>
   <label class="consent"><input type="checkbox" name="consent" required><span>Ich möchte per E-Mail informiert werden, sobald BringMove für mich startet. Meine Angaben werden nur dafür genutzt; ich kann jederzeit widersprechen. Details in der <a href="/datenschutz/">Datenschutzerklärung</a>.</span></label>
   <p class="field-err" data-err="consent"></p>
+  <p class="wl-privacy"><bm-icon name="shield" size="18"></bm-icon><span><b>Datenschutz:</b> Wir speichern deine E-Mail-Adresse und PLZ, bei Kurieren und Unternehmen auch die Angaben oben. Du bestätigst per E-Mail und kannst dich jederzeit abmelden. <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutzerklärung</a> · <a href="/impressum/" target="_blank" rel="noopener">Impressum</a></span></p>
   <button class="btn btn--primary btn--lg btn--block" type="submit"><span class="btn-label">Unverbindlich auf die Warteliste eintragen</span><span class="spinner" aria-hidden="true"></span></button>
   <p class="form-status" role="status" aria-live="polite" data-status></p>
 </div>

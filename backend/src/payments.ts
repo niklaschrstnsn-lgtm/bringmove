@@ -1,15 +1,21 @@
 /* Kundenzahlung – austauschbarer Zahlungsanbieter.
  *
- * Ablauf (für jeden Anbieter gleich):
- *   1. Angebot angenommen  → Zahlung wird VORGEMERKT (autorisiert, noch kein Geld bewegt)
- *   2. Übergabe bestätigt  → Zahlung wird EINGEZOGEN; erst dann zählt der Fahrerverdienst als verfügbar
- *   3. Storno vor Abholung → Vormerkung wird FREIGEGEBEN (Kunde zahlt nichts)
- *   4. Klärung im Support  → bereits eingezogene Zahlung kann ERSTATTET werden (Konsole, ab Administration)
+ * Ablauf (Entscheidung Eigentümer 22.12.2026: beim Buchen einziehen, nach dem Übergabe-PIN freigeben – keine reine Vormerkung,
+ * weil z. B. Visa/Amex-Vormerkungen nach 7 Tagen verfallen und bis zu 14 Tage im Voraus gebucht wird):
+ *   1. Angebot angenommen  → Kunde BEZAHLT den Gesamtpreis, der Zahlungsdienst hält ihn zurück (Status `authorized`)
+ *   2. Übergabe bestätigt  → Betrag wird FREIGEGEBEN und aufgeteilt (Status `captured`); erst dann zählt der Kurierverdienst als verfügbar
+ *   3. Storno vor Abholung → voller Betrag geht ZURÜCK an den Kunden (Status `released`)
+ *   4. Klärung im Support  → freigegebene Zahlung kann ERSTATTET werden (Konsole, ab Administration; Status `refunded`)
+ * Die Statusnamen in der Datenbank sind älter als diese Entscheidung und bleiben (Auszahlungsschutz hängt daran); angezeigt wird LABEL.
  *
  * Anbieter:
  *   - 'test' (Standard): Testmodus. Es fließt KEIN Geld. Kunde und Konsole sehen überall „Testzahlung“.
- *   - 'stripe': wird angeschlossen, sobald das Konto steht (STRIPE_SECRET_KEY). Bis dahin abgelehnt.
- * Gespeichert wird immer der Kundenbetrag (Fahrerpreis + Servicepauschale) in Cent. */
+ *   - 'stripe': abgelehnt (Stripe hat das Konto nicht freigegeben), bleibt gesperrt.
+ *   - 'mollie' (Mollie Connect for Marketplaces, geplant): noch nicht angeschlossen → 503. Vorgesehen („Delayed Routing“):
+ *     authorize = Zahlung über den Gesamtbetrag anlegen, ungeteilt lassen · capture = nach dem PIN aufteilen: Lieferpreis − Provision
+ *     an das verbundene Konto des Kuriers, Provision + Servicegebühr bleiben bei BringMove (paymentSplit) · release = volle Erstattung.
+ *     Trinkgeld geht vollständig an den Kurier. Keine Barzahlung. Plan: docs/texte/RECHTSTEXTE_ENTWURF.md (Teil D).
+ * Gespeichert wird immer der Kundenbetrag (Lieferpreis + Servicegebühr) in Cent. */
 import { config } from './config.ts';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { fail } from './domain.ts';
@@ -36,42 +42,58 @@ const stripeProvider: Provider = {
   release: () => fail(503, 'payment_unavailable', 'Zahlungsanbieter nicht eingerichtet.'),
   refund: () => fail(503, 'payment_unavailable', 'Zahlungsanbieter nicht eingerichtet.'),
 };
-export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : testProvider);
+const mollieProvider: Provider = { ...stripeProvider, name: 'mollie' }; // vorbereitet, noch nicht angeschlossen
+// Unbekannte oder nicht angeschlossene Anbieter fallen NIE stillschweigend auf Testgeld zurück
+export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : config.paymentProvider === 'mollie' ? mollieProvider : testProvider);
+
+/** Aufteilung eines Auftrags (vorbereitet für Mollie Connect, Split nach der Übergabe-PIN):
+ *  Kunde zahlt Lieferpreis + Pauschale; Kurier erhält Lieferpreis − Provision (+ Trinkgeld 100 %);
+ *  BringMove behält Provision + Pauschale. Beträge in Cent, Provision mit dem festgeschriebenen Satz des Auftrags. */
+export function paymentSplit(o: { price_cents: number | null; service_cents?: number | null; fee_percent?: number | null }, tipCents = 0) {
+  const price = o.price_cents ?? 0, service = o.service_cents ?? 0;
+  const fee = Math.round(price * (o.fee_percent ?? config.platformFeePercent) / 100);
+  return { customerCents: price + service, courierCents: price - fee + tipCents, platformCents: fee + service, tipCents };
+}
+
+/** Zahlung bestätigt? Erst dann werden genaue Adressen und Kontaktdaten freigegeben (orderView). Aufträge ohne
+ *  Zahlungsdatensatz (vor Einführung der Zahlung) zählen als bestätigt; angelegt wird eine Zahlung immer vor der Bestätigung. */
+export function paymentConfirmed(orderId: string) { const p = latest(orderId); return !p || ['authorized', 'captured', 'refunded'].includes(p.status); }
 
 const latest = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
 
-/** Bei Bestätigung eines Auftrags: Kundenbetrag vormerken (vor dem Bestätigen aufrufen – scheitert es, bleibt der Auftrag offen) */
+/** Bei Bestätigung eines Auftrags: Kunde bezahlt den Gesamtpreis (vor dem Bestätigen aufrufen – scheitert es, bleibt der Auftrag offen) */
 export function authorizeOrder(orderId: string, customerId: string, amount: number) {
+  if (amount <= 0) return; // nichts zu zahlen
   const o = { customer_id: customerId };
   const p = provider();
   const { ref } = p.authorize(orderId, amount);
   run(`INSERT INTO payments (id, order_id, customer_id, amount_cents, status, provider, provider_ref, test, created_at, updated_at)
        VALUES (?,?,?,?, 'authorized', ?, ?, ?, ?, ?)`, id('pay'), orderId, o.customer_id, amount, p.name, ref, p.test ? 1 : 0, now(), now());
 }
-/** Nach der Übergabe: einziehen */
+/** Nach dem Übergabe-PIN: freigeben und aufteilen */
 export function captureOrder(orderId: string) {
   const pay = latest(orderId);
   if (!pay || pay.status !== 'authorized') return;
   provider().capture(pay.provider_ref);
   run(`UPDATE payments SET status = 'captured', captured_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay.id);
 }
-/** Storno vor der Abholung (Kunde oder Fahrer): Vormerkung freigeben */
+/** Storno vor der Abholung (Kunde oder Fahrer): voller Betrag zurück */
 export function releaseOrder(orderId: string) {
   const pay = latest(orderId);
   if (!pay || pay.status !== 'authorized') return;
   provider().release(pay.provider_ref);
   run(`UPDATE payments SET status = 'released', updated_at = ? WHERE id = ?`, now(), pay.id);
 }
-/** Support: eingezogene Zahlung erstatten (ganz) */
+/** Support: freigegebene Zahlung erstatten (ganz) */
 export function refundOrder(orderId: string) {
   const pay = latest(orderId) ?? fail(404, 'not_found', 'Zu diesem Auftrag gibt es keine Zahlung.');
-  if (pay!.status !== 'captured') fail(409, 'state', 'Erstattet werden kann nur eine eingezogene Zahlung.');
+  if (pay!.status !== 'captured') fail(409, 'state', 'Erstattet werden kann nur eine freigegebene Zahlung.');
   provider().refund(pay!.provider_ref, pay!.amount_cents);
   run(`UPDATE payments SET status = 'refunded', refunded_at = ?, updated_at = ? WHERE id = ?`, now(), now(), pay!.id);
   return pay!.amount_cents;
 }
 
-const LABEL: Record<PaymentStatus, string> = { authorized: 'Vorgemerkt', captured: 'Bezahlt', released: 'Freigegeben – nichts berechnet', refunded: 'Erstattet' };
+const LABEL: Record<PaymentStatus, string> = { authorized: 'Bezahlt, Freigabe nach der Übergabe', captured: 'Bezahlt und freigegeben', released: 'Storniert, voller Betrag zurück', refunded: 'Erstattet' };
 /** Für Kunde, Beleg und Konsole */
 export function paymentOut(orderId: string) {
   const p = latest(orderId);
@@ -85,7 +107,7 @@ export const earningReleased = (orderId: string) => { const p = latest(orderId);
  * Über ALLE Zahlungsdatensätze des Auftrags, feste Prüfreihenfolge – die erste zutreffende Stufe entscheidet. */
 export type PaymentBasis = 'echt' | 'test' | 'offen' | 'ohne' | 'unklar';
 export const BASIS_LABEL: Record<PaymentBasis, string> = {
-  echt: 'echte Kundenzahlung', test: 'Testzahlung', offen: 'nicht eingezogen', ohne: 'ohne Zahlungsdatensatz', unklar: 'unklar – manuell prüfen',
+  echt: 'echte Kundenzahlung', test: 'Testzahlung', offen: 'nicht freigegeben', ohne: 'ohne Zahlungsdatensatz', unklar: 'unklar – manuell prüfen',
 };
 export function paymentBasis(orderId: string): { basis: PaymentBasis; reason: string } {
   const ps = all(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC`, orderId); // gleiche Reihenfolge wie latest()

@@ -6,6 +6,7 @@ import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
 import { C, F, R, shadow } from '@/lib/theme';
 import { Icon, IconFill, type IconName } from './Icon';
+import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { PulseDot } from './anim';
 
@@ -19,15 +20,15 @@ export const H1 = (p: { children: ReactNode; style?: any }) => <T w="extrabold" 
 
 /* ---------- Layout ---------- */
 export const MAX_W = 720;
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white }: {
-  header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string;
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white, bleed = false }: {
+  header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
-  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: 4, paddingBottom: 28, gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28, gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
+      <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
@@ -52,14 +53,14 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
     </View>
   );
 }
-/** Postfach oben rechts. Kunden haben „Nachrichten“ unten in der Leiste → hier nur Benachrichtigungen; Fahrer: alles Ungelesene. `count` wird nicht mehr gebraucht. */
+/** Glocke oben rechts: nur Benachrichtigungen, weil „Nachrichten“ unten in der Leiste steht. Nur bei Kurieren mit marketLive() (dann Markt statt Nachrichten) Umschlag mit allem Ungelesenen. `count` wird nicht mehr gebraucht. */
 export function Bell(_: { count?: number }) {
   const { me } = useSession();
-  const customer = me?.role === 'customer';
+  const customer = me?.role === 'customer' || !marketLive();
   const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
-  return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={n ? `Postfach, ${n} neu` : 'Postfach'} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-    <Icon name="mail" size={26} />
-    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
+  return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Icon name={customer ? 'bell' : 'mail'} size={26} />
+    {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
   </Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
@@ -80,13 +81,14 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const off = disabled || kind === 'grey';
+  // Neues Design (21.12.2026): Hauptknopf Königsblau mit weißer Schrift, Umriss dunkelblau
   const bg = off ? C.grey : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
-  const fg = off ? '#fff' : kind === 'outline' || kind === 'link' ? C.blue : '#fff';
+  const fg = off ? '#fff' : kind === 'outline' ? C.navy : kind === 'link' ? C.blue : '#fff';
   return (
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
       style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
-        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.blue }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <><T w="semibold" size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
+        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.navy }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
+      {loading ? <ActivityIndicator color={fg} /> : <><T w={kind === 'primary' ? 'bold' : 'semibold'} size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
     </Pressable>
   );
 }
@@ -229,16 +231,17 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
     </View>
   );
 }
-export function Select<V extends string>({ label, icon, value, options, onChange }: { label: string; icon?: IconName; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void }) {
+export function Select<V extends string>({ label, icon, value, options, onChange, error }: { label: string; icon?: IconName; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; error?: string }) {
   const [open, setOpen] = useState(false);
   const cur = options.find(o => o.value === value);
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={st.field} accessibilityRole="button">
+      <Pressable onPress={() => setOpen(true)} style={[st.field, !!error && { borderColor: C.red }]} accessibilityRole="button">
         {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
         <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>{label}</T><T w="medium" size={17}>{cur?.label ?? 'Bitte wählen'}</T></View>
         <Icon name="down" size={22} />
       </Pressable>
+      <ErrorText>{error}</ErrorText>
       <Sheet visible={open} onClose={() => setOpen(false)} title={label}>
         {options.map(o => <Pressable key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} style={[st.listRow, { paddingHorizontal: 4 }]}>
           <T size={16} w={o.value === value ? 'semibold' : 'regular'} color={o.value === value ? C.blue : C.ink} style={{ flex: 1 }}>{o.label}</T>{o.value === value && <Icon name="check" size={20} color={C.blue} />}</Pressable>)}
@@ -265,15 +268,15 @@ export function Segmented<V extends string>({ options, value, onChange, big }: {
 }
 
 /* ---------- Codes ---------- */
-export function CodeInput({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: boolean }) {
+export function CodeInput({ value, onChange, error, length = 6 }: { value: string; onChange: (v: string) => void; error?: boolean; length?: number }) {
   const ref = useRef<any>(null);
   return (
     <Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
-      {Array.from({ length: 6 }).map((_, i) => (
+      {Array.from({ length }).map((_, i) => (
         <View key={i} style={[st.codeBox, value.length === i && { borderColor: C.blue }, error && { borderColor: C.red }]}><T w="bold" size={24} color={C.navy}>{value[i] ?? ''}</T></View>
       ))}
-      <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode"
-        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel="6-stelliger Code" />
+      <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" maxLength={length} autoComplete="one-time-code" textContentType="oneTimeCode"
+        style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel={`${length}-stelliger Code`} />
     </Pressable>
   );
 }
@@ -359,7 +362,7 @@ export const st = StyleSheet.create({
   pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
   btn: { minHeight: 52, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  btnShadow: { shadowColor: C.blue, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+  btnShadow: { shadowColor: C.navy, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
   card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...shadow },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: C.soft },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },

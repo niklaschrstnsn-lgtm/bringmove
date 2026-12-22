@@ -1,4 +1,4 @@
-/* Datenschutz-Löschfristen: Ausweis-Rückseite/Führerschein 30 Tage nach Freigabe, Fahrer-Standort nach der Fahrt */
+/* Datenschutz-Löschfristen: Ausweis-Rückseite/Führerschein 30 Tage nach Freigabe, Live-Standort siehe location.test.ts */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync } from 'node:fs';
@@ -12,8 +12,6 @@ const { buildApp } = await import('../src/app.ts');
 const { one, all, run, now } = await import('../src/db.ts');
 const { cleanupDocuments } = await import('../src/documents.ts');
 const { filePath } = await import('../src/files.ts');
-const { forgetLocation, cleanupLocations } = await import('../src/orders.ts');
-const { insertDeliveredOrder } = await import('./fixtures.ts');
 const app = await buildApp();
 const call = async (method: string, url: string, token?: string, payload?: any) => { const r = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} }); return { status: r.statusCode, body: r.json() }; };
 async function upload(token: string) {
@@ -29,7 +27,7 @@ test('Ausweis-Rückseite und Führerschein werden 30 Tage nach der Freigabe gel�
   const t = r.body.token as string, uid = r.body.user.id as string;
   const ok = await call('POST', '/driver/onboarding', t, { firstName: 'Lena', lastName: 'Lösch', birthDate: '01.01.1990', vehicleType: 'Kombi', vehiclePlate: 'DA-LL 1',
     idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t),
-    trade: 'registered', tradePhotoId: await upload(t), insuranceConfirmed: true });
+    trade: 'registered', tradePhotoId: await upload(t), insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true });
   assert.equal(ok.status, 200);
   const d = one('SELECT verification, verified_at FROM drivers WHERE user_id = ?', uid)!;
   assert.equal(d.verification, 'verified'); assert.ok(d.verified_at);
@@ -50,22 +48,4 @@ test('Nicht freigegebene Fahrer behalten ihre Unterlagen', async () => {
   run('INSERT INTO driver_documents (user_id, upload_id, kind, created_at) VALUES (?,?,?,?)', uid, up, 'id_back', now() - 90 * 86400_000);
   cleanupDocuments(now() + 31 * 86400_000);
   assert.ok(one('SELECT 1 FROM driver_documents WHERE user_id = ?', uid));
-});
-
-test('Standort wird nach der Fahrt gelöscht, aber nicht während einer weiteren Fahrt', async () => {
-  const uid = one(`SELECT user_id FROM drivers WHERE verification = 'verified'`)!.user_id as string;
-  const cust = (await call('POST', '/auth/register', undefined, { role: 'customer', email: 'kunde-ort@example.org', password: PW, acceptTerms: true, firstName: 'Kai', lastName: 'Kunde' })).body.user.id as string;
-  run('UPDATE drivers SET lat = 49.87, lng = 8.65, location_at = ? WHERE user_id = ?', now(), uid);
-  const oid = insertDeliveredOrder(cust, uid, { title: 'Sofa', priceCents: 4000, stars: 5 });
-  run(`UPDATE orders SET status = 'in_transit' WHERE id = ?`, oid);
-  forgetLocation(uid);
-  assert.ok(one('SELECT lat FROM drivers WHERE user_id = ?', uid)!.lat, 'laufende Fahrt: Standort bleibt');
-  cleanupLocations();
-  assert.ok(one('SELECT lat FROM drivers WHERE user_id = ?', uid)!.lat);
-  run(`UPDATE orders SET status = 'delivered' WHERE id = ?`, oid);
-  forgetLocation(uid);
-  assert.equal(one('SELECT lat FROM drivers WHERE user_id = ?', uid)!.lat, null);
-  run('UPDATE drivers SET lat = 49.87, lng = 8.65, location_at = ? WHERE user_id = ?', now() - 2 * 86400_000, uid);
-  cleanupLocations();
-  assert.equal(one('SELECT location_at FROM drivers WHERE user_id = ?', uid)!.location_at, null);
 });

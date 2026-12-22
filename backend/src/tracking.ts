@@ -1,35 +1,14 @@
-/* Live-Verfolgung einer Fahrt: Standort, Straße, gefahrene Strecke und Fahrzeit.
+/* Live-Verfolgung einer Lieferfahrt: ungefähre Position (nur mit Freigabe des Kuriers, location.ts) und Fahrzeit.
  *
- * - Die Fahrer-App schickt während einer aktiven Fahrt alle paar Sekunden Position, Richtung, Tempo und
- *   (auf dem Handy per Betriebssystem ermittelt) den Straßennamen.
- * - Wegpunkte werden nur während der Fahrt gespeichert und nach Zustellung/Storno gelöscht (Datenschutz).
+ * - Ohne Freigabe: Status und geschätzte Ankunft, keine Position.
  * - Fahrzeit: mit ORS_API_KEY über das echte Straßennetz (OpenRouteService), sonst Schätzung über Luftlinie.
  *   Ergebnisse werden pro Auftrag zwischengespeichert, damit das Kontingent reicht. */
 import { config } from './config.ts';
-import { all, one, run, now, type Row } from './db.ts';
-import { place, km, etaMinutes, num } from './domain.ts';
+import { run, now, type Row } from './db.ts';
+import { place, km, etaMinutes } from './domain.ts';
 import { trackInfo } from './orders.ts';
-
-const RIDE = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
-const TRAIL_MAX = 300;
-
-/** Position des Fahrers speichern (POST /api/driver/location) */
-export function recordPosition(uid: string, b: Record<string, any>) {
-  const lat = num(b, 'lat', -90, 90), lng = num(b, 'lng', -180, 180);
-  const street = typeof b.street === 'string' ? b.street.trim().slice(0, 80) || null : null;
-  const heading = Number.isFinite(Number(b.heading)) && b.heading !== null ? Math.round(Number(b.heading)) % 360 : null;
-  const speed = Number.isFinite(Number(b.speed)) && Number(b.speed) >= 0 ? Math.min(60, Number(b.speed)) : null; // m/s
-  run('UPDATE drivers SET lat = ?, lng = ?, location_at = ?, street = ?, heading = ?, speed = ? WHERE user_id = ?', lat, lng, now(), street, heading, speed, uid);
-  const o = one(`SELECT id FROM orders WHERE (assigned_driver_id = ? OR (driver_id = ? AND assigned_driver_id IS NULL)) AND status IN ('in_transit') ORDER BY confirmed_at DESC LIMIT 1`, uid, uid);
-  if (o) {
-    const last = one('SELECT at FROM ride_track WHERE order_id = ? ORDER BY at DESC LIMIT 1', o.id);
-    if (!last || now() - last.at >= 4000) run('INSERT INTO ride_track (order_id, lat, lng, at) VALUES (?,?,?,?)', o.id, lat, lng, now());
-    run(`DELETE FROM ride_track WHERE order_id = ? AND at < (SELECT at FROM ride_track WHERE order_id = ? ORDER BY at DESC LIMIT 1 OFFSET ${TRAIL_MAX - 1})`, o.id, o.id);
-  }
-  // Wegpunkte abgeschlossener Fahrten sofort löschen
-  run(`DELETE FROM ride_track WHERE order_id IN (SELECT id FROM orders WHERE status NOT IN (${RIDE.map(() => '?').join(',')}))`, ...RIDE);
-  return { ok: true };
-}
+import { activeShare } from './location.ts';
+import { rideDriverId } from './team.ts';
 
 /* ---------- OpenRouteService (optional) ---------- */
 type Pt = { lat: number; lng: number };
@@ -69,18 +48,20 @@ async function route(orderId: string, from: Pt, to: Pt) {
   return r;
 }
 
-/** Alles, was die Live-Karte braucht. Der Kunde sieht den Fahrer nur während der eigenen Fahrt. */
-export async function liveTrack(o: Row) {
+/** Alles, was die Live-Karte braucht. Die Position sehen nur der Kunde und der Kurier selbst – ein Firmenkonto nicht (keine Ortung von Teamfahrern). */
+export async function liveTrack(o: Row, viewer: string) {
   const base = trackInfo(o) as ReturnType<typeof trackInfo>;
+  const allowed = viewer === o.customer_id || viewer === rideDriverId(o);
+  const sharing = allowed && !!activeShare(o);
+  if (!allowed) { base.driverPosition = null; base.locationAt = null; base.heading = null; }
   let simulated = false;
-  const d = o.driver_id ? one('SELECT street, heading, speed, location_at FROM drivers WHERE user_id = ?', o.assigned_driver_id ?? o.driver_id) : null;
-  const fresh = !!base.driverPosition;
   const toDrop = ['in_transit', 'at_dropoff'].includes(o.status);
+  if (!base.driverPosition) routeCache.delete(o.id); // berechnete Route enthält die Position – ohne Freigabe nicht behalten
   const pickup = await placeOf(o, 'pickup');
   const drop = await placeOf(o, 'drop');
   const target = toDrop ? drop : pickup;
-  // Demo: ohne echtes GPS fährt der Fahrer sichtbar von der Abholung zum Ziel (zeitbasiert, deutlich markiert)
-  if (config.simulateDrive && !base.driverPosition && o.status === 'in_transit') {
+  // Demo: ohne echtes GPS fährt der Kurier nach seiner Freigabe sichtbar von der Abholung zum Ziel (zeitbasiert, deutlich markiert)
+  if (config.simulateDrive && sharing && !base.driverPosition && o.status === 'in_transit') {
     const f = Math.max(0.03, Math.min(0.97, base.progress));
     // leichte Kurve statt Luftlinie, damit es nach Straße aussieht
     const bend = Math.sin(f * Math.PI) * 0.004;
@@ -98,13 +79,8 @@ export async function liveTrack(o: Row) {
     }
     if (o.status === 'in_transit') eta = now() + remainingMin * 60_000;
   } else if (o.status === 'in_transit' && eta) remainingMin = Math.max(1, Math.round((eta - now()) / 60_000));
-  const trail = simulated ? Array.from({ length: 12 }, (_, i) => { const f = Math.max(0.03, Math.min(0.97, base.progress)) * i / 11, bend = Math.sin(f * Math.PI) * 0.004; return [pickup.lat + (drop.lat - pickup.lat) * f + bend, pickup.lng + (drop.lng - pickup.lng) * f - bend] as [number, number]; })
-    : o.status === 'in_transit' ? all('SELECT lat, lng FROM ride_track WHERE order_id = ? ORDER BY at', o.id).map(p => [p.lat, p.lng] as [number, number]) : [];
   return {
-    ...base, eta, remainingKm, remainingMin, etaSource: source, simulated,
-    pickup, drop, target: toDrop ? 'drop' : 'pickup',
-    street: fresh ? d?.street ?? null : null, heading: fresh ? d?.heading ?? null : null,
-    speedKmh: fresh && d?.speed != null ? Math.round(d.speed * 3.6) : null,
-    trail, route: routeLine,
+    ...base, eta, remainingKm, remainingMin, etaSource: source, simulated, sharing,
+    pickup, drop, target: toDrop ? 'drop' : 'pickup', route: routeLine,
   };
 }

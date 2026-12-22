@@ -93,7 +93,7 @@ export function joinCompany(uid: string, b: Record<string, any>) {
   const d = one('SELECT account_type, company_id FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Nur Fahrerkonten können einem Unternehmen beitreten.');
   if (d!.account_type === 'company') fail(409, 'is_company', 'Ein Unternehmenskonto kann keinem anderen Unternehmen beitreten.');
   if (d!.account_type === 'employee') fail(409, 'already_member', 'Du fährst schon für ein Unternehmen.');
-  if (one(`SELECT 1 FROM orders WHERE driver_id = ? AND status IN ${RIDE}`, uid)) fail(409, 'active_ride', 'Schließe zuerst deine laufenden Fahrten ab.');
+  if (one(`SELECT 1 FROM orders WHERE driver_id = ? AND status IN ${RIDE}`, uid)) fail(409, 'active_ride', 'Schließe zuerst deine laufenden Lieferfahrten ab.');
   tx(() => {
     run(`UPDATE drivers SET account_type = 'employee', company_id = ?, online = 0 WHERE user_id = ?`, inv!.company_id, uid);
     run('UPDATE company_invites SET used_by = ?, used_at = ? WHERE id = ?', uid, now(), inv!.id);
@@ -101,7 +101,7 @@ export function joinCompany(uid: string, b: Record<string, any>) {
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE driver_id = ? AND status = 'pending'`, now(), uid);
     run('UPDATE listings SET active = 0 WHERE driver_id = ?', uid);
   });
-  notify(inv!.company_id, { type: 'team_joined', title: 'Neuer Kurier im Team', body: `${fullName(uid)} hat deine Einladung angenommen. Nach der Prüfung kannst du Fahrten zuweisen.`, link: { screen: 'driver/team' } });
+  notify(inv!.company_id, { type: 'team_joined', title: 'Neuer Kurier im Team', body: `${fullName(uid)} hat deine Einladung angenommen. Nach der Prüfung kannst du Lieferfahrten zuweisen.`, link: { screen: 'driver/team' } });
   return { company: companyNameOf(inv!.company_id) };
 }
 
@@ -110,7 +110,7 @@ export function removeMember(companyId: string, member: string) {
   requireCompany(companyId);
   const d = one(`SELECT 1 FROM drivers WHERE user_id = ? AND company_id = ? AND account_type = 'employee'`, member, companyId) ?? fail(404, 'not_found', 'Kurier nicht im Team.');
   void d;
-  if (one(`SELECT 1 FROM orders WHERE assigned_driver_id = ? AND status IN ('at_pickup','in_transit','at_dropoff')`, member)) fail(409, 'active_ride', 'Dieser Kurier ist gerade unterwegs. Entferne ihn nach der Fahrt.');
+  if (one(`SELECT 1 FROM orders WHERE assigned_driver_id = ? AND status IN ('at_pickup','in_transit','at_dropoff')`, member)) fail(409, 'active_ride', 'Dieser Kurier ist gerade unterwegs. Entferne ihn nach der Lieferfahrt.');
   const planned = all(`SELECT id, title FROM orders WHERE assigned_driver_id = ? AND status = 'confirmed'`, member);
   tx(() => {
     run(`UPDATE orders SET assigned_driver_id = NULL WHERE assigned_driver_id = ? AND status = 'confirmed'`, member);
@@ -125,17 +125,17 @@ export function assignRide(companyId: string, orderId: string, b: Record<string,
   requireCompany(companyId);
   const o = one('SELECT * FROM orders WHERE id = ?', orderId);
   if (!o || o.driver_id !== companyId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-  if (o!.status !== 'confirmed') fail(409, 'state', 'Zuweisen geht nur, solange die Fahrt noch nicht begonnen hat.');
+  if (o!.status !== 'confirmed') fail(409, 'state', 'Zuweisen geht nur, solange die Lieferfahrt noch nicht begonnen hat.');
   const target = b.driverId && b.driverId !== companyId ? String(b.driverId) : null;
   if (target && !activeMembers(companyId).includes(target)) fail(400, 'member_not_ready', 'Dieser Kurier ist (noch) nicht einsatzbereit.');
-  if (personBusy(companyId, target ?? companyId, o!.win_date, o!.win_slot, orderId)) fail(409, 'member_busy', 'Dieser Kurier hat zu diesem Zeitfenster schon eine Fahrt.');
+  if (personBusy(companyId, target ?? companyId, o!.win_date, o!.win_slot, orderId)) fail(409, 'member_busy', 'Dieser Kurier hat zu diesem Zeitfenster schon eine Lieferfahrt.');
   const before = o!.assigned_driver_id as string | null;
   if (before === target) return { ok: true };
   run('UPDATE orders SET assigned_driver_id = ? WHERE id = ?', target, orderId);
   run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, target ? `Kurier eingeteilt: ${nameOf(target)}` : `Kurier eingeteilt: ${nameOf(companyId)}`, now());
   const when = `${o!.win_date.split('-').reverse().join('.')}, ${o!.win_slot} Uhr`;
-  if (target) notify(target, { orderId, type: 'ride_assigned', title: 'Neue Fahrt für dich', body: `${o!.title} · ${o!.pickup_district} → ${o!.drop_district} · ${when}`, link: { screen: 'driver/ride' }, important: true });
-  if (before) notify(before, { orderId, type: 'ride_unassigned', title: 'Fahrt abgegeben', body: `${o!.title} (${when}) fährt jetzt jemand anderes aus deinem Team.` });
+  if (target) notify(target, { orderId, type: 'ride_assigned', title: 'Neue Lieferfahrt für dich', body: `${o!.title} · ${o!.pickup_district} → ${o!.drop_district} · ${when}`, link: { screen: 'driver/ride' }, important: true });
+  if (before) notify(before, { orderId, type: 'ride_unassigned', title: 'Lieferfahrt abgegeben', body: `${o!.title} (${when}) fährt jetzt jemand anderes aus deinem Team.` });
   notify(o!.customer_id, { orderId, type: 'driver_assigned', title: 'Dein Kurier steht fest', body: `${nameOf(target ?? companyId)} von ${companyNameOf(companyId)} holt „${o!.title}“ ab.`, link: { screen: 'customer/order', params: { id: orderId } } });
   return { ok: true };
 }

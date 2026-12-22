@@ -83,10 +83,12 @@ function photo(a) {
 }
 
 /* ---------------- Store-Buttons ---------------- */
+/* Nur echte Links: ohne Store-App keine Plakette (Wunsch Eigentümer 22.12.2026: nichts zeigen, was es noch nicht gibt). */
 function storeBadges(variant = '') {
   const b = (url, ic, small, big, platform) => url
     ? `<a class="store ${variant}" href="${esc(url)}" rel="noopener" data-track="app_store_click" data-platform="${platform}">${icon(ic, { size: 24 })}<span><small>${small}</small>${big}</span></a>`
-    : `<span class="store store--soon ${variant}" aria-label="${big}: demnächst verfügbar">${icon(ic, { size: 24 })}<span><small>Demnächst im</small>${big}</span></span>`;
+    : '';
+  if (!config.apps.ios && !config.apps.android) return '';
   return `<div class="stores">${b(config.apps.ios, 'apple', 'Laden im', 'App Store', 'ios')}${b(config.apps.android, 'play', 'Jetzt bei', 'Google Play', 'android')}</div>`;
 }
 const appsLive = !!(config.apps.ios || config.apps.android);
@@ -154,6 +156,9 @@ const vars = {
   maxValue: `${D.maxValue} €`,
   feePercent: `${D.feePercent}&nbsp;%`,
   minPayout: `${D.minPayout} €`,
+  feeExample: `${(30 * D.feePercent / 100).toFixed(2).replace('.', ',')}&nbsp;€`,
+  payoutExample: `${(30 - 30 * D.feePercent / 100).toFixed(2).replace('.', ',')}&nbsp;€`,
+  serviceExample: `${(30 + D.serviceFee).toFixed(2).replace('.', ',')}&nbsp;€`,
   serviceFee: `${D.serviceFee.toFixed(2).replace('.', ',')}&nbsp;€`,
   categoryList: D.categories.join(', '),
   prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',

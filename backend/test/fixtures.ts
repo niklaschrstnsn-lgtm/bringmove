@@ -51,3 +51,8 @@ export function insertDeliveredOrder(customerId: string, driverId: string, o: { 
 export function markPaymentReal(orderId: string) {
   run(`UPDATE payments SET test = 0, provider = 'testbank', captured_at = COALESCE(captured_at, created_at) WHERE order_id = ?`, orderId);
 }
+
+/** Nur für Tests: E-Mail-Adresse (und bei Kurieren die Handynummer) gilt als bestätigt – nötig zum Buchen, Anbieten und Auszahlen */
+export function confirmContact(uid: string) {
+  run(`UPDATE users SET email_verified = 1, phone_verified = CASE WHEN role = 'driver' THEN 1 ELSE phone_verified END WHERE id = ?`, uid);
+}

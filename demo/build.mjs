@@ -49,7 +49,9 @@ writeFileSync(join(dist, 'index.html'), `<meta charset="utf-8">
 <title>BringMove App</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<style>html,body{height:100%;margin:0;background:#000}body{overflow:hidden}#root{display:flex;height:100%;flex:1}</style>
+<style>html,body{height:100%;margin:0;background:#fff}body{overflow:hidden}#root{display:flex;height:100%;flex:1;position:relative;z-index:1}
+#bm-boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;z-index:0}#bm-boot img{width:104px;height:auto}</style>
+<div id="bm-boot"><img alt="BringMove" src="data:image/png;base64,${readFileSync(join(root, 'demo/boot-logo.png')).toString('base64')}"></div>
 <div id="root"></div>
 <script>${loader}</script>
 `);

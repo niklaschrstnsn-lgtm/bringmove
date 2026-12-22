@@ -3,7 +3,10 @@
  * Ein Weg, der scheitert, wird protokolliert; die übrigen laufen weiter. Kein Test – nur Dokumentation des Ablaufs. */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { Weg, klickbar } from './weg';
-import { open, back, verifyCustomer, onboardDriver, login, logout, email, fill, withPhoto, itemBasics, pickSlot, skipBoost, PASSWORD } from '../../tests/app/helpers';
+import { open, back, verifyCustomer, onboardDriver, login, logout, email, fill, withPhoto, itemBasics, pickSlot, skipBoost, PASSWORD, marketPreview } from '../../tests/app/helpers';
+
+// Marktplatz ist vorerst aus – für diese Klicktests in der Demo eingeschaltet
+test.beforeEach(async ({ page }) => { await marketPreview(page); });
 
 const B = (page: Page, name: string | RegExp, exact = typeof name === 'string') => page.getByRole('button', { name, exact }).filter({ visible: true });
 const TAB = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).filter({ visible: true });
@@ -34,12 +37,12 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   await open(page);
   let w = new Weg(page, '01-kunde-registrieren', 'Erster Besuch: als Kunde registrieren und Handynummer bestätigen', 'Gast → Kunde');
   await abschnitt(w, async () => {
-    await w.tippe('Startseite für Gäste (ohne Anmeldung, ohne Tab-Leiste)', 'Tippen auf „Als Kunde registrieren“', TXT(page, 'Als Kunde registrieren'));
-    await sieht(page, 'Konto erstellen');
-    await fill(page, 'Vorname', 'Kim'); await fill(page, 'Nachname', 'Kunde'); await fill(page, 'E-Mail', kunde);
-    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort wiederholen', PASSWORD);
+    await w.tippe('Startseite für Gäste (ohne Anmeldung, ohne Tab-Leiste)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
+    await sieht(page, 'Werde Teil unserer Community');
+    await fill(page, 'Vorname', 'Kim'); await fill(page, 'Nachname', 'Kunde'); await fill(page, 'E-Mail-Adresse', kunde);
+    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
-    await w.tippe('Registrierung ausgefüllt (Auge zeigt das Passwort, Wiederholung, Zustimmung)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
+    await w.tippe('Registrierung ausgefüllt (Auge zeigt das Passwort, Bestätigung, Zustimmung)', 'Tippen auf „Jetzt registrieren“', B(page, 'Jetzt registrieren'));
     await sieht(page, 'Registrierung abschließen');
     await fill(page, 'Handynummer', '0151 23456789');
     await w.tippe('Handynummer bestätigen (Pflicht für Kunden vor dem Buchen)', 'Tippen auf „Code per SMS senden“', B(page, 'Code per SMS senden'));
@@ -47,7 +50,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await expect(hint).toBeVisible();
     await page.getByLabel('6-stelliger Code').fill((await hint.innerText()).match(/\d{6}/)![0]);
     await w.tippe('Code eingegeben (Demo zeigt den SMS-Code an)', 'Tippen auf „Bestätigen“', B(page, 'Bestätigen'));
-    await sieht(page, 'Marktplatz entdecken');
+    await sieht(page, 'Was möchtest du transportieren lassen?');
     await w.bild('Übersicht des Kunden nach der Registrierung (kein Punkt der Leiste aktiv)');
   });
 
@@ -56,7 +59,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   await abschnitt(w, async () => {
     await w.tippe('Übersicht', 'Tippen auf „Aufträge“ in der Leiste', TAB(page, 'Aufträge'));
     await w.tippe('Aufträge (Laufend / Vergangen), noch leer', 'Tippen auf „Markt“', TAB(page, 'Marktplatz'));
-    await w.tippe('Marktplatz mit Suchkopf, Schnellfiltern und Kategorien', 'Tippen auf den Mittelknopf „Anfragen“', B(page, 'Anfragen: Transport oder Verkauf'));
+    await w.tippe('Marktplatz mit Suchkopf, Schnellfiltern und Kategorien', 'Tippen auf den Mittelknopf „Anfragen“', B(page, /^Anfragen:/));
     await w.bild('Auswahl „Was möchtest du machen?“: Transport anfragen (Hauptfunktion), Artikel verkaufen oder Gesuch aufgeben', 'Schließen und „Nachrichten“ antippen');
     await page.keyboard.press('Escape').catch(() => {});
     const abbr = page.getByRole('button', { name: /^(Abbrechen|Schließen)$/ }).filter({ visible: true });
@@ -69,8 +72,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await back(page);
     await klick(TAB(page, 'Profil')); // aktiven Punkt erneut antippen → Übersicht
     await page.waitForTimeout(600);
-    await w.tippe('Übersicht (aktiven Punkt erneut antippen führt hierher)', 'Tippen auf das Postfach oben rechts', page.getByRole('button', { name: /^Postfach/ }).filter({ visible: true }).last());
-    await w.bild('Postfach: Nachrichten und Benachrichtigungen');
+    await w.tippe('Übersicht (aktiven Punkt erneut antippen führt hierher)', 'Tippen auf die Glocke oben rechts', page.getByRole('button', { name: /^(Postfach|Benachrichtigungen öffnen)/ }).filter({ visible: true }).last());
+    await w.bild('Postfach: Benachrichtigungen');
     await back(page);
   });
 
@@ -102,13 +105,13 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   // ── 4 Kurier werden
   w = new Weg(page, '04-kurier-werden', 'Als Kurier registrieren und Prüfung einreichen', 'Gast → Kurier');
   await abschnitt(w, async () => {
-    await w.tippe('Startseite für Gäste', 'Tippen auf „Als Kurier registrieren“', TXT(page, 'Als Kurier registrieren'));
-    await sieht(page, 'Konto erstellen');
-    await fill(page, 'Vorname', 'Fiona'); await fill(page, 'Nachname', 'Kurier'); await fill(page, 'E-Mail', kurier);
-    await fill(page, 'Handynummer (Pflicht)', '0151 11112222');
-    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort wiederholen', PASSWORD);
+    await w.tippe('Startseite für Gäste', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
+    await w.tippe('Registrierung: Umschalter Kunde/Kurier', 'Tippen auf „Als Kurier“', page.getByRole('radio', { name: /^Als Kurier/ }).filter({ visible: true }));
+    await fill(page, 'Vorname', 'Fiona'); await fill(page, 'Nachname', 'Kurier'); await fill(page, 'E-Mail-Adresse', kurier);
+    await fill(page, 'Telefonnummer *', '0151 11112222');
+    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
-    await w.tippe('Registrierung als Kurier (Handynummer Pflicht)', 'Tippen auf „Konto erstellen“', B(page, 'Konto erstellen'));
+    await w.tippe('Registrierung als Kurier (Telefonnummer Pflicht, Schritt 1 von 4)', 'Tippen auf „Weiter“', B(page, 'Weiter'));
     await sieht(page, /Schritt \d von \d/);
     await w.bild('Anmeldung Schritt 1: Geburtsdatum');
     await onboardSchritte(page, w);
@@ -136,7 +139,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await sieht(page, 'Angebot wählen');
     await w.tippe('Angebote: Preis (Endpreis), Bewertung, Fahrzeug bzw. Transportart', 'Tippen auf „Angebot wählen“', B(page, 'Angebot wählen'));
     await sieht(page, 'Buchung abschließen');
-    await w.tippe('Buchung abschließen (Testzahlung, kein echtes Geld)', 'Tippen auf „Zahlungspflichtig buchen“', B(page, 'Zahlungspflichtig buchen'));
+    await page.getByRole('checkbox', { name: /vor Ablauf der Widerrufsfrist/ }).filter({ visible: true }).click();
+    await w.tippe('Buchung abschließen: Preisbestandteile, Vertragshinweis, Widerrufs-Häkchen (Testzahlung)', 'Tippen auf „Zahlungspflichtig buchen“', B(page, 'Zahlungspflichtig buchen'));
     await sieht(page, 'Bestätigt');
     await w.tippe('Gebucht', 'Tippen auf „Kommode“', TXT(page, 'Kommode'));
     abholcode = await code(page, 'Abholcode für den Verkäufer');
@@ -148,8 +152,8 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '07-kurier-abholung', 'Kurier holt ab (Code des Verkäufers + Fotos) und fährt zum Lieferort', 'Kurier');
   await abschnitt(w, async () => {
     await login(page, kurier);
-    await w.tippe('Start des Kuriers mit gebuchter Fahrt', 'Tippen auf „Meine Fahrt“', B(page, 'Meine Fahrt'));
-    await w.tippe('Meine Fahrt: Abholort, Navigation, Chat', 'Tippen auf „Ich bin am Abholort“', B(page, 'Ich bin am Abholort'));
+    await w.tippe('Start des Kuriers mit gebuchter Fahrt', 'Tippen auf „Lieferfahrt“', B(page, 'Lieferfahrt'));
+    await w.tippe('Lieferfahrt: Abholort, Navigation, Chat', 'Tippen auf „Ich bin am Abholort“', B(page, 'Ich bin am Abholort'));
     await expect(page.getByLabel('6-stelliger Code').last()).toBeVisible();
     await page.getByLabel('6-stelliger Code').last().fill(abholcode);
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());
@@ -180,18 +184,18 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   w = new Weg(page, '09-kurier-uebergabe', 'Kurier bestätigt die Übergabe und sieht den Verdienst', 'Kurier');
   await abschnitt(w, async () => {
     await login(page, kurier);
-    await klick(B(page, 'Meine Fahrt'));
-    await w.tippe('Meine Fahrt am Lieferort', 'Tippen auf „Übergabe bestätigen“', B(page, 'Übergabe bestätigen'));
+    await klick(B(page, 'Lieferfahrt'));
+    await w.tippe('Lieferfahrt am Lieferort', 'Tippen auf „Übergabe bestätigen“', B(page, 'Übergabe bestätigen'));
     await page.getByLabel('6-stelliger Code').last().fill(liefercode);
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Zustand/ }).last().click());
     await w.tippe('Übergabe: Code des Kunden und zwei Fotos', 'Tippen auf „Übergabe bestätigen“', B(page, 'Übergabe bestätigen'));
     await sieht(page, 'Fahrt abgeschlossen!');
-    await w.tippe('Fahrt abgeschlossen: Verdienst (Testgeld), Kunde bewerten', 'Tippen auf „5 Sterne“', page.getByRole('button', { name: '5 Sterne' }).last());
+    await w.tippe('Fahrt abgeschlossen: vereinbarter Lieferpreis, Kunde bewerten', 'Tippen auf „5 Sterne“', page.getByRole('button', { name: '5 Sterne' }).last());
     await w.tippe('Bewertung gewählt', 'Tippen auf „Nächsten Auftrag finden“', B(page, 'Nächsten Auftrag finden'));
     await klick(TAB(page, 'Profil'));
-    await w.tippe('Profil des Kuriers', 'Tippen auf „Verdienst & Auszahlungen“', B(page, 'Verdienst & Auszahlungen'));
-    await w.bild('Verdienst & Auszahlungen');
+    await w.tippe('Profil des Kuriers', 'Tippen auf „Meine Einnahmen“', B(page, 'Meine Einnahmen'));
+    await w.bild('Meine Einnahmen');
   });
   await zuStart(page, 'driver'); await logout(page);
 
@@ -218,7 +222,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   // ── 11 Verkaufen mit Entwurf
   w = new Weg(page, '11-verkaufen-entwurf', 'Artikel verkaufen: als Entwurf speichern, später veröffentlichen', 'Kunde als Verkäufer');
   await abschnitt(w, async () => {
-    await w.tippe('Übersicht', 'Tippen auf den Mittelknopf „Anfragen“', B(page, 'Anfragen: Transport oder Verkauf'));
+    await w.tippe('Übersicht', 'Tippen auf den Mittelknopf „Anfragen“', B(page, /^Anfragen:/));
     await w.tippe('Auswahl', 'Tippen auf „Artikel verkaufen“', B(page, 'Artikel verkaufen'));
     await withPhoto(page, () => klick(B(page, 'Fotos hinzufügen')));
     await fill(page, 'Titel', 'Eichenkommode mit drei Schubladen');
@@ -242,11 +246,12 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
   // ── 12 Kaufen
   w = new Weg(page, '12-kaufen', 'Käufer findet den Artikel und sendet eine Kaufanfrage; Verkäufer nimmt an', 'Käufer / Verkäufer');
   await abschnitt(w, async () => {
-    await klick(TXT(page, 'Als Kunde registrieren'));
-    await fill(page, 'Vorname', 'Kai'); await fill(page, 'Nachname', 'Kauf'); await fill(page, 'E-Mail', kaeufer);
-    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort wiederholen', PASSWORD);
-    await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
     await klick(B(page, 'Konto erstellen'));
+    await sieht(page, 'Werde Teil unserer Community');
+    await fill(page, 'Vorname', 'Kai'); await fill(page, 'Nachname', 'Kauf'); await fill(page, 'E-Mail-Adresse', kaeufer);
+    await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
+    await page.getByRole('checkbox', { name: /Ich akzeptiere die AGB|Testphase/ }).click();
+    await klick(B(page, 'Jetzt registrieren'));
     await verifyCustomer(page, '0151 55556666');
     await w.tippe('Übersicht des Käufers', 'Tippen auf „Markt“', TAB(page, 'Marktplatz'));
     await w.tippe('Marktplatz mit einem Inserat', 'Tippen auf das Inserat', TXT(page, 'Eichenkommode mit drei Schubladen'));
@@ -290,9 +295,11 @@ async function onboardSchritte(page: Page, w: Weg) {
   await fill(page, 'Kennzeichen', 'DA-E 2026');
   await w.tippe('Fahrzeug: Marke/Modell aus dem Katalog oder „Anderes Fahrzeug“, Kennzeichen', 'Tippen auf „Weiter“', B(page, /^Weiter/, false));
   await sieht(page, 'Hast du ein Gewerbe angemeldet?');
-  await klick(B(page, 'Noch nicht'));
+  await klick(B(page, 'Reiche ich nach'));
   await page.getByRole('checkbox', { name: /Mein Fahrzeug ist versichert|private Haftpflichtversicherung/ }).filter({ visible: true }).click();
-  await w.tippe('Gewerbe & Versicherung (Kleingewerbe nötig, Nachweis kann nachgereicht werden)', 'Tippen auf „Zur Prüfung einreichen“', B(page, 'Zur Prüfung einreichen'));
+  await page.getByRole('checkbox', { name: /gesetzliche Pflichten/ }).filter({ visible: true }).click();
+  await page.getByRole('checkbox', { name: /Ich bin selbstständig tätig/ }).filter({ visible: true }).click();
+  await w.tippe('Gewerbe, Versicherung & Eigenverantwortung (Gewerbe ja/nachreichen/ohne, zwei Pflicht-Bestätigungen)', 'Tippen auf „Zur Prüfung einreichen“', B(page, 'Zur Prüfung einreichen'));
 }
 // onboardDriver bleibt als Rückfall importiert, falls die Schritte sich ändern
 void onboardDriver;

@@ -16,8 +16,9 @@ test('Kunde: registrieren, Identität bestätigen, Transport anfragen (ohne Ware
 test('Registrieren: sagt, was fehlt; E-Mail lässt sich in der Demo direkt bestätigen; Montage buchen', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await tap(page, 'Als Kunde registrieren');
   await btn(page, 'Konto erstellen').click();
+  await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Jetzt registrieren').click();
   await expect(page.getByText('Es fehlt noch: Vorname, Nachname, E-Mail, Passwort, Zustimmung zu AGB und Datenschutz.')).toBeVisible();
   await expect(page.getByText('Bitte Vornamen angeben.')).toBeVisible();
   await back(page);
@@ -29,7 +30,7 @@ test('Registrieren: sagt, was fehlt; E-Mail lässt sich in der Demo direkt best�
   await expect(page.getByText('E-Mail-Adresse bestätigt').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Weiter').click();
   await expect(page.getByText('E-Mail noch nicht bestätigt').filter({ visible: true })).toHaveCount(0);
-  await verifyCustomer(page);
+  await verifyCustomer(page, undefined, { mail: false });
   await createRequest(page, 'Kleiderschrank', { assembly: 'Abbau + Aufbau' });
   await expect(page.getByText('Abbau und Aufbau').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Anfrage veröffentlichen').click();

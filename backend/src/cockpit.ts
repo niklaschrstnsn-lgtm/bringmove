@@ -73,7 +73,7 @@ export function cockpit(perms: string[], userId: string | null = null) {
     { label: 'Neue Support-Fälle', n: n('SELECT COUNT(*) n FROM cases WHERE step = 0'), href: '#/tickets', perm: 'tickets.read' },
     { label: 'Kunde hat geantwortet', n: n('SELECT COUNT(*) n FROM cases WHERE step = 3'), href: '#/tickets', perm: 'tickets.read' },
     { label: 'Inserate in Prüfung', n: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), href: '#/market', perm: 'market.read' },
-    { label: 'Gemeldete Inserate', n: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open'`), href: '#/market', perm: 'market.read' },
+    { label: 'Offene Meldungen', n: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open'`), href: '#/market', perm: 'market.read' },
     { label: 'Streitfälle im Marktplatz', n: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), href: '#/market', perm: 'market.read' },
     { label: 'Auszahlungen beantragt', n: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`), href: '#/payouts', perm: 'payouts.manage' },
     // Hintergrundaufgaben, deren letzter Lauf gescheitert ist (z. B. Datensicherung, Fristen) – Details unter Statistik → Betrieb

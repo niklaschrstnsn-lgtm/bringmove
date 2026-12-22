@@ -2,7 +2,7 @@
  * damit es nur eine gültige Fassung gibt. Web-App unter bringmove.de/app → gleiche Domain. */
 import { Linking, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { get } from '@/lib/api';
+import { get, isDemo } from '@/lib/api';
 
 function siteUrl() {
   const fromEnv = process.env.EXPO_PUBLIC_SITE_URL;
@@ -21,6 +21,11 @@ export function openLegal(page: LegalPage) {
   if (Platform.OS === 'web' && typeof window !== 'undefined') { window.open(url, '_blank', 'noopener'); return; }
   void Linking.openURL(url);
 }
+
+/** Widerrufsbelehrung: Text ist noch ein ungeprüfter Entwurf (docs/texte/RECHTSTEXTE_ENTWURF.md Teil B) → nur in der Demo sichtbar.
+ * Erst nach anwaltlicher Prüfung und Freigabe des Eigentümers auf true setzen und den Entwurfs-Hinweis in app/withdrawal.tsx entfernen. */
+const WITHDRAWAL_APPROVED = false;
+export const showWithdrawal = () => WITHDRAWAL_APPROVED || isDemo();
 
 /** Sind die AGB schon veröffentlicht? In der Testphase (Vorstart) nicht – dann keine AGB-Links und Testphasen-Zustimmung. */
 export function useTermsLive() {

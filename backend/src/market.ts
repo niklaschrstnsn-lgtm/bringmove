@@ -17,6 +17,7 @@
  *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
  *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
  */
+import { config } from './config.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { fail, str, street, zipServiced, areaState, place, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
@@ -33,6 +34,7 @@ import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
 import { provider } from './payments.ts';
 import { avatarUrlOf, bioOf, trustOf } from './profile.ts';
+import { byTriage, reportLabel, triageOf, worstTriage } from './moderation.ts';
 
 export const MARKET_CATEGORIES = [
   { id: 'moebel', name: 'Möbel & Wohnen' }, { id: 'haushalt', name: 'Haushaltsgeräte' }, { id: 'elektronik', name: 'Elektronik' },
@@ -158,7 +160,7 @@ function draftOut(d: Row, full: boolean) {
 function requirePhone(uid: string, what: string) {
   const u = one('SELECT phone_verified, blocked_at FROM users WHERE id = ?', uid);
   if (!u || u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt.');
-  if (!u!.phone_verified) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer, um ${what}.`);
+  if (config.contactCheck && !u!.phone_verified) fail(403, 'phone_required', `Bitte bestätige zuerst deine Handynummer, um ${what}.`);
 }
 function event(pid: string, text: string) { run('INSERT INTO purchase_events (purchase_id, text, created_at) VALUES (?,?,?)', pid, text, now()); }
 
@@ -249,7 +251,7 @@ const FIRST_IMAGE = 'SELECT u.file FROM item_images ii JOIN uploads u ON u.id = 
 /** Suchtext eines Inserats: Titel, Beschreibung und Kategoriename, klein geschrieben (Umlaute in JS, SQLite kann das nicht) */
 const searchText = (title: string, description: string | null, category: string, attrs: string | null = null) => `${title} ${description ?? ''} ${MARKET_CATEGORIES.find(c => c.id === category)?.name ?? ''} ${attrText(attrs)}`.toLowerCase();
 const images = (iid: string) => all('SELECT u.file FROM item_images i JOIN uploads u ON u.id = i.upload_id WHERE i.item_id = ? ORDER BY i.position', iid).map(r => uploadUrl(r.file)!);
-/** geschätzter Transportpreis für Kunden (Preisspanne nach Größe + Servicepauschale) */
+/** geschätzter Transportpreis für Kunden (Preisspanne nach Größe + Servicegebühr) */
 const transportHint = (size: string) => { const [a, b] = PRICE_HINT[size] ?? PRICE_HINT.M; const s = serviceCents() / 100; return { from: a + s, to: b + s }; };
 
 export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
@@ -1244,7 +1246,7 @@ export function marketExport(uid: string) {
     kaeufeUndVerkaeufe: all('SELECT * FROM purchases WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at', uid, uid).map(p => ({ id: p.id, rolle: p.seller_id === uid ? 'Verkäufer' : 'Käufer', artikel: one('SELECT title FROM items WHERE id = ?', p.item_id)?.title, gegenseite: userName(p.seller_id === uid ? p.buyer_id : p.seller_id), preis: p.price_cents / 100, zahlung: p.payment_mode, uebergabe: p.handover, status: p.status, am: new Date(p.created_at).toISOString() })),
     preisvorschlaege: all('SELECT * FROM price_offers WHERE buyer_id = ? ORDER BY created_at', uid).map(f => ({ artikel: one('SELECT title FROM items WHERE id = ?', f.item_id)?.title, betrag: f.amount_cents / 100, status: f.status, am: new Date(f.created_at).toISOString() })),
     merkliste: all('SELECT item_id, created_at FROM favorites WHERE user_id = ?', uid).map(f => ({ inserat: f.item_id, am: new Date(f.created_at).toISOString() })),
-    meineMeldungen: all('SELECT target_type, target_id, reason, status, created_at FROM reports WHERE reporter_id = ?', uid).map(r => ({ ziel: `${r.target_type}:${r.target_id}`, grund: REPORT_REASONS[r.reason] ?? r.reason, status: r.status, am: new Date(r.created_at).toISOString() })),
+    meineMeldungen: all('SELECT target_type, target_id, reason, status, created_at FROM reports WHERE reporter_id = ?', uid).map(r => ({ ziel: `${r.target_type}:${r.target_id}`, grund: reportLabel(r.reason), status: r.status, am: new Date(r.created_at).toISOString() })),
     bewertungenAbgegeben: all('SELECT stars, comment, created_at FROM purchase_ratings WHERE from_id = ?', uid).map(r => ({ sterne: r.stars, text: r.comment, am: new Date(r.created_at).toISOString() })),
   };
 }
@@ -1295,12 +1297,13 @@ export function staffUserReports() {
   const ids = all(`SELECT target_id, COUNT(*) n, MAX(created_at) last FROM reports WHERE target_type = 'user' AND status = 'open' GROUP BY target_id ORDER BY last DESC LIMIT 200`);
   return ids.map(r => {
     const u = one('SELECT id, first_name, last_name, email, role, blocked_at FROM users WHERE id = ?', r.target_id);
+    const rows = all(`SELECT id, reason, details, created_at, reporter_id, triage FROM reports WHERE target_type = 'user' AND target_id = ? AND status = 'open' ORDER BY created_at`, r.target_id);
     return {
+      triage: worstTriage(rows),
       user: u ? { id: u.id, name: `${u.first_name} ${u.last_name}`, email: u.email, role: u.role, blocked: !!u.blocked_at } : { id: r.target_id, name: '–' },
-      count: r.n, reports: all(`SELECT id, reason, details, created_at, reporter_id FROM reports WHERE target_type = 'user' AND target_id = ? AND status = 'open' ORDER BY created_at`, r.target_id)
-        .map(x => ({ id: x.id, reason: REPORT_REASONS[x.reason] ?? x.reason, details: x.details, at: x.created_at, by: x.reporter_id ? userName(x.reporter_id) : 'ohne Konto' })),
+      count: r.n, reports: rows.map(x => ({ id: x.id, triage: triageOf(x), reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: x.reporter_id ? userName(x.reporter_id) : 'ohne Konto' })),
     };
-  });
+  }).sort(byTriage);
 }
 export function closeUserReports(uid: string, status: 'dismissed' | 'actioned', note: string) {
   for (const r of all(`SELECT id, reporter_id FROM reports WHERE target_type = 'user' AND target_id = ? AND status = 'open'`, uid)) {

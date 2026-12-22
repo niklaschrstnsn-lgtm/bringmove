@@ -8,6 +8,7 @@ import { C } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { api, del, get, type Listing } from '@/lib/api';
 import { DISTRICTS, money } from '@/lib/format';
+import { payoutFor, useFees } from '@/lib/fees';
 import { queryClient } from '@/lib/session';
 
 export default function ListingEdit() {
@@ -32,7 +33,7 @@ function PhotoPick({ label, sub, pic, round, onPick }: { label: string; sub: str
 type Form = { title: string; description: string; price: string; maxSize: 'S' | 'M' | 'L'; helpers: number; all: boolean; zips: string[]; active: boolean };
 
 function Editor({ l }: { l?: Listing }) {
-  const { run, busy, error } = useAction();
+  const { run, busy, error } = useAction(); const fees = useFees();
   const [f, setF] = useState<Form>(() => l
     ? { title: l.title, description: l.description ?? '', price: String(l.price).replace('.', ','), maxSize: l.maxSize, helpers: l.helpers, all: l.area === 'all', zips: l.area === 'all' ? [] : l.area.map(a => a.zip), active: l.active }
     : { title: '', description: '', price: '', maxSize: 'M', helpers: 0, all: true, zips: [], active: true });
@@ -46,7 +47,7 @@ function Editor({ l }: { l?: Listing }) {
     !driverPic && 'Foto von dir',
     !vehiclePic && 'Foto von deinem Fahrzeug',
     f.title.trim().length < 5 && 'Titel (mind. 5 Zeichen)',
-    !(price >= 5 && price <= 500) && 'Festpreis zwischen 5 und 500 €',
+    !(f.price.trim() && price >= 0 && price <= 2000) && 'Festpreis',
     !(f.all || f.zips.length > 0) && 'mindestens ein Stadtteil',
   ].filter(Boolean) as string[];
   const valid = missing.length === 0;
@@ -61,6 +62,7 @@ function Editor({ l }: { l?: Listing }) {
   return (
     <Screen header={<HeaderSub title={l ? 'Angebot bearbeiten' : 'Neues Angebot'} />} footer={<View style={{ gap: 8 }}>{!valid && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={l ? 'Speichern' : 'Veröffentlichen'} disabled={!valid} loading={busy} onPress={save} /></View>}>
       {l && <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><View><T w="bold" size={16} color={C.navy}>{f.active ? 'Aktiv' : 'Pausiert'}</T><T size={13} color={C.muted}>{f.active ? 'Kunden sehen und buchen dieses Angebot.' : 'Für Kunden unsichtbar.'}</T></View><Toggle value={f.active} onChange={set('active')} /></View>}
+      <Info>Solange dein Angebot aktiv ist, können Kunden es buchen und dir dazu schreiben. Darüber informieren wir dich auch, wenn du offline bist. Pausieren kannst du es jederzeit.</Info>
       <T w="bold" size={16} color={C.navy}>Fotos</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => pick(true, setDriverPic)} />
@@ -70,7 +72,7 @@ function Editor({ l }: { l?: Listing }) {
       <Field icon="doc" label="Titel" value={f.title} onChangeText={set('title')} placeholder="z. B. Kleintransport in der Stadt" />
       <Field icon="doc" label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder="Was transportierst du, was ist inklusive, worauf sollen Kunden achten?" />
       <Field label="Festpreis" value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />
-      {price >= 5 && <T size={13} color={C.muted}>Du erhältst {money(price * 0.9)} nach 10 % Vermittlungsprovision.</T>}
+      <T size={13} color={C.muted}>{`Du legst den Preis selbst fest.${price > 0 ? ` Du bekommst ${money(payoutFor(price, fees.commissionPercent).net)} nach ${fees.commissionPercent} % Provision.` : ''}`}</T>
       <T w="bold" size={16} color={C.navy}>Bis zu welcher Größe?</T>
       <ChoiceChips options={[{ value: 'S' as const, label: 'Klein (S)' }, { value: 'M' as const, label: 'Mittel (M)' }, { value: 'L' as const, label: 'Groß (L)' }]} value={f.maxSize} onChange={set('maxSize')} />
       <T w="bold" size={16} color={C.navy}>Tragehilfe im Preis</T>
@@ -82,7 +84,7 @@ function Editor({ l }: { l?: Listing }) {
         {Object.entries(DISTRICTS).map(([zip, name]) => <Check key={zip} on={f.zips.includes(zip)} onPress={() => toggleZip(zip)} label={`${name} (${zip})`} />)}
       </View>}
       <ErrorText>{error}</ErrorText>
-      <Info>Kunden buchen dich direkt zu diesem Preis. Du bestätigst jede Buchung selbst. Lehnst du ab, wird die Anfrage für alle Fahrer sichtbar.</Info>
+      <Info>Kunden buchen dich direkt zu diesem Preis. Du bestätigst jede Buchung selbst. Lehnst du ab, wird die Anfrage für alle Kuriere sichtbar.</Info>
       {l && <LinkBtn label="Angebot löschen" color={C.red} onPress={() => setRemove(true)} />}
       <Sheet visible={remove} onClose={() => setRemove(false)} title="Angebot löschen?" actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={async () => { if (l && await run(() => del(`/driver/listings/${l.id}`), { title: 'Angebot gelöscht' })) { setRemove(false); await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); router.back(); } }} /><Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
         <T>Bestehende Buchungen bleiben erhalten. Kunden sehen das Angebot nicht mehr.</T>

@@ -105,9 +105,9 @@ export function sellerEarnings(uid: string) {
 
 /** Auszahlungskonto einrichten/ändern (Passwort zur Bestätigung; Konto muss auf den Namen bzw. die Firma laufen) */
 export function setupPayee(uid: string, b: Record<string, any>) {
-  const u = one('SELECT first_name, last_name, password_hash, google_sub FROM users WHERE id = ?', uid)!;
+  const u = one('SELECT first_name, last_name, password_hash, google_sub, apple_sub FROM users WHERE id = ?', uid)!;
   if (!verifyPassword(String(b.password ?? ''), u.password_hash))
-    fail(400, 'wrong_password', u.google_sub ? 'Bitte bestätige mit deinem Passwort. Du meldest dich mit Google an? Dann lege zuerst über „Passwort vergessen“ ein Passwort fest.' : 'Bitte bestätige mit deinem Passwort.');
+    fail(400, 'wrong_password', u.google_sub || u.apple_sub ? 'Bitte bestätige mit deinem Passwort. Du meldest dich mit Google oder Apple an? Dann lege zuerst über „Passwort vergessen“ ein Passwort fest.' : 'Bitte bestätige mit deinem Passwort.');
   const holder = str(b, 'holder', { min: 3, max: 70 });
   const iban = normIban(str(b, 'iban', { max: 42 }));
   if (!validIban(iban)) fail(400, 'iban', 'Diese IBAN ist ungültig. Bitte prüfe sie noch einmal.');

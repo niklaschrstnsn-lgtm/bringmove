@@ -12,8 +12,10 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ### H-01 · Zahlungsanbieter: Mollie Connect for Marketplaces (entschieden 10.12.2026 – Stripe hat abgelehnt)
 - **Priorität:** hoch (blockiert Start mit echtem Geld)
+- **Stand 22.12.2026 (Branch `design/neues-app-design`):** Der Gesamtbetrag (Lieferpreis + 2,99 €) läuft wieder über BringMove, 8 % Provision, Trinkgeld 100 % an den Kurier. Dafür ist **Mollie Connect for Marketplaces** nötig, ein normales Geschäftskonto reicht nicht.
 - **Warum:** BringMove darf Kundengeld nicht selbst annehmen und weiterleiten (ZAG, `docs/LEGAL_CHECKLIST.md` R-6). Mollie Connect for Marketplaces teilt Zahlungen auf (Plattform / Verkäufer / Fahrer) und hält den Anteil bis zum Erhalt zurück („Delayed routing“, bis 90 Tage). Verkäufer und Fahrer richten ihr Konto bei Mollie ein (Identität + IBAN liegen bei Mollie).
 - **Schritte:** 1) Auf mollie.com ein Geschäftskonto anlegen und die Prüfung abschließen. 2) Bei Mollie „Connect for Marketplaces“ und „Delayed routing“ beantragen (Formular bzw. Ansprechpartner bei Mollie). 3) Mir Bescheid geben – den **Test**-API-Schlüssel trägst du über das sichere Formular ein, das ich dir dann zeige (nie in den Chat).
+- **Mit Mollie klären (22.12.2026):** Wir ziehen beim Buchen ein und teilen erst nach dem Übergabe-PIN auf. Fragen: Läuft das bei euch als Delayed Routing? Wer trägt die Gebühren bei voller Erstattung? Was passiert mit Beträgen, die nach 90 Tagen nicht aufgeteilt sind? Wann bekommen Kuriere ihr Geld?
 - **Optional:** Bei Stripe nach dem Grund der Ablehnung fragen.
 - **Was ich brauche:** Freischaltung von Connect for Marketplaces + Testzugang.
 - **Schon fertig (Testmodus):** Zahlung, Zurückhalten bis zum Erhalt, Erstattung, Verkäufer-Auszahlungskonto und Auszahlung (`sellerpay.ts`), Fahrerverdienst. Mit Mollie wird nur der Anbieter getauscht (`PAYMENT_PROVIDER=mollie`).
@@ -87,6 +89,7 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 
 ### H-13 · Plattformbetreiber-Meldung (DAC7) beim BZSt
 - **Priorität:** später (vor dem ersten meldepflichtigen Jahr mit Marktplatz-Verkäufen, siehe `docs/MASTERPLAN.md`)
+- **Neue Frage (22.12.2026):** Die Schwelle 30 Vorgänge / 2.000 € steht in § 4 Abs. 5 Nr. 4 PStTG beim Verkauf von **Waren**. Müssen Kuriere (Dienstleistung) schon ab dem ersten Auftrag gemeldet werden, und welche Angaben fehlen uns dafür? BringMove zählt vorsorglich alle Anbieter (Konsole → Auszahlungen → Jahressummen), meldet aber nichts automatisch.
 - **Schritte:** Mit Steuerberater klären, ob/ab wann BringMove meldepflichtig ist; Registrierung im BZSt-Portal.
 - **Status:** Offen
 
@@ -127,6 +130,14 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Warum:** Die Technik für Transport-Erstattungen (PR „Transport-Erstattungen“) ordnet jede Erstattung zunächst neutral als „ungeklärt“ zu. Wann ein Fahrer haften soll, wie Teilerstattungen verteilt werden und wie Rückforderungen (Widerspruch, Frist, Verrechnung nur mit Zustimmung) in den Fahrerbedingungen stehen, musst du entscheiden und anwaltlich prüfen lassen (`docs/LEGAL_CHECKLIST.md` R-14).
 - **Frist für die Stellungnahme (16.12.2026):** Betrifft eine Rückforderung den Fahrer, wird er über Fall, Betrag und Begründung informiert und kann bis zu einer Frist Stellung nehmen und Fotos als Belege einreichen; erst danach entscheidet das Team (mit Begründung und Zeitstempel), gegen die Entscheidung kann er widersprechen → erneute Prüfung. **Standardfrist beschlossen (17.12.2026): 7 Kalendertage** (`docs/DECISIONS.md`, Gesamtplan 9.1 Nr. 7). **Technisch noch nicht umgesetzt:** Die Konsole verlangt die Frist weiter je Fall (1–90 Tage), `CLAIM_STATEMENT_DAYS` ist leer. Die Umsetzung (Einstellung oder fester Wert im Code, genaue Zählweise) wird separat freigegeben. Noch offen: die 7 Tage in die Fahrerbedingungen aufnehmen und anwaltlich prüfen lassen; ob es nach einer Entscheidung eine Widerspruchsfrist gibt, gehört ebenfalls in die Klausel.
 - **Außerdem:** Altfälle (Erstattungen vor dem Update) stehen in der Konsole unter „Rückforderungen“ / Cockpit als „Altfall“ – einmal ansehen und, falls nötig, neu zuordnen.
+- **Status:** Wartet auf Eigentümer
+
+### H-22 · „Mit Google“ und „Mit Apple anmelden“ einschalten
+- **Priorität:** mittel (vor dem Start mit echten Kunden)
+- **Warum:** Beide Knöpfe sind in der App fertig (Branch `design/neues-app-design`), erscheinen aber erst, wenn auf Render die Schlüssel hinterlegt sind. Apple zeigt die App nur auf iPhone, iPad und Mac.
+- **Google (kostenlos):** Google Cloud Console → Projekt → „APIs & Dienste“ → „Anmeldedaten“ → „OAuth-Client-ID“ (Typ Webanwendung). Autorisierte JavaScript-Quellen: `https://bringmove.de`. Die Client-ID auf Render als `GOOGLE_CLIENT_ID` eintragen, dann „Manual Deploy“.
+- **Apple (Apple Developer Program, 99 $/Jahr – derselbe Zugang wie für den App Store, H-05):** developer.apple.com → „Certificates, Identifiers & Profiles“ → App-ID mit „Sign in with Apple“ → „Services ID“ anlegen (z. B. `de.bringmove.web`), dort Domain `bringmove.de` und Return-URL `https://bringmove.de/app/login` eintragen. Für E-Mails an Nutzer, die ihre Adresse verbergen (…@privaterelay.appleid.com): unter „Sign in with Apple for Email Communication“ die Absenderdomain `bringmove.de` bzw. `hallo@bringmove.de` eintragen. Die Services-ID auf Render als `APPLE_CLIENT_ID` eintragen, dann „Manual Deploy“.
+- **Hinweis:** Kein Schlüssel und kein Passwort in den Chat schreiben – nur auf Render eintragen.
 - **Status:** Wartet auf Eigentümer
 
 ---

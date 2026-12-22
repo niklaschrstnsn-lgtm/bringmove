@@ -30,7 +30,9 @@ const PW = 'Sicher!Passwort1';
 
 async function register(role: string, email: string, first: string) {
   const r = await call('POST', '/auth/register', undefined, { role, email, password: PW, acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${1000000 + Math.floor(Math.random() * 8999999)}` });
-  assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token as string;
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  (await import('./fixtures.ts')).confirmContact(r.body.user.id);
+  return r.body.token as string;
 }
 
 test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
@@ -48,8 +50,8 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   const d = await register('driver', 'fahrer@test.de', 'Jonas');
   const d2 = await register('driver', 'fahrer2@test.de', 'Murat');
   for (const t of [d, d2]) {
-    assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) })).body.error, 'license', 'Führerschein ist Pflicht');
-    r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+    assert.equal((await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) })).body.error, 'license', 'Führerschein ist Pflicht');
+    r = await call('POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Jonas', lastName: 'Meier', birthDate: '12.03.1994', vehicleType: 'Kombi', vehiclePlate: 'DA-BM 204', idPhotoIds: [await upload(t), await upload(t)], licensePhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
     assert.equal(r.body.driver.verification, 'pending');
     assert.equal((await call('POST', '/driver/online', t, { online: true })).body.error, 'not_verified');
     await call('POST', `/admin/drivers/${r.body.id}/verify`);
@@ -74,8 +76,8 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   // Zwei Angebote, Kunde nimmt Jonas an
   r = await call('POST', `/orders/${oid}/offer`, d, { price: 22.4 }); assert.equal(r.body.order.myOffer.price, 22.5);
   await call('POST', `/orders/${oid}/offer`, d2, { price: 25 });
-  r = await call('GET', `/orders/${oid}/offers`, c); assert.equal(r.body.length, 2); assert.equal(r.body[0].price, 24.5, 'Kunde sieht Endpreis inkl. 2 € Servicepauschale');
-  r = await call('POST', `/orders/${oid}/offers/${r.body[0].id}/accept`, c);
+  r = await call('GET', `/orders/${oid}/offers`, c); assert.equal(r.body.length, 2); assert.equal(r.body[0].price, 24.5, 'Kunde sieht Endpreis inkl. 2 € Servicegebühr');
+  r = await call('POST', `/orders/${oid}/offers/${r.body[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal(r.body.status, 'confirmed'); assert.equal(r.body.driver.name, 'Jonas M.'); assert.match(r.body.pickupCode, /^\d{6}$/);
   assert.equal(r.body.deliveryCode, null);
   const pickupCode = r.body.pickupCode;
@@ -99,10 +101,13 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [p1, p2] });
   assert.equal(r.body.status, 'in_transit'); assert.equal(r.body.drop.street, 'Frankfurter Landstraße 88');
   r = await call('GET', `/orders/${oid}/track`, c); assert.ok(r.body.eta > Date.now());
-  // Live-Verfolgung: Position mit Straße, Wegpunkte, Restzeit; Fremde sehen nichts
-  await call('POST', '/driver/location', d, { lat: 49.865, lng: 8.652, street: 'Heidelberger Straße', heading: 10, speed: 8 });
+  // Live-Verfolgung: nur mit Freigabe des Kuriers (Einzelheiten in location.test.ts); Fremde sehen nichts
+  assert.equal(r.body.driverPosition, null); assert.equal(r.body.sharing, false);
+  const consent = (await call('GET', '/driver/location-sharing', d)).body.consent;
+  assert.equal((await call('POST', `/orders/${oid}/location-sharing`, d, { share: true, version: consent.version })).status, 200);
+  await call('POST', '/driver/location', d, { lat: 49.86512, lng: 8.65234, heading: 10 });
   r = await call('GET', `/orders/${oid}/track`, c);
-  assert.equal(r.body.street, 'Heidelberger Straße'); assert.equal(r.body.speedKmh, 29); assert.equal(r.body.trail.length, 1);
+  assert.deepEqual(r.body.driverPosition, { lat: 49.865, lng: 8.652 }); assert.equal(r.body.sharing, true);
   assert.ok(r.body.remainingMin >= 1); assert.equal(r.body.etaSource, 'estimate'); assert.equal(r.body.target, 'drop'); assert.ok(r.body.drop.lat);
   assert.equal((await call('GET', `/orders/${oid}/track`, d2)).status, 404);
 
@@ -110,7 +115,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.equal((await call('GET', `/orders/${oid}/receipt`, c)).body.error, 'not_delivered');
   assert.equal((await call('POST', `/orders/${oid}/reveal-code`, c)).body.error, 'state');
   await call('POST', `/orders/${oid}/arrive-dropoff`, d);
-  r = await call('POST', `/orders/${oid}/reveal-code`, c); const deliveryCode = r.body.deliveryCode; assert.match(deliveryCode, /^\d{6}$/);
+  r = await call('POST', `/orders/${oid}/reveal-code`, c); const deliveryCode = r.body.deliveryCode; assert.match(deliveryCode, /^\d{4}$/, 'Übergabe-PIN ist 4-stellig');
   r = await call('POST', `/orders/${oid}/confirm-delivery`, d, { code: deliveryCode, photoIds: [await upload(d), await upload(d)] });
   assert.equal(r.body.status, 'delivered');
 
@@ -121,13 +126,13 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.equal(r.body.fee, 2.25); assert.equal(r.body.net, 20.25); assert.equal(r.body.role, 'provider');
   assert.equal((await call('GET', `/orders/${oid}/receipt`, d2)).status, 404);
 
-  // Nach der Zustellung sind die Wegpunkte gelöscht
-  await call('POST', '/driver/location', d, { lat: 49.87, lng: 8.65 });
-  assert.equal(one('SELECT COUNT(*) n FROM ride_track WHERE order_id = ?', oid)!.n, 0);
+  // Nach der Zustellung nimmt der Server keinen Standort mehr an
+  assert.equal((await call('POST', '/driver/location', d, { lat: 49.87, lng: 8.65 })).body.active, false);
+  assert.equal(one('SELECT COUNT(*) n FROM location_shares WHERE lat IS NOT NULL')!.n, 0);
 
   // E-Mail zum Ereignis: Kunde bekommt „Auftrag abgeschlossen“ mit Auftragsdaten
   const mail = one(`SELECT * FROM email_outbox WHERE to_email = 'kunde@test.de' AND template = 'event' AND subject = 'Auftrag abgeschlossen'`);
-  assert.ok(mail, 'E-Mail zur Zustellung'); assert.match(mail!.body_text, /Strecke: .* → /); assert.match(mail!.body_text, /Preis: 24,50 €/, 'Kunde sieht in der Mail den Endpreis');
+  assert.ok(mail, 'E-Mail zur Zustellung'); assert.match(mail!.body_text, /Strecke: .* → /); assert.match(mail!.body_text, /Gesamtpreis inkl. Servicegebühr: 24,50 €/, 'Kunde sieht in der Mail den Endpreis');
   assert.ok(one(`SELECT 1 FROM email_outbox WHERE to_email = 'fahrer@test.de' AND subject = 'Dein Angebot wurde angenommen'`), 'Fahrer bekommt Annahme per E-Mail');
 
   // Chat ist danach geschlossen
@@ -151,7 +156,7 @@ test('Fahrer storniert → Anfrage wieder offen, abgelehnte Angebote wieder gül
   await call('POST', `/orders/${oid}/offer`, d, { price: 30 });
   await call('POST', `/orders/${oid}/offer`, d2, { price: 34 });
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
-  await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c);
+  await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal((await call('DELETE', '/me', c)).body.error, 'active_order');
   const r = await call('POST', `/orders/${oid}/driver-cancel`, d, { reason: 'Fahrzeug defekt' });
   assert.equal(r.body.status, 'open'); assert.equal(r.body.pickup.street, undefined, 'Fahrer sieht danach nur noch die Marktansicht');
@@ -173,7 +178,7 @@ test('Verkäufer ohne Name und Handynummer: keine SMS, Kunde gibt den Abholcode 
   assert.equal(r.body.pickup.codeVia, 'customer'); assert.equal(r.body.pickup.sellerPhone, null);
   await call('POST', `/orders/${oid}/offer`, d, { price: 18 });
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
-  const acc = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c);
+  const acc = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true });
   assert.equal(acc.body.status, 'confirmed'); assert.match(acc.body.pickupCode, /^\d{6}$/);
   assert.equal(all('SELECT id FROM sms_outbox').length, smsBefore, 'ohne Nummer keine SMS');
   assert.ok((await call('GET', '/notifications', c)).body.some((n: any) => n.type === 'pickup_code'), 'Kunde wird ans Weitergeben erinnert');

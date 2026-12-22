@@ -14,7 +14,7 @@ export default {
   /** Basis der API für das Wartelisten-Formular. '' = gleiche Domain (/api/...), empfohlen. */
   apiBase: process.env.API_BASE || '',
 
-  /** App-Store-Links. Solange sie leer sind, zeigt die Website „Demnächst“ und bietet die Warteliste an. */
+  /** App-Store-Links. Solange sie leer sind, zeigt die Website keine Store-Plaketten und bietet die Warteliste an. */
   apps: {
     ios: process.env.APP_STORE_URL || '',      // z. B. https://apps.apple.com/de/app/…
     android: process.env.PLAY_STORE_URL || '', // z. B. https://play.google.com/store/apps/details?id=…

@@ -7,6 +7,10 @@
  * - Prüfunterlagen (Ausweis, Führerschein, Selfie) werden nur aufgezählt; die Bilder selbst gibt das Team auf Anfrage heraus.
  * - Interne Notizen des Supports gehören nicht in den Export (Art. 15 Abs. 4 / Schutz Dritter – mit Anwalt prüfen).
  */
+import { sharingLog } from './location.ts';
+import { confirmationsOf } from './trade.ts';
+import { yearTotals } from './psttg.ts';
+import { hintsOf } from './hints.ts';
 import { throttle } from './ratelimit.ts';
 import type { FastifyInstance } from 'fastify';
 import { all, one } from './db.ts';
@@ -71,9 +75,15 @@ export function exportUserData(uid: string) {
       fahrzeug: { klasse: d.vehicle_type, modell: d.vehicle_model, eigenesFahrzeug: d.vehicle_custom, kennzeichen: d.vehicle_plate, ladeflaeche: d.vehicle_area },
       einsatzgebiet: { plz: d.base_zip, umkreisKm: d.radius_km, auchOffline: !!d.notify_offline },
       verfuegbarkeit: { festeZeiten: !!d.availability_limited, zeiten: d.availability ? JSON.parse(d.availability) : {}, abwesendVon: d.away_from, abwesendBis: d.away_until },
-      // Standort wird nur während einer Fahrt gespeichert; hier der letzte bekannte Stand (falls vorhanden)
-      letzterStandort: d.lat != null ? { lat: d.lat, lng: d.lng, am: iso(d.location_at) } : null,
+      // Live-Standort: nur mit Freigabe je Auftrag. Einen Verlauf gibt es nicht, nur die letzte ungefähre Position einer laufenden Freigabe
+      liveStandort: {
+        aktuellePosition: all('SELECT lat, lng, located_at FROM location_shares WHERE user_id = ? AND ended_at IS NULL AND lat IS NOT NULL', uid).map(p => ({ lat: p.lat, lng: p.lng, am: iso(p.located_at) }))[0] ?? null,
+        freigaben: sharingLog(uid).map(s => ({ auftrag: s.orderId, gegenstand: s.title, textfassung: s.version, wortlaut: s.text, von: iso(s.startedAt), bis: iso(s.endedAt), grund: s.endReason })),
+      },
       pruefunterlagen: all('SELECT kind, created_at FROM driver_documents WHERE user_id = ? ORDER BY created_at', uid).map(x => ({ art: x.kind, hochgeladen: iso(x.created_at) })),
+      bestaetigungen: confirmationsOf(uid).map(c => ({ checkbox: c.key, textfassung: c.version, wortlaut: c.text, status: c.status === 'commercial' ? 'gewerblich' : 'privat', am: iso(c.at) })),
+      jahressummen: yearTotals(uid).map(y => ({ jahr: y.year, auftraege: y.transactions, umsatz: y.revenue, provision: y.fee, trinkgeld: y.tips })),
+      hinweise: hintsOf(uid).map(h => ({ jahr: h.year, stufe: h.stage, titel: h.title, text: h.text, erstellt: iso(h.at), gelesen: iso(h.confirmedAt) })),
     } : null,
     unternehmen: company ? {
       name: company.name, rechtsform: company.legal_form, anschrift: [company.street, company.zip, company.city].filter(Boolean).join(', '),
@@ -85,6 +95,7 @@ export function exportUserData(uid: string) {
       preis: euro(orderCustomerCents(o)), fahrer: person(o.driver_id), ...erstattungKunde(o), bewertungen: ratingsFor(o, 'customer'),
       zahlungen: all('SELECT amount_cents, status, provider, test, created_at FROM payments WHERE order_id = ? ORDER BY created_at', o.id)
         .map(p => ({ betrag: euro(p.amount_cents), status: p.status, anbieter: p.provider, testzahlung: !!p.test, am: iso(p.created_at) })),
+      trinkgeld: all('SELECT amount_cents, test, created_at FROM order_tips WHERE order_id = ?', o.id).map(t => ({ betrag: euro(t.amount_cents), testzahlung: !!t.test, am: iso(t.created_at) })),
     })),
     auftraegeAlsFahrer: asDriver.map(o => ({
       ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),

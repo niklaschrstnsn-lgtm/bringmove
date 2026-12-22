@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Card, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, T } from '@/components/ui';
 import { ProviderRow, SIZE_SHORT, areaLabel, helpersLabel } from '@/components/ListingCard';
 import { C } from '@/lib/theme';
+import { useFees } from '@/lib/fees';
+import { ReportButton } from '@/components/Legal';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { get, post, type Listing } from '@/lib/api';
@@ -13,6 +15,7 @@ import { money } from '@/lib/format';
 export default function ListingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token, me } = useSession();
+  const fees = useFees();
   const { run, busy } = useAction();
   const q = useQuery({ queryKey: ['listing', id], queryFn: () => get<Listing>(`/listings/${id}`) });
   if (!q.data) return <Screen header={<HeaderSub title="Angebot" />}><Loading /></Screen>;
@@ -27,12 +30,12 @@ export default function ListingDetail() {
   return (
     <Screen header={<HeaderSub title="Angebot" />}
       footer={isCustomer && !l.mine ? <View style={{ gap: 4 }}>
-        <Button label={`Zum Festpreis ${money(l.price)} buchen`} disabled={!l.bookable} onPress={book} />
-        <LinkBtn label={token ? 'Fahrer anschreiben' : 'Anmelden und Fahrer anschreiben'} onPress={contact} />
+        <Button label={`Für ${money(l.price)} buchen`} disabled={!l.bookable} onPress={book} />
+        <LinkBtn label={token ? 'Kurier anschreiben' : 'Anmelden und Kurier anschreiben'} onPress={contact} />
       </View> : undefined}>
       {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: '#EEF1F6' }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
       <T w="extrabold" size={26} color={C.navy}>{l.title}</T>
-      <View style={{ gap: 2 }}><T w="extrabold" size={32} color={C.navy}>{money(l.price)}</T><T color={C.muted}>Festpreis, ohne weitere Gebühren</T></View>
+      <View style={{ gap: 2 }}><T w="extrabold" size={32} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{`Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
       {!l.bookable && <Info tone="grey">Dieses Angebot ist gerade nicht buchbar.</Info>}
       <Card padded><ProviderRow l={l} /></Card>
       {!!l.description && <T size={16}>{l.description}</T>}
@@ -44,7 +47,8 @@ export default function ListingDetail() {
         {l.driver?.cargo ? <Row icon="expand" label="Ladefläche" value={l.driver.cargo} /> : null}
       </List>
       {l.driver && <LinkBtn label="Bewertungen ansehen" onPress={() => router.push(`/reviews/${l.driver!.id}`)} />}
-      <Info>{'So funktioniert’s: Du gibst Gegenstand, Adressen und Zeitfenster an. Der Fahrer bestätigt – dann bekommst du Abholcode und Übergabecode wie gewohnt. Kann er nicht, wird deine Anfrage automatisch für alle Fahrer sichtbar.'}</Info>
+      <Info>{'So funktioniert’s: Du gibst Gegenstand, Adressen und Zeitfenster an. Der Kurier bestätigt – dann bekommst du Abholcode und Übergabecode wie gewohnt. Kann er nicht, wird deine Anfrage automatisch für alle Kuriere sichtbar.'}</Info>
+      {l.driver && !l.mine && !!token && <ReportButton userId={l.driver.id} />}
       {busy && <Loading />}
     </Screen>
   );

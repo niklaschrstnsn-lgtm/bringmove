@@ -10,6 +10,9 @@ import { C, F } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { get, post, type Claim, type ClaimStatus, type Earnings, type Payout } from '@/lib/api';
 import { dmy, isoToDmy, money } from '@/lib/format';
+import { useSession } from '@/lib/session';
+import { PAYMENT_MODEL } from '@/lib/fees';
+import { ContactCheck } from '@/components/ContactCheck';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -36,7 +39,7 @@ function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void
         <Chip label={c.statusLabel} tone={CLAIM_TONE[c.status]} dot={['review', 'disputed', 'confirmed'].includes(c.status)} />
       </View>
       <T size={14}>Begründung: {c.reason}</T>
-      {c.withheld > 0 && <T size={13} color={C.muted}>{money(c.withheld)} aus dem noch nicht ausgezahlten Verdienst dieser Fahrt{c.status === 'review' || c.status === 'disputed' ? ' werden bis zur Entscheidung zurückgehalten.' : '.'}</T>}
+      {c.withheld > 0 && <T size={13} color={C.muted}>{money(c.withheld)} aus dem noch nicht ausgezahlten Verdienst dieser Lieferfahrt{c.status === 'review' || c.status === 'disputed' ? ' werden bis zur Entscheidung zurückgehalten.' : '.'}</T>}
       {c.decisionNote && <T size={13} color={C.muted}>Entscheidung: {c.decisionNote}</T>}
       {c.statementDueAt && !c.decidedAt && <T size={13} w="semibold" color={C.navy}>Stellungnahme möglich bis {dmy(c.statementDueAt)}</T>}
       {(c.statements ?? []).map(s => <T key={s.id} size={13} color={C.muted}>{s.afterDecision ? 'Dein Widerspruch' : 'Deine Stellungnahme'} ({dmy(s.at)}): {s.text}{s.photos.length ? ` · ${s.photos.length} Foto${s.photos.length === 1 ? '' : 's'}` : ''}</T>)}
@@ -48,7 +51,7 @@ function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void
       </>}
       {c.status === 'review' && <T size={13} color={C.muted}>Bevor unser Team entscheidet, kannst du schreiben, was passiert ist, und Fotos als Belege mitschicken. Vorher wird nichts endgültig einbehalten.</T>}
       {c.status === 'disputed' && <T size={13} color={C.muted}>Ein Mensch aus unserem Team prüft deine Angaben{c.decidedAt ? ' erneut' : ''}. Der Betrag bleibt bis dahin nur zurückgehalten.</T>}
-      {c.status === 'settled_order' && <T size={13} color={C.muted}>Mit deinem Verdienst aus dieser Fahrt ausgeglichen. Bist du nicht einverstanden, kannst du widersprechen – dann wird erneut geprüft.</T>}
+      {c.status === 'settled_order' && <T size={13} color={C.muted}>Mit deinem Verdienst aus dieser Lieferfahrt ausgeglichen. Bist du nicht einverstanden, kannst du widersprechen – dann wird erneut geprüft.</T>}
       {!!c.history?.length && <T size={12} color={C.muted}>Verlauf: {c.history.map(h => `${dmy(h.at)} ${CLAIM_EVENT[h.kind] ?? h.kind}`).join(' · ')}</T>}
       <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
         {action === 'statement' && <Button label="Stellung nehmen" kind="outline" onPress={onDispute} />}
@@ -62,6 +65,7 @@ function ClaimCard({ c, onDispute, onOffset }: { c: Claim; onDispute: () => void
 export default function EarningsScreen() {
   const [week, setWeek] = useState(0);
   const q = useQuery({ queryKey: ['earnings', week], queryFn: () => get<Earnings>(`/driver/earnings?week=${week}`), refetchInterval: 15000 });
+  const { me } = useSession();
   const { run, busy } = useAction();
   const [confirm, setConfirm] = useState(false);
   const [dispute, setDispute] = useState<Claim | null>(null);
@@ -77,7 +81,7 @@ export default function EarningsScreen() {
     finally { setUploading(false); }
   };
   const act = useAction();
-  if (!q.data) return <Screen header={<HeaderSub title="Verdienst & Auszahlung" />}><Loading /></Screen>;
+  if (!q.data) return <Screen header={<HeaderSub title="Meine Einnahmen" />}><Loading /></Screen>;
   const e = q.data, max = Math.max(1, ...e.week.days.map(d => d.amount));
   const running = e.payouts.find(p => ['requested', 'processing'].includes(p.status));
   // Mit Zustimmung vereinbarte Verrechnung darf auch kleinere Beträge ausgleichen (es wird dann nichts überwiesen)
@@ -103,12 +107,12 @@ export default function EarningsScreen() {
   const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const diff = e.week.offset === 0 && e.week.lastWeek > 0 ? Math.round((e.week.total / e.week.lastWeek - 1) * 100) : null;
   const payout = async () => {
-    const r = await run(() => post<Payout>('/driver/payouts'), { title: 'Auszahlung beantragt', text: 'Das Geld ist in 1–2 Werktagen auf deinem Konto.' });
+    const r = await run(() => post<Payout>('/driver/payouts'), { title: 'Auszahlung beantragt', text: 'Du bekommst Bescheid, sobald das Geld überwiesen ist.' });
     setConfirm(false);
     if (r) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
   return (
-    <Screen header={<HeaderSub title="Verdienst & Auszahlung" />} onRefresh={() => q.refetch()}>
+    <Screen header={<HeaderSub title="Meine Einnahmen" />} onRefresh={() => q.refetch()}>
       {/* Guthaben */}
       <FadeIn>
         <View style={{ backgroundColor: C.blue, borderRadius: 22, padding: 20, gap: 6, overflow: 'hidden' }}>
@@ -117,7 +121,7 @@ export default function EarningsScreen() {
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
           <CountUp value={e.available} format={money} style={{ fontFamily: F.extrabold, fontSize: 40, color: '#fff', letterSpacing: -1 }} />
           {e.held > 0 && <T size={13} color="#DCE6FF">{money(e.held)} zurückgehalten wegen offener Klärung</T>}
-          {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Fahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
+          {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
           {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
           {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
           <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 24, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -127,6 +131,16 @@ export default function EarningsScreen() {
             : !running && e.available < e.minPayout ? <T size={13} color="#DCE6FF" center>Auszahlungen ab {money(e.minPayout)} möglich.</T> : null}
         </View>
       </FadeIn>
+
+      <Info>{PAYMENT_MODEL}</Info>
+      {me && !me.employer && <ContactCheck me={me} what="Geld ausgezahlt zu bekommen" />}
+
+      {/* Trinkgeld: 100 % an dich, getrennt vom Verdienst */}
+      {!!e.tips?.items.length && <Card padded style={{ gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="heart" size={20} color={C.accent} /><T w="bold" size={16} color={C.navy}>Trinkgeld</T></View><T w="extrabold" size={18} color={C.navy}>{money(e.tips.total)}</T></View>
+        {e.tips.items.slice(0, 5).map((t, i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={14} color={C.muted} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T><T size={14}>+{money(t.amount)}</T></View>)}
+        <T size={12.5} color={C.muted}>Trinkgeld bekommst du vollständig, ohne Provision. {e.tips.items.some(t => t.test) ? 'In der Testphase ist es Testgeld.' : ''}</T>
+      </Card>}
 
       {/* Rückforderungen nach Erstattungen */}
       {!!openClaims.length && <>
@@ -156,7 +170,7 @@ export default function EarningsScreen() {
             {diff != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: diff >= 0 ? C.greenBg : C.orangeBg, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 6 }}>
               <Icon name={diff >= 0 ? 'up' : 'down'} size={14} color={diff >= 0 ? C.green : C.orange} /><T w="semibold" size={13} color={diff >= 0 ? C.green : C.orange}>{Math.abs(diff)} %</T></View>}
           </View>
-          <T size={13} color={C.muted}>{e.week.rides} Fahrt{e.week.rides === 1 ? '' : 'en'} · nach {e.feePercent} % Vermittlungsprovision</T>
+          <T size={13} color={C.muted}>{e.week.rides} Lieferfahrt{e.week.rides === 1 ? '' : 'en'} · nach {e.feePercent} % Provision</T>
           <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>
             {e.week.days.map((d, i) => (
               <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
@@ -179,18 +193,30 @@ export default function EarningsScreen() {
           </View>))}</Card>
       </>}
 
-      {/* Fahrten */}
-      <SectionHeader title="Letzte Fahrten" />
+      {/* Kalenderjahre: Grundlage für deine Steuer und die Meldepflicht der Plattform (backend/src/psttg.ts) */}
+      {!!e.years?.length && <>
+        <SectionHeader title="Je Kalenderjahr" />
+        <Card padded style={{ gap: 10 }}>
+          {e.years.map(y => <View key={y.year} style={{ gap: 2 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" color={C.navy}>{y.year}</T><T w="bold" color={C.navy}>{money(y.revenue)}</T></View>
+            <T size={13} color={C.muted}>{`${y.transactions} ${y.transactions === 1 ? 'Auftrag' : 'Aufträge'} · Provision ${money(y.fee)}${y.tips ? ` · Trinkgeld ${money(y.tips)}` : ''}`}</T></View>)}
+          {e.rolling && <T size={13} color={C.navy}>{`Letzte 12 Monate: ${e.rolling.transactions} ${e.rolling.transactions === 1 ? 'Auftrag' : 'Aufträge'}, ${money(e.rolling.revenue)}`}</T>}
+          <T size={12.5} color={C.muted}>Lieferpreise vor Provision, nach Erstattungen. BringMove kann gesetzlich verpflichtet sein, diese Summen an das Bundeszentralamt für Steuern zu melden. Deine Einnahmen versteuerst du selbst.</T>
+        </Card>
+      </>}
+
+      {/* Lieferfahrten */}
+      <SectionHeader title="Letzte Lieferfahrten" />
       {e.items.length ? <Card>{e.items.slice(0, 12).map((it, i) => (
         <Pressable key={it.orderId} accessibilityRole="button" accessibilityLabel={`Beleg für ${it.title}`} onPress={() => router.push(`/receipt/${it.orderId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
           <Thumb uri={it.image} size={48} radius={10} />
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)} · {money(it.price)} − {money(it.fee)} Provision</T></View>
           <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{notReal(it.basis) ? <T size={11} color={C.orange}>{e.guarded ? 'nicht auszahlbar' : 'Testfahrt'}</T> : it.held ? <T size={11} color={C.orange}>zurückgehalten</T>
             : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T> : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
-        </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Fahrten.</T></Soft>}
+        </Pressable>))}</Card> : <Soft><T center color={C.muted}>Noch keine abgeschlossenen Lieferfahrten.</T></Soft>}
       {!e.guarded && anyNotReal && <Info tone="grey">Testumgebung: Im Live-Betrieb ist Testverdienst nicht auszahlbar.</Info>}
       {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
-      <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Fahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
+      <Info>{`Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Lieferfahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
 
       <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
         <T>{disputeKind === 'objection' ? 'Schreib, warum du mit der Entscheidung nicht einverstanden bist (mind. 10 Zeichen). Der Fall wird dann erneut geprüft.' : 'Schreib, was passiert ist (mind. 10 Zeichen). Unser Team entscheidet erst danach.'}</T>
@@ -208,7 +234,7 @@ export default function EarningsScreen() {
       </Sheet>
 
       <Sheet visible={confirm} onClose={() => setConfirm(false)} title="Guthaben auszahlen?" actions={<><Button label={payNow >= e.minPayout ? `${money(payNow)} auszahlen` : 'Verrechnung ausführen'} loading={busy} onPress={payout} /><Button label="Abbrechen" kind="link" onPress={() => setConfirm(false)} /></>}>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name="info" size={22} /><T style={{ flex: 1 }}>{payNow >= e.minPayout ? <>Wir überweisen <T w="bold">{money(payNow)}</T> per SEPA auf {e.account?.iban}. Das dauert meist 1–2 Werktage.</> : <>Es wird nichts überwiesen.</>}{e.offsetPending > 0 ? ` Mit deiner Zustimmung verrechnet: ${money(Math.min(e.offsetPending, e.available))}.` : ''}</T></View>
+        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name="info" size={22} /><T style={{ flex: 1 }}>{payNow >= e.minPayout ? <>Wir überweisen <T w="bold">{money(payNow)}</T> per SEPA auf {e.account?.iban}. Du bekommst Bescheid, sobald das Geld unterwegs ist.</> : <>Es wird nichts überwiesen.</>}{e.offsetPending > 0 ? ` Mit deiner Zustimmung verrechnet: ${money(Math.min(e.offsetPending, e.available))}.` : ''}</T></View>
       </Sheet>
     </Screen>
   );
