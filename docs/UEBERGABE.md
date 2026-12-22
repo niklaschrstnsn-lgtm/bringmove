@@ -3,7 +3,7 @@
 Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**. Sie sieht keine früheren Chats und keine Notizen („Memory“) des alten Kontos, nur dieses Repository. Lies zuerst diese Datei, dann `CLAUDE.md`, dann `docs/DECISIONS.md` (Einträge ab 17.12.2026).
 
 ## 0. Sofort loslegen
-1. **Auf dem richtigen Stand arbeiten:** Die ganze aktuelle Arbeit liegt auf Branch **`design/neues-app-design`**, nicht auf `main`. `main` hat noch das alte Design und das alte Gebührenmodell.
+1. **Auf dem richtigen Stand arbeiten:** Neue App und neue Website sind seit 22.12.2026 auf `main` (PR #139, Freigabe des Eigentümers). Weitergearbeitet wird auf Branch **`design/neues-app-design`**, der auf diesem Stand aufbaut.
    ```bash
    git fetch origin design/neues-app-design
    git checkout -B design/neues-app-design origin/design/neues-app-design
@@ -25,11 +25,13 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **KI in der App** erst nach dem Codewort des Eigentümers, siehe `CLAUDE.md` und `docs/VERSCHMELZEN.md`. **Empfehlungsprogramm** ist vollständig entfernt und wird nicht neu gebaut.
 
 ## 2. Was live ist
-- **bringmove.de** (Render, Dienst `srv-dcbhu8e1egvs7394r3g0`) zeigt weiter die **alte** Website im Vorstart (`LAUNCH_MODE=waitlist`), die App unter `/app` als geschlossene Testphase mit Einladungscode (den Code nie erfragen).
+- **bringmove.de** (Render, Dienst `srv-dcbhu8e1egvs7394r3g0`): Website im Vorstart (`LAUNCH_MODE=waitlist`), App unter `/app` als geschlossene Testphase mit Einladungscode (den Code nie erfragen).
+- **Neuer Stand (PR #139):** gemergt, aber erst nach „Manual Deploy“ des Eigentümers online. Beim Eigentümer nachfragen, ob das schon passiert ist. Generalprobe mit alten Datenbanken und Rückweg war in Ordnung (Beschreibung von PR #139).
+- **Für alle öffnen erst nach:** Datenschutzerklärung für die App, AGB und Widerruf vom Anwalt, Mollie Connect, Versicherung, Test mit zwei echten Handys.
 - **autoDeploy ist aus:** Nach einem freigegebenen Merge klickt der Eigentümer selbst auf https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/deploys → „Manual Deploy“.
 - Zahlungen laufen nur als **Testzahlung**. Echte Auszahlungen sind im Code gesperrt (`realPayouts.open = false`), Öffnen nur mit Freigabe.
 
-## 3. Was auf `design/neues-app-design` fertig ist
+## 3. Was in der neuen App und Website fertig ist
 - **App:** neues Logo und Farben, Gäste-Start mit Videos, Registrierung, Startseiten Kunde und Kurier, Hilfe, Google-/Apple-Anmeldung (braucht noch Zugänge, H-22), Marktplatz nur „Bald verfügbar“.
 - **Zahlung:** Kunde zahlt Lieferpreis + 2,99 € beim Buchen über BringMove, 8 % Provision vom Lieferpreis, Freigabe nach dem Übergabe-PIN, Trinkgeld 100 % an den Kurier, Storno vor der Abholung mit voller Erstattung. Mollie Connect ist nur vorbereitet.
 - **Kuriere:** „Privat / gelegentliche Mitnahme“ nur mit dem Auto, sonst gewerblich. Pflicht-Bestätigungen mit Protokoll, Prüfstand, Jahressummen für PStTG, Hinweise in Stufen, Melden mit Ampel, Abo nur als Struktur.
@@ -41,7 +43,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 **Als Nächstes (Claude):**
 1. Ablauf „Transport anfragen bis Beleg“ ins neue Design bringen (Startseiten als Vorbild, Funktionen bleiben).
 2. Danach Kurier-Alltag und Transportunternehmen im neuen Design.
-3. Merge vorbereiten, wenn der Eigentümer es sagt. App und Website gehen dabei zusammen live.
+3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigabe für PR #139 ist verbraucht.
 
 **Wartet auf ein Ja des Eigentümers:**
 - **PR #134** (Regeln zum 8-%-Modell vom 17.12.) ist durch das neue Zahlungsmodell zum Teil überholt. Vor einem Merge abgleichen.
