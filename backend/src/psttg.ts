@@ -20,7 +20,7 @@ const yearOf = (ts: number) => Number(berlinDate(ts).slice(0, 4));
 
 /** Abgeschlossene Aufträge eines Anbieters mit den Beträgen nach Erstattungen (im Live-Betrieb nur echte Zahlungen) */
 function deliveries(uid: string) {
-  return all(`SELECT o.*, (SELECT amount_cents FROM order_tips t WHERE t.order_id = o.id${config.blockTestPayouts ? ' AND t.test = 0' : ''}) tip
+  return all(`SELECT o.*, (SELECT amount_cents FROM order_tips t WHERE t.order_id = o.id AND t.status = 'paid'${config.blockTestPayouts ? ' AND t.test = 0' : ''}) tip
       FROM orders o WHERE o.driver_id = ? AND o.status = 'delivered' AND o.delivered_at IS NOT NULL AND o.price_cents IS NOT NULL`, uid)
     .filter(o => !config.blockTestPayouts || paymentBasis(o.id).basis === 'echt')
     .map(o => {

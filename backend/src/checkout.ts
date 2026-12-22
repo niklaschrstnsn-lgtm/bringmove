@@ -17,6 +17,7 @@
  *   - Betrag bei Mollie weicht ab → nichts bestätigen, Fall fürs Team (last_error), nie stilles Anpassen.
  * Storno vor der Abholung (releaseOrder setzt payments.mollie_status = refund_pending): volle Erstattung über processMollieRefunds. */
 import type { FastifyInstance } from 'fastify';
+import { tipWebhook } from './tips.ts';
 import { config } from './config.ts';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { fail } from './domain.ts';
@@ -156,8 +157,12 @@ export function registerCheckoutRoutes(app: FastifyInstance) {
     const done = (result: string, status?: string, error?: string) => run('UPDATE mollie_webhooks SET processed_at = ?, result = ?, status_seen = ?, error = ? WHERE id = ?', now(), result, status ?? null, error ?? null, wid);
     if (!/^tr_[A-Za-z0-9]{4,40}$/.test(rid)) { done('ungueltig'); return reply.code(200).send(''); }
     const c = one('SELECT * FROM checkouts WHERE provider_ref = ?', rid);
-    if (!c) { done('unbekannt'); return reply.code(200).send(''); } // andere Zahlungen (z. B. Trinkgeld) folgen in späteren Schritten
     try {
+      if (!c) { // Trinkgeld (tips.ts) – sonst unbekannt und still quittiert
+        const tr = await tipWebhook(rid);
+        done(tr ? `trinkgeld:${tr.result}` : 'unbekannt', tr?.status);
+        return reply.code(200).send('');
+      }
       const p = await molliePayments.get(rid);
       done(applyStatus(c, p), p.status);
       if (one(`SELECT 1 FROM checkouts WHERE id = ? AND status = 'refund_pending'`, c.id)) void processMollieRefunds();

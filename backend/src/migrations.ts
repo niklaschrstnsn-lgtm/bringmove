@@ -663,6 +663,19 @@ export const MIGRATIONS: Migration[] = [
       addCols(db, 'payments', ['mollie_error TEXT']);
     },
   },
+  {
+    // Trinkgeld über Mollie (Schritt 7): eigene kleine Zahlung, erst nach „paid“ gültig, dann 100 % an das Mollie-Konto des
+    // Vertragspartners weitergeleitet (Weiterleitung direkt an der Zeile, nicht in payment_routes – die gehören zu Auftragszahlungen).
+    // status: paid (auch alle bisherigen Testtrinkgelder) · open · canceled · expired · failed. Gültig ist nur `paid`.
+    id: '2026-12-22-07-mollie-trinkgeld',
+    up: db => {
+      addCols(db, 'order_tips', ["status TEXT NOT NULL DEFAULT 'paid'", 'attempts INTEGER NOT NULL DEFAULT 0', 'paid_at INTEGER', 'updated_at INTEGER',
+        'route_status TEXT', 'route_ref TEXT', 'route_org TEXT', 'route_attempts INTEGER NOT NULL DEFAULT 0', 'route_error TEXT', 'route_next_try_at INTEGER', 'routed_at INTEGER']);
+      db.exec('UPDATE order_tips SET paid_at = created_at WHERE paid_at IS NULL');
+      db.exec('CREATE INDEX IF NOT EXISTS order_tips_ref ON order_tips(provider_ref)');
+      db.exec('CREATE INDEX IF NOT EXISTS order_tips_route ON order_tips(route_status, route_next_try_at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

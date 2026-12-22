@@ -41,6 +41,9 @@ export function receipt(orderId: string, userId: string) {
     ...(role === 'provider' ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
     // Trinkgeld: freiwillig, 100 % an den Kurier, nicht Teil des Preises
     tip: tipOf(o!.id)?.amount ?? null,
+    // Trinkgeld-Details: Testzahlung oder echt, Stand der Weiterleitung (nur für den Anbieter), wer die Gebühr trägt
+    tipInfo: (() => { const t = tipOf(o!.id); return t ? { test: t.test, route: role === 'provider' ? t.route : null, at: t.at,
+      note: role === 'customer' ? 'Geht vollständig an den Kurier. Die Gebühr des Zahlungsdienstes trägt BringMove.' : 'Vollständig für dich, ohne Provision. Die Gebühr des Zahlungsdienstes trägt BringMove.' } : null; })(),
     payment: role === 'customer' ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
     ...(m.refunds.length ? {
       refunds: refundLines,

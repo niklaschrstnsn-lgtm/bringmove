@@ -20,7 +20,7 @@ function asText(r: Receipt) {
     `${r.service.title} (${r.service.category}, Größe ${r.service.size}${r.service.helpers ? `, inkl. ${r.service.helpers} Helfer` : ''})`, `${r.service.from} → ${r.service.to}`, `Termin: ${isoToDmy(r.service.date)}, ${r.service.slot}`, '',
     `Anbieter: ${r.provider.name}${r.provider.company?.address ? `, ${r.provider.company.address}` : ''}`, `Kunde: ${r.customer.name}`, '',
     ...(r.role === 'customer' && r.serviceFee ? [`Lieferpreis: ${money(r.price - r.serviceFee)}`, `Servicegebühr BringMove: ${money(r.serviceFee)}`, `Gesamtpreis: ${money(r.price)}`] : [`Lieferpreis: ${money(r.price)}`])];
-  if (r.tip) lines.push(`Trinkgeld (100 % an den Kurier): ${money(r.tip)}`);
+  if (r.tip) lines.push(`Trinkgeld (100 % an den Kurier${r.tipInfo?.test ? ', Testzahlung' : ''}): ${money(r.tip)}`, ...(r.tipInfo ? [r.tipInfo.note] : []));
   if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
   if (r.role === 'provider') lines.push(`Provision BringMove (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
   for (const x of r.refunds ?? []) lines.push(`Erstattung am ${dmy(x.at)}: −${money(x.amount)} (Verantwortung: ${x.liability})${x.claim ? `, Rückforderung ${money(x.claim.amount)}: ${x.claim.status}` : ''}`);
@@ -59,7 +59,10 @@ export default function ReceiptScreen() {
           <Line label="Gesamtpreis" value={money(r.price)} strong />
         </> : <Line label="Lieferpreis" value={money(r.price)} />}
         {r.payment && <Line label={r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'} value={r.payment.label} />}
-        {!!r.tip && <Line label="Trinkgeld (100 % an den Kurier)" value={money(r.tip)} />}
+        {!!r.tip && <>
+          <Line label={`Trinkgeld (100 % an den Kurier${r.tipInfo?.test ? ', Testzahlung' : ''})`} value={money(r.tip)} />
+          {r.tipInfo && <T size={12.5} color={C.muted}>{r.tipInfo.note}{r.tipInfo.route === 'routed' ? ' An dein Mollie-Konto weitergeleitet.' : r.tipInfo.route === 'waiting' ? ' Wird an dein Mollie-Konto weitergeleitet.' : ''}</T>}
+        </>}
         {r.role === 'provider' && <>
           <Line label={`Provision BringMove (${r.feePercent} %)`} value={`−${money(r.fee)}`} />
           <Line label="Dein Verdienst" value={money(r.net)} strong={!r.current} />

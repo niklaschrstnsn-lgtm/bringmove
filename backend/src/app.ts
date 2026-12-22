@@ -16,6 +16,7 @@ import { paymentConfirmed } from './payments.ts';
 import { paymentIsTest } from './mollie.ts';
 import { registerCheckoutRoutes, checkoutActive, startCheckout, processCheckouts, processMollieRefunds } from './checkout.ts';
 import { registerMollieRouteRoutes, processRoutes, processOrderRefunds } from './mollieroutes.ts';
+import { processTipRoutes } from './tips.ts';
 import { registerMollieConnectRoutes, mollieAccountOut, assertLegacyPayouts, refreshAccounts } from './mollieconnect.ts';
 import { registerTipRoutes } from './tips.ts';
 import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
@@ -826,7 +827,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('mollie.checkouts', 'Mollie: abgelaufene Bezahlversuche abgleichen, Erstattungen ausführen', 60_000, () => { void processCheckouts().catch(e => console.error('Mollie-Zahlungen:', (e as Error).message)); });
   // Nach dem PIN: Anteil an den Kurier weiterleiten; Erstattungen nach der Lieferung ausführen – beides mit Wiederholung (mollieroutes.ts)
   registerJob('mollie.routes', 'Mollie: Anteile an Kuriere weiterleiten, Erstattungen nach der Lieferung ausführen', 5 * 60_000, () => {
-    void processRoutes().then(() => processOrderRefunds()).catch(e => console.error('Mollie-Weiterleitungen:', (e as Error).message));
+    void processRoutes().then(() => processOrderRefunds()).then(() => processTipRoutes()).catch(e => console.error('Mollie-Weiterleitungen:', (e as Error).message));
   });
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
