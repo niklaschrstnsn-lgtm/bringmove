@@ -26,6 +26,7 @@ import { driverModes, MODE_LABEL } from './modes.ts';
 import { listPayments } from './payments.ts';
 import { refundTransport, orderMoney, refundStats } from './refunds.ts';
 import { unlockCode } from './orders.ts';
+import { createToken, consumeToken, sendSafe, templates, deviceLabel } from './email.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
 export const STAFF_ROLES: StaffRole[] = ['owner', 'admin', 'support', 'viewer'];
@@ -126,6 +127,10 @@ export function registerStaffRoutes(app: FastifyInstance) {
     return { id: u.id, email: u.email, name: `${u.first_name} ${u.last_name}`, role: role ?? one('SELECT staff_role FROM staff WHERE user_id = ?', uid)?.staff_role, roleLabel: role ? ROLE_LABEL[role] : 'Deaktiviert', active: s ? !!s.active : true, createdAt: u.created_at, twoFactor: !!tf?.totp_enabled_at, passkeys: one('SELECT COUNT(*) n FROM staff_passkeys WHERE user_id = ?', uid)!.n as number };
   };
 
+  /** Hinweis-Mail nach jeder erfolgreichen Konsolen-Anmeldung – im Hintergrund, ein Fehler beim Versand bricht das Login nie ab */
+  const loginNotice = (u: Record<string, any>, method: string, req: FastifyRequest) =>
+    void sendSafe(u.email, 'staffLoginNotice', templates.staffLoginNotice(u.first_name, method, deviceLabel(req.headers['user-agent'])));
+
   /* ===== Anmeldung ===== */
   app.post('/api/staff/login', async req => {
     const b = B(req); const email = String(b.email ?? '').trim().toLowerCase();
@@ -143,6 +148,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     clearHits('stafflogin:' + email);
     const s = createSession(u!.id, 'admin', 'Support-Konsole');
     audit({ userId: u!.id, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Anmeldung', null, null);
+    loginNotice(u!, u!.totp_enabled_at ? 'Passwort und Code aus der Authenticator-App' : 'Passwort', req);
     return { token: s.token, staff: { ...staffOut(u!.id), permissions: permissionsOf(role as StaffRole) } };
   });
   app.get('/api/staff/me', async req => {
@@ -234,9 +240,44 @@ export function registerStaffRoutes(app: FastifyInstance) {
     clearHits('stafflogin:' + u!.email);
     const ses = createSession(uid, 'admin', 'Support-Konsole (Fingerabdruck)');
     audit({ userId: uid, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Anmeldung mit Fingerabdruck', null, null);
+    loginNotice(u!, 'Fingerabdruck / Displaysperre', req);
     return { token: ses.token, staff: { ...staffOut(uid), permissions: permissionsOf(role as StaffRole) } };
   });
   app.post('/api/staff/logout', async req => { const s = requireStaff(req); if (s.userId) run('UPDATE sessions SET revoked = 1 WHERE id = ?', req.auth!.sid); return { ok: true }; });
+
+  /* ===== Passwort vergessen (Konsole) – Link per E-Mail, nur für aktive Konsolen-Zugänge =====
+     Die Zwei-Faktor-Anmeldung bleibt bestehen: Wer nur das Postfach hat, kommt ohne Code aus der Authenticator-App nicht hinein. */
+  app.post('/api/staff/password/forgot', async req => {
+    const email = str(B(req), 'email', { max: 160 }).toLowerCase();
+    if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
+    throttle('staffforgot-ip:' + req.ip, 10, 15 * 60_000);
+    throttle('staffforgot:' + email, 3, 15 * 60_000);
+    const u = one(`SELECT id, email, first_name, last_name, role FROM users WHERE email = ? AND deleted_at IS NULL`, email);
+    const role = u && u.role === 'admin' ? staffRoleOf(u.id) : null;
+    if (u && role) {
+      audit({ userId: u.id, role, label: `${u.first_name} ${u.last_name}` }, 'Passwort-Link angefordert', null, null);
+      // nicht abwarten: gleiche Antwortzeit, ob es den Zugang gibt oder nicht
+      void sendSafe(u.email, 'staffPasswordReset', templates.staffPasswordReset(u.first_name, createToken('staff_password_reset', { userId: u.id })));
+    }
+    // gleiche Antwort, ob es den Zugang gibt oder nicht
+    return { ok: true };
+  });
+  app.post('/api/staff/password/reset', async req => {
+    const b = B(req);
+    throttle('staffreset-ip:' + req.ip, 20, 15 * 60_000);
+    // Passwort zuerst prüfen: ein zu schwaches Passwort soll den Link nicht verbrauchen
+    const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
+    const t = consumeToken('staff_password_reset', b.token);
+    const u = one('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', t.user_id);
+    const role = u && u.role === 'admin' ? staffRoleOf(u.id) : null;
+    if (!u || !role) fail(400, 'invalid_token', 'Dieser Konsolen-Zugang ist nicht (mehr) aktiv.');
+    run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pw), u!.id);
+    run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', u!.id);
+    clearHits('stafflogin:' + u!.email);
+    audit({ userId: u!.id, role: role as StaffRole, label: `${u!.first_name} ${u!.last_name}` }, 'Passwort über E-Mail zurückgesetzt', null, null);
+    void sendSafe(u!.email, 'staffPasswordChanged', templates.staffPasswordChanged(u!.first_name));
+    return { ok: true, twoFactor: !!u!.totp_enabled_at };
+  });
 
   /* ===== Übersicht ===== */
   app.get('/api/staff/overview', async req => {

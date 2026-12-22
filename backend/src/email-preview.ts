@@ -20,6 +20,9 @@ konto.mails.push(
   ['Passwort zurücksetzen', renderMail(templates.passwordReset('Lea', 'beispiel-token'))],
   ['Passwort geändert', renderMail(templates.passwordChanged('Lea'))],
   ['E-Mail-Adresse geändert (an alte Adresse)', renderMail(templates.emailChangedNotice('Lea', 'lea.neu@example.de'))],
+  ['Konsole: Passwort zurücksetzen', renderMail(templates.staffPasswordReset('Lea', 'beispiel-token'))],
+  ['Konsole: Passwort geändert', renderMail(templates.staffPasswordChanged('Lea'))],
+  ['Konsole: Neue Anmeldung', renderMail(templates.staffLoginNotice('Lea', 'Passwort und Code aus der Authenticator-App', 'Chrome auf Android'))],
 );
 // Ereignis-Mails mit Beispiel-Auftrag (ohne Datenbank: Details werden direkt gesetzt)
 const order = (price: string, who = 'Preis'): [string, string][] => [['Auftrag', 'Grauer Sessel'], ['Strecke', 'Darmstadt-Bessungen → Darmstadt-Kranichstein'], ['Termin', '03.12.2026, 10:00–12:00 Uhr'], [who, price]];
