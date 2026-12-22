@@ -63,7 +63,8 @@ for (const file of walk(join(SRC, 'assets'))) {
   const hashed = ['.css', '.js'].includes(ext) ? rel.replace(ext, `.${hash(buf)}${ext}`) : rel;
   mkdirSync(dirname(join(OUT, hashed)), { recursive: true });
   writeFileSync(join(OUT, hashed), buf);
-  assetMap['/' + rel] = '/' + hashed;
+  // Bilder behalten ihren Namen, bekommen aber eine Kennung an die Adresse – sonst zeigen Browser nach einem Austausch ein Jahr lang das alte Bild
+  assetMap['/' + rel] = '/' + hashed + (rel.startsWith('assets/img/') ? `?v=${hash(buf)}` : '');
 }
 for (const f of readdirSync(join(SRC, 'static'))) copyFileSync(join(SRC, 'static', f), join(OUT, f));
 
@@ -204,6 +205,7 @@ function render(html, page) {
   html = html.replace(/<bm-todo>([\s\S]*?)<\/bm-todo>/g, (_, t) => { todos.push(`${page.path}: ${t.replace(/<[^>]+>/g, '')}`); return WAITLIST ? '' : `<span class="todo" title="Offener Inhalt – vor Veröffentlichung ergänzen">${t}</span>`; });
   if (WAITLIST) html = html.replace(/\s*<li><a href="\/agb\/">AGB<\/a><\/li>/g, '');
   html = html.replace(/(href|src)="(\/assets\/[^"]+)"/g, (m, k, p) => assetMap[p] ? `${k}="${assetMap[p]}"` : m);
+  html = html.replace(/srcset="([^"]+)"/g, (m, v) => `srcset="${v.replace(/\/assets\/img\/[\w./-]+/g, p => assetMap[p] ?? p)}"`);
   return html;
 }
 

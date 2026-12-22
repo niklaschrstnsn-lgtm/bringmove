@@ -69,7 +69,9 @@ for (const f of htmlFiles) {
     if (hash && !pagesById.get(target)?.has(hash)) err(f, `Anker fehlt: ${href}`);
   }
   // Referenzierte Assets existieren
-  for (const m of html.matchAll(/(?:src|href)="(\/[^"#?]+\.(?:css|js|png|svg|woff2|webmanifest|jpg|webp))"/g)) if (!existsSync(join(DIST, m[1]))) err(f, `Datei fehlt: ${m[1]}`);
+  for (const m of html.matchAll(/(?:src|href)="(\/[^"#?]+\.(?:css|js|png|svg|woff2|webmanifest|jpg|webp))(?:\?[^"]*)?"/g)) if (!existsSync(join(DIST, m[1]))) err(f, `Datei fehlt: ${m[1]}`);
+  // Bilder brauchen eine Kennung (?v=…), sonst zeigen Browser nach einem Austausch weiter das alte Bild
+  for (const m of html.matchAll(/\/assets\/img\/[\w./-]+(?!\?v=)(?=[", ])/g)) err(f, `Bild ohne Kennung: ${m[0]}`);
   // JSON-LD gültig
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) { try { JSON.parse(m[1]); } catch { err(f, 'ungültiges JSON-LD'); } }
   // Keine Inline-Skripte/-Styles (Content-Security-Policy)
