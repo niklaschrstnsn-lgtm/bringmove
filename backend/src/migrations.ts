@@ -590,6 +590,44 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-22-02-snippet-refund',
     up: db => { db.prepare('UPDATE canned_responses SET body = replace(body, ?, ?)').run('Die vorgemerkte Zahlung wird dann freigegeben.', 'Du bekommst dann den vollen Betrag zurück.'); },
   },
+  {
+    // Mollie Connect, Grundlage (Eigentümer 22.12.2026, Schritt 2): nur neue Tabellen und Spalten, bestehende Daten bleiben unverändert.
+    // Genutzt werden sie ab Schritt 3 (Kurierkonten), 4 (Bezahlseite), 5 (Webhooks) und 6 (Weiterleitung nach dem PIN).
+    id: '2026-12-22-03-mollie-grundlage',
+    up: db => {
+      // Zahlung: Mollie-Stand, Bezahlseite, letzter Webhook (provider_ref = Mollie-Zahlungs-ID tr_…)
+      addCols(db, 'payments', ['mollie_status TEXT', 'checkout_url TEXT', 'expires_at INTEGER', 'webhook_at INTEGER']);
+      db.exec('CREATE INDEX IF NOT EXISTS payments_provider_ref ON payments(provider, provider_ref)');
+      // Auszahlungskonto bei Mollie je Kurier bzw. Firmenkonto. Zugangsdaten nur verschlüsselt (encrypt aus payouts.ts), nie im Klartext.
+      db.exec(`CREATE TABLE IF NOT EXISTS mollie_accounts (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        organization_id TEXT UNIQUE, client_link_id TEXT, state_hash TEXT,
+        onboarding_status TEXT NOT NULL DEFAULT 'none' CHECK (onboarding_status IN ('none','link_created','needs-data','in-review','completed')),
+        can_receive INTEGER NOT NULL DEFAULT 0, test INTEGER NOT NULL,
+        access_token_enc TEXT, refresh_token_enc TEXT, token_expires_at INTEGER,
+        checked_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      // Weiterleitungen (Delayed Routing) nach dem PIN: Anteil Kurier, Trinkgeld. Idempotency-Key verhindert doppelte Weiterleitung.
+      db.exec(`CREATE TABLE IF NOT EXISTS payment_routes (
+        id TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), order_id TEXT NOT NULL REFERENCES orders(id),
+        kind TEXT NOT NULL CHECK (kind IN ('courier','tip')), user_id TEXT NOT NULL, destination_org TEXT,
+        amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+        status TEXT NOT NULL CHECK (status IN ('pending','created','failed','reversed')),
+        provider_ref TEXT, idempotency_key TEXT NOT NULL UNIQUE, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, next_try_at INTEGER,
+        test INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX IF NOT EXISTS payment_routes_order ON payment_routes(order_id)');
+      db.exec('CREATE INDEX IF NOT EXISTS payment_routes_open ON payment_routes(status, next_try_at)');
+      // Eingegangene Webhooks (nur die ID, Stand wird immer bei Mollie abgefragt) – erkennt doppelte Meldungen, dient der Nachverfolgung
+      db.exec(`CREATE TABLE IF NOT EXISTS mollie_webhooks (
+        id TEXT PRIMARY KEY, resource_id TEXT NOT NULL, received_at INTEGER NOT NULL,
+        processed_at INTEGER, status_seen TEXT, result TEXT, error TEXT)`);
+      db.exec('CREATE INDEX IF NOT EXISTS mollie_webhooks_resource ON mollie_webhooks(resource_id, received_at)');
+      // Erstattungen (Plan A) bekommen die Mollie-Erstattung dazu; reverse_routing = Geld beim Kurier zurückholen
+      // (nur bei endgültig entschiedener „Verantwortung Kurier“, Eigentümer 22.12.2026)
+      addCols(db, 'order_refunds', ['provider_ref TEXT', 'provider_status TEXT', 'reverse_routing INTEGER NOT NULL DEFAULT 0']);
+      // Trinkgeld: eigene kleine Zahlung, 100 % an den Kurier, Mollie-Gebühr trägt BringMove (Eigentümer 22.12.2026)
+      addCols(db, 'order_tips', ['provider TEXT', 'provider_ref TEXT', 'mollie_status TEXT', 'checkout_url TEXT']);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

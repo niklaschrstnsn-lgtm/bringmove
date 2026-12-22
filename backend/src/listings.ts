@@ -18,6 +18,7 @@ import { withoutTrade } from './trade.ts';
 import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
+import { assertPayoutAccount } from './courierpay.ts';
 
 export const MAX_ACTIVE_LISTINGS = 5;
 const SIZE_RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -181,6 +182,7 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
   });
   app.post('/api/driver/listings', async req => {
     const a = requireAuth(req, 'driver'); assertVerified(a.userId);
+    assertPayoutAccount(a.userId); // Mollie: nur mit fertigem Auszahlungskonto (courierpay.ts)
     // Festpreis-Angebote zeigen Fahrzeug und Ladefläche – nur mit Auto
     if (!hasCar(one('SELECT modes FROM drivers WHERE user_id = ?', a.userId) ?? {})) fail(409, 'car_only', 'Festpreis-Angebote gibt es nur mit Auto. Füge im Profil unter „Transportarten“ ein Auto hinzu.');
     // Dauerhaft angebotene Fahrten sind keine gelegentliche Mitnahme auf eigenen Wegen → nur gewerblich

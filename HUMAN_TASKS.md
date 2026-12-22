@@ -21,6 +21,15 @@ Status: Offen · In Bearbeitung · Wartet auf Eigentümer · Erledigt · Nicht m
 - **Schon fertig (Testmodus):** Zahlung, Zurückhalten bis zum Erhalt, Erstattung, Verkäufer-Auszahlungskonto und Auszahlung (`sellerpay.ts`), Fahrerverdienst. Mit Mollie wird nur der Anbieter getauscht (`PAYMENT_PROVIDER=mollie`).
 - **Status:** Wartet auf Eigentümer
 
+- **Einrichtung Schritt für Schritt (22.12.2026).** Passwörter, IBAN, Ausweis und Schlüssel gibst nur du ein – nie in den Chat.
+  1. **Konto:** https://www.mollie.com/dashboard/signup → Geschäftskonto für BringMove anlegen, Prüfung (Unternehmensdaten, Ausweis, Geschäftskonto-IBAN) abschließen.
+  2. **Connect for Marketplaces + Delayed Routing beantragen:** Split-Zahlungen sind nicht von Haus aus an. Im Dashboard den Support/Partner-Manager anschreiben bzw. das Antragsformular aus der Mollie-Doku („Splitting payments“) ausfüllen. Ausdrücklich nennen: Marktplatz, *Delayed Routing* (Freigabe erst nach Lieferung), Bezahlarten Karte, Apple Pay, Google Pay, Klarna/PayPal nur falls möglich.
+  3. **Diese Fragen gleich mitschicken:** (a) Können Kuriere als Privatperson ohne Gewerbe aufgenommen werden? Reicht ein Kleingewerbe/Einzelunternehmen? (b) Wir ziehen beim Buchen ein und teilen erst nach dem Übergabe-PIN auf (bis 14 Tage) – passt das als Delayed Routing? (c) Wer trägt die Gebühr bei voller Erstattung? (d) Was passiert mit Beträgen, die nach 90 Tagen nicht aufgeteilt sind? (e) Wann bekommen Kuriere nach der Weiterleitung ihr Geld?
+  4. **OAuth-App anlegen** (für die Kurierkonten): im Mollie-Dashboard **Developers → Your apps → Create application**. Name „BringMove“, Beschreibung „Auszahlungen für Kuriere und Transportunternehmen“, Redirect-URL **`https://bringmove.de/api/mollie/oauth/callback`** (wird in Schritt 3 gebaut), Logo und Markenfarbe #1353D4 für das gemeinsame Onboarding. Speichern → du siehst **Client ID** (beginnt mit `app_`) und **Client Secret**.
+  5. **Test-API-Schlüssel:** Developers → API keys → **Test API key** (beginnt mit `test_`) kopieren.
+  6. **In Render eintragen** (https://dashboard.render.com/web/srv-dcbhu8e1egvs7394r3g0/env): `MOLLIE_API_KEY` = der **test_**-Schlüssel, `MOLLIE_CLIENT_ID`, `MOLLIE_CLIENT_SECRET`. **`PAYMENT_PROVIDER` noch NICHT auf `mollie` stellen** – sonst ist Buchen gesperrt, bis Schritt 4 fertig ist. Ein `live_`-Schlüssel lässt den Server absichtlich nicht starten (Echtgeld-Sperre).
+  7. Mir Bescheid geben („Mollie-Test ist eingetragen“) – ohne die Werte.
+
 ### H-02 · Hosting: Render.com (entschieden 06.12.2026)
 - **Priorität:** hoch
 - **Warum:** Ohne Server keine echten Nutzer. Das Backend braucht einen Node-Prozess mit dauerhaftem Speicher (SQLite-Datei + Upload-Ordner).

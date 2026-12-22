@@ -19,6 +19,7 @@
 import { config } from './config.ts';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { fail } from './domain.ts';
+import { paymentIsTest } from './mollie.ts';
 
 export type PaymentStatus = 'authorized' | 'captured' | 'released' | 'refunded';
 
@@ -42,8 +43,10 @@ const stripeProvider: Provider = {
   release: () => fail(503, 'payment_unavailable', 'Zahlungsanbieter nicht eingerichtet.'),
   refund: () => fail(503, 'payment_unavailable', 'Zahlungsanbieter nicht eingerichtet.'),
 };
-const mollieProvider: Provider = { ...stripeProvider, name: 'mollie' }; // vorbereitet, noch nicht angeschlossen
-// Unbekannte oder nicht angeschlossene Anbieter fallen NIE stillschweigend auf Testgeld zurück
+/* Mollie: Grundlage steht (mollie.ts), die Bezahlseite beim Buchen kommt in Schritt 4 – bis dahin 503 wie bisher.
+ * `test` richtet sich nach dem Schlüssel (test_… = Testzahlung), damit „Testzahlung“ mit einem Mollie-Testschlüssel sichtbar bleibt. */
+const mollieProvider: Provider = { ...stripeProvider, name: 'mollie', get test() { return paymentIsTest('mollie'); } };
+// Unbekannte Anbieter lassen den Server gar nicht erst starten (paymentConfigProblem in mollie.ts, Prüfung in server.ts)
 export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : config.paymentProvider === 'mollie' ? mollieProvider : testProvider);
 
 /** Aufteilung eines Auftrags (vorbereitet für Mollie Connect, Split nach der Übergabe-PIN):

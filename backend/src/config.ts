@@ -91,8 +91,16 @@ export const config = {
   orsKey: env.ORS_API_KEY ?? '',
   /** Nur Browser-Demo: Fahrt wird simuliert, weil Kunde und Fahrer im selben Browser sind (kein echtes GPS) */
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
-  /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */
-  paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
+  /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld), 'mollie' (Mollie Connect, in Arbeit) oder 'stripe' (abgelehnt, gesperrt).
+   *  Unbekannte Werte lassen den Server nicht starten (mollie.ts, paymentConfigProblem). */
+  paymentProvider: (env.PAYMENT_PROVIDER ?? 'test').trim() || 'test',
+  /** Mollie Connect (Eigentümer 22.12.2026): Schlüssel nur in Render eintragen. test_… = Testmodus, live_… nur nach freigegebenem
+   *  Live-Switch (sonst startet der Server nicht). clientId/clientSecret gehören zur OAuth-App für die Kurierkonten (Schritt 3). */
+  mollie: {
+    apiKey: (env.MOLLIE_API_KEY ?? '').trim(),
+    clientId: (env.MOLLIE_CLIENT_ID ?? '').trim(),
+    clientSecret: (env.MOLLIE_CLIENT_SECRET ?? '').trim(),
+  },
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),
   /** AGB veröffentlicht? Nicht im Vorstart (LAUNCH_MODE=waitlist) und nicht bei „offen ohne AGB“ (open) → keine AGB-Zustimmung.
