@@ -86,7 +86,8 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
 
   // Kunde: Übergabe-Code freigeben
   await login(page, kunde);
-  await page.getByText('Kommode', { exact: true }).last().click();
+  await expect(page.getByText('Dein Kurier ist da', { exact: true }).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Code zeigen').click();
   await page.getByRole('checkbox', { name: 'Der Gegenstand ist vollständig.' }).last().click({ timeout: 5000 });
   await page.getByRole('checkbox', { name: 'Ich habe keine Schäden festgestellt.' }).last().click();
   await btn(page, 'Code anzeigen').click();

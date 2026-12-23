@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, queryClient, useSession, useNotificationToasts } from '@/lib/session';
 import { Intro } from '@/components/Intro';
 import { ContactGate } from '@/components/ContactGate';
+import { LivePopups } from '@/components/LivePopups';
 import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
 import { useLocationSharing } from '@/lib/location';
@@ -32,6 +33,7 @@ function Root() {
   if (!ready || !fonts) return null; // natives Startbild bleibt sichtbar
   return <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#fff' }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+    {!intro && <LivePopups />}
     <ContactGate />
     <TermsGate />
     {intro && <Intro onDone={done} />}

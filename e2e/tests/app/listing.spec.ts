@@ -47,6 +47,9 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
 
   // Fahrer: Nachricht lesen, Buchung bestätigen
   await login(page, fahrer);
+  // Der Kunde wartet auf die Bestätigung → einmaliges Fenster (LivePopups)
+  await expect(page.getByText('Neue Direktbuchung', { exact: true }).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Später').click();
   await inbox(page, 'Nachrichten');
   await expect(page.getByText(/Passt mein Gegenstand\?/).filter({ visible: true }).first()).toBeVisible();
   await back(page);

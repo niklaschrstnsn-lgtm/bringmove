@@ -47,7 +47,8 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 **Wartet auf ein Ja des Eigentümers:**
 - **Tragen im Angebot und kleines Kundenprofil** (PR #165, gemergt und ausgerollt 23.12.2026): siehe `CLAUDE.md`. **Neue Tabelle `offer_carry`** (Migration `2026-12-23-03-offer-carry`), bestehende Tabellen unverändert.
-- **Nachrichten und Benachrichtigungen: ruhigere Gestaltung, Ton, Handy-Mitteilungen** (Branch `design/nachrichten`, 23.12.2026): siehe `CLAUDE.md`. Keine Migration, keine geänderten Endpunkte. Nach dem Ausrollen auf einem echten Handy prüfen: Mitteilungen einschalten, App schließen, im Support-Chat aus der Konsole antworten.
+- **Nachrichten und Benachrichtigungen: ruhigere Gestaltung, Ton, Handy-Mitteilungen** (PR #167, gemergt und ausgerollt 23.12.2026; Mitteilung auf dem Handy des Eigentümers angekommen): siehe `CLAUDE.md`. Keine Migration, keine geänderten Endpunkte.
+- **Fünf Pop-ups** (Branch `design/popups`, 23.12.2026): „Dein Kurier ist da“, „Neue Direktbuchung“ und drei Nachfragen, siehe `CLAUDE.md`. Nur App, keine Migration, keine geänderten Endpunkte. Klicktest `e2e/tests/app/popups.spec.ts`.
 - **Alle Aufträge sichtbar, Festpreis für jede Transportart, Regeln beim Autowechsel** (PR #166, gemergt und ausgerollt 23.12.2026): siehe `CLAUDE.md`. **Neue Tabelle `listing_mode`** (Migration `2026-12-23-04-listing-mode`), bestehende Tabellen unverändert.
 - **Gründe beim Stornieren und Bewerten** (PR #163 gemergt, Deploy macht der Eigentümer): siehe `CLAUDE.md`. **Neue Tabelle `order_cancellations`** (Migration `2026-12-23-02-order-cancellations`), bestehende Tabellen unverändert.
 - **Kein Wunschpreis mehr und ruhige Fenster von unten** (PR #162 gemergt und ausgerollt): siehe `CLAUDE.md`. Nur App, Website-Texte, Entwürfe und Tests, Backend unverändert.

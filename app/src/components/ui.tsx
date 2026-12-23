@@ -315,9 +315,13 @@ export function CodeShow({ code }: { code: string }) {
 /* ---------- Sheet & Toast ---------- */
 /** Fenster von unten: Die Abdunklung liegt fest über dem ganzen Bildschirm und blendet nur ein, allein das weiße Fenster bewegt sich.
  *  (Mit animationType="slide" fuhr sie als blauer Balken mit hoch – Meldung Eigentümer 23.12.2026.) */
+/** Offene Fenster zählen: Ein Fenster, das von selbst kommt (LivePopups), legt sich nie über ein anderes */
+let openSheets = 0;
+export const sheetsOpen = () => openSheets > 0;
 export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { mounted, overlay, panel } = useSheetMotion(visible);
+  useEffect(() => { if (!visible) return; openSheets++; return () => { openSheets--; }; }, [visible]);
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents={visible ? 'auto' : 'none'}>
