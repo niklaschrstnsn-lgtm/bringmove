@@ -10,7 +10,7 @@ Stand: 22.12.2026 · Vorgabe des Eigentümers · Branch `design/neues-app-design
 - **Eine Zahlung über BringMove:** Lieferpreis + 2,99 € Servicegebühr. Vom Lieferpreis gehen 8 % Provision ab. Trinkgeld geht zu 100 % an den Kurier.
 - Kuriere legen Preise und Festpreis-Angebote selbst fest. Ablehnen hat keine Nachteile.
 - Private Kuriere: immer „auf eigenem Weg / Kostenteilung“. Nie mit „ohne Gewerbe Geld verdienen“ werben.
-- Nicht „geprüfte Kuriere“, sondern sagen, was geprüft wird: Ausweis und Selfie, bei Auto auch Führerschein und Fahrzeug.
+- Nicht „geprüfte Kuriere“, sondern sagen, was geprüft wird: Ausweis und Selfie, bei Auto auch das Fahrzeug. Den Führerschein bestätigt der Kurier nur, er wird nicht geprüft.
 
 ## 1. Onboarding, letzter Schritt („Wie lieferst du?“) – `driver/onboarding.tsx`
 **Infobox:**

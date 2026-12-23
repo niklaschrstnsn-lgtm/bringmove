@@ -10,7 +10,7 @@ const S = [['Was Kuriere sehen', 'Vor der Bestätigung nur Stadtteil, Größe, Z
   ['Chat', 'Ein automatischer Filter hält Telefonnummern, E-Mail-Adressen, Links und Bankdaten zurück, solange nicht bezahlt ist.'],
   ['Pflichtfotos', 'Fotos zeigen nur den Gegenstand – keine Personen, Hausnummern oder Kennzeichen. Sie dienen ausschließlich der Klärung von Schäden.'],
   ['Live-Standort', 'Kuriere können ihren Standort freiwillig für einen einzelnen Auftrag teilen, nur zwischen Abholung und Ankunft am Lieferort. Der Kunde sieht ihn auf etwa 100 Meter gerundet. Es gibt keinen Verlauf, die letzte Position wird danach gelöscht. Beenden geht jederzeit. Die Karte lädt Kartenbilder von OpenStreetMap.'],
-  ['Prüfunterlagen', 'Ausweisfotos, Führerschein und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung. Ausweis-Rückseite und Führerschein löschen wir 30 Tage nach der Freigabe, den Rest mit deinem Konto. Nicht eingereichte Fotos verschwinden nach 24 Stunden.'],
+  ['Prüfunterlagen', 'Ausweisfotos und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung. Die Ausweis-Rückseite löschen wir 30 Tage nach der Freigabe, den Rest mit deinem Konto. Nicht eingereichte Fotos verschwinden nach 24 Stunden.'],
   ['Speicherdauer', 'Gelesene Benachrichtigungen bleiben 90 Tage sichtbar.']];
 
 /** Datenauskunft (DSGVO Art. 15/20): JSON vom Server holen und als Datei speichern bzw. teilen */

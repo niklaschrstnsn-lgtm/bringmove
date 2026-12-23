@@ -32,7 +32,7 @@ export default function ListingDetail() {
     <Screen header={<HeaderSub title="Angebot" />}
       footer={isCustomer && !l.mine ? <View style={{ gap: 4 }}>
         <Button label={`Für ${money(l.price)} buchen`} disabled={!l.bookable} onPress={book} />
-        <LinkBtn label={token ? 'Kurier anschreiben' : 'Anmelden und Kurier anschreiben'} onPress={contact} />
+        <LinkBtn label={token ? 'Frage stellen' : 'Anmelden und Frage stellen'} onPress={contact} />
       </View> : undefined}>
       {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: '#EEF1F6' }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
       <T w="bold" size={22} color={C.navy}>{l.title}</T>

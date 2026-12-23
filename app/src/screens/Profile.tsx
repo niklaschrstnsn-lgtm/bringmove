@@ -14,9 +14,11 @@ import { ContactCheck } from '@/components/ContactCheck';
 import { CheckLine } from '@/components/CheckLine';
 import { Soon } from '@/components/Soon';
 import { HintCard } from '@/components/HintCard';
+import { IdentityNotice } from '@/components/IdentityNotice';
+import { LimitBar } from '@/components/PrivateLimit';
 
 export default function Profile() {
-  const { token, me, logout, dropDraft } = useSession();
+  const { token, me, logout, dropDraft, switchProfile } = useSession();
   const termsLive = useTermsLive();
   const { run, busy, error } = useAction();
   const [sheet, setSheet] = useState<'logout' | 'delete' | 'avatar' | null>(null);
@@ -64,6 +66,7 @@ export default function Profile() {
       </List>
       {group('Konto')}
       <List>
+        {me && (me.profiles?.length ?? 0) > 1 && <Row icon={me.role === 'driver' ? 'user' : 'wheel'} label={me.role === 'driver' ? 'Auch als Kunde nutzen' : 'Zurück zum Kurierprofil'} onPress={() => { const to = me.role === 'driver' ? 'customer' : 'driver'; void run(() => switchProfile(to), { title: to === 'customer' ? 'Du nutzt jetzt dein Kundenprofil' : 'Du nutzt jetzt dein Kurierprofil', text: to === 'customer' ? 'Zurück geht es unter Profil → Konto.' : undefined }).then(ok => { if (ok) router.replace(to === 'customer' ? '/customer' : '/driver'); }); }} />}
         <Row icon="logout" label="Abmelden" onPress={() => setSheet('logout')} />
         {me?.role === 'admin'
           ? <View style={{ padding: 16 }}><T size={13.5} color={C.muted}>Dieses Konto ist ein Zugang zur BringMove-Konsole und lässt sich nicht in der App löschen. Ein Inhaber kann es in der Konsole unter „Team“ deaktivieren.</T></View>
@@ -103,6 +106,7 @@ export default function Profile() {
           right={<T w="semibold" size={14} color={C.blue}>{me.bio ? 'Ändern' : 'Hinzufügen'}</T>} />
       </Card>
       <ContactCheck me={me} what={d ? 'Angebote abzugeben und Geld zu bekommen' : 'zu buchen'} />
+      <IdentityNotice me={me} />
       {d?.hint && <HintCard hint={d.hint} />}
       <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
       {!d ? <>
@@ -153,6 +157,13 @@ export default function Profile() {
             <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Lieferfahrten zu und bekommt die Auszahlung.</T>
           </Card>
         </>}
+        {d.privateLimit && <>
+          <T w="bold" size={18} color={C.navy}>Privat ohne Gewerbe</T>
+          <Card padded onPress={() => router.push('/driver/private')} accessibilityLabel="Stand der Jahresgrenze und Gewerbe hinzufügen" style={{ gap: 10 }}>
+            <LimitBar l={d.privateLimit} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="semibold" size={14.5} color={C.blue}>{d.privateLimit.request?.status === 'pending' ? 'Gewerbenachweis wird geprüft' : 'Gewerbe hinzufügen'}</T><Icon name="right" size={18} /></View>
+          </Card>
+        </>}
         <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
         <Card onPress={() => router.push('/driver/area')}>
           <Row icon="pin" label={<View style={{ gap: 2 }}><T size={15.5}>{d.workArea?.baseDistrict ?? 'Kein fester Standort'}</T><T size={13.5} color={C.muted}>{`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`}</T></View>} right={<Icon name="right" size={18} />} />
@@ -194,7 +205,7 @@ export default function Profile() {
         <Card padded style={{ gap: 10 }}>
           <CheckLine label="Ausweis" state={d.checks.id} />
           <CheckLine label="Live-Selfie" state={d.checks.selfie} />
-          {d.checks.vehicle && <CheckLine label="Führerschein & Fahrzeug" state={d.checks.vehicle} />}
+          {d.checks.vehicle && <CheckLine label="Fahrzeug" state={d.checks.vehicle} />}
           {['incomplete', 'rejected'].includes(d.verification) && !me.employer && <Button label="Unterlagen einreichen" kind="outline" onPress={() => router.push('/driver/onboarding')} />}
           {d.lastSelfieAt && d.checks.selfie !== 'missing' && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={20} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}
         </Card>

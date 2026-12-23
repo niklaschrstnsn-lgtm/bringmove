@@ -113,7 +113,7 @@ test('Festpreis: Profilbild ist als Foto schon eingesetzt; Nachrichten zeigen de
   await verifyCustomer(page);
   await tap(page, 'Kurier-Angebote durchstöbern');
   await tap(page, 'Botengang mit Bild');
-  await btn(page, 'Kurier anschreiben').click();
+  await btn(page, 'Frage stellen').click();
   await btn(page, 'Ist morgen noch frei?').click();
   await expect(page.getByText('Ist morgen noch frei?').filter({ visible: true }).first()).toBeVisible();
   await back(page); await back(page);

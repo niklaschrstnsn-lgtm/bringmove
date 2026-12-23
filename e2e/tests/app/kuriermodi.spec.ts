@@ -20,7 +20,7 @@ test('Kunde sieht den Richtwert, privater Kurier sieht Fahrtkosten-Richtwert, gi
   await onboardDriver(page, 'none'); // nur Auto, Kostenteilung
   await goOnline(page);
   await page.getByText('Stehlampe', { exact: true }).last().click();
-  await expect(page.getByText(/^Private Mitnahme: Deine Fahrtkosten .* nur ein Richtwert/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/^Deine reinen Fahrtkosten .* nur ein Richtwert/).filter({ visible: true })).toBeVisible();
   await expect(btn(page, 'Angebot abgeben')).toBeEnabled();
   await btn(page, 'Nutzer/Auftrag melden').click();
   await page.getByRole('radio', { name: 'Unzulässiger Inhalt' }).filter({ visible: true }).click();

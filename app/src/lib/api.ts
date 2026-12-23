@@ -105,8 +105,11 @@ export type Role = 'customer' | 'driver' | 'admin';
 export type Hint = { id: string; year: number; stage: number; title: string; text: string };
 export type Me = {
   homeAddress?: { street: string; zip: string; district: string; floor: number; elevator: boolean } | null;
-  id: string; role: Role; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
+  /** role = gerade genutztes Profil; Kurierkonten haben zusätzlich ein Kundenprofil */
+  id: string; role: Role; profiles?: Role[]; email: string; firstName: string; lastName: string; middleName: string | null; initials: string;
   accountType: 'customer' | 'driver' | 'company' | 'admin'; emailVerified: boolean;
+  /** Ausweis vom Team angefordert (nur bei Auffälligkeiten) */
+  identityRequest?: { reason: string; at: number } | null;
   /** AGB müssen (noch einmal) bestätigt werden – TermsGate */
   termsRequired?: boolean;
   /** Eingangssperre: noch offene Bestätigungen (ContactGate); null = Konto darf in die App */
@@ -123,7 +126,7 @@ export type Me = {
   phone: string | null; phoneVerified: boolean; /** false = Demo ohne Bestätigung */ contactCheck?: boolean; identityStatus: 'none' | 'pending' | 'verified' | 'rejected'; birthDate: string | null;
   settings: { updates: boolean; reminders: boolean; emails?: boolean }; registration: { steps: number; done: number };
   addresses: Address[]; unreadNotifications: number; unreadMessages: number;
-  driver?: { /** Offener Hinweis zu Gewerbe/Steuern */ hint?: Hint | null; verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; /** Prüfstand je Unterlage (backend/src/kyc.ts) – für Anzeigen immer diesen nehmen */ checks: { id: CheckState; selfie: CheckState; vehicle: CheckState | null }; lastSelfieAt: number | null; online: boolean; /** Laufende Freigabe des Live-Standorts */ locationSharing?: { orderId: string; title: string; since: number } | null; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
+  driver?: { /** Privat ohne Gewerbe: Stand im Kalenderjahr; null = keine Grenze */ privateLimit?: { year: number; rides: number; amount: number; maxAmount: number; reached: boolean; near: boolean; request: { status: 'pending' | 'rejected'; reason: string | null; at: number } | null } | null; /** Offener Hinweis zu Gewerbe/Steuern */ hint?: Hint | null; verification: 'incomplete' | 'pending' | 'verified' | 'rejected' | 'suspended'; rejectReason: string | null; caseId: string | null; selfieStatus: 'ok' | 'due' | 'checking'; /** Prüfstand je Unterlage (backend/src/kyc.ts) – für Anzeigen immer diesen nehmen */ checks: { id: CheckState; selfie: CheckState; vehicle: CheckState | null }; lastSelfieAt: number | null; online: boolean; /** Laufende Freigabe des Live-Standorts */ locationSharing?: { orderId: string; title: string; since: number } | null; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; vehicle: { type: string | null; plate: string | null; area: string | null; name?: string | null; model?: string | null; custom?: string | null; cargo?: string | null; fits?: 'XS' | 'S' | 'M' | 'L' | null }; workArea?: { baseZip: string | null; baseDistrict: string | null; radiusKm: number; notifyOffline: boolean }; availability?: Schedule & { summary: string }; rating: number | null; ratingCount: number; completedRides: number; accountType?: 'individual' | 'company' | 'employee'; teamSize?: number; trade?: { status: 'registered' | 'later' | 'none'; courierStatus?: 'private_cost_sharing' | 'commercial' | null; proofUploaded: boolean; insuranceConfirmed: boolean; dutiesConfirmed?: boolean } | null };
 };
 export type CheckState = 'missing' | 'checking' | 'ok' | 'rejected' | 'due';
 export type Company = {
@@ -195,6 +198,8 @@ export type Listing = {
 export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; carryWanted?: boolean; carryTo?: CarryPledge | null; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; /** Gesprächspartner (null = Support, Marktplatz) */ person?: { avatarUrl: string | null; initials: string } | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
+/** Fertige Nachrichten für diese Unterhaltung; null = freier Text. locked = Chat für dieses Konto gesperrt */
+export type Replies = { replies: string[] | null; locked: boolean };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };

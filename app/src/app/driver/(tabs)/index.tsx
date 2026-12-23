@@ -15,6 +15,8 @@ import { useAction, useNow } from '@/lib/hooks';
 import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
+import { IdentityNotice } from '@/components/IdentityNotice';
+import { LimitNotice } from '@/components/PrivateLimit';
 import { ContactCheck } from '@/components/ContactCheck';
 import { TradeUploadCard } from '@/components/TradeInfo';
 import { PushCard } from '@/components/PushCard';
@@ -170,6 +172,7 @@ export default function DriverHome() {
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
+    {me && <LimitNotice me={me} />}{me && <IdentityNotice me={me} />}
     {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben und Geld zu bekommen" />}
     <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
   </>;
@@ -186,7 +189,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch – mit Auto auch Führerschein und Fahrzeugdaten –. Danach prüft unser Team deine Angaben.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
+  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch und gib bei Auto dein Fahrzeug an. Danach prüft unser Team deine Angaben.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Kurierprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>
@@ -202,9 +205,9 @@ export default function DriverHome() {
     <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}
       <Card padded style={{ borderWidth: 2, borderColor: C.blue, gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="clock" size={30} color={C.blue} /><T w="bold" size={18} color={C.navy}>Deine Prüfung läuft</T></View>
-        <T>{`Wir prüfen gerade deinen Ausweis und dein Selfie${d.checks.vehicle ? ', deinen Führerschein und deine Fahrzeugdaten' : ''}.`} Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
+        <T>{`Wir prüfen gerade deinen Ausweis${d.checks.vehicle ? ',' : ' und'} dein Selfie${d.checks.vehicle ? ' und deine Fahrzeugdaten' : ''}.`} Das dauert meist <T w="bold">1–2 Werktage</T>.</T>
         <View style={{ height: 1, backgroundColor: C.line }} />
-        {[['pending', 'Ausweis eingereicht'], ['pending', 'Live-Selfie eingereicht'], ...(d.checks.vehicle ? [['pending', 'Führerschein und Fahrzeugdaten eingereicht']] : []), ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Private Mitnahme – Beteiligung an den Fahrtkosten'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
+        {[['pending', 'Ausweis eingereicht'], ['pending', 'Live-Selfie eingereicht'], ...(d.checks.vehicle ? [['pending', 'Fahrzeugdaten eingereicht']] : []), ...(d.trade ? [d.trade.proofUploaded ? ['ok', 'Gewerbeanmeldung hochgeladen'] : d.trade.status === 'none' ? ['ok', 'Privat ohne Gewerbe, bis 250 € im Jahr'] : ['pending', 'Gewerbeanmeldung fehlt noch']] : [])].map(([i, t]) => <View key={t} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name={i as any} size={24} color={i === 'ok' ? C.green : C.slate} /><T size={16}>{t}</T></View>)}
       </Card>{me && <TradeUploadCard me={me} />}<TrustCard title="Sicher & zuverlässig" /></Home>
   );
   if (d.checks.selfie !== 'ok') return (

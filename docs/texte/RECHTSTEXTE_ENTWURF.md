@@ -40,7 +40,7 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
 
 1. Die Nutzung setzt ein Konto voraus. Angaben müssen wahr und aktuell sein; jede Person darf nur ein Konto haben.
 2. Auftraggeber und Kuriere bestätigen E-Mail-Adresse und Handynummer, bevor sie verbindlich buchen, Angebote abgeben oder Geld ausgezahlt bekommen. Kuriere durchlaufen eine Prüfung
-   (Ausweis, Live-Selfie, bei Auto Führerschein und Fahrzeug), die das BringMove-Team von Hand vornimmt.
+   (Ausweis, Live-Selfie, bei Auto das Fahrzeug), die das BringMove-Team von Hand vornimmt.
 3. Zugangsdaten sind geheim zu halten. Bei Verdacht auf Missbrauch ist BringMove sofort zu informieren.
 
 ### § 4 Regeln für Auftraggeber
@@ -189,7 +189,7 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 | Konto | Name, E-Mail, Handynummer (bestätigt per SMS), Passwort (gehasht), optional Profilbild und „Über mich“ | Art. 6 Abs. 1 lit. b |
 | Anmeldung mit Google / Apple | Nur wenn genutzt: Google-/Apple-ID und E-Mail; das Google-Skript wird auf Login/Registrierung geladen | lit. b; ⚠ Offen: Laden des Google-Skripts vor dem Klick (siehe unten) |
 | Transportaufträge | Adressen, Zeitfenster, Fotos des Gegenstands, Name/Telefon des Verkäufers, Abhol-/Übergabecodes, Pflichtfotos | lit. b; für Verkäuferdaten lit. f |
-| Kurierprüfung | Ausweis, Führerschein, Live-Selfie, Gewerbenachweis – privat gespeichert, nur Team mit Recht `documents.read`; Ausweis-Rückseite/Führerschein 30 Tage nach Freigabe gelöscht | lit. b, lit. c |
+| Kurierprüfung | Ausweis, Live-Selfie, Gewerbenachweis – privat gespeichert, nur Team mit Recht `documents.read`; Ausweis-Rückseite 30 Tage nach Freigabe gelöscht | lit. b, lit. c |
 | Live-Standort der Kuriere | Nur wenn der Kurier ihn für einen einzelnen Auftrag einschaltet, nur zwischen Abholung und Ankunft. Letzte Position auf ca. 100 m gerundet, kein Verlauf; gelöscht beim Ende (Ankunft, Zustellung, Storno, Problem, offline, Abmelden, Widerruf, spätestens nach 6 h). Empfänger: nur der Kunde dieses Auftrags; Team und Firmenkonto haben keinen Zugriff. Nachweis der Einwilligung (Zeit, Textfassung, Grund des Endes) ohne Ort – **Aufbewahrungsfrist offen**. Kartenbilder kommen von OpenStreetMap (IP-Adresse des Betrachters); OpenRouteService erhält die gerundete Position nur, wenn der Schlüssel eingerichtet ist (AVV nötig) | lit. a (Einwilligung, jederzeit widerrufbar) – anwaltlich prüfen |
 | Bestätigungen / Widerruf | Häkchen (Gewerbe/Steuern, Versicherung, keine Anstellung) mit Textfassung, Zeitpunkt und Status; gelesene Hinweise; Widerrufs-Zustimmung | lit. c, lit. f |
 | Zahlung und Auszahlung | [Mollie B.V., Amsterdam] – noch nicht angebunden; heute Testmodus ohne Zahlungsdaten. Kuriere: Kontoinhaber und IBAN (verschlüsselt gespeichert) | lit. b |

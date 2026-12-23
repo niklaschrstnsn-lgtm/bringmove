@@ -2,6 +2,7 @@ import { DetailRows } from '@/components/RequestDetails';
 import { useState } from 'react';
 import { ContractNotice } from '@/components/ContractNotice';
 import { PayoutBreakdown, ReportButton } from '@/components/Legal';
+import { LimitNotice, leftOf } from '@/components/PrivateLimit';
 import { ContactCheck } from '@/components/ContactCheck';
 import { Image, Linking, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,7 +44,7 @@ function JobBody({ o }: { o: Order }) {
   const fit = o.fitModes ?? [];
   const [mode, setMode] = useState<Mode | undefined>(() => (o.myOffer?.mode && fit.includes(o.myOffer.mode) ? o.myOffer.mode : fit[0]) ?? undefined);
   const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
-  // Private Mitnahme: unverbindlicher Richtwert für die reinen Fahrtkosten (keine Preisvorgabe)
+  // Privat ohne Gewerbe: unverbindlicher Richtwert für die reinen Fahrtkosten (keine Preisvorgabe)
   const guide = o.priceHint?.costGuide ?? null;
   const mine = o.myOffer, pending = mine?.status === 'pending';
   // Wunschpreis gibt es nur noch bei älteren Anfragen (seit 23.12.2026 nennt immer der Kurier den Preis)
@@ -52,12 +53,14 @@ function JobBody({ o }: { o: Order }) {
   const [counter, setCounter] = useState(() => wish == null || (pending && mine?.kind === 'counter'));
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
+  const limit = me?.driver?.privateLimit ?? null; // privat ohne Gewerbe (components/PrivateLimit.tsx)
+  const full = !taken && !pending && !!limit?.reached;
   const blocked = !taken && !pending ? o.fitWhy ?? null : null; // ansehen ja, anbieten nein
   const p = price;
   if (o.direct?.waiting && !taken) return <DirectBooking o={o} />;
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
-      footer={!taken && online && !blocked ? <>
+      footer={!taken && online && !blocked && !full ? <>
         <ContractNotice variant="offer" />
         {!counter && wish != null ? <>
           <Button label={pending && mine?.kind === 'accept' ? 'Angaben aktualisieren' : `Auftrag annehmen (${money(wish)})`} loading={busy} onPress={() => send({ accept: true }, { title: pending ? 'Angebot aktualisiert' : 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />
@@ -98,15 +101,16 @@ function JobBody({ o }: { o: Order }) {
         {o.customer && !o.assignedTo && <Button label="Zur Lieferfahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
         {!!blocked && <CannotOffer why={blocked} />}
+        {full && !blocked && me && <LimitNotice me={me} />}
         {me && !me.employer && !blocked && <ContactCheck me={me} what="Angebote abzugeben" />}
         {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>{mine!.kind === 'accept' ? 'Zum Wunschpreis angenommen: ' : 'Dein Angebot: '}<T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
-        {blocked ? null : !online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
+        {blocked || full ? null : !online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
           {wish != null && <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="bold" size={24} color={C.navy}>{money(wish)}</T></View>
             {!counter && <PayoutBreakdown price={wish} />}
           </View>}
-          {guide != null && <Info>{`Private Mitnahme: Deine Fahrtkosten für diese Strecke liegen bei etwa ${money(guide)} (${money(o.priceHint?.perKm ?? 0)} je km). Das ist nur ein Richtwert – die Kostenteilung vereinbarst du selbst. Nimm den Gegenstand auf einem Weg mit, den du ohnehin fährst. Willst du mit Gewinn liefern, brauchst du ein Gewerbe.`}</Info>}
+          {guide != null && <Info>{`Deine reinen Fahrtkosten für diese Strecke liegen bei etwa ${money(guide)} (${money(o.priceHint?.perKm ?? 0)} je km). Das ist nur ein Richtwert, den Preis legst du selbst fest.`}</Info>}
           {counter && <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{wish != null ? 'Dein Gegenangebot' : pending ? 'Angebot ändern' : 'Dein Angebot'}</T>{guide == null && <T size={13} color={C.muted}>Richtwert: {lo}–{hi} €</T>}</View>
           <T size={13} color={C.muted}>{`${o.priceHint?.km != null ? `Strecke ca. ${String(o.priceHint.km).replace('.', ',')} km (Luftlinie) · ` : ''}Den Preis legst du frei fest.`}</T>
@@ -117,6 +121,7 @@ function JobBody({ o }: { o: Order }) {
           </Card>
           {guide == null && <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable accessibilityRole="button" accessibilityState={{ selected: p === v }} key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 8, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>}
           <PayoutBreakdown price={p} />
+          {limit && <T size={13} color={C.muted}>{`Privat ohne Gewerbe: noch ${money(leftOf(limit))} in diesem Jahr frei.`}</T>}
           </>}
           {fit.length > 1 && <><T w="bold" size={16} color={C.navy}>Womit lieferst du?</T>
             <ChoiceChips options={fit.map(m => ({ value: m, label: MODE_LABEL[m] }))} value={mode ?? fit[0]} onChange={setMode} /></>}

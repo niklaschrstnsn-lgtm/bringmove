@@ -39,7 +39,7 @@ const STEPS: Record<'driver' | 'company', string[]> = {
   company: ['Konto', 'Firma & Unterlagen', 'Prüfung', 'Startklar'],
 };
 const CHECK_TEXT: Record<'driver' | 'company', string> = {
-  driver: 'Im nächsten Schritt brauchen wir Geburtsdatum, wie du unterwegs bist, Ausweis und ein Live-Selfie – mit Auto auch Führerschein und Fahrzeug. Vor- und Nachname müssen mit deinem Ausweis übereinstimmen. Unser Team prüft alles von Hand.',
+  driver: 'Im nächsten Schritt brauchen wir Geburtsdatum, wie du unterwegs bist, Ausweis und ein Live-Selfie – mit Auto auch dein Fahrzeug. Vor- und Nachname müssen mit deinem Ausweis übereinstimmen. Unser Team prüft alles von Hand.',
   company: 'Im nächsten Schritt brauchen wir Anschrift, Steuer- und Registerdaten, die Gewerbeanmeldung und den Ausweis des Ansprechpartners. Ausgezahlt wird auf ein Konto deines Unternehmens. Unser Team prüft alles von Hand.',
 };
 

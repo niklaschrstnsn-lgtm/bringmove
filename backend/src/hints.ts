@@ -17,7 +17,7 @@ type Kind = 'private' | 'commercial' | 'company';
 
 export function hintText(kind: Kind, stage: number): { title: string; text: string } {
   const trade = kind === 'private'
-    ? 'Privat möglich sind gelegentliche Mitnahmen auf eigenen Wegen gegen reine Fahrtkostenbeteiligung. Wer regelmäßig oder mit Gewinn liefert, braucht in der Regel ein Gewerbe. Du kannst deinen Status jederzeit ändern lassen – schreib uns dafür im Support-Chat.'
+    ? 'Privat ohne Gewerbe gehen gelegentliche Lieferfahrten bis 250 € im Kalenderjahr. Wer regelmäßig oder mit Gewinn liefert, braucht in der Regel ein Gewerbe. Ein Gewerbe kannst du jederzeit im Profil hinzufügen.'
     : kind === 'commercial' ? 'Bewahre deine Belege aus der App für deine Steuer auf. Ob du Umsatzsteuer ausweisen musst, hängt von deinen gesamten Einnahmen ab.'
       : 'Die Belege zu euren Aufträgen findet ihr unter „Meine Einnahmen“.';
   const tax = 'BringMove kann gesetzlich verpflichtet sein, deine Jahressummen an das Bundeszentralamt für Steuern zu melden. Vor einer Meldung informieren wir dich.';

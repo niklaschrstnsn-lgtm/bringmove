@@ -29,6 +29,8 @@ type Ctx = {
   /** Mit Apple: wie Google; den Namen liefert Apple nur beim ersten Mal an die App (data.firstName/lastName) */
   apple: (credential: string, data?: Record<string, any>) => Promise<Me | { needsSignup: true; email: string; firstName: string; lastName: string }>;
   logout: () => Promise<void>;
+  /** Kurierkonto: zwischen Kurier- und Kundenprofil wechseln (gleiches Konto) */
+  switchProfile: (to: 'customer' | 'driver') => Promise<Me>;
   toast: Toast; showToast: (t: Exclude<Toast, null>) => void; hideToast: () => void;
   /** Wartende Anfrage (Gast oder noch nicht bestätigtes Konto): wird nach Anmeldung/Bestätigung veröffentlicht */
   draft: Draft | null; saveDraft: (d: Draft | null) => Promise<void>;
@@ -55,15 +57,20 @@ function targetOf(link?: Link): string | undefined {
   const map: Record<string, string> = {
     'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile',
-    driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie',
+    driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie', 'driver/private': '/driver/private', identity: '/identity',
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
   return map[link.screen];
 }
+/** Vom SessionProvider gesetzt: Benachrichtigungen des anderen Profils wechseln vor dem Öffnen dorthin */
+let changeProfile: ((to: 'customer' | 'driver') => Promise<Me>) | null = null;
 export function linkTo(link?: Link) {
   const target = targetOf(link);
-  if (target) router.push(target as any);
+  if (!target) return;
+  const me = queryClient.getQueryData<Me>(['me']), to = target.startsWith('/driver') ? 'driver' : target.startsWith('/customer') ? 'customer' : null;
+  if (to && me && me.role !== to && me.profiles?.includes(to) && changeProfile) void changeProfile(to).then(() => router.push(target as any)).catch(() => {});
+  else router.push(target as any);
 }
 
 async function registerPush() {
@@ -112,6 +119,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
   const google = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/google', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
   const apple = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/apple', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
+  const switchProfile = useCallback((to: 'customer' | 'driver') => post<{ token: string; user: Me }>('/me/profile', { profile: to }).then(finish), []);
+  useEffect(() => { changeProfile = switchProfile; return () => { changeProfile = null; }; }, [switchProfile]);
   const logout = useCallback(async () => { await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
   useEffect(() => {
@@ -144,14 +153,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const dropDraft = useCallback(async (id?: string) => { await writeSaved(saved.filter(d => d.owner !== myId || (!!id && d.id !== id))); }, [saved, myId, writeSaved]);
 
   return (
-    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, google, apple, logout, toast, showToast, hideToast, draft, saveDraft, savedDrafts, keepDraft, dropDraft }}>
+    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, google, apple, logout, switchProfile, toast, showToast, hideToast, draft, saveDraft, savedDrafts, keepDraft, dropDraft }}>
       {children}
     </SessionCtx.Provider>
   );
 }
 
 /** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
-const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
+const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|identity|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
 
 /** Diese Meldungen öffnen ein Fenster (components/LivePopups.tsx). Dort zusätzlich still: Buchen und Bezahlen, Angebot abgeben, Navigation, Übergabe und Formulare */
 export const POPUP_TYPES = ['at_dropoff', 'direct_booking'];

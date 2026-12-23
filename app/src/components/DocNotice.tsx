@@ -4,10 +4,9 @@ import { View } from 'react-native';
 import { Icon, T } from './ui';
 import { C } from '@/lib/theme';
 
-type Doc = 'id' | 'license' | 'selfie' | 'trade';
+type Doc = 'id' | 'selfie' | 'trade';
 const TEXT: Record<Doc, { why: string; gone: string }> = {
   id: { why: 'Wir prüfen, wer du bist und ob du mindestens 18 Jahre alt bist.', gone: 'Rückseite 30 Tage nach der Freigabe. Die Vorderseite brauchen wir für den Abgleich mit späteren Selfies, sie wird mit deinem Konto gelöscht.' },
-  license: { why: 'Wir prüfen, ob du mit dem Auto liefern darfst.', gone: 'Beide Seiten 30 Tage nach der Freigabe.' },
   selfie: { why: 'Wir vergleichen dein Gesicht mit dem Ausweisfoto.', gone: 'Mit deinem Konto.' },
   trade: { why: 'Wir prüfen deinen Gewerbenachweis.', gone: 'Mit deinem Konto.' },
 };

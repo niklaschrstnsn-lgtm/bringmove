@@ -25,15 +25,11 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await tap(page, 'Kurier-Angebote durchstöbern');
   await expect(page.getByText('42,99 €').filter({ visible: true }).first()).toBeVisible();
   await tap(page, 'Kleintransport Darmstadt');
-  await btn(page, 'Kurier anschreiben').click();
-  // Vor der bezahlten Buchung: Telefonnummern werden nicht zugestellt, der Text bleibt stehen
-  const box = page.getByLabel('Nachricht schreiben').filter({ visible: true }).last();
-  await box.fill('Ruf mich an: 0151 2345 6789');
-  await box.press('Enter');
-  await expect(page.getByText(/^Nicht gesendet: Telefonnummer erkannt/).filter({ visible: true })).toBeVisible();
-  await expect(box).toHaveValue('Ruf mich an: 0151 2345 6789');
-  await btn(page, 'Passt mein Gegenstand?').click();
-  await expect(page.getByText('Passt mein Gegenstand?').filter({ visible: true }).first()).toBeVisible();
+  await btn(page, 'Frage stellen').click();
+  // Transport-Chats: nur fertige Nachrichten, kein Textfeld (backend/src/chatreplies.ts)
+  await btn(page, 'Passt ein Sofa?').click();
+  await expect(page.getByLabel('Nachricht schreiben').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText('Passt ein Sofa?').filter({ visible: true }).first()).toBeVisible();
   await back(page);
 
   // Direkt buchen → nur dieser Fahrer sieht die Anfrage
@@ -51,7 +47,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await expect(page.getByText('Neue Direktbuchung', { exact: true }).filter({ visible: true })).toBeVisible();
   await btn(page, 'Später').click();
   await inbox(page, 'Nachrichten');
-  await expect(page.getByText(/Passt mein Gegenstand\?/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/Passt ein Sofa\?/).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await page.getByText('Start', { exact: true }).filter({ visible: true }).last().click();
   await goOnline(page);
