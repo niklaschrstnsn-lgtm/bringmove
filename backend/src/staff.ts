@@ -1,6 +1,7 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import { openHandover, answerHandover } from './supportbot.ts';
 import { endSharingOf } from './location.ts';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -394,6 +395,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
   });
 
   /* ===== Support-Chat ===== */
+  const HO_RANK = (t: { handover: { priority: string } | null }) => (!t.handover ? 0 : t.handover.priority === 'urgent' ? 3 : t.handover.priority === 'high' ? 2 : 1);
   function supportThreads(staffId: string | null) {
     const rows = all(`SELECT m.thread, MAX(m.created_at) at FROM messages m WHERE m.thread LIKE 'support:%' AND m.sender_id IS NOT NULL GROUP BY m.thread ORDER BY at DESC LIMIT 200`);
     return rows.map(r => {
@@ -401,15 +403,15 @@ export function registerStaffRoutes(app: FastifyInstance) {
       const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? AND system = 0 ORDER BY created_at DESC LIMIT 1', r.thread)!;
       const read = staffId ? one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', staffId, r.thread)?.last_read_at ?? 0 : 0;
       const u = one('SELECT role FROM users WHERE id = ?', uid);
-      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id, unread: !!last.sender_id && last.created_at > read };
-    });
+      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id, unread: !!last.sender_id && last.created_at > read, handover: openHandover(uid) };
+    }).sort((x, y) => HO_RANK(y) - HO_RANK(x)); // Übergaben vom Assistenten zuerst, dringende ganz oben
   }
   app.get('/api/staff/chats', async req => supportThreads(requireStaff(req, 'chats.read').userId));
   app.get('/api/staff/chats/:uid', async req => {
     const s = requireStaff(req, 'chats.read'); const thread = `support:${P(req).uid}`;
     one('SELECT 1 FROM users WHERE id = ?', P(req).uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
     if (s.userId) run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', s.userId, thread, now());
-    return { user: { id: P(req).uid, name: name(P(req).uid) }, messages: all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, fromUser: !!m.sender_id, system: !!m.system, at: m.created_at })) };
+    return { user: { id: P(req).uid, name: name(P(req).uid) }, handover: openHandover(P(req).uid), messages: all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, fromUser: !!m.sender_id, system: !!m.system, at: m.created_at })) };
   });
   app.post('/api/staff/chats/:uid', async req => {
     const s = requireStaff(req, 'chats.write'); const uid = P(req).uid;
@@ -417,6 +419,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     if (u!.role === 'admin') fail(400, 'validation', 'Mitarbeiterkonten haben keinen Support-Chat.');
     const body = str(B(req), 'body', { max: 1000 });
     postMessage(`support:${uid}`, null, body);
+    answerHandover(uid); // Mitarbeiter hat übernommen
     notify(uid, { type: 'message', title: 'BringMove Support', body: body.slice(0, 120), link: { screen: 'chat', params: { thread: `support:${uid}` } } });
     if (s.userId) run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', s.userId, `support:${uid}`, now());
     audit(s, 'Support-Nachricht gesendet', uid, null);

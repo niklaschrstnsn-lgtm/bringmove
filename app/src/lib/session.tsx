@@ -151,7 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 /** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
-const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/kontakt|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
+const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
 
 /** Neues (Benachrichtigung oder Chat-Nachricht) mit Ton melden und als Toast anzeigen (für Web/ohne Push) – Toast nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
 export function useNotificationToasts() {
