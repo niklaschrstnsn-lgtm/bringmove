@@ -28,6 +28,7 @@ import { refundTransport, orderMoney, refundStats } from './refunds.ts';
 import { unlockCode } from './orders.ts';
 import { itemsOut } from './items.ts';
 import { needOut } from './vehicleneed.ts';
+import { expressOut } from './express.ts';
 import { createToken, consumeToken, sendSafe, templates, deviceLabel } from './email.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
@@ -613,6 +614,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       // Mehrere Gegenstände: Liste mit Abhak-Stand (items.ts)
       items: itemsOut(o!),
       vehicleNeed: needOut(o!),
+      express: expressOut(o!.id),
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id', o!.id),
       offers: all('SELECT driver_id, price_cents, status, created_at FROM offers WHERE order_id = ? ORDER BY created_at', o!.id).map(f => ({ driver: name(f.driver_id), priceCents: f.price_cents, status: f.status, at: f.created_at })),
       tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };

@@ -3,8 +3,9 @@
  * - Neue Anfragen und wieder frei gewordene Aufträge werden nur Fahrern im Umkreis gemeldet:
  *   online immer, offline nur wenn „auch offline benachrichtigen“ eingeschaltet ist –
  *   und nur, wenn Tag und Zeitfenster zur Verfügbarkeit des Fahrers passen (availability.ts). */
-import { all, one, run, type Row } from './db.ts';
-import { place, km, fail } from './domain.ts';
+import { all, one, run, now, type Row } from './db.ts';
+import { place, km, fail, hm } from './domain.ts';
+import { expressOf } from './express.ts';
 import { notify } from './messaging.ts';
 import { config } from './config.ts';
 import { fitsSchedule } from './availability.ts';
@@ -35,13 +36,16 @@ export const inRadius = (d: Row, o: Row) => { const x = distanceKm(d, o); return
 /** Fahrer im Umkreis über eine neue oder wieder freie Anfrage informieren */
 export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: string | null) {
   const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
+  // Sofort-Transport (express.ts): nur solange die Angebotsfrist läuft
+  const express = expressOf(o.id);
+  if (express && now() >= express.offer_deadline_at) return;
   for (const d of drivers) {
     if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
     if (!fittingModes(d, o, tripKmOf(o)).length) continue; // passt nicht zu Transportart/Fahrzeug
     const dist = distanceKm(d, o);
     notify(d.user_id, {
       type: 'new_request',
-      title: kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
+      title: express ? `Sofort-Transport in deiner Nähe – Angebote bis ${hm(express.offer_deadline_at)} Uhr` : kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
       body: `${o.title}${o.assembly && o.assembly !== 'none' ? ' · mit Montage' : ''} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}`,
       link: { screen: 'driver/job', params: { id: o.id } }, orderId: o.id,
       ...(o.image ? { image: `${config.publicUrl}/uploads/${o.image}` } : {}),

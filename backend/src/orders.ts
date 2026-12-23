@@ -28,6 +28,7 @@ import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
+import { expressFrom, saveExpress, expressOut, expressOf, assertExpressOffer, assertExpressAccept } from './express.ts';
 import { needFrom, saveNeed, needOut, looseNeed } from './vehicleneed.ts';
 import { itemsFrom, isMulti, itemsTitle, largestSize, piecesIn, itemsHintEur, saveItems, itemRows, itemsOut, requireChecked, markChecked } from './items.ts';
 
@@ -55,11 +56,26 @@ export function driverPublic(uid: string) {
 }
 
 /** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */
+/** Sofort-Transport: ohne Angebot nach 15 Minuten oder nach dem 2-Stunden-Fenster vorbei */
+function expressOver(orderId: string): boolean {
+  const x = expressOf(orderId);
+  if (!x) return false;
+  const t = now();
+  if (t >= x.window_end_at) return true;
+  return t >= x.offer_deadline_at && !one(`SELECT 1 FROM offers WHERE order_id = ? AND status = 'pending'`, orderId);
+}
 export function expireOrders() {
-  const open = all(`SELECT id, win_date, win_slot FROM orders WHERE status = 'open'`);
-  for (const o of open) if (slotEnd(o.win_date, o.win_slot) < now()) {
+  const open = all(`SELECT id, customer_id, title, win_date, win_slot FROM orders WHERE status = 'open'`);
+  for (const o of open) {
+    const express = expressOver(o.id);
+    if (!express && slotEnd(o.win_date, o.win_slot) >= now()) continue;
     run(`UPDATE orders SET status = 'expired' WHERE id = ?`, o.id);
     run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), o.id);
+    // Sofort-Transport ohne (angenommenes) Angebot: Kunde erfährt es sofort und kann eine normale Anfrage stellen
+    if (express) {
+      event(o.id, 'Sofort-Anfrage beendet – kein Angebot angenommen');
+      notify(o.customer_id, { orderId: o.id, type: 'express_expired', title: 'Kein Sofort-Kurier gefunden', body: `Für „${o.title}“ kam kein Sofort-Transport zustande. Stell die Anfrage gern mit einem Zeitfenster neu.`, link: { screen: 'customer/order', params: { id: o.id } } });
+    }
     emitOrder(o.id, 'expired');
   }
 }
@@ -88,11 +104,14 @@ export function orderView(o: Row, auth: Auth) {
   const delay = one(`SELECT new_time, reason, status, created_at FROM delays WHERE order_id = ? ORDER BY created_at DESC LIMIT 1`, o.id);
   const ratings = all('SELECT from_role, stars, comment FROM ratings WHERE order_id = ?', o.id);
   const afterPickup = ['in_transit', 'at_dropoff', 'delivered'].includes(o.status);
+  const express = expressOut(o.id);
   const base: Record<string, any> = {
     id: o.id, title: o.title, category: o.category, size: o.size, value: o.value_cents ? o.value_cents / 100 : null,
     image: uploadUrl(o.image), photos: photos(o.id, 'listing'),
     status: o.status, reopened: !!o.reopened, createdAt: o.created_at,
-    window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
+    window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: express?.label ?? `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
+    // Sofort-Transport (express.ts): 2-Stunden-Fenster und Angebotsfrist – null bei normalen Anfragen
+    express,
     pickup: { district: o.pickup_district, zip: o.pickup_zip },
     drop: { district: o.drop_district, zip: o.drop_zip },
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
@@ -252,8 +271,10 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const seller = str(b, 'sellerName', { optional: true, max: 80 });
   const sellerPhoneRaw = str(b, 'sellerPhone', { optional: true, max: 40 });
   const sellerPhone = sellerPhoneRaw ? normPhone(sellerPhoneRaw) : '';
-  const date = str(b, 'date'), slot = str(b, 'slot');
-  if (!slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
+  // Sofort-Transport: Termin ergibt sich aus der Uhrzeit (heute, nächste 2 Stunden), sonst wie bisher das gewählte Zeitfenster
+  const ex = expressFrom(b, !!b.listingId);
+  const date = ex ? ex.date : str(b, 'date'), slot = ex ? ex.slot : str(b, 'slot');
+  if (!ex && !slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
   const weight = weightFrom(b.weight), ad = adUrl(b.adUrl);
   const assembly = assemblyFrom(b, category);
@@ -274,10 +295,11 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
     if (isMulti(items)) saveItems(oid, items);
     if (need) saveNeed(oid, need);
+    if (ex) saveExpress(oid, ex);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Preis von ${offerPrice(listing.price_cents)}`);
-    } else event(oid, 'Anfrage veröffentlicht');
+    } else event(oid, ex ? 'Sofort-Anfrage veröffentlicht (Angebote 15 Minuten, Lieferung in 2 Stunden)' : 'Anfrage veröffentlicht');
   });
   if (listing) notifyDirectBooking(listing, oid, title, slot);
   // sonst: Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
@@ -307,6 +329,7 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Rec
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   requireWithdrawalConsent(b);
   if (o.status !== 'open') fail(409, 'state', 'Für diese Anfrage wurde bereits ein Angebot angenommen.');
+  assertExpressAccept(orderId);
   const f = one(`SELECT * FROM offers WHERE id = ? AND order_id = ?`, offerId, orderId);
   if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
   if (slotTaken(f!.driver_id, o.win_date, o.win_slot, o.id)) {
@@ -472,6 +495,7 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   assertCanWork(auth.userId);
   const o = getOrder(orderId);
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
+  assertExpressOffer(orderId);
   if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');
   if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt.');
   const fits = fittingModes(driverRow(auth.userId)!, o, tripKm(o));
