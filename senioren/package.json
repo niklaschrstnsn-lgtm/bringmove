@@ -1,0 +1,17 @@
+{
+  "name": "bringmove-senioren-demo",
+  "private": true,
+  "type": "module",
+  "description": "Eigenständige Senioren-Demo von BringMove (nur Kunden). Getrennt von app/ und backend/.",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "test": "node --test test/ki-server.test.mjs && node test/pruefung.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1"
+  }
+}
