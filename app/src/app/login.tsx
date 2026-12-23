@@ -89,7 +89,8 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
           <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>
           <ErrorText>{err}</ErrorText>
           <Button label="Anmelden" onPress={submit} loading={busy} disabled={!email || !pw} />
-          <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '' } })} />
+          {/* Registrieren steht auf der Startseite; nur wer gerade eine Anfrage als Gast abschickt, braucht den Weg hier, sonst ginge die wartende Anfrage verloren */}
+          {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
           <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'center' }}><T w="semibold" size={15} color={C.blue} style={{ textDecorationLine: 'underline' }}>Hilfe & Support</T></Pressable>
           {isDemo() && <DemoReset />}
         </View>
