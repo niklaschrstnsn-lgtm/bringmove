@@ -103,8 +103,7 @@ export async function verifyCustomer(page: Page, phone: string | null = null, { 
 
 export async function login(page: Page, mail: string) {
   await tap(page, 'Anmelden');
-  // Auswahl „Schön, dass du wieder da bist!“ – Anmeldeformular ist für Kunden und Kuriere gleich
-  await page.getByRole('button', { name: 'Als Kunde weiter' }).filter({ visible: true }).last().click();
+  // Eine Anmeldung für alle: die App erkennt am Konto, ob Kunde oder Kurier
   await fill(page, 'E-Mail', mail);
   await fill(page, 'Passwort', PASSWORD);
   await btn(page, 'Anmelden').click();
