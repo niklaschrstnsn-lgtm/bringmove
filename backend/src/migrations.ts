@@ -590,6 +590,15 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-22-02-snippet-refund',
     up: db => { db.prepare('UPDATE canned_responses SET body = replace(body, ?, ?)').run('Die vorgemerkte Zahlung wird dann freigegeben.', 'Du bekommst dann den vollen Betrag zurück.'); },
   },
+  {
+    // Support-Assistent ohne KI (supportbot.ts): Übergaben an einen Mitarbeiter mit Thema und Dringlichkeit
+    id: '2026-12-23-01-support-handovers',
+    up: db => {
+      db.exec(`CREATE TABLE support_handovers (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), topic TEXT NOT NULL, order_id TEXT,
+        priority TEXT NOT NULL DEFAULT 'normal', created_at INTEGER NOT NULL, answered_at INTEGER)`);
+      db.exec('CREATE INDEX support_handovers_user ON support_handovers(user_id, answered_at)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

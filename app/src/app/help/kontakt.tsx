@@ -39,6 +39,9 @@ export default function HelpContact() {
 
   return (
     <HelpScreen title="Kontakt aufnehmen" sub={sub}>
+      <HelpNote icon="headset" title="Schneller geht’s mit dem Assistenten" text="Er kennt den Stand deiner Aufträge und holt bei Bedarf einen Mitarbeiter dazu.">
+        <Button small kind="outline" label="Support-Assistent öffnen" onPress={() => router.push('/help/assistent')} />
+      </HelpNote>
       <T w="bold" size={16} color={C.navy}>Anliegen auswählen *</T>
       <Select label="Anliegen" icon="headset" value={reason} options={CONTACT_REASONS.map(r => ({ value: r, label: r }))} onChange={setReason} />
 

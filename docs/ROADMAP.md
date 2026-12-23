@@ -36,7 +36,7 @@ Grundsatz: Erst ein **sicherer, kleiner Pilot in Darmstadt** (Kleintransporte; W
 1. ✅ Support-Konsole mit Rollen, Tickets, Audit (30.11.2026)
 2. Passwort vergessen / E-Mail bestätigen in der App → liegt beim Feature-Chat; nach Merge auf main prüfen.
 3. ✅ Belegansicht für Kunden und Fahrer (30.11.2026) (Auftragsbeleg ohne Zahlungsfunktion: Preis, Provision, Leistung, Datum) – Grundlage für spätere Rechnungen.
-4. ✅ KI-freie Support-Hilfe: Textbausteine (06.12.2026) und automatische Einordnung nach Fall-Typ und Text (`triage.ts`, 06.12.2026).
+4. ✅ KI-freie Support-Hilfe: Textbausteine (06.12.2026) und automatische Einordnung nach Fall-Typ und Text (`triage.ts`, 06.12.2026). Support-Assistent mit Übergabe an einen Mitarbeiter (`supportbot.ts`, 23.12.2026, Draft-PR).
 5. ✅ Konsole: Statistik-Seite (Aufträge/Tag, Umsatz, Provision, Stornoquote, Ø Bewertung) aus vorhandenen Daten.
 6. ✅ Moderation: Bewertung ausblenden (mit Begründung, Audit), Nutzer sperren/entsperren.
 
