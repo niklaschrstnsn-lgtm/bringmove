@@ -12,6 +12,7 @@ import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import { Glyph, type IconName } from './Icon';
 import { Soon } from './Soon';
 import { DraftCard } from './DraftCard';
+import { SavedDrafts } from './SavedDrafts';
 import { RunningOrders } from './Start';
 import { HOME_BG, HomeHero, HomeSheet, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
@@ -199,6 +200,7 @@ export function CustomerHome() {
 
         <NextTask active={running} unrated={unrated} />
         {!!running.length && <RunningOrders orders={running} />}
+        <SavedDrafts />
 
         <RequestList onOpen={art => open(art ? { art } : undefined)} />
         <RequestSearch onBook={book} />

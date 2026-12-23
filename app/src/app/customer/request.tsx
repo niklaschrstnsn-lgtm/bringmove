@@ -10,14 +10,14 @@ import { Glyph, type IconName } from '@/components/Icon';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
 import { QuickTiles, QUICK, autoTitle, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
 import { C, R } from '@/lib/theme';
-import { useSession, refreshAll } from '@/lib/session';
+import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
 import { VehicleNeedPicker, effectiveNeed, NEED_LABEL } from '@/components/VehicleNeed';
 import { ItemsEditor, itemsTitle, itemLine, largestSize, piecesIn, type ItemIn } from '@/components/Items';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName, dmy } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 
@@ -90,7 +90,10 @@ const KIND: Record<string, Partial<Req>> = {
 };
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string }>();
+  const { savedDrafts } = useSession();
+  // Entwurf nur beim Öffnen lesen: Nach dem Veröffentlichen oder Löschen ist er weg, die Seite aber noch kurz sichtbar
+  const [saved] = useState(() => savedDrafts.find(d => d.id === params.draft));
   const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
   // Direktbuchung über ein Fahrer-Angebot (Festpreis)
   const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
@@ -99,7 +102,7 @@ export default function RequestWizard() {
   const purchase = useQuery({ queryKey: ['market-purchase', params.purchase], queryFn: () => get<Purchase>(`/market/purchases/${params.purchase}`), enabled: !!params.purchase });
   if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard step0={Number(params.step ?? 1)} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} />;
+  return <Wizard step0={Number(params.step ?? 1)} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -110,8 +113,8 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
-function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
-  const { token, me, draft, saveDraft, showToast } = useSession();
+function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }: { step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
+  const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
   const home = me?.homeAddress;
   // Geschäfte → Kunden: freigegebenes Händlerprofil (Geschäftsadresse übernehmen, an einen Empfänger liefern)
   const biz = useQuery({ queryKey: ['market-business'], queryFn: () => get<BusinessOwn>('/market/business'), enabled: !!token, retry: false });
@@ -120,9 +123,14 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
   const sched = listing?.schedule;
   const slotsOn = (day: string) => availableSlots(dayToDate(day)).filter(s => fitsSchedule(sched, dayToDate(day), s));
   const firstDay = DAYS.find(d => slotsOn(d).length) ?? 'Morgen';
+  // Entwurf von einem anderen Tag oder mit abgelaufener Zeit: „Morgen“ meint jetzt einen anderen Tag → Tag und Zeit neu wählen lassen
+  const [oldTime] = useState(() => !!saved && (dmy(saved.at) !== dmy(Date.now()) || (!!saved.data.slot && !slotsOn(saved.data.day).includes(saved.data.slot))));
+  // Nur wenn die wartende Anfrage hier geöffnet wurde, darf Speichern oder Verwerfen sie ablösen
+  const [fromWaiting] = useState(() => !saved && !from && !purchase && !item && !(ad && adGuess(ad)) && !title?.trim() && !(art && KIND[art]) && !!draft);
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: '' };
+    if (saved) return { ...base, ...(saved.data as Req), ...(oldTime ? { day: firstDay, slot: '', express: undefined } : {}) };
     if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: from.value != null ? String(from.value).replace('.', ',') : '', pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
       sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}),
       weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '',
@@ -156,7 +164,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
     ...(need !== 'any' ? { vehicleNeed: need } : {}),
     ...(r.multi && r.items?.length ? { items: r.items.map(i => ({ quantity: i.quantity, size: i.size })) } : {}) };
   const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
-  const [step, setStep] = useState(step0);
+  const [step, setStep] = useState(saved ? Math.min(saved.step, oldTime ? 3 : 4) : step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -221,17 +229,34 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
     } catch (e) { showToast({ title: e instanceof ApiError ? e.message : 'Foto konnte nicht hinzugefügt werden.' }); }
   }
 
+  // Nur bei normalen Anfragen: Festpreis-Buchung und Marktplatz-Kauf hängen an einem Angebot, das sich ändern kann
+  const canKeep = !listing && !purchase;
+  async function keep() {
+    // Gäste: Die Anfrage liegt schon auf dem Gerät und steht auf der Startseite
+    if (!token) { await saveDraft(r); setDiscard(false); showToast({ title: 'Entwurf gespeichert', text: 'Du findest ihn auf der Startseite.' }); router.dismissTo('/'); return; }
+    // Hochgeladene Fotos liegen auf dem Server, die Kopie auf dem Gerät wäre nur groß
+    const res = await keepDraft({ ...r, photos: r.photos.map(p => p.id && p.url ? { id: p.id, url: p.url } : p) }, step, saved?.id);
+    if (res !== 'ok') { setDiscard(false); showToast(res === 'full' ? { title: `Du hast schon ${MAX_DRAFTS} Entwürfe`, text: 'Lösche zuerst einen auf der Startseite.' } : { title: 'Entwurf konnte nicht gespeichert werden.', text: 'Deine Eingaben sind noch da.' }); return; }
+    if (fromWaiting) await saveDraft(null);
+    setDiscard(false); showToast({ title: 'Entwurf gespeichert', text: 'Du findest ihn auf der Startseite und unter Aufträge.' }); router.dismissTo('/customer');
+  }
+  async function throwAway() {
+    if (saved) await dropDraft(saved.id); else await saveDraft(null);
+    setDiscard(false); router.dismissTo('/customer');
+  }
+
   async function next() {
     const e = errorsFor(r, step, slotsOn, zipPlaces);
     if (Object.keys(e).length) { setShowErr(true); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
-    if (me && me.registration.done < me.registration.steps) { await saveDraft(r); router.replace('/customer/verify'); return; }
+    if (me && me.registration.done < me.registration.steps) { await saveDraft(r); if (saved) await dropDraft(saved.id); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
     try {
       const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : {});
-      await saveDraft(null); await refreshAll();
+      if (saved) await dropDraft(saved.id); else await saveDraft(null);
+      await refreshAll();
       if (purchase) {
         showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
         router.back();
@@ -410,8 +435,11 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
         {!listing && <ContractNotice variant="request" />}
         {listing && me && <ContactCheck me={me} what="zu buchen" />}
       </>}
-      <Sheet visible={discard} onClose={() => setDiscard(false)} title="Anfrage verwerfen?" actions={<><Button label="Verwerfen" kind="danger" onPress={async () => { await saveDraft(null); setDiscard(false); router.dismissTo('/customer'); }} /><Button label="Weiter bearbeiten" kind="outline" onPress={() => setDiscard(false)} /></>}>
-        <T>Deine Eingaben gehen verloren.</T>
+      <Sheet visible={discard} onClose={() => setDiscard(false)} title={saved ? 'Entwurf schließen?' : canKeep ? 'Anfrage schließen?' : 'Anfrage verwerfen?'} actions={<>
+        {canKeep && <Button label={saved ? 'Änderungen speichern' : 'Als Entwurf speichern'} onPress={keep} />}
+        <Button label={saved ? 'Entwurf löschen' : 'Verwerfen'} kind="danger" onPress={throwAway} />
+        <Button label="Weiter bearbeiten" kind={canKeep ? 'link' : 'outline'} onPress={() => setDiscard(false)} /></>}>
+        <T>{canKeep ? 'Als Entwurf kannst du später weitermachen. Kuriere sehen ihn nicht.' : 'Deine Eingaben gehen verloren.'}</T>
       </Sheet>
       <Sheet visible={photoInfo} onClose={() => setPhotoInfo(false)} title="Warum Fotos?" actions={<Button label="Verstanden" onPress={() => setPhotoInfo(false)} />}>
         <T>Fotos helfen Kurieren, Größe und Gewicht besser einzuschätzen – so bekommst du passendere Angebote. Bitte nur den Gegenstand fotografieren.</T>
