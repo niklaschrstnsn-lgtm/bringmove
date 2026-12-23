@@ -56,7 +56,7 @@ function targetOf(link?: Link): string | undefined {
     'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile',
     driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie',
-    chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
+    chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`, shop: `/shops/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
   return map[link.screen];

@@ -7,6 +7,7 @@ import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Scr
 import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
+import { shopsLive } from '@/lib/shops';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
 import { dmy, floorLabel } from '@/lib/format';
@@ -41,6 +42,8 @@ export default function Profile() {
           <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
           <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
         </> : <Row icon="tag" label="Marktplatz" right={<Soon long />} />}
+        {shopsLive() && <Row icon="store" label="Läden aus der Region" onPress={() => router.push('/shops')} />}
+        {shopsLive() && <Row icon="briefcase" label="Mein Laden" onPress={() => router.push('/shop')} />}
       </List>
       {group('Einstellungen')}
       <List>

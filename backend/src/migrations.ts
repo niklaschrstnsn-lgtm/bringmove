@@ -700,6 +700,25 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX support_handovers_user ON support_handovers(user_id, answered_at)');
     },
   },
+  {
+    // Läden und Firmen (shops.ts): Ladenprofil, Katalog, Folgen, Bewertungen (Tarife/Abos baut eine andere Sitzung)
+    id: '2026-12-23-06-shops',
+    up: db => {
+      db.exec(`CREATE TABLE shops (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL UNIQUE REFERENCES users(id), name TEXT NOT NULL, category TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '', street TEXT NOT NULL DEFAULT '', zip TEXT NOT NULL, city TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '',
+        hours TEXT NOT NULL DEFAULT '{}', logo_id TEXT, cover_id TEXT,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','hidden')), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX shops_zip ON shops(zip)');
+      db.exec(`CREATE TABLE shop_products (id TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '', price_cents INTEGER, image_id TEXT, available INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX shop_products_shop ON shop_products(shop_id)');
+      db.exec(`CREATE TABLE shop_follows (shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+        created_at INTEGER NOT NULL, PRIMARY KEY (shop_id, user_id))`);
+      db.exec(`CREATE TABLE shop_reviews (id TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id),
+        stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5), comment TEXT NOT NULL DEFAULT '', reply TEXT, reply_at INTEGER, created_at INTEGER NOT NULL, UNIQUE (shop_id, user_id))`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

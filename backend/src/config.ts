@@ -35,6 +35,8 @@ export const config = {
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
   /** E-Mail und Handynummer müssen bestätigt sein (terms.ts). Abschaltbar nur zum Ausprobieren in der Demo – im Live-Betrieb immer an */
   contactCheck: env.NODE_ENV === 'production' || env.CONTACT_CHECK !== 'off',
+  /** Läden (shops.ts): nur Vorschau in Demo, Entwicklung und Tests – im Live-Betrieb immer aus, bis der Eigentümer es freigibt */
+  shops: env.NODE_ENV !== 'production' && env.SHOPS !== 'off',
   /** Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App (terms.ts contactOpen, Eigentümer 22.12.2026).
    *  Im Live-Betrieb immer an; die älteren Backend-Tests schalten nur diese Eingangssperre ab (CONTACT_GATE=off) */
   contactGate: env.NODE_ENV === 'production' || (env.CONTACT_CHECK !== 'off' && env.CONTACT_GATE !== 'off'),
