@@ -13,6 +13,7 @@ import { QuickTiles, QUICK, autoTitle, More, FurnitureChips, Handling, handlingL
 import { C, R } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
+import type { Shop } from '@/lib/shops';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
@@ -91,7 +92,7 @@ const KIND: Record<string, Partial<Req>> = {
 };
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string }>();
   const { savedDrafts } = useSession();
   // Entwurf nur beim Öffnen lesen: Nach dem Veröffentlichen oder Löschen ist er weg, die Seite aber noch kurz sichtbar
   const [saved] = useState(() => savedDrafts.find(d => d.id === params.draft));
@@ -101,9 +102,11 @@ export default function RequestWizard() {
   const item = useQuery({ queryKey: ['market-item', params.item], queryFn: () => get<MarketItem>(`/market/items/${params.item}`), enabled: !!params.item });
   // Transport zu einem Marktplatz-Kauf (Verkäufer hat die Abholadresse freigegeben)
   const purchase = useQuery({ queryKey: ['market-purchase', params.purchase], queryFn: () => get<Purchase>(`/market/purchases/${params.purchase}`), enabled: !!params.purchase });
-  if ((params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
+  // Lieferung aus einem Laden: Ladenadresse als Abholung
+  const store = useQuery({ queryKey: ['shop', params.shop], queryFn: () => get<Shop>(`/shops/${params.shop}`), enabled: !!params.shop });
+  if ((params.shop && !store.data && !store.isError) || (params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard step0={Number(params.step ?? 1)} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} />;
+  return <Wizard step0={Number(params.step ?? 1)} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} store={store.data} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -114,7 +117,7 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
-function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }: { step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
+function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, store }: { store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
   const home = me?.homeAddress;
   // Geschäfte → Kunden: freigegebenes Händlerprofil (Geschäftsadresse übernehmen, an einen Empfänger liefern)
@@ -127,7 +130,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
   // Entwurf von einem anderen Tag oder mit abgelaufener Zeit: „Morgen“ meint jetzt einen anderen Tag → Tag und Zeit neu wählen lassen
   const [oldTime] = useState(() => !!saved && (dmy(saved.at) !== dmy(Date.now()) || (!!saved.data.slot && !slotsOn(saved.data.day).includes(saved.data.slot))));
   // Nur wenn die wartende Anfrage hier geöffnet wurde, darf Speichern oder Verwerfen sie ablösen
-  const [fromWaiting] = useState(() => !saved && !from && !purchase && !item && !(ad && adGuess(ad)) && !title?.trim() && !(art && KIND[art]) && !!draft);
+  const [fromWaiting] = useState(() => !saved && !from && !purchase && !item && !store && !(ad && adGuess(ad)) && !title?.trim() && !(art && KIND[art]) && !!draft);
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: '' };
@@ -143,6 +146,9 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
       return { ...withHome, purchaseId: purchase.id, title: it.title.slice(0, 80), category: MARKET_CAT[it.category] ?? 'Sonstiges', size: it.size, value: String(purchase.price).replace('.', ','),
         pickupStreet: pk.street, pickupZip: it.zip, pickupFloor: pk.floor, pickupElevator: pk.elevator, sellerName: purchase.other?.name ?? '', sellerPhone: '', noSellerPhone: false,
         notes: `Marktplatz-Kauf „${it.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(it.weight, withHome.helpers) }; }
+    // Laden-Profil: abgeholt wird im Laden, bezahlt wird die Ware dort
+    if (store?.delivery && store.street) return { ...withHome, kind: 'waren', category: '', size: '', details: { pickupPlace: 'shop' }, title: (title ?? '').slice(0, 80), pickupStreet: store.street, pickupZip: store.zip ?? '',
+      sellerName: store.name, sellerPhone: store.businessInfo?.phone ?? '', notes: `Abholung im Laden „${store.name}“. Die Ware ist direkt beim Laden bezahlt, nicht beim Kurier.` };
     // Marktplatz-Kauf: Artikel und Stadtteil des Verkäufers übernehmen
     if (item) return { ...withHome, title: item.title.slice(0, 80), category: MARKET_CAT[item.category] ?? 'Sonstiges', size: item.size, pickupZip: item.zip, sellerName: item.seller?.name ?? '',
       value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers) };

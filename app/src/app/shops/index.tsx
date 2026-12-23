@@ -1,0 +1,37 @@
+/* Läden vor Ort: suchen, nach Kategorie und Nähe, gefolgte Läden (vorerst aus: shopsLive in lib/shops.ts) */
+import { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { ChoiceChips, Empty, Field, HeaderSub, LinkBtn, Loading, Screen, Segmented, T } from '@/components/ui';
+import { ShopRow, ShopsSoon } from '@/components/ShopParts';
+import { ZipField } from '@/components/ZipField';
+import { C } from '@/lib/theme';
+import { get } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { shopsLive, type ShopList } from '@/lib/shops';
+
+function Shops() {
+  const { token, me } = useSession();
+  const [term, setTerm] = useState(''), [cat, setCat] = useState(''), [tab, setTab] = useState<'all' | 'mine'>('all'), [zip, setZip] = useState(me?.homeAddress?.zip ?? '');
+  const near = /^\d{5}$/.test(zip) ? zip : '';
+  const params = new URLSearchParams({ ...(term.trim() ? { q: term.trim() } : {}), ...(cat ? { cat } : {}), ...(near ? { zip: near } : {}), ...(tab === 'mine' ? { following: '1' } : {}) }).toString();
+  const q = useQuery({ queryKey: ['shops', params], queryFn: () => get<ShopList>(`/shops?${params}`), placeholderData: p => p });
+  const list = q.data?.shops ?? [];
+  return (
+    <Screen header={<HeaderSub title="Läden" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
+      {token && <Segmented options={[{ value: 'all', label: 'Alle Läden' }, { value: 'mine', label: 'Ich folge' }]} value={tab} onChange={setTab} />}
+      <Field icon="search" value={term} onChangeText={setTerm} placeholder="Laden oder Artikel suchen" />
+      <ZipField label="In der Nähe von (PLZ)" icon="pin" value={zip} onChange={setZip} mode="any" />
+      {q.data && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
+        <ChoiceChips options={[{ value: '', label: 'Alle' }, ...Object.entries(q.data.categories).map(([value, label]) => ({ value, label }))]} value={cat} onChange={setCat} /></ScrollView>}
+      {!q.data ? (q.isError ? <Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /> : <Loading />) : list.length ? <View>
+        <T size={13} color={C.muted}>{near ? 'Die nächsten Läden zuerst' : 'Neue Läden zuerst'}</T>
+        {list.map((s, i) => <ShopRow key={s.id} s={s} first={!i} />)}
+      </View> : tab === 'mine' ? <Empty icon="heart" title="Du folgst noch keinem Laden" text="Tippe in einem Laden auf „Folgen“, dann bekommst du seine Neuigkeiten." />
+        : <Empty icon="store" title="Keinen Laden gefunden" text="Versuche einen anderen Begriff oder eine andere Kategorie." />}
+      {token && <LinkBtn label="Du hast einen Laden? Zu „Mein Laden“" icon="store" size={14.5} onPress={() => router.push('/shops/mine' as any)} />}
+    </Screen>
+  );
+}
+export default function ShopsGate() { return shopsLive() ? <Shops /> : <ShopsSoon />; }

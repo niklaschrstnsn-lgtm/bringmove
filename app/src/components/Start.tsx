@@ -9,6 +9,7 @@ import { FadeIn } from './anim';
 import { C, shadow } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
+import { shopsLive } from '@/lib/shops';
 import type { Order } from '@/lib/api';
 import { useNow } from '@/lib/hooks';
 import { hm, short, greeting } from '@/lib/format';
@@ -197,7 +198,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     </Pressable>
   );
   const guest = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(marketLive() ? [item('tag', 'Marktplatz', () => router.push('/market'))] : []), item('login', 'Anmelden', () => router.push('/login')),
+    item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(marketLive() ? [item('tag', 'Marktplatz', () => router.push('/market'))] : []), ...(shopsLive() ? [item('store', 'Läden in deiner Nähe', () => router.push('/shops' as any))] : []), item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Kurier registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
     item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),

@@ -1,0 +1,271 @@
+/* Laden-Profile: Geschäfte vor Ort zeigen sich mit Profil, Öffnungszeiten, Artikeln und Neuigkeiten; andere folgen und bewerten.
+ *
+ * Grundlage ist das vom Team freigegebene Händlerprofil (business.ts, Impressum). Nur solange es freigegeben ist, ist der Laden sichtbar.
+ * Gekauft wird im Laden: Es gibt hier keine Bestellung und keine Zahlung. Eine Lieferung ist eine normale Transportanfrage.
+ * Bewerten darf jedes bestätigte Konto einmal je Laden, nicht den eigenen. Ein Einkauf wird nicht geprüft, das steht so in der App.
+ * In der App vorerst aus (shopsLive in app/src/lib/shops.ts). Eigene Tabellen, bestehende Abläufe bleiben unberührt. */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { one, all, run, id, now, type Row } from './db.ts';
+import { fail, str, place, km, shortName } from './domain.ts';
+import { requireAuth, type Auth } from './auth.ts';
+import { businessPublic, isApprovedBusiness } from './business.ts';
+import { requireVerifiedContact } from './terms.ts';
+import { contactFindings } from './contact.ts';
+import { notify } from './messaging.ts';
+import { throttle } from './ratelimit.ts';
+import { uploadUrl } from './orders.ts';
+import { requireStaff, audit } from './staff.ts';
+
+type Body = Record<string, any>;
+export const SHOP_CATEGORIES: Record<string, string> = {
+  blumen: 'Blumen & Geschenke', mode: 'Mode & Schuhe', moebel: 'Möbel & Wohnen', buecher: 'Bücher & Papier', elektronik: 'Elektronik', sport: 'Sport & Fahrrad',
+  drogerie: 'Drogerie & Schönheit', essen: 'Lebensmittel & Café', reparatur: 'Reparatur & Handwerk', sonstiges: 'Sonstiges',
+};
+/** Lebensmittel sind als Transport nicht erlaubt → kein „Liefern lassen“ */
+const NO_DELIVERY = ['essen'];
+export const SHOP_LIMITS = { articles: 10, postsPer30Days: 4 };
+const DAYS = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'] as const;
+const DAY_NAME: Record<string, string> = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
+type Hours = Partial<Record<(typeof DAYS)[number], [string, string][]>>;
+const DAY_MS = 86400_000;
+
+const B = (r: FastifyRequest) => (r.body ?? {}) as Body;
+const P = (r: FastifyRequest) => r.params as Record<string, string>;
+const optAuth = (r: FastifyRequest): Auth | null => { if (!r.headers.authorization) return null; try { return requireAuth(r); } catch { return null; } };
+const image = (pid?: string | null) => { const u = pid ? one('SELECT file FROM uploads WHERE id = ?', pid) : null; return u ? uploadUrl(u.file) : null; };
+const active = (uid: string) => !!one('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND blocked_at IS NULL', uid);
+const visible = (s: Row) => !!s.published && !s.hidden_at && active(s.user_id) && isApprovedBusiness(s.user_id);
+const ownShop = (uid: string) => one('SELECT * FROM shops WHERE user_id = ?', uid);
+const needShop = (uid: string) => ownShop(uid) ?? fail(409, 'no_shop', 'Bitte lege zuerst dein Laden-Profil an.');
+function publicShop(sid: string, viewer?: string) {
+  const s = one('SELECT * FROM shops WHERE id = ?', sid);
+  if (!s || (!visible(s) && s.user_id !== viewer)) fail(404, 'not_found', 'Diesen Laden gibt es nicht (mehr).');
+  return s!;
+}
+
+/* ---------- Öffnungszeiten ---------- */
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+function parseHours(v: unknown): Hours {
+  const out: Hours = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const d of DAYS) {
+    const list = (v as Body)[d]; if (!Array.isArray(list) || !list.length) continue;
+    if (list.length > 2) fail(400, 'hours', `${DAY_NAME[d]}: höchstens zwei Zeiten.`);
+    let last = -1;
+    out[d] = list.map(r => {
+      const [a, b] = Array.isArray(r) ? r.map(String) : [];
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(a ?? '') || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b ?? '')) fail(400, 'hours', `${DAY_NAME[d]}: Bitte Zeiten wie 09:00 angeben.`);
+      if (mins(a) >= mins(b) || mins(a) <= last) fail(400, 'hours', `${DAY_NAME[d]}: Die Zeiten passen nicht zusammen.`);
+      last = mins(b);
+      return [a, b] as [string, string];
+    });
+  }
+  return out;
+}
+/** Jetzt geöffnet? Rechnet in deutscher Zeit; ohne Angaben null */
+export function openState(h: Hours, ts = now()): { open: boolean; label: string } | null {
+  if (!DAYS.some(d => h[d]?.length)) return null;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ts).map(x => [x.type, x.value]));
+  const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday), t = Number(p.hour) * 60 + Number(p.minute);
+  const current = h[DAYS[day]]?.find(r => t >= mins(r[0]) && t < mins(r[1]));
+  if (current) return { open: true, label: `Geöffnet bis ${current[1]} Uhr` };
+  for (let i = 0; i < 8; i++) {
+    const r = h[DAYS[(day + i) % 7]]?.find(x => i > 0 || mins(x[0]) > t);
+    if (r) return { open: false, label: `Geschlossen, öffnet ${i === 0 ? 'heute' : i === 1 ? 'morgen' : DAY_NAME[DAYS[(day + i) % 7]]} um ${r[0]} Uhr` };
+  }
+  return { open: false, label: 'Geschlossen' };
+}
+
+/* ---------- Ausgabe ---------- */
+const articleOut = (a: Row) => ({ id: a.id, name: a.name, description: a.description, price: a.price_cents == null ? null : a.price_cents / 100, group: a.grp, image: image(a.image_id), imageId: a.image_id, available: !!a.available });
+const articles = (sid: string) => all('SELECT * FROM shop_articles WHERE shop_id = ? ORDER BY grp IS NULL, created_at, rowid', sid);
+const ratingOf = (sid: string) => { const r = one('SELECT COUNT(*) n, AVG(stars) a FROM shop_reviews WHERE shop_id = ? AND hidden = 0', sid)!; return { rating: r.n ? Math.round(r.a * 10) / 10 : null, ratingCount: r.n as number }; };
+function cardOut(s: Row, viewer?: string, from?: { lat: number; lng: number } | null) {
+  const b = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', s.user_id), at = b ? place(b.zip) : null;
+  return {
+    id: s.id, name: s.name, category: s.category, categoryName: SHOP_CATEGORIES[s.category], logo: image(s.logo_id), cover: image(s.cover_id),
+    street: b?.street ?? null, zip: b?.zip ?? null, city: b?.city ?? null, open: openState(JSON.parse(s.hours)), ...ratingOf(s.id),
+    followers: one('SELECT COUNT(*) n FROM shop_follows WHERE shop_id = ?', s.id)!.n as number, articleCount: one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ?', s.id)!.n as number,
+    following: !!viewer && !!one('SELECT 1 FROM shop_follows WHERE shop_id = ? AND user_id = ?', s.id, viewer), mine: s.user_id === viewer,
+    km: from && at ? Math.round(km(from, at) * 10) / 10 : null,
+  };
+}
+const postOut = (p: Row) => ({ id: p.id, text: p.text, image: image(p.image_id), at: p.created_at });
+function reviewOut(r: Row, viewer?: string) {
+  const u = one('SELECT first_name, last_name FROM users WHERE id = ?', r.user_id);
+  return { id: r.id, stars: r.stars, comment: r.comment, at: r.created_at, name: u ? shortName(u.first_name, u.last_name) : 'Gelöschtes Konto', reply: r.reply, replyAt: r.reply_at, mine: r.user_id === viewer };
+}
+function detailOut(s: Row, viewer?: string) {
+  return {
+    ...cardOut(s, viewer), about: s.about, hours: JSON.parse(s.hours) as Hours, delivery: !!s.delivery && !NO_DELIVERY.includes(s.category), published: !!s.published,
+    articles: articles(s.id).map(articleOut), posts: all('SELECT * FROM shop_posts WHERE shop_id = ? ORDER BY created_at DESC LIMIT 10', s.id).map(postOut),
+    reviews: all('SELECT * FROM shop_reviews WHERE shop_id = ? AND hidden = 0 ORDER BY created_at DESC LIMIT 50', s.id).map(r => reviewOut(r, viewer)), businessInfo: businessPublic(s.user_id),
+  };
+}
+function mineOut(uid: string) {
+  const s = ownShop(uid), b = one('SELECT status, company_name FROM business_sellers WHERE user_id = ?', uid);
+  return { business: (b?.status ?? null) as string | null, businessName: b?.company_name ?? null, categories: SHOP_CATEGORIES, limits: SHOP_LIMITS, visible: !!s && visible(s), hiddenByTeam: !!s?.hidden_at,
+    postsLeft: s ? postsLeft(s.id) : SHOP_LIMITS.postsPer30Days, logoId: s?.logo_id ?? null, coverId: s?.cover_id ?? null, deliveryWanted: s ? !!s.delivery : true, shop: s ? detailOut(s, uid) : null };
+}
+const postsLeft = (sid: string) => Math.max(0, SHOP_LIMITS.postsPer30Days - (one('SELECT COUNT(*) n FROM shop_post_log WHERE shop_id = ? AND created_at > ?', sid, now() - 30 * DAY_MS)!.n as number));
+
+/* ---------- Eingaben ---------- */
+function picture(b: Body, key: string, uid: string): string | null {
+  const v = b[key]; if (v == null || v === '') return null;
+  const u = one('SELECT file FROM uploads WHERE id = ? AND user_id = ?', String(v), uid) ?? fail(400, 'photos', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
+  if (!uploadUrl(u!.file)) fail(400, 'photos', 'Dieses Foto kann hier nicht verwendet werden.'); // Prüfunterlagen bleiben privat
+  return String(v);
+}
+/** Kontaktdaten stehen im Impressum; in Texten sind sie nicht nötig */
+function clean(text: string, where: string) {
+  const found = contactFindings(text);
+  if (found.length) fail(400, 'contact_blocked', `Bitte entferne aus ${where}: ${found.join(', ')}. Deine Kontaktdaten stehen schon im Impressum.`);
+  return text;
+}
+function parseArticle(b: Body, uid: string) {
+  const raw = b.price == null || b.price === '' ? null : Number(String(b.price).replace(',', '.'));
+  if (raw != null && !(raw >= 0.01 && raw <= 100000)) fail(400, 'price', 'Bitte prüfe den Preis.');
+  return { name: clean(str(b, 'name', { min: 2, max: 80 }), 'dem Namen'), description: clean(str(b, 'description', { optional: true, max: 500 }), 'der Beschreibung') || null, price_cents: raw == null ? null : Math.round(raw * 100),
+    grp: str(b, 'group', { optional: true, max: 40 }) || null, image_id: picture(b, 'imageId', uid), available: b.available === false ? 0 : 1 };
+}
+
+export function registerShopRoutes(app: FastifyInstance) {
+  /* Ansehen, auch ohne Konto */
+  app.get('/api/shops', async req => {
+    const viewer = optAuth(req)?.userId, q = (req.query ?? {}) as Record<string, string>;
+    const from = /^\d{5}$/.test(q.zip ?? '') ? place(q.zip) : null, term = String(q.q ?? '').trim().toLowerCase().slice(0, 60);
+    const rows = all('SELECT * FROM shops WHERE published = 1 AND hidden_at IS NULL ORDER BY created_at DESC LIMIT 500')
+      .filter(s => (!q.cat || s.category === q.cat) && visible(s))
+      .filter(s => !term || [s.name, s.about ?? '', SHOP_CATEGORIES[s.category]].some(t => t.toLowerCase().includes(term)) || articles(s.id).some(a => a.name.toLowerCase().includes(term)));
+    let list = rows.map(s => cardOut(s, viewer, from));
+    if (q.following === '1') list = list.filter(s => s.following);
+    if (from) list.sort((a, b) => (a.km ?? 9999) - (b.km ?? 9999)); // sonst: neueste zuerst
+    return { categories: SHOP_CATEGORIES, shops: list.slice(0, 100) };
+  });
+  app.get('/api/shops/:sid', async req => { const v = optAuth(req)?.userId; return detailOut(publicShop(P(req).sid, v), v); });
+
+  /* Folgen */
+  app.post('/api/shops/:sid/follow', async req => {
+    const a = requireAuth(req), s = publicShop(P(req).sid, a.userId);
+    if (s.user_id === a.userId) fail(400, 'own_shop', 'Das ist dein eigener Laden.');
+    if (B(req).follow === false) run('DELETE FROM shop_follows WHERE shop_id = ? AND user_id = ?', s.id, a.userId);
+    else run('INSERT OR IGNORE INTO shop_follows (shop_id, user_id, created_at) VALUES (?,?,?)', s.id, a.userId, now());
+    return detailOut(s, a.userId);
+  });
+
+  /* Bewerten */
+  app.put('/api/shops/:sid/review', async req => {
+    const a = requireAuth(req), s = publicShop(P(req).sid, a.userId), b = B(req);
+    if (s.user_id === a.userId) fail(403, 'own_shop', 'Den eigenen Laden kannst du nicht bewerten.');
+    requireVerifiedContact(a.userId, 'zu bewerten');
+    throttle('shopreview:' + a.userId, 10, 3600_000, 'Du hast gerade viele Bewertungen geschrieben. Bitte versuche es später erneut.');
+    const stars = Number(b.stars); if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail(400, 'stars', 'Bitte wähle 1 bis 5 Sterne.');
+    const comment = str(b, 'comment', { optional: true, max: 600 }) || null;
+    if (comment && contactFindings(comment).length) fail(400, 'contact_blocked', 'Bitte schreib keine Kontaktdaten in die Bewertung.');
+    const old = one('SELECT id, hidden FROM shop_reviews WHERE shop_id = ? AND user_id = ?', s.id, a.userId);
+    if (old?.hidden) fail(403, 'review_hidden', 'Deine Bewertung wurde vom Team ausgeblendet. Bei Fragen hilft dir der Support.');
+    // Geänderte Bewertung: Die alte Antwort des Ladens passt dann nicht mehr
+    if (old) run('UPDATE shop_reviews SET stars = ?, comment = ?, created_at = ?, reply = NULL, reply_at = NULL WHERE id = ?', stars, comment, now(), old.id);
+    else run('INSERT INTO shop_reviews (id, shop_id, user_id, stars, comment, hidden, created_at) VALUES (?,?,?,?,?,0,?)', id('sr'), s.id, a.userId, stars, comment, now());
+    if (!old) notify(s.user_id, { type: 'shop', title: 'Neue Bewertung für deinen Laden', body: `${stars} von 5 Sternen${comment ? `: „${comment.slice(0, 80)}“` : ''}`, link: { screen: 'shops/shop', params: { id: s.id } } });
+    return detailOut(s, a.userId);
+  });
+  app.delete('/api/shops/:sid/review', async req => { const a = requireAuth(req), s = publicShop(P(req).sid, a.userId); run('DELETE FROM shop_reviews WHERE shop_id = ? AND user_id = ? AND hidden = 0', s.id, a.userId); return detailOut(s, a.userId); });
+
+  /* Melden (DSA Art. 16): landet bei den Nutzer-Meldungen in der Konsole */
+  app.post('/api/shops/:sid/report', async req => {
+    const a = requireAuth(req), s = publicShop(P(req).sid, a.userId), b = B(req);
+    throttle('shopreport:' + a.userId, 10, 3600_000, 'Zu viele Meldungen. Bitte versuche es später erneut.');
+    const r = b.reviewId ? one('SELECT * FROM shop_reviews WHERE id = ? AND shop_id = ?', String(b.reviewId), s.id) ?? fail(404, 'not_found', 'Bewertung nicht gefunden.') : null;
+    const target = r ? r.user_id : s.user_id; if (target === a.userId) fail(400, 'validation', 'Du kannst dich nicht selbst melden.');
+    const what = r ? `Bewertung ${r.id} zum Laden „${s.name}“: „${r.comment ?? `${r.stars} Sterne`}“` : `Laden-Profil „${s.name}“ (${s.id})`;
+    run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,'user',?,?,'other',?,'open',?)`, id('rp'), target, a.userId, `${what} · ${str(b, 'details', { min: 5, max: 800 })}`, now());
+    return { ok: true };
+  });
+
+  /* Eigener Laden */
+  app.get('/api/shop/mine', async req => mineOut(requireAuth(req).userId));
+  app.put('/api/shop/mine', async req => {
+    const a = requireAuth(req), b = B(req), old = ownShop(a.userId);
+    if (!one('SELECT 1 FROM business_sellers WHERE user_id = ?', a.userId)) fail(409, 'business_required', 'Bitte gib zuerst dein Händlerprofil mit Impressum an.');
+    const category = str(b, 'category', { max: 20 }); if (!SHOP_CATEGORIES[category]) fail(400, 'validation', 'Bitte wähle eine Kategorie.');
+    const f = { name: clean(str(b, 'name', { min: 2, max: 60 }), 'dem Namen'), category, about: clean(str(b, 'about', { optional: true, max: 600 }), 'der Beschreibung') || null, hours: JSON.stringify(parseHours(b.hours)),
+      logo_id: picture(b, 'logoId', a.userId), cover_id: picture(b, 'coverId', a.userId), delivery: b.delivery ? 1 : 0, published: b.published === false ? 0 : 1 };
+    const k = Object.keys(f) as (keyof typeof f)[];
+    if (old) run(`UPDATE shops SET ${k.map(x => `${x} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...k.map(x => f[x]), now(), old.id);
+    else run(`INSERT INTO shops (id, user_id, ${k.join(', ')}, created_at, updated_at) VALUES (?,?,${k.map(() => '?').join(',')},?,?)`, id('sh'), a.userId, ...k.map(x => f[x]), now(), now());
+    return mineOut(a.userId);
+  });
+  app.post('/api/shop/articles', async req => {
+    const a = requireAuth(req), s = needShop(a.userId), f = parseArticle(B(req), a.userId), k = Object.keys(f) as (keyof typeof f)[];
+    if (one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ?', s.id)!.n >= SHOP_LIMITS.articles) fail(409, 'article_limit', `Du kannst bis zu ${SHOP_LIMITS.articles} Artikel zeigen. Entferne einen, um einen neuen anzulegen.`);
+    run(`INSERT INTO shop_articles (id, shop_id, ${k.join(', ')}, created_at) VALUES (?,?,${k.map(() => '?').join(',')},?)`, id('sa'), s.id, ...k.map(x => f[x]), now());
+    return mineOut(a.userId);
+  });
+  const ownRow = (table: 'shop_articles' | 'shop_posts', req: FastifyRequest) => {
+    const a = requireAuth(req), s = needShop(a.userId), r = one(`SELECT * FROM ${table} WHERE id = ? AND shop_id = ?`, P(req).rid, s.id) ?? fail(404, 'not_found', 'Eintrag nicht gefunden.');
+    return { a, s, r: r! };
+  };
+  app.put('/api/shop/articles/:rid', async req => {
+    const { a, r } = ownRow('shop_articles', req), f = parseArticle(B(req), a.userId), k = Object.keys(f) as (keyof typeof f)[];
+    run(`UPDATE shop_articles SET ${k.map(x => `${x} = ?`).join(', ')} WHERE id = ?`, ...k.map(x => f[x]), r.id);
+    return mineOut(a.userId);
+  });
+  app.delete('/api/shop/articles/:rid', async req => { const { a, r } = ownRow('shop_articles', req); run('DELETE FROM shop_articles WHERE id = ?', r.id); return mineOut(a.userId); });
+
+  /* Neuigkeiten: gehen an alle, die dem Laden folgen */
+  app.post('/api/shop/posts', async req => {
+    const a = requireAuth(req), s = needShop(a.userId), b = B(req);
+    if (!visible(s)) fail(409, 'not_visible', 'Neuigkeiten gehen, sobald dein Laden sichtbar ist.');
+    if (!postsLeft(s.id)) fail(409, 'post_limit', `Du kannst in 30 Tagen ${SHOP_LIMITS.postsPer30Days} Neuigkeiten veröffentlichen.`);
+    const text = clean(str(b, 'text', { min: 5, max: 400 }), 'der Neuigkeit'), t = now(), img = picture(b, 'imageId', a.userId);
+    run('INSERT INTO shop_posts (id, shop_id, text, image_id, created_at) VALUES (?,?,?,?,?)', id('sp'), s.id, text, img, t);
+    run('INSERT INTO shop_post_log (shop_id, created_at) VALUES (?,?)', s.id, t); // zählt auch nach dem Löschen, sonst wäre die Zahl der Mitteilungen unbegrenzt
+    for (const f of all('SELECT user_id FROM shop_follows WHERE shop_id = ?', s.id)) if (active(f.user_id)) notify(f.user_id, { type: 'shop', title: `Neues von ${s.name}`, body: text.slice(0, 140), link: { screen: 'shops/shop', params: { id: s.id } } });
+    return mineOut(a.userId);
+  });
+  app.delete('/api/shop/posts/:rid', async req => { const { a, r } = ownRow('shop_posts', req); run('DELETE FROM shop_posts WHERE id = ?', r.id); return mineOut(a.userId); });
+  app.post('/api/shop/reviews/:rid/reply', async req => {
+    const a = requireAuth(req), s = needShop(a.userId), r = one('SELECT * FROM shop_reviews WHERE id = ? AND shop_id = ? AND hidden = 0', P(req).rid, s.id) ?? fail(404, 'not_found', 'Bewertung nicht gefunden.');
+    const reply = clean(str(B(req), 'reply', { min: 2, max: 400 }), 'der Antwort');
+    run('UPDATE shop_reviews SET reply = ?, reply_at = ? WHERE id = ?', reply, now(), r!.id);
+    notify(r!.user_id, { type: 'shop', title: `${s.name} hat geantwortet`, body: reply.slice(0, 140), link: { screen: 'shops/shop', params: { id: s.id } } });
+    return detailOut(s, a.userId);
+  });
+
+  /* Konsole */
+  app.get('/api/staff/shops', async req => {
+    requireStaff(req, 'market.read');
+    return all('SELECT * FROM shops ORDER BY created_at DESC LIMIT 300').map(s => ({ ...cardOut(s), userId: s.user_id, visible: visible(s), published: !!s.published, hiddenReason: s.hidden_at ? s.hidden_reason : null, about: s.about,
+      reviews: all('SELECT * FROM shop_reviews WHERE shop_id = ? ORDER BY created_at DESC LIMIT 50', s.id).map(r => ({ ...reviewOut(r), hidden: !!r.hidden })) }));
+  });
+  app.post('/api/staff/shops/:sid/visibility', async req => {
+    const st = requireStaff(req, 'market.moderate'), s = one('SELECT * FROM shops WHERE id = ?', P(req).sid) ?? fail(404, 'not_found', 'Laden nicht gefunden.'), hide = B(req).hidden !== false;
+    const reason = hide ? str(B(req), 'reason', { min: 5, max: 300 }) : null;
+    run('UPDATE shops SET hidden_at = ?, hidden_reason = ? WHERE id = ?', hide ? now() : null, reason, s!.id);
+    notify(s!.user_id, { type: 'shop', important: true, title: hide ? 'Dein Laden ist nicht mehr sichtbar' : 'Dein Laden ist wieder sichtbar', body: reason ?? 'Kunden können deinen Laden wieder ansehen.', link: { screen: 'shops/mine' } });
+    audit(st, hide ? 'Laden ausgeblendet' : 'Laden wieder eingeblendet', s!.id, reason ?? s!.name);
+    return { ok: true };
+  });
+  app.post('/api/staff/shops/reviews/:rid/visibility', async req => {
+    const st = requireStaff(req, 'reviews.moderate'), r = one('SELECT * FROM shop_reviews WHERE id = ?', P(req).rid) ?? fail(404, 'not_found', 'Bewertung nicht gefunden.'), hide = B(req).hidden !== false;
+    run('UPDATE shop_reviews SET hidden = ? WHERE id = ?', hide ? 1 : 0, r!.id);
+    audit(st, hide ? 'Laden-Bewertung ausgeblendet' : 'Laden-Bewertung eingeblendet', r!.id, String(r!.comment ?? '').slice(0, 120));
+    return { ok: true };
+  });
+}
+
+/** Kontolöschung: Laden mit allem, was dazugehört, eigene Bewertungen und gefolgte Läden */
+export function forgetShops(uid: string) {
+  const s = ownShop(uid);
+  if (s) { for (const t of ['shop_articles', 'shop_posts', 'shop_post_log', 'shop_follows', 'shop_reviews']) run(`DELETE FROM ${t} WHERE shop_id = ?`, s.id); run('DELETE FROM shops WHERE id = ?', s.id); }
+  run('DELETE FROM shop_follows WHERE user_id = ?', uid); run('DELETE FROM shop_reviews WHERE user_id = ?', uid);
+}
+/** für Datenauskunft */
+export function shopExport(uid: string) {
+  const s = ownShop(uid), when = (t: number) => new Date(t).toISOString(), nameOf = (sid: string) => one('SELECT name FROM shops WHERE id = ?', sid)?.name ?? null;
+  return { meinLaden: s ? { name: s.name, kategorie: SHOP_CATEGORIES[s.category], beschreibung: s.about, oeffnungszeiten: JSON.parse(s.hours), artikel: articles(s.id).map(a => ({ name: a.name, beschreibung: a.description, preis: a.price_cents == null ? null : a.price_cents / 100 })),
+    neuigkeiten: all('SELECT text, created_at FROM shop_posts WHERE shop_id = ?', s.id).map(p => ({ text: p.text, am: when(p.created_at) })) } : null,
+  gefolgt: all('SELECT shop_id, created_at FROM shop_follows WHERE user_id = ?', uid).map(f => ({ laden: nameOf(f.shop_id), seit: when(f.created_at) })),
+  bewertungen: all('SELECT shop_id, stars, comment, created_at FROM shop_reviews WHERE user_id = ?', uid).map(r => ({ laden: nameOf(r.shop_id), sterne: r.stars, text: r.comment, am: when(r.created_at) })) };
+}

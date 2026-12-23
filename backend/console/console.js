@@ -518,6 +518,7 @@
       if (st === 'users') return marketUserReports();
       if (st === 'orders') return marketOrderReports();
       if (st === 'business') return marketBusinesses();
+      if (st === 'shops') return marketShops();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
@@ -1074,7 +1075,7 @@
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1155,6 +1156,29 @@
           el('button', { onclick: () => { const n = prompt('Welche Maßnahme? (intern, z. B. „Konto gesperrt“)'); if (n !== null) close(x, { status: 'actioned', note: n }, 'Meldungen geschlossen'); } }, 'Maßnahme ergriffen'),
           x.order.canBlock ? el('button', { class: 'danger', onclick: () => { const n = prompt('Auftrag sperren? Grund (sehen beide Seiten, mind. 5 Zeichen):'); if (n !== null) close(x, { block: true, note: n }, 'Auftrag gesperrt'); } }, 'Auftrag sperren') : null) : null))
         : empty('Keine gemeldeten Aufträge.')];
+  }
+  /* Laden-Profile (backend/src/shops.ts): ansehen, ausblenden, Bewertungen ausblenden */
+  async function marketShops() {
+    const list = await api('GET', '/staff/shops');
+    const mod = can('market.moderate'), rev = can('reviews.moderate');
+    const show = x => x.hiddenReason ? ['ausgeblendet', 'red'] : x.visible ? ['sichtbar', 'green'] : x.published ? ['wartet auf Händlerprofil', 'orange'] : ['vom Laden ausgeschaltet', ''];
+    const hide = x => {
+      const reason = prompt('Grund (sieht der Laden, mind. 5 Zeichen):');
+      if (reason && reason.trim().length >= 5) act(() => api('POST', `/staff/shops/${x.id}/visibility`, { hidden: true, reason: reason.trim() }), 'Laden ausgeblendet');
+      else if (reason) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.');
+    };
+    return [el('h1', {}, 'Marktplatz'), marketTabs('shops'),
+      el('p', { class: 'muted small' }, 'Laden-Profile mit Artikeln, Neuigkeiten und Bewertungen. Sichtbar nur mit freigegebenem Händlerprofil. Meldungen stehen unter „Gemeldete Nutzer“.'),
+      list.length ? list.map(x => el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.name),
+          el('div', { class: 'muted small' }, `${x.categoryName} · ${[x.street, x.zip, x.city].filter(Boolean).join(' ')} · ${x.articleCount} Artikel · ${x.followers} Follower · ${x.rating == null ? 'keine Bewertung' : `${String(x.rating).replace('.', ',')} Sterne (${x.ratingCount})`}`)), pill(...show(x))),
+        x.about ? el('p', { class: 'small' }, x.about) : null,
+        x.hiddenReason ? el('p', { class: 'small error' }, 'Ausgeblendet: ' + x.hiddenReason) : null,
+        x.reviews.length ? el('details', {}, el('summary', { class: 'small' }, `Bewertungen (${x.reviews.length})`), el('ul', { class: 'small' }, x.reviews.map(r => el('li', {}, `${r.stars} Sterne, ${r.name}, ${fmt(r.at)}${r.hidden ? ' (ausgeblendet)' : ''}${r.comment ? ': ' + r.comment : ''} `,
+          rev ? el('button', { class: 'link', onclick: () => act(() => api('POST', `/staff/shops/reviews/${r.id}/visibility`, { hidden: !r.hidden }), 'Gespeichert') }, r.hidden ? 'Einblenden' : 'Ausblenden') : null)))) : null,
+        el('div', { class: 'row' }, can('users.read') ? el('a', { href: '#/users/' + x.userId }, 'Konto ansehen') : null,
+          mod ? (x.hiddenReason ? el('button', { onclick: () => act(() => api('POST', `/staff/shops/${x.id}/visibility`, { hidden: false }), 'Laden wieder sichtbar') }, 'Wieder einblenden') : el('button', { class: 'danger', onclick: () => hide(x) }, 'Ausblenden')) : null)))
+        : empty('Noch keine Läden.')];
   }
   async function marketBusinesses() {
     const list = await api('GET', '/staff/market/businesses?status=' + (views.market.bst || 'pending'));

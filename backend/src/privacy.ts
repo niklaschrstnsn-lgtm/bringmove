@@ -32,6 +32,7 @@ import { privateLimitOut } from './privatelimit.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { marketExport } from './market.ts';
 import { businessExport } from './business.ts';
+import { shopExport } from './shops.ts';
 import { orderMoney } from './refunds.ts';
 
 const iso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null);
@@ -141,6 +142,7 @@ export function exportUserData(uid: string) {
       .map(w => ({ rolle: w.role, plz: w.zip, einwilligung: w.consent_version, einwilligungAm: iso(w.consent_at), eingetragen: iso(w.created_at), bestaetigt: iso(w.confirmed_at) })),
     marktplatz: marketExport(uid),
     haendlerprofil: businessExport(uid),
+    laeden: shopExport(uid),
     hochgeladeneDateien: all('SELECT id, mime, created_at FROM uploads WHERE user_id = ? ORDER BY created_at', uid).map(f => ({ id: f.id, typ: f.mime, am: iso(f.created_at) })),
   };
 }
