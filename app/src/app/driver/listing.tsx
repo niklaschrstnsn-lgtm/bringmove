@@ -50,6 +50,7 @@ type Form = { title: string; description: string; price: string; maxSize: Size; 
 function Editor({ l }: { l?: Listing }) {
   const { run, busy, error } = useAction(); const fees = useFees();
   const { me } = useSession();
+  const profilePic: Pic = me?.avatarId && me.avatarUrl ? { id: me.avatarId, uri: me.avatarUrl } : null;
   const d = me?.driver, own = (d?.modes ?? ['car']) as Mode[];
   // Nur eigene Transportarten; ist die des Angebots weg, muss der Kurier neu wählen
   const [mode, setMode] = useState<Mode>(() => l && own.includes(l.mode) ? l.mode : own[0]);
@@ -59,7 +60,8 @@ function Editor({ l }: { l?: Listing }) {
     ? { title: l.title, description: l.description ?? '', price: String(l.price).replace('.', ','), maxSize: l.maxSize, helpers: l.helpers, all: l.area === 'all', zips: l.area === 'all' ? [] : l.area.map(a => a.zip), active: l.active }
     : { title: '', description: '', price: '', maxSize: cap === 'L' ? 'M' : cap, helpers: 0, all: true, zips: [], active: true });
   const [remove, setRemove] = useState(false);
-  const [driverPic, setDriverPic] = useState<Pic>(l?.driverPhoto ? { uri: l.driverPhoto } : null);
+  const [driverPic, setDriverPic] = useState<Pic>(l?.driverPhoto ? { uri: l.driverPhoto } : l ? null : profilePic); // neues Angebot: Profilbild ist schon eingesetzt
+  const [photoSheet, setPhotoSheet] = useState(false);
   const [vehiclePic, setVehiclePic] = useState<Pic>(l?.vehiclePhoto && l.pausedReason !== 'vehicle' && l.mode === mode ? { uri: l.vehiclePhoto } : null);
   const pickMode = (m: Mode) => {
     setMode(m); setVehiclePic(null); // das Foto gehört zur alten Transportart
@@ -105,7 +107,7 @@ function Editor({ l }: { l?: Listing }) {
       <LinkBtn label="Transportarten ändern" size={14} onPress={() => router.push('/driver/modes')} />
       <T w="bold" size={16} color={C.navy}>{kind.photo ? 'Fotos' : 'Foto'}</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => pick(true, setDriverPic)} />
+        <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => profilePic ? setPhotoSheet(true) : pick(true, setDriverPic)} />
         {kind.photo && <PhotoPick label={kind.photo} sub={kind.photoSub} pic={vehiclePic} onPick={() => pick(false, setVehiclePic)} />}
       </View>
       <T size={13} color={C.muted}>{kind.hint}</T>
@@ -129,6 +131,12 @@ function Editor({ l }: { l?: Listing }) {
       {l && <LinkBtn label="Angebot löschen" color={C.red} onPress={() => setRemove(true)} />}
       <Sheet visible={remove} onClose={() => setRemove(false)} title="Angebot löschen?" actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={async () => { if (l && await run(() => del(`/driver/listings/${l.id}`), { title: 'Angebot gelöscht' })) { setRemove(false); await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); setDone(true); letGo(); router.back(); } }} /><Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
         <T>Bestehende Buchungen bleiben erhalten. Kunden sehen das Angebot nicht mehr.</T>
+      </Sheet>
+      <Sheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="Foto von dir" actions={<>
+        <Button label="Profilbild verwenden" onPress={() => { setPhotoSheet(false); setDriverPic(profilePic); }} />
+        <Button label="Neues Foto aufnehmen" kind="outline" onPress={() => { setPhotoSheet(false); void pick(true, setDriverPic); }} />
+        <Button label="Abbrechen" kind="link" onPress={() => setPhotoSheet(false)} /></>}>
+        <T>Kunden sehen dieses Foto bei deinem Angebot und in den Nachrichten dazu. Es sollte dich gut erkennbar zeigen.</T>
       </Sheet>
       <Sheet visible={!!leave} onClose={() => setLeave(null)} title="Änderungen verwerfen?" actions={<>
         <Button label="Weiter bearbeiten" onPress={() => setLeave(null)} />

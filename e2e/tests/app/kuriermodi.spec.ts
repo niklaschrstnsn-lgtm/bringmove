@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, createRequest, back, publish } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, createRequest, back, publish, goOnline } from './helpers';
 
 // Freie Preise: Kunde sieht nur den Richtwert, privater Kurier (gelegentliche Mitnahme) sieht einen Fahrtkosten-Richtwert; Auftrag melden
 test('Kunde sieht den Richtwert, privater Kurier sieht Fahrtkosten-Richtwert, gibt ein Angebot ab und kann den Auftrag melden', async ({ page }) => {
@@ -18,7 +18,7 @@ test('Kunde sieht den Richtwert, privater Kurier sieht Fahrtkosten-Richtwert, gi
 
   await register(page, 'driver', { first: 'Paul', last: 'Privat', email: fahrer, phone: '0151 55556666' });
   await onboardDriver(page, 'none'); // nur Auto, Kostenteilung
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Stehlampe', { exact: true }).last().click();
   await expect(page.getByText(/^Private Mitnahme: Deine Fahrtkosten .* nur ein Richtwert/).filter({ visible: true })).toBeVisible();
   await expect(btn(page, 'Angebot abgeben')).toBeEnabled();

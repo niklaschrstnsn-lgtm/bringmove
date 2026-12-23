@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, fillRequest, inbox, consentWithdrawal } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, fillRequest, inbox, consentWithdrawal, goOnline } from './helpers';
 
 test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer bestätigt', async ({ page }) => {
   const errors = watchErrors(page);
@@ -54,7 +54,7 @@ test('Festpreis-Angebot: Fahrer legt an, Kunde schreibt an, bucht direkt, Fahrer
   await expect(page.getByText(/Passt mein Gegenstand\?/).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await page.getByText('Start', { exact: true }).filter({ visible: true }).last().click();
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Stehlampe', { exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Direkt bei dir gebucht').filter({ visible: true })).toBeVisible();
   await btn(page, 'Zum Festpreis 40,00 € bestätigen').click();

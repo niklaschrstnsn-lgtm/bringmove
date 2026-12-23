@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, tap, publish } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, tap, publish, goOnline } from './helpers';
 
 // Transportarten (backend/src/modes.ts): Fahrradfahrer ohne Führerschein sieht nur kleine Aufträge,
 // der Kunde sieht im Angebot „Kommt mit dem Fahrrad“
@@ -22,7 +22,7 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
   // Fahrer nur mit Fahrrad: kein Führerschein-, kein Fahrzeug-Schritt
   await register(page, 'driver', { first: 'Rita', last: 'Rad', email: fahrer, phone: '0151 33334444' });
   await onboardDriver(page, 'later', ['Fahrrad']); // Rad: immer gewerblich, keine private Kostenteilung
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await expect(page.getByText('Schlüsselbund', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('Kleiderschrank Eiche', { exact: true })).toHaveCount(0);
   await page.getByText('Schlüsselbund', { exact: true }).last().click();

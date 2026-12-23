@@ -78,6 +78,12 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, c.token, { body: 'Passt ein Sessel mit 90 cm Breite?' })).status, 200);
   r = await call('GET', '/threads', d.token);
   const t = r.body.find((x: any) => x.thread === thread);
+  // Bild des Gesprächspartners: Kunde sieht das Foto aus dem Angebot, Kurier das Profilbild oder die Anfangsbuchstaben
+  assert.deepEqual(t.person, { avatarUrl: null, initials: 'KT' });
+  assert.equal((await call('GET', '/threads', c.token)).body.find((x: any) => x.thread === thread).person.avatarUrl, (await call('GET', `/listings/${lid}`)).body.driverPhoto);
+  await call('POST', '/me/avatar', c.token, { uploadId: await upload(c.token) });
+  assert.equal((await call('GET', '/threads', d.token)).body.find((x: any) => x.thread === thread).person.avatarUrl, (await call('GET', '/me', c.token)).body.avatarUrl);
+  assert.equal((await call('GET', '/threads', d.token)).body.find((x: any) => x.thread.startsWith('support:')).person, null);
   assert.ok(t, 'Fahrer sieht die Unterhaltung'); assert.equal(t.unread, 1); assert.match(t.subtitle, /Kleintransport/);
   assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, d.token, { body: 'Ja, kein Problem.' })).status, 200);
   const other = await verifiedCustomer('fremd@kunde.de');
@@ -113,7 +119,13 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
 test('Fahrer-Angebot: Ablehnen veröffentlicht die Anfrage für alle; Gebiet und Deaktivieren', async () => {
   const d = await verifiedDriver('lena@fahrer.de', 'Lena');
   const listing = { ...listingBase, ...(await photos(d.token)) };
+  // Profilbild als „Foto von dir“
+  const pic = await upload(d.token);
+  const own = (await call('POST', '/me/avatar', d.token, { uploadId: pic })).body;
+  assert.equal(own.avatarId, pic);
+  listing.driverPhotoId = own.avatarId;
   let r = await call('POST', '/driver/listings', d.token, { ...listing, zips: ['64283'] });
+  assert.equal(r.body.driverPhoto, own.avatarUrl);
   const lid = r.body.id as string;
   assert.deepEqual(r.body.area.map((a: any) => a.zip), ['64283']);
   const c = await verifiedCustomer('ole@kunde.de');

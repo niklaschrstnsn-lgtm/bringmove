@@ -59,7 +59,7 @@ import { driverModes, modesFrom, limitsOut, MODE_LABEL, type Mode } from './mode
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf, pauseListings } from './listings.ts';
 import { addDocument, reviewSelfie, cleanupDocuments, cleanupOrphanDocuments, forgetDocumentsOf, removeDocumentFiles } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
-import { customerPublic, setBio } from './profile.ts';
+import { chatPerson, customerPublic, setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
@@ -111,6 +111,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       emailVerified: !!u!.email_verified,
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
+      avatarId: u!.avatar_upload ?? null, // Upload-ID, damit das Profilbild auch im Festpreis-Angebot genutzt werden kann
       bio: u!.bio ?? null,
       identityStatus: u!.identity_status, birthDate: u!.birth_date, settings: JSON.parse(u!.settings),
       contactCheck: config.contactCheck, registration: { steps: 2, done: 1 + (u!.phone_verified || !config.contactCheck || phoneExempt(u!.email) ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
@@ -652,9 +653,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* ================= Chat ================= */
   function threadsOf(uid: string) {
     const orders = all(`SELECT id, title, image, customer_id, driver_id, assigned_driver_id, status, win_date, win_slot FROM orders WHERE (customer_id = ? OR driver_id = ? OR assigned_driver_id = ?) AND driver_id IS NOT NULL`, uid, uid, uid);
-    const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.assigned_driver_id ?? o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status) }));
-    list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true });
-    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid)];
+    const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.assigned_driver_id ?? o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status), other: { id: (o.customer_id === uid ? o.assigned_driver_id ?? o.driver_id : o.customer_id) as string, photo: null as string | null } }));
+    list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true, other: null as any });
+    // other = Gesprächspartner für das Bild in der Liste (ohne: Support und Marktplatz, dort zählt der Gegenstand)
+    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid).map(t => ({ ...t, other: null }))];
   }
   const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
   function canAccess(uid: string, thread: string) {
@@ -674,7 +676,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   };
   app.get('/api/threads', async req => {
     const a = requireAuth(req);
-    return threadsOf(a.userId).map(t => { const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? ORDER BY created_at DESC LIMIT 1', t.thread); return { ...t, last: last ? { body: last.body, mine: last.sender_id === a.userId, at: last.created_at } : null, unread: unreadIn(a.userId, t.thread) }; })
+    return threadsOf(a.userId).map(({ other, ...t }) => { const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? ORDER BY created_at DESC LIMIT 1', t.thread); return { ...t, person: other ? chatPerson(other.id, other.photo) : null, last: last ? { body: last.body, mine: last.sender_id === a.userId, at: last.created_at } : null, unread: unreadIn(a.userId, t.thread) }; })
       .filter(t => t.last || t.thread.startsWith('support:')).sort((x, y) => (y.last?.at ?? 0) - (x.last?.at ?? 0));
   });
   app.get('/api/threads/:thread/messages', async req => {

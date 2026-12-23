@@ -113,6 +113,8 @@ export type Me = {
   contactOpen?: { email: boolean; phone: boolean } | null;
   /** Profilbild (alle Konten), sonst null */
   avatarUrl?: string | null;
+  /** Upload-ID des Profilbilds (Festpreis-Angebot: „Profilbild verwenden“) */
+  avatarId?: string | null;
   /** „Über mich“ (öffentlich), sonst null */
   bio?: string | null;
   company?: Company | null;
@@ -192,7 +194,7 @@ export type Listing = {
 };
 export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; carryWanted?: boolean; carryTo?: CarryPledge | null; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
-export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
+export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; /** Gesprächspartner (null = Support, Marktplatz) */ person?: { avatarUrl: string | null; initials: string } | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };

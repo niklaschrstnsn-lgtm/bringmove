@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, verifyCustomer, register, onboardDriver, onboardCompany, email, watchErrors, btn, back } from './helpers';
+import { open, verifyCustomer, register, onboardDriver, onboardCompany, email, watchErrors, btn, back, goOnline } from './helpers';
 
 test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page }) => {
   const errors = watchErrors(page);
@@ -14,7 +14,7 @@ test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page 
   await expect(page.getByText('Geprüft', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Unterlagen einreichen').click();
   await onboardDriver(page, 'registered', ['Auto'], { contact: false });
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await expect(page.getByText('Du bist online').filter({ visible: true }).first()).toBeVisible();
   // Verfügbarkeit: über das Profil feste Zeiten wählen und eine Abwesenheit eintragen
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();

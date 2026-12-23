@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, onboardCompany, login, logout, email, watchErrors, btn, fill, createRequest, consentWithdrawal, publish } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, onboardCompany, login, logout, email, watchErrors, btn, fill, createRequest, consentWithdrawal, publish, goOnline } from './helpers';
 
 const profile = (page: Page) => page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
 
@@ -46,7 +46,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
 
   // Unternehmen: Angebot abgeben
   await login(page, firma);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Teamschrank', { exact: true }).last().click();
   await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();

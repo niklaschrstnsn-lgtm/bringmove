@@ -1,6 +1,6 @@
 /* Tragen im Angebot: Kurier muss wählen, Kunde sieht es vor der Buchung, danach steht es als vereinbart da. Dazu das kleine Kundenprofil. */
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, back, createRequest, consentWithdrawal, publish } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, back, createRequest, consentWithdrawal, publish, goOnline } from './helpers';
 
 test('Kurier sagt, ob er trägt, Kunde sieht es vor und nach der Buchung; Kurier sieht das Kundenprofil', async ({ page }) => {
   const errors = watchErrors(page);
@@ -17,7 +17,7 @@ test('Kurier sagt, ob er trägt, Kunde sieht es vor und nach der Buchung; Kurier
 
   await register(page, 'driver', { first: 'Fred', last: 'Fahrer', email: fahrer, phone: '0151 11114444' });
   await onboardDriver(page);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Waschmaschine', { exact: true }).last().click();
   // Kleines Kundenprofil: Vorname ja, Nachname nie
   await expect(seen('Noch keine Bewertungen')).toBeVisible();

@@ -1,6 +1,6 @@
 /* Fenster: „Dein Kurier ist da“, „Neue Direktbuchung“, „Änderungen verwerfen?“, „Angebot zurückziehen?“, „Lieferadresse entfernen?“ */
 import { expect, test, type Page } from '@playwright/test';
-import { back, btn, createRequest, email, fill, logout, onboardDriver, open, publish, register, tap, verifyCustomer, watchErrors } from './helpers';
+import { back, btn, createRequest, email, fill, logout, onboardDriver, open, publish, register, tap, verifyCustomer, watchErrors, goOnline } from './helpers';
 
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
 const gone = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true })).toHaveCount(0);
@@ -102,7 +102,7 @@ test('Kurier: Angebot wird erst nach Nachfrage zurückgezogen', async ({ page })
   await logout(page);
   await register(page, 'driver', { first: 'Fred', last: 'Fahrer', email: email('zurueck-f') });
   await onboardDriver(page);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await tap(page, 'Rollschrank');
   await btn(page, 'Angebot abgeben').click();
   await see(page, 'Angebot abgegeben');

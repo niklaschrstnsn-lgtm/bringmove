@@ -1,7 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Empty, HeaderTitle, Icon, Screen, T, Thumb, Button } from '@/components/ui';
+import { Avatar, Bell, Empty, HeaderTitle, Icon, Screen, T, Thumb, Button } from '@/components/ui';
 import { LoadState } from '@/components/LoadState';
 import { PushCard } from '@/components/PushCard';
 import { C } from '@/lib/theme';
@@ -15,7 +15,8 @@ function ThreadRow({ t }: { t: Thread }) {
   const last = t.last ? `${t.last.mine ? 'Du: ' : ''}${t.last.body}` : isSupport(t) ? 'Fragen? Schreib uns.' : '';
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/chat/${encodeURIComponent(t.thread)}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
-      {isSupport(t) ? <View style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name="headset" size={24} color={C.blue} /></View> : <Thumb uri={t.image} size={52} radius={10} />}
+      {isSupport(t) ? <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name="headset" size={24} color={C.blue} /></View>
+        : t.person ? <Avatar initials={t.person.initials} uri={t.person.avatarUrl} size={52} /> : <Thumb uri={t.image} size={52} radius={10} />}
       <View style={{ flex: 1, gap: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
           <T w="semibold" size={16} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>

@@ -201,14 +201,14 @@ export function listingThreadsOf(uid: string, name: (uid: string) => string) {
   const asCustomer = all(`SELECT DISTINCT m.thread FROM messages m WHERE m.thread LIKE 'listing:%' AND m.thread LIKE ?`, `%:${uid}`);
   const asDriver = all(`SELECT DISTINCT m.thread FROM messages m JOIN listings l ON m.thread LIKE 'listing:' || l.id || ':%' WHERE l.driver_id = ?`, uid);
   const seen = new Set<string>();
-  const out: { thread: string; orderId: null; title: string; subtitle: string; image: null; canWrite: boolean }[] = [];
+  const out: { thread: string; orderId: null; title: string; subtitle: string; image: null; canWrite: boolean; other: { id: string; photo: string | null } }[] = [];
   for (const { thread } of [...asCustomer, ...asDriver]) {
     if (seen.has(thread)) continue; seen.add(thread);
     const m = thread.match(THREAD); if (!m) continue;
-    const l = one('SELECT id, title, driver_id FROM listings WHERE id = ?', m[1]); if (!l) continue;
+    const l = one('SELECT id, title, driver_id, driver_photo FROM listings WHERE id = ?', m[1]); if (!l) continue;
     const isDriver = l.driver_id === uid;
     if (!isDriver && m[2] !== uid) continue;
-    out.push({ thread, orderId: null, title: isDriver ? `${name(m[2])} (Kunde)` : name(l.driver_id), subtitle: `Angebot: ${l.title}`, image: null, canWrite: true });
+    out.push({ thread, orderId: null, title: isDriver ? `${name(m[2])} (Kunde)` : name(l.driver_id), subtitle: `Angebot: ${l.title}`, image: null, canWrite: true, other: isDriver ? { id: m[2], photo: null } : { id: l.driver_id, photo: l.driver_photo } });
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, fill, createRequest, tap, publish, PASSWORD } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, fill, createRequest, tap, publish, PASSWORD, goOnline } from './helpers';
 
 // Kurier sieht auch unpassende Aufträge und was ihm dafür fehlt (components/MarketState.tsx);
 // wer sich im Kurierbereich mit einem Kundenkonto anmeldet, bekommt es erklärt (CustomerHome.tsx, ?kurier=1)
@@ -16,7 +16,7 @@ test('Kurier: sieht alle Aufträge mit Grund, Kundenkonto im Kurierbereich wird 
 
   await register(page, 'driver', { first: 'Zoe', last: 'Fuß', email: email('fuss'), phone: '0151 33334455' });
   await onboardDriver(page, 'later', ['Zu Fuß']);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await expect(page.getByText(/^Ein weiterer Auftrag passt gerade nicht/).filter({ visible: true })).toBeVisible();
   await tap(page, 'Aufträge');
   await expect(page.getByText('Keine passenden Anfragen').filter({ visible: true })).toBeVisible();
