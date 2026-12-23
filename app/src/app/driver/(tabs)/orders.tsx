@@ -9,6 +9,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { get, type Case, type Order } from '@/lib/api';
 import { ago, dmy, money, short, carryShort, sizeName } from '@/lib/format';
 import { OfferRow } from './index';
+import { MarketLocked, OtherJobs, marketOpen, useOtherJobs } from '@/components/MarketState';
 import { useNow } from '@/lib/hooks';
 
 const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
@@ -21,7 +22,8 @@ export default function DriverOrders() {
   const [everywhere, setEverywhere] = useState(false);
   const area = me?.driver?.workArea;
   const now = useNow();
-  const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near', refetchInterval: 8000 });
+  const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near' && marketOpen(me), refetchInterval: 8000 });
+  const others = useOtherJobs(everywhere, seg === 'near' && marketOpen(me) && !me?.employer);
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: seg === 'history' });
@@ -31,6 +33,21 @@ export default function DriverOrders() {
   if (filter === 'Abgeschlossen') hist = hist.filter(o => o.status === 'delivered');
   if (filter === 'Storniert') hist = hist.filter(o => o.status === 'cancelled');
   if (filter === 'Problem/Klärung') hist = hist.filter(o => cases.data?.some(c => c.orderId === o.id));
+  const card = (o: Order) => (
+    <Card key={o.id} onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 10 }}>
+      <Thumb uri={o.image} size={76} />
+      <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {sizeName(o.size)}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
+        {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
+        {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
+        {o.items && <T w="semibold" size={13} color={C.navy}>{`${o.items.pieces} Teile`}</T>}
+        {o.vehicleNeed && <T w="semibold" size={13} color={C.navy}>{o.vehicleNeed.label}</T>}
+        {!!o.detailTags?.length && <T size={13} color={C.navy}>{o.detailTags.join(' · ')}</T>}
+        {o.express && <T w="semibold" size={13} color={C.orange}>{o.express.offersOpen ? `Sofort · ${o.express.offerLabel}` : o.express.label}</T>}
+        {o.why ? <T w="semibold" size={13} color={C.muted}>{o.why.text}</T> : o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}
+        <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
+      {now - o.createdAt < 20 * 60_000 && !o.myOffer && !o.why && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
+    </Card>
+  );
   return (
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: 'In der Nähe' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Lieferfahrten' }]} />
@@ -45,23 +62,13 @@ export default function DriverOrders() {
             <Icon name="cal" size={15} /><T w="medium" color={C.navy}>Meine Zeiten</T></Pressable>
         </View>
         {me?.driver?.availability?.limited && !everywhere && <T size={13} color={C.muted}>{`Nur Anfragen zu deinen Zeiten: ${me.driver.availability.summary}`}</T>}
-        {!me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
-        {(market.data ?? []).map(o => (
-          <Card key={o.id} onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 10 }}>
-            <Thumb uri={o.image} size={76} />
-            <View style={{ flex: 1, gap: 1 }}><T w="bold" size={17} color={C.navy}>{o.title} · {sizeName(o.size)}</T><T size={14.5}>{short(o.pickup.district)} → {short(o.drop.district)}{o.distanceKm != null ? <T size={13} color={C.muted}>{`  · ${String(o.distanceKm).replace('.', ',')} km`}</T> : null}</T><T size={14.5}>{o.window.label.replace(' Uhr', '').replace(', ', ' ')}</T>
-              {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
-              {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
-              {o.items && <T w="semibold" size={13} color={C.navy}>{`${o.items.pieces} Teile`}</T>}
-              {o.vehicleNeed && <T w="semibold" size={13} color={C.navy}>{o.vehicleNeed.label}</T>}
-              {!!o.detailTags?.length && <T size={13} color={C.navy}>{o.detailTags.join(' · ')}</T>}
-              {o.express && <T w="semibold" size={13} color={C.orange}>{o.express.offersOpen ? `Sofort · ${o.express.offerLabel}` : o.express.label}</T>}
-              {o.fitsSchedule === false && <T w="semibold" size={13} color={C.muted}>Außerhalb deiner Zeiten</T>}
-              <T size={13} color={C.muted}>{ago(o.createdAt)} · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' ? ' · Dein Angebot' : ''}</T></View>
-            {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
-          </Card>
-        ))}
-        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Tippe auf „Umkreis“, um alle Aufträge zu sehen, oder vergrößere dein Einsatzgebiet bzw. deine Zeiten.'} />}
+        {!marketOpen(me) && <MarketLocked me={me} />}
+        {market.isError && !market.data && <Empty icon="box" title="Aufträge konnten nicht geladen werden" text="Prüfe deine Internetverbindung. Wir versuchen es gleich noch einmal." />}
+        {marketOpen(me) && !me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
+        {!!market.data?.length && !!others.data?.length && <T w="bold" size={17} color={C.navy}>Passt zu dir</T>}
+        {(market.data ?? []).map(card)}
+        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
+        {!!market.data && <OtherJobs jobs={others.data ?? []} card={card} />}
       </>}
       {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib unter „In der Nähe“ dein erstes Angebot ab." />)}
       {seg === 'history' && <>

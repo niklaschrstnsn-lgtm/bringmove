@@ -143,7 +143,7 @@ export type Order = {
   /** Tragen gewünscht? Und was steht im gebuchten Angebot? */
   carryWanted?: boolean; carryAgreed?: CarryPledge | null;
   payment?: Payment | null;
-  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
+  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; /** Was dem Kurier für diesen Auftrag fehlt, null = passt */ fitWhy?: string | null; /** „Weitere Aufträge“: warum er nicht unter „Passt zu dir“ steht */ why?: { kind: 'mode' | 'area' | 'schedule' | 'withdrawn'; text: string }; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
@@ -180,12 +180,14 @@ export type Order = {
 };
 /** Fahrer-Angebot zum Festpreis */
 export type Listing = {
-  id: string; title: string; description: string | null; price: number; maxSize: 'S' | 'M' | 'L'; helpers: number;
+  id: string; title: string; description: string | null; price: number; maxSize: 'XS' | 'S' | 'M' | 'L'; helpers: number;
+  /** Womit geliefert wird; limits = Grenzen ohne Auto; pausedReason nur für den Kurier selbst */
+  mode: 'car' | 'cargobike' | 'bike' | 'foot'; limits: { kg: number; km: number; pieces: number; weights: string[] } | null; pausedReason?: 'vehicle' | 'mode' | null;
   area: 'all' | { zip: string; name: string }[]; active: boolean; createdAt: number; updatedAt: number;
   driver: DriverPublic | null; mine: boolean; bookable: boolean;
   /** Wann der Anbieter fährt (Direktbuchung nur zu diesen Zeiten) */
   schedule?: Schedule | null;
-  /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
+  /** So sieht der Kunde, wer kommt und womit (Fahrzeugfoto: Auto und Lastenrad Pflicht) */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };
 export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; carryWanted?: boolean; carryTo?: CarryPledge | null; at: number; driver: DriverPublic };

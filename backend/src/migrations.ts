@@ -680,6 +680,17 @@ export const MIGRATIONS: Migration[] = [
         created_at INTEGER NOT NULL);`);
     },
   },
+  {
+    // Womit wird ein Festpreis-Angebot geliefert (listings.ts), und warum ist es automatisch pausiert? Keine Zeile = Auto (alle bisherigen Angebote). Nur neue Tabelle.
+    id: '2026-12-23-04-listing-mode',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS listing_mode (
+        listing_id TEXT PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
+        mode TEXT NOT NULL CHECK (mode IN ('car','cargobike','bike','foot')),
+        paused TEXT CHECK (paused IN ('vehicle','mode')),
+        updated_at INTEGER NOT NULL);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

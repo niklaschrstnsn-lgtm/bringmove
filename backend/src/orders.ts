@@ -20,14 +20,14 @@ import { avatarUrlOf, bioOf } from './profile.ts';
 import { notifyNearby, distanceKm, inRadius } from './area.ts';
 import { fitsSchedule } from './availability.ts';
 import { canDrive, rideDriverId, teamCapacity, employerOf } from './team.ts';
-import { checkDirectBooking, notifyDirectBooking } from './listings.ts';
+import { checkDirectBooking, notifyDirectBooking, listingMode } from './listings.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
-import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
+import { MODE_LABEL, driverModes, fittingModes, orderModes, whyNotFit, type Mode } from './modes.ts';
 import { detailsFrom, saveDetails, detailsOut, detailsTags } from './details.ts';
 import { CANCEL_REASONS, customerReason, driverReason, saveCancelReason } from './cancelreasons.ts';
 import { carryWanted, carryPledgeFrom, saveCarryPledge, carryPledgeOf, carryAgreed } from './carry.ts';
@@ -188,7 +188,7 @@ export function orderView(o: Row, auth: Auth) {
   } else {
     const [lo, hi] = priceHintFor(o);
     const me = auth.role === 'driver' ? one('SELECT * FROM drivers WHERE user_id = ?', auth.userId) : null;
-    Object.assign(base, { fitModes: me ? fittingModes(me, o, tripKm(o)) : [], myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: priceHintForDriver(o, auth.userId, lo, hi) });
+    Object.assign(base, { fitModes: me ? fittingModes(me, o, tripKm(o)) : [], fitWhy: me ? whyNotFit(me, o, tripKm(o)) : null, myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)), priceHint: priceHintForDriver(o, auth.userId, lo, hi) });
   }
   return base;
 }
@@ -297,7 +297,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   if (assembly !== 'none' && b.listingId) fail(400, 'listing_assembly', 'Festpreis-Angebote enthalten keinen Abbau/Aufbau. Frag die Montage als normale Anfrage an.');
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
   if (b.listingId) requireWithdrawalConsent(b);
-  const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot }) : null;
+  const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot, weight, pieces: items ? piecesIn(items) : 1 }) : null;
   const wish = wishFrom(b, listing != null);
   const need = needFrom(b, size, items, listing != null);
   const recipient = recipientFrom(b, auth.userId, listing != null);
@@ -352,6 +352,13 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Rec
   assertExpressAccept(orderId);
   const f = one(`SELECT * FROM offers WHERE id = ? AND order_id = ?`, offerId, orderId);
   if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
+  const d = driverRow(f!.driver_id)!;
+  // Fahrzeugwechsel oder Sperre: nicht mit einem ungeprüften Fahrzeug buchen; das Angebot gilt nach der Prüfung wieder
+  if (d.verification !== 'verified') fail(409, 'driver_check', 'Dieser Kurier wird gerade neu geprüft. Bitte wähle ein anderes Angebot oder versuche es später noch einmal.');
+  if (!fittingModes(d, o, tripKm(o)).includes(f!.mode ?? 'car')) {
+    run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f!.id);
+    fail(409, 'offer_gone', 'Der Kurier kann diesen Transport nicht mehr übernehmen, weil sich sein Fahrzeug geändert hat. Bitte wähle ein anderes Angebot.');
+  }
   if (slotTaken(f!.driver_id, o.win_date, o.win_slot, o.id)) {
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f!.id);
     fail(409, 'driver_busy', 'Dieser Kurier ist zu diesem Zeitfenster inzwischen ausgebucht. Bitte wähle ein anderes Angebot.');
@@ -400,8 +407,9 @@ export function acceptDirect(auth: Auth, orderId: string) {
   const o = directForDriver(auth, orderId);
   if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt. Lehne die Buchung ab oder schreib dem Kunden.');
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
+  const mode = listingMode(o.listing_id).mode;
+  if (!fittingModes(driverRow(auth.userId)!, o, tripKm(o)).includes(mode)) fail(409, 'mode_mismatch', 'Diese Buchung passt nicht mehr zu deinem Fahrzeug oder deiner Transportart. Bitte lehne sie ab, dann sehen sie andere Kuriere.');
   const fid = id('f');
-  const mode = fittingModes(driverRow(auth.userId)!, o, tripKm(o))[0] ?? 'car';
   run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, mode, status, created_at, updated_at) VALUES (?,?,?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, o.helpers ?? 0, mode, now(), now());
   confirmWithOffer(o, one('SELECT * FROM offers WHERE id = ?', fid)!, `${userName(auth.userId)} hat die Direktbuchung bestätigt (${offerPrice(l.price_cents)})`);
   notify(o.customer_id, { orderId, type: 'direct_confirmed', title: 'Buchung bestätigt', body: `${userName(auth.userId)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Vereinbart: ${offerPrice(l.price_cents)}.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
@@ -509,6 +517,45 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
     .filter(o => o.direct_driver_id === auth.userId || !!offerStatus(o.id, auth.userId) || fittingModes(d, o, tripKm(o)).length > 0)
     .map(o => ({ ...orderView(o, auth), distanceKm: distanceKm(d, o), fitsSchedule: fitsSchedule(d, o.win_date, o.win_slot) }));
   return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999)) : list;
+}
+/** „Weitere Aufträge“: alle offenen Anfragen, die market() diesem Kurier nicht zeigt, mit dem Grund (Wunsch Eigentümer 23.12.2026: ansehen darf jeder).
+ *  Anbieten geht nur, wenn Fahrzeug oder Transportart passt (makeOffer); gemeldet werden sie nicht (notifyNearby). */
+export function marketOthers(auth: Auth, everywhere = false) {
+  const shown = new Set((market(auth, 'new', everywhere) as Row[]).map(o => o.id));
+  if (employerOf(auth.userId)) return [];
+  const d = driverRow(auth.userId)!;
+  return all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND direct_driver_id IS NULL ORDER BY created_at DESC`, auth.userId)
+    .filter(o => !shown.has(o.id))
+    .map(o => {
+      const mode = whyNotFit(d, o, tripKm(o));
+      const why = mode ? { kind: 'mode', text: mode }
+        : offerStatus(o.id, auth.userId) === 'withdrawn' ? { kind: 'withdrawn', text: 'Dein Angebot ist zurückgezogen' }
+        : !inRadius(d, o) ? { kind: 'area', text: 'Außerhalb deines Umkreises' } : { kind: 'schedule', text: 'Außerhalb deiner Zeiten' };
+      return { ...orderView(o, auth), distanceKm: distanceKm(d, o), why };
+    });
+}
+/** Fahrzeug oder Transportart geändert: offene Angebote zurückziehen, die der Kurier so nicht mehr fahren kann */
+export function withdrawUnfit(uid: string) {
+  const d = driverRow(uid)!; let n = 0;
+  for (const f of all(`SELECT f.id, f.mode, f.order_id FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? AND f.status = 'pending' AND o.status = 'open'`, uid)) {
+    const o = getOrder(f.order_id);
+    if (fittingModes(d, o, tripKm(o)).includes(f.mode ?? 'car')) continue;
+    run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f.id);
+    event(o.id, `${userName(uid)} hat das Angebot zurückgezogen (Fahrzeug geändert)`); n++;
+  }
+  return n;
+}
+/** Anderes Fahrzeug: gebuchte Fahrten müssen damit weiter gehen (nur prüfen, was mit dem bisherigen passte) */
+export function assertRidesFit(uid: string, vehicle: { vehicle_type: string; vehicle_model: string | null; vehicle_custom: string | null; vehicle_area: string | null }) {
+  const d = driverRow(uid)!, next = { ...d, ...vehicle };
+  const o = all(`SELECT * FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} ORDER BY win_date, win_slot`, uid)
+    .find(x => (x.mode ?? 'car') === 'car' && fittingModes(d, x, tripKm(x)).includes('car') && !fittingModes(next, x, tripKm(x)).includes('car'));
+  if (o) fail(409, 'vehicle_booked', `Für „${o.title}“ bist du noch gebucht, und das passt nicht in das neue Fahrzeug. Danach kannst du es wechseln.`);
+}
+/** Eine Transportart lässt sich erst entfernen, wenn keine gebuchte Fahrt mehr damit läuft */
+export function assertModeFree(uid: string, removed: Mode[]) {
+  const o = removed.length ? all(`SELECT title, mode FROM orders WHERE driver_id = ? AND status IN ${RIDE_STATES} ORDER BY win_date, win_slot`, uid).find(x => removed.includes(x.mode ?? 'car')) : null;
+  if (o) fail(409, 'mode_booked', `Für „${o.title}“ bist du noch gebucht (${MODE_LABEL[(o.mode ?? 'car') as Mode]}). Danach kannst du diese Transportart entfernen.`);
 }
 const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM offers WHERE order_id = ? AND driver_id = ?', orderId, uid)?.status;
 

@@ -1,4 +1,5 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
+import { SIZE_SHORT, comesWith } from '@/components/ListingCard';
 import { ContactCheck } from '@/components/ContactCheck';
 import { ContractNotice } from '@/components/ContractNotice';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
@@ -163,7 +164,9 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
     dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none',
     ...(need !== 'any' ? { vehicleNeed: need } : {}),
     ...(r.multi && r.items?.length ? { items: r.items.map(i => ({ quantity: i.quantity, size: i.size })) } : {}) };
-  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
+  const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: (!listing || listing.mode !== 'car') && !!r.category && !!r.size, staleTime: 60_000 });
+  // Festpreis mit Rad oder zu Fuß: vor dem Buchen sagen, wenn Strecke, Gewicht oder Stückzahl nicht passen (prüft auch das Backend)
+  const tooMuch = !!listing?.limits && !!estimate.data?.modes && !estimate.data.modes.includes(listing.mode);
   const [step, setStep] = useState(saved ? Math.min(saved.step, oldTime ? 3 : 4) : step0);
   const [showErr, setShowErr] = useState(false);
   const [netErr, setNetErr] = useState<string | null>(null);
@@ -285,11 +288,11 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
 
   const carry = carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator });
   const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
-  const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
+  const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name} · {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, {SIZE_SHORT[listing.maxSize]}.</T>{listing.mode !== 'car' && <T w="semibold" size={14} color={C.navy}>{comesWith(listing)}</T>}</Soft>;
   return (
     <Screen key={step} header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && !!token && !consent} /></>}>
+        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
@@ -315,7 +318,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
         {!r.multi && <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />}
         </>}
         <Label>{r.multi && !purchase ? 'Wie schwer ist das schwerste Teil ungefähr?' : 'Wie schwer ist es ungefähr?'}</Label>
-        <RadioList value={r.weight ?? 'unknown'} options={Object.entries(WEIGHTS).map(([value, w]) => ({ value, label: w.label, hint: w.hint, a11y: `${w.label} – ${w.hint}` }))} onChange={k => setR(x => {
+        <RadioList value={r.weight ?? 'unknown'} options={Object.entries(WEIGHTS).filter(([k]) => !listing?.limits || listing.limits.weights.includes(k)).map(([value, w]) => ({ value, label: w.label, hint: w.hint, a11y: `${w.label} – ${w.hint}` }))} onChange={k => setR(x => {
           // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
           const maxHelpers = listing ? listing.helpers : 2;
           return { ...x, weight: k, helpers: k === 'heavy' && !(x.helpers ?? 0) && maxHelpers > 0 ? 1 : x.helpers };
@@ -404,6 +407,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
       </>}
       {step === 4 && <>
         <StepTitle t="Übersicht" s="Prüfe deine Anfrage." />
+        {tooMuch && listing?.limits && <Info icon="alert">{`Das passt nicht zu diesem Angebot. ${comesWith(listing).split(' · ')[0]}: höchstens ${listing.limits.pieces} Teile, ${listing.limits.kg}\u00A0kg und ${listing.limits.km}\u00A0km. Ändere deine Angaben oder stell eine normale Anfrage.`}</Info>}
         <Lines>
         <Sum big icon={CAT_ICON[r.category] ?? 'box'} label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : r.title}
           value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category} · Größtes Teil: ${sizeName(r.size)} · Gewicht: ${weightLabel(r.weight ?? 'unknown')}` : `1 Stück · ${r.category} · Größe: ${sizeName(r.size)}\nGewicht: ${weightLabel(r.weight ?? 'unknown')}`}

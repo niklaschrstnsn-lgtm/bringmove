@@ -54,8 +54,10 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   auftraege: {
     title: 'Aufträge & Angebote', icon: 'car', text: 'Wie du passende Aufträge findest und dein Angebot abgibst.',
     items: [
-      ['Wie finde ich Aufträge?', 'Geh auf der Startseite online. Unter „Aufträge“ siehst du Anfragen, die zu deinen Transportarten, deinen Zeiten und deinem Umkreis passen. Über den Umkreis-Knopf kannst du auch alle Aufträge im Servicegebiet anzeigen.'],
+      ['Wie finde ich Aufträge?', 'Geh auf der Startseite online. Unter „Aufträge“ steht oben, was zu deinen Transportarten, deinen Zeiten und deinem Umkreis passt. Darunter siehst du unter „Weitere Aufträge“ alle übrigen und was dir dafür fehlt, zum Beispiel ein größeres Auto. Benachrichtigt wirst du nur bei passenden Aufträgen.'],
       ['Wie gebe ich ein Angebot ab?', 'Öffne die Anfrage, stell deinen Preis ein und tippe auf „Angebot abgeben“. Deinen Preis legst du immer selbst fest, unsere Richtwerte sind unverbindlich. Der Kunde entscheidet, welches Angebot er bucht.'],
+      ['Kann ich ein geliehenes Auto nutzen?', 'Ja, wenn du es im Profil einträgst und wir Führerschein und Fahrzeug geprüft haben. Vorher kannst du Aufträge fürs Auto ansehen, aber nicht anbieten. Kläre mit dem Besitzer und der Versicherung, dass du damit liefern darfst.'],
+      ['Wie funktioniert ein Festpreis-Angebot?', 'Als gewerblicher Kurier legst du unter „Meine Festpreis-Angebote“ fest, womit du lieferst: Auto, Lastenrad, Fahrrad oder zu Fuß. Für jede Transportart kannst du ein eigenes Angebot anlegen. Wechselst du das Auto, pausiert das Angebot, bis du ein neues Foto aufgenommen hast.'],
       ['Muss ich tragen?', 'Nur, wenn du es im Angebot zusagst. Wünscht der Kunde Tragehilfe, wählst du: bis in die Wohnung, bis zur Haustür oder gar nicht. Rechne das Tragen in deinen Preis ein, vor Ort darfst du nichts nachverlangen.'],
       ['Muss ich Aufträge annehmen?', 'Nein. Du entscheidest selbst, wann und welche Aufträge du übernimmst. Wer Aufträge ablehnt, hat keine Nachteile: keine Sperre, keine schlechtere Platzierung.'],
       ['Wie läuft die Lieferfahrt ab?', 'Unter „Lieferfahrt“ siehst du Abholort, Navigation und Chat. Bei der Abholung gibst du den Code des Verkäufers ein und machst zwei Fotos, bei der Lieferung den Übergabe-Code des Kunden.'],
