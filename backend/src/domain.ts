@@ -102,7 +102,8 @@ export function strongPassword(pw: string) {
 /* ---------- Zeit & Formatierung ---------- */
 const TZ = 'Europe/Berlin';
 export function berlinDate(ts = Date.now()): string { return new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(ts); }
-export function berlinHour(ts = Date.now()): number { return Number(new Intl.DateTimeFormat('de-DE', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(ts)); }
+/** Stunde (0–23) in Berlin. Über formatToParts: neuere ICU-Versionen (Node 22.2x, Chrome) formatieren nur die Stunde als „10 Uhr“ */
+export function berlinHour(ts = Date.now()): number { return Number(new Intl.DateTimeFormat('de-DE', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).formatToParts(ts).find(p => p.type === 'hour')?.value); }
 export function hm(ts: number) { return new Intl.DateTimeFormat('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(ts); }
 export function addDays(date: string, n: number) { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 /** Ein Zeitfenster ist buchbar, wenn es heute frühestens in einer Stunde endet bzw. an einem späteren Tag liegt (max. 14 Tage) */
