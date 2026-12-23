@@ -21,6 +21,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await expect(page.getByText(/Wunschpreis|Gegenangebot|Auftrag annehmen/).filter({ visible: true })).toHaveCount(0);
   await page.getByRole('button', { name: '1 Helfer' }).click();
   await expect(page.getByText('Der Kunde wünscht 2 Helfer. Er sieht, dass du weniger mitbringst.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Nur bis zur Haustür' }).filter({ visible: true }).click();
   await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText(/inkl\. 1 Helfer/).first()).toBeVisible();
   await back(page);
@@ -31,6 +32,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByText('Angebote vergleichen', { exact: true }).first().click();
   await expect(page.getByText('inkl. 1 Helfer').first()).toBeVisible();
   await expect(page.getByText('Nur 1 statt 2 gewünschter Helfer.')).toBeVisible();
+  await expect(page.getByText('Trägt bis zur Haustür').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Gegenangebot', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Angebot wählen').click();
   await expect(page.getByText('Buchung abschließen')).toBeVisible();

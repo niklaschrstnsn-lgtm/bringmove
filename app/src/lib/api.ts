@@ -140,6 +140,8 @@ export type Order = {
   drop: { district: string; zip: string; street?: string };
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
+  /** Tragen gewünscht? Und was steht im gebuchten Angebot? */
+  carryWanted?: boolean; carryAgreed?: CarryPledge | null;
   payment?: Payment | null;
   issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
@@ -150,7 +152,7 @@ export type Order = {
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
-  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
+  myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null; carryTo?: CarryPledge | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
   /** Gesamtpreis = Lieferpreis + Servicegebühr */
   deliveryPrice?: number; serviceFee?: number; tip?: { amount: number; at: number; test: boolean } | null;
   /** Unverbindlicher Richtwert; costGuide = reine Fahrtkosten bei privater Mitnahme */
@@ -186,12 +188,17 @@ export type Listing = {
   /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };
-export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; at: number; driver: DriverPublic };
+export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; carryWanted?: boolean; carryTo?: CarryPledge | null; at: number; driver: DriverPublic };
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };
+/** Zusage des Kuriers im Angebot; null = keine Angabe */
+export type CarryTo = 'flat' | 'door' | 'none';
+export type CarryPledge = { key: CarryTo; label: string };
+/** Kleines Kundenprofil für Kuriere */
+export type CustomerPublic = { firstName: string; initial: string; avatarUrl: string | null; memberSince: number; rating: number | null; ratingCount: number; transports: number };
 export type Carry = { helpers: number; pickupFloor: number; pickupElevator: boolean; dropFloor: number; dropElevator: boolean };
 export type Track = {
   status: OrderStatus; eta: number | null; progress: number; driverPosition: { lat: number; lng: number } | null; locationAt: number | null;

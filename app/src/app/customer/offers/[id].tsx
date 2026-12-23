@@ -15,6 +15,7 @@ import { useMe } from '@/lib/session';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
+import { CarryLine } from '@/components/CarryPledge';
 
 export default function Offers() {
   const termsLive = useTermsLive();
@@ -63,6 +64,7 @@ export default function Offers() {
                 {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}
               </View>
               {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
+              <CarryLine wanted={f.carryWanted} pledge={f.carryTo} />
               {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
               </View>
@@ -77,6 +79,7 @@ export default function Offers() {
         <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
+          <CarryLine wanted={pick.carryWanted} pledge={pick.carryTo} />
           <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
           <T size={13} color={C.muted}>{`Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
           </>}

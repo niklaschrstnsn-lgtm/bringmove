@@ -30,6 +30,7 @@ import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 import { detailsFrom, saveDetails, detailsOut, detailsTags } from './details.ts';
 import { CANCEL_REASONS, customerReason, driverReason, saveCancelReason } from './cancelreasons.ts';
+import { carryWanted, carryPledgeFrom, saveCarryPledge, carryPledgeOf, carryAgreed } from './carry.ts';
 import { recipientFrom, saveRecipient, recipientOut, recipientForDriver, onRecipientOrderEvent } from './recipients.ts';
 import { expressFrom, saveExpress, expressOut, expressOf, assertExpressOffer, assertExpressAccept } from './express.ts';
 import { needFrom, saveNeed, needOut, looseNeed } from './vehicleneed.ts';
@@ -136,6 +137,8 @@ export function orderView(o: Row, auth: Auth) {
     delay: delay ? { time: delay.new_time, reason: delay.reason, status: delay.status, at: delay.created_at } : null,
     cancelledBy: o.cancelled_by,
     direct: directOut(o, !!isOwner || auth.role === 'admin'),
+    // Tragen (carry.ts): ist es gewünscht, und was sagt das gebuchte Angebot dazu?
+    carryWanted: carryWanted(o), carryAgreed: isOwner || isDriver || auth.role === 'admin' ? carryAgreed(o) : null,
     // Welche Transportarten den Auftrag übernehmen können, und womit der gebuchte Fahrer kommt
     modes: orderModes(o, tripKm(o)), mode: (o.mode as Mode | null) ?? null, km: tripKm(o),
     // Wunschpreis als Lieferpreis (ohne Servicegebühr); Kunde sieht in der App zusätzlich den Endpreis
@@ -196,7 +199,7 @@ function directOut(o: Row, forCustomer: boolean) {
   if (!l) return null;
   return { listingId: l.id, listingTitle: l.title, price: (forCustomer ? customerCents(l.price_cents) : l.price_cents) / 100, driver: driverPublic(l.driver_id), waiting: o.status === 'open' && o.direct_driver_id === l.driver_id };
 }
-const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, helpers: f.helpers ?? null, mode: f.mode ?? null, kind: f.kind ?? null, status: f.status, at: f.updated_at } : null;
+const offerOut = (f?: Row) => f ? { id: f.id, price: f.price_cents / 100, helpers: f.helpers ?? null, mode: f.mode ?? null, kind: f.kind ?? null, status: f.status, at: f.updated_at, carryTo: carryPledgeOf(f.id) } : null;
 /** „inkl. 1 Helfer“ / „inkl. 2 Helfer“ – leer ohne Helfer */
 export const helpersLabel = (n?: number | null) => n ? ` inkl. ${n} Helfer` : '';
 export const getOrder = (orderId: string) => one('SELECT * FROM orders WHERE id = ?', orderId) ?? fail(404, 'not_found', 'Auftrag nicht gefunden.');
@@ -531,15 +534,18 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   // Helfer, die der Fahrer mitbringt (im Preis enthalten); ohne Angabe wie in der Anfrage
   const helpers = b.helpers === undefined || b.helpers === null || b.helpers === '' ? (o.helpers ?? 0) : Number(b.helpers);
   if (!Number.isInteger(helpers) || helpers < 0 || helpers > 2) fail(400, 'validation', 'Bitte gib an, wie viele Helfer du mitbringst (0–2).');
+  const carry = carryPledgeFrom(b, o, helpers);
   const existing = one('SELECT * FROM offers WHERE order_id = ? AND driver_id = ?', orderId, auth.userId);
   if (existing && ['rejected', 'expired'].includes(existing.status)) fail(409, 'state', 'Für diesen Auftrag kannst du kein Angebot mehr abgeben.');
   if (existing) run(`UPDATE offers SET price_cents = ?, helpers = ?, mode = ?, kind = ?, status = 'pending', updated_at = ? WHERE id = ?`, cents, helpers, mode, kind, now(), existing.id);
   const offerId = existing ? existing.id as string : id('f');
   if (!existing) run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, mode, status, created_at, updated_at) VALUES (?,?,?,?,?,?, 'pending', ?, ?)`, offerId, orderId, auth.userId, cents, helpers, mode, now(), now());
   if (!existing) run('UPDATE offers SET kind = ? WHERE id = ?', kind, offerId);
+  saveCarryPledge(offerId, carry);
   const name = userName(auth.userId);
   const what = offerPrice(cents);
-  event(orderId, `${kind === 'accept' ? 'Zum Wunschpreis angenommen' : kind === 'counter' && o.wish_price_cents != null ? 'Gegenangebot' : 'Angebot'} von ${name}: ${what}${helpersLabel(helpers)}`); // Verlauf sieht der Kunde
+  const carries = carry ? ` · ${carryPledgeOf(offerId)!.label.replace('Trägt', 'trägt')}` : '';
+  event(orderId, `${kind === 'accept' ? 'Zum Wunschpreis angenommen' : kind === 'counter' && o.wish_price_cents != null ? 'Gegenangebot' : 'Angebot'} von ${name}: ${what}${helpersLabel(helpers)}${carries}`); // Verlauf sieht der Kunde
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
   notify(o.customer_id, { type: 'new_offer', title: `Neues Angebot für ${o.title}`, body: kind === 'accept' ? `${name} übernimmt den Transport zu deinem Wunschpreis (${what}).` : `${name} bietet ${what}${helpersLabel(helpers)} an.`, link: { screen: 'customer/offers', params: { id: orderId, offer: offerId } }, image: uploadUrl(o.image) ?? undefined, orderId });
   return { offerCount: n, order: orderView(getOrder(orderId), auth) };

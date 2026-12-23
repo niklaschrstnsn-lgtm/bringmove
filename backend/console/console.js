@@ -1284,6 +1284,7 @@
             o.details.pickupPlace && `Abholung: ${o.details.pickupPlace.label}`, o.details.dropPlace && `Lieferung: ${o.details.dropPlace.label}${o.details.dropPlace.note ? ` (${o.details.dropPlace.note})` : ''}`,
             o.details.pickupAccess && `Zugang Abholung: ${o.details.pickupAccess}`, o.details.dropAccess && `Zugang Lieferung: ${o.details.dropAccess}`,
             o.details.dropContact && `Ansprechpartner: ${o.details.dropContact.name}${o.details.dropContact.phone ? ` (${o.details.dropContact.phone})` : ''}`].filter(Boolean).join(' · ') || '–')] : null,
+          o.carryAgreed ? [el('dt', {}, 'Tragen (vereinbart)'), el('dd', {}, o.carryAgreed.label)] : null,
           o.recipient ? [el('dt', {}, 'Empfänger'), el('dd', {}, `${o.recipient.name} · ${o.recipient.email} · ${o.recipient.notifiedAt ? 'informiert ' + fmt(o.recipient.notifiedAt) : 'noch nicht informiert'}`)] : null,
           el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, o.serviceCents ? `${euro(o.priceCents + o.serviceCents)} (Lieferpreis ${euro(o.priceCents)} + Servicegebühr ${euro(o.serviceCents)})` : euro(o.priceCents)),
           el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),

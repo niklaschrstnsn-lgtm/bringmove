@@ -1,3 +1,4 @@
+import { withAgreed } from '@/components/CarryPledge';
 import { DetailRows } from '@/components/RequestDetails';
 import { LiveBadge } from '@/components/LiveShare';
 import { useState } from 'react';
@@ -62,7 +63,7 @@ export default function OrderDetail() {
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         <Row icon="pin" label="Abholung" value={`${o.pickup.street}\n${o.pickup.district}`} />
         <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
-        <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        <Row icon="users" label="Tragehilfe" value={withAgreed(carryLong(o.carry), o.carryAgreed)} />
         {o.assembly && <Row icon="grid" label="Montage" value={o.assembly.label} />}
         {o.vehicleNeed && <Row icon="truck" label="Fahrzeug" value={o.vehicleNeed.label} />}
         <DetailRows d={o.details} />
