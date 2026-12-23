@@ -70,19 +70,20 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-        <View>
+        {/* Bildbereich wächst mit dem Bildschirm, das Formular sitzt unten – kein leerer weißer Rest */}
+        <View style={{ flexGrow: 1 }}>
           <Image source={BG} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel="Kurier übergibt ein Paket" />
-          <Fade to="bottom" stops={[[0, WHITE, 0.95], [0.55, WHITE, 0.75], [1, WHITE, 0.15]]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '100%' }} />
+          <Fade to="bottom" stops={[[0, WHITE, 0.95], [0.55, WHITE, 0.75], [1, WHITE, 0]]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '60%', minHeight: insets.top + 300 }} />
           <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, height: insets.top + 50 }}>
             <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/')} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={26} color={C.navy} /></Pressable>
           </View>
-          <View style={{ alignItems: 'center', paddingHorizontal: 24, gap: 8, paddingBottom: 56 }}>
+          <View style={{ alignItems: 'center', paddingHorizontal: 24, gap: 8, paddingBottom: 140 }}>
             <BrandLogo height={50} />
             <T w="extrabold" size={27} color={C.navy} center style={{ letterSpacing: -0.5, lineHeight: 32, marginTop: 10 }}>Schön, dass du{'\n'}wieder da bist!</T>
             <T w="medium" size={16} color={C.navy} center>Melde dich an – wir öffnen automatisch deinen Bereich als Kunde oder Kurier.</T>
           </View>
         </View>
-        <View style={{ flex: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
+        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
           <SocialButtons onGoogle={withGoogle} onApple={withApple} onError={setErr} />
           <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
           <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
