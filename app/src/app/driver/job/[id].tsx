@@ -10,9 +10,11 @@ import { Button, ChoiceChips, Chip, Field, HeaderSub, Icon, Info, LinkBtn, List,
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { del, post, type Order } from '@/lib/api';
+import { del, post, type CarryTo, type Order } from '@/lib/api';
 import { ago, money, PRICE_HINT, carryLong, weightLabel, helpersIncl, sizeName } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
+import { CarryChoice, withAgreed } from '@/components/CarryPledge';
+import { CustomerCard } from '@/components/CustomerCard';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -23,11 +25,19 @@ export default function Job() {
 
 function JobBody({ o }: { o: Order }) {
   const id = o.id;
-  const { me } = useSession();
+  const { me, showToast } = useSession();
   const { run, busy } = useAction();
   const [price, setPrice] = useState<number>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? o.priceHint?.costGuide ?? Math.round(lo + hi) / 2; });
   const wanted = o.carry?.helpers ?? 0;
   const [helpers, setHelpers] = useState<number>(() => o.myOffer?.helpers ?? wanted);
+  // Tragen: Pflichtangabe, wenn der Kunde es wünscht; „trage nicht“ und Helfer schließen sich aus
+  const [carryTo, setCarryTo] = useState<CarryTo | null>(() => o.myOffer?.carryTo?.key ?? null);
+  const pickCarry = (v: CarryTo) => { setCarryTo(v); if (v === 'none') setHelpers(0); };
+  const pickHelpers = (n: number) => { setHelpers(n); if (n && carryTo === 'none') setCarryTo(null); };
+  const send = (what: { price: number } | { accept: true }, done: { title: string; text: string }) => {
+    if (o.carryWanted && !carryTo) return showToast({ title: 'Trägst du?', text: 'Bitte wähle noch aus, ob und wie weit du trägst.' });
+    void run(() => post(`/orders/${id}/offer`, { ...what, helpers, ...(mode ? { mode } : {}), ...(o.carryWanted ? { carryTo } : {}) }), done);
+  };
   // Transportart: nur wählbar, wenn mehrere deiner Arten passen (Backend prüft, ob sie zum Auftrag passt)
   const fit = o.fitModes ?? [];
   const [mode, setMode] = useState<Mode | undefined>(() => (o.myOffer?.mode && fit.includes(o.myOffer.mode) ? o.myOffer.mode : fit[0]) ?? undefined);
@@ -47,10 +57,10 @@ function JobBody({ o }: { o: Order }) {
       footer={!taken && online ? <>
         <ContractNotice variant="offer" />
         {!counter && wish != null ? <>
-          <Button label={pending && mine?.kind === 'accept' ? 'Angaben aktualisieren' : `Auftrag annehmen (${money(wish)})`} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { accept: true, helpers, ...(mode ? { mode } : {}) }), { title: pending ? 'Angebot aktualisiert' : 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />
+          <Button label={pending && mine?.kind === 'accept' ? 'Angaben aktualisieren' : `Auftrag annehmen (${money(wish)})`} loading={busy} onPress={() => send({ accept: true }, { title: pending ? 'Angebot aktualisiert' : 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />
           <Button label="Gegenangebot senden" kind="outline" onPress={() => setCounter(true)} />
         </> : <>
-          <Button label={wish != null ? (pending ? 'Gegenangebot aktualisieren' : 'Gegenangebot senden') : pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => run(() => post(`/orders/${id}/offer`, { price: p, helpers, ...(mode ? { mode } : {}) }), { title: pending ? 'Angebot aktualisiert' : wish != null ? 'Gegenangebot gesendet' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
+          <Button label={wish != null ? (pending ? 'Gegenangebot aktualisieren' : 'Gegenangebot senden') : pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => send({ price: p }, { title: pending ? 'Angebot aktualisiert' : wish != null ? 'Gegenangebot gesendet' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
           {wish != null && <LinkBtn label={`Wunschpreis annehmen (${money(wish)})`} onPress={() => setCounter(false)} />}
         </>}
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
@@ -63,7 +73,7 @@ function JobBody({ o }: { o: Order }) {
         <Row icon="flag" label="Lieferung" value={o.drop.street ? `${o.drop.street}\n${o.drop.district}` : o.drop.district} />
         <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
         {o.value != null && <Row icon="euro" label="Warenwert" value={money(o.value)} />}
-        <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
+        <Row icon="users" label="Tragehilfe" value={withAgreed(carryLong(o.carry), o.carryAgreed)} />
         {o.assembly && <Row icon="grid" label="Montage" value={`${o.assembly.label} (Werkzeug mitbringen)`} />}
         {o.vehicleNeed && <Row icon="truck" label="Fahrzeug (Wunsch)" value={o.vehicleNeed.label} />}
         <DetailRows d={o.details} />
@@ -75,6 +85,7 @@ function JobBody({ o }: { o: Order }) {
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       <AdButton o={o} />
+      <CustomerCard orderId={o.id} />
       {taken ? <>
         <Info tone="grey">{o.driver === undefined && o.customer ? 'Du hast diesen Auftrag erhalten.' : mine?.status === 'rejected' ? 'Der Kunde hat sich für ein anderes Angebot entschieden.' : 'Dieser Auftrag ist nicht mehr verfügbar.'}</Info>
         {o.customer && me?.company && o.status === 'confirmed' && <>
@@ -106,8 +117,9 @@ function JobBody({ o }: { o: Order }) {
           {fit.length > 1 && <><T w="bold" size={16} color={C.navy}>Womit lieferst du?</T>
             <ChoiceChips options={fit.map(m => ({ value: m, label: MODE_LABEL[m] }))} value={mode ?? fit[0]} onChange={setMode} /></>}
           {fit.length === 1 && fit[0] !== 'car' && <Info>{`Du lieferst diesen Auftrag ${fit[0] === 'foot' ? 'zu Fuß' : `mit dem ${MODE_LABEL[fit[0]]}`}.`}</Info>}
+          {o.carryWanted && <CarryChoice value={carryTo} onChange={pickCarry} />}
           <T w="bold" size={16} color={C.navy}>Helfer, die du mitbringst</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => setHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 8, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => pickHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 8, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
           {helpers < wanted && <Info tone="grey" icon="alert">{`Der Kunde wünscht ${wanted} Helfer. Er sieht, dass du weniger mitbringst.`}</Info>}
           <Info>{`Dein Preis gilt für Abholung und Lieferung${helpers ? ` ${helpersIncl(helpers)}` : ''}. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.`}</Info>
         </>}
@@ -150,6 +162,7 @@ function DirectBooking({ o }: { o: Order }) {
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
       <AdButton o={o} />
+      <CustomerCard orderId={o.id} />
       <Info>Lehnst du ab, wird die Anfrage für alle Kuriere in der Nähe sichtbar. Der Kunde wird informiert.</Info>
       <PayoutBreakdown price={o.direct!.price} />
       <ReportButton orderId={o.id} reportOrder />

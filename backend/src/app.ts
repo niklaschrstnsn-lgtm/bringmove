@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import { forgetCancelReasons } from './cancelreasons.ts';
+import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerRecipientRoutes } from './recipients.ts';
@@ -58,7 +59,7 @@ import { driverModes, modesFrom, limitsOut, MODE_LABEL, type Mode } from './mode
 import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
 import { addDocument, reviewSelfie, cleanupDocuments, cleanupOrphanDocuments, forgetDocumentsOf, removeDocumentFiles } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
-import { setBio } from './profile.ts';
+import { customerPublic, setBio } from './profile.ts';
 import { registerSnippetRoutes } from './snippets.ts';
 import { registerMarketRoutes, marketTick, checkSavedSearches, itemThreadAccess, itemThreadsOf, onAccountDeleted, assertItemMessage, touchItemThread, transportFor, linkTransport, remindPromotions } from './market.ts';
 import { registerCompanyRoutes, createCompany, companyOut, saveCompanyDetails, companyName } from './company.ts';
@@ -448,10 +449,12 @@ export async function buildApp(): Promise<FastifyInstance> {
     return list;
   });
   app.get('/api/orders/:oid', async req => { const a = requireAuth(req); return O.orderView(O.getOrder((req.params as any).oid)!, a); });
+  // Kleines Kundenprofil (profile.ts): nur für Kuriere, und nur zu einem Auftrag, den sie gerade sehen dürfen
+  app.get('/api/orders/:oid/customer', async req => { const a = requireAuth(req, 'driver'); const o = O.getOrder((req.params as any).oid)!; O.orderView(o, a); return customerPublic(o.customer_id); });
   app.get('/api/orders/:oid/offers', async req => {
     const a = requireAuth(req, 'customer'); const o = O.getOrder((req.params as any).oid)!;
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
-    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
+    return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, carryWanted: carryWanted(o), carryTo: carryPledgeOf(f.id), at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
   app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid, (req.body ?? {}) as any)!, a); });

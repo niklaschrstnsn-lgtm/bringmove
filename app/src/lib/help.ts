@@ -23,7 +23,8 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Angebote & Auswahl', icon: 'check', text: 'Wie du Angebote vergleichst und den passenden Kurier wählst.',
     items: [
       ['Wie bekomme ich Angebote?', 'Passende Kuriere aus deiner Nähe sehen deine Anfrage. Sie schicken dir Angebote mit ihrem eigenen Preis, und du wählst aus. Du bekommst eine Benachrichtigung, sobald ein Angebot da ist.'],
-      ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Lieferpreis, die Bewertungen und abgeschlossenen Lieferfahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind.'],
+      ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Lieferpreis, die Bewertungen und abgeschlossenen Lieferfahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind. Hast du Hilfe beim Tragen gewünscht, steht dort auch, ob und wie weit der Kurier trägt.'],
+      ['Kostet das Tragen extra?', 'Nein, es gibt keinen Zuschlag. Der Kurier rechnet das Tragen in seinen Lieferpreis ein und sagt im Angebot, ob er bis in die Wohnung, bis zur Haustür oder gar nicht trägt. Was im gebuchten Angebot steht, ist vereinbart.'],
       ['Mit wem schließe ich den Vertrag?', 'Der Vertrag über die Lieferung kommt ausschließlich direkt zwischen dir und dem Kurier zustande. BringMove vermittelt lediglich den Kontakt.'],
       ['Kann ich dem Kurier vorher schreiben?', 'Ja, nach der Buchung über den Chat im Auftrag. Vorher gibt es bei Kurier-Angeboten einen Chat für Fragen. Telefonnummern, E-Mail-Adressen und Links werden erst nach der bezahlten Buchung zugestellt.'],
     ],
@@ -55,6 +56,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     items: [
       ['Wie finde ich Aufträge?', 'Geh auf der Startseite online. Unter „Aufträge“ siehst du Anfragen, die zu deinen Transportarten, deinen Zeiten und deinem Umkreis passen. Über den Umkreis-Knopf kannst du auch alle Aufträge im Servicegebiet anzeigen.'],
       ['Wie gebe ich ein Angebot ab?', 'Öffne die Anfrage, stell deinen Preis ein und tippe auf „Angebot abgeben“. Deinen Preis legst du immer selbst fest, unsere Richtwerte sind unverbindlich. Der Kunde entscheidet, welches Angebot er bucht.'],
+      ['Muss ich tragen?', 'Nur, wenn du es im Angebot zusagst. Wünscht der Kunde Tragehilfe, wählst du: bis in die Wohnung, bis zur Haustür oder gar nicht. Rechne das Tragen in deinen Preis ein, vor Ort darfst du nichts nachverlangen.'],
       ['Muss ich Aufträge annehmen?', 'Nein. Du entscheidest selbst, wann und welche Aufträge du übernimmst. Wer Aufträge ablehnt, hat keine Nachteile: keine Sperre, keine schlechtere Platzierung.'],
       ['Wie läuft die Lieferfahrt ab?', 'Unter „Lieferfahrt“ siehst du Abholort, Navigation und Chat. Bei der Abholung gibst du den Code des Verkäufers ein und machst zwei Fotos, bei der Lieferung den Übergabe-Code des Kunden.'],
     ],

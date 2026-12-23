@@ -670,6 +670,16 @@ export const MIGRATIONS: Migration[] = [
         CREATE INDEX IF NOT EXISTS idx_order_cancellations_user ON order_cancellations(user_id);`);
     },
   },
+  {
+    // Trage-Angabe im Angebot (carry.ts): trägt der Kurier, und wie weit? Keine Zeile = keine Angabe. Nur neue Tabelle.
+    id: '2026-12-23-03-offer-carry',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS offer_carry (
+        offer_id TEXT PRIMARY KEY REFERENCES offers(id) ON DELETE CASCADE,
+        place TEXT NOT NULL CHECK (place IN ('flat','door','none')),
+        created_at INTEGER NOT NULL);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

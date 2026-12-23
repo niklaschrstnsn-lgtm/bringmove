@@ -32,6 +32,7 @@ import { expressOut } from './express.ts';
 import { recipientOut } from './recipients.ts';
 import { detailsOut } from './details.ts';
 import { cancelReasonsOf, cancelReasonStats } from './cancelreasons.ts';
+import { carryAgreed } from './carry.ts';
 import { createToken, consumeToken, sendSafe, templates, deviceLabel } from './email.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
@@ -621,6 +622,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       recipient: recipientOut(o!.id),
       details: detailsOut(o!.id, { full: true }),
       cancelReasons: cancelReasonsOf(o!.id),
+      carryAgreed: carryAgreed(o!),
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id', o!.id),
       offers: all('SELECT driver_id, price_cents, status, created_at FROM offers WHERE order_id = ? ORDER BY created_at', o!.id).map(f => ({ driver: name(f.driver_id), priceCents: f.price_cents, status: f.status, at: f.created_at })),
       tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };

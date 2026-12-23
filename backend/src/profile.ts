@@ -30,6 +30,17 @@ export function setBio(uid: string, raw: unknown) {
   return text || null;
 }
 
+/** Kundenprofil für Kuriere (Freigabe Eigentümer 23.12.2026): bewusst wenig – kein Nachname, keine Kontaktdaten, keine Kommentare.
+ *  Sterne vergeben Kuriere; sie zählen wie beim Kurierprofil erst, wenn beide bewertet haben oder nach 14 Tagen. */
+export function customerPublic(uid: string) {
+  const u = one('SELECT first_name, created_at FROM users WHERE id = ? AND deleted_at IS NULL', uid) ?? fail(404, 'not_found', 'Dieses Konto gibt es nicht mehr.');
+  const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.customer_id = ? AND r.from_role = 'driver'
+    AND (EXISTS (SELECT 1 FROM ratings r2 WHERE r2.order_id = r.order_id AND r2.from_role = 'customer') OR r.created_at < ?)`, uid, now() - 14 * 86400_000)!;
+  return { firstName: u!.first_name as string, initial: String(u!.first_name).slice(0, 1).toUpperCase(), avatarUrl: avatarUrlOf(uid), memberSince: u!.created_at as number,
+    rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n as number,
+    transports: one(`SELECT COUNT(*) n FROM orders WHERE customer_id = ? AND status = 'delivered'`, uid)!.n as number };
+}
+
 export type Trust = {
   satisfaction: 'top' | 'ok' | 'low' | null;
   friendly: boolean;

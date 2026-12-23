@@ -421,7 +421,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art }:
         {!(r.helpers ?? 0) && <Sum icon="users" label="Tragehilfe" value={carry} onPress={() => setStep(3)} />}
         </Lines>
         {!!r.helpers && <Pressable onPress={() => setStep(3)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, paddingHorizontal: 14, borderRadius: R.card, backgroundColor: C.amberBg }}>
-          <Glyph name="users" size={22} color={C.amber} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Der Kurier hilft beim Tragen</T><T size={14.5} color={C.navySoft}>{carry}</T></View><T w="medium" size={14} color={C.blue}>Bearbeiten</T></Pressable>}
+          <Glyph name="users" size={22} color={C.amber} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Tragehilfe gewünscht</T><T size={14.5} color={C.navySoft}>{carry}</T><T size={13.5} color={C.navySoft}>Kuriere sagen im Angebot, ob und wie weit sie tragen.</T></View><T w="medium" size={14} color={C.blue}>Bearbeiten</T></Pressable>}
         {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} />}
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 12, paddingHorizontal: 14, borderRadius: R.card, borderWidth: 1, borderColor: '#CFE0FA', backgroundColor: C.soft }}>
           <Glyph name="truck" size={44} />
