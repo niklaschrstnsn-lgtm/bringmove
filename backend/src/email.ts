@@ -85,6 +85,8 @@ export type Mail = {
   after?: string[]; marketing?: { unsubscribeUrl: string };
   /** Kasten „Fragen? Hilfe in der App“ (Standard: an) */
   help?: boolean;
+  /** Eigener Satz in der Fußzeile, z. B. für Empfänger ohne Konto (Standard: „… zu deinem BringMove-Konto gehört“) */
+  footer?: string;
 };
 
 /* Farben wie in der App (app/src/lib/theme.ts) */
@@ -154,7 +156,7 @@ ${pic(MAIL_IMAGES.swoosh, 140, 14, '')}
 <tr><td style="padding:22px 34px 0" class="bm-pad"><div style="border-top:1px solid #C9D6EE;padding-top:18px;text-align:center;font:13px/1.7 ${FONT};color:${B.muted}">
 ${links.map(([l, u]) => `<a href="${esc(u)}" style="color:${B.navy};font-weight:600;text-decoration:none">${l}</a>`).join(' &nbsp;·&nbsp; ')}<br>
 ${footer.map(esc).join('<br>')} · © ${year}<br>
-${m.marketing ? 'Du erhältst diese E-Mail, weil du dich für Neuigkeiten von BringMove angemeldet hast.' : 'Du erhältst diese E-Mail, weil sie zu deinem BringMove-Konto gehört.'}${m.marketing ? `<br><a href="${esc(m.marketing.unsubscribeUrl)}" style="color:${B.muted}">Vom Verteiler abmelden</a>` : ''}
+${m.footer ? esc(m.footer) : m.marketing ? 'Du erhältst diese E-Mail, weil du dich für Neuigkeiten von BringMove angemeldet hast.' : 'Du erhältst diese E-Mail, weil sie zu deinem BringMove-Konto gehört.'}${m.marketing ? `<br><a href="${esc(m.marketing.unsubscribeUrl)}" style="color:${B.muted}">Vom Verteiler abmelden</a>` : ''}
 </div></td></tr>
 <tr><td style="background:#ffffff">${pic(MAIL_IMAGES.foot, 600, 200, '', 'width:100%;height:auto')}</td></tr>
 </table></td></tr></table></body></html>`;

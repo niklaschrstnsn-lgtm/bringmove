@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
+import { registerRecipientRoutes } from './recipients.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
@@ -375,6 +376,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
+      // Geschäfte → Kunden: Empfängerdaten (Name, E-Mail) der eigenen Lieferungen mit löschen (recipients.ts)
+      run('DELETE FROM order_recipients WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
       return forgetDocumentsOf(a.userId);
     });
     removeDocumentFiles(docFiles);
@@ -793,6 +796,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);
+  registerRecipientRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
   registerStaffRoutes(app);

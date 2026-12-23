@@ -20,6 +20,7 @@ import { uploadUrl } from './orders.ts';
 import { itemRows } from './items.ts';
 import { needOut } from './vehicleneed.ts';
 import { expressOut } from './express.ts';
+import { recipientOut } from './recipients.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { marketExport } from './market.ts';
 import { businessExport } from './business.ts';
@@ -55,6 +56,7 @@ export function exportUserData(uid: string) {
     helfer: o.helpers ?? 0, montage: o.assembly && o.assembly !== 'none' ? o.assembly : null, hinweise: o.notes || null,
     fahrzeugwunsch: needOut(o)?.label ?? 'Passend',
     sofort: expressOut(o.id)?.label ?? null,
+    empfaenger: (r => r ? { name: r.name, email: r.email, informiert: iso(r.notifiedAt) } : null)(recipientOut(o.id)),
     gegenstaende: itemRows(o.id).map(i => ({ bezeichnung: i.name, anzahl: i.quantity, groesse: i.size, abgeholt: iso(i.picked_up_at), uebergeben: iso(i.delivered_at) })), zeitfenster: `${o.win_date} ${o.win_slot}`, status: o.status,
     erstellt: iso(o.created_at), bestaetigt: iso(o.confirmed_at), abgeholt: iso(o.pickup_at), zugestellt: iso(o.delivered_at), storniert: iso(o.cancelled_at),
     verlauf: all('SELECT text, created_at FROM order_events WHERE order_id = ? ORDER BY id', o.id).map(e => ({ text: e.text, am: iso(e.created_at) })),

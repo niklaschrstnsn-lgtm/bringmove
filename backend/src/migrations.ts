@@ -627,6 +627,19 @@ export const MIGRATIONS: Migration[] = [
         created_at INTEGER NOT NULL);`);
     },
   },
+  {
+    // Geschäfte → Kunden (recipients.ts): Empfänger einer Lieferung (Name, E-Mail, geheimer Verfolgungslink). Nur neue Tabelle.
+    id: '2026-12-22-06-order-recipients',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_recipients (
+        order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        token TEXT NOT NULL UNIQUE,
+        notified_at INTEGER,
+        created_at INTEGER NOT NULL);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
