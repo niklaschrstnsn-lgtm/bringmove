@@ -51,7 +51,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
   - *Anfrage verfeinern:* freiwillige Zusatzangaben (`RequestDetails.tsx`, `backend/src/details.ts`). **Neue Tabelle `order_details`** (Migration `2026-12-23-01-order-details`), bestehende Tabellen unverändert. Zugang Abholung sieht der Kurier erst nach der Buchung, Zugang Lieferung und Ansprechpartner erst nach der Abholung.
   - *Ausfüllen aus der Anzeige:* `app/src/lib/adfill.ts`, feste Regeln auf dem Gerät, keine KI, die Anzeige wird nicht abgerufen. Der Eigentümer wünscht sich hier eine KI (23.12.2026); sie braucht weiter das Codewort und die Punkte aus `docs/KI_ASSISTENT_PLAN.md` Abschnitt 6.
   - *Bewusst anders als die Vorlagen:* vier statt drei Schritte (Adressen fehlen in den Vorlagen), kein „Flexible Zeit“ (gibt es im Backend nicht), Richtwert statt Festpreis, kein Hinweis auf eine E-Mail auf der Erfolgsseite.
-  - *Vom Eigentümer offen:* echtes Titelfoto, Fahrzeugfotos, Entscheidung zum Logo.
+  - *Vom Eigentümer offen:* echtes Titelfoto, Fahrzeugfotos. (Logo entschieden: das aktuelle bleibt dauerhaft.)
 - **Geschäfte → Kunden, Stufe 1** (Branch `auftrag/geschaefte-kunden`, baut auf `auftrag/sofort-transport` auf, freigegeben 22.12.2026, Deploy gesammelt):
   - **Anlegen:** Freigegebene Händler übernehmen die Geschäftsadresse als Abholort und geben einen Empfänger an (Name, E-Mail; kein Telefon, keine SMS).
   - **E-Mails an den Empfänger:** Er braucht kein Konto. Nach der Buchung bekommt er eine E-Mail mit Liefercode und einem Link `/sendung/<token>`, ohne Anmeldung, `noindex`. Bei Zustellung und Stornierung folgt je eine kurze E-Mail.
