@@ -28,6 +28,10 @@ services:
       - { key: BETA_CODE, sync: false }
       # Konten ohne Handynummer-Pflicht: E-Mail-Adressen mit Komma getrennt (nur im Dashboard eintragen, das Repo ist öffentlich)
       - { key: PHONE_EXEMPT_EMAILS, sync: false }
+      # Läden und Abos live nur für diese Konten sichtbar (leer = Konten aus PHONE_EXEMPT_EMAILS; SHOPS=off = ganz aus)
+      - { key: SHOPS_PREVIEW_EMAILS, sync: false }
+      # Preise der Laden-Abos in Cent, siehe backend/.env.example (leer = Preis noch offen)
+      - { key: SHOP_PLAN_PRICES, sync: false }
       # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: PUBLIC_URL, value: https://bringmove.de }

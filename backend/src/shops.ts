@@ -4,7 +4,7 @@
  * Gekauft wird im Laden: Es gibt hier keine Bestellung und keine Zahlung. Eine Lieferung ist eine normale Transportanfrage.
  * Bewerten darf jedes bestätigte Konto einmal je Laden, nicht den eigenen. Ein Einkauf wird nicht geprüft, das steht so in der App.
  * Wie viel ein Laden zeigen kann, hängt am Tarif (shopplans.ts); Reservierungen, Aktionen, Filialen usw. stehen in shopextras.ts.
- * Vorerst nur Vorschau: im Live-Betrieb am Server aus (config.shops, 404) und in der App aus (shopsLive in app/src/lib/shops.ts).
+ * Vorerst nur Vorschau: im Live-Betrieb sehen ihn nur die freigegebenen Konten (shopsFor), für alle anderen 404 und in der App „Bald“.
  * Adresse: maßgeblich ist das Händlerprofil; street/zip/city in shops sind nur eine Kopie vom letzten Speichern. */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { one, all, run, id, now, tx, type Row } from './db.ts';
@@ -151,9 +151,19 @@ export function parseArticle(b: Body, uid: string, keep?: string | null) {
     grp: str(b, 'group', { optional: true, max: 40 }) || null, image_id: picture(b, 'imageId', uid, keep), available: b.available === false ? 0 : 1 };
 }
 
+/** Darf dieses Konto den Laden-Bereich sehen? Für alle offen (config.shops) oder Vorschau im Live-Betrieb mit bestätigter E-Mail-Adresse */
+export function shopsFor(uid?: string): boolean {
+  if (config.shops) return true;
+  const u = uid && config.shopsPreviewEmails.length ? one('SELECT email, email_verified FROM users WHERE id = ? AND deleted_at IS NULL', uid) : null;
+  return !!u?.email_verified && config.shopsPreviewEmails.includes(String(u.email).toLowerCase());
+}
+
 export function registerShopRoutes(app: FastifyInstance) {
-  /* Im Live-Betrieb ist der ganze Bereich aus, auch am Server (config.shops), bis der Eigentümer ihn freigibt */
-  app.addHook('onRequest', async req => { if (!config.shops && /^\/api\/(shops?|staff\/shops)([/?]|$)/.test(req.url)) fail(404, 'not_found', 'Nicht gefunden.'); });
+  /* Im Live-Betrieb ist der ganze Bereich auch am Server aus, außer für freigegebene Konten (shopsFor). Die Konsole prüft die Rechte selbst */
+  app.addHook('onRequest', async req => {
+    if (config.shops || !/^\/api\/(shops?|staff\/shops)([/?]|$)/.test(req.url)) return;
+    if (req.url.startsWith('/api/staff/') ? !config.shopsPreviewEmails.length : !shopsFor(optAuth(req)?.userId)) fail(404, 'not_found', 'Nicht gefunden.');
+  });
 
   /* Ansehen, auch ohne Konto */
   app.get('/api/shops', async req => {

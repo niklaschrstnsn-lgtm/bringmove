@@ -1,11 +1,12 @@
 /* Laden-Profile: Typen und gemeinsame Hilfen (Backend: shops.ts) */
 import { Linking } from 'react-native';
-import { isDemo, post, type BusinessInfo } from '@/lib/api';
+import { isDemo, post, type BusinessInfo, type Me } from '@/lib/api';
+import { queryClient } from '@/lib/session';
 
-/** Läden vorerst nur Vorschau: sichtbar in Demo und Entwicklung, im Live-Betrieb nie (dort antwortet auch der Server mit 404).
+/** Läden vorerst nur Vorschau: sichtbar in Demo und Entwicklung, im Live-Betrieb nur für Konten, die der Server freigibt (me.shops; sonst 404).
  *  Gerätespeicher bringmove.preview.shops = 0 zeigt in der Demo den Live-Zustand mit „Bald“. */
 export function shopsLive(): boolean {
-  if (!isDemo() && !__DEV__) return false;
+  if (!isDemo() && !__DEV__) return queryClient.getQueryData<Me>(['me'])?.shops === true;
   try { return (globalThis as any).localStorage?.getItem('bringmove.preview.shops') !== '0'; } catch { return true; }
 }
 

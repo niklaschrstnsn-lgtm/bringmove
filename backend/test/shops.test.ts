@@ -190,6 +190,30 @@ test('Im Live-Betrieb ist der Laden-Bereich auch am Server aus', async () => {
   assert.equal(out('production'), 'false'); assert.equal(out('development'), 'true');
 });
 
+test('Live-Vorschau: nur freigegebene Konten mit bestätigter E-Mail sehen Läden und Abos', async () => {
+  const o = await shop(), other = await user('Otto'), open = await user('Olga'); approve(o.id);
+  const mail = (id: string) => one('SELECT email FROM users WHERE id = ?', id)!.email as string;
+  run('UPDATE users SET email = ? WHERE id = ?', 'Laden.Vorschau@test.de', o.id); run('UPDATE users SET email_verified = 0 WHERE id = ?', open.id);
+  const before = [config.shopsPreviewEmails, config.dev, config.shopPlanPrices] as const;
+  config.shops = false; config.dev = false; config.shopsPreviewEmails = ['laden.vorschau@test.de', mail(open.id)]; config.shopPlanPrices = '100,1000,200,2000';
+  try {
+    assert.equal((await call('GET', '/me', o.token)).body.shops, true);
+    assert.equal((await call('GET', '/shops', o.token)).body.shops.some((x: any) => x.id === o.sid), true);
+    const p = (await call('GET', '/shop/plans', o.token)).body; assert.deepEqual([p.bookable, p.test, p.plans[1].month], [true, true, 1]);
+    const q = (await call('POST', '/shop/plan', o.token, { plan: 'plus', interval: 'month', quote: true })).body;
+    assert.equal((await call('POST', '/shop/plan', o.token, { plan: 'plus', interval: 'month', amount: q.amount, confirm: true })).body.mine.extras.plan.plan, 'plus', 'testweise buchen geht');
+    // Alle anderen: kein Hinweis, kein Zugriff
+    assert.equal((await call('GET', '/me', other.token)).body.shops, false);
+    for (const t of [other.token, open.token, undefined, 'falsch']) for (const u of ['/shops', `/shops/${o.sid}`, '/shop/plans', '/shop/mine']) assert.equal((await call('GET', u, t)).status, 404, u);
+    assert.equal((await call('GET', '/me', open.token)).body.shops, false, 'E-Mail nicht bestätigt');
+    assert.notEqual((await call('GET', '/staff/shops', other.token)).status, 200, 'Konsole bleibt dem Team vorbehalten');
+  } finally { config.shops = true; [config.shopsPreviewEmails, config.dev, config.shopPlanPrices] = before; }
+  const src = `const { config } = await import('./src/config.ts'); console.log(config.shops + ' ' + config.shopsPreviewEmails.join('|'));`;
+  const out = (env: Record<string, string>) => execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', src], { cwd: join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(40), PAYOUT_ENCRYPTION_KEY: 'y'.repeat(40), ...env } as any, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  assert.equal(out({}), 'false'); assert.equal(out({ PHONE_EXEMPT_EMAILS: 'A@test.de, b@test.de' }), 'false a@test.de|b@test.de');
+  assert.equal(out({ PHONE_EXEMPT_EMAILS: 'a@test.de', SHOPS_PREVIEW_EMAILS: 'c@test.de' }), 'false c@test.de'); assert.equal(out({ PHONE_EXEMPT_EMAILS: 'a@test.de', SHOPS: 'off' }), 'false');
+});
+
 test('Vorhandene Läden aus der ersten Fassung überstehen die Migration', () => {
   const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE users (id TEXT PRIMARY KEY)'); db.exec(`INSERT INTO users VALUES ('u1'), ('u2')`);
   const up = (part: string) => MIGRATIONS.find(m => m.id === `2026-12-23-${part}`)!.up(db as any);
