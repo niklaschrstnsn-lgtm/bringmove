@@ -56,3 +56,10 @@ export function markPaymentReal(orderId: string) {
 export function confirmContact(uid: string) {
   run(`UPDATE users SET email_verified = 1, phone_verified = CASE WHEN role = 'driver' THEN 1 ELSE phone_verified END WHERE id = ?`, uid);
 }
+
+/** Steht der Code irgendwo in den Daten? Geprüft wird jeder einzelne Wert. Vier Ziffern mitten in einem Zeitstempel,
+ *  einer Auftragsnummer oder einer ID sind Zufall und zählen nicht (sonst schlägt der Test ab und zu grundlos fehl). */
+export function leaks(v: unknown, code: string): boolean {
+  if (v && typeof v === 'object') return Object.values(v).some(x => leaks(x, code));
+  return new RegExp(`(?<![\\w-])${code}(?![\\w-])`).test(String(v ?? '').replace(/BM-\d{4}-[\w-]{8}/g, ''));
+}
