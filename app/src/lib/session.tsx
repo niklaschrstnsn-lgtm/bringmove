@@ -153,6 +153,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 /** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
 const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
 
+/** Diese Meldungen öffnen ein Fenster (components/LivePopups.tsx). Dort zusätzlich still: Buchen und Bezahlen, Angebot abgeben, Navigation, Übergabe und Formulare */
+export const POPUP_TYPES = ['at_dropoff', 'direct_booking'];
+const POPUP_QUIET = /^\/(address|security|email-confirm|case|withdrawal|privacy|customer\/(code|offers|delay)|driver\/(job|nav|delay|area|availability|location|modes|team|join|welcome)|market\/(purchase|business|payouts|searches|location|item))(\/|$)/;
+export const popupQuiet = (path: string) => QUIET.test(path) || POPUP_QUIET.test(path);
+
 /** Neues (Benachrichtigung oder Chat-Nachricht) mit Ton melden und als Toast anzeigen (für Web/ohne Push) – Toast nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
 export function useNotificationToasts() {
   const { me, showToast } = useSession();
@@ -164,7 +169,7 @@ export function useNotificationToasts() {
     const fresh = !!s && (me.unreadNotifications > s.notes || me.unreadMessages > s.msgs);
     if (fresh) void ping();
     if (fresh && !QUIET.test(path)) {
-      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && targetOf(n.link) !== path) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
+      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && targetOf(n.link) !== path && !(POPUP_TYPES.includes(n.type) && !popupQuiet(path))) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
     }
     seen.current = { id: me.id, notes: me.unreadNotifications, msgs: me.unreadMessages };
   }, [me, path, showToast]);

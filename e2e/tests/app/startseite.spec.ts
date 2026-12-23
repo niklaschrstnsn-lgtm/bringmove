@@ -84,8 +84,15 @@ test('Kurier: Online-Schalter, Aufträge ansehen, Übersicht, Sicherheit', async
   await expect(page.getByText('Hallo Konrad!').filter({ visible: true }).first()).toBeVisible();
   const sw = page.getByRole('switch', { name: 'Für Aufträge verfügbar' }).filter({ visible: true });
   await expect(sw).not.toBeChecked();
+  // Offline: nur der Regler schaltet um, die Aufträge lassen sich trotzdem ansehen
+  await expect(btn(page, 'Online gehen')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('kurier-offline.png') });
+  await btn(page, 'Aufträge ansehen').click();
+  await expect(page.getByText('Du bist offline. Geh online, um Angebote abzugeben.').filter({ visible: true })).toBeVisible();
+  await tap(page, 'Start');
   await sw.click();
   await expect(page.getByText('Du bist für Aufträge verfügbar').filter({ visible: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('kurier-online.png') });
   await expect(page.getByLabel('Ø Bewertung: –').filter({ visible: true })).toBeVisible();
   await btn(page, 'Sicher & zuverlässig').click();
   await expect(page.getByText('Sicherheit', { exact: false }).filter({ visible: true }).first()).toBeVisible();

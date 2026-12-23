@@ -16,6 +16,13 @@ const fileUrl = (file?: string | null) => file ? `${config.publicUrl}/uploads/${
 export function avatarUrlOf(uid: string): string | null {
   return fileUrl(one('SELECT up.file FROM users u JOIN uploads up ON up.id = u.avatar_upload WHERE u.id = ?', uid)?.file as string | undefined);
 }
+/** Gesprächspartner in der Chat-Liste: Bild (photo = Upload-ID, z. B. aus dem Festpreis-Angebot, sonst Profilbild) und Anfangsbuchstaben. Gelöschte Konten ohne Bild */
+export function chatPerson(uid: string, photo?: string | null) {
+  const u = one('SELECT first_name, last_name, deleted_at FROM users WHERE id = ?', uid);
+  if (!u) return null;
+  const own = photo ? fileUrl(one('SELECT file FROM uploads WHERE id = ?', photo)?.file as string | undefined) : null;
+  return { avatarUrl: u.deleted_at ? null : own ?? avatarUrlOf(uid), initials: (String(u.first_name).slice(0, 1) + String(u.last_name).slice(0, 1)).toUpperCase() };
+}
 export function bioOf(uid: string): string | null {
   return (one('SELECT bio FROM users WHERE id = ? AND deleted_at IS NULL', uid)?.bio as string | null | undefined) ?? null;
 }

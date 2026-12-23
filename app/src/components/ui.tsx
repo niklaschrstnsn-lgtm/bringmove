@@ -77,8 +77,8 @@ export function HeaderTitle({ title, sub, right }: { title: string; sub?: string
 }
 
 /* ---------- Buttons ---------- */
-export function Button({ label, onPress, kind = 'primary', disabled, loading, arrow, small, style }: {
-  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; small?: boolean; style?: StyleProp<ViewStyle>;
+export function Button({ label, onPress, kind = 'primary', disabled, loading, arrow, icon, small, style }: {
+  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; icon?: IconName; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const off = disabled || kind === 'grey';
   // Neues Design (21.12.2026): Hauptknopf Königsblau mit weißer Schrift, Umriss dunkelblau
@@ -88,7 +88,7 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
       style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
         kind === 'outline' && !off && { borderWidth: 1, borderColor: C.lineStrong }, kind === 'link' && { minHeight: 40 }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <><T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
+      {loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>
   );
 }
@@ -315,9 +315,13 @@ export function CodeShow({ code }: { code: string }) {
 /* ---------- Sheet & Toast ---------- */
 /** Fenster von unten: Die Abdunklung liegt fest über dem ganzen Bildschirm und blendet nur ein, allein das weiße Fenster bewegt sich.
  *  (Mit animationType="slide" fuhr sie als blauer Balken mit hoch – Meldung Eigentümer 23.12.2026.) */
+/** Offene Fenster zählen: Ein Fenster, das von selbst kommt (LivePopups), legt sich nie über ein anderes */
+let openSheets = 0;
+export const sheetsOpen = () => openSheets > 0;
 export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { mounted, overlay, panel } = useSheetMotion(visible);
+  useEffect(() => { if (!visible) return; openSheets++; return () => { openSheets--; }; }, [visible]);
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents={visible ? 'auto' : 'none'}>

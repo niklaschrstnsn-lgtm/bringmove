@@ -1,6 +1,6 @@
 /* Anfrage verfeinern: Zusatzangaben des Kunden; der Kurier sieht vor der Buchung die Art und den Umgang, aber nicht Zugang und Ansprechpartner */
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, back, fill, tap, pickSlot, publish } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, back, fill, tap, pickSlot, publish, goOnline } from './helpers';
 
 test('Kunde macht genaue Angaben, sieht sie in der Übersicht und im Auftrag; der Kurier sieht vor der Buchung nur, was er zum Anbieten braucht', async ({ page }) => {
   const errors = watchErrors(page);
@@ -48,7 +48,7 @@ test('Kunde macht genaue Angaben, sieht sie in der Übersicht und im Auftrag; de
 
   await register(page, 'driver', { first: 'Kim', last: 'Kurier', email: email('fahrer'), phone: '0151 77778888' });
   await onboardDriver(page);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Kommode', { exact: true }).last().click();
   await expect(seen(/Kommode · zerbrechlich/)).toBeVisible();
   await expect(seen(/Abholung: Aus der Wohnung/)).toBeVisible();

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline } from './helpers';
 
 test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
   const errors = watchErrors(page);
@@ -14,7 +14,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
 
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: fahrer, phone: '0151 11112222' });
   await onboardDriver(page);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Kommode', { exact: true }).last().click();
   // Der Kurier nennt immer seinen eigenen Preis (kein Wunschpreis mehr), hier mit 1 Helfer
   await expect(page.getByText('Dein Angebot', { exact: true })).toBeVisible();
@@ -86,7 +86,8 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
 
   // Kunde: Übergabe-Code freigeben
   await login(page, kunde);
-  await page.getByText('Kommode', { exact: true }).last().click();
+  await expect(page.getByText('Dein Kurier ist da', { exact: true }).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Code zeigen').click();
   await page.getByRole('checkbox', { name: 'Der Gegenstand ist vollständig.' }).last().click({ timeout: 5000 });
   await page.getByRole('checkbox', { name: 'Ich habe keine Schäden festgestellt.' }).last().click();
   await btn(page, 'Code anzeigen').click();

@@ -1,7 +1,7 @@
 /* Festpreis-Angebot anlegen oder bearbeiten */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, LinkBtn, Loading, Screen, Sheet, T, Toggle, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
@@ -9,7 +9,7 @@ import { useAction, pickAndUpload } from '@/lib/hooks';
 import { api, del, get, type Listing } from '@/lib/api';
 import { DISTRICTS, money } from '@/lib/format';
 import { payoutFor, useFees } from '@/lib/fees';
-import { queryClient, useMe } from '@/lib/session';
+import { queryClient, useSession } from '@/lib/session';
 import { MODE_LABEL, type Mode } from '@/components/Modes';
 
 type Size = 'XS' | 'S' | 'M' | 'L';
@@ -49,7 +49,9 @@ type Form = { title: string; description: string; price: string; maxSize: Size; 
 
 function Editor({ l }: { l?: Listing }) {
   const { run, busy, error } = useAction(); const fees = useFees();
-  const d = useMe().driver, own = (d?.modes ?? ['car']) as Mode[];
+  const { me } = useSession();
+  const profilePic: Pic = me?.avatarId && me.avatarUrl ? { id: me.avatarId, uri: me.avatarUrl } : null;
+  const d = me?.driver, own = (d?.modes ?? ['car']) as Mode[];
   // Nur eigene Transportarten; ist die des Angebots weg, muss der Kurier neu wählen
   const [mode, setMode] = useState<Mode>(() => l && own.includes(l.mode) ? l.mode : own[0]);
   const kind = KIND[mode], cap: Size = mode === 'car' ? (d?.vehicle.fits as Size) ?? 'L' : kind.max;
@@ -58,13 +60,20 @@ function Editor({ l }: { l?: Listing }) {
     ? { title: l.title, description: l.description ?? '', price: String(l.price).replace('.', ','), maxSize: l.maxSize, helpers: l.helpers, all: l.area === 'all', zips: l.area === 'all' ? [] : l.area.map(a => a.zip), active: l.active }
     : { title: '', description: '', price: '', maxSize: cap === 'L' ? 'M' : cap, helpers: 0, all: true, zips: [], active: true });
   const [remove, setRemove] = useState(false);
-  const [driverPic, setDriverPic] = useState<Pic>(l?.driverPhoto ? { uri: l.driverPhoto } : null);
+  const [driverPic, setDriverPic] = useState<Pic>(l?.driverPhoto ? { uri: l.driverPhoto } : l ? null : profilePic); // neues Angebot: Profilbild ist schon eingesetzt
+  const [photoSheet, setPhotoSheet] = useState(false);
   const [vehiclePic, setVehiclePic] = useState<Pic>(l?.vehiclePhoto && l.pausedReason !== 'vehicle' && l.mode === mode ? { uri: l.vehiclePhoto } : null);
   const pickMode = (m: Mode) => {
     setMode(m); setVehiclePic(null); // das Foto gehört zur alten Transportart
     const top: Size = m === 'car' ? (d?.vehicle.fits as Size) ?? 'L' : KIND[m].max;
     setF(x => ({ ...x, maxSize: top === 'L' ? 'M' : top, helpers: m === 'car' ? x.helpers : 0 }));
   };
+  // Ungespeicherte Eingaben: Zurück (Pfeil, Zurück-Taste, Wischen) fragt erst nach
+  const state = JSON.stringify([mode, f, driverPic?.uri, vehiclePic?.uri]);
+  const [start] = useState(state);
+  const [leave, setLeave] = useState<{ go: () => void } | null>(null);
+  const [done, setDone] = useState(false);
+  const letGo = usePreventRemove(state !== start && !done && !!me, ({ repeat }) => setLeave({ go: repeat }));
   const size = sizes.includes(f.maxSize) ? f.maxSize : sizes[sizes.length - 1];
   const pick = async (front: boolean, setPic: (p: Pic) => void) => { const up = await run(() => pickAndUpload('camera', front)); if (up) setPic({ id: up.id, uri: up.local }); };
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF(x => ({ ...x, [k]: v }));
@@ -83,7 +92,7 @@ function Editor({ l }: { l?: Listing }) {
       // nur neu aufgenommene Fotos mitschicken (beim Bearbeiten bleiben die alten sonst erhalten)
       ...(driverPic?.id ? { driverPhotoId: driverPic.id } : {}), ...(vehiclePic?.id ? { vehiclePhotoId: vehiclePic.id } : {}) };
     const r = await run(() => l ? api('PATCH', `/driver/listings/${l.id}`, body) : api('POST', '/driver/listings', body), { title: l ? 'Angebot gespeichert' : 'Angebot veröffentlicht', text: l ? undefined : 'Kunden können dich jetzt direkt buchen.' });
-    if (r) { await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); await queryClient.invalidateQueries({ queryKey: ['listings'] }); router.back(); }
+    if (r) { await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); await queryClient.invalidateQueries({ queryKey: ['listings'] }); setDone(true); letGo(); router.back(); }
   }
   return (
     <Screen header={<HeaderSub title={l ? 'Angebot bearbeiten' : 'Neues Angebot'} />} footer={<View style={{ gap: 8 }}>{!valid && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={l ? 'Speichern' : 'Veröffentlichen'} disabled={!valid} loading={busy} onPress={save} /></View>}>
@@ -98,7 +107,7 @@ function Editor({ l }: { l?: Listing }) {
       <LinkBtn label="Transportarten ändern" size={14} onPress={() => router.push('/driver/modes')} />
       <T w="bold" size={16} color={C.navy}>{kind.photo ? 'Fotos' : 'Foto'}</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => pick(true, setDriverPic)} />
+        <PhotoPick label="Foto von dir" sub="Gut erkennbar, freundlich" pic={driverPic} round onPick={() => profilePic ? setPhotoSheet(true) : pick(true, setDriverPic)} />
         {kind.photo && <PhotoPick label={kind.photo} sub={kind.photoSub} pic={vehiclePic} onPick={() => pick(false, setVehiclePic)} />}
       </View>
       <T size={13} color={C.muted}>{kind.hint}</T>
@@ -120,8 +129,19 @@ function Editor({ l }: { l?: Listing }) {
       <ErrorText>{error}</ErrorText>
       <Info>Kunden buchen dich direkt zu diesem Preis. Du bestätigst jede Buchung selbst. Lehnst du ab, wird die Anfrage für alle Kuriere sichtbar.</Info>
       {l && <LinkBtn label="Angebot löschen" color={C.red} onPress={() => setRemove(true)} />}
-      <Sheet visible={remove} onClose={() => setRemove(false)} title="Angebot löschen?" actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={async () => { if (l && await run(() => del(`/driver/listings/${l.id}`), { title: 'Angebot gelöscht' })) { setRemove(false); await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); router.back(); } }} /><Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
+      <Sheet visible={remove} onClose={() => setRemove(false)} title="Angebot löschen?" actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={async () => { if (l && await run(() => del(`/driver/listings/${l.id}`), { title: 'Angebot gelöscht' })) { setRemove(false); await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); setDone(true); letGo(); router.back(); } }} /><Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
         <T>Bestehende Buchungen bleiben erhalten. Kunden sehen das Angebot nicht mehr.</T>
+      </Sheet>
+      <Sheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="Foto von dir" actions={<>
+        <Button label="Profilbild verwenden" onPress={() => { setPhotoSheet(false); setDriverPic(profilePic); }} />
+        <Button label="Neues Foto aufnehmen" kind="outline" onPress={() => { setPhotoSheet(false); void pick(true, setDriverPic); }} />
+        <Button label="Abbrechen" kind="link" onPress={() => setPhotoSheet(false)} /></>}>
+        <T>Kunden sehen dieses Foto bei deinem Angebot und in den Nachrichten dazu. Es sollte dich gut erkennbar zeigen.</T>
+      </Sheet>
+      <Sheet visible={!!leave} onClose={() => setLeave(null)} title="Änderungen verwerfen?" actions={<>
+        <Button label="Weiter bearbeiten" onPress={() => setLeave(null)} />
+        <Button label="Verwerfen" kind="danger" onPress={() => { const go = leave?.go; setLeave(null); setDone(true); go?.(); }} /></>}>
+        <T>{l ? 'Deine Änderungen sind noch nicht gespeichert.' : 'Dein Angebot ist noch nicht veröffentlicht. Deine Eingaben gehen verloren.'}</T>
       </Sheet>
     </Screen>
   );

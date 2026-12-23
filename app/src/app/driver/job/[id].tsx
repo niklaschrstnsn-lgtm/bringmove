@@ -48,6 +48,7 @@ function JobBody({ o }: { o: Order }) {
   const mine = o.myOffer, pending = mine?.status === 'pending';
   // Wunschpreis gibt es nur noch bei älteren Anfragen (seit 23.12.2026 nennt immer der Kurier den Preis)
   const wish = o.wishPrice ?? null;
+  const [withdraw, setWithdraw] = useState(false);
   const [counter, setCounter] = useState(() => wish == null || (pending && mine?.kind === 'counter'));
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
@@ -65,7 +66,7 @@ function JobBody({ o }: { o: Order }) {
           <Button label={wish != null ? (pending ? 'Gegenangebot aktualisieren' : 'Gegenangebot senden') : pending ? 'Angebot aktualisieren' : 'Angebot abgeben'} loading={busy} onPress={() => send({ price: p }, { title: pending ? 'Angebot aktualisiert' : wish != null ? 'Gegenangebot gesendet' : 'Angebot abgegeben', text: `${money(p)}${helpers ? ` ${helpersIncl(helpers)}` : ''} · Der Kunde wird benachrichtigt.` })} />
           {wish != null && <LinkBtn label={`Wunschpreis annehmen (${money(wish)})`} onPress={() => setCounter(false)} />}
         </>}
-        {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
+        {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => setWithdraw(true)} />}
       </> : undefined}>
       {o.image && <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="bold" size={22} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {sizeName(o.size)}</T></View></View>
@@ -128,6 +129,11 @@ function JobBody({ o }: { o: Order }) {
         </>}
       </>}
       <ReportButton orderId={o.id} userId={o.customer?.id} reportOrder />
+      <Sheet visible={withdraw} onClose={() => setWithdraw(false)} title="Angebot zurückziehen?" actions={<>
+        <Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { await run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' }); setWithdraw(false); }} />
+        <Button label="Abbrechen" kind="outline" onPress={() => setWithdraw(false)} /></>}>
+        <T>Der Kunde sieht dein Angebot dann nicht mehr. Solange der Auftrag offen ist, kannst du ein neues abgeben.</T>
+      </Sheet>
     </Screen>
   );
 }

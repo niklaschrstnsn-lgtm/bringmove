@@ -163,6 +163,13 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
 export const dump = async (page: Page, tag = '') => console.log(`--- ${tag}\n`, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900), '\nBUTTONS:', (await page.getByRole('button').allInnerTexts()).join(' | '));
 
 /** Abmelden über die Oberfläche: Tab „Profil“ → „Abmelden“ → bestätigen */
+/** Kurier-Startseite: Regler oben von „Offline“ auf „Online“ stellen */
+export async function goOnline(page: Page) {
+  const sw = page.getByRole('switch', { name: 'Für Aufträge verfügbar' }).filter({ visible: true }).last();
+  await sw.click();
+  await expect(sw).toBeChecked();
+}
+
 export async function logout(page: Page) {
   await tap(page, 'Profil');
   await tap(page, 'Abmelden');

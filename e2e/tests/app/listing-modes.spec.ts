@@ -76,3 +76,56 @@ test('Auto gewechselt: Festpreis pausiert bis zum neuen Foto, Fahrrad-Angebot oh
   await expect(btn(page, 'Speichern')).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test('Festpreis: Profilbild ist als Foto schon eingesetzt; Nachrichten zeigen den Gesprächspartner', async ({ page }) => {
+  const errors = watchErrors(page);
+  const kurier = email('bild-f');
+  await open(page);
+  await register(page, 'driver', { first: 'Paula', last: 'Porträt', email: kurier, phone: '0151 44447777' });
+  await onboardDriver(page, 'later', ['Zu Fuß']);
+  await tap(page, 'Profil');
+  await btn(page, 'Profilbild hinzufügen').click();
+  await withPhoto(page, () => btn(page, 'Aus Mediathek wählen').click());
+  await expect(btn(page, 'Profilbild ändern')).toBeVisible();
+  await tap(page, 'Start');
+  await btn(page, 'Angebot erstellen').click();
+  const photo = btn(page, 'Foto von dir');
+  await expect(photo.getByText('Tippen zum Ersetzen')).toBeVisible();
+  // Das eingesetzte Profilbild allein ist keine Eingabe → Zurück fragt nicht nach
+  await back(page);
+  await expect(page.getByText('Änderungen verwerfen?').filter({ visible: true })).toHaveCount(0);
+  await btn(page, 'Angebot erstellen').click();
+  const src = () => photo.locator('img').first().getAttribute('src');
+  const profile = await src();
+  await photo.click();
+  await withPhoto(page, () => btn(page, 'Neues Foto aufnehmen').click());
+  await expect.poll(src).not.toBe(profile);
+  await photo.click();
+  await btn(page, 'Profilbild verwenden').click();
+  await expect.poll(src).toBe(profile);
+  await fill(page, 'Titel', 'Botengang mit Bild');
+  await fill(page, 'Festpreis', '8');
+  await btn(page, 'Veröffentlichen').click();
+  await expect(page.getByText('Meine Festpreis-Angebote').filter({ visible: true }).first()).toBeVisible();
+  await logout(page);
+
+  await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('bild-k') });
+  await verifyCustomer(page);
+  await tap(page, 'Kurier-Angebote durchstöbern');
+  await tap(page, 'Botengang mit Bild');
+  await btn(page, 'Kurier anschreiben').click();
+  await btn(page, 'Ist morgen noch frei?').click();
+  await expect(page.getByText('Ist morgen noch frei?').filter({ visible: true }).first()).toBeVisible();
+  await back(page); await back(page);
+  await tap(page, 'Nachrichten');
+  await expect(btn(page, /Paula P\./).getByLabel('Profilbild')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('nachrichten-kunde.png') });
+  await logout(page);
+
+  // Kurier: Kunde ohne Profilbild → Anfangsbuchstaben
+  await login(page, kurier);
+  await tap(page, 'Nachrichten');
+  await expect(btn(page, /Kim K\. \(Kunde\)/).getByText('KK', { exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('nachrichten-kurier.png') });
+  expect(errors).toEqual([]);
+});

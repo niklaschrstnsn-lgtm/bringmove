@@ -1,6 +1,6 @@
 /* Gründe beim Stornieren: Kurier muss wählen (nichts vorausgewählt), Kunde darf wählen; Kunde sieht den Grund des Kuriers im Verlauf */
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, back, createRequest, consentWithdrawal, publish } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, back, createRequest, consentWithdrawal, publish, goOnline } from './helpers';
 
 test('Kurier storniert mit Grund, Kunde sieht ihn und zieht die Anfrage danach mit freiwilligem Grund zurück', async ({ page }) => {
   const errors = watchErrors(page);
@@ -13,7 +13,7 @@ test('Kurier storniert mit Grund, Kunde sieht ihn und zieht die Anfrage danach m
   await logout(page);
   await register(page, 'driver', { first: 'Fred', last: 'Fahrer', email: fahrer, phone: '0151 11113333' });
   await onboardDriver(page);
-  await btn(page, 'Online gehen').click();
+  await goOnline(page);
   await page.getByText('Regal', { exact: true }).last().click();
   await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText('Angebot abgegeben').filter({ visible: true }).first()).toBeVisible();
