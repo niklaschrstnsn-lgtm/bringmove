@@ -21,7 +21,8 @@ export const nb = (s: string | null | undefined) => (s ?? '').replace(/(\d) (–
 export const short = (district: string) => district.replace('Darmstadt-', '');
 /** Alle Zeitfenster gelten in Darmstadt – unabhängig von der Zeitzone des Handys (wie im Backend, domain.ts). */
 const TZ = 'Europe/Berlin';
-const berlinHour = () => Number(new Intl.DateTimeFormat('de-DE', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+/** Über formatToParts: neuere Browser formatieren nur die Stunde als „10 Uhr“ statt „10“ */
+const berlinHour = () => Number(new Intl.DateTimeFormat('de-DE', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).find(p => p.type === 'hour')?.value);
 /** Ohne Argument: heutiges Datum in Berlin; mit Argument: Kalenderdatum des übergebenen Date-Objekts */
 export const isoDate = (d?: Date) => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date());
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoDate(d); };
