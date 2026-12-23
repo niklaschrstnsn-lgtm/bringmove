@@ -32,10 +32,10 @@ export function ContractNotice({ variant }: { variant: 'request' | 'offer' }) {
   const t = CONTRACT_TEXT[variant];
   return (
     <View accessibilityRole="summary" accessibilityLabel={`${t.title}. ${t.lines.join(' ')}`}
-      style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#FFF6EC', borderWidth: 1.5, borderColor: '#FFD3A6' }}>
-      <Icon name="doc" size={24} color={C.accent} />
+      style={{ flexDirection: 'row', gap: 10, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.lineStrong }}>
+      <Icon name="doc" size={20} color={C.blue} />
       <View style={{ flex: 1, gap: 5 }}>
-        <T w="bold" size={15.5} color={C.navy}>{t.title}</T>
+        <T w="bold" size={15} color={C.navy}>{t.title}</T>
         {t.lines.map(l => <T key={l} size={13.5} color={C.ink}>{l}</T>)}
       </View>
     </View>

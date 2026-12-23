@@ -8,6 +8,7 @@ export const C = {
   muted: '#4F5B7D',
   line: '#E3E8F3',
   field: '#DFE5F1',
+  lineStrong: '#CBD3E3', // Rand von Feldern und Umriss-Knöpfen
   soft: '#EDF2FE',
   soft2: '#F5F8FE',
   stepLine: '#BFD0F6',
@@ -38,7 +39,8 @@ export const F = {
   logo: 'Montserrat_700Bold', // nur Schriftzug BRINGMOVE (Logo)
 };
 
-export const R = { card: 16, field: 12, pill: 12, chip: 10 };
+// Ruhige Gestaltung (23.12.2026, Wunsch Eigentümer): kleine Rundungen, dünne Linien statt Schatten
+export const R = { card: 10, field: 8, pill: 8, chip: 6 };
 
 export const shadow = {
   shadowColor: '#0B1F5B',

@@ -13,7 +13,7 @@ export default function Listings() {
   const q = useQuery({ queryKey: ['listings', size], queryFn: () => get<Listing[]>(`/listings${size ? `?size=${size}` : ''}`) });
   return (
     <Screen header={<HeaderSub title="Kurier-Angebote" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
-      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Kurier-Angebote durchstöbern</T><T size={16}>Kuriere mit Auto und Transportunternehmen aus deiner Region legen ihre Preise hier selbst fest. Direkt buchen oder vorher Fragen stellen.</T></View>
+      <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>Kurier-Angebote durchstöbern</T><T size={16}>Kuriere mit Auto und Transportunternehmen aus deiner Region legen ihre Preise hier selbst fest. Direkt buchen oder vorher Fragen stellen.</T></View>
       <T w="bold" size={15} color={C.navy}>Wie groß ist dein Gegenstand?</T>
       <ChoiceChips options={[{ value: '' as const, label: 'Alle' }, { value: 'S' as const, label: 'Klein' }, { value: 'M' as const, label: 'Mittel' }, { value: 'L' as const, label: 'Groß' }]} value={size} onChange={setSize} />
       {!q.data ? <Loading /> : q.data.length === 0

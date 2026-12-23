@@ -7,8 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
-import { CARD_KURIER, HOME_BG, HOME_SHADOW, HomeHero, PromoCard, TrustCard } from '@/components/HomeHero';
-import { C, F } from '@/lib/theme';
+import { HOME_BG, HomeHero, PromoCard, TrustCard } from '@/components/HomeHero';
+import { C, F, R } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
 import { LiveShareCard } from '@/components/LiveShare';
@@ -62,7 +62,7 @@ export function Overview({ count }: { count: number }) {
         <T w="semibold" size={16} color={C.navy} style={{ flex: 1 }}>Deine Einnahmen (diese Woche)</T><Icon name="right" size={20} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 36 }}>
-        {e.data ? <CountUp value={w!.total} format={money} style={{ fontFamily: F.extrabold, fontSize: 32, color: C.navy, letterSpacing: -0.8 }} /> : <T w="extrabold" size={32} color={C.navy}>…</T>}
+        {e.data ? <CountUp value={w!.total} format={money} style={{ fontFamily: F.bold, fontSize: 24, color: C.navy }} /> : <T w="bold" size={24} color={C.navy}>…</T>}
         {up != null && <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: up ? C.greenBg : C.orangeBg, alignItems: 'center', justifyContent: 'center' }}><Icon name={up ? 'up' : 'down'} size={16} color={up ? C.green : C.orange} strokeWidth={3} /></View>}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 36 }}>
@@ -106,7 +106,7 @@ function Home({ children }: { children: ReactNode }) {
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
       <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" profile="/driver/profile" />
-      <View style={{ marginTop: -40, paddingHorizontal: 18, gap: 16 }}>{children}</View>
+      <View style={{ marginTop: 16, paddingHorizontal: 18, gap: 16 }}>{children}</View>
     </Screen>
   );
 }
@@ -114,7 +114,7 @@ function Home({ children }: { children: ReactNode }) {
 /** Schwebende Karte mit Online-Schalter; `locked` = noch nicht möglich (Prüfung läuft) */
 function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boolean; notifyOffline?: boolean; onChange?: (v: boolean) => void; locked?: string }) {
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18, minHeight: 72 }, HOME_SHADOW]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.lineStrong, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 }}>
       {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
       <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
         <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Du erhältst keine neuen Anfragen')}</T></View>
@@ -134,7 +134,7 @@ function Stats({ active, done, rating }: { active: number; done: number; rating:
   );
   return (
     <View style={{ gap: 12 }}>
-      <T w="extrabold" size={20} color={C.navy}>Deine Übersicht</T>
+      <T w="bold" size={17} color={C.navy}>Deine Übersicht</T>
       <View style={{ flexDirection: 'row' }}>
         {cell('doc', 'Aktive Aufträge', String(active), false)}
         {cell('star', 'Abgeschlossene Aufträge', String(done), true)}
@@ -175,7 +175,7 @@ export default function DriverHome() {
 
   if (!token || me?.role !== 'driver') return (
     <Screen header={header}>
-      <View style={{ gap: 8, paddingTop: 6 }}><T w="extrabold" size={32} color={C.navy} style={{ lineHeight: 36 }}>Willkommen bei{'\n'}BringMove!</T><T w="bold" size={19} color={C.navy}>Nimm etwas mit{'\n'}oder liefere als Kurier.</T><T size={16}>Kunden aus deiner Region suchen Hilfe beim Transport. Du entscheidest selbst, welche Aufträge du zu welchem Preis übernimmst.</T></View>
+      <View style={{ gap: 8, paddingTop: 6 }}><T w="bold" size={22} color={C.navy}>Willkommen bei{'\n'}BringMove!</T><T w="bold" size={19} color={C.navy}>Nimm etwas mit{'\n'}oder liefere als Kurier.</T><T size={16}>Kunden aus deiner Region suchen Hilfe beim Transport. Du entscheidest selbst, welche Aufträge du zu welchem Preis übernimmst.</T></View>
       <Button label="Jetzt Kurier werden" onPress={() => router.push({ pathname: '/register', params: { role: 'driver' } })} />
       <LinkBtn label="Ich habe schon ein Konto" onPress={() => router.push({ pathname: '/login', params: { role: 'driver' } })} />
       <LinkBtn label="Spedition, Kurier oder Umzugsfirma? Als Unternehmen registrieren" size={14} onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} />
@@ -260,7 +260,7 @@ export default function DriverHome() {
     <Home>
       <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />
       {pushPrompt}{directList}{plannedList}
-      <PromoCard image={CARD_KURIER} ratio={900 / 190} title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
+      <PromoCard title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
         text={!d.online ? 'Geh online, um neue Anfragen zu bekommen.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
         {d.online ? <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} /> : <Button label="Online gehen" onPress={() => setOnline(true)} />}
       </PromoCard>

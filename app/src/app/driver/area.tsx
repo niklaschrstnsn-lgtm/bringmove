@@ -32,7 +32,7 @@ function AreaForm({ a }: { a: AreaInfo }) {
   };
   return (
     <Screen header={<HeaderSub title="Einsatzgebiet" />} footer={<Button label="Speichern" loading={busy} disabled={invalid} onPress={save} />}>
-      <View style={{ gap: 4 }}><T w="extrabold" size={26} color={C.navy}>Wo möchtest du fahren?</T><T size={16}>Du bekommst nur Aufträge, deren Abholung in deinem Umkreis liegt.</T></View>
+      <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>Wo möchtest du fahren?</T><T size={16}>Du bekommst nur Aufträge, deren Abholung in deinem Umkreis liegt.</T></View>
       <ZipField label="Mein Standort (PLZ)" icon="pin" value={zip} onChange={setZip} mode="any" source="driver" />
       {!zip ? <View style={{ gap: 2 }}>
         <T size={13} color={C.muted}>Ohne PLZ siehst du Aufträge aus allen Gebieten. Mit PLZ gilt dein Umkreis.</T>

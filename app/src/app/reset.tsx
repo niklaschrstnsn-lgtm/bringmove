@@ -42,7 +42,7 @@ export default function Reset() {
   );
   return (
     <Screen header={<HeaderSub title="Passwort zurücksetzen" />} footer={<Button label="Passwort speichern" onPress={save} loading={busy} />}>
-      <T w="extrabold" size={28} color={C.navy}>Neues Passwort festlegen</T>
+      <T w="bold" size={22} color={C.navy}>Neues Passwort festlegen</T>
       <T size={16}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.</T>
       <Field icon="lock" label="Neues Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" error={tried && weak ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : null} />
       <Field icon="lock" label="Passwort wiederholen" value={pw2} onChangeText={setPw2} secure autoCapitalize="none" error={tried && !weak && pw !== pw2 ? 'Die Passwörter stimmen nicht überein.' : null} />

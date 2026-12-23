@@ -22,7 +22,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
 
   // Liste statt Bezeichnung: die erste Position übernimmt, was schon eingetragen war
   await fill(page, 'Bezeichnung', 'Sessel');
-  await page.getByRole('checkbox', { name: 'Mehrere Gegenstände in einem Transport' }).filter({ visible: true }).click();
+  await page.getByRole('radio', { name: 'Mehrere Gegenstände in einem Transport' }).filter({ visible: true }).click();
   await expect(page.getByText('Gegenstand 2').filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name: 'Mittel', exact: true }).filter({ visible: true }).first().click();
   // Der Test-Fahrer fährt einen Kombi: passt bis Größe „Mittel“

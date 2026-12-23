@@ -34,16 +34,40 @@ test('Kunde: Suchfeld – unbekannter Gegenstand, Text geht in die Anfrage', asy
   await btn(page, 'Anfrage starten').click();
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('20 Rosen');
   // Nichts Falsches vorausgewählt: Kategorie und Größe sind Pflicht
-  await expect(page.getByText('Bitte wählen', { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await expect(page.getByText('Bitte wählen', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  for (const c of await page.getByRole('radio', { name: /^Kategorie / }).filter({ visible: true }).all()) await expect(c).not.toBeChecked();
   await btn(page, 'Weiter').click();
   await expect(page.getByText('Bitte wähle eine Kategorie.').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Bitte wähle eine Größe.').filter({ visible: true })).toBeVisible();
-  await page.getByRole('button', { name: /^Kategorie/ }).filter({ visible: true }).click();
-  await tap(page, 'Sonstiges');
+  await page.getByRole('radio', { name: 'Kategorie Sonstiges' }).filter({ visible: true }).click();
   await page.getByRole('button', { name: /^Größe/ }).filter({ visible: true }).click();
   await page.getByRole('button', { name: /^(Klein|S\b)/ }).filter({ visible: true }).first().click();
   await btn(page, 'Weiter').click();
   await expect(page.getByText('Abholung', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vorausgewählt', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await register(page, 'customer', { first: 'Lina', last: 'Liste', email: email('start-liste') });
+  await verifyCustomer(page, '0151 44443336');
+  const radio = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last();
+  const step1 = () => expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
+  await btn(page, 'Möbel transportieren').click(); await step1();
+  await expect(radio('Kategorie Möbel')).toBeChecked();
+  await expect(radio('Einzelner Gegenstand')).toBeChecked();
+  await back(page);
+  await btn(page, 'Mehrere Gegenstände').click(); await step1();
+  await expect(radio('Mehrere Gegenstände in einem Transport')).toBeChecked();
+  await expect(page.getByText('Gegenstand 2').filter({ visible: true })).toBeVisible();
+  await back(page);
+  await btn(page, 'Sonstiger Transport').click(); await step1();
+  await expect(radio('Kategorie Sonstiges')).toBeChecked();
+  await back(page);
+  // Ohne Vorauswahl: Kategorie wählt der Kunde selbst
+  await btn(page, 'Zwischen Privatpersonen').click(); await step1();
+  await expect(radio('Kategorie Möbel')).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

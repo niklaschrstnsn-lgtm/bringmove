@@ -36,7 +36,7 @@ export default function Modes() {
       {addsCar && <>
         <T w="bold" size={18} color={C.navy}>Führerschein</T>
         <View style={{ flexDirection: 'row', gap: 12 }}>{['Vorderseite', 'Rückseite'].map((l, i) => <Pressable key={l} accessibilityRole="button" accessibilityLabel={`Führerschein ${l} fotografieren`} onPress={async () => { const up = await run(() => pickAndUpload('camera', false, false, true)); if (up) setLic(x => x.map((y, k) => k === i ? up : y)); }}
-          style={{ flex: 1, minHeight: 150, borderWidth: 1, borderColor: C.line, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
+          style={{ flex: 1, minHeight: 150, borderWidth: 1, borderColor: C.line, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
           {lic[i] ? <><Image source={{ uri: lic[i]!.local }} style={{ width: '100%', height: 90, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={24} color={C.green} /></View></> : <><Icon name="camera" size={34} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View>
         <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
         <VehiclePicker value={veh} onChange={setVeh} />

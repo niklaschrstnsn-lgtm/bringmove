@@ -18,7 +18,7 @@ export default function Forgot() {
   return (
     <Screen header={<HeaderSub title="Passwort vergessen" />}
       footer={sent ? <Button label="Zurück zur Anmeldung" onPress={() => router.back()} /> : <Button label="Link senden" onPress={submit} loading={busy} disabled={!email.includes('@')} />}>
-      <T w="extrabold" size={28} color={C.navy}>Passwort zurücksetzen</T>
+      <T w="bold" size={22} color={C.navy}>Passwort zurücksetzen</T>
       {!sent ? <>
         <T size={16}>Gib die E-Mail-Adresse deines Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort festlegst.</T>
         <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />

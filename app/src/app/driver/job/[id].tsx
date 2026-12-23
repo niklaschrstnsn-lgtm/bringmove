@@ -55,7 +55,7 @@ function JobBody({ o }: { o: Order }) {
         {pending && <LinkBtn label="Angebot zurückziehen" onPress={() => run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' })} />}
       </> : undefined}>
       {o.image && <View style={{ marginHorizontal: -20, height: 210, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="extrabold" size={26} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {sizeName(o.size)}</T></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><T w="bold" size={22} color={C.navy} style={{ flex: 1 }}>{o.title}</T><View style={{ backgroundColor: C.soft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}><T w="bold" color={C.navy}>Größe {sizeName(o.size)}</T></View></View>
       <T color={C.muted}>{o.category} · {ago(o.createdAt)} eingestellt · {o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}</T>
       <List>
         <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end', flexShrink: 1 }}><T w="medium">{o.pickup.street ?? o.pickup.district}</T>{!o.pickup.street && <T size={12} color={C.muted}>Adresse nach Bestätigung</T>}</View>} />
@@ -85,27 +85,27 @@ function JobBody({ o }: { o: Order }) {
         {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>{mine!.kind === 'accept' ? 'Zum Wunschpreis angenommen: ' : 'Dein Angebot: '}<T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
         {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
-          {wish != null && <Card padded style={{ gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="extrabold" size={24} color={C.navy}>{money(wish)}</T></View>
+          {wish != null && <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="bold" size={24} color={C.navy}>{money(wish)}</T></View>
             {!counter && <PayoutBreakdown price={wish} />}
-          </Card>}
+          </View>}
           {guide != null && <Info>{`Private Mitnahme: Deine Fahrtkosten für diese Strecke liegen bei etwa ${money(guide)} (${money(o.priceHint?.perKm ?? 0)} je km). Das ist nur ein Richtwert – die Kostenteilung vereinbarst du selbst. Nimm den Gegenstand auf einem Weg mit, den du ohnehin fährst. Willst du mit Gewinn liefern, brauchst du ein Gewerbe.`}</Info>}
           {counter && <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{wish != null ? 'Dein Gegenangebot' : pending ? 'Angebot ändern' : 'Dein Angebot'}</T>{guide == null && <T size={13} color={C.muted}>Richtwert: {lo}–{hi} €</T>}</View>
           <T size={13} color={C.muted}>{`${o.priceHint?.km != null ? `Strecke ca. ${String(o.priceHint.km).replace('.', ',')} km (Luftlinie) · ` : ''}Den Preis legst du frei fest.`}</T>
           <Card padded style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Pressable onPress={() => setPrice(Math.max(0, p - 0.5))} style={stepBtn} accessibilityLabel="Weniger" accessibilityRole="button"><T w="bold" size={24} color={C.blue}>−</T></Pressable>
-            <T w="extrabold" size={34} color={C.navy}>{money(p)}</T>
+            <T w="bold" size={24} color={C.navy}>{money(p)}</T>
             <Pressable onPress={() => setPrice(p + 0.5)} style={stepBtn} accessibilityLabel="Mehr" accessibilityRole="button"><Icon name="plus" size={20} color={C.blue} /></Pressable>
           </Card>
-          {guide == null && <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable accessibilityRole="button" accessibilityState={{ selected: p === v }} key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>}
+          {guide == null && <View style={{ flexDirection: 'row', gap: 8 }}>{[lo, Math.round(lo + hi) / 2, hi].map(v => <Pressable accessibilityRole="button" accessibilityState={{ selected: p === v }} key={v} onPress={() => setPrice(v)} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: p === v ? C.blue : C.field, backgroundColor: p === v ? C.blue : '#fff', borderRadius: 8, paddingVertical: 10 }}><T w="semibold" size={14} color={p === v ? '#fff' : C.navy}>{money(v)}</T></Pressable>)}</View>}
           <PayoutBreakdown price={p} />
           </>}
           {fit.length > 1 && <><T w="bold" size={16} color={C.navy}>Womit lieferst du?</T>
             <ChoiceChips options={fit.map(m => ({ value: m, label: MODE_LABEL[m] }))} value={mode ?? fit[0]} onChange={setMode} /></>}
           {fit.length === 1 && fit[0] !== 'car' && <Info>{`Du lieferst diesen Auftrag ${fit[0] === 'foot' ? 'zu Fuß' : `mit dem ${MODE_LABEL[fit[0]]}`}.`}</Info>}
           <T w="bold" size={16} color={C.navy}>Helfer, die du mitbringst</T>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => setHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 22, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => setHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 8, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
           {helpers < wanted && <Info tone="grey" icon="alert">{`Der Kunde wünscht ${wanted} Helfer. Er sieht, dass du weniger mitbringst.`}</Info>}
           <Info>{`Dein Preis gilt für Abholung und Lieferung${helpers ? ` ${helpersIncl(helpers)}` : ''}. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.`}</Info>
         </>}
@@ -129,7 +129,7 @@ function DirectBooking({ o }: { o: Order }) {
         <LinkBtn label="Kann ich nicht übernehmen" color={C.red} onPress={() => setDecline(true)} /></>}>
       <Soft style={{ gap: 6 }}><Chip label="Direkt bei dir gebucht" tone="blue" dot /><T>Ein Kunde hat dein Angebot <T w="bold">„{o.direct!.listingTitle}“</T> zum Festpreis von <T w="bold">{money(o.direct!.price)}</T> gebucht.</T></Soft>
       {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
-      <T w="extrabold" size={26} color={C.navy}>{o.title}</T>
+      <T w="bold" size={22} color={C.navy}>{o.title}</T>
       <T color={C.muted}>{o.category} · Größe {sizeName(o.size)} · {ago(o.createdAt)} gebucht</T>
       <List>
         <Row icon="pin" label="Abholung" value={<View style={{ alignItems: 'flex-end', flexShrink: 1 }}><T w="medium">{o.pickup.district}</T><T size={12} color={C.muted}>Adresse nach Bestätigung</T></View>} />
@@ -156,4 +156,4 @@ function DirectBooking({ o }: { o: Order }) {
     </Screen>
   );
 }
-const stepBtn = { width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center' as const, justifyContent: 'center' as const };
+const stepBtn = { width: 44, height: 44, borderRadius: 8, backgroundColor: C.soft, alignItems: 'center' as const, justifyContent: 'center' as const };

@@ -33,7 +33,7 @@ export default function SellerScreen() {
     <Screen header={<HeaderSub title="Verkäufer" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ alignItems: 'center', gap: 6 }}>
         <Avatar initials={s.initials} size={84} uri={s.avatarUrl} />
-        <T w="extrabold" size={24} color={C.navy}>{s.business ?? s.name}</T>
+        <T w="bold" size={22} color={C.navy}>{s.business ?? s.name}</T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{s.rating != null ? <><Stars value={s.rating} /><T color={C.muted}>{rating(s.rating)} · {s.ratingCount} Bewertung{s.ratingCount === 1 ? '' : 'en'}</T></> : <T color={C.muted}>Noch keine Bewertungen</T>}</View>
         <TrustBadges s={s} center />
       </View>

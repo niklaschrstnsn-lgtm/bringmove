@@ -20,7 +20,7 @@ export default function Reschedule() {
   const save = async () => { if (await run(() => post(`/orders/${id}/reschedule`, { date: dayToDate(day), slot }), { title: 'Neuer Termin vereinbart', text: 'Der Kurier ist informiert.' })) router.back(); };
   return (
     <Screen header={<HeaderSub title="Neuer Termin" />} footer={<Button label="Termin bestätigen" disabled={!slots.includes(slot)} loading={busy} onPress={save} />}>
-      <T w="extrabold" size={26} color={C.navy}>{pickup ? 'Wann kann abgeholt werden?' : 'Wann bist du zu Hause?'}</T>
+      <T w="bold" size={22} color={C.navy}>{pickup ? 'Wann kann abgeholt werden?' : 'Wann bist du zu Hause?'}</T>
       {o.issue && <Info icon="alert">{`${o.issue.label}${o.issue.note ? ` – ${o.issue.note}` : ''}`}</Info>}
       <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={day} onChange={d => { setDay(d); setSlot(''); }} />
       <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={slot} onChange={setSlot} disabled={s => !slots.includes(s)} />

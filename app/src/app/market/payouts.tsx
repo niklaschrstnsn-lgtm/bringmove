@@ -22,7 +22,7 @@ function ibanOk(raw: string) {
 const TONE: Record<PayoutState, 'blue' | 'green' | 'orange' | 'grey'> = { held: 'blue', waiting: 'orange', paid: 'green', refunded: 'grey' };
 
 function Tile({ n, label }: { n: number; label: string }) {
-  return <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 12, gap: 2 }}>
+  return <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 12, gap: 2 }}>
     <T w="extrabold" size={17} color={C.navy}>{money(n)}</T><T size={12.5} color={C.muted}>{label}</T></View>;
 }
 
@@ -58,7 +58,7 @@ export default function Payouts() {
   const done = () => { setEdit(false); void q.refetch(); };
   return (
     <Screen header={<HeaderSub title="Verkaufserlöse" />}>
-      <T w="extrabold" size={28} color={C.navy}>Verkaufserlöse</T>
+      <T w="bold" size={22} color={C.navy}>Verkaufserlöse</T>
       <T size={15} color={C.muted}>Hier landet das Geld, wenn Käufer über BringMove bezahlen. Du bekommst immer den vollen Preis – sobald der Käufer den Erhalt bestätigt.</T>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Tile n={e.totals.held} label="Bis zum Erhalt" /><Tile n={e.totals.waiting} label="Wartet auf Konto" /><Tile n={e.totals.paid} label="Ausgezahlt" />

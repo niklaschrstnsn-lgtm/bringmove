@@ -20,13 +20,13 @@ export function ListingCard({ l, onPress, showStatus }: { l: Listing; onPress?: 
       <View style={{ paddingHorizontal: 14, paddingTop: l.vehiclePhoto ? 18 : 14, paddingBottom: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
         <View style={{ flex: 1, gap: 4 }}>
-          <T w="bold" size={17} color={C.navy}>{l.title}</T>
+          <T w="bold" size={16} color={C.navy}>{l.title}</T>
           {!showStatus && d && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <T size={14}>{d.company ?? d.name}</T><Stars value={d.rating ?? 0} size={13} /><T size={13} color={C.muted}>{d.rating ? rating(d.rating) : 'Neu'} · {d.rides} Lieferungen</T>
           </View>}
           {showStatus && <View style={{ flexDirection: 'row' }}><Chip label={l.active ? 'Aktiv' : 'Pausiert'} tone={l.active ? 'green' : 'grey'} dot /></View>}
         </View>
-        <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={22} color={C.navy}>{money(l.price)}</T><T size={12} color={C.muted}>{showStatus ? 'Lieferpreis' : 'Gesamtkosten'}</T></View>
+        <View style={{ alignItems: 'flex-end' }}><T w="bold" size={19} color={C.navy}>{money(l.price)}</T><T size={12} color={C.muted}>{showStatus ? 'Lieferpreis' : 'Gesamtkosten'}</T></View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <Meta icon="expand" text={SIZE_SHORT[l.maxSize]} />

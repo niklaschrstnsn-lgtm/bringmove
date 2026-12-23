@@ -46,6 +46,14 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigaben für PR #139, #140 und #141 sind verbraucht.
 
 **Wartet auf ein Ja des Eigentümers:**
+- **Ruhige Gestaltung der App** (Branch `design/ruhige-app`, Vorlagen des Eigentümers vom 23.12.2026: „Bestehende Funktionen, Eingabefelder, Informationen und Workflows beibehalten – ausschließlich die Gestaltung verbessern“):
+  - **Überall:** Titel 20–24 statt 26–36, Rundungen 6–10, dünne Linien statt Schatten, Hinweise ohne farbigen Kasten.
+  - **Startseite:** weiße Kopfzeile, schmales Darmstadt-Foto, Liste „Transport anfragen“. Jede Zeile öffnet dieselbe Anfrage und wählt nur vorhandene Felder vor (`?art=…`).
+  - **Anfrage:** weiter 4 Schritte und alle Felder. Schrittleiste mit Namen, Kategorie als Kacheln, Gewicht und Zeit als Listen. Tragehilfe sowie Abbau und Aufbau stehen jetzt in Schritt 3 unter „Zusatzleistungen“. Übersicht als eine Liste mit „Ändern“.
+  - **Nebenbei behoben:** Auswahlfelder melden im Browser jetzt auch Vorleseprogrammen, ob sie gewählt sind (`aria-checked`).
+  - **Bewusst nicht aus den Vorlagen übernommen:** „Flexible Zeit“ und Erfolgsseite nach dem Veröffentlichen (neue Funktionen), Festpreis „inkl. 8 % Provision“ (widerspricht der Zahlungswahrheit), Transporter-Foto (echtes Foto vom Eigentümer fehlt).
+  - Backend unverändert, keine Migration. Gäste-Start, Anmeldung und Registrierung behalten ihren Aufbau.
+- **Anfrage verfeinern** (Branch `auftrag/anfrage-verfeinern`, kein PR): ruht, weil es neue Eingabefelder und eine Migration bringt. Weiter erst nach einem Ja.
 - **Geschäfte → Kunden, Stufe 1** (Branch `auftrag/geschaefte-kunden`, baut auf `auftrag/sofort-transport` auf, freigegeben 22.12.2026, Deploy gesammelt):
   - **Anlegen:** Freigegebene Händler übernehmen die Geschäftsadresse als Abholort und geben einen Empfänger an (Name, E-Mail; kein Telefon, keine SMS).
   - **E-Mails an den Empfänger:** Er braucht kein Konto. Nach der Buchung bekommt er eine E-Mail mit Liefercode und einem Link `/sendung/<token>`, ohne Anmeldung, `noindex`. Bei Zustellung und Stornierung folgt je eine kurze E-Mail.

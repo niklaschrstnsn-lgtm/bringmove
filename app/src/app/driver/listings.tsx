@@ -17,7 +17,7 @@ export default function MyListings() {
   return (
     <Screen header={<HeaderSub title="Meine Angebote" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}
       footer={verified ? <Button label="Neues Angebot" disabled={active >= 5} onPress={() => router.push('/driver/listing')} /> : undefined}>
-      <View style={{ gap: 4 }}><T w="extrabold" size={28} color={C.navy}>Festpreis-Angebote</T>
+      <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>Festpreis-Angebote</T>
         <T size={16}>Biete dich zu einem festen Preis an. Kunden buchen dich direkt oder schreiben dich vorher an. Du bestätigst jede Buchung selbst.</T></View>
       {!verified && <Info>Angebote kannst du nach erfolgreicher Prüfung veröffentlichen.</Info>}
       {!q.data ? <Loading /> : q.data.length === 0

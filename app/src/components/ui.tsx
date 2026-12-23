@@ -16,7 +16,7 @@ export function T({ w = 'regular', size = 15, color = C.ink, style, center, ...p
   // Bricolage (extrabold) hat hohe Großbuchstaben: etwas Luft oben, sonst schneidet eine enge Zeilenhöhe das „K“ an
   return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style]} />;
 }
-export const H1 = (p: { children: ReactNode; style?: any }) => <T w="extrabold" size={32} color={C.navy} style={[{ letterSpacing: -0.6, lineHeight: 36 }, p.style]}>{p.children}</T>;
+export const H1 = (p: { children: ReactNode; style?: any }) => <T w="bold" size={24} color={C.navy} style={[{ letterSpacing: -0.3, lineHeight: 30 }, p.style]}>{p.children}</T>;
 
 /* ---------- Layout ---------- */
 export const MAX_W = 720;
@@ -67,13 +67,13 @@ export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: 
   return (
     <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }]}>
       <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>
-      <View style={{ flex: 1 }}><T w="bold" size={19} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>
-      {right}
+      <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy} center>{title}</T>{sub ? <T size={13} color={C.muted} center>{sub}</T> : null}</View>
+      <View style={{ minWidth: 36, alignItems: 'flex-end' }}>{right}</View>
     </View>
   );
 }
 export function HeaderTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
-  return <View style={[st.header, { paddingTop: 12 }]}><View style={{ flex: 1 }}><T w="bold" size={21} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>{right}</View>;
+  return <View style={[st.header, { paddingTop: 12 }]}><View style={{ flex: 1 }}><T w="bold" size={20} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>{right}</View>;
 }
 
 /* ---------- Buttons ---------- */
@@ -87,8 +87,8 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   return (
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
       style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
-        kind === 'outline' && !off && { borderWidth: 1.5, borderColor: C.navy }, kind === 'link' && { minHeight: 40 }, kind === 'primary' && !off && st.btnShadow, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <><T w={kind === 'primary' ? 'bold' : 'semibold'} size={small ? 16 : 17} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={22} color={fg} />}</>}
+        kind === 'outline' && !off && { borderWidth: 1, borderColor: C.lineStrong }, kind === 'link' && { minHeight: 40 }, style]}>
+      {loading ? <ActivityIndicator color={fg} /> : <><T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>
   );
 }
@@ -105,9 +105,9 @@ export const Soft = ({ children, style }: { children: ReactNode; style?: StylePr
 const isText = (c: ReactNode): boolean => typeof c === 'string' || typeof c === 'number' || (Array.isArray(c) && c.every(x => x == null || typeof x === 'boolean' || isText(x)));
 export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
   return (
-    <View style={[st.info, plain && { backgroundColor: 'transparent', padding: 0 }]}>
-      <IconFill name={icon ?? 'info'} size={22} color={tone === 'grey' ? C.slate : C.blue} />
-      <View style={{ flex: 1 }}>{isText(children) ? <T size={15}>{children}</T> : children}</View>
+    <View style={[st.info, plain && { paddingVertical: 0 }]}>
+      <IconFill name={icon ?? 'info'} size={18} color={tone === 'grey' ? C.slate : C.blue} />
+      <View style={{ flex: 1 }}>{isText(children) ? <T size={14} color={C.navySoft}>{children}</T> : children}</View>
       {onClose && <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} hitSlop={10}><Icon name="x" size={22} /></Pressable>}
     </View>
   );
@@ -116,13 +116,13 @@ export function Chip({ label, tone = 'green', dot, big, wide }: { label: string;
   const bg = { green: C.greenBg, grey: C.greyBg, orange: C.orangeBg, blue: C.soft }[tone];
   const fg = { green: C.green, grey: C.greyText, orange: C.orange, blue: C.navy }[tone];
   return (
-    <View style={[st.chip, { backgroundColor: bg }, big && { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12 }, wide && { alignSelf: 'stretch', justifyContent: 'center' }]}>
+    <View style={[st.chip, { backgroundColor: bg }, big && { paddingHorizontal: 14, paddingVertical: 7 }, wide && { alignSelf: 'stretch', justifyContent: 'center' }]}>
       {tone === 'green' && !dot ? <IconFill name="ok" size={big ? 20 : 15} color={C.green} /> : dot ? <View style={[st.dot, { backgroundColor: tone === 'blue' ? C.blue : fg }]} /> : null}
       <T w="semibold" size={big ? 17 : 13} color={fg}>{label}</T>
     </View>
   );
 }
-export function Thumb({ uri, size = 72, h, radius = 12 }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
+export function Thumb({ uri, size = 72, h, radius = 8 }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
   if (!uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
   return <Image source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
 }
@@ -134,12 +134,12 @@ export function Avatar({ initials, size = 48, color = '#1B3C96', uri }: { initia
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={size * 0.36} color="#fff">{initials}</T></View>;
 }
 export function Task({ icon = 'task', kicker = 'Deine nächste Aufgabe', title, text, children, inline }: { icon?: IconName | 'alert'; kicker?: string | null; title: string; text?: ReactNode; children?: ReactNode; inline?: boolean }) {
-  const ico = icon === 'alert' ? <IconFill name="alert" size={28} color={C.orange} /> : <Icon name={icon} size={inline ? 34 : 26} color={C.orange} />;
+  const ico = icon === 'alert' ? <IconFill name="alert" size={20} color={C.orange} /> : <Icon name={icon} size={inline ? 24 : 20} color={C.orange} />;
   return (
     <View style={st.task}>
       {inline || kicker === null
-        ? <View style={[st.row, { gap: 12 }]}>{ico}<T w="extrabold" size={22} color={C.navy} style={{ flex: 1, lineHeight: 27 }}>{title}</T></View>
-        : <><View style={[st.row, { gap: 10 }]}>{ico}<T size={17} color={C.navy}>{kicker}</T></View><T w="extrabold" size={22} color={C.navy} style={{ lineHeight: 27 }}>{title}</T></>}
+        ? <View style={[st.row, { gap: 12 }]}>{ico}<T w="bold" size={17} color={C.navy} style={{ flex: 1 }}>{title}</T></View>
+        : <><View style={[st.row, { gap: 10 }]}>{ico}<T size={14} color={C.navySoft}>{kicker}</T></View><T w="bold" size={17} color={C.navy}>{title}</T></>}
       {typeof text === 'string' ? <T size={15}>{text}</T> : text}
       {children}
     </View>
@@ -180,7 +180,7 @@ export function StatusSteps({ labels, current }: { labels: string[]; current: nu
   );
 }
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  return <View style={[st.row, { justifyContent: 'space-between', marginTop: 4 }]}><T w="bold" size={19} color={C.navy}>{title}</T>
+  return <View style={[st.row, { justifyContent: 'space-between', marginTop: 4 }]}><T w="bold" size={17} color={C.navy}>{title}</T>
     {action && <Pressable accessibilityRole="button" onPress={onAction} style={[st.row, { gap: 2 }]}><T w="semibold" size={14} color={C.blue}>{action}</T><Icon name="right" size={14} color={C.blue} /></Pressable>}</View>;
 }
 export function Row({ icon, label, value, onPress, right, top }: { icon?: IconName; label: ReactNode; value?: ReactNode; onPress?: () => void; right?: ReactNode; top?: boolean }) {
@@ -197,8 +197,13 @@ export const List = ({ children }: { children: ReactNode }) => {
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
   return <Card>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</Card>;
 };
+/** Beliebige Zeilen in einer Karte, durch dünne Linien getrennt */
+export function Lines({ children }: { children: ReactNode }) {
+  const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
+  return <View style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
+}
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
-  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label}
+  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label}
     style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
@@ -216,12 +221,12 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
   return (
     <View style={{ gap: 6 }}>
       <View style={[st.field, focus && { borderColor: C.blue }, !!error && { borderColor: C.red }, multiline && { alignItems: 'flex-start' }]}>
-        {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
+        {icon && <View style={{ width: 24, alignItems: 'center' }}><Icon name={icon} size={20} color={C.navySoft} /></View>}
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
           <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure && !show} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
-            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: multiline ? 16 : 17, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: 16, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
         {suffix ? <T w="semibold" size={17} color={C.navy}>{suffix}</T> : null}
         {secure ? <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
@@ -237,8 +242,8 @@ export function Select<V extends string>({ label, icon, value, options, onChange
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={[st.field, !!error && { borderColor: C.red }]} accessibilityRole="button">
-        {icon && <View style={{ width: 30, alignItems: 'center' }}><Icon name={icon} size={24} /></View>}
-        <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>{label}</T><T w="medium" size={17}>{cur?.label ?? 'Bitte wählen'}</T></View>
+        {icon && <View style={{ width: 24, alignItems: 'center' }}><Icon name={icon} size={20} color={C.navySoft} /></View>}
+        <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>{label}</T><T w="medium" size={16}>{cur?.label ?? 'Bitte wählen'}</T></View>
         <Icon name="down" size={22} />
       </Pressable>
       <ErrorText>{error}</ErrorText>
@@ -250,19 +255,42 @@ export function Select<V extends string>({ label, icon, value, options, onChange
   );
 }
 export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} style={[st.check, on && { borderColor: C.blue }]}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
+}
+/** Seitentitel im Formular: ruhig, mit kurzer Unterzeile */
+export function StepTitle({ t, s }: { t: string; s?: string }) {
+  return <View style={{ gap: 2 }}><T accessibilityRole="header" w="bold" size={20} color={C.navy}>{t}</T>{s ? <T size={15} color={C.muted}>{s}</T> : null}</View>;
+}
+/** Abschnitt in einem Formular */
+export const Label = ({ children }: { children: ReactNode }) => <T w="bold" size={16} color={C.navy} style={{ marginTop: 6 }}>{children}</T>;
+/** Auswahl als Liste: eine Karte, Zeilen durch Linien getrennt, Punkt rechts */
+export function RadioList<V extends string>({ options, value, onChange }: { options: { value: V; label: string; hint?: string; icon?: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void }) {
+  return <View accessibilityRole="radiogroup" style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{options.map((o, i) => { const on = o.value === value;
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
+      style={[st.row, { gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 56 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
+      {o.icon && <Icon name={o.icon} size={22} color={C.blue} />}
+      <View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>{o.label}</T>{o.hint ? <T size={13.5} color={C.muted}>{o.hint}</T> : null}</View>
+      <View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View></Pressable>; })}</View>;
+}
+/** Auswahl als Kacheln, zwei je Reihe; Gewähltes mit blauem Rand und Haken */
+export function TileChoice<V extends string>({ options, value, onChange }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void }) {
+  return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
+      style={[st.row, { gap: 10, flexGrow: 1, flexBasis: '46%', minHeight: 60, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
+      <Icon name={o.icon} size={24} color={on ? C.blue : C.navySoft} /><T w="medium" size={14.5} color={C.navy} style={{ flex: 1, lineHeight: 18 }}>{o.label}</T>
+      {on && <Icon name="check" size={16} color={C.blue} strokeWidth={3} />}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
-    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={o.label} style={[st.slot, on && { backgroundColor: C.blue, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
-      <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? '#fff' : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={o.label} style={[st.slot, on && { backgroundColor: C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
+      <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? C.blueDark : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
 export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
-  return <View style={[st.seg, big && { borderRadius: 20, backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
-    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.segBtn, big && { paddingVertical: 12, borderRadius: 16 }, on && st.segOn]}>
+  return <View style={[st.seg, big && { backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.segBtn, big && { paddingVertical: 12 }, on && st.segOn]}>
       {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />)}
       <T w="semibold" size={big ? 17 : 14} color={on ? (big && o.dot === C.greenBright ? C.green : C.navy) : C.muted} center>{o.label}</T></Pressable>; })}</View>;
 }
@@ -291,7 +319,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={st.overlay} onPress={onClose} />
       <View style={[st.sheet, { paddingBottom: 24 + insets.bottom }]}>
-        <View style={st.grab} /><T w="bold" size={21} color={C.navy}>{title}</T>
+        <View style={st.grab} /><T w="bold" size={18} color={C.navy}>{title}</T>
         <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
         {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
       </View>
@@ -370,30 +398,29 @@ export const st = StyleSheet.create({
   bellDot: { position: 'absolute', top: 8, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
   pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
-  btn: { minHeight: 52, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  btnShadow: { shadowColor: C.navy, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
-  card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...shadow },
-  info: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: C.soft },
+  btn: { minHeight: 50, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line },
+  info: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  task: { backgroundColor: C.orangeBg, borderRadius: R.card, padding: 18, paddingLeft: 20, borderLeftWidth: 6, borderLeftColor: C.orange, gap: 8 },
+  task: { backgroundColor: C.orangeBg, borderRadius: R.card, padding: 14, paddingLeft: 16, borderLeftWidth: 3, borderLeftColor: C.orange, gap: 6 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
   toggle: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D3D8E2', justifyContent: 'center' },
   knob: { position: 'absolute', left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', ...shadow },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderColor: C.field, borderRadius: R.field, paddingHorizontal: 14, paddingVertical: 10, minHeight: 62, backgroundColor: '#fff' },
-  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#C3CBDC', alignItems: 'center', justifyContent: 'center' },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingHorizontal: 12, paddingVertical: 7, minHeight: 56, backgroundColor: '#fff' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
   radioIn: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.blue },
-  check: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1.5, borderColor: C.line, borderRadius: 14 },
-  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: '#C3CBDC', alignItems: 'center', justifyContent: 'center' },
-  slot: { borderWidth: 1.5, borderColor: C.field, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: '#fff', flexGrow: 1, alignItems: 'center' },
-  seg: { flexDirection: 'row', backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line, borderRadius: 14, padding: 4, gap: 4 },
-  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10 },
-  segOn: { backgroundColor: '#fff', ...shadow },
-  codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  codeShow: { width: 44, height: 56, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 44 },
+  checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
+  slot: { borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: '#fff', flexGrow: 1, alignItems: 'center' },
+  seg: { flexDirection: 'row', backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 3, gap: 3 },
+  segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 7 },
+  segOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.lineStrong },
+  codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  codeShow: { width: 44, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(11,31,91,0.38)' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingTop: 10, gap: 12 },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
-  toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: 16, borderWidth: 1, borderColor: C.line },
+  toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: R.card, borderWidth: 1, borderColor: C.line },
 });
 export { Icon, IconFill };

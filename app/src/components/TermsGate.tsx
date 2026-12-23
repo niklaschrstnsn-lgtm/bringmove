@@ -24,7 +24,7 @@ export function TermsGate() {
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', zIndex: 50 }]} accessibilityViewIsModal>
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 24, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Logo height={32} />
-        <T w="extrabold" size={26} color={C.navy}>Unsere AGB</T>
+        <T w="bold" size={22} color={C.navy}>Unsere AGB</T>
         <T size={16}>Hallo {me.firstName}, für BringMove gelten jetzt unsere Allgemeinen Geschäftsbedingungen. Damit du weiter Transporte buchen, Aufträge annehmen und auf dem Marktplatz kaufen und verkaufen kannst, stimme ihnen bitte einmal zu.</T>
         <View style={{ gap: 4 }}>
           <LinkBtn icon="doc" label="AGB lesen" onPress={() => openLegal('agb')} />
