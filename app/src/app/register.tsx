@@ -151,7 +151,7 @@ export default function Register() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
       setNoPhone(e instanceof ApiError && e.code === 'phone');
-      setErr(e instanceof ApiError ? e.message : 'Registrierung fehlgeschlagen.');
+      setErr(!(e instanceof ApiError) ? 'Registrierung fehlgeschlagen.' : e.code === 'email_taken' && kind !== 'customer' ? `${e.message} Ist es ein Kundenkonto? Dann nimm für dein Kurierkonto eine andere E-Mail-Adresse.` : e.message);
     } finally { setBusy(false); }
   }
   async function withGoogle(credential: string) {
@@ -160,7 +160,7 @@ export default function Register() {
       const r = await google(credential);
       if ('needsSignup' in r) { setGs({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Google-Konto gibt es schon ein BringMove-Konto.' });
-      router.replace(r.role === 'driver' ? '/driver' : '/customer');
+      router.replace(r.role === 'driver' ? '/driver' : kind === 'customer' ? '/customer' : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
   async function withApple({ credential, firstName, lastName }: AppleResult) {
@@ -169,7 +169,7 @@ export default function Register() {
       const r = await apple(credential, { firstName, lastName });
       if ('needsSignup' in r) { setGs({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Apple-Konto gibt es schon ein BringMove-Konto.' });
-      router.replace(r.role === 'driver' ? '/driver' : '/customer');
+      router.replace(r.role === 'driver' ? '/driver' : kind === 'customer' ? '/customer' : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
   const pro = kind === 'customer' ? null : kind;

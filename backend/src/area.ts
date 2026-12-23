@@ -9,7 +9,8 @@ import { expressOf } from './express.ts';
 import { notify } from './messaging.ts';
 import { config } from './config.ts';
 import { fitsSchedule } from './availability.ts';
-import { fittingModes, tripKmOf } from './modes.ts';
+import { fittingModes, tripKmOf, type Mode } from './modes.ts';
+import { vehicleInfo } from './vehicles.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25, 50];
@@ -33,6 +34,10 @@ export function distanceKm(d: Row, o: Row): number | null {
 }
 export const inRadius = (d: Row, o: Row) => { const x = distanceKm(d, o); return x == null || x <= (d.radius_km ?? 10); };
 
+const FITS_TEXT: Record<Mode, string> = { car: 'passt zu deinem Auto', cargobike: 'passt auf dein Lastenrad', bike: 'passt aufs Fahrrad', foot: 'zu Fuß machbar' };
+/** Warum bekomme ich diese Meldung? Ohne bekannte Fahrzeugklasse (alte Konten) wird nichts behauptet */
+const fitsText = (d: Row, mode: Mode) => mode === 'car' && !vehicleInfo(d).fits ? '' : ` · ${FITS_TEXT[mode]}`;
+
 /** Fahrer im Umkreis über eine neue oder wieder freie Anfrage informieren */
 export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: string | null) {
   const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
@@ -41,12 +46,13 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
   if (express && now() >= express.offer_deadline_at) return;
   for (const d of drivers) {
     if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
-    if (!fittingModes(d, o, tripKmOf(o)).length) continue; // passt nicht zu Transportart/Fahrzeug
+    const [mode] = fittingModes(d, o, tripKmOf(o));
+    if (!mode) continue; // passt nicht zu Transportart/Fahrzeug
     const dist = distanceKm(d, o);
     notify(d.user_id, {
       type: 'new_request',
       title: express ? `Sofort-Transport in deiner Nähe – Angebote bis ${hm(express.offer_deadline_at)} Uhr` : kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
-      body: `${o.title}${o.assembly && o.assembly !== 'none' ? ' · mit Montage' : ''} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}`,
+      body: `${o.title}${o.assembly && o.assembly !== 'none' ? ' · mit Montage' : ''} · ${o.pickup_district} → ${o.drop_district}${dist != null ? ` · ${String(dist).replace('.', ',')} km entfernt` : ''}${fitsText(d, mode)}`,
       link: { screen: 'driver/job', params: { id: o.id } }, orderId: o.id,
       ...(o.image ? { image: `${config.publicUrl}/uploads/${o.image}` } : {}),
     });

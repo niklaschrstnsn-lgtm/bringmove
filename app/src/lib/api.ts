@@ -194,6 +194,8 @@ export type Thread = { thread: string; orderId: string | null; title: string; su
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };
+/** Offene Anfragen, die der Kurier gerade nicht sieht (Fahrzeug/Transportart, Umkreis, Zeiten) */
+export type MarketHidden = { mode: number; area: number; schedule: number };
 /** Zusage des Kuriers im Angebot; null = keine Angabe */
 export type CarryTo = 'flat' | 'door' | 'none';
 export type CarryPledge = { key: CarryTo; label: string };

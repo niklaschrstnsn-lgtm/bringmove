@@ -469,6 +469,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Fahrer ================= */
   app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
+  app.get('/api/driver/market/hidden', async req => O.marketHidden(requireAuth(req, 'driver')));
   app.post('/api/orders/:oid/issue', async req => reportIssue(requireAuth(req, 'driver'), (req.params as any).oid, B(req)));
   app.post('/api/orders/:oid/reschedule', async req => reschedule(requireAuth(req), (req.params as any).oid, B(req)));
   app.get('/api/issue-reasons', async () => ISSUE_REASONS);

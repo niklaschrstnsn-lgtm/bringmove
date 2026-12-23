@@ -1,5 +1,6 @@
 /* Kurier-Startseite (Entwurf des Eigentümers 21.12.2026): Kopf mit Bild, Online-Schalter, neue Aufträge, Sicherheit, Übersicht –
  * dazu Prüfstatus, Direktbuchungen, geplante und aktive Fahrt, Verdienst, Festpreis-Angebote */
+import { HiddenJobs } from '@/components/MarketState';
 import { type ReactNode } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -265,6 +266,7 @@ export default function DriverHome() {
         text={!d.online ? 'Geh online, um neue Anfragen zu bekommen.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
         {d.online ? <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} /> : <Button label="Online gehen" onPress={() => setOnline(true)} />}
       </PromoCard>
+      {none && <HiddenJobs onShowAll={() => router.push('/driver/orders')} />}
       {jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}
       <TrustCard title="Sicher & zuverlässig" />
       {stats}

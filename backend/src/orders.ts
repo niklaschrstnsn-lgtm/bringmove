@@ -510,6 +510,20 @@ export function market(auth: Auth, sort = 'new', everywhere = false) {
     .map(o => ({ ...orderView(o, auth), distanceKm: distanceKm(d, o), fitsSchedule: fitsSchedule(d, o.win_date, o.win_slot) }));
   return sort === 'distance' ? list.sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999)) : list;
 }
+/** „Warum sehe ich nichts?“ Zählt offene Anfragen, die der Markt diesem Kurier nicht zeigt – nur Zahlen, keine Auftragsdaten.
+ *  mode = passt nicht zu Fahrzeug/Transportart (auch bei „Alle Aufträge“ verborgen), area = außerhalb des Umkreises, schedule = außerhalb der Zeiten */
+export function marketHidden(auth: Auth) {
+  const d = assertCanWork(auth.userId, false), out = { mode: 0, area: 0, schedule: 0 };
+  if (employerOf(auth.userId)) return out;
+  expireOrders();
+  for (const o of all(`SELECT * FROM orders WHERE status = 'open' AND customer_id != ? AND direct_driver_id IS NULL`, auth.userId)) {
+    if (offerStatus(o.id, auth.userId)) continue;
+    if (!fittingModes(d, o, tripKm(o)).length) out.mode++;
+    else if (!inRadius(d, o)) out.area++;
+    else if (!fitsSchedule(d, o.win_date, o.win_slot)) out.schedule++;
+  }
+  return out;
+}
 const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM offers WHERE order_id = ? AND driver_id = ?', orderId, uid)?.status;
 
 export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {

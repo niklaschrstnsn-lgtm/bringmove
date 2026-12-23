@@ -146,6 +146,34 @@ test('Transportarten: Markt, Meldungen und Angebote nur bei passender Transporta
   assert.equal(done.mode, 'foot'); assert.deepEqual(done.driver.modes, ['foot']); assert.equal(done.driver.vehicle, null);
 });
 
+test('Markt erklärt, was verborgen ist; Meldung nennt den Grund und geht nur an passende Kuriere', async () => {
+  const walker = await modeDriver('zufuss2@fahrer.de', 'Wanda', ['foot']);
+  const small = await modeDriver('klein2@fahrer.de', 'Kim', ['car'], 'Kleinwagen');
+  const van = await modeDriver('gross2@fahrer.de', 'Toni', ['car'], 'Transporter');
+  const far = await modeDriver('fern2@fahrer.de', 'Fee', ['car'], 'Transporter');
+  assert.equal((await call('PATCH', '/driver/area', far.token, { baseZip: '64319', radiusKm: 2, notifyOffline: false })).status, 200);
+  const hidden = async (t: string) => (await call('GET', '/driver/market/hidden', t)).body;
+  const before = { walker: await hidden(walker.token), small: await hidden(small.token), van: await hidden(van.token), far: await hidden(far.token) };
+  const c = await verifiedCustomer('bett@kunde.de');
+  const bed = await ask(c.token, { title: 'Bett 160 x 200', size: 'L', pickupZip: '64285', dropZip: '64285' });
+  const sees = async (t: string) => (await call('GET', '/driver/market?all=1', t)).body.some((o: any) => o.id === bed.id);
+  assert.deepEqual([await sees(walker.token), await sees(small.token), await sees(van.token)], [false, false, true]);
+  assert.equal((await hidden(walker.token)).mode, before.walker.mode + 1);
+  assert.equal((await hidden(small.token)).mode, before.small.mode + 1);
+  assert.deepEqual(await hidden(van.token), before.van, 'sichtbare Anfragen zählen nicht als verborgen');
+  assert.equal((await hidden(far.token)).area, before.far.area + 1);
+  const note = async (t: string, title: string) => (await call('GET', '/notifications', t)).body.find((n: any) => n.type === 'new_request' && n.body.startsWith(title))?.body as string | undefined;
+  assert.equal(await note(walker.token, 'Bett 160'), undefined); assert.equal(await note(small.token, 'Bett 160'), undefined);
+  assert.match((await note(van.token, 'Bett 160'))!, /passt zu deinem Auto$/);
+  await ask(c.token, { title: 'Hausschlüssel', size: 'XS', weight: 'light', dropZip: '64285' });
+  assert.match((await note(walker.token, 'Hausschlüssel'))!, /zu Fuß machbar$/);
+  assert.match((await note(small.token, 'Hausschlüssel'))!, /passt zu deinem Auto$/);
+  // Nur für freigegebene Kuriere
+  const fresh = await register('driver', 'neu2@fahrer.de', 'Neo');
+  assert.equal((await call('GET', '/driver/market/hidden', fresh.token)).body.error, 'not_verified');
+  assert.equal((await call('GET', '/driver/market/hidden', c.token)).status, 403);
+});
+
 test('Migration: bestehende Datenbank bekommt Größe XS (orders, listings) ohne Datenverlust und mit Indizes', async () => {
   const { openDb } = await import('../src/db.ts');
   const { DatabaseSync } = await import('node:sqlite');

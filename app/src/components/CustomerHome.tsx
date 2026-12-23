@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import { Glyph, type IconName } from './Icon';
@@ -174,7 +174,10 @@ export function CustomerHome() {
   const active = useOrders('active', true);
   const past = useOrders('past', true);
   const now = useNow(60_000);
-  const [driverInfo, setDriverInfo] = useState(false);
+  // kurier=1: im Kurierbereich angemeldet, die E-Mail gehört aber zu einem Kundenkonto (login.tsx, register.tsx)
+  const { kurier } = useLocalSearchParams<{ kurier?: string }>();
+  const [driverInfo, setDriverInfo] = useState(kurier === '1');
+  const closeInfo = () => { setDriverInfo(false); if (kurier) router.setParams({ kurier: undefined }); };
   if (!me) return null;
   const open = (params?: { title?: string; art?: string; ad?: string }) => {
     const pathname = me.registration.done < me.registration.steps ? '/customer/verify' as const : '/customer/request' as const;
@@ -213,8 +216,9 @@ export function CustomerHome() {
           <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
         </Pressable>
       </HomeSheet>
-      <Sheet visible={driverInfo} onClose={() => setDriverInfo(false)} title="Als Kurier loslegen"
-        actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label="Abbrechen" kind="link" onPress={() => setDriverInfo(false)} /></>}>
+      <Sheet visible={driverInfo} onClose={closeInfo} title={kurier ? 'Das ist dein Kundenkonto' : 'Als Kurier loslegen'}
+        actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label={kurier ? 'Als Kunde weiter' : 'Abbrechen'} kind="link" onPress={closeInfo} /></>}>
+        {!!kurier && <T>Zu dieser E-Mail-Adresse gibt es schon ein Kundenkonto, deshalb bist du jetzt als Kunde angemeldet. Für dein Kurierkonto brauchst du eine andere E-Mail-Adresse.</T>}
         <T>Kuriere nutzen bei BringMove ein eigenes Konto mit Ausweis-, Selfie- und Fahrzeugprüfung. Du wirst dafür als {firstName(me.firstName)} abgemeldet und kannst dich jederzeit wieder als Kunde anmelden.</T>
       </Sheet>
     </Screen>

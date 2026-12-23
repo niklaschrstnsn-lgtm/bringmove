@@ -9,6 +9,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { get, type Case, type Order } from '@/lib/api';
 import { ago, dmy, money, short, carryShort, sizeName } from '@/lib/format';
 import { OfferRow } from './index';
+import { HiddenJobs, MarketLocked, marketOpen } from '@/components/MarketState';
 import { useNow } from '@/lib/hooks';
 
 const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
@@ -21,7 +22,7 @@ export default function DriverOrders() {
   const [everywhere, setEverywhere] = useState(false);
   const area = me?.driver?.workArea;
   const now = useNow();
-  const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near', refetchInterval: 8000 });
+  const market = useQuery({ queryKey: ['market', sort, everywhere], queryFn: () => get<Order[]>(`/driver/market?sort=${sort}${everywhere ? '&all=1' : ''}`), enabled: seg === 'near' && marketOpen(me), refetchInterval: 8000 });
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: seg === 'offers' });
   const rides = useQuery({ queryKey: ['rides'], queryFn: () => get<Order[]>('/driver/rides'), enabled: seg === 'history' });
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: seg === 'history' });
@@ -45,7 +46,9 @@ export default function DriverOrders() {
             <Icon name="cal" size={15} /><T w="medium" color={C.navy}>Meine Zeiten</T></Pressable>
         </View>
         {me?.driver?.availability?.limited && !everywhere && <T size={13} color={C.muted}>{`Nur Anfragen zu deinen Zeiten: ${me.driver.availability.summary}`}</T>}
-        {!me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
+        {!marketOpen(me) && <MarketLocked me={me} />}
+        {market.isError && !market.data && <Empty icon="box" title="Aufträge konnten nicht geladen werden" text="Prüfe deine Internetverbindung. Wir versuchen es gleich noch einmal." />}
+        {marketOpen(me) && !me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
         {(market.data ?? []).map(o => (
           <Card key={o.id} onPress={() => router.push(`/driver/job/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 10 }}>
             <Thumb uri={o.image} size={76} />
@@ -61,7 +64,8 @@ export default function DriverOrders() {
             {now - o.createdAt < 20 * 60_000 && !o.myOffer && <View style={{ alignSelf: 'flex-start', backgroundColor: C.orangeBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }}><T w="bold" size={13} color={C.orange}>Neu</T></View>}
           </Card>
         ))}
-        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Tippe auf „Umkreis“, um alle Aufträge zu sehen, oder vergrößere dein Einsatzgebiet bzw. deine Zeiten.'} />}
+        {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
+        {!!market.data && !market.data.length && !me?.employer && <HiddenJobs everywhere={everywhere} onShowAll={() => setEverywhere(true)} />}
       </>}
       {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib unter „In der Nähe“ dein erstes Angebot ab." />)}
       {seg === 'history' && <>

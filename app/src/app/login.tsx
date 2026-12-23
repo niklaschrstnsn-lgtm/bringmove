@@ -110,7 +110,7 @@ function LoginForm({ role, publish }: { role: string; publish?: string }) {
         await publishDraft(draft as Req); await saveDraft(null); await refreshAll();
         showToast({ title: 'Anfrage veröffentlicht', text: 'Kuriere in deiner Nähe werden informiert.' });
       }
-      router.replace('/customer');
+      router.replace(role === 'driver' ? '/customer?kurier=1' : '/customer'); // im Kurierbereich angemeldet, aber es ist ein Kundenkonto: erklären
     }
   }
   return (
