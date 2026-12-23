@@ -12,7 +12,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   anfrage: {
     title: 'Transport anfragen', icon: 'box', text: 'So stellst du eine Anfrage und bekommst Angebote.',
     items: [
-      ['Wie stelle ich eine Anfrage?', 'Tippe unten auf „Anfragen“ und dann auf „Transport anfragen“. In vier Schritten gibst du an, was transportiert wird, wo es abgeholt und wohin es geliefert wird und wann. Zum Schluss legst du deinen Wunschpreis fest und veröffentlichst die Anfrage.'],
+      ['Wie stelle ich eine Anfrage?', 'Tippe unten auf „Anfragen“ und dann auf „Transport anfragen“. In vier Schritten gibst du an, was transportiert wird, wo es abgeholt und wohin es geliefert wird und wann. Zum Schluss siehst du einen unverbindlichen Richtwert und veröffentlichst die Anfrage.'],
       ['Online gekauft? Link einfügen', 'Hast du etwas auf Kleinanzeigen, eBay, Vinted, markt.de oder dem Facebook Marketplace gekauft, füge den Link ein. Wir schlagen dir daraus Bezeichnung, Kategorie und Größe vor. Die Anzeige selbst wird nicht abgerufen – du kannst alles ändern.'],
       ['Ist die Anfrage verbindlich?', 'Nein. Verbindlich wird es erst, wenn du ein Angebot auswählst und auf „Zahlungspflichtig buchen“ tippst.'],
       ['Was darf transportiert werden?', 'Fast alles, was sicher transportiert werden kann. Nicht erlaubt sind Gefahrstoffe, Waffen, Tiere und verderbliche Lebensmittel. Für den Gegenstand und seinen Wert bist du selbst verantwortlich.'],
@@ -22,7 +22,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   angebote: {
     title: 'Angebote & Auswahl', icon: 'check', text: 'Wie du Angebote vergleichst und den passenden Kurier wählst.',
     items: [
-      ['Wie bekomme ich Angebote?', 'Passende Kuriere aus deiner Nähe sehen deine Anfrage. Sie nehmen sie zu deinem Wunschpreis an oder schicken dir ein Gegenangebot. Du bekommst eine Benachrichtigung, sobald ein Angebot da ist.'],
+      ['Wie bekomme ich Angebote?', 'Passende Kuriere aus deiner Nähe sehen deine Anfrage. Sie schicken dir Angebote mit ihrem eigenen Preis, und du wählst aus. Du bekommst eine Benachrichtigung, sobald ein Angebot da ist.'],
       ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Lieferpreis, die Bewertungen und abgeschlossenen Lieferfahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind.'],
       ['Mit wem schließe ich den Vertrag?', 'Der Vertrag über die Lieferung kommt ausschließlich direkt zwischen dir und dem Kurier zustande. BringMove vermittelt lediglich den Kontakt.'],
       ['Kann ich dem Kurier vorher schreiben?', 'Ja, nach der Buchung über den Chat im Auftrag. Vorher gibt es bei Kurier-Angeboten einen Chat für Fragen. Telefonnummern, E-Mail-Adressen und Links werden erst nach der bezahlten Buchung zugestellt.'],
@@ -54,7 +54,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Aufträge & Angebote', icon: 'car', text: 'Wie du passende Aufträge findest und dein Angebot abgibst.',
     items: [
       ['Wie finde ich Aufträge?', 'Geh auf der Startseite online. Unter „Aufträge“ siehst du Anfragen, die zu deinen Transportarten, deinen Zeiten und deinem Umkreis passen. Über den Umkreis-Knopf kannst du auch alle Aufträge im Servicegebiet anzeigen.'],
-      ['Annehmen oder Gegenangebot?', 'Mit „Auftrag annehmen“ bietest du zum Wunschpreis des Kunden an. Mit „Gegenangebot senden“ schlägst du deinen eigenen Preis vor. Deinen Preis legst du immer selbst fest, unsere Richtwerte sind unverbindlich. Der Kunde entscheidet, welches Angebot er bucht.'],
+      ['Wie gebe ich ein Angebot ab?', 'Öffne die Anfrage, stell deinen Preis ein und tippe auf „Angebot abgeben“. Deinen Preis legst du immer selbst fest, unsere Richtwerte sind unverbindlich. Der Kunde entscheidet, welches Angebot er bucht.'],
       ['Muss ich Aufträge annehmen?', 'Nein. Du entscheidest selbst, wann und welche Aufträge du übernimmst. Wer Aufträge ablehnt, hat keine Nachteile: keine Sperre, keine schlechtere Platzierung.'],
       ['Wie läuft die Lieferfahrt ab?', 'Unter „Lieferfahrt“ siehst du Abholort, Navigation und Chat. Bei der Abholung gibst du den Code des Verkäufers ein und machst zwei Fotos, bei der Lieferung den Übergabe-Code des Kunden.'],
     ],
@@ -93,7 +93,7 @@ export const COURIER_TOPICS = ['auftraege', 'pruefung', 'auszahlung', 'regeln'];
 
 /** „Häufige Fragen“ – die wichtigsten Antworten auf einen Blick. */
 export const TOP_FAQ: [string, string][] = [
-  ['Wie funktioniert BringMove?', 'Du stellst eine Transportanfrage mit Wunschpreis. Kuriere aus deiner Region nehmen sie an oder machen ein Gegenangebot. Du wählst ein Angebot, der Kurier holt ab und liefert. Mit deinem Übergabe-Code bestätigst du, dass alles angekommen ist.'],
+  ['Wie funktioniert BringMove?', 'Du stellst eine Transportanfrage. Kuriere aus deiner Region schicken dir Angebote mit ihrem Preis. Du wählst ein Angebot, der Kurier holt ab und liefert. Mit deinem Übergabe-Code bestätigst du, dass alles angekommen ist.'],
   ['Was kostet die Nutzung?', `Registrieren und Anfragen ist kostenlos. Wenn du buchst, zahlst du den Lieferpreis des Kuriers plus ${SERVICE_FEE_TEXT} Servicegebühr. Kuriere zahlen ${COMMISSION_PERCENT} % Provision vom Lieferpreis.`],
   ['Wie finde ich einen Kurier?', 'Du musst nicht suchen: Sobald du eine Anfrage veröffentlichst, sehen sie passende Kuriere in deiner Nähe und melden sich mit einem Angebot.'],
   ['Wie wird ein Kurier geprüft?', 'Ausweis und Live-Selfie, beim Auto auch Führerschein und Fahrzeug. Unser Team prüft alles von Hand, bevor ein Kurier Aufträge sehen kann.'],

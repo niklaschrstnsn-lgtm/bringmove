@@ -109,8 +109,8 @@ Stand: [DATUM DER FREIGABE], Fassung 1
 
 #### § 10 Anfrage und Buchung
 
-1. Du beschreibst Gegenstand, Größe, Gewicht, Fotos, Orte, Stockwerke, Helfer und Zeitfenster. Du kannst einen Wunschpreis nennen. Die Anfrage ist unverbindlich.
-2. Kuriere nehmen deinen Wunschpreis an oder machen ein Gegenangebot. Beides ist ein verbindliches Angebot des Kuriers bis zu dessen Ablauf oder Rückzug.
+1. Du beschreibst Gegenstand, Größe, Gewicht, Fotos, Orte, Stockwerke, Helfer und Zeitfenster. Die Anfrage ist unverbindlich.
+2. Kuriere schicken dir Angebote mit ihrem eigenen Preis. Jedes Angebot ist ein verbindliches Angebot des Kuriers bis zu dessen Ablauf oder Rückzug.
 3. Mit „Zahlungspflichtig buchen“ nimmst du ein Angebot an. Damit entsteht der Vertrag über die Lieferung mit dem Kurier. Andere Angebote verfallen.
 4. Buchst du ein Festpreis-Angebot direkt, entsteht der Vertrag erst, wenn der Kurier bestätigt.
 5. Der Kurier bekommt die genaue Abholadresse nach der Buchung und die Lieferadresse nach bestätigter Abholung.

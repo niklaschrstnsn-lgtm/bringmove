@@ -320,7 +320,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
   const { mounted, overlay, panel } = useSheetMotion(visible);
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', overflow: 'hidden' }} pointerEvents={visible ? 'auto' : 'none'}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View testID="sheet-overlay" style={[st.overlay, overlay]}><Pressable style={{ flex: 1 }} onPress={onClose} /></Animated.View>
         <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, panel]}>
           <View style={st.grab} /><T w="bold" size={18} color={C.navy}>{title}</T>

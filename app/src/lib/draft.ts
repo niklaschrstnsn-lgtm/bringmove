@@ -26,7 +26,7 @@ export type Req = { title: string; category: string; size: string; value: string
   details?: Details;
   /** Gewählte Kachel in Schritt 1 (nur Anzeige, geht nicht an den Server) */
   kind?: 'einzeln' | 'moebel' | 'mehrere' | 'waren';
-  /** Wunschpreis (Lieferpreis in €, Text wie eingegeben; '' = Vorschlag aus dem Richtwert, '0' = Nachbarschaftshilfe) */
+  /** Entfallen (23.12.2026): steht nur noch in älteren Entwürfen auf dem Gerät und wird nicht mehr gesendet */
   wishPrice?: string;
   /** Direktbuchung über ein Fahrer-Angebot (Festpreis) */
   listingId?: string;

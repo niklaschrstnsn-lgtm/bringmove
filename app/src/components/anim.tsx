@@ -27,9 +27,12 @@ export function useSheetMotion(visible: boolean) {
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
   useEffect(() => {
-    const a = Animated.timing(v, { toValue: visible ? 1 : 0, duration: reduced ? 0 : visible ? 280 : 200, easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.quad), useNativeDriver: native });
+    const to = visible ? 1 : 0, duration = reduced ? 0 : visible ? 280 : 200;
+    const a = Animated.timing(v, { toValue: to, duration, easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.quad), useNativeDriver: native });
     a.start(({ finished }) => { if (finished && !visible) setMounted(false); });
-    return () => a.stop();
+    // Sicherheitsnetz: Bleibt die Bewegung hängen (z. B. Uhr verstellt), steht das Fenster trotzdem richtig und schließt immer
+    const net = setTimeout(() => { a.stop(); v.setValue(to); if (!visible) setMounted(false); }, duration + 150);
+    return () => { clearTimeout(net); a.stop(); };
   }, [v, visible, reduced]);
   return { mounted, overlay: { opacity: v }, panel: { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [Math.min(height, 640), 0] }) }] } };
 }

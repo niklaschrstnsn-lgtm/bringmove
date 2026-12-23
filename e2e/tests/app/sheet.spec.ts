@@ -27,3 +27,17 @@ test('Fenster von unten: Die Abdunklung liegt in jedem Moment über dem ganzen B
   await page.mouse.click(200, 40);
   await expect(page.getByText('Klein (z. B. Karton)').filter({ visible: true })).toHaveCount(0);
 });
+
+test('Fenster von unten öffnet und schließt auch dann, wenn die Uhr des Geräts stehen bleibt', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+01:00'));
+  await open(page);
+  await register(page, 'customer', { first: 'Sofie', last: 'Schnell', email: email('kunde') });
+  await verifyCustomer(page);
+  await btn(page, 'Einzelnen Gegenstand').click();
+  await btn(page, /^Größe/).click();
+  const klein = page.getByText('Klein (z. B. Karton)').filter({ visible: true });
+  await expect(klein.last()).toBeInViewport();
+  await klein.last().click();
+  await expect(page.getByTestId('sheet-overlay')).toHaveCount(0);
+  await expect(btn(page, /^Größe/)).toContainText('Klein (z. B. Karton)');
+});
