@@ -164,6 +164,11 @@ export type Order = {
   /** Sofort-Transport: Angebotsfrist und Ende des 2-Stunden-Fensters */
   /** Geschäfte → Kunden: Empfänger (Geschäft: Name, E-Mail, informiert; Kurier: nur Name nach der Abholung) */
   recipient?: { name: string; email?: string; notifiedAt?: number | null } | null;
+  /** Anfrage verfeinern: Zusatzangaben (Zugang/Ansprechpartner je nach Rolle erst nach Zahlung bzw. Abholung) */
+  details?: { furnitureType: string | null; fragile: boolean; sensitive: boolean; packed: boolean;
+    pickupPlace: { key: string; label: string } | null; dropPlace: { key: string; label: string; note: string | null } | null;
+    pickupAccess: string | null; dropAccess: string | null; dropContact: { name: string; phone: string | null } | null } | null;
+  detailTags?: string[];
   express?: { offerDeadline: number; windowEnd: number; offersOpen: boolean; label: string; offerLabel: string } | null;
   items?: { pieces: number; list: { id: string; name: string; quantity: number; size: string; pickedUp: boolean; delivered: boolean }[] } | null;
   /** Firmenkonto: welcher Teamfahrer fährt; Teamfahrer: für welches Unternehmen */
