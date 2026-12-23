@@ -127,11 +127,11 @@ function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boole
 
 /** „Deine Übersicht“: nur echte Zahlen, ohne Bewertung steht dort „–“ */
 function Stats({ active, done, rating }: { active: number; done: number; rating: number | null }) {
-  const cell = (icon: IconName, label: string, value: string, line: boolean, star?: boolean) => (
+  const cell = (icon: IconName, label: string, value: string, line: boolean) => (
     <View key={label} accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 4, borderLeftWidth: line ? 1 : 0, borderLeftColor: C.line }}>
       <Icon name={icon} size={23} color={C.navy} />
       <View style={{ minHeight: 34, justifyContent: 'center' }}><T w="medium" size={13} color={C.navySoft} center style={{ lineHeight: 17 }}>{label}</T></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><T w="extrabold" size={21} color={C.navy}>{value}</T>{star && <IconFill name="star" size={19} color={C.accent} />}</View>
+      <T w="extrabold" size={21} color={C.navy}>{value}</T>
     </View>
   );
   return (
@@ -139,8 +139,8 @@ function Stats({ active, done, rating }: { active: number; done: number; rating:
       <T w="bold" size={17} color={C.navy}>Deine Übersicht</T>
       <View style={{ flexDirection: 'row' }}>
         {cell('doc', 'Aktive Aufträge', String(active), false)}
-        {cell('star', 'Abgeschlossene Aufträge', String(done), true)}
-        {cell('clock', 'Ø Bewertung', rating == null ? '–' : rating.toFixed(1).replace('.', ','), true, rating != null)}
+        {cell('check', 'Abgeschlossene Aufträge', String(done), true)}
+        {cell('star', 'Ø Bewertung', rating == null ? '–' : rating.toFixed(1).replace('.', ','), true)}
       </View>
     </View>
   );
