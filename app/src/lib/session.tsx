@@ -8,6 +8,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { router, usePathname } from 'expo-router';
 import { api, get, post, loadToken, setToken, setUnauthorizedHandler, storage, type Me } from './api';
+import { ping } from './sound';
 import { disableWebPush, refreshWebPush, useWebPushKey } from './webpush';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 2_000, refetchOnWindowFocus: true } } });
@@ -54,6 +55,7 @@ function targetOf(link?: Link): string | undefined {
   const map: Record<string, string> = {
     'customer/offers': `/customer/offers/${p.id}`, 'customer/order': `/customer/order/${p.id}`, 'customer/code': `/customer/code/${p.id}`, 'customer/track': `/customer/track/${p.id}`,
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile',
+    driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie',
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
@@ -151,16 +153,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 /** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
 const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/kontakt|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
 
-/** Neue ungelesene Benachrichtigungen als Toast anzeigen (für Web/ohne Push) – nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
+/** Neues (Benachrichtigung oder Chat-Nachricht) mit Ton melden und als Toast anzeigen (für Web/ohne Push) – Toast nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
 export function useNotificationToasts() {
   const { me, showToast } = useSession();
   const path = usePathname();
-  const seen = useRef<number | null>(null);
+  const seen = useRef<{ id: string; notes: number; msgs: number } | null>(null);
   useEffect(() => {
     if (!me) return;
-    if (!QUIET.test(path) && seen.current != null && me.unreadNotifications > seen.current) {
+    const s = seen.current?.id === me.id ? seen.current : null; // anderes Konto → neu zählen
+    const fresh = !!s && (me.unreadNotifications > s.notes || me.unreadMessages > s.msgs);
+    if (fresh) void ping();
+    if (fresh && !QUIET.test(path)) {
       get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && targetOf(n.link) !== path) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
     }
-    seen.current = me.unreadNotifications;
+    seen.current = { id: me.id, notes: me.unreadNotifications, msgs: me.unreadMessages };
   }, [me, path, showToast]);
 }

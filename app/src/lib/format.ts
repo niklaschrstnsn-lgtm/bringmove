@@ -15,6 +15,14 @@ export function ago(ts: number) {
   if (new Date(ts).toDateString() === new Date(Date.now() - DAY).toDateString()) return `Gestern, ${hm(ts)}`;
   return dmy(ts);
 }
+/** Kalendertag in Berlin (zum Vergleichen) und als Überschrift im Chat: „Heute“, „Gestern“, „Montag, 21. Dezember“ */
+export const dayKey = (ts: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(ts);
+export function dayTitle(ts: number) {
+  const k = dayKey(ts);
+  if (k === dayKey(Date.now())) return 'Heute';
+  if (k === dayKey(Date.now() - DAY)) return 'Gestern';
+  return new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'long', day: 'numeric', month: 'long', ...(k.slice(0, 4) === dayKey(Date.now()).slice(0, 4) ? {} : { year: 'numeric' }) }).format(ts);
+}
 export const rating = (r: number | null | undefined) => (r ?? 0).toFixed(1).replace('.', ',');
 /** Geschützte Leerzeichen: Kennzeichen, Uhrzeiten („08:00 – 10:00 Uhr“) brechen nicht mitten im Ausdruck um */
 export const nb = (s: string | null | undefined) => (s ?? '').replace(/(\d) (–|Uhr)/g, '$1\u00A0$2').replace(/– (\d)/g, '–\u00A0$1').replace(/^([A-ZÄÖÜ]{1,3}-[A-Z]{1,2}) (\d)/, '$1\u00A0$2');

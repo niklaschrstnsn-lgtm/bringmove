@@ -1,6 +1,6 @@
 /* Push-Mitteilungen in der Web-App einschalten (lib/webpush.ts).
  * variant="settings": immer sichtbar (Benachrichtigungen einstellen), mit Ausschalten.
- * variant="prompt": Hinweis auf Startseite/Wartebildschirm, nur solange aus, wegtippbar (merkt sich das Gerät). */
+ * variant="prompt": Hinweis auf Startseite, Postfach, Erfolgs- und Wartebildschirm, nur solange aus, wegtippbar (Ruhe für 30 Tage auf diesem Gerät). */
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { C } from '@/lib/theme';
@@ -10,7 +10,7 @@ import { disableWebPush, enableWebPush, useWebPushKey, webPushState, type WebPus
 import { Icon } from './Icon';
 import { Button, Card, T, Toggle } from './ui';
 
-const DISMISS = 'bringmove.push.prompt';
+const DISMISS = 'bringmove.push.prompt', QUIET_MS = 30 * 86400_000;
 const HINT: Record<'denied' | 'ios-install' | 'unsupported', string> = {
   denied: 'Mitteilungen sind in diesem Browser blockiert. Erlaube sie in den Website-Einstellungen (Schloss-Symbol neben der Adresse) und lade die Seite neu.',
   'ios-install': 'Auf dem iPhone: Tippe unten auf das Teilen-Symbol → „Zum Home-Bildschirm“. Öffne BringMove dann von dort und schalte Mitteilungen hier ein.',
@@ -26,7 +26,7 @@ export function PushCard({ variant = 'settings', text }: { variant?: 'settings' 
   useEffect(() => {
     if (Platform.OS !== 'web' || !key) return;
     void webPushState().then(setState);
-    if (variant === 'prompt') void storage.get(DISMISS).then(v => setHidden(!!v));
+    if (variant === 'prompt') void storage.get(DISMISS).then(v => setHidden(Date.now() - Number(v ?? 0) < QUIET_MS));
   }, [key, variant]);
   if (Platform.OS !== 'web' || !key || !state) return null;
 
@@ -40,7 +40,7 @@ export function PushCard({ variant = 'settings', text }: { variant?: 'settings' 
 
   if (variant === 'prompt') {
     if (hidden || (state !== 'off' && state !== 'ios-install')) return null;
-    const dismiss = () => { setHidden(true); void storage.set(DISMISS, '1'); };
+    const dismiss = () => { setHidden(true); void storage.set(DISMISS, String(Date.now())); };
     return (
       <Card padded style={{ gap: 10, backgroundColor: C.soft, borderColor: '#D6E0F5' }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>

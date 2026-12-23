@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Icon, Screen, T } from '@/components/ui';
+import { PushCard } from '@/components/PushCard';
 import { C, R } from '@/lib/theme';
 import { get, type Order } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -39,6 +40,7 @@ export default function Requested() {
           </View>
           <T w={i ? 'regular' : 'semibold'} size={15} color={i ? C.navySoft : C.navy} style={{ flex: 1 }}>{s}</T>
         </View>))}</View>
+      <PushCard variant="prompt" text="Dein Handy meldet sich, sobald ein Kurier ein Angebot macht – auch wenn BringMove zu ist." />
       <Skyline />
     </Screen>
   );
