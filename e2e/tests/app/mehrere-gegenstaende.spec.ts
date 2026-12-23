@@ -73,7 +73,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await expect(page.getByText('6 Teile').filter({ visible: true }).first()).toBeVisible();
   await page.getByText('Sessel + 5 weitere', { exact: true }).last().click();
   await expect(page.getByText('3 × Stuhl (Mittel)').filter({ visible: true })).toBeVisible();
-  await btn(page, /^Auftrag annehmen \(/).click();
+  await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();
   await back(page);
   await logout(page);

@@ -1,6 +1,6 @@
 /* BringMove UI-Bausteine */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
@@ -8,7 +8,7 @@ import { C, F, R, shadow } from '@/lib/theme';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
-import { PulseDot } from './anim';
+import { PulseDot, useSheetMotion } from './anim';
 
 /* ---------- Text ---------- */
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
@@ -313,15 +313,20 @@ export function CodeShow({ code }: { code: string }) {
 }
 
 /* ---------- Sheet & Toast ---------- */
+/** Fenster von unten: Die Abdunklung liegt fest über dem ganzen Bildschirm und blendet nur ein, allein das weiße Fenster bewegt sich.
+ *  (Mit animationType="slide" fuhr sie als blauer Balken mit hoch – Meldung Eigentümer 23.12.2026.) */
 export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { mounted, overlay, panel } = useSheetMotion(visible);
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={st.overlay} onPress={onClose} />
-      <View style={[st.sheet, { paddingBottom: 24 + insets.bottom }]}>
-        <View style={st.grab} /><T w="bold" size={18} color={C.navy}>{title}</T>
-        <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
-        {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents={visible ? 'auto' : 'none'}>
+        <Animated.View testID="sheet-overlay" style={[st.overlay, overlay]}><Pressable style={{ flex: 1 }} onPress={onClose} /></Animated.View>
+        <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, panel]}>
+          <View style={st.grab} /><T w="bold" size={18} color={C.navy}>{title}</T>
+          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
+          {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -418,7 +423,7 @@ export const st = StyleSheet.create({
   segOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.lineStrong },
   codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   codeShow: { width: 44, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
-  overlay: { flex: 1, backgroundColor: 'rgba(11,31,91,0.38)' },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(17,20,28,0.42)' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: R.card, borderWidth: 1, borderColor: C.line },

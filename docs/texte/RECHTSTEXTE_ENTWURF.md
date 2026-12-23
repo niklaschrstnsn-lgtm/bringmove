@@ -62,8 +62,7 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
    - **Gewerblich / Kleingewerbe:** regelmäßige Lieferungen mit Gewinnabsicht, zu Fuß, mit Rad, Lastenrad oder Auto.
      Der Gewerbenachweis wird geprüft.
    ⚠ Offen: ob die private Kostenbeteiligung bei Transporten auf Anfrage trägt (siehe VERTRAG_UND_EIGENVERANTWORTUNG.md).
-3. Der Auftraggeber kann einen **Wunschpreis** nennen. Kuriere nehmen ihn an („Auftrag annehmen“) oder senden ein
-   **Gegenangebot** mit eigenem Preis; der Auftraggeber entscheidet. Die Plattform zeigt höchstens **unverbindliche Richtwerte**.
+3. Kuriere senden **Angebote mit eigenem Preis**; der Auftraggeber wählt aus. Die Plattform zeigt höchstens **unverbindliche Richtwerte**.
    Mindest- oder Höchstpreise gibt BringMove nicht vor.
 4. Es gibt **keine** Pflicht, online zu sein, Schichten, Mindestzeiten oder Mindestzahl an Aufträgen. Ablehnen oder
    Nichtabgeben von Angeboten hat keine Nachteile in Sichtbarkeit oder Reihenfolge.

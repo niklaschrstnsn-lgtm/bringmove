@@ -51,7 +51,7 @@ export default function Offers() {
                 <Glyph name={MODE_ICON[f.mode ?? 'car']} size={36} />
                 <View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="semibold" size={13} color={C.green}>Günstigstes Angebot</T>}</View>
                 <View style={{ alignItems: 'flex-end' }}><T w="bold" size={22} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
-                  {f.kind && <T w="medium" size={12.5} color={f.kind === 'counter' ? C.navySoft : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}</View>
+                  {f.kind && order.wishPrice != null && <T w="medium" size={12.5} color={f.kind === 'counter' ? C.navySoft : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}</View>
               </View>
               <View style={{ padding: 14, gap: 12 }}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>

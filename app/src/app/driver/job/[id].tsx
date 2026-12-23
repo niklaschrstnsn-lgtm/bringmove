@@ -35,7 +35,7 @@ function JobBody({ o }: { o: Order }) {
   // Private Mitnahme: unverbindlicher Richtwert für die reinen Fahrtkosten (keine Preisvorgabe)
   const guide = o.priceHint?.costGuide ?? null;
   const mine = o.myOffer, pending = mine?.status === 'pending';
-  // Wunschpreis des Kunden: „Auftrag annehmen“ oder „Gegenangebot senden“
+  // Wunschpreis gibt es nur noch bei älteren Anfragen (seit 23.12.2026 nennt immer der Kurier den Preis)
   const wish = o.wishPrice ?? null;
   const [counter, setCounter] = useState(() => wish == null || (pending && mine?.kind === 'counter'));
   const online = !!me?.driver?.online;

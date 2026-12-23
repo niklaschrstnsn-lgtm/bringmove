@@ -48,7 +48,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await login(page, firma);
   await btn(page, 'Online gehen').click();
   await page.getByText('Teamschrank', { exact: true }).last().click();
-  await btn(page, /^Auftrag annehmen \(/).click(); // zum Wunschpreis des Kunden
+  await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();
   await back(page);
   await logout(page);

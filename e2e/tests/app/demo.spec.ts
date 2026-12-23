@@ -25,8 +25,7 @@ test('Demo: Anfrage einstellen, Kurier sieht sie und bietet an, Kunde bucht – 
   await btn(page, 'Online gehen').click();
   await expect(page.getByText('Du bist online').filter({ visible: true }).first()).toBeVisible();
   await page.getByText('Bücherregal', { exact: true }).last().click();
-  await btn(page, 'Gegenangebot senden').click();
-  await btn(page, 'Gegenangebot senden').click();
+  await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText(/Angebot (abgegeben|gesendet|aktiv)|Wartet auf/).filter({ visible: true }).first()).toBeVisible();
   await back(page);
   await logout(page);

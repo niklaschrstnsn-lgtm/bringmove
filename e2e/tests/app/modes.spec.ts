@@ -27,7 +27,7 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
   await expect(page.getByText('Kleiderschrank Eiche', { exact: true })).toHaveCount(0);
   await page.getByText('Schlüsselbund', { exact: true }).last().click();
   await expect(page.getByText('Du lieferst diesen Auftrag mit dem Fahrrad.')).toBeVisible();
-  await btn(page, /^Auftrag annehmen \(/).click();
+  await btn(page, 'Angebot abgeben').click();
   await expect(page.getByText('Angebot abgegeben').first()).toBeVisible();
   await back(page);
 
