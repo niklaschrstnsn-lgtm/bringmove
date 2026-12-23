@@ -50,6 +50,7 @@ import { sendDigests } from './email.ts';
 import { assertMessageAllowed } from './contact.ts';
 import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
 import { openHint, registerHintRoutes } from './hints.ts';
+import { registerSupportBotRoutes, answerHandover } from './supportbot.ts';
 import { registerSubscriptionRoutes } from './subscription.ts';
 import { kycProvider, driverChecks } from './kyc.ts';
 import { customerCents, serviceCents } from './pricing.ts';
@@ -745,6 +746,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   registerModerationRoutes(app);
   registerHintRoutes(app);
+  registerSupportBotRoutes(app);
   registerSubscriptionRoutes(app);
 
   /* ================= Support-Fälle ================= */
@@ -805,7 +807,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     else fail(400, 'action', 'Unbekannte Aktion.');
     return caseOut(one('SELECT * FROM cases WHERE id = ?', cid));
   });
-  app.post('/api/admin/support/:uid/reply', async req => { requireAdmin(req); const uid = (req.params as any).uid; const body = str(B(req), 'body'); postMessage(`support:${uid}`, null, body); notify(uid, { type: 'message', title: 'BringMove Support', body, link: { screen: 'chat', params: { thread: `support:${uid}` } } }); return { ok: true }; });
+  app.post('/api/admin/support/:uid/reply', async req => { requireAdmin(req); const uid = (req.params as any).uid; const body = str(B(req), 'body'); postMessage(`support:${uid}`, null, body); answerHandover(uid); notify(uid, { type: 'message', title: 'BringMove Support', body, link: { screen: 'chat', params: { thread: `support:${uid}` } } }); return { ok: true }; });
   /* ================= Website: Warteliste ================= */
   registerWaitlist(app);
   /* ================= E-Mail: Bestätigung, Passwort vergessen ================= */

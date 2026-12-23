@@ -151,7 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 /** Hier wird gerade etwas eingegeben, übergeben oder gelesen: neue Benachrichtigungen nur an der Glocke zählen, nicht einblenden */
-const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/kontakt|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
+const QUIET = /^\/(login|register|forgot|reset|password|edit|bio|problem|chat|inbox|notifications|help\/(kontakt|assistent)|customer\/(request|requested|verify|rate|reschedule)|driver\/(onboarding|selfie|pickup|drop|complete|issue|listing|vehicle|payout-account)|market\/sell)(\/|$)/;
 
 /** Diese Meldungen öffnen ein Fenster (components/LivePopups.tsx). Dort zusätzlich still: Buchen und Bezahlen, Angebot abgeben, Navigation, Übergabe und Formulare */
 export const POPUP_TYPES = ['at_dropoff', 'direct_booking'];
