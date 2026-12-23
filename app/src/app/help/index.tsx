@@ -25,6 +25,7 @@ export default function Help() {
       <HelpSearch value={q} onChange={setQ} placeholder="Deine Frage suchen …" />
       {q.trim() ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />)
         : <T size={14} color={C.muted} center>Keine Treffer. Schreib uns gern über „Kontakt aufnehmen“.</T>) : <>
+        {token && <HelpCard art="info" title="Support-Assistent" text="Sofort-Antworten zu deinem Auftrag – bei Bedarf mit einem Mitarbeiter." onPress={() => router.push('/help/assistent')} />}
         <HelpCard art="kunde" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
         <HelpCard art="kurier" title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
         <HelpCard art="fragen" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />

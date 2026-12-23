@@ -377,9 +377,12 @@
     },
 
     async chats(uid) {
+      // Übergabe vom Support-Assistenten (supportbot.ts): Thema + Dringlichkeit, verschwindet mit der ersten Antwort
+      const hoPill = h => pill(`${h.priority === 'urgent' ? 'Dringend' : h.priority === 'high' ? 'Wichtig' : 'Vom Assistenten'}: ${h.topicLabel}`, h.priority === 'urgent' ? 'red' : h.priority === 'high' ? 'orange' : 'blue');
       const list = await api('GET', '/staff/chats');
       const side = el('div', { class: 'card' }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
         el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : pill('beantwortet', 'green')),
+        c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null,
         el('div', { class: 'muted small' }, `${ROLE[c.role] || ''} · ${fmt(c.last.at)}`), el('div', { class: 'small' }, (c.last.fromUser ? '' : 'Du: ') + c.last.body))) : empty('Noch keine Nachrichten.'));
       if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted' }, 'Wähle links eine Unterhaltung.'))];
       const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
@@ -387,7 +390,8 @@
       const input = el('textarea', { placeholder: 'Antwort an ' + t.user.name, 'aria-label': 'Antwort', maxlength: 1000 });
       const picker = can('chats.write') ? await snippetPicker(input, t.user.name.split(' ')[0]) : null;
       const view = [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' },
-        el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', {}, t.user.name), can('users.read') ? el('a', { href: '#/users/' + uid }, 'Profil öffnen') : null), box,
+        el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', {}, t.user.name), can('users.read') ? el('a', { href: '#/users/' + uid }, 'Profil öffnen') : null),
+          t.handover ? el('p', { class: 'small' }, hoPill(t.handover), ' Vom Support-Assistenten übergeben · ', fmt(t.handover.at), t.handover.orderId ? [' · ', el('a', { href: '#/orders/' + t.handover.orderId }, 'Auftrag ' + t.handover.orderId)] : null) : null, box,
           can('chats.write') ? el('form', { style: 'margin-top:12px', onsubmit: e => { e.preventDefault(); if (input.value.trim()) act(() => api('POST', '/staff/chats/' + encodeURIComponent(uid), { body: input.value.trim() }), 'Nachricht gesendet'); } },
             picker ? el('div', { style: 'margin-bottom:8px' }, picker) : null,
             input, el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { type: 'submit' }, 'Senden'), el('span', { class: 'muted small' }, 'Der Nutzer bekommt eine Benachrichtigung.'))) : null),
