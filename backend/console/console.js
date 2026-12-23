@@ -1273,6 +1273,7 @@
         el('div', {}, el('div', { class: 'card' }, el('dl', { class: 'kv' }, el('dt', {}, 'Kategorie'), el('dd', {}, o.category), el('dt', {}, 'Termin'), el('dd', {}, `${o.date}, ${o.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${o.from} → ${o.to}`),
           el('dt', {}, 'Fahrzeug'), el('dd', {}, o.vehicleNeed ? o.vehicleNeed.label : 'Passend (keine Vorgabe)'),
           o.express ? [el('dt', {}, 'Sofort'), el('dd', {}, `${o.express.label} · ${o.express.offerLabel}`)] : null,
+          o.recipient ? [el('dt', {}, 'Empfänger'), el('dd', {}, `${o.recipient.name} · ${o.recipient.email} · ${o.recipient.notifiedAt ? 'informiert ' + fmt(o.recipient.notifiedAt) : 'noch nicht informiert'}`)] : null,
           el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, o.serviceCents ? `${euro(o.priceCents + o.serviceCents)} (Lieferpreis ${euro(o.priceCents)} + Servicegebühr ${euro(o.serviceCents)})` : euro(o.priceCents)),
           el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),
           el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),

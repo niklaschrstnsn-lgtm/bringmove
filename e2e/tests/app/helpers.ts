@@ -171,7 +171,7 @@ export async function logout(page: Page) {
 }
 
 /** Kunde stellt eine Transportanfrage (4 Schritte) – wird auch im Gesamtablauf verwendet */
-export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean } = {}) {
+export async function createRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean; shop?: string; recipient?: { name: string; email: string } } = {}) {
   // Übersicht („Transport anfragen“) – nur das tatsächlich klickbare Element
   const all = await page.getByText(/^(Jetzt Lieferung buchen|Transport anfragen)$/).filter({ visible: true }).all();
   let done = false;
@@ -184,7 +184,7 @@ export async function createRequest(page: Page, title: string, opts: { helpers?:
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
 }
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
-export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean } = {}) {
+export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean; shop?: string; recipient?: { name: string; email: string } } = {}) {
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Bezeichnung', title);
   if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
@@ -194,13 +194,21 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
   if (opts.vehicle) await btn(page, opts.vehicle).click(); // Fahrzeug auswählen (ab Größe Mittel)
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 2 von 4').filter({ visible: true })).toBeVisible();
-  await fill(page, 'Straße und Hausnummer', 'Heidelberger Straße 12');
-  await fill(page, 'PLZ', '64285');
-  await page.getByRole('checkbox', { name: 'Der Verkäufer möchte keine Handynummer angeben' }).filter({ visible: true }).click();
+  if (opts.shop) await btn(page, `Adresse von ${opts.shop} übernehmen`).click(); // Händler: Geschäftsadresse, ohne Verkäufer-Handynummer
+  else {
+    await fill(page, 'Straße und Hausnummer', 'Heidelberger Straße 12');
+    await fill(page, 'PLZ', '64285');
+    await page.getByRole('checkbox', { name: 'Der Verkäufer möchte keine Handynummer angeben' }).filter({ visible: true }).click();
+  }
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 3 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Straße und Hausnummer', 'Rheinstraße 5');
   await fill(page, 'PLZ', '64283');
+  if (opts.recipient) { // Geschäfte → Kunden: Empfänger per E-Mail informieren
+    await page.getByRole('checkbox', { name: /^An einen Kunden liefern/ }).filter({ visible: true }).click();
+    await fill(page, 'Name des Empfängers', opts.recipient.name);
+    await fill(page, 'E-Mail des Empfängers', opts.recipient.email);
+  }
   if (opts.express) await page.getByText(/^Sofort – Abholung und Lieferung/).filter({ visible: true }).click(); // Sofort-Transport statt Zeitfenster
   else { await tap(page, 'Morgen'); await pickSlot(page); }
   await btn(page, /Weiter/).click();

@@ -10,7 +10,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Radio, Field, HeaderSub, Icon, IconFill, Info, Screen, Segmented, Select, Sheet, Soft, T, ErrorText } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
-import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
+import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
@@ -54,6 +54,10 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
     if (r.dropStreet.trim().length < 5 || !/\d/.test(r.dropStreet)) e.dropStreet = 'Bitte Straße und Hausnummer angeben.';
     if (!DISTRICTS[r.dropZip] && !pl.drop?.serviced) e.dropZip = !zipOk(r.dropZip) ? 'Bitte gültige PLZ angeben.' : zipProblem(r.dropZip, pl.drop) ?? (pl.drop ? 'Diese PLZ liegt außerhalb des Servicegebiets.' : 'PLZ wird geprüft …');
     if (!(r.express && !r.listingId && expressOpenNow()) && !slotsOn(r.day).includes(r.slot)) e.slot = 'Bitte wähle ein Zeitfenster.';
+    if (r.toCustomer && !r.listingId) {
+      if ((r.recipientName ?? '').trim().length < 2) e.recipientName = 'Bitte gib den Namen des Empfängers an.';
+      if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test((r.recipientEmail ?? '').trim())) e.recipientEmail = 'Bitte gib eine gültige E-Mail-Adresse an.';
+    }
   }
   return e;
 }
@@ -100,6 +104,9 @@ function withAd(x: Req, url: string): Req {
 function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
+  // Geschäfte → Kunden: freigegebenes Händlerprofil (Geschäftsadresse übernehmen, an einen Empfänger liefern)
+  const biz = useQuery({ queryKey: ['market-business'], queryFn: () => get<BusinessOwn>('/market/business'), enabled: !!token, retry: false });
+  const shop = biz.data?.status === 'approved' ? biz.data.profile ?? null : null;
   // Direktbuchung: nur Zeiten, zu denen der Anbieter fährt
   const sched = listing?.schedule;
   const slotsOn = (day: string) => availableSlots(dayToDate(day)).filter(s => fitsSchedule(sched, dayToDate(day), s));
@@ -282,6 +289,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
       </>}
       {step === 2 && !purchase && <>
         <Title t="Abholung" s="Wo holt der Kurier den Gegenstand ab?" />
+        {shop && <Button label={`Adresse von ${shop.name} übernehmen`} kind="outline" onPress={() => setR(x => ({ ...x, pickupStreet: shop.street, pickupZip: shop.zip, sellerName: shop.name, sellerPhone: '', noSellerPhone: true }))} />}
         <Field icon="pin" label="Straße und Hausnummer" value={r.pickupStreet} onChangeText={set('pickupStreet')} placeholder="Straße und Hausnummer" error={errs.pickupStreet} />
         <Field label="PLZ" value={r.pickupZip} onChangeText={set('pickupZip')} keyboardType="number-pad" placeholder="PLZ" error={errs.pickupZip} />
         <ZipHint zip={r.pickupZip} />
@@ -307,6 +315,14 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
         <Select icon="stairs" label="Stockwerk" value={String(r.dropFloor ?? 0)} onChange={(v: string) => set('dropFloor')(Number(v))} options={FLOORS} />
         {(r.dropFloor ?? 0) > 0 && <Check on={!!r.dropElevator} onPress={() => set('dropElevator')(!r.dropElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <Field icon="doc" label="Hinweise für den Kurier (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, 2. Stock" />
+        {shop && !listing && <>
+          <Check on={!!r.toCustomer} onPress={() => set('toCustomer')(!r.toCustomer)} label="An einen Kunden liefern – Empfänger per E-Mail informieren" />
+          {r.toCustomer && <>
+            <Field icon="user" label="Name des Empfängers" value={r.recipientName ?? ''} onChangeText={set('recipientName')} placeholder="Vor- und Nachname" error={errs.recipientName} />
+            <Field icon="mail" label="E-Mail des Empfängers" value={r.recipientEmail ?? ''} onChangeText={set('recipientEmail')} keyboardType="email-address" autoCapitalize="none" placeholder="name@beispiel.de" error={errs.recipientEmail} />
+            <Info tone="grey">Nach der Buchung bekommt der Empfänger eine E-Mail mit Liefercode und einem Link zur Sendungsverfolgung. Er braucht kein Konto. Der Kurier sieht nur den Namen, und erst nach der Abholung.</Info>
+          </>}
+        </>}
         <T w="bold" size={16} color={C.navy}>Abholzeitfenster</T>
         {canExpress && <Check on={!!r.express} onPress={() => set('express')(!r.express)} label={`Sofort – Abholung und Lieferung bis ca. ${expressUntil()} Uhr`} />}
         {isExpress ? <Info tone="grey">{`Angebote bis ${expressOffersUntil()} Uhr. ${EXPRESS_HINT}`}</Info> : <>
@@ -325,6 +341,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
         <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />
         <Sum icon="clock" label="Abholzeitfenster" value={isExpress ? `Sofort · heute bis ca. ${expressUntil()} Uhr` : `${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        {r.toCustomer && shop && !listing && <Sum icon="user" label="Empfänger" value={`${(r.recipientName ?? '').trim()} · ${(r.recipientEmail ?? '').trim()}\nbekommt nach der Buchung eine E-Mail`} onPress={() => setStep(3)} />}
         {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(1)} />}
         <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(1)} />
         {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} />}

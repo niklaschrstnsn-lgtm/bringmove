@@ -162,6 +162,8 @@ export type Order = {
   /** Fahrzeug auswählen: gewünschte Mindeststufe (null = passend) */
   vehicleNeed?: { level: 'kombi' | 'transporter'; label: string } | null;
   /** Sofort-Transport: Angebotsfrist und Ende des 2-Stunden-Fensters */
+  /** Geschäfte → Kunden: Empfänger (Geschäft: Name, E-Mail, informiert; Kurier: nur Name nach der Abholung) */
+  recipient?: { name: string; email?: string; notifiedAt?: number | null } | null;
   express?: { offerDeadline: number; windowEnd: number; offersOpen: boolean; label: string; offerLabel: string } | null;
   items?: { pieces: number; list: { id: string; name: string; quantity: number; size: string; pickedUp: boolean; delivered: boolean }[] } | null;
   /** Firmenkonto: welcher Teamfahrer fährt; Teamfahrer: für welches Unternehmen */
