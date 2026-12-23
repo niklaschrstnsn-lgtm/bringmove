@@ -266,7 +266,7 @@ export default function DriverHome() {
       <PromoCard title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
         text={!d.online ? `Schalte oben auf „Online“, um ${d.workArea?.notifyOffline ? 'Angebote abzugeben' : 'neue Anfragen zu bekommen'}.` : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
         {none && !!others.data?.length && <T size={14} color={C.navySoft}>{others.data.length === 1 ? 'Ein weiterer Auftrag passt gerade nicht zu deinem Profil. Ansehen kannst du ihn.' : `${others.data.length} weitere Aufträge passen gerade nicht zu deinem Profil. Ansehen kannst du sie.`}</T>}
-        {d.online && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} />}
+        <Button label="Aufträge ansehen" icon="box" onPress={() => router.push('/driver/orders')} />
       </PromoCard>
       {jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}
       <TrustCard title="Sicher & zuverlässig" />
