@@ -24,6 +24,11 @@ test('Läden: ausblenden mit Grund und wieder einblenden', async ({ page, reques
   await page.getByRole('button', { name: 'Läden', exact: true }).click();
   const card = page.locator('.card', { hasText: name });
   await expect(card.getByText('sichtbar', { exact: true })).toBeVisible();
+  // Kostenloser Testzeitraum
+  page.once('dialog', d => d.accept('90')); await card.getByRole('button', { name: 'Plus testen lassen' }).click();
+  await expect(card.getByText(/^Plus \(Test\) bis/)).toBeVisible();
+  page.once('dialog', d => d.accept()); await card.getByRole('button', { name: 'Test beenden' }).click();
+  await expect(card.getByText('Kostenlos', { exact: true })).toBeVisible();
   page.once('dialog', d => d.accept('Angaben stimmen nicht'));
   await card.getByRole('button', { name: 'Ausblenden' }).click();
   await expect(card.getByText('Ausgeblendet: Angaben stimmen nicht')).toBeVisible();

@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Empty, HeaderSub, Screen, Stars, T } from '@/components/ui';
+import { Avatar, Button, Empty, HeaderSub, Screen, Stars, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Soon } from '@/components/Soon';
 import { C, R } from '@/lib/theme';
@@ -32,7 +32,7 @@ export function ShopRow({ s, first }: { s: ShopCard; first?: boolean }) {
       <ShopLogo s={s} />
       <View style={{ flex: 1, gap: 3 }}>
         <T w="bold" size={16} color={C.navy}>{s.name}</T>
-        <T size={14} color={C.muted}>{[s.categoryName, s.city, s.km != null ? `${String(s.km).replace('.', ',')} km` : null].filter(Boolean).join(' · ')}</T>
+        <T size={14} color={C.muted}>{[s.categoryName, s.city, s.branchCount ? `${s.branchCount + 1} Standorte` : null, s.km != null ? `${String(s.km).replace('.', ',')} km` : null].filter(Boolean).join(' · ')}</T>
         <RatingLine s={s} /><OpenLine s={s} />
         {s.following && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="check" size={15} color={C.blue} /><T w="medium" size={13.5} color={C.blue}>Du folgst</T></View>}
       </View>
@@ -62,6 +62,17 @@ export function Tabs<V extends string>({ options, value, onChange }: { options: 
 }
 /** Text-Link linksbündig */
 export const Left = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', marginLeft: -8 }}>{children}</View>;
+
+/** Funktion gehört zu einem höheren Tarif */
+export function Locked({ what, plan }: { what: string; plan: string }) {
+  return <View style={{ gap: 10, paddingVertical: 6 }}><T color={C.navySoft}>{what} gibt es mit {plan}.</T><Button label="Abos ansehen" kind="outline" small onPress={() => router.push('/shops/plan' as any)} style={{ alignSelf: 'flex-start' }} /></View>;
+}
+/** Anzahl wählen */
+export function Count({ value, onChange, min = 1, max, label }: { value: number; onChange: (n: number) => void; min?: number; max: number; label: string }) {
+  const b = (icon: 'plus' | 'minus', n: number) => <Pressable onPress={() => onChange(n)} disabled={n < min || n > max} accessibilityRole="button" accessibilityLabel={icon === 'plus' ? `${label} erhöhen` : `${label} verringern`}
+    style={{ width: 44, height: 44, borderRadius: R.field, borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', opacity: n < min || n > max ? 0.4 : 1 }}>{icon === 'plus' ? <Icon name="plus" size={20} color={C.navy} /> : <T w="bold" size={20} color={C.navy}>–</T>}</Pressable>;
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><T style={{ flex: 1 }}>{label}</T>{b('minus', value - 1)}<T w="bold" size={17} color={C.navy} style={{ minWidth: 22, textAlign: 'center' }}>{value}</T>{b('plus', value + 1)}</View>;
+}
 
 export function ShopsSoon() {
   return <Screen header={<HeaderSub title="Läden" />}><Empty icon="store" title="Läden aus deiner Nähe" text="Bald findest du hier Geschäfte vor Ort mit ihren Artikeln und Öffnungszeiten."><Soon long /></Empty></Screen>;

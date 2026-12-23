@@ -1,6 +1,6 @@
 /* Laden-Profile: Typen und gemeinsame Hilfen (Backend: shops.ts) */
 import { Linking } from 'react-native';
-import { isDemo, type BusinessInfo } from '@/lib/api';
+import { isDemo, post, type BusinessInfo } from '@/lib/api';
 
 /** Läden vorerst aus: In der App steht nur „Bald“. Nur in der Demo bzw. Entwicklung einschaltbar
  *  (Gerätespeicher bringmove.preview.shops = 1) – im Live-Betrieb nie. */
@@ -13,14 +13,34 @@ export type Day = 'mo' | 'di' | 'mi' | 'do' | 'fr' | 'sa' | 'so';
 export type Hours = Partial<Record<Day, [string, string][]>>;
 export const DAYS: [Day, string][] = [['mo', 'Montag'], ['di', 'Dienstag'], ['mi', 'Mittwoch'], ['do', 'Donnerstag'], ['fr', 'Freitag'], ['sa', 'Samstag'], ['so', 'Sonntag']];
 export type ShopCard = { id: string; name: string; category: string; categoryName: string; logo: string | null; cover: string | null; street: string | null; zip: string | null; city: string | null;
-  open: { open: boolean; label: string } | null; rating: number | null; ratingCount: number; followers: number; articleCount: number; following: boolean; mine: boolean; km: number | null };
-export type ShopArticle = { id: string; name: string; description: string | null; price: number | null; group: string | null; image: string | null; imageId: string | null; available: boolean };
+  open: { open: boolean; label: string } | null; rating: number | null; ratingCount: number; followers: number; articleCount: number; following: boolean; mine: boolean; km: number | null; branchCount: number };
+export type ShopArticle = { id: string; name: string; description: string | null; price: number | null; group: string | null; image: string | null; imageId: string | null; available: boolean; paused: boolean };
 export type ShopPost = { id: string; text: string; image: string | null; at: number };
 export type ShopReview = { id: string; stars: number; comment: string | null; at: number; name: string; reply: string | null; replyAt: number | null; mine: boolean };
-export type Shop = ShopCard & { about: string | null; hours: Hours; delivery: boolean; published: boolean; articles: ShopArticle[]; posts: ShopPost[]; reviews: ShopReview[]; businessInfo: BusinessInfo | null };
-export type ShopList = { categories: Record<string, string>; shops: ShopCard[] };
-export type MyShop = { business: null | 'pending' | 'approved' | 'rejected'; businessName: string | null; categories: Record<string, string>; limits: { articles: number; postsPer30Days: number };
-  visible: boolean; hiddenByTeam: boolean; postsLeft: number; logoId: string | null; coverId: string | null; deliveryWanted: boolean; shop: Shop | null };
+export type Branch = { id: string; name: string; street: string; zip: string; city: string; hours: Hours; open: { open: boolean; label: string } | null };
+export type ShopOffer = { id: string; title: string; text: string | null; lastDay: string };
+export type ShopRules = { holdDays: number; pickupNote: string | null; deliveryFrom: number | null };
+export type Shop = ShopCard & { offers: ShopOffer[]; branches: Branch[]; rules: ShopRules; about: string | null; hours: Hours; delivery: boolean; published: boolean; articles: ShopArticle[]; posts: ShopPost[]; reviews: ShopReview[]; businessInfo: BusinessInfo | null };
+export type ShopList = { categories: Record<string, string>; shops: ShopCard[]; ads: ShopAd[] };
+export type ShopAd = { id: string; shop: ShopCard; article: { id: string; name: string; price: number | null; image: string | null } | null };
+export type PlanId = 'free' | 'plus' | 'business';
+export type Interval = 'month' | 'year';
+export type Plan = { id: PlanId; name: string; text: string; features: string[]; month: number | null; year: number | null; saving: number | null };
+export type Plans = { bookable: boolean; test: boolean; plans: Plan[] };
+export type PlanQuote = { plan: PlanId; interval: Interval; price: number; kind: 'now' | 'later' | 'keep'; credit: number; amount: number; startsAt: number; endsAt: number };
+export type Subscription = { plan: PlanId; name: string; interval: Interval | 'grant' | null; endsAt: number | null; cancelled: boolean; next: { plan: PlanId; name: string; interval: Interval } | null;
+  payments: { id: string; label: string; amount: number; credit: number; test: boolean; from: number; to: number; at: number }[] };
+export type Reservation = { id: string; code: string; status: 'open' | 'ready' | 'declined' | 'done' | 'cancelled' | 'expired'; label: string; article: string; price: number | null; qty: number; note: string | null; answer: string | null;
+  holdUntil: number | null; at: number; shopId: string; shop: string; place: string; address: string | null; pickupNote: string | null; customer: string | null };
+type Pair = { now: number; before: number };
+export type ShopStats = { level: 'basic' | 'more' | 'full'; views: Pair; routes?: Pair; articles?: Pair; ads?: Pair; followers?: Pair; reservations?: Pair; picked?: Pair; top?: { name: string; n: number }[];
+  branches?: { name: string; routes: number; reservations: number }[]; months?: { month: string; views: number; routes: number }[] };
+export type ImportResult = { applied: boolean; added: number; updated: number; errors: { line: number; name: string; error: string }[] };
+export type MyShop = { business: null | 'pending' | 'approved' | 'rejected'; businessName: string | null; categories: Record<string, string>; owner: boolean;
+  limits: { articles: number; postsPer30Days: number; media: boolean; offers: number; staff: number; ads: number; branches: number; import: boolean; rules: boolean };
+  visible: boolean; hiddenByTeam: boolean; postsLeft: number; logoId: string | null; coverId: string | null; logoUrl: string | null; coverUrl: string | null; deliveryWanted: boolean; shop: Shop | null;
+  extras: { plan: Subscription; offers: ShopOffer[]; rules: ShopRules; branches: Branch[]; openReservations: number; ads: { left: number; days: number; until: number | null };
+    staff: { id: string; name: string; active: boolean }[]; invites: { code: string; name: string }[] } | null };
 
 /** Artikel nach Abteilung, ohne Abteilung zuletzt */
 export function byGroup(list: ShopArticle[]): [string | null, ShopArticle[]][] {
@@ -29,4 +49,11 @@ export function byGroup(list: ShopArticle[]): [string | null, ShopArticle[]][] {
   return [...m.entries()];
 }
 export const hoursText = (r?: [string, string][]) => r?.length ? r.map(([a, b]) => `${a}–${b}`).join(' und ') : 'Geschlossen';
-export const openRoute = (s: ShopCard) => { void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${s.street}, ${s.zip} ${s.city}`)}`); };
+/** Route in Google Maps öffnen und für die Statistik des Ladens zählen (ohne Bezug zur Person) */
+export const openRoute = (s: Pick<ShopCard, 'id' | 'street' | 'zip' | 'city'>, b?: Branch) => { const a = b ?? s; seen(s.id, 'route', b?.id);
+  void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${a.street}, ${a.zip} ${a.city}`)}`); };
+export const seen = (shop: string, kind: 'route' | 'article', ref?: string) => { post(`/shops/${shop}/seen`, { kind, ref }).catch(() => {}); };
+/** Adresse des Laden-Profils, auch im QR-Code */
+export const shopUrl = (id: string) => `https://bringmove.de/app/shops/${id}`;
+/** „2026-12-28“ → „28.12.“ */
+export const dayShort = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
-import { ArticleGrid, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
+import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
+import { ArticleGrid, Count, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
 import { Impressum } from '@/components/BusinessInfo';
 import { StarPicker } from '@/components/RatingTags';
 import { C, R } from '@/lib/theme';
@@ -12,7 +12,7 @@ import { del, get, post, put } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { dmy } from '@/lib/format';
-import { byGroup, DAYS, hoursText, openRoute, shopsLive, type Shop, type ShopArticle, type ShopReview } from '@/lib/shops';
+import { byGroup, dayShort, DAYS, hoursText, openRoute, seen, shopsLive, type Shop, type ShopArticle, type ShopReview } from '@/lib/shops';
 
 type Tab = 'items' | 'news' | 'reviews' | 'info';
 
@@ -24,6 +24,7 @@ function ShopPage() {
   const [tab, setTab] = useState<Tab>('items'), [item, setItem] = useState<ShopArticle | null>(null);
   const [rate, setRate] = useState(false), [stars, setStars] = useState(0), [comment, setComment] = useState('');
   const [reply, setReply] = useState<ShopReview | null>(null), [report, setReport] = useState<{ review?: ShopReview } | null>(null), [text, setText] = useState('');
+  const [res, setRes] = useState<ShopArticle | null>(null), [qty, setQty] = useState(1), [place, setPlace] = useState('');
   const header = <HeaderSub title="Laden" />;
   if (q.isError) return <Screen header={header}><Empty icon="store" title="Laden nicht verfügbar" text={q.error instanceof Error ? q.error.message : 'Diesen Laden gibt es nicht (mehr).'} /></Screen>;
   if (!q.data) return <Screen header={header}><Loading /></Screen>;
@@ -38,6 +39,10 @@ function ShopPage() {
   const openReport = (review?: ShopReview) => { if (!token) return login(); setError(null); setText(''); setReport({ review }); };
   // Lieferung ist eine normale Transportanfrage; Kuriere haben kein Kundenkonto offen und sehen den Knopf nicht
   const canDeliver = s.delivery && !s.mine && me?.role !== 'driver';
+  const deliverable = (a: ShopArticle) => canDeliver && (s.rules.deliveryFrom == null || a.price == null || a.price >= s.rules.deliveryFrom);
+  const openItem = (a: ShopArticle) => { if (!s.mine) seen(s.id, 'article', a.id); setItem(a); };
+  const openReserve = (a: ShopArticle) => { setItem(null); if (!token) return login(); setError(null); setQty(1); setPlace(''); setText(''); setRes(a); };
+  const reserve = async () => { if (res && await run(() => post(`/shops/${s.id}/reserve`, { articleId: res.id, qty, note: text, branchId: place || undefined }), { title: 'Reservierung gesendet', text: 'Der Laden meldet sich, sobald alles bereitliegt.' })) { setRes(null); router.push('/shops/reservations' as any); } };
   const bring = (a?: ShopArticle) => { setItem(null); router.push({ pathname: '/customer/request', params: { shop: s.id, ...(a ? { title: a.name } : {}) } }); };
   return (
     <Screen header={header} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
@@ -59,9 +64,11 @@ function ShopPage() {
       {s.about ? <T>{s.about}</T> : null}
       <Tabs options={[{ value: 'items', label: 'Artikel' }, { value: 'news', label: 'Neues' }, { value: 'reviews', label: 'Bewertungen' }, { value: 'info', label: 'Info' }]} value={tab} onChange={setTab} />
 
+      {tab === 'items' && s.offers.length > 0 && <View style={{ gap: 10 }}><T w="bold" size={17} color={C.navy}>Aktionen</T>
+        {s.offers.map((o, i) => <View key={o.id} style={{ gap: 2, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T w="semibold" color={C.navy} style={{ flex: 1 }}>{o.title}</T><T size={14} color={C.muted}>bis {dayShort(o.lastDay)}</T></View>{o.text ? <T size={14.5}>{o.text}</T> : null}</View>)}</View>}
       {tab === 'items' && (s.articles.length ? byGroup(s.articles).map(([g, list], _, all) => <View key={g ?? ''} style={{ gap: 10 }}>
         {(g || all.length > 1) && <T w="bold" size={17} color={C.navy}>{g ?? 'Weitere Artikel'}</T>}
-        <ArticleGrid items={list} onOpen={setItem} /></View>) : <Empty icon="tag" title="Noch keine Artikel" text="Dieser Laden hat noch nichts eingestellt." />)}
+        <ArticleGrid items={list} onOpen={openItem} /></View>) : <Empty icon="tag" title="Noch keine Artikel" text="Dieser Laden hat noch nichts eingestellt." />)}
 
       {tab === 'news' && (s.posts.length ? s.posts.map((p, i) => <View key={p.id} style={{ gap: 8, paddingTop: i ? 14 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
         <T size={13} color={C.muted}>{dmy(p.at)}</T><T>{p.text}</T>
@@ -87,16 +94,27 @@ function ShopPage() {
         <View style={{ gap: 6 }}><T w="bold" size={17} color={C.navy}>Öffnungszeiten</T>
           {s.open ? DAYS.map(([d, l]) => <View key={d} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={C.navySoft}>{l}</T><T>{hoursText(s.hours[d])}</T></View>) : <T color={C.muted}>Der Laden hat noch keine Zeiten angegeben.</T>}</View>
         {s.street && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Adresse</T><T>{s.street}, {s.zip} {s.city}</T><Left><LinkBtn label="Route öffnen (Google Maps)" icon="pin" size={14.5} onPress={() => openRoute(s)} /></Left></View>}
+        {s.branches.map(b => <View key={b.id} style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>{b.name}</T><T>{b.street}, {b.zip} {b.city}</T>
+          {b.open && <T w="medium" size={14} color={b.open.open ? C.green : C.muted}>{b.open.label}</T>}
+          <Left><LinkBtn label={`Route zu ${b.name}`} icon="pin" size={14.5} onPress={() => openRoute(s, b)} /></Left></View>)}
+        {s.rules.pickupNote && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Abholung</T><T>{s.rules.pickupNote}</T></View>}
         {s.businessInfo && <Impressum b={s.businessInfo} />}
         {!s.mine && <LinkBtn label="Laden melden" icon="flag" color={C.muted} size={14} onPress={() => openReport()} />}
       </>}
 
-      <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{canDeliver && item?.available && <Button label="Liefern lassen" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
+      <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{item?.available && !s.mine && <Button label="Reservieren" onPress={() => openReserve(item)} />}{item?.available && deliverable(item) && <Button label="Liefern lassen" kind="outline" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
         {item?.image && <Image source={{ uri: item.image }} style={{ width: '100%', height: 240, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
         {item && <T w="bold" size={19} color={C.navy}>{priceText(item)}</T>}
         {item?.description ? <T>{item.description}</T> : null}
         {item && !item.available && <T color={C.muted}>Gerade nicht da. Frag am besten direkt im Laden nach.</T>}
-        <T size={13.5} color={C.muted}>Gekauft und bezahlt wird direkt beim Laden.{canDeliver ? ' Kläre den Kauf zuerst mit dem Laden, dann holt ein Kurier den Artikel dort ab.' : ''}</T>
+        <T size={13.5} color={C.muted}>Gekauft und bezahlt wird direkt beim Laden.{item && deliverable(item) ? ' Für eine Lieferung: Kläre den Kauf zuerst mit dem Laden, dann holt ein Kurier den Artikel dort ab.' : ''}{item && canDeliver && !deliverable(item) ? ` Lieferung ab ${String(s.rules.deliveryFrom).replace('.', ',')} €.` : ''}</T>
+      </Sheet>
+      <Sheet visible={!!res} onClose={() => setRes(null)} title={`${res?.name ?? ''} reservieren`} actions={<Button label="Reservierung senden" loading={busy} onPress={reserve} />}>
+        <Count label="Anzahl" value={qty} onChange={setQty} max={20} />
+        {s.branches.length > 0 && <View style={{ gap: 8 }}><T>Wo abholen?</T><ChoiceChips options={[{ value: '', label: `${s.name}, ${s.street}` }, ...s.branches.map(b => ({ value: b.id, label: b.name }))]} value={place} onChange={setPlace} /></View>}
+        <Field label="Nachricht an den Laden (freiwillig)" value={text} onChangeText={setText} multiline />
+        <T size={13.5} color={C.muted}>Reservieren ist noch kein Kauf. Du schaust dir den Artikel im Laden an und bezahlst dort.</T>
+        <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={rate} onClose={() => setRate(false)} title={`${s.name} bewerten`} actions={<><Button label="Bewertung veröffentlichen" disabled={!stars} loading={busy} onPress={sendRate} />{own && <Button label="Bewertung löschen" kind="link" onPress={dropRate} />}</>}>
         <StarPicker value={stars} onChange={setStars} />

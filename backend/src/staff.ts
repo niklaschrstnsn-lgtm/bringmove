@@ -405,8 +405,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
       const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? AND system = 0 ORDER BY created_at DESC LIMIT 1', r.thread)!;
       const read = staffId ? one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', staffId, r.thread)?.last_read_at ?? 0 : 0;
       const u = one('SELECT role FROM users WHERE id = ?', uid);
-      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id, unread: !!last.sender_id && last.created_at > read, handover: openHandover(uid) };
-    }).sort((x, y) => HO_RANK(y) - HO_RANK(x)); // Übergaben vom Assistenten zuerst, dringende ganz oben
+      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id, unread: !!last.sender_id && last.created_at > read, handover: openHandover(uid), businessShop: !!one(`SELECT 1 FROM shops s JOIN shop_subscriptions p ON p.shop_id = s.id WHERE s.user_id = ? AND p.plan = 'business'`, uid) };
+    }).sort((x, y) => HO_RANK(y) - HO_RANK(x) || Number(y.waiting && y.businessShop) - Number(x.waiting && x.businessShop)); // Übergaben vom Assistenten zuerst, dringende ganz oben
   }
   app.get('/api/staff/chats', async req => supportThreads(requireStaff(req, 'chats.read').userId));
   app.get('/api/staff/chats/:uid', async req => {

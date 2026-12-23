@@ -26,6 +26,11 @@ async function accounts(page: Page) {
   }, PASSWORD);
 }
 const approve = (page: Page, id: string) => page.evaluate(i => (globalThis as any).__BM_DB.run(`UPDATE business_sellers SET status = 'approved' WHERE user_id = ?`, [i]), id);
+/** Testzeitraum direkt eintragen, sonst übernimmt das die Konsole */
+const grant = (page: Page, plan: string, token: string) => page.evaluate(async ([p, t]) => {
+  (globalThis as any).__BM_DB.run(`INSERT OR REPLACE INTO shop_subscriptions (shop_id, plan, interval, started_at, ends_at, updated_at) SELECT id, ?, 'grant', 1, ?, 1 FROM shops`, [p, Date.now() + 9e8]);
+  await (globalThis as any).BringMoveDemo.request('GET', '/api/notifications', { Authorization: 'Bearer ' + t }); // Demo speichert erst nach einer Anfrage
+}, [plan, token]);
 /** Konto wechseln: gleicher Browser, gleiche Datenbank */
 async function as(page: Page, token: string) {
   await page.waitForTimeout(500); // Demo speichert die Datenbank kurz verzögert
@@ -74,10 +79,12 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await expect(page.getByLabel('Bezeichnung').filter({ visible: true }).last()).toHaveValue('Rosenstrauß');
   await page.waitForTimeout(300);
 
-  // Laden veröffentlicht eine Neuigkeit und antwortet; der Follower bekommt eine Mitteilung
+  // Laden (mit Plus) veröffentlicht eine Neuigkeit und antwortet; der Follower bekommt eine Mitteilung
   await as(page, shop.token);
   await btn(page, /Mein Laden/).click();
-  await btn(page, 'Neuigkeiten').click(); await fill(page, 'Was gibt es Neues?', 'Heute frische Tulpen.');
+  await btn(page, 'Neues').click(); await expect(text(page, /gibt es mit Plus/)).toBeVisible();
+  await grant(page, 'plus', shop.token); await as(page, shop.token); await btn(page, /Mein Laden/).click();
+  await btn(page, 'Neues').click(); await fill(page, 'Was gibt es Neues?', 'Heute frische Tulpen.');
   await btn(page, 'Veröffentlichen').click();
   await expect(text(page, 'Noch 3 von 4 in 30 Tagen.')).toBeVisible();
   await btn(page, 'Laden ansehen').click(); await btn(page, 'Bewertungen').click();
@@ -85,6 +92,67 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await expect(text(page, 'Danke dir!')).toBeVisible();
   const news = await page.evaluate(async t => { const r = await (globalThis as any).BringMoveDemo.request('GET', '/api/notifications', { Authorization: 'Bearer ' + t }); return JSON.stringify(r.body); }, kunde.token);
   expect(news).toContain('Neues von Blumen Test'); expect(news).toContain('Blumen Test hat geantwortet');
+  expect(errors).toEqual([]);
+});
+
+test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Artikelliste und kündigen', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => { localStorage.setItem('bringmove.preview.shops', '1'); localStorage.setItem('bringmove.preview.shopprices', '1000,10000,2000,20000'); }); // erfundene Preise
+  await open(page);
+  const { shop, kunde } = await accounts(page);
+  await approve(page, shop.id);
+  await page.evaluate(async t => {
+    const R = (m: string, u: string, b: any) => (globalThis as any).BringMoveDemo.request(m, '/api' + u, { Authorization: 'Bearer ' + t }, b);
+    await R('PUT', '/shop/mine', { name: 'Blumen Test', category: 'blumen', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true });
+    await R('POST', '/shop/articles', { name: 'Rosenstrauß', price: 24.9 });
+  }, shop.token);
+  const more = async () => { await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, 'Mehr').click(); };
+
+  // Tarife ansehen und Plus testweise buchen
+  await more();
+  await btn(page, 'Dein Abo').click();
+  await expect(text(page, /es wird kein Geld abgebucht/)).toBeVisible();
+  await btn(page, 'Jährlich').click(); await expect(text(page, /20,00\s€ weniger im Jahr/)).toBeVisible();
+  await btn(page, 'Monatlich').click(); await btn(page, 'Plus wählen').click();
+  await expect(text(page, 'Heute zu zahlen')).toBeVisible();
+  await btn(page, 'Testweise buchen').click();
+  await expect(text(page, 'Dein aktueller Tarif')).toBeVisible();
+  await expect(text(page, /Testzahlung/)).toBeVisible();
+
+  await more(); await btn(page, 'Aktionen').click();
+  await fill(page, 'Titel', 'Rosenwoche'); await btn(page, 'Aktion zeigen').click();
+  await expect(btn(page, 'Beenden')).toBeVisible();
+  await more(); await btn(page, 'Werbeplätze').click(); await btn(page, 'Werbeplatz jetzt einsetzen').click();
+  await expect(text(page, /Deine Anzeige läuft bis zum/)).toBeVisible();
+  await more(); await btn(page, 'Mitarbeiter').click(); await fill(page, 'Name', 'Kim'); await btn(page, 'Code erstellen').click();
+  await expect(text(page, /Kim: [A-Z0-9]{8}/)).toBeVisible();
+  await more(); await btn(page, 'Artikelliste hochladen').click();
+  await fill(page, 'Oder hier einfügen', 'Tulpen; 9,90; Sträuße\nNelken; abc'); await btn(page, 'Liste prüfen').click();
+  await expect(text(page, /1 neue Artikel/)).toBeVisible(); await expect(text(page, /Zeile 2 \(Nelken\)/)).toBeVisible();
+  await btn(page, 'Übernehmen').click();
+  await more(); await btn(page, 'QR-Code').click(); await expect(page.getByRole('img', { name: 'QR-Code zu deinem Laden' })).toBeVisible();
+
+  // Kunde sieht Anzeige und Aktion und reserviert
+  await as(page, kunde.token);
+  await expect(text(page, 'Anzeige')).toBeVisible();
+  await btn(page, 'Laden Blumen Test').click();
+  await expect(text(page, 'Rosenwoche')).toBeVisible();
+  await btn(page, 'Artikel Rosenstrauß').click(); await btn(page, 'Reservieren').click();
+  await btn(page, 'Anzahl erhöhen').click(); await btn(page, 'Reservierung senden').click();
+  await expect(text(page, '2 × Rosenstrauß')).toBeVisible(); await expect(text(page, 'Wartet auf den Laden')).toBeVisible();
+  await page.waitForTimeout(500);
+
+  await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, '1 neue Reservierung').click();
+  await expect(text(page, /Kim T\./)).toBeVisible(); await btn(page, 'Liegt bereit').click();
+  await expect(text(page, /Abholen bis/)).toBeVisible(); await btn(page, 'Abgeholt').click();
+  await expect(text(page, 'Keine offenen Reservierungen')).toBeVisible();
+  await more(); await btn(page, 'Statistik').click(); await expect(text(page, 'Davon abgeholt')).toBeVisible();
+
+  // Kündigen und zurücknehmen
+  await more(); await btn(page, 'Dein Abo').click(); await btn(page, 'Abo kündigen').click(); await btn(page, 'Jetzt kündigen').click();
+  await expect(text(page, /Gekündigt\. Läuft noch bis zum/)).toBeVisible();
+  await btn(page, 'Plus weiterlaufen lassen').click(); await btn(page, 'Abo behalten').click();
+  await expect(text(page, /Verlängert sich am/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

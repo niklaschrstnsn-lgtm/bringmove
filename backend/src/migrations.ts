@@ -745,6 +745,36 @@ export const MIGRATIONS: Migration[] = [
         comment TEXT, hidden INTEGER NOT NULL DEFAULT 0, reply TEXT, reply_at INTEGER, created_at INTEGER NOT NULL, UNIQUE (shop_id, user_id))`);
     },
   },
+  {
+    // Laden-Abos (shopplans.ts) und ihre Funktionen (shopextras.ts). Neue Tabellen; ergänzt werden nur die Laden-Tabellen.
+    id: '2026-12-23-09-shop-plans',
+    up: db => {
+      db.exec('ALTER TABLE shop_articles ADD COLUMN paused INTEGER NOT NULL DEFAULT 0');
+      db.exec(`ALTER TABLE shops ADD COLUMN rules TEXT NOT NULL DEFAULT '{}'`);
+      db.exec(`CREATE TABLE shop_subscriptions (shop_id TEXT PRIMARY KEY REFERENCES shops(id) ON DELETE CASCADE, plan TEXT NOT NULL CHECK (plan IN ('plus','business')), interval TEXT NOT NULL CHECK (interval IN ('month','year','grant')),
+        started_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, cancelled_at INTEGER, next_plan TEXT, next_interval TEXT, reminded_at INTEGER, updated_at INTEGER NOT NULL)`);
+      // Zahlungen ohne Verweis auf den Laden: Belege überstehen das Löschen des Ladens
+      db.exec(`CREATE TABLE shop_plan_payments (id TEXT PRIMARY KEY, shop_id TEXT NOT NULL, user_id TEXT NOT NULL, plan TEXT NOT NULL, interval TEXT NOT NULL, amount_cents INTEGER NOT NULL, credit_cents INTEGER NOT NULL DEFAULT 0,
+        provider TEXT NOT NULL, provider_ref TEXT, test INTEGER NOT NULL, period_start INTEGER NOT NULL, period_end INTEGER NOT NULL, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX shop_plan_payments_shop ON shop_plan_payments(shop_id, created_at)');
+      db.exec(`CREATE TABLE shop_branches (id TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, name TEXT NOT NULL, street TEXT NOT NULL, zip TEXT NOT NULL, city TEXT NOT NULL,
+        hours TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX shop_branches_shop ON shop_branches(shop_id)');
+      db.exec('CREATE TABLE shop_staff (user_id TEXT PRIMARY KEY REFERENCES users(id), shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, created_at INTEGER NOT NULL)');
+      db.exec('CREATE INDEX shop_staff_shop ON shop_staff(shop_id)');
+      db.exec('CREATE TABLE shop_invites (code TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at INTEGER NOT NULL)');
+      db.exec('CREATE TABLE shop_offers (id TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, title TEXT NOT NULL, text TEXT, last_day TEXT NOT NULL, created_at INTEGER NOT NULL)');
+      db.exec('CREATE INDEX shop_offers_shop ON shop_offers(shop_id)');
+      db.exec('CREATE TABLE shop_ads (id TEXT PRIMARY KEY, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, article_id TEXT, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL)');
+      db.exec('CREATE INDEX shop_ads_time ON shop_ads(ends_at)');
+      db.exec(`CREATE TABLE shop_reservations (id TEXT PRIMARY KEY, code TEXT NOT NULL, shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, branch_id TEXT, user_id TEXT NOT NULL REFERENCES users(id), article_id TEXT, article_name TEXT NOT NULL,
+        price_cents INTEGER, qty INTEGER NOT NULL, note TEXT, status TEXT NOT NULL CHECK (status IN ('open','ready','declined','done','cancelled','expired')), answer TEXT, hold_until INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX shop_reservations_shop ON shop_reservations(shop_id, status, created_at)');
+      db.exec('CREATE INDEX shop_reservations_user ON shop_reservations(user_id, created_at)');
+      // Reine Zähler je Tag, ohne Bezug zu Personen
+      db.exec(`CREATE TABLE shop_stats (shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (shop_id, day, kind, ref))`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

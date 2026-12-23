@@ -437,7 +437,7 @@
       const list = await api('GET', '/staff/chats');
       const side = el('div', { class: 'card' }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
         el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : pill('beantwortet', 'green')),
-        c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null,
+        c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null, c.businessShop ? el('div', { style: 'margin:3px 0' }, pill('Laden mit Business', 'blue')) : null,
         el('div', { class: 'muted small' }, `${ROLE[c.role] || ''} · ${fmt(c.last.at)}`), el('div', { class: 'small' }, (c.last.fromUser ? '' : 'Du: ') + c.last.body))) : empty('Noch keine Nachrichten.'));
       if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted' }, 'Wähle links eine Unterhaltung.'))];
       const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
@@ -1167,11 +1167,19 @@
       if (reason && reason.trim().length >= 5) act(() => api('POST', `/staff/shops/${x.id}/visibility`, { hidden: true, reason: reason.trim() }), 'Laden ausgeblendet');
       else if (reason) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.');
     };
+    const planPill = x => x.plan.plan === 'free' ? pill('Kostenlos', '') : pill(`${x.plan.name}${x.plan.interval === 'grant' ? ' (Test)' : ''} bis ${fmt(x.plan.endsAt)}${x.plan.cancelled ? ', gekündigt' : ''}`, 'blue');
+    const grant = (x, plan, name) => {
+      const d = prompt(`${name} kostenlos testen lassen. Wie viele Tage?`, '90');
+      if (d) act(() => api('POST', `/staff/shops/${x.id}/plan`, { plan, days: Number(d) }), 'Testzeitraum freigeschaltet');
+    };
     return [el('h1', {}, 'Marktplatz'), marketTabs('shops'),
       el('p', { class: 'muted small' }, 'Laden-Profile mit Artikeln, Neuigkeiten und Bewertungen. Sichtbar nur mit freigegebenem Händlerprofil. Meldungen stehen unter „Gemeldete Nutzer“.'),
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.name),
           el('div', { class: 'muted small' }, `${x.categoryName} · ${[x.street, x.zip, x.city].filter(Boolean).join(' ')} · ${x.articleCount} Artikel · ${x.followers} Follower · ${x.rating == null ? 'keine Bewertung' : `${String(x.rating).replace('.', ',')} Sterne (${x.ratingCount})`}`)), pill(...show(x))),
+        el('div', { class: 'row' }, planPill(x), x.plan.payments.length ? el('span', { class: 'muted small' }, `${x.plan.payments.length} Abo-Zahlung${x.plan.payments.length === 1 ? '' : 'en'}${x.plan.payments.every(p => p.test) ? ' (Test, kein Geld)' : ''}`) : null,
+          can('market.business') && (x.plan.plan === 'free' || x.plan.interval === 'grant') ? [el('button', { class: 'link', onclick: () => grant(x, 'plus', 'Plus') }, 'Plus testen lassen'), el('button', { class: 'link', onclick: () => grant(x, 'business', 'Business') }, 'Business testen lassen'),
+            x.plan.plan !== 'free' ? el('button', { class: 'link', onclick: () => { if (confirm('Testzeitraum jetzt beenden?')) act(() => api('POST', `/staff/shops/${x.id}/plan`, { plan: 'free' }), 'Testzeitraum beendet'); } }, 'Test beenden') : null] : null),
         x.about ? el('p', { class: 'small' }, x.about) : null,
         x.hiddenReason ? el('p', { class: 'small error' }, 'Ausgeblendet: ' + x.hiddenReason) : null,
         x.reviews.length ? el('details', {}, el('summary', { class: 'small' }, `Bewertungen (${x.reviews.length})`), el('ul', { class: 'small' }, x.reviews.map(r => el('li', {}, `${r.stars} Sterne, ${r.name}, ${fmt(r.at)}${r.hidden ? ' (ausgeblendet)' : ''}${r.comment ? ': ' + r.comment : ''} `,

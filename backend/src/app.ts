@@ -5,6 +5,8 @@ import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops } from './shops.ts';
+import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
+import { shopPlansTick } from './shopplans.ts';
 import { registerRecipientRoutes } from './recipients.ts';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
@@ -849,7 +851,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
   registerBusinessRoutes(app);
-  registerShopRoutes(app);
+  registerShopRoutes(app); registerShopExtraRoutes(app);
   registerRecipientRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
@@ -869,6 +871,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
+  registerJob('shops.plans', 'Laden-Abos: verlängern, wechseln, beenden, erinnern', 5 * 60_000, () => shopPlansTick());
+  registerJob('shops.reservations', 'Laden-Reservierungen: abgelaufene schließen', 5 * 60_000, () => shopReservationsTick());
   registerJob('email.digest', 'Sammel-E-Mail für Nutzer ohne Push', 10 * 60_000, () => sendDigests());
   registerJob('waitlist.cleanup', 'Warteliste: Löschfristen (unbestätigt 30 Tage, nach Start 6 Monate)', 6 * 3600_000, () => cleanupWaitlist());
   registerJob('documents.cleanup', 'Datenschutz: Ausweis-Rückseite und Führerschein 30 Tage nach Freigabe löschen', 6 * 3600_000, () => cleanupDocuments());

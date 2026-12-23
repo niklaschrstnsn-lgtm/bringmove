@@ -3,10 +3,11 @@
  * Grundlage ist das vom Team freigegebene Händlerprofil (business.ts, Impressum). Nur solange es freigegeben ist, ist der Laden sichtbar.
  * Gekauft wird im Laden: Es gibt hier keine Bestellung und keine Zahlung. Eine Lieferung ist eine normale Transportanfrage.
  * Bewerten darf jedes bestätigte Konto einmal je Laden, nicht den eigenen. Ein Einkauf wird nicht geprüft, das steht so in der App.
+ * Wie viel ein Laden zeigen kann, hängt am Tarif (shopplans.ts); Reservierungen, Aktionen, Filialen usw. stehen in shopextras.ts.
  * In der App vorerst aus (shopsLive in app/src/lib/shops.ts). Eigene Tabellen, bestehende Abläufe bleiben unberührt. */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { one, all, run, id, now, type Row } from './db.ts';
-import { fail, str, place, km, shortName } from './domain.ts';
+import { fail, str, place, shortName } from './domain.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { businessPublic, isApprovedBusiness } from './business.ts';
 import { requireVerifiedContact } from './terms.ts';
@@ -15,6 +16,8 @@ import { notify } from './messaging.ts';
 import { throttle } from './ratelimit.ts';
 import { uploadUrl } from './orders.ts';
 import { requireStaff, audit } from './staff.ts';
+import { grantPlan, limitsOf, planOf, subscriptionOut, PLANS } from './shopplans.ts';
+import { adsFor, branchesOut, count, extrasOut, isTeam, nearest, needShop, offersOut, rulesOf, shopOf } from './shopextras.ts';
 
 type Body = Record<string, any>;
 export const SHOP_CATEGORIES: Record<string, string> = {
@@ -23,29 +26,27 @@ export const SHOP_CATEGORIES: Record<string, string> = {
 };
 /** Lebensmittel sind als Transport nicht erlaubt → kein „Liefern lassen“ */
 const NO_DELIVERY = ['essen'];
-export const SHOP_LIMITS = { articles: 10, postsPer30Days: 4 };
-const DAYS = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'] as const;
+export const DAYS = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'] as const;
 const DAY_NAME: Record<string, string> = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
-type Hours = Partial<Record<(typeof DAYS)[number], [string, string][]>>;
+export type Hours = Partial<Record<(typeof DAYS)[number], [string, string][]>>;
 const DAY_MS = 86400_000;
 
 const B = (r: FastifyRequest) => (r.body ?? {}) as Body;
 const P = (r: FastifyRequest) => r.params as Record<string, string>;
-const optAuth = (r: FastifyRequest): Auth | null => { if (!r.headers.authorization) return null; try { return requireAuth(r); } catch { return null; } };
-const image = (pid?: string | null) => { const u = pid ? one('SELECT file FROM uploads WHERE id = ?', pid) : null; return u ? uploadUrl(u.file) : null; };
+export const optAuth = (r: FastifyRequest): Auth | null => { if (!r.headers.authorization) return null; try { return requireAuth(r); } catch { return null; } };
+export const image = (pid?: string | null) => { const u = pid ? one('SELECT file FROM uploads WHERE id = ?', pid) : null; return u ? uploadUrl(u.file) : null; };
 const active = (uid: string) => !!one('SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL AND blocked_at IS NULL', uid);
-const visible = (s: Row) => !!s.published && !s.hidden_at && active(s.user_id) && isApprovedBusiness(s.user_id);
-const ownShop = (uid: string) => one('SELECT * FROM shops WHERE user_id = ?', uid);
-const needShop = (uid: string) => ownShop(uid) ?? fail(409, 'no_shop', 'Bitte lege zuerst dein Laden-Profil an.');
-function publicShop(sid: string, viewer?: string) {
+export const visible = (s: Row) => !!s.published && !s.hidden_at && active(s.user_id) && isApprovedBusiness(s.user_id);
+export const ownShop = (uid: string) => one('SELECT * FROM shops WHERE user_id = ?', uid);
+export function publicShop(sid: string, viewer?: string) {
   const s = one('SELECT * FROM shops WHERE id = ?', sid);
-  if (!s || (!visible(s) && s.user_id !== viewer)) fail(404, 'not_found', 'Diesen Laden gibt es nicht (mehr).');
+  if (!s || (!visible(s) && !isTeam(s, viewer))) fail(404, 'not_found', 'Diesen Laden gibt es nicht (mehr).');
   return s!;
 }
 
 /* ---------- Öffnungszeiten ---------- */
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-function parseHours(v: unknown): Hours {
+export function parseHours(v: unknown): Hours {
   const out: Hours = {};
   if (!v || typeof v !== 'object') return out;
   for (const d of DAYS) {
@@ -77,17 +78,19 @@ export function openState(h: Hours, ts = now()): { open: boolean; label: string 
 }
 
 /* ---------- Ausgabe ---------- */
-const articleOut = (a: Row) => ({ id: a.id, name: a.name, description: a.description, price: a.price_cents == null ? null : a.price_cents / 100, group: a.grp, image: image(a.image_id), imageId: a.image_id, available: !!a.available });
-const articles = (sid: string) => all('SELECT * FROM shop_articles WHERE shop_id = ? ORDER BY grp IS NULL, created_at, rowid', sid);
+const articleOut = (a: Row) => ({ id: a.id, name: a.name, description: a.description, price: a.price_cents == null ? null : a.price_cents / 100, group: a.grp, image: image(a.image_id), imageId: a.image_id, available: !!a.available, paused: !!a.paused });
+export const articles = (sid: string) => all('SELECT * FROM shop_articles WHERE shop_id = ? ORDER BY grp IS NULL, created_at, rowid', sid);
+/** Öffentlich sichtbar: nicht pausiert und innerhalb der Grenze des Tarifs */
+export const shownArticles = (sid: string) => articles(sid).filter(a => !a.paused).slice(0, limitsOf(sid).articles);
 const ratingOf = (sid: string) => { const r = one('SELECT COUNT(*) n, AVG(stars) a FROM shop_reviews WHERE shop_id = ? AND hidden = 0', sid)!; return { rating: r.n ? Math.round(r.a * 10) / 10 : null, ratingCount: r.n as number }; };
-function cardOut(s: Row, viewer?: string, from?: { lat: number; lng: number } | null) {
-  const b = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', s.user_id), at = b ? place(b.zip) : null;
+export function cardOut(s: Row, viewer?: string, from?: { lat: number; lng: number } | null) {
+  const b = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', s.user_id), media = limitsOf(s.id).media;
   return {
-    id: s.id, name: s.name, category: s.category, categoryName: SHOP_CATEGORIES[s.category], logo: image(s.logo_id), cover: image(s.cover_id),
+    id: s.id, name: s.name, category: s.category, categoryName: SHOP_CATEGORIES[s.category], logo: media ? image(s.logo_id) : null, cover: media ? image(s.cover_id) : null,
     street: b?.street ?? null, zip: b?.zip ?? null, city: b?.city ?? null, open: openState(JSON.parse(s.hours)), ...ratingOf(s.id),
-    followers: one('SELECT COUNT(*) n FROM shop_follows WHERE shop_id = ?', s.id)!.n as number, articleCount: one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ?', s.id)!.n as number,
-    following: !!viewer && !!one('SELECT 1 FROM shop_follows WHERE shop_id = ? AND user_id = ?', s.id, viewer), mine: s.user_id === viewer,
-    km: from && at ? Math.round(km(from, at) * 10) / 10 : null,
+    followers: one('SELECT COUNT(*) n FROM shop_follows WHERE shop_id = ?', s.id)!.n as number, articleCount: Math.min(limitsOf(s.id).articles, one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ? AND paused = 0', s.id)!.n as number),
+    following: !!viewer && !!one('SELECT 1 FROM shop_follows WHERE shop_id = ? AND user_id = ?', s.id, viewer), mine: isTeam(s, viewer), branchCount: branchesOut(s.id).length,
+    km: from ? nearest(s, from, b?.zip) : null,
   };
 }
 const postOut = (p: Row) => ({ id: p.id, text: p.text, image: image(p.image_id), at: p.created_at });
@@ -98,35 +101,39 @@ function reviewOut(r: Row, viewer?: string) {
 function detailOut(s: Row, viewer?: string) {
   return {
     ...cardOut(s, viewer), about: s.about, hours: JSON.parse(s.hours) as Hours, delivery: !!s.delivery && !NO_DELIVERY.includes(s.category), published: !!s.published,
-    articles: articles(s.id).map(articleOut), posts: all('SELECT * FROM shop_posts WHERE shop_id = ? ORDER BY created_at DESC LIMIT 10', s.id).map(postOut),
+    articles: shownArticles(s.id).map(articleOut), offers: offersOut(s.id), branches: branchesOut(s.id), rules: rulesOf(s), posts: all('SELECT * FROM shop_posts WHERE shop_id = ? ORDER BY created_at DESC LIMIT 10', s.id).map(postOut),
     reviews: all('SELECT * FROM shop_reviews WHERE shop_id = ? AND hidden = 0 ORDER BY created_at DESC LIMIT 50', s.id).map(r => reviewOut(r, viewer)), businessInfo: businessPublic(s.user_id),
   };
 }
-function mineOut(uid: string) {
-  const s = ownShop(uid), b = one('SELECT status, company_name FROM business_sellers WHERE user_id = ?', uid);
-  return { business: (b?.status ?? null) as string | null, businessName: b?.company_name ?? null, categories: SHOP_CATEGORIES, limits: SHOP_LIMITS, visible: !!s && visible(s), hiddenByTeam: !!s?.hidden_at,
-    postsLeft: s ? postsLeft(s.id) : SHOP_LIMITS.postsPer30Days, logoId: s?.logo_id ?? null, coverId: s?.cover_id ?? null, deliveryWanted: s ? !!s.delivery : true, shop: s ? detailOut(s, uid) : null };
+/** „Mein Laden“ für Inhaber und Mitarbeiter; das Händlerprofil gehört immer zum Inhaber */
+export function mineOut(uid: string) {
+  const x = shopOf(uid), s = x?.s, owner = x ? x.owner : true, b = one('SELECT status, company_name FROM business_sellers WHERE user_id = ?', s?.user_id ?? uid), l = s ? limitsOf(s.id) : PLANS.free.limits;
+  return { business: (b?.status ?? null) as string | null, businessName: b?.company_name ?? null, categories: SHOP_CATEGORIES, owner, limits: { ...l, postsPer30Days: l.posts }, visible: !!s && visible(s), hiddenByTeam: !!s?.hidden_at,
+    postsLeft: s ? postsLeft(s.id) : 0, logoId: s?.logo_id ?? null, coverId: s?.cover_id ?? null, logoUrl: image(s?.logo_id), coverUrl: image(s?.cover_id), deliveryWanted: s ? !!s.delivery : true,
+    shop: s ? { ...detailOut(s, uid), articles: articles(s.id).map(articleOut) } : null, extras: s ? extrasOut(s, owner) : null };
 }
-const postsLeft = (sid: string) => Math.max(0, SHOP_LIMITS.postsPer30Days - (one('SELECT COUNT(*) n FROM shop_post_log WHERE shop_id = ? AND created_at > ?', sid, now() - 30 * DAY_MS)!.n as number));
+const postsLeft = (sid: string) => Math.max(0, limitsOf(sid).posts - (one('SELECT COUNT(*) n FROM shop_post_log WHERE shop_id = ? AND created_at > ?', sid, now() - 30 * DAY_MS)!.n as number));
 
 /* ---------- Eingaben ---------- */
-function picture(b: Body, key: string, uid: string): string | null {
+/** `keep`: schon gespeichertes Foto darf bleiben, auch wenn es jemand anderes aus dem Laden hochgeladen hat */
+function picture(b: Body, key: string, uid: string, keep?: string | null): string | null {
   const v = b[key]; if (v == null || v === '') return null;
+  if (keep && String(v) === keep) return keep;
   const u = one('SELECT file FROM uploads WHERE id = ? AND user_id = ?', String(v), uid) ?? fail(400, 'photos', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
   if (!uploadUrl(u!.file)) fail(400, 'photos', 'Dieses Foto kann hier nicht verwendet werden.'); // Prüfunterlagen bleiben privat
   return String(v);
 }
 /** Kontaktdaten stehen im Impressum; in Texten sind sie nicht nötig */
-function clean(text: string, where: string) {
+export function clean(text: string, where: string) {
   const found = contactFindings(text);
   if (found.length) fail(400, 'contact_blocked', `Bitte entferne aus ${where}: ${found.join(', ')}. Deine Kontaktdaten stehen schon im Impressum.`);
   return text;
 }
-function parseArticle(b: Body, uid: string) {
+export function parseArticle(b: Body, uid: string, keep?: string | null) {
   const raw = b.price == null || b.price === '' ? null : Number(String(b.price).replace(',', '.'));
   if (raw != null && !(raw >= 0.01 && raw <= 100000)) fail(400, 'price', 'Bitte prüfe den Preis.');
   return { name: clean(str(b, 'name', { min: 2, max: 80 }), 'dem Namen'), description: clean(str(b, 'description', { optional: true, max: 500 }), 'der Beschreibung') || null, price_cents: raw == null ? null : Math.round(raw * 100),
-    grp: str(b, 'group', { optional: true, max: 40 }) || null, image_id: picture(b, 'imageId', uid), available: b.available === false ? 0 : 1 };
+    grp: str(b, 'group', { optional: true, max: 40 }) || null, image_id: picture(b, 'imageId', uid, keep), available: b.available === false ? 0 : 1 };
 }
 
 export function registerShopRoutes(app: FastifyInstance) {
@@ -136,18 +143,19 @@ export function registerShopRoutes(app: FastifyInstance) {
     const from = /^\d{5}$/.test(q.zip ?? '') ? place(q.zip) : null, term = String(q.q ?? '').trim().toLowerCase().slice(0, 60);
     const rows = all('SELECT * FROM shops WHERE published = 1 AND hidden_at IS NULL ORDER BY created_at DESC LIMIT 500')
       .filter(s => (!q.cat || s.category === q.cat) && visible(s))
-      .filter(s => !term || [s.name, s.about ?? '', SHOP_CATEGORIES[s.category]].some(t => t.toLowerCase().includes(term)) || articles(s.id).some(a => a.name.toLowerCase().includes(term)));
+      .filter(s => !term || [s.name, s.about ?? '', SHOP_CATEGORIES[s.category]].some(t => t.toLowerCase().includes(term)) || shownArticles(s.id).some(a => a.name.toLowerCase().includes(term)));
     let list = rows.map(s => cardOut(s, viewer, from));
     if (q.following === '1') list = list.filter(s => s.following);
     if (from) list.sort((a, b) => (a.km ?? 9999) - (b.km ?? 9999)); // sonst: neueste zuerst
-    return { categories: SHOP_CATEGORIES, shops: list.slice(0, 100) };
+    // Werbeplätze getrennt und gekennzeichnet; nicht bei der Suche und nicht unter „Ich folge“
+    return { categories: SHOP_CATEGORIES, shops: list.slice(0, 100), ads: term || q.following === '1' ? [] : adsFor(req, q.cat, viewer, from) };
   });
-  app.get('/api/shops/:sid', async req => { const v = optAuth(req)?.userId; return detailOut(publicShop(P(req).sid, v), v); });
+  app.get('/api/shops/:sid', async req => { const v = optAuth(req)?.userId, s = publicShop(P(req).sid, v); if (visible(s)) count(req, s, 'view'); return detailOut(s, v); });
 
   /* Folgen */
   app.post('/api/shops/:sid/follow', async req => {
     const a = requireAuth(req), s = publicShop(P(req).sid, a.userId);
-    if (s.user_id === a.userId) fail(400, 'own_shop', 'Das ist dein eigener Laden.');
+    if (isTeam(s, a.userId)) fail(400, 'own_shop', 'Das ist dein eigener Laden.');
     if (B(req).follow === false) run('DELETE FROM shop_follows WHERE shop_id = ? AND user_id = ?', s.id, a.userId);
     else run('INSERT OR IGNORE INTO shop_follows (shop_id, user_id, created_at) VALUES (?,?,?)', s.id, a.userId, now());
     return detailOut(s, a.userId);
@@ -156,7 +164,7 @@ export function registerShopRoutes(app: FastifyInstance) {
   /* Bewerten */
   app.put('/api/shops/:sid/review', async req => {
     const a = requireAuth(req), s = publicShop(P(req).sid, a.userId), b = B(req);
-    if (s.user_id === a.userId) fail(403, 'own_shop', 'Den eigenen Laden kannst du nicht bewerten.');
+    if (isTeam(s, a.userId)) fail(403, 'own_shop', 'Den eigenen Laden kannst du nicht bewerten.');
     requireVerifiedContact(a.userId, 'zu bewerten');
     throttle('shopreview:' + a.userId, 10, 3600_000, 'Du hast gerade viele Bewertungen geschrieben. Bitte versuche es später erneut.');
     const stars = Number(b.stars); if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail(400, 'stars', 'Bitte wähle 1 bis 5 Sterne.');
@@ -187,10 +195,13 @@ export function registerShopRoutes(app: FastifyInstance) {
   app.get('/api/shop/mine', async req => mineOut(requireAuth(req).userId));
   app.put('/api/shop/mine', async req => {
     const a = requireAuth(req), b = B(req), old = ownShop(a.userId);
+    if (!old && shopOf(a.userId)) fail(403, 'owner_only', 'Das kann nur der Inhaber des Ladens.');
     if (!one('SELECT 1 FROM business_sellers WHERE user_id = ?', a.userId)) fail(409, 'business_required', 'Bitte gib zuerst dein Händlerprofil mit Impressum an.');
     const category = str(b, 'category', { max: 20 }); if (!SHOP_CATEGORIES[category]) fail(400, 'validation', 'Bitte wähle eine Kategorie.');
     const f = { name: clean(str(b, 'name', { min: 2, max: 60 }), 'dem Namen'), category, about: clean(str(b, 'about', { optional: true, max: 600 }), 'der Beschreibung') || null, hours: JSON.stringify(parseHours(b.hours)),
-      logo_id: picture(b, 'logoId', a.userId), cover_id: picture(b, 'coverId', a.userId), delivery: b.delivery ? 1 : 0, published: b.published === false ? 0 : 1 };
+      logo_id: picture(b, 'logoId', a.userId, old?.logo_id), cover_id: picture(b, 'coverId', a.userId, old?.cover_id), delivery: b.delivery ? 1 : 0, published: b.published === false ? 0 : 1 };
+    // Logo und Titelbild gehören zu Plus; schon gespeicherte bleiben liegen, bis der Tarif sie wieder zeigt
+    if (!(old && limitsOf(old.id).media) && ((f.logo_id && f.logo_id !== old?.logo_id) || (f.cover_id && f.cover_id !== old?.cover_id))) fail(403, 'plan_required', `Logo und Titelbild gibt es mit ${PLANS.plus.name}.`);
     const k = Object.keys(f) as (keyof typeof f)[];
     if (old) run(`UPDATE shops SET ${k.map(x => `${x} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...k.map(x => f[x]), now(), old.id);
     else run(`INSERT INTO shops (id, user_id, ${k.join(', ')}, created_at, updated_at) VALUES (?,?,${k.map(() => '?').join(',')},?,?)`, id('sh'), a.userId, ...k.map(x => f[x]), now(), now());
@@ -198,7 +209,9 @@ export function registerShopRoutes(app: FastifyInstance) {
   });
   app.post('/api/shop/articles', async req => {
     const a = requireAuth(req), s = needShop(a.userId), f = parseArticle(B(req), a.userId), k = Object.keys(f) as (keyof typeof f)[];
-    if (one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ?', s.id)!.n >= SHOP_LIMITS.articles) fail(409, 'article_limit', `Du kannst bis zu ${SHOP_LIMITS.articles} Artikel zeigen. Entferne einen, um einen neuen anzulegen.`);
+    const max = limitsOf(s.id).articles;
+    if (shownArticles(s.id).length >= max) fail(409, 'article_limit', `Mit ${PLANS[planOf(s.id)].name} kannst du bis zu ${max} Artikel zeigen. Pausiere oder lösche einen, um einen neuen anzulegen.`);
+    if (one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ?', s.id)!.n >= PLANS.business.limits.articles) fail(409, 'article_limit', 'Du hast sehr viele pausierte Artikel. Bitte lösche einige.');
     run(`INSERT INTO shop_articles (id, shop_id, ${k.join(', ')}, created_at) VALUES (?,?,${k.map(() => '?').join(',')},?)`, id('sa'), s.id, ...k.map(x => f[x]), now());
     return mineOut(a.userId);
   });
@@ -207,7 +220,7 @@ export function registerShopRoutes(app: FastifyInstance) {
     return { a, s, r: r! };
   };
   app.put('/api/shop/articles/:rid', async req => {
-    const { a, r } = ownRow('shop_articles', req), f = parseArticle(B(req), a.userId), k = Object.keys(f) as (keyof typeof f)[];
+    const { a, r } = ownRow('shop_articles', req), f = parseArticle(B(req), a.userId, r.image_id), k = Object.keys(f) as (keyof typeof f)[];
     run(`UPDATE shop_articles SET ${k.map(x => `${x} = ?`).join(', ')} WHERE id = ?`, ...k.map(x => f[x]), r.id);
     return mineOut(a.userId);
   });
@@ -216,8 +229,9 @@ export function registerShopRoutes(app: FastifyInstance) {
   /* Neuigkeiten: gehen an alle, die dem Laden folgen */
   app.post('/api/shop/posts', async req => {
     const a = requireAuth(req), s = needShop(a.userId), b = B(req);
+    if (!limitsOf(s.id).posts) fail(403, 'plan_required', `Neuigkeiten gibt es mit ${PLANS.plus.name}.`);
     if (!visible(s)) fail(409, 'not_visible', 'Neuigkeiten gehen, sobald dein Laden sichtbar ist.');
-    if (!postsLeft(s.id)) fail(409, 'post_limit', `Du kannst in 30 Tagen ${SHOP_LIMITS.postsPer30Days} Neuigkeiten veröffentlichen.`);
+    if (!postsLeft(s.id)) fail(409, 'post_limit', `Du kannst in 30 Tagen ${limitsOf(s.id).posts} Neuigkeiten veröffentlichen.`);
     const text = clean(str(b, 'text', { min: 5, max: 400 }), 'der Neuigkeit'), t = now(), img = picture(b, 'imageId', a.userId);
     run('INSERT INTO shop_posts (id, shop_id, text, image_id, created_at) VALUES (?,?,?,?,?)', id('sp'), s.id, text, img, t);
     run('INSERT INTO shop_post_log (shop_id, created_at) VALUES (?,?)', s.id, t); // zählt auch nach dem Löschen, sonst wäre die Zahl der Mitteilungen unbegrenzt
@@ -236,7 +250,7 @@ export function registerShopRoutes(app: FastifyInstance) {
   /* Konsole */
   app.get('/api/staff/shops', async req => {
     requireStaff(req, 'market.read');
-    return all('SELECT * FROM shops ORDER BY created_at DESC LIMIT 300').map(s => ({ ...cardOut(s), userId: s.user_id, visible: visible(s), published: !!s.published, hiddenReason: s.hidden_at ? s.hidden_reason : null, about: s.about,
+    return all('SELECT * FROM shops ORDER BY created_at DESC LIMIT 300').map(s => ({ ...cardOut(s), plan: subscriptionOut(s.id), userId: s.user_id, visible: visible(s), published: !!s.published, hiddenReason: s.hidden_at ? s.hidden_reason : null, about: s.about,
       reviews: all('SELECT * FROM shop_reviews WHERE shop_id = ? ORDER BY created_at DESC LIMIT 50', s.id).map(r => ({ ...reviewOut(r), hidden: !!r.hidden })) }));
   });
   app.post('/api/staff/shops/:sid/visibility', async req => {
@@ -245,6 +259,13 @@ export function registerShopRoutes(app: FastifyInstance) {
     run('UPDATE shops SET hidden_at = ?, hidden_reason = ? WHERE id = ?', hide ? now() : null, reason, s!.id);
     notify(s!.user_id, { type: 'shop', important: true, title: hide ? 'Dein Laden ist nicht mehr sichtbar' : 'Dein Laden ist wieder sichtbar', body: reason ?? 'Kunden können deinen Laden wieder ansehen.', link: { screen: 'shops/mine' } });
     audit(st, hide ? 'Laden ausgeblendet' : 'Laden wieder eingeblendet', s!.id, reason ?? s!.name);
+    return { ok: true };
+  });
+  /* Kostenloser Testzeitraum, z. B. für Gründungspartner. Ein gebuchtes Abo ändert das Team hier nicht */
+  app.post('/api/staff/shops/:sid/plan', async req => {
+    const st = requireStaff(req, 'market.business'), s = one('SELECT * FROM shops WHERE id = ?', P(req).sid) ?? fail(404, 'not_found', 'Laden nicht gefunden.'), b = B(req);
+    grantPlan(s!, b.plan, b.days);
+    audit(st, b.plan === 'free' ? 'Laden-Testzeitraum beendet' : 'Laden-Testzeitraum freigeschaltet', s!.id, b.plan === 'free' ? s!.name : `${s!.name}: ${b.plan}, ${b.days} Tage`);
     return { ok: true };
   });
   app.post('/api/staff/shops/reviews/:rid/visibility', async req => {
@@ -259,13 +280,17 @@ export function registerShopRoutes(app: FastifyInstance) {
 export function forgetShops(uid: string) {
   const s = ownShop(uid);
   if (s) { for (const t of ['shop_articles', 'shop_posts', 'shop_post_log', 'shop_follows', 'shop_reviews']) run(`DELETE FROM ${t} WHERE shop_id = ?`, s.id); run('DELETE FROM shops WHERE id = ?', s.id); }
+  run('DELETE FROM shop_staff WHERE user_id = ?', uid); run('DELETE FROM shop_reservations WHERE user_id = ?', uid);
   run('DELETE FROM shop_follows WHERE user_id = ?', uid); run('DELETE FROM shop_reviews WHERE user_id = ?', uid);
 }
 /** für Datenauskunft */
 export function shopExport(uid: string) {
   const s = ownShop(uid), when = (t: number) => new Date(t).toISOString(), nameOf = (sid: string) => one('SELECT name FROM shops WHERE id = ?', sid)?.name ?? null;
   return { meinLaden: s ? { name: s.name, kategorie: SHOP_CATEGORIES[s.category], beschreibung: s.about, oeffnungszeiten: JSON.parse(s.hours), artikel: articles(s.id).map(a => ({ name: a.name, beschreibung: a.description, preis: a.price_cents == null ? null : a.price_cents / 100 })),
-    neuigkeiten: all('SELECT text, created_at FROM shop_posts WHERE shop_id = ?', s.id).map(p => ({ text: p.text, am: when(p.created_at) })) } : null,
+    neuigkeiten: all('SELECT text, created_at FROM shop_posts WHERE shop_id = ?', s.id).map(p => ({ text: p.text, am: when(p.created_at) })),
+    abo: subscriptionOut(s.id), filialen: branchesOut(s.id), aktionen: offersOut(s.id) } : null,
+  mitarbeitIn: (() => { const m = one('SELECT shop_id, created_at FROM shop_staff WHERE user_id = ?', uid); return m ? { laden: nameOf(m.shop_id), seit: when(m.created_at) } : null; })(),
+  reservierungen: all('SELECT * FROM shop_reservations WHERE user_id = ?', uid).map(r => ({ laden: nameOf(r.shop_id), artikel: r.article_name, anzahl: r.qty, nachricht: r.note, stand: r.status, am: when(r.created_at) })),
   gefolgt: all('SELECT shop_id, created_at FROM shop_follows WHERE user_id = ?', uid).map(f => ({ laden: nameOf(f.shop_id), seit: when(f.created_at) })),
   bewertungen: all('SELECT shop_id, stars, comment, created_at FROM shop_reviews WHERE user_id = ?', uid).map(r => ({ laden: nameOf(r.shop_id), sterne: r.stars, text: r.comment, am: when(r.created_at) })) };
 }

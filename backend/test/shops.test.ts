@@ -41,7 +41,7 @@ test('Laden ist erst nach der Freigabe des Händlerprofils sichtbar und verschwi
   const o = await shop();
   assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404);
   assert.equal((await call('GET', `/shops/${o.sid}`, o.token)).status, 200, 'Vorschau für den eigenen Laden');
-  assert.equal((await call('POST', '/shop/posts', o.token, { text: 'Zu früh dran' })).body.error, 'not_visible');
+  grant(o.sid); assert.equal((await call('POST', '/shop/posts', o.token, { text: 'Zu früh dran' })).body.error, 'not_visible');
   approve(o.id);
   const pub = (await call('GET', `/shops/${o.sid}`)).body;
   assert.equal(pub.name, 'Blumen Test'); assert.equal(pub.businessInfo.street, 'Musterweg 1'); assert.equal(pub.rating, null);
@@ -72,8 +72,13 @@ test('Artikel: Preis, Grenze, Kontaktdaten, fremde Fotos und fremde Artikel', as
   assert.ok((await call('GET', '/shops?q=rosenstr')).body.shops.some((s: any) => s.id === o.sid), 'Suche findet Artikel');
 });
 
+/** Testzeitraum direkt eintragen */
+const grant = (sid: string, plan = 'plus') => run(`INSERT OR REPLACE INTO shop_subscriptions (shop_id, plan, interval, started_at, ends_at, updated_at) VALUES (?,?,'grant',1,?,1)`, sid, plan, Date.now() + 9e8);
+
 test('Folgen und Neuigkeiten: Mitteilung nur an Follower, höchstens vier in 30 Tagen', async () => {
   const o = await shop(), k = await user('Kim'), z = await user('Zoe'); approve(o.id);
+  assert.equal((await call('POST', '/shop/posts', o.token, { text: 'Ohne Plus geht das nicht.' })).body.error, 'plan_required');
+  grant(o.sid);
   assert.equal((await call('POST', `/shops/${o.sid}/follow`, o.token, {})).body.error, 'own_shop');
   assert.equal((await call('POST', `/shops/${o.sid}/follow`)).status, 401);
   await call('POST', `/shops/${o.sid}/follow`, k.token, {});
