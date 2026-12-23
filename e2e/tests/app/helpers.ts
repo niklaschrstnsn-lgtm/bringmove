@@ -156,6 +156,10 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
     await page.getByRole('checkbox', { name: /Privathaftpflichtversicherungen/ }).filter({ visible: true }).click();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
     await page.getByRole('checkbox', { name: /nicht bei BringMove angestellt/ }).filter({ visible: true }).click();
+    if (trade === 'none') {
+      await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
+      await page.getByRole('checkbox', { name: /Grenze|gelegentlich, auf meinen eigenen Wegen/ }).filter({ visible: true }).click();
+    }
   }
   await btn(page, 'Zur Prüfung einreichen').click();
   await expect(page.getByText('Prüfung bestanden').filter({ visible: true }).first()).toBeVisible(); // Demo gibt automatisch frei

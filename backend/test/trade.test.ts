@@ -58,14 +58,15 @@ test('Privat / Gelegentliche Mitnahme: alle drei Bestätigungen Pflicht, Freigab
   assert.equal((await call('POST', '/driver/onboarding', d.token, { ...base, dutiesConfirmed: true })).body.error, 'insurance');
   assert.equal((await call('POST', '/driver/onboarding', d.token, { ...base, dutiesConfirmed: 'ja', insuranceConfirmed: true })).body.error, 'duties', 'nur echtes true zählt');
   assert.equal((await call('POST', '/driver/onboarding', d.token, { ...base, dutiesConfirmed: true, insuranceConfirmed: true })).body.error, 'independent');
-  const r = await call('POST', '/driver/onboarding', d.token, { ...base, dutiesConfirmed: true, insuranceConfirmed: true, independentConfirmed: true });
+  assert.equal((await call('POST', '/driver/onboarding', d.token, { ...base, dutiesConfirmed: true, insuranceConfirmed: true, independentConfirmed: true })).body.error, 'private_limits', 'Privat: Grenze und Haftung sind Pflicht');
+  const r = await call('POST', '/driver/onboarding', d.token, { ...base, dutiesConfirmed: true, insuranceConfirmed: true, independentConfirmed: true, privateLimitsConfirmed: true });
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.driver.trade, { status: 'none', courierStatus: 'private_cost_sharing', proofUploaded: false, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true });
   const row = one('SELECT duties_confirmed_at, insurance_confirmed_at, courier_status FROM drivers WHERE user_id = ?', d.id)!;
   assert.ok(row.duties_confirmed_at > 0 && row.insurance_confirmed_at > 0, 'Zeitpunkte gespeichert');
   assert.equal(row.courier_status, 'private_cost_sharing');
   const cc = all('SELECT user_id, checkbox_key, text_version, accepted_at, courier_status FROM courier_confirmations WHERE user_id = ? ORDER BY checkbox_key', d.id);
-  assert.deepEqual(cc.map(x => [x.checkbox_key, x.text_version, x.courier_status]), ['duties', 'independent', 'insurance'].map(k => [k, '2026-12-21', 'private_cost_sharing']));
+  assert.deepEqual(cc.map(x => [x.checkbox_key, x.text_version, x.courier_status]), ['duties', 'independent', 'insurance', 'private_limits'].map(k => [k, k === 'private_limits' ? '2026-12-23' : '2026-12-21', 'private_cost_sharing']));
   assert.ok(cc.every(x => x.accepted_at > 0));
   assert.equal((await call('POST', `/staff/drivers/${d.id}/verify`, owner)).status, 200, 'kein trade_missing');
 });

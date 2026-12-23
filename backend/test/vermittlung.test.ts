@@ -45,7 +45,7 @@ async function customer() {
 async function courier(trade = 'later', modes = ['car'], expect = 200) {
   const d = await register('driver', 'Kai'); const t = d.token;
   const car = modes.includes('car');
-  const r = await call('POST', '/driver/onboarding', t, { trade, modes, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: 'Kai', lastName: 'Test', birthDate: '12.03.1994', ...(car ? { vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', licensePhotoIds: [await upload(t), await upload(t)] } : {}), idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
+  const r = await call('POST', '/driver/onboarding', t, { trade, modes, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, ...(trade === 'none' ? { privateLimitsConfirmed: true } : {}), firstName: 'Kai', lastName: 'Test', birthDate: '12.03.1994', ...(car ? { vehicleType: 'Transporter', vehiclePlate: 'DA-BM 204', licensePhotoIds: [await upload(t), await upload(t)] } : {}), idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, expect, JSON.stringify(r.body));
   if (expect !== 200) return { ...d, error: r.body.error as string };
   await call('POST', `/admin/drivers/${d.id}/verify`);

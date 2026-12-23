@@ -23,6 +23,10 @@ Stand: 22.12.2026 · Vorgabe des Eigentümers · Branch `design/neues-app-design
 2. `insurance`: „Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen – mit dem Auto, dem Fahrrad oder zu Fuß – in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin.“
 3. `independent`: „Mir ist bekannt, dass ich nicht bei BringMove angestellt bin. Ich entscheide selbst, ob, wann und zu welchem Preis ich Aufträge übernehme. Eine Ablehnung hat keine Nachteile.“
 
+4. `private_limits` (nur bei „Privat“, Fassung 2026-12-23, `backend/src/trade.ts`): „Ich fahre privat nur gelegentlich, auf meinen eigenen Wegen und ohne Gewinnabsicht. Mir ist bekannt, dass ich als Gewerbetreibender gelte, sobald ich regelmäßig liefere oder mehr erhalte als eine reine Fahrtkostenbeteiligung. Ein Anhaltspunkt sind etwa 10 Fahrten oder 700 € im Jahr; entscheidend ist immer der Einzelfall. Dann melde ich ein Gewerbe an und erfülle alle Pflichten daraus selbst. Ich hafte allein für alle Folgen einer nicht angemeldeten gewerblichen Tätigkeit, gegenüber Auftraggebern, Behörden und Versicherungen. BringMove übernimmt dafür keine Haftung.“
+
+**Begründung (Entwurf, nicht rechtlich geprüft):** Ob eine Tätigkeit gewerblich ist, hängt an der Gewinnerzielungsabsicht und der Dauer, nicht an einer Zahl. Eine reine Kostenteilung ist kein Gewerbe, wiederholte Fahrten mit Gewinnabsicht sind es. Die Zahlen 10 Fahrten / 700 € sind nur die Hinweisschwellen aus `backend/src/hints.ts` und dürfen nicht als Grenze verstanden werden. Das Häkchen verlagert die Haftung auf den Kurier; ob eine solche Klausel in AGB wirksam ist (§§ 307, 309 BGB), muss der Anwalt prüfen. Offen: Wie wirkt die Klausel, wenn BringMove ein Team-Hinweis vorliegt (Abschnitt 3 und Frage 11)?
+
 ## 2. Buchen – `customer/offers/[id].tsx`, `customer/request.tsx`
 - Lieferpreis · Servicegebühr BringMove 2,99 € · **Gesamtpreis**
 - **Vertragshinweis:** „Der Vertrag über die Lieferung kommt ausschließlich direkt zwischen Auftraggeber und Kurier zustande. BringMove vermittelt lediglich den Kontakt.“
@@ -43,7 +47,7 @@ Freiwillig, keine Pflichtschichten, keine Nachteile beim Ablehnen, ohne Abo dies
 ## Offen / bitte anwaltlich bzw. steuerlich klären
 1. **PStTG:** Die Schwelle 30 Vorgänge / 2.000 € steht in § 4 Abs. 5 Nr. 4 PStTG und bezieht sich auf den **Verkauf von Waren**. Transport ist eine persönliche Dienstleistung: Muss BringMove Kuriere **schon ab dem ersten Auftrag** melden? Die Jahressummen werden deshalb für alle Anbieter erfasst. Es fehlen noch die Pflichtangaben für eine Meldung (z. B. Steuer-ID, Anschrift).
 2. **Zahlungsabwicklung:** Reicht Mollie Connect, damit BringMove kein erlaubnispflichtiges Zahlungsinstitut ist (ZAG)?
-3. **Private Mitnahme:** Trägt „auf eigenen Wegen gegen Fahrtkostenbeteiligung“ auch bei Transporten auf Anfrage? Der Preis ist nicht gedeckelt, es gibt nur einen Richtwert (0,35 €/km, Luftlinie).
+3. **Private Mitnahme:** Die Grenze „privat“ ist jetzt im Häkchen `private_limits` festgehalten. Trägt „auf eigenen Wegen gegen Fahrtkostenbeteiligung“ auch bei Transporten auf Anfrage? Der Preis ist nicht gedeckelt, es gibt nur einen Richtwert (0,35 €/km, Luftlinie).
 4. **Scheinselbstständigkeit:** Reichen freie Preise, freie Annahme und die Bestätigung `independent`? Das Häkchen allein entscheidet nicht über den Status.
 5. **Widerruf:** Ab wann ist die Vermittlung vollständig erbracht? Eigenes Widerrufsrecht gegenüber gewerblichen Kurieren?
 6. **Erstattung der Servicegebühr:** Storno durch den Kurier, Nichterscheinen, Sperre. Heute: Storno vor der Abholung → alles zurück.

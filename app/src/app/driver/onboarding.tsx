@@ -59,6 +59,7 @@ export default function Onboarding() {
   const [insurance, setInsurance] = useState(false);
   const [duties, setDuties] = useState(false);
   const [independent, setIndependent] = useState(false);
+  const [privateLimits, setPrivateLimits] = useState(false);
   const { run, busy, error } = useAction();
   const { showToast } = useSession();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
@@ -66,7 +67,7 @@ export default function Onboarding() {
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'modes' ? modes.length > 0
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'none' || privateLimits) && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
@@ -77,7 +78,7 @@ export default function Onboarding() {
     if (step < total) { setStep(step + 1); return; }
     const r = await run(() => post<Me>('/driver/onboarding', { firstName: f.firstName, lastName: f.lastName, birthDate: f.birthDate, idPhotoIds: ids.map(x => x!.id), selfiePhotoId: selfie!.id,
       ...(isCompany ? {} : { modes }), ...(car ? { ...f, ...vehicleBody(veh, 'onboarding'), licensePhotoIds: lic.map(x => x!.id) } : {}),
-      ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, dutiesConfirmed: duties, independentConfirmed: independent, ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
+      ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, dutiesConfirmed: duties, independentConfirmed: independent, ...(tradeStatus === 'none' ? { privateLimitsConfirmed: privateLimits } : {}), ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
     if (!r) return;
     // Eingereicht: Vorschaubilder nicht länger im Speicher der App halten
     setIds([null, null]); setLic([null, null]); setSelfie(null); setTradeDoc(null); setTrade(null);
@@ -162,6 +163,7 @@ export default function Onboarding() {
         <Check on={duties} onPress={() => setDuties(!duties)} label="Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten – insbesondere eine ggf. erforderliche Gewerbeanmeldung, Versteuerung sowie passenden Versicherungsschutz – selbstständig erfülle." />
         <Check on={insurance} onPress={() => setInsurance(!insurance)} label="Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen – mit dem Auto, dem Fahrrad oder zu Fuß – in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin." />
         <Check on={independent} onPress={() => setIndependent(!independent)} label="Mir ist bekannt, dass ich nicht bei BringMove angestellt bin. Ich entscheide selbst, ob, wann und zu welchem Preis ich Aufträge übernehme. Eine Ablehnung hat keine Nachteile." />
+        {tradeStatus === 'none' && <Check on={privateLimits} onPress={() => setPrivateLimits(!privateLimits)} label="Ich fahre privat nur gelegentlich, auf meinen eigenen Wegen und ohne Gewinnabsicht. Mir ist bekannt, dass ich als Gewerbetreibender gelte, sobald ich regelmäßig liefere oder mehr erhalte als eine reine Fahrtkostenbeteiligung. Ein Anhaltspunkt sind etwa 10 Fahrten oder 700 € im Jahr; entscheidend ist immer der Einzelfall. Dann melde ich ein Gewerbe an und erfülle alle Pflichten daraus selbst. Ich hafte allein für alle Folgen einer nicht angemeldeten gewerblichen Tätigkeit, gegenüber Auftraggebern, Behörden und Versicherungen. BringMove übernimmt dafür keine Haftung." />}
         <Info tone="grey">{`Den Vertrag über die Lieferung schließt du direkt mit dem Auftraggeber, BringMove vermittelt nur. ${PAYMENT_MODEL}`}</Info></>}
       <ErrorText>{error}</ErrorText>
     </Screen>

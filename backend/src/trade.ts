@@ -22,8 +22,10 @@ export const CONFIRMATIONS = {
   insurance: { version: '2026-12-21', text: 'Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen – mit dem Auto, dem Fahrrad oder zu Fuß – in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin.' },
   independent: { version: '2026-12-21', text: 'Mir ist bekannt, dass ich nicht bei BringMove angestellt bin. Ich entscheide selbst, ob, wann und zu welchem Preis ich Aufträge übernehme. Eine Ablehnung hat keine Nachteile.' },
   company_insurance: { version: '2026-12-21', text: 'Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung.' },
+  /** Nur private Kuriere: Grenze zur gewerblichen Tätigkeit und Haftung dafür (Entwurf, anwaltlich zu prüfen) */
+  private_limits: { version: '2026-12-23', text: 'Ich fahre privat nur gelegentlich, auf meinen eigenen Wegen und ohne Gewinnabsicht. Mir ist bekannt, dass ich als Gewerbetreibender gelte, sobald ich regelmäßig liefere oder mehr erhalte als eine reine Fahrtkostenbeteiligung. Ein Anhaltspunkt sind etwa 10 Fahrten oder 700 € im Jahr; entscheidend ist immer der Einzelfall. Dann melde ich ein Gewerbe an und erfülle alle Pflichten daraus selbst. Ich hafte allein für alle Folgen einer nicht angemeldeten gewerblichen Tätigkeit, gegenüber Auftraggebern, Behörden und Versicherungen. BringMove übernimmt dafür keine Haftung.' },
 } as const;
-const LABEL: Record<string, string> = { duties: 'Eigenverantwortung, Gewerbe, Steuern', insurance: 'Versicherungsschutz', independent: 'Keine Anstellung bei BringMove', company_insurance: 'Versicherung des Unternehmens' };
+const LABEL: Record<string, string> = { duties: 'Eigenverantwortung, Gewerbe, Steuern', insurance: 'Versicherungsschutz', independent: 'Keine Anstellung bei BringMove', company_insurance: 'Versicherung des Unternehmens', private_limits: 'Grenze privater Mitnahme und Haftung' };
 /** Wortlaut zu einer Textfassung; null = nicht gespeichert ('altbestand' vor Einführung des Protokolls) */
 const textOf = (key: string, version: string): string | null => {
   const cur = CONFIRMATIONS[key as ConfirmationKey];
@@ -46,13 +48,14 @@ export function saveTradeFromOnboarding(uid: string, b: Record<string, any>, mod
   if (b.dutiesConfirmed !== true) fail(400, 'duties', 'Bitte bestätige, dass du auf eigene Rechnung handelst und deine gesetzlichen Pflichten selbst erfüllst.');
   if (b.insuranceConfirmed !== true) fail(400, 'insurance', 'Bitte bestätige den Hinweis zum Versicherungsschutz.');
   if (b.independentConfirmed !== true) fail(400, 'independent', 'Bitte bestätige, dass du nicht bei BringMove angestellt bist.');
+  if (status === 'none' && b.privateLimitsConfirmed !== true) fail(400, 'private_limits', 'Bitte bestätige die Grenze der privaten Mitnahme und deine Haftung dafür.');
   if (status === 'registered') {
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', String(b.tradePhotoId ?? ''), uid) ?? fail(400, 'trade_photo', 'Bitte lade deine Gewerbeanmeldung hoch.');
     addDocument(uid, b.tradePhotoId, 'trade_license');
   }
   const t = now();
   run('UPDATE drivers SET trade_status = ?, insurance_confirmed_at = ?, duties_confirmed_at = ?, independent_confirmed_at = ? WHERE user_id = ?', status, t, t, t, uid);
-  recordConfirmations(uid, ['duties', 'insurance', 'independent'], courierStatus(status)!, t);
+  recordConfirmations(uid, status === 'none' ? ['duties', 'insurance', 'independent', 'private_limits'] : ['duties', 'insurance', 'independent'], courierStatus(status)!, t);
 }
 
 /** Privat (Fahrtkostenbeteiligung) geht nur mit dem Auto – zu Fuß und mit dem Rad fallen keine nennenswerten Fahrtkosten an */
