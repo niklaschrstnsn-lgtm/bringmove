@@ -1,6 +1,6 @@
 /* Animations-Bausteine (React Native Animated, läuft nativ und im Web) */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Text, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { C } from '@/lib/theme';
 
@@ -17,6 +17,21 @@ export function FadeIn({ children, delay = 0, style, distance = 14 }: { children
   const v = useState(() => new Animated.Value(0))[0];
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 420, delay, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start(); }, [v, delay]);
   return <Animated.View style={[{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }] }, style]}>{children}</Animated.View>;
+}
+
+/** Bewegung für Fenster von unten: Abdunklung blendet, Fenster gleitet. Beim Schließen bleibt es kurz stehen, bis es wieder unten ist. */
+export function useSheetMotion(visible: boolean) {
+  const v = useState(() => new Animated.Value(0))[0];
+  const reduced = useReducedMotion();
+  const { height } = useWindowDimensions();
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+  useEffect(() => {
+    const a = Animated.timing(v, { toValue: visible ? 1 : 0, duration: reduced ? 0 : visible ? 280 : 200, easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.quad), useNativeDriver: native });
+    a.start(({ finished }) => { if (finished && !visible) setMounted(false); });
+    return () => a.stop();
+  }, [v, visible, reduced]);
+  return { mounted, overlay: { opacity: v }, panel: { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [Math.min(height, 640), 0] }) }] } };
 }
 
 /** Zählt einen Eurobetrag hoch */
