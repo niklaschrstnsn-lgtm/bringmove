@@ -468,9 +468,18 @@
               can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'selfie-ok', {}, 'Selfie bestätigt') }, 'Bestätigen'),
                 el('button', { class: 'danger', onclick: () => { const r = prompt('Warum passt das Selfie nicht? (sieht der Fahrer)'); if (r) driverAct(x, 'selfie-reject', { reason: r }, 'Selfie abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration')),
             can('documents.read') ? selfieCompare(x.id) : null)) : empty('Keine Selfies in Prüfung.')),
+        el('div', { class: 'card', id: 'private' }, el('h2', {}, 'Private Kuriere'),
+          el('p', { class: 'muted small' }, 'Ohne Gewerbe gehen höchstens 250 € im Kalenderjahr. Danach sperrt die App neue Aufträge von selbst. Die Zahl der Fahrten ist nur ein Hinweis, sie sperrt nicht.'),
+          v.private.requests.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+            el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), ' ', pill('Gewerbenachweis prüfen', 'orange'), el('div', { class: 'muted small' }, `hochgeladen ${fmt(x.at)} · Nachweis im Profil ansehen`)),
+            can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'trade-ok', {}, 'Gewerbe bestätigt') }, 'Bestätigen'),
+              el('button', { class: 'danger', onclick: () => { const r = prompt('Was passt am Nachweis nicht? (sieht der Kurier)'); if (r) driverAct(x, 'trade-reject', { reason: r }, 'Nachweis abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration'))),
+          v.private.limits.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+            el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), el('div', { class: 'muted small' }, privateLine(x))), pill(...privatePill(x)))),
+          !v.private.requests.length && !v.private.limits.length ? empty('Niemand nahe an der Grenze, keine Nachweise zu prüfen.') : null),
         el('div', { class: 'card' }, el('h2', {}, 'Fahrerprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
-          el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`),
-              d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat / Gelegentliche Mitnahme (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
+          el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`), duplicateNotes(d.duplicates),
+              d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat ohne Gewerbe (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
             el('td', {}, d.vehicle.type || d.modes || '–', el('div', { class: 'muted small' }, [d.modes && d.modes !== 'Auto' ? d.modes : '', d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, d.identity), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
             el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Fahrer freigegeben') }, 'Freigeben'),
               d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Fahrer):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Fahrer in Prüfung.'),
@@ -961,10 +970,11 @@
         el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Konto'), el('dl', { class: 'kv' },
           el('dt', {}, 'E-Mail'), el('dd', {}, u.email, ' ', u.emailVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
           el('dt', {}, 'Telefon'), el('dd', {}, u.phone || '–', ' ', u.phoneVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
-          el('dt', {}, 'Identität'), el('dd', {}, u.identity), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
+          el('dt', {}, 'Identität'), el('dd', {}, u.identity, u.identityRequest ? [' ', pill('Ausweis angefordert', 'orange'), el('div', { class: 'muted small' }, `${fmt(u.identityRequest.at)}: ${u.identityRequest.reason}`)] : null), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
           el('dt', {}, 'Registriert'), el('dd', {}, fmt(u.createdAt)), el('dt', {}, 'Konto-ID'), el('dd', { class: 'mono' }, u.id)),
           can('chats.read') && !u.deleted ? el('p', {}, el('a', { href: '#/chats/' + u.id }, 'Support-Chat öffnen')) : null,
           u.blocked ? el('div', { class: 'note' }, el('strong', {}, 'Gesperrt'), ` seit ${fmt(u.blocked.at)}: ${u.blocked.reason}`) : null,
+          can('identity.verify') && !u.deleted && !u.identityRequest ? el('p', {}, el('button', { class: 'secondary', onclick: () => { const why = prompt('Warum brauchst du den Ausweis? Das sieht die Person. Bis zur Bestätigung gehen keine neuen Buchungen (mind. 5 Zeichen):'); if (why) act(() => api('POST', `/staff/users/${u.id}/identity-request`, { reason: why }), 'Ausweis angefordert'); } }, 'Ausweis anfordern')) : null,
           can('users.block') && !u.deleted ? el('div', { class: 'row', style: 'margin-top:8px' }, u.blocked
             ? el('button', { class: 'secondary', onclick: () => { if (confirm('Konto wieder entsperren?')) act(() => api('POST', `/staff/users/${u.id}/block`, { blocked: false }), 'Konto entsperrt'); } }, 'Entsperren')
             : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Sperre (intern, steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/users/${u.id}/block`, { reason: why }), 'Konto gesperrt'); } }, 'Konto sperren')) : null),
@@ -972,6 +982,8 @@
           d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Führerschein & Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
             el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Unterwegs mit'), el('dd', {}, d.modes || 'Auto'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
             el('dt', {}, 'Bewertung'), el('dd', {}, d.rating && d.rating.n ? `${d.rating.avg} ★ (${d.rating.n})` : '–')),
+            d.privateLimit ? el('p', { class: 'small' }, 'Privat ohne Gewerbe: ' + privateLine(d.privateLimit), d.privateLimit.reached || d.privateLimit.near ? [' ', pill(...privatePill(d.privateLimit))] : null) : null,
+            duplicateNotes(d.duplicates),
             can('drivers.verify') ? el('div', { class: 'row', style: 'margin-top:12px' },
               d.verification !== 'verified' ? el('button', { onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/verify`), 'Freigegeben') }, 'Freigeben') : null,
               d.verification === 'verified' ? el('button', { class: 'danger', onclick: () => { if (confirm('Fahrer vorübergehend sperren? Er geht sofort offline.')) act(() => api('POST', `/staff/drivers/${u.id}/suspend`, {}), 'Gesperrt'); } }, 'Sperren') : null,
@@ -985,6 +997,11 @@
             u.hints && u.hints.length ? [el('h3', {}, 'Hinweise zu Gewerbe und Steuern'), u.hints.map(h => el('div', { class: 'small', style: 'padding:4px 0' }, `${h.title} · angezeigt ${fmt(h.at)} · ${h.confirmedAt ? 'gelesen ' + fmt(h.confirmedAt) : 'noch nicht gelesen'}`)),
               el('p', { class: 'muted small' }, 'Nur Information. Ein ungelesener Hinweis ist kein Grund für eine Sperre.')] : null) : null))];
   }
+
+  /* Private Kuriere: Stand im Kalenderjahr (privatelimit.ts) und Hinweise auf doppelte Konten (watch.ts) */
+  const privateLine = p => `${euro(Math.round(p.amount * 100))} von 250 € · ${p.rides} ${p.rides === 1 ? 'Fahrt' : 'Fahrten'} in diesem Jahr`;
+  const privatePill = p => p.reached ? ['Grenze erreicht', 'red'] : p.near ? ['nahe an der Grenze', 'orange'] : ['viele Fahrten', 'blue'];
+  const duplicateNotes = list => (list || []).map(x => el('div', { class: 'small' }, pill('Bitte prüfen', 'orange'), ' ', x.text, x.userId ? [' · ', el('a', { href: '#/users/' + x.userId }, 'anderes Konto')] : null));
 
   function companyCard(c) {
     const yes = v => v ? 'ja' : 'nein';

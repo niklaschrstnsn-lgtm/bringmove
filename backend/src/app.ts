@@ -17,12 +17,13 @@ import { verifyGoogleToken, googleEnabled } from './google.ts';
 import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
 import { registerTipRoutes } from './tips.ts';
-import { saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
+import { privateLimitOut, requestTrade, rememberPrivateUsage, cleanupPrivateLimit } from './privatelimit.ts';
+import { licenseFrom, courierStatus, withoutTrade, saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
-import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
+import { hashPassword, verifyPassword, createSession, signToken, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
@@ -47,7 +48,9 @@ import { registerCampaigns } from './campaigns.ts';
 import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
-import { assertMessageAllowed } from './contact.ts';
+import { messageFindings } from './contact.ts';
+import { assertReply, repliesFor } from './chatreplies.ts';
+import { assertChatOpen, assertIdentity, blockedAttempt, chatLocked, cleanupWatch, finishIdentity, forgetWatch, identityRequestOut, rememberSuspended } from './watch.ts';
 import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
 import { openHint, registerHintRoutes } from './hints.ts';
 import { registerSupportBotRoutes, answerHandover } from './supportbot.ts';
@@ -104,11 +107,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
   /* ================= Konto ================= */
-  function me(uid: string) {
+  /** as = Profil dieser Sitzung. Ein Kurierkonto kann zusätzlich als Kunde genutzt werden (POST /api/me/profile): gleiches Konto, gleiche Nummer */
+  function me(uid: string, as?: string) {
     const u = one('SELECT * FROM users WHERE id = ?', uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
-    const d = u!.role === 'driver' ? one('SELECT * FROM drivers WHERE user_id = ?', uid) : null;
+    const role = u!.role === 'driver' && as === 'customer' ? 'customer' : u!.role;
+    const d = role === 'driver' ? one('SELECT * FROM drivers WHERE user_id = ?', uid) : null;
     const out: Record<string, any> = {
-      id: u!.id, role: u!.role, email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
+      id: u!.id, role, profiles: u!.role === 'driver' ? ['driver', 'customer'] : [u!.role], email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
       initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       emailVerified: !!u!.email_verified,
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
@@ -121,6 +126,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       unreadNotifications: unreadNotes(uid),
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
+      identityRequest: identityRequestOut(uid), // Ausweis vom Team angefordert (watch.ts)
       contactOpen: contactOpen(u!), // Eingangssperre: was noch bestätigt werden muss (null = drin)
     };
     if (d) {
@@ -134,14 +140,14 @@ export async function buildApp(): Promise<FastifyInstance> {
         rating: pub.rating, ratingCount: pub.ratingCount, completedRides: pub.rides,
         // Live-Standort: nur gesetzt, solange der Kurier ihn für einen Auftrag teilt
         locationSharing: currentShare(uid),
-        accountType: d.account_type, trade: tradeOut(d),
+        accountType: d.account_type, trade: tradeOut(d), privateLimit: privateLimitOut(uid),
       };
       // Teamfahrer: für welches Unternehmen; Firmenkonto: Größe des Teams
       if (d.account_type === 'employee' && d.company_id) out.employer = { id: d.company_id, name: companyName(d.company_id) };
       if (d.account_type === 'company') out.driver.teamSize = one(`SELECT COUNT(*) n FROM drivers WHERE company_id = ? AND account_type = 'employee'`, uid)!.n;
       if (d.account_type === 'company') out.company = companyOut(uid);
     }
-    out.accountType = d?.account_type === 'company' ? 'company' : u!.role;
+    out.accountType = d?.account_type === 'company' ? 'company' : role;
     return out;
   }
 
@@ -232,13 +238,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.post('/api/auth/logout', async req => { const a = requireAuth(req); run('UPDATE sessions SET revoked = 1 WHERE id = ?', a.sid); endOnLogout(a.userId); return { ok: true }; });
 
-  app.get('/api/me', async req => me(requireAuth(req).userId));
+  app.get('/api/me', async req => (a => me(a.userId, a.role))(requireAuth(req)));
   /** AGB-Zustimmung nachholen (Testkonten zum offiziellen Start, neue AGB-Fassung) */
   app.post('/api/me/terms', async req => {
     const a = requireAuth(req);
     if (B(req).accept !== true) fail(400, 'terms', 'Bitte stimme den AGB zu.');
     acceptTerms(a.userId);
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
   app.patch('/api/me', async req => {
     const a = requireAuth(req), b = B(req);
@@ -256,7 +262,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       for (const k of ['updates', 'reminders', 'emails']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
       run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(cur), a.userId);
     }
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
   app.post('/api/me/password', async req => {
     const a = requireAuth(req), b = B(req);
@@ -299,7 +305,14 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (hashCode(String(b.code ?? '').trim()) !== c!.code_hash) { run('UPDATE phone_codes SET attempts = attempts + 1 WHERE user_id = ?', a.userId); fail(400, 'wrong_code', 'Der Code stimmt nicht.'); }
     if (one('SELECT 1 FROM users WHERE phone = ? AND phone_verified = 1 AND deleted_at IS NULL AND id != ?', c!.phone, a.userId)) fail(409, 'phone_taken', 'Diese Handynummer ist schon mit einem anderen BringMove-Konto bestätigt. Pro Nummer ist nur ein Konto möglich.');
     tx(() => { run('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?', c!.phone, a.userId); run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); });
-    return me(a.userId);
+    return me(a.userId, a.role);
+  });
+  /** Profil wechseln: nur Kurierkonten haben zwei (Kurier und Kunde). Gleiche Sitzung, gleiches Konto – Sperre, Nummer und Löschung gelten für beide */
+  app.post('/api/me/profile', async req => {
+    const a = requireAuth(req), to = B(req).profile;
+    if (to !== 'customer' && to !== 'driver') fail(400, 'validation', 'Bitte wähle ein Profil.');
+    if (one('SELECT role FROM users WHERE id = ?', a.userId)!.role !== 'driver') fail(403, 'forbidden', 'Zu diesem Konto gibt es kein Kurierprofil.');
+    return { token: signToken({ sub: a.userId, sid: a.sid, role: to }), user: me(a.userId, to) };
   });
   /* Identität (Ausweisfotos). Produktiv an einen Ident-Dienst anbinden; hier Prüfung durch Admin oder automatisch im Dev-Modus */
   app.post('/api/me/identity', async req => {
@@ -309,8 +322,9 @@ export async function buildApp(): Promise<FastifyInstance> {
       // Ausweisfotos als Prüfunterlage speichern (nur in der Support-Konsole sichtbar, nicht öffentlich)
       b.photoIds.slice(0, 4).forEach((pid: string, i: number) => addDocument(a.userId, String(pid), i === 0 ? 'id_front' : 'id_back'));
       run('UPDATE users SET identity_status = ? WHERE id = ?', config.autoApproveIdentity ? 'verified' : 'pending', a.userId);
+      if (config.autoApproveIdentity) finishIdentity(a.userId);
     });
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
 
   /* Feste Lieferadresse des Kunden (eine pro Konto): Ziel neuer Anfragen, jederzeit änderbar */
@@ -375,6 +389,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const docFiles = tx(() => {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
+      rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
       onAccountDeleted(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
@@ -394,19 +409,19 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.put('/api/me/bio', async req => {
     const a = requireAuth(req);
     setBio(a.userId, B(req).bio);
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
   app.post('/api/me/avatar', async req => {
     const a = requireAuth(req);
     const uploadId = str(B(req), 'uploadId', { max: 60 });
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', uploadId, a.userId) ?? fail(400, 'upload', 'Foto nicht gefunden. Bitte lade es erneut hoch.');
     run('UPDATE users SET avatar_upload = ? WHERE id = ?', uploadId, a.userId);
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
   app.delete('/api/me/avatar', async req => {
     const a = requireAuth(req);
     run('UPDATE users SET avatar_upload = NULL WHERE id = ?', a.userId);
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
 
   /* ================= Fotos ================= */
@@ -432,7 +447,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /** Preis-Richtwert im Buchungsassistenten – auch für Gäste, nichts wird gespeichert */
   app.post('/api/orders/estimate', async req => O.estimateFor(B(req), serviceCents()));
   app.post('/api/orders', async req => {
-    const a = requireAuth(req, 'customer'); const b = B(req); requireTerms(a.userId);
+    const a = requireAuth(req, 'customer'); const b = B(req); requireTerms(a.userId); assertIdentity(a.userId);
     // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
     const pid = b.purchaseId ? String(b.purchaseId) : null;
     if (pid) { Object.assign(b, transportFor(pid, a.userId)); delete b.listingId; }
@@ -458,7 +473,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (o.customer_id !== a.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
     return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, carryWanted: carryWanted(o), carryTo: carryPledgeOf(f.id), at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
-  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
+  app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); assertIdentity(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
   app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid, (req.body ?? {}) as any)!, a); });
   app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
@@ -495,7 +510,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.post('/api/driver/online', async req => {
     const a = requireAuth(req, 'driver'); const on = !!B(req).online;
     if (on) O.assertCanWork(a.userId, false); else endSharingOf(a.userId, 'offline');
-    run('UPDATE drivers SET online = ? WHERE user_id = ?', on ? 1 : 0, a.userId); return me(a.userId);
+    run('UPDATE drivers SET online = ? WHERE user_id = ?', on ? 1 : 0, a.userId); return me(a.userId, a.role);
   });
   app.post('/api/driver/location', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
@@ -515,27 +530,29 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
     for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
-    // Transportarten: Auto braucht Führerschein, Fahrzeug und Kennzeichen; Fahrrad und zu Fuß nur Ausweis + Selfie
+    // Transportarten: Auto braucht die Bestätigung zum Führerschein (trade.ts), Fahrzeug und Kennzeichen; Fahrrad und zu Fuß nur Ausweis + Selfie
     const modes = b.modes == null ? ['car'] as Mode[] : modesFrom(b.modes);
     const car = modes.includes('car');
-    if (car) {
-      if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte fotografiere Vorder- und Rückseite deines Führerscheins.');
-      for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
-    }
+    const license = car ? licenseFrom(a.userId, b) : null;
     if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b, modes);
     const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
     const plate0 = car ? str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase() : null;
     const status = kycProvider().start(a.userId).status;
     tx(() => {
       addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie');
-      if (car) { addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); }
+      license?.save(d.account_type === 'individual' ? courierStatus(b.trade)! : 'commercial');
     });
     run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
     run(`UPDATE drivers SET verification = ?, verified_at = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?, modes = ? WHERE user_id = ?`,
       status, status === 'verified' ? now() : null, now(), veh.type, veh.model, veh.custom, plate0, veh.area, modes.join(','), a.userId);
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
-  app.post('/api/driver/trade', async req => { const a = requireAuth(req, 'driver'); uploadTrade(a.userId, B(req).photoId); return me(a.userId); });
+  app.post('/api/driver/trade', async req => {
+    const a = requireAuth(req, 'driver');
+    // Privat → Gewerbe: erst nach der Prüfung ohne Grenze (privatelimit.ts); vor der Freigabe des Kontos wie bisher direkt
+    if (withoutTrade(a.userId) && O.driverRow(a.userId)!.verification === 'verified') requestTrade(a.userId, B(req).photoId); else uploadTrade(a.userId, B(req).photoId);
+    return me(a.userId, a.role);
+  });
   app.post('/api/driver/selfie', async req => {
     const a = requireAuth(req, 'driver'), b = B(req);
     one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', b.photoId, a.userId) ?? fail(400, 'photos', 'Bitte nimm ein Selfie auf.');
@@ -547,7 +564,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     } else {
       run(`UPDATE drivers SET selfie_status = 'checking', online = 0 WHERE user_id = ?`, a.userId);
     }
-    return me(a.userId);
+    return me(a.userId, a.role);
   });
   app.patch('/api/driver/vehicle', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
@@ -562,9 +579,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const changed = veh.type !== d.vehicle_type || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
     const pausedListings = changed ? pauseListings(a.userId, 'vehicle') : 0;
     O.withdrawUnfit(a.userId); // auch bei anderer Ladefläche
-    return { recheck, pausedListings, user: me(a.userId) };
+    return { recheck, pausedListings, user: me(a.userId, a.role) };
   });
-  /** Transportarten ändern. Weglassen geht, sobald keine gebuchte Fahrt mehr damit läuft; das Auto neu dazunehmen braucht Führerschein + Fahrzeug und eine neue Prüfung */
+  /** Transportarten ändern. Weglassen geht, sobald keine gebuchte Fahrt mehr damit läuft; das Auto neu dazunehmen braucht die Bestätigung zum Führerschein, das Fahrzeug und eine neue Prüfung */
   app.patch('/api/driver/modes', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
     const modes = modesFrom(b.modes), before = driverModes(d);
@@ -573,10 +590,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     const addsCar = modes.includes('car') && !before.includes('car');
     if (addsCar) {
       if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du das nicht ändern.');
-      if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Fürs Auto brauchen wir Vorder- und Rückseite deines Führerscheins.');
-      for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+      const license = licenseFrom(a.userId, b);
       const veh = vehicleFromBody(b); const plate = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
-      tx(() => { addDocument(a.userId, b.licensePhotoIds[0], 'license_front'); addDocument(a.userId, b.licensePhotoIds[1], 'license_back'); });
+      tx(() => license.save(courierStatus(tradeOfDriver(a.userId)) ?? 'commercial'));
       run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${d.verification === 'verified' && !config.autoApproveDrivers ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`,
         veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
     }
@@ -584,7 +600,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Angebote nur mit dem, was der Kurier noch hat; ein neu eingetragenes Auto braucht ein neues Foto
     const pausedListings = pauseListings(a.userId, 'mode') + (addsCar ? pauseListings(a.userId, 'vehicle') : 0);
     O.withdrawUnfit(a.userId);
-    return { pausedListings, recheck: addsCar && d.verification === 'verified' && !config.autoApproveDrivers, user: me(a.userId) };
+    return { pausedListings, recheck: addsCar && d.verification === 'verified' && !config.autoApproveDrivers, user: me(a.userId, a.role) };
   });
   app.get('/api/modes', async () => ({ labels: MODE_LABEL, limits: limitsOut() }));
   app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); requireVerifiedContact(a.userId, 'Buchungen anzunehmen'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });
@@ -686,13 +702,27 @@ export async function buildApp(): Promise<FastifyInstance> {
     readChatNotes(a.userId, thread);
     return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
   });
-  /** Chat-Filter (contact.ts): vor bestätigter Zahlung keine Kontaktdaten, nie Absprachen an der Plattform vorbei. Support-Chat ohne Filter. */
+  /** Auftrag und Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Marktplatz: Filter (contact.ts) – vor bestätigter Zahlung keine
+   *  Kontaktdaten, nie Absprachen an der Plattform vorbei; Versuche werden gezählt (watch.ts). Support-Chat: frei. */
+  const replyRole = (uid: string, thread: string) => {
+    const m = thread.match(/^order:(.+)$/);
+    if (m) return O.getOrder(m[1])!.customer_id === uid ? 'customer' as const : 'driver' as const;
+    return thread.endsWith(':' + uid) ? 'customer' as const : 'driver' as const; // listing:<Angebot>:<Kunde>
+  };
   function assertMessageAllowedIn(uid: string, thread: string, body: string) {
     if (thread.startsWith('support:')) return;
-    const o = thread.match(/^order:(.+)$/), it = itemThreadAccess(uid, thread);
-    const buyer = it && thread.split(':')[2];
-    assertMessageAllowed(body, o ? paymentConfirmed(o[1]) : !!it && !!one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('accepted','completed','disputed')`, it.item.id, buyer));
+    assertReply(thread, replyRole(uid, thread), body);
+    const it = itemThreadAccess(uid, thread); if (!it) return;
+    assertChatOpen(uid, thread);
+    const buyer = thread.split(':')[2];
+    const found = messageFindings(body, !!one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('accepted','completed','disputed')`, it.item.id, buyer));
+    if (found.length) blockedAttempt(uid, thread, found, body);
   }
+  /** Womit wird hier geschrieben? replies = Knöpfe (null = freier Text), locked = Chat für dieses Konto gesperrt */
+  app.get('/api/threads/:thread/replies', async req => {
+    const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
+    return { replies: repliesFor(thread, replyRole(a.userId, thread)), locked: chatLocked(a.userId, thread) };
+  });
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     const body = str(B(req), 'body', { max: 1000 });
@@ -843,6 +873,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('documents.orphans', 'Datenschutz: nie eingereichte Ausweis-/Selfie-Fotos nach 24 Stunden löschen', 3600_000, () => cleanupOrphanDocuments());
   O.orderListeners.push((o, what) => { if (what === 'delivered' && o.driver_id) refreshProvider(o.driver_id); });
   registerJob('psttg.totals', 'Steuer: Jahressummen je Anbieter abgleichen', 24 * 3600_000, () => refreshAllProviders());
+  registerJob('privatelimit.cleanup', 'Datenschutz: gemerkte Jahresgrenzen gelöschter Konten nach Jahresende löschen', 24 * 3600_000, () => cleanupPrivateLimit());
+  registerJob('watch.cleanup', 'Datenschutz: Umgehungsversuche und Storno-Zählung nach 90 Tagen löschen', 24 * 3600_000, () => cleanupWatch());
   registerJob('locations.cleanup', 'Datenschutz: Live-Standorte beenden und löschen, sobald der Auftrag nicht mehr unterwegs ist', 5 * 60_000, () => cleanupSharing());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));

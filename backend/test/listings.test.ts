@@ -75,7 +75,8 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   r = await call('POST', `/listings/${lid}/contact`, c.token);
   const thread = r.body.thread as string;
   assert.equal(thread, `listing:${lid}:${c.id}`);
-  assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, c.token, { body: 'Passt ein Sessel mit 90 cm Breite?' })).status, 200);
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, c.token, { body: 'Passt ein Sessel mit 90 cm Breite?' })).body.error, 'buttons_only', 'kein freier Text');
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, c.token, { body: 'Passt ein Sofa?' })).status, 200);
   r = await call('GET', '/threads', d.token);
   const t = r.body.find((x: any) => x.thread === thread);
   // Bild des Gesprächspartners: Kunde sieht das Foto aus dem Angebot, Kurier das Profilbild oder die Anfangsbuchstaben
@@ -85,7 +86,7 @@ test('Fahrer-Angebot: anlegen, finden, anschreiben, direkt buchen, bestätigen',
   assert.equal((await call('GET', '/threads', d.token)).body.find((x: any) => x.thread === thread).person.avatarUrl, (await call('GET', '/me', c.token)).body.avatarUrl);
   assert.equal((await call('GET', '/threads', d.token)).body.find((x: any) => x.thread.startsWith('support:')).person, null);
   assert.ok(t, 'Fahrer sieht die Unterhaltung'); assert.equal(t.unread, 1); assert.match(t.subtitle, /Kleintransport/);
-  assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, d.token, { body: 'Ja, kein Problem.' })).status, 200);
+  assert.equal((await call('POST', `/threads/${encodeURIComponent(thread)}/messages`, d.token, { body: 'Ja, das passt.' })).status, 200);
   const other = await verifiedCustomer('fremd@kunde.de');
   assert.equal((await call('GET', `/threads/${encodeURIComponent(thread)}/messages`, other.token)).status, 404, 'fremde Kunden lesen nicht mit');
 

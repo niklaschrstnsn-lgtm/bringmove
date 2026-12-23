@@ -11,6 +11,7 @@ import { config } from './config.ts';
 import { fitsSchedule } from './availability.ts';
 import { fittingModes, tripKmOf, type Mode } from './modes.ts';
 import { vehicleInfo } from './vehicles.ts';
+import { limitReached } from './privatelimit.ts';
 
 // Format nicht umbauen: website/build.mjs liest RADIUS_OPTIONS per Regex
 export const RADIUS_OPTIONS = [2, 5, 10, 15, 25, 50];
@@ -48,6 +49,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened', exceptDriver?: st
     if (d.user_id === exceptDriver || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
     const [mode] = fittingModes(d, o, tripKmOf(o));
     if (!mode) continue; // passt nicht zu Transportart/Fahrzeug
+    if (limitReached(d.user_id)) continue; // privat und Jahresgrenze erreicht: kann gerade nichts annehmen
     const dist = distanceKm(d, o);
     notify(d.user_id, {
       type: 'new_request',

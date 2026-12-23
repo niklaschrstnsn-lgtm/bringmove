@@ -152,11 +152,11 @@ test('Adresse und Kontakt erst nach bestätigter Zahlung', async () => {
   run(`UPDATE payments SET status = 'released' WHERE order_id = ?`, oid);
   v = (await call('GET', `/orders/${oid}`, d.token)).body;
   assert.equal(v.pickup.street, undefined); assert.equal(v.pickup.sellerPhone, undefined); assert.equal(v.pickup.district, 'Darmstadt-Mitte');
-  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c.token, { body: 'Meine Nummer: 0151 2345678' })).body.error, 'contact_blocked');
+  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c.token, { body: 'Meine Nummer: 0151 2345678' })).body.error, 'buttons_only');
   run(`UPDATE payments SET status = 'authorized' WHERE order_id = ?`, oid);
   const say = (body: string) => call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c.token, { body });
-  assert.equal((await say('Klingel defekt, ruf kurz an: 0151 2345678')).status, 200, 'nach der Zahlung erlaubt');
-  assert.equal((await say('Stornier das doch, ich zahle dir das direkt')).body.error, 'contact_blocked');
+  assert.equal((await say('Klingel defekt, ruf kurz an: 0151 2345678')).body.error, 'buttons_only', 'auch nach der Zahlung nur fertige Nachrichten');
+  assert.equal((await say('Bitte klingeln.')).status, 200);
 });
 
 test('Filter-Muster: erkennt Verschleierung, lässt normale Sätze durch', () => {
@@ -220,9 +220,12 @@ test('Migrationen: laufende Direktzahlungs-Testaufträge auf Gesamtbetrag, nur e
 
 test('Hinweise in Stufen: höchstens einer je Stufe, Lesebestätigung mit Zeitpunkt, kein Einfluss auf Aufträge', async () => {
   const { hintsOf, raiseHint } = await import('../src/hints.ts');
-  const c = await customer(), d = await courier('none', ['car']), y = Number(berlinDate().slice(0, 4));
+  const c = await customer(), d = await courier('later', ['car']), y = Number(berlinDate().slice(0, 4));
   const set = (n: number, cents: number) => { run('DELETE FROM provider_year_totals WHERE user_id = ?', d.id); run('INSERT INTO provider_year_totals VALUES (?,?,?,?,0,0,0)', d.id, y, n, cents); raiseHint(d.id); };
   const open = async () => (await call('GET', '/me', d.token)).body.driver.hint;
+  // Ohne Gewerbe gibt es statt der Hinweise die Jahresgrenze (privatelimit.ts)
+  const p = await courier('none', ['car']); run('INSERT INTO provider_year_totals VALUES (?,?,?,?,0,0,0)', p.id, y, 30, 900_00); raiseHint(p.id);
+  assert.equal(hintsOf(p.id).length, 0);
   set(9, 699_99); assert.equal(await open(), null);
   set(3, 700_00); set(4, 750_00);
   let h = await open(); assert.equal(h.stage, 1); assert.match(h.text, /ändert nichts an deinem Konto/); assert.equal(hintsOf(d.id).length, 1);

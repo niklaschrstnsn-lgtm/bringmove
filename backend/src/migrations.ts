@@ -700,6 +700,34 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX support_handovers_user ON support_handovers(user_id, answered_at)');
     },
   },
+  {
+    // Grenze für private Kuriere (privatelimit.ts): Hinweise je Jahr, gemerkter Stand nach Kontolöschung, Gewerbe hinzufügen. Nur neue Tabellen.
+    id: '2026-12-23-06-private-limit',
+    up: db => {
+      db.exec(`CREATE TABLE private_limit_notices (user_id TEXT NOT NULL REFERENCES users(id), year INTEGER NOT NULL,
+        stage TEXT NOT NULL CHECK (stage IN ('near','reached')), created_at INTEGER NOT NULL, PRIMARY KEY (user_id, year, stage))`);
+      db.exec(`CREATE TABLE private_limit_carry (phone_key TEXT NOT NULL, year INTEGER NOT NULL, rides INTEGER NOT NULL, cents INTEGER NOT NULL,
+        created_at INTEGER NOT NULL, PRIMARY KEY (phone_key, year))`);
+      db.exec(`CREATE TABLE trade_requests (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+        status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected')), reason TEXT, created_at INTEGER NOT NULL, decided_at INTEGER)`);
+      db.exec('CREATE INDEX trade_requests_user ON trade_requests(user_id, created_at)');
+    },
+  },
+  {
+    // Auffälligkeiten (watch.ts): Umgehungsversuche, gesperrte Chats, Stornos nach der Buchung, gesperrte Kuriere, angeforderter Ausweis. Nur neue Tabellen.
+    id: '2026-12-23-07-watch',
+    up: db => {
+      db.exec(`CREATE TABLE contact_attempts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), thread TEXT NOT NULL,
+        found TEXT NOT NULL, excerpt TEXT NOT NULL, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX contact_attempts_user ON contact_attempts(user_id, thread, created_at)');
+      db.exec('CREATE TABLE chat_locks (user_id TEXT NOT NULL REFERENCES users(id), thread TEXT NOT NULL, created_at INTEGER NOT NULL, lifted_at INTEGER, PRIMARY KEY (user_id, thread))');
+      db.exec(`CREATE TABLE booking_cancellations (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE, user_id TEXT NOT NULL,
+        by_role TEXT NOT NULL CHECK (by_role IN ('customer','driver')), other_id TEXT, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX booking_cancellations_user ON booking_cancellations(user_id, created_at)');
+      db.exec('CREATE TABLE suspended_keys (key TEXT PRIMARY KEY, created_at INTEGER NOT NULL)');
+      db.exec('CREATE TABLE identity_requests (user_id TEXT PRIMARY KEY REFERENCES users(id), reason TEXT NOT NULL, created_at INTEGER NOT NULL, done_at INTEGER)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

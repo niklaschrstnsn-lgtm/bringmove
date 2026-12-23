@@ -21,9 +21,10 @@ export const CONFIRMATIONS = {
   duties: { version: '2026-12-21', text: 'Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten – insbesondere eine ggf. erforderliche Gewerbeanmeldung, Versteuerung sowie passenden Versicherungsschutz – selbstständig erfülle.' },
   insurance: { version: '2026-12-21', text: 'Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen – mit dem Auto, dem Fahrrad oder zu Fuß – in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin.' },
   independent: { version: '2026-12-21', text: 'Mir ist bekannt, dass ich nicht bei BringMove angestellt bin. Ich entscheide selbst, ob, wann und zu welchem Preis ich Aufträge übernehme. Eine Ablehnung hat keine Nachteile.' },
+  license: { version: '2026-12-23', text: 'Ich habe einen gültigen Führerschein für das Fahrzeug, mit dem ich Aufträge fahre. Darf ich nicht mehr fahren, nehme ich mit dem Auto keine Aufträge mehr an.' },
   company_insurance: { version: '2026-12-21', text: 'Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung.' },
 } as const;
-const LABEL: Record<string, string> = { duties: 'Eigenverantwortung, Gewerbe, Steuern', insurance: 'Versicherungsschutz', independent: 'Keine Anstellung bei BringMove', company_insurance: 'Versicherung des Unternehmens' };
+const LABEL: Record<string, string> = { duties: 'Eigenverantwortung, Gewerbe, Steuern', insurance: 'Versicherungsschutz', independent: 'Keine Anstellung bei BringMove', company_insurance: 'Versicherung des Unternehmens', license: 'Gültiger Führerschein' };
 /** Wortlaut zu einer Textfassung; null = nicht gespeichert ('altbestand' vor Einführung des Protokolls) */
 const textOf = (key: string, version: string): string | null => {
   const cur = CONFIRMATIONS[key as ConfirmationKey];
@@ -37,6 +38,15 @@ export function recordConfirmations(uid: string, keys: ConfirmationKey[], status
 }
 export const confirmationsOf = (uid: string) => all('SELECT checkbox_key, text_version, accepted_at, courier_status FROM courier_confirmations WHERE user_id = ? ORDER BY accepted_at, checkbox_key', uid)
   .map(r => ({ key: r.checkbox_key as string, label: LABEL[r.checkbox_key] ?? r.checkbox_key as string, text: textOf(r.checkbox_key, r.text_version), version: r.text_version as string, at: r.accepted_at as number, status: r.courier_status as CourierStatus }));
+
+/** Auto: Führerschein nur bestätigen, nicht hochladen (Eigentümer 23.12.2026). Ältere App-Versionen schicken noch zwei Fotos – die gelten weiter
+ *  und werden wie bisher 30 Tage nach der Freigabe gelöscht (documents.ts). Gilt für alle, die selbst fahren. */
+export function licenseFrom(uid: string, b: Record<string, any>): { save: (status: CourierStatus) => void } {
+  if (b.licenseConfirmed === true) return { save: status => recordConfirmations(uid, ['license'], status) };
+  if (!Array.isArray(b.licensePhotoIds) || b.licensePhotoIds.length < 2) fail(400, 'license', 'Bitte bestätige, dass du einen gültigen Führerschein hast.');
+  for (const pid of b.licensePhotoIds) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, uid) ?? fail(400, 'license', 'Führerschein-Foto nicht gefunden.');
+  return { save: () => { addDocument(uid, b.licensePhotoIds[0], 'license_front'); addDocument(uid, b.licensePhotoIds[1], 'license_back'); } };
+}
 
 /** Pflichtangaben aus der Fahrer-Anmeldung prüfen und speichern (nur private Fahrer) */
 export function saveTradeFromOnboarding(uid: string, b: Record<string, any>, modes: string[] = ['car']) {
@@ -57,7 +67,7 @@ export function saveTradeFromOnboarding(uid: string, b: Record<string, any>, mod
 
 /** Privat (Fahrtkostenbeteiligung) geht nur mit dem Auto – zu Fuß und mit dem Rad fallen keine nennenswerten Fahrtkosten an */
 export function checkTradeModes(status: TradeStatus | null | undefined, modes: string[]) {
-  if (status === 'none' && modes.some(m => m !== 'car')) fail(400, 'mode_trade', 'Private Mitnahme gegen Fahrtkostenbeteiligung gibt es nur mit dem Auto. Zu Fuß oder mit dem Rad wähle „Gewerblich / Kleingewerbe“.');
+  if (status === 'none' && modes.some(m => m !== 'car')) fail(400, 'mode_trade', 'Privat ohne Gewerbe geht nur mit dem Auto. Zu Fuß oder mit dem Rad wähle „Gewerblich / Kleingewerbe“.');
 }
 
 /** Gewerbeanmeldung nachreichen */

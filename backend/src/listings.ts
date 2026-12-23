@@ -235,6 +235,7 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
   app.post('/api/listings/:lid/contact', async req => {
     const a = requireAuth(req, 'customer');
     const l = getListing(P(req).lid)!;
+    if (l.driver_id === a.userId) fail(400, 'own_listing', 'Das ist dein eigenes Angebot.');
     if (!l.active) fail(409, 'listing_unavailable', 'Dieses Angebot ist gerade nicht aktiv.');
     return { thread: listingThread(l.id, a.userId) };
   });

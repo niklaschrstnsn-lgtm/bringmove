@@ -136,7 +136,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.ok(one(`SELECT 1 FROM email_outbox WHERE to_email = 'fahrer@test.de' AND subject = 'Dein Angebot wurde angenommen'`), 'Fahrer bekommt Annahme per E-Mail');
 
   // Chat ist danach geschlossen
-  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c, { body: 'Hallo' })).body.error, 'closed');
+  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c, { body: 'Danke!' })).body.error, 'closed');
 
   // Bewertung
   r = await call('POST', `/orders/${oid}/rating`, c, { stars: 5, comment: 'Super' }); assert.equal(r.body.myRating.stars, 5);

@@ -14,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { companyReviewData, listCompanyIds } from './company.ts';
 import { assertTradeReady, tradeOut } from './trade.ts';
+import { duplicateHints, finishIdentity, identityRequestOut, requestIdentity } from './watch.ts';
+import { decideTrade, privateLimitList, privateLimitOut } from './privatelimit.ts';
 import { reviewSelfie } from './documents.ts';
 import { filePath, privateName } from './files.ts';
 import { newSecret, verifyCode, otpauthUrl } from './totp.ts';
@@ -446,7 +448,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
       id: u!.id, role: u!.role, name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? u!.phone : maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
       identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
       blocked: u!.blocked_at ? { at: u!.blocked_at, reason: u!.blocked_reason } : null,
-      driver: d ? { verification: d.verification, rejectReason: d.reject_reason, checks: driverChecks(d), selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, modes: driverModes(d).map(m => MODE_LABEL[m]).join(', '),
+      identityRequest: identityRequestOut(uid),
+      driver: d ? { privateLimit: privateLimitOut(uid), duplicates: duplicateHints(uid), verification: d.verification, rejectReason: d.reject_reason, checks: driverChecks(d), selfieStatus: d.selfie_status, online: !!d.online, vehicle: { type: d.vehicle_type, plate: d.vehicle_plate, area: d.vehicle_area }, modes: driverModes(d).map(m => MODE_LABEL[m]).join(', '),
         rating: one(`SELECT ROUND(AVG(r.stars),1) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, uid) } : null,
       confirmations: d ? confirmationsOf(uid) : [], years: d && permissionsOf(s.role).includes('payouts.manage') ? (refreshProvider(uid), yearTotals(uid)) : [], hints: d ? hintsOf(uid) : [],
       company: companyPublic(uid, contact),
@@ -484,13 +487,14 @@ export function registerStaffRoutes(app: FastifyInstance) {
     requireStaff(req, 'drivers.read');
     const companies = new Set(listCompanyIds());
     return {
+      private: privateLimitList(), // Gewerbe hinzufügen + private Kuriere an der Grenze (privatelimit.ts)
       selfies: all(`SELECT u.id, u.first_name, u.last_name, d.last_selfie_at,
           (SELECT MAX(x.created_at) FROM driver_documents x WHERE x.user_id = u.id AND x.kind = 'selfie') submitted_at
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.selfie_status = 'checking' AND u.deleted_at IS NULL ORDER BY submitted_at`)
         .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, submittedAt: r.submitted_at, lastOkAt: r.last_selfie_at })),
       drivers: all(`SELECT u.id, u.first_name, u.last_name, u.email, u.identity_status, u.created_at, d.verification, d.vehicle_type, d.vehicle_plate, d.vehicle_area, d.modes, d.selfie_status, d.user_id, d.account_type, d.trade_status, d.insurance_confirmed_at
         FROM drivers d JOIN users u ON u.id = d.user_id WHERE u.deleted_at IS NULL AND d.verification IN ('pending','suspended','rejected') ORDER BY u.created_at`)
-        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, modes: driverModes(r).map(m => MODE_LABEL[m]).join(', '), trade: tradeOut(r), since: r.created_at })),
+        .map(r => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, company: companies.has(r.id) ? companyReviewData(r.id)!.company.name : null, email: r.email, identity: r.identity_status, verification: r.verification, selfie: r.selfie_status, vehicle: { type: r.vehicle_type, plate: r.vehicle_plate, area: r.vehicle_area }, modes: driverModes(r).map(m => MODE_LABEL[m]).join(', '), trade: tradeOut(r), duplicates: duplicateHints(r.id), since: r.created_at })),
       identities: all(`SELECT id, role, first_name, last_name, email, created_at FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL ORDER BY created_at`)
         .map(r => ({ id: r.id, role: r.role, name: `${r.first_name} ${r.last_name}`, email: r.email, since: r.created_at })),
     };
@@ -505,6 +509,8 @@ export function registerStaffRoutes(app: FastifyInstance) {
     else if (action === 'suspend') { detail = str(b, 'caseId', { optional: true, max: 20 }) || null; run(`UPDATE drivers SET verification = 'suspended', case_id = ?, online = 0 WHERE user_id = ?`, detail, uid); notify(uid, { type: 'suspended', title: 'Kurierkonto vorübergehend gesperrt', body: 'Wegen einer offenen Klärung kannst du aktuell keine Aufträge annehmen.', important: true }); }
     else if (action === 'selfie-ok') reviewSelfie(uid, true);
     else if (action === 'selfie-reject') { detail = str(b, 'reason', { min: 5, max: 200 }); reviewSelfie(uid, false, detail); }
+    else if (action === 'trade-ok') decideTrade(uid, true);
+    else if (action === 'trade-reject') { detail = str(b, 'reason', { min: 5, max: 200 }); decideTrade(uid, false, detail); }
     else if (action === 'selfie-due') { run(`UPDATE drivers SET selfie_status = 'due', online = 0 WHERE user_id = ?`, uid); notify(uid, { type: 'selfie_due', title: 'Live-Selfie fällig', body: 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.', important: true }); }
     else fail(400, 'action', 'Unbekannte Aktion.');
     audit(s, `Fahrer: ${action}`, uid, detail);
@@ -514,8 +520,17 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const s = requireStaff(req, 'identity.verify'); const uid = P(req).uid; const approve = B(req).approve !== false;
     one(`SELECT 1 FROM users WHERE id = ? AND role != 'admin'`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
     run('UPDATE users SET identity_status = ? WHERE id = ?', approve ? 'verified' : 'rejected', uid);
+    if (approve) finishIdentity(uid);
     notify(uid, approve ? { type: 'identity_ok', title: 'Identität bestätigt', body: 'Deine Identität ist bestätigt.', important: true } : { type: 'identity_rejected', title: 'Identität nicht bestätigt', body: 'Bitte melde dich beim Support.', important: true });
     audit(s, approve ? 'Identität bestätigt' : 'Identität abgelehnt', uid, null);
+    return { ok: true };
+  });
+
+  /** Ausweis nur bei Auffälligkeit anfordern (watch.ts) */
+  app.post('/api/staff/users/:uid/identity-request', async req => {
+    const s = requireStaff(req, 'identity.verify'); const uid = P(req).uid;
+    one(`SELECT 1 FROM users WHERE id = ? AND role != 'admin' AND deleted_at IS NULL`, uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
+    audit(s, 'Ausweis angefordert', uid, requestIdentity(uid, B(req)));
     return { ok: true };
   });
 
