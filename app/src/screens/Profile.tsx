@@ -44,8 +44,8 @@ export default function Profile() {
           <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
           <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
         </> : <Row icon="tag" label="Marktplatz" right={<Soon long />} />}
-        {shopsLive() && <Row icon="heart" label="Läden" onPress={() => router.push('/shops' as any)} />}
-        {shopsLive() && <Row icon="store" label="Mein Laden" onPress={() => router.push('/shops/mine' as any)} />}
+        {shopsLive() && <Row icon="store" label="Läden aus der Region" onPress={() => router.push('/shops' as any)} />}
+        {shopsLive() && <Row icon="briefcase" label="Mein Laden" onPress={() => router.push('/shops/mine' as any)} />}
       </List>
       {group('Einstellungen')}
       <List>

@@ -4,12 +4,17 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 const { buildApp } = await import('../src/app.ts');
 const { all, one, run } = await import('../src/db.ts');
 const { createStaff } = await import('../src/staff.ts');
+const { appUrl } = await import('../src/email.ts');
+const { config } = await import('../src/config.ts');
+const { MIGRATIONS } = await import('../src/migrations.ts');
 const { openState } = await import('../src/shops.ts');
 const { confirmContact } = await import('./fixtures.ts');
 const app = await buildApp();
@@ -25,7 +30,7 @@ async function user(first: string, confirmed = true) {
 }
 const profile = { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'laden@test.de', phone: '06151 1234567', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true };
 const HOURS = { mo: [['09:00', '13:00'], ['14:00', '18:00']], sa: [['10:00', '14:00']] };
-const base = { name: 'Blumen Test', category: 'blumen', about: 'Frische Sträuße.', hours: HOURS, delivery: true };
+const base = { name: 'Blumen Test', category: 'flowers', about: 'Frische Sträuße.', hours: HOURS, delivery: true };
 async function shop() {
   const o = await user('Berta');
   assert.equal((await call('PUT', '/shop/mine', o.token, base)).body.error, 'business_required');
@@ -46,7 +51,7 @@ test('Laden ist erst nach der Freigabe des Händlerprofils sichtbar und verschwi
   const pub = (await call('GET', `/shops/${o.sid}`)).body;
   assert.equal(pub.name, 'Blumen Test'); assert.equal(pub.businessInfo.street, 'Musterweg 1'); assert.equal(pub.rating, null);
   assert.ok((await call('GET', '/shops?zip=64283')).body.shops.some((s: any) => s.id === o.sid && s.km === 0));
-  assert.equal((await call('GET', '/shops?cat=mode')).body.shops.length, 0);
+  assert.equal((await call('GET', '/shops?cat=fashion')).body.shops.length, 0);
   run(`UPDATE business_sellers SET status = 'pending' WHERE user_id = ?`, o.id);
   assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404, 'geänderte Pflichtangaben: erst wieder nach der Prüfung');
   approve(o.id); await call('PUT', '/shop/mine', o.token, { ...base, published: false });
@@ -137,6 +142,64 @@ test('Datenauskunft enthält Laden, Kontolöschung entfernt alles', async () => 
   assert.equal((exportUserData(o.id) as any).laeden.meinLaden.artikel[0].name, 'Tulpen');
   assert.equal((exportUserData(k.id) as any).laeden.bewertungen[0].laden, 'Blumen Test');
   forgetShops(o.id);
-  for (const t of ['shop_articles', 'shop_follows', 'shop_reviews']) assert.equal(one(`SELECT COUNT(*) n FROM ${t} WHERE shop_id = ?`, o.sid)!.n, 0);
+  for (const t of ['shop_products', 'shop_follows', 'shop_reviews']) assert.equal(one(`SELECT COUNT(*) n FROM ${t} WHERE shop_id = ?`, o.sid)!.n, 0);
   assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404);
+});
+
+test('Webseite nur mit https; neue Artikel melden sich höchstens einmal am Tag und nur bei sichtbarem Laden', async () => {
+  const o = await shop(), k = await user('Kim');
+  for (const website of ['http://laden.test', 'javascript:alert(1)', 'https://', 'https://a b.de', 'https://nutzer@laden.test']) assert.equal((await call('PUT', '/shop/mine', o.token, { ...base, website })).body.error, 'website', website);
+  assert.equal((await call('PUT', '/shop/mine', o.token, { ...base, website: 'https://www.laden.test/start' })).body.shop.website, 'https://www.laden.test/start');
+  assert.equal(appUrl({ screen: 'shops/shop', params: { id: o.sid } }).endsWith(`/app/shops/${o.sid}`), true, 'Link in E-Mails');
+  grant(o.sid); run(`INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES ('up_logo', ?, 'logo.jpg', 'image/jpeg', 1)`, o.id);
+  const save = async (x: object) => (await call('PUT', '/shop/mine', o.token, { ...base, ...x })).body.logoId;
+  assert.deepEqual([await save({ logoId: 'up_logo' }), await save({}), await save({ logoId: null })], ['up_logo', 'up_logo', null], 'Foto bleibt, wenn das Feld fehlt');
+  const news = () => all(`SELECT title, body FROM notifications WHERE user_id = ? AND title LIKE 'Neu bei %'`, k.id);
+  approve(o.id); await call('POST', `/shops/${o.sid}/follow`, k.token, {});
+  approve(o.id); run(`UPDATE business_sellers SET status = 'pending' WHERE user_id = ?`, o.id);
+  await call('POST', '/shop/articles', o.token, { name: 'Vor der Prüfung' }); assert.equal(news().length, 0);
+  approve(o.id);
+  for (const name of ['Tulpen', 'Nelken']) assert.equal((await call('POST', '/shop/articles', o.token, { name })).status, 200);
+  assert.deepEqual(news().map(x => ({ ...x })), [{ title: 'Neu bei Blumen Test', body: 'Tulpen' }]);
+});
+
+test('Inhaber löscht den Laden: erst ohne laufendes Abo und ohne offene Reservierung', async () => {
+  const o = await shop(), k = await user('Kim'); approve(o.id);
+  const aid = (await call('POST', '/shop/articles', o.token, { name: 'Tulpen', price: 5 })).body.shop.articles[0].id;
+  assert.equal((await call('DELETE', '/shop/mine', k.token)).status, 404);
+  run(`INSERT INTO shop_subscriptions (shop_id, plan, interval, started_at, ends_at, updated_at) VALUES (?,'plus','month',1,?,1)`, o.sid, Date.now() + 9e8);
+  assert.equal((await call('DELETE', '/shop/mine', o.token)).body.error, 'plan_active');
+  run('UPDATE shop_subscriptions SET cancelled_at = 1 WHERE shop_id = ?', o.sid);
+  const r = await call('POST', `/shops/${o.sid}/reserve`, k.token, { articleId: aid, qty: 1 }); assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await call('DELETE', '/shop/mine', o.token)).body.error, 'open_reservations');
+  await call('POST', `/shops/reservations/${r.body.id}/cancel`, k.token, {});
+  const done = await call('DELETE', '/shop/mine', o.token); assert.equal(done.status, 200, JSON.stringify(done.body)); assert.equal(done.body.shop, null);
+  for (const t of ['shop_products', 'shop_subscriptions', 'shop_reservations']) assert.equal(one(`SELECT COUNT(*) n FROM ${t} WHERE shop_id = ?`, o.sid)!.n, 0, t);
+  assert.equal((await call('PUT', '/shop/mine', o.token, base)).status, 200, 'danach neu anlegen');
+});
+
+test('Im Live-Betrieb ist der Laden-Bereich auch am Server aus', async () => {
+  const o = await shop(); approve(o.id);
+  config.shops = false;
+  try {
+    for (const [m, u, t] of [['GET', '/shops', undefined], ['GET', `/shops/${o.sid}`, undefined], ['GET', '/shops?q=x', undefined], ['GET', '/shop/mine', o.token], ['POST', '/shop/plan', o.token], ['GET', '/staff/shops', staff]] as const) assert.equal((await call(m, u, t, m === 'POST' ? {} : undefined)).status, 404, u);
+    assert.equal((await call('GET', '/market/business', o.token)).status, 200, 'alles andere läuft weiter');
+  } finally { config.shops = true; }
+  const src = `const { config } = await import('./src/config.ts'); console.log(String(config.shops));`;
+  const out = (env: string) => execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', src], { cwd: join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, NODE_ENV: env, JWT_SECRET: 'x'.repeat(40), ADMIN_KEY: 'y'.repeat(40), PUBLIC_URL: 'https://example.org' } }).toString().trim().split('\n').at(-1);
+  assert.equal(out('production'), 'false'); assert.equal(out('development'), 'true');
+});
+
+test('Vorhandene Läden aus der ersten Fassung überstehen die Migration', () => {
+  const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE users (id TEXT PRIMARY KEY)'); db.exec(`INSERT INTO users VALUES ('u1'), ('u2')`);
+  const up = (part: string) => MIGRATIONS.find(m => m.id === `2026-12-23-${part}`)!.up(db as any);
+  up('06-shops');
+  db.exec(`INSERT INTO shops (id, owner_id, name, category, description, street, zip, city, website, hours, created_at, updated_at) VALUES ('s1','u1','Alt','flowers','Text','Weg 1','64283','Darmstadt','https://alt.test','{"mo":{"open":"09:00","close":"18:00"},"di":null}',1,1)`);
+  db.exec(`INSERT INTO shop_products (id, shop_id, title, available, created_at, updated_at) VALUES ('p1','s1','Rosen',1,1,1), ('p2','s1','Weg',0,1,1)`);
+  db.exec(`INSERT INTO shop_follows VALUES ('s1','u2',1)`); db.exec(`INSERT INTO shop_reviews (id, shop_id, user_id, stars, created_at) VALUES ('r1','s1','u2',4,1)`);
+  up('08-shops'); up('09-shop-plans');
+  const s = db.prepare('SELECT * FROM shops').get() as any;
+  assert.deepEqual([s.name, s.website, s.status, s.hours, s.delivery, s.rules], ['Alt', 'https://alt.test', 'active', '{"mo":[["09:00","18:00"]]}', 1, '{}']);
+  assert.deepEqual(db.prepare('SELECT id, available, paused FROM shop_products ORDER BY id').all().map(x => Object.values(x as any)), [['p1', 1, 0], ['p2', 1, 1]]);
+  assert.equal((db.prepare('SELECT COUNT(*) n FROM shop_follows').get() as any).n, 1); assert.equal((db.prepare('SELECT hidden FROM shop_reviews').get() as any).hidden, 0);
 });

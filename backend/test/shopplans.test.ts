@@ -27,7 +27,7 @@ async function user(first: string) {
   assert.equal(r.status, 200, JSON.stringify(r.body)); confirmContact(r.body.user.id); run('UPDATE users SET phone_verified = 1 WHERE id = ?', r.body.user.id);
   return { token: r.body.token as string, id: r.body.user.id as string };
 }
-const base = { name: 'Blumen Test', category: 'blumen', about: 'Frisch.', hours: { mo: [['09:00', '18:00']], sa: [['10:00', '14:00']] }, delivery: true };
+const base = { name: 'Blumen Test', category: 'flowers', about: 'Frisch.', hours: { mo: [['09:00', '18:00']], sa: [['10:00', '14:00']] }, delivery: true };
 async function shop() {
   const o = await user('Berta');
   await call('PUT', '/market/business', o.token, { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'laden@test.de', phone: '06151 1234567', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true });
@@ -177,7 +177,7 @@ test('Aktionen, Werbeplätze als getrennte Anzeige, Reihenfolge der Läden bleib
   assert.equal((await call('POST', '/shop/ads', o.token, {})).body.error, 'running');
   const l = (await call('GET', '/shops')).body; assert.deepEqual([l.ads.length, l.ads[0].shop.id, l.ads[0].article.name], [1, o.sid, 'Nelken']);
   assert.deepEqual(await order(), before, 'Werbung und Abo ändern die Liste nicht');
-  assert.equal((await call('GET', '/shops?q=blumen')).body.ads.length, 0); assert.equal((await call('GET', '/shops?cat=mode')).body.ads.length, 0);
+  assert.equal((await call('GET', '/shops?q=blumen')).body.ads.length, 0); assert.equal((await call('GET', '/shops?cat=fashion')).body.ads.length, 0);
   run('UPDATE shop_ads SET ends_at = 1'); await call('POST', '/shop/ads', o.token, {}); run('UPDATE shop_ads SET ends_at = 1');
   assert.equal((await call('POST', '/shop/ads', o.token, {})).body.error, 'ad_limit'); void z;
 });

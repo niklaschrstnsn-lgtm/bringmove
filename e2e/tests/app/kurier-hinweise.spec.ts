@@ -2,10 +2,10 @@ import { test, expect } from '@playwright/test';
 import { open, back, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, fill, createRequest, tap, publish, PASSWORD, goOnline } from './helpers';
 
 // Kurier sieht auch unpassende Aufträge und was ihm dafür fehlt (components/MarketState.tsx);
-// wer sich im Kurierbereich mit einem Kundenkonto anmeldet, bekommt es erklärt (CustomerHome.tsx, ?kurier=1)
-test('Kurier: sieht alle Aufträge mit Grund, Kundenkonto im Kurierbereich wird erklärt', async ({ page }) => {
+// eine Anmeldung für alle: die App öffnet je nach Konto den Kurier- oder Kundenbereich (login.tsx)
+test('Kurier: sieht alle Aufträge mit Grund, eine Anmeldung öffnet den passenden Bereich', async ({ page }) => {
   const errors = watchErrors(page);
-  const kunde = email('kunde');
+  const kunde = email('kunde'), kurier = email('fuss');
   await open(page);
   await register(page, 'customer', { first: 'Kai', last: 'Kunde', email: kunde });
   await verifyCustomer(page);
@@ -14,7 +14,7 @@ test('Kurier: sieht alle Aufträge mit Grund, Kundenkonto im Kurierbereich wird 
   await expect(page.getByText('Bett 160 x 200').first()).toBeVisible();
   await logout(page);
 
-  await register(page, 'driver', { first: 'Zoe', last: 'Fuß', email: email('fuss'), phone: '0151 33334455' });
+  await register(page, 'driver', { first: 'Zoe', last: 'Fuß', email: kurier, phone: '0151 33334455' });
   await onboardDriver(page, 'later', ['Zu Fuß']);
   await goOnline(page);
   await expect(page.getByText(/^Ein weiterer Auftrag passt gerade nicht/).filter({ visible: true })).toBeVisible();
@@ -36,15 +36,22 @@ test('Kurier: sieht alle Aufträge mit Grund, Kundenkonto im Kurierbereich wird 
   await back(page);
   await logout(page);
 
+  // gleiche Anmeldung: Kurierkonto → Kurierbereich, Kundenkonto → Kundenbereich, ohne Auswahl vorher
   await tap(page, 'Anmelden');
-  await btn(page, 'Als Kurier weiter').click();
-  await fill(page, 'E-Mail', kunde);
-  await fill(page, 'Passwort', PASSWORD);
-  await btn(page, 'Anmelden').click();
-  await expect(page.getByText('Das ist dein Kundenkonto').filter({ visible: true })).toBeVisible();
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: test.info().outputPath('konto.png') });
-  await btn(page, 'Als Kunde weiter').click();
+  await expect(btn(page, 'Als Kurier weiter')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('anmelden.png') });
+  await login2(page, kurier);
+  await expect(page.getByText('Für Aufträge verfügbar').filter({ visible: true }).first()).toBeVisible();
+  await logout(page);
+  await tap(page, 'Anmelden');
+  await login2(page, kunde);
+  await expect(page.getByText('Hallo Kai!').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Das ist dein Kundenkonto').filter({ visible: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+async function login2(page: import('@playwright/test').Page, mail: string) {
+  await fill(page, 'E-Mail', mail);
+  await fill(page, 'Passwort', PASSWORD);
+  await btn(page, 'Anmelden').click();
+}

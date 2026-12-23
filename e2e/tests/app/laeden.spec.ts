@@ -41,15 +41,14 @@ async function as(page: Page, token: string) {
 
 test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern lassen', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.addInitScript(() => localStorage.setItem('bringmove.preview.shops', '1'));
   await open(page);
   const { shop, kunde } = await accounts(page);
   await login(page, shop.email);
   await btn(page, 'Läden in deiner Nähe').click();
   await btn(page, /Mein Laden/).click();
   await expect(text(page, /prüft noch deine Angaben/)).toBeVisible();
-  await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Geschenke').click();
-  await fill(page, 'Über den Laden', 'Frische Sträuße.');
+  await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Pflanzen').click();
+  await fill(page, 'Über den Laden', 'Frische Sträuße.'); await fill(page, 'Webseite (freiwillig)', 'https://www.blumen-test.example');
   await page.getByRole('switch', { name: 'Montag geöffnet' }).click();
   await btn(page, 'Mittagspause hinzufügen').click();
   await expect(page.getByLabel('Von (2)').filter({ visible: true })).toHaveValue('14:00');
@@ -73,6 +72,7 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await btn(page, '4 Sterne').click(); await fill(page, 'Was möchtest du sagen? (freiwillig)', 'Schöner Strauß.');
   await btn(page, 'Bewertung veröffentlichen').click();
   await expect(text(page, 'Deine Bewertung')).toBeVisible();
+  await btn(page, 'Info').click(); await expect(text(page, 'blumen-test.example')).toBeVisible();
   await btn(page, 'Artikel').click(); await btn(page, 'Artikel Rosenstrauß').click();
   await expect(text(page, /Gekauft und bezahlt wird direkt beim Laden/)).toBeVisible();
   await btn(page, 'Liefern lassen').click();
@@ -92,18 +92,24 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await expect(text(page, 'Danke dir!')).toBeVisible();
   const news = await page.evaluate(async t => { const r = await (globalThis as any).BringMoveDemo.request('GET', '/api/notifications', { Authorization: 'Bearer ' + t }); return JSON.stringify(r.body); }, kunde.token);
   expect(news).toContain('Neues von Blumen Test'); expect(news).toContain('Blumen Test hat geantwortet');
+
+  // Laden löschen: erst nach der Rückfrage, danach beginnt „Mein Laden“ von vorn
+  await as(page, shop.token); await btn(page, /Mein Laden/).click();
+  await btn(page, 'Laden löschen').click(); await btn(page, 'Behalten').click();
+  await btn(page, 'Laden löschen').click(); await btn(page, 'Endgültig löschen').click();
+  await expect(btn(page, 'Laden anlegen')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Artikelliste und kündigen', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.addInitScript(() => { localStorage.setItem('bringmove.preview.shops', '1'); localStorage.setItem('bringmove.preview.shopprices', '1000,10000,2000,20000'); }); // erfundene Preise
+  await page.addInitScript(() => { localStorage.setItem('bringmove.preview.shopprices', '1000,10000,2000,20000'); }); // erfundene Preise
   await open(page);
   const { shop, kunde } = await accounts(page);
   await approve(page, shop.id);
   await page.evaluate(async t => {
     const R = (m: string, u: string, b: any) => (globalThis as any).BringMoveDemo.request(m, '/api' + u, { Authorization: 'Bearer ' + t }, b);
-    await R('PUT', '/shop/mine', { name: 'Blumen Test', category: 'blumen', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true });
+    await R('PUT', '/shop/mine', { name: 'Blumen Test', category: 'flowers', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true });
     await R('POST', '/shop/articles', { name: 'Rosenstrauß', price: 24.9 });
   }, shop.token);
   const more = async () => { await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, 'Mehr').click(); };
@@ -156,7 +162,8 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
   expect(errors).toEqual([]);
 });
 
-test('Ohne Schalter bleiben Läden aus: „Shops“ ist nicht antippbar, die Seite zeigt „Bald“', async ({ page }) => {
+test('Live-Zustand, Läden aus: „Shops“ ist nicht antippbar, die Seite zeigt „Bald“', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('bringmove.preview.shops', '0'));
   await open(page);
   const { kunde } = await accounts(page);
   await login(page, kunde.email);

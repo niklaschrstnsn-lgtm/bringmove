@@ -104,8 +104,8 @@ function setPlan(sid: string, plan: PlanId, interval: Interval | 'grant', from: 
 }
 /** Artikel über der Grenze pausieren: die ältesten bleiben sichtbar, der Laden kann danach tauschen */
 function pauseExtra(sid: string) {
-  const rows = all('SELECT id FROM shop_articles WHERE shop_id = ? AND paused = 0 ORDER BY created_at, rowid', sid);
-  for (const r of rows.slice(limitsOf(sid).articles)) run('UPDATE shop_articles SET paused = 1 WHERE id = ?', r.id);
+  const rows = all('SELECT id FROM shop_products WHERE shop_id = ? AND paused = 0 ORDER BY created_at, rowid', sid);
+  for (const r of rows.slice(limitsOf(sid).articles)) run('UPDATE shop_products SET paused = 1 WHERE id = ?', r.id);
 }
 type Body = Record<string, any>;
 export function bookPlan(s: Row, b: Body) {
@@ -116,7 +116,7 @@ export function bookPlan(s: Row, b: Body) {
   // Gebucht wird nur der Betrag, der angezeigt wurde
   if (Number(b.amount) !== q.amount) fail(409, 'price_changed', 'Der Betrag hat sich geändert. Bitte prüfe ihn noch einmal.');
   tx(() => {
-    if (q.kind === 'now') { charge(s.id, s.user_id, q.plan, q.interval, Math.round(q.amount * 100), Math.round(q.credit * 100), q.startsAt, q.endsAt); setPlan(s.id, q.plan, q.interval, q.startsAt, q.endsAt); }
+    if (q.kind === 'now') { charge(s.id, s.owner_id, q.plan, q.interval, Math.round(q.amount * 100), Math.round(q.credit * 100), q.startsAt, q.endsAt); setPlan(s.id, q.plan, q.interval, q.startsAt, q.endsAt); }
     else if (q.kind === 'keep') run('UPDATE shop_subscriptions SET cancelled_at = NULL, next_plan = NULL, next_interval = NULL, updated_at = ? WHERE shop_id = ?', now(), s.id);
     else run('UPDATE shop_subscriptions SET cancelled_at = NULL, next_plan = ?, next_interval = ?, updated_at = ? WHERE shop_id = ?', q.plan, q.interval, now(), s.id);
   });
@@ -132,24 +132,24 @@ export function cancelPlan(s: Row) {
 export function grantPlan(s: Row, plan: unknown, days: unknown) {
   const cur = sub(s.id);
   if (cur && cur.interval !== 'grant') fail(409, 'paid_plan', 'Dieser Laden hat ein gebuchtes Abo. Ein Testzeitraum geht nur ohne Abo.');
-  if (plan === 'free') { if (cur) endPlan(s.id, s.user_id, 'Dein Testzeitraum wurde vom Team beendet.'); return; }
+  if (plan === 'free') { if (cur) endPlan(s.id, s.owner_id, 'Dein Testzeitraum wurde vom Team beendet.'); return; }
   const n = Number(days);
   if (!isPlan(plan) || !Number.isInteger(n) || n < 1 || n > 365) fail(400, 'validation', 'Bitte Tarif und 1 bis 365 Tage angeben.');
   setPlan(s.id, plan as PlanId, 'grant', now(), now() + n * DAY);
-  tell(s.user_id, `Du kannst ${PLANS[plan as PlanId].name} kostenlos testen`, `Bis zum ${day(now() + n * DAY)}. Danach geht es automatisch mit Kostenlos weiter, es entstehen keine Kosten.`);
+  tell(s.owner_id, `Du kannst ${PLANS[plan as PlanId].name} kostenlos testen`, `Bis zum ${day(now() + n * DAY)}. Danach geht es automatisch mit Kostenlos weiter, es entstehen keine Kosten.`);
 }
 const day = (t: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).format(t);
 const tell = (uid: string, title: string, body: string) => notify(uid, { type: 'shop', important: true, title, body, link: { screen: 'shops/plan' } });
 function endPlan(sid: string, uid: string, why: string) {
-  const before = one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ? AND paused = 1', sid)!.n as number;
+  const before = one('SELECT COUNT(*) n FROM shop_products WHERE shop_id = ? AND paused = 1', sid)!.n as number;
   run('DELETE FROM shop_subscriptions WHERE shop_id = ?', sid); pauseExtra(sid);
-  const paused = (one('SELECT COUNT(*) n FROM shop_articles WHERE shop_id = ? AND paused = 1', sid)!.n as number) - before;
+  const paused = (one('SELECT COUNT(*) n FROM shop_products WHERE shop_id = ? AND paused = 1', sid)!.n as number) - before;
   tell(uid, 'Dein Laden läuft jetzt mit Kostenlos', `${why} Gelöscht wurde nichts.${paused ? ` ${paused === 1 ? '1 Artikel ist' : `${paused} Artikel sind`} pausiert, du kannst selbst wählen, welche sichtbar sind.` : ''}`);
 }
 /** Regelmäßig: Zeitraum vorbei → verlängern, wechseln oder zu Kostenlos; vorher erinnern */
 export function shopPlansTick() {
   const t = now();
-  for (const x of all('SELECT x.*, s.user_id FROM shop_subscriptions x JOIN shops s ON s.id = x.shop_id WHERE x.ends_at <= ?', t)) {
+  for (const x of all('SELECT x.*, s.owner_id AS user_id FROM shop_subscriptions x JOIN shops s ON s.id = x.shop_id WHERE x.ends_at <= ?', t)) {
     const plan = (x.next_plan ?? x.plan) as PlanId, grant = x.interval === 'grant';
     if (x.cancelled_at || (grant && !x.next_plan)) { endPlan(x.shop_id, x.user_id, grant ? 'Dein Testzeitraum ist zu Ende.' : 'Dein Abo ist zu Ende.'); continue; }
     const interval = (x.next_interval ?? x.interval) as Interval, price = prices()?.[plan as 'plus' | 'business'][interval];
@@ -161,7 +161,7 @@ export function shopPlansTick() {
     } catch { endPlan(x.shop_id, x.user_id, 'Die Verlängerung hat nicht geklappt.'); continue; }
     if (x.next_plan) tell(x.user_id, `Dein Laden läuft jetzt mit ${PLANS[plan].name}`, `Der Zeitraum geht bis zum ${day(to)}.`);
   }
-  for (const x of all(`SELECT x.*, s.user_id FROM shop_subscriptions x JOIN shops s ON s.id = x.shop_id WHERE x.reminded_at IS NULL AND x.cancelled_at IS NULL AND x.next_plan IS NULL
+  for (const x of all(`SELECT x.*, s.owner_id AS user_id FROM shop_subscriptions x JOIN shops s ON s.id = x.shop_id WHERE x.reminded_at IS NULL AND x.cancelled_at IS NULL AND x.next_plan IS NULL
       AND ((x.interval = 'grant' AND x.ends_at <= ?) OR (x.interval = 'year' AND x.ends_at <= ?))`, t + 7 * DAY, t + 30 * DAY)) {
     run('UPDATE shop_subscriptions SET reminded_at = ? WHERE shop_id = ?', t, x.shop_id);
     if (x.interval === 'grant') tell(x.user_id, `Dein Testzeitraum endet am ${day(x.ends_at)}`, 'Danach geht es mit Kostenlos weiter. Es entstehen keine Kosten.');

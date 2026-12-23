@@ -1159,7 +1159,8 @@
   }
   /* Laden-Profile (backend/src/shops.ts): ansehen, ausblenden, Bewertungen ausblenden */
   async function marketShops() {
-    const list = await api('GET', '/staff/shops');
+    const list = await api('GET', '/staff/shops').catch(e => { if (e.code === 'not_found') return null; throw e; });
+    if (!list) return [empty('Läden sind im Live-Betrieb noch ausgeschaltet.')];
     const mod = can('market.moderate'), rev = can('reviews.moderate');
     const show = x => x.hiddenReason ? ['ausgeblendet', 'red'] : x.visible ? ['sichtbar', 'green'] : x.published ? ['wartet auf Händlerprofil', 'orange'] : ['vom Laden ausgeschaltet', ''];
     const hide = x => {

@@ -31,14 +31,14 @@ export function shopOf(uid: string): { s: Row; owner: boolean } | null {
   const m = one('SELECT s.* FROM shop_staff m JOIN shops s ON s.id = m.shop_id WHERE m.user_id = ?', uid);
   return m && seats(m.id).includes(uid) ? { s: m, owner: false } : null;
 }
-export const isTeam = (s: Row, uid?: string) => !!uid && (s.user_id === uid || (!!one('SELECT 1 FROM shop_staff WHERE shop_id = ? AND user_id = ?', s.id, uid) && seats(s.id).includes(uid)));
+export const isTeam = (s: Row, uid?: string) => !!uid && (s.owner_id === uid || (!!one('SELECT 1 FROM shop_staff WHERE shop_id = ? AND user_id = ?', s.id, uid) && seats(s.id).includes(uid)));
 export const needShop = (uid: string) => shopOf(uid)?.s ?? fail(409, 'no_shop', 'Bitte lege zuerst dein Laden-Profil an.')!;
 function needOwner(uid: string): Row {
   const x = shopOf(uid) ?? fail(409, 'no_shop', 'Bitte lege zuerst dein Laden-Profil an.');
   if (!x!.owner) fail(403, 'owner_only', 'Das kann nur der Inhaber des Ladens.');
   return x!.s;
 }
-const tellTeam = (s: Row, title: string, body: string) => { for (const u of [s.user_id as string, ...seats(s.id)]) notify(u, { type: 'shop', important: true, title, body, link: { screen: 'shops/desk' } }); };
+const tellTeam = (s: Row, title: string, body: string) => { for (const u of [s.owner_id as string, ...seats(s.id)]) notify(u, { type: 'shop', important: true, title, body, link: { screen: 'shops/desk' } }); };
 
 /* ---------- Statistik ---------- */
 type Kind = 'view' | 'article' | 'route' | 'ad';
@@ -61,7 +61,7 @@ function statsOut(s: Row) {
   if (level === 'basic') return out;
   Object.assign(out, { routes: pair('route'), articles: pair('article'), ads: pair('ad'), followers: { now: rows('shop_follows', since, now() + 1), before: rows('shop_follows', prev, since) },
     reservations: { now: rows('shop_reservations', since, now() + 1), before: rows('shop_reservations', prev, since) }, picked: { now: rows('shop_reservations', since, now() + 1, `AND status = 'done'`), before: rows('shop_reservations', prev, since, `AND status = 'done'`) },
-    top: all(`SELECT a.name, SUM(t.n) n FROM shop_stats t JOIN shop_articles a ON a.id = t.ref WHERE t.shop_id = ? AND t.kind = 'article' AND t.day >= ? GROUP BY a.id ORDER BY n DESC, a.name LIMIT 5`, s.id, from).map(r => ({ name: r.name, n: r.n })) });
+    top: all(`SELECT a.title AS name, SUM(t.n) n FROM shop_stats t JOIN shop_products a ON a.id = t.ref WHERE t.shop_id = ? AND t.kind = 'article' AND t.day >= ? GROUP BY a.id ORDER BY n DESC, a.title LIMIT 5`, s.id, from).map(r => ({ name: r.name, n: r.n })) });
   if (level !== 'full') return out;
   const per = (ref: string, name: string) => ({ name, routes: sum('route', from, today, ref), reservations: rows('shop_reservations', since, now() + 1, ref ? `AND branch_id = '${ref}'` : 'AND branch_id IS NULL') });
   out.branches = [per('', s.name), ...branchRows(s.id).map(b => per(b.id, b.name))];
@@ -105,7 +105,7 @@ export function adsFor(req: FastifyRequest, cat: string | undefined, viewer?: st
   return pickTops(rows).map(a => {
     count(req, a.s, 'ad');
     const x = a.article ? shownArticles(a.s.id).find(r => r.id === a.article && r.available) : null;
-    return { id: a.id, shop: cardOut(a.s, viewer, from), article: x ? { id: x.id, name: x.name, price: x.price_cents == null ? null : x.price_cents / 100, image: image(x.image_id) } : null };
+    return { id: a.id, shop: cardOut(a.s, viewer, from), article: x ? { id: x.id, name: x.title, price: x.price_cents == null ? null : x.price_cents / 100, image: image(x.image_id) } : null };
   });
 }
 
@@ -128,7 +128,7 @@ export function holdUntil(h: Hours, days: number, ts = now()) {
 const when = (t: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(t) + ' Uhr';
 function resOut(r: Row, forShop: boolean) {
   const s = one('SELECT * FROM shops WHERE id = ?', r.shop_id)!, u = forShop ? one('SELECT first_name, last_name FROM users WHERE id = ?', r.user_id) : null;
-  const b = r.branch_id ? one('SELECT name, street, zip, city FROM shop_branches WHERE id = ?', r.branch_id) : null, main = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', s.user_id);
+  const b = r.branch_id ? one('SELECT name, street, zip, city FROM shop_branches WHERE id = ?', r.branch_id) : null, main = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', s.owner_id);
   return { id: r.id, code: r.code, status: r.status, label: forShop && r.status === 'open' ? 'Neu' : RES_LABEL[r.status], article: r.article_name, price: r.price_cents == null ? null : r.price_cents / 100, qty: r.qty, note: r.note, answer: r.answer, holdUntil: r.hold_until, at: r.created_at,
     shopId: s.id, shop: s.name, place: b?.name ?? s.name, address: b ? `${b.street}, ${b.zip} ${b.city}` : main ? `${main.street}, ${main.zip} ${main.city}` : null, pickupNote: rulesOf(s).pickupNote, customer: u ? shortName(u.first_name, u.last_name) : null };
 }
@@ -169,7 +169,7 @@ export function importArticles(s: Row, uid: string, text: string, apply: boolean
   const sep = lines[0].l.includes('\t') ? '\t' : ';';
   if (/^"?(name|artikel|bezeichnung)"?\s*(;|\t|$)/i.test(lines[0].l)) lines.shift();
   if (lines.length > MAX_LINES) fail(400, 'too_long', `Bitte höchstens ${MAX_LINES} Zeilen auf einmal.`);
-  const have = new Map(articles(s.id).map(a => [a.name.toLowerCase(), a])), seen = new Set<string>();
+  const have = new Map(articles(s.id).map(a => [a.title.toLowerCase(), a])), seen = new Set<string>();
   const rows = lines.map(({ l, n }) => {
     const [name = '', price = '', group = '', description = ''] = cells(l, sep), key = name.toLowerCase();
     try {
@@ -183,8 +183,8 @@ export function importArticles(s: Row, uid: string, text: string, apply: boolean
   if (fresh > free) fail(409, 'article_limit', `Die Liste enthält ${fresh} neue Artikel, Platz ist noch für ${Math.max(0, free)}.`);
   if (apply) tx(() => { for (const r of good) {
     const f = r.f!;
-    if (r.old) run('UPDATE shop_articles SET price_cents = ?, grp = ?, description = ? WHERE id = ?', f.price_cents, f.grp ?? r.old.grp, f.description ?? r.old.description, r.old.id);
-    else run('INSERT INTO shop_articles (id, shop_id, name, description, price_cents, grp, available, created_at) VALUES (?,?,?,?,?,?,1,?)', id('sa'), s.id, f.name, f.description, f.price_cents, f.grp, now());
+    if (r.old) run('UPDATE shop_products SET price_cents = ?, grp = ?, description = ?, updated_at = ? WHERE id = ?', f.price_cents, f.grp ?? r.old.grp, f.description || r.old.description, now(), r.old.id);
+    else run('INSERT INTO shop_products (id, shop_id, title, description, price_cents, grp, available, created_at, updated_at) VALUES (?,?,?,?,?,?,1,?,?)', id('sa'), s.id, f.title, f.description, f.price_cents, f.grp, now(), now());
   } });
   return { applied: apply, added: fresh, updated: good.length - fresh, errors: rows.filter(r => r.error).map(r => ({ line: r.line, name: r.name, error: r.error })) };
 }
@@ -237,8 +237,8 @@ export function registerShopExtraRoutes(app: FastifyInstance) {
     throttle('shopreserve:' + u, 15, DAY_MS, 'Du hast heute schon viel reserviert. Bitte versuche es morgen erneut.');
     const rid = id('rs');
     run(`INSERT INTO shop_reservations (id, code, shop_id, branch_id, user_id, article_id, article_name, price_cents, qty, note, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'open',?,?)`,
-      rid, code(4), s.id, branch?.id ?? null, u, a!.id, a!.name, a!.price_cents, qty, note, now(), now());
-    tellTeam(s, 'Neue Reservierung', `${qty} × ${a!.name}${branch ? `, ${branch.name}` : ''}`);
+      rid, code(4), s.id, branch?.id ?? null, u, a!.id, a!.title, a!.price_cents, qty, note, now(), now());
+    tellTeam(s, 'Neue Reservierung', `${qty} × ${a!.title}${branch ? `, ${branch.name}` : ''}`);
     return resOut(one('SELECT * FROM shop_reservations WHERE id = ?', rid)!, false);
   });
   const mineRes = (u: string) => all('SELECT * FROM shop_reservations WHERE user_id = ? ORDER BY created_at DESC LIMIT 50', u).map(r => resOut(r, false));
@@ -270,9 +270,9 @@ export function registerShopExtraRoutes(app: FastifyInstance) {
 
   /* Artikel pausieren und Liste hochladen */
   app.post('/api/shop/articles/:rid/pause', async req => {
-    const u = me(req), s = needShop(u), a = one('SELECT * FROM shop_articles WHERE id = ? AND shop_id = ?', P(req).rid, s.id) ?? fail(404, 'not_found', 'Eintrag nicht gefunden.'), pause = B(req).paused !== false;
+    const u = me(req), s = needShop(u), a = one('SELECT * FROM shop_products WHERE id = ? AND shop_id = ?', P(req).rid, s.id) ?? fail(404, 'not_found', 'Eintrag nicht gefunden.'), pause = B(req).paused !== false;
     if (!pause && a!.paused && shownArticles(s.id).length >= limitsOf(s.id).articles) fail(409, 'article_limit', `Mit ${PLANS[planOf(s.id)].name} sind ${limitsOf(s.id).articles} Artikel sichtbar. Pausiere zuerst einen anderen.`);
-    run('UPDATE shop_articles SET paused = ? WHERE id = ?', pause ? 1 : 0, a!.id);
+    run('UPDATE shop_products SET paused = ? WHERE id = ?', pause ? 1 : 0, a!.id);
     return mineOut(u);
   });
   app.post('/api/shop/import', async req => { const u = me(req), s = needShop(u); return importArticles(s, u, str(B(req), 'text', { min: 1, max: 400_000 }), B(req).apply === true); });
@@ -346,7 +346,7 @@ export function registerShopExtraRoutes(app: FastifyInstance) {
     if (one('SELECT COUNT(*) n FROM shop_staff WHERE shop_id = ?', inv!.shop_id)!.n >= limitsOf(inv!.shop_id).staff) fail(409, 'staff_limit', 'Der Laden hat gerade keinen freien Zugang.');
     tx(() => { run('INSERT INTO shop_staff (user_id, shop_id, created_at) VALUES (?,?,?)', u, inv!.shop_id, now()); run('DELETE FROM shop_invites WHERE code = ?', c); });
     const s = one('SELECT * FROM shops WHERE id = ?', inv!.shop_id)!;
-    notify(s.user_id, { type: 'shop', title: 'Neuer Zugang zu deinem Laden', body: `${inv!.name} hat die Einladung angenommen.`, link: { screen: 'shops/mine' } });
+    notify(s.owner_id, { type: 'shop', title: 'Neuer Zugang zu deinem Laden', body: `${inv!.name} hat die Einladung angenommen.`, link: { screen: 'shops/mine' } });
     return mineOut(u);
   });
   app.delete('/api/shop/staff/:uid', async req => {

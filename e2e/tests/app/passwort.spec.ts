@@ -11,7 +11,6 @@ test('Passwort zurücksetzen: Link öffnet die App, neues Passwort speichern, di
   await expect(page.getByText('Hallo Petra!').filter({ visible: true })).toBeVisible();
   await logout(page);
   await tap(page, 'Anmelden');
-  await btn(page, 'Als Kunde weiter').click();
   await btn(page, 'Passwort vergessen?').click();
   await expect(page.getByText('Passwort zurücksetzen').filter({ visible: true })).toBeVisible(); // erst nach dem Seitenwechsel ausfüllen, sonst trifft es das Feld der Anmeldung
   await fill(page, 'E-Mail', mail);

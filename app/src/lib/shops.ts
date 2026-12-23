@@ -2,11 +2,11 @@
 import { Linking } from 'react-native';
 import { isDemo, post, type BusinessInfo } from '@/lib/api';
 
-/** Läden vorerst aus: In der App steht nur „Bald“. Nur in der Demo bzw. Entwicklung einschaltbar
- *  (Gerätespeicher bringmove.preview.shops = 1) – im Live-Betrieb nie. */
+/** Läden vorerst nur Vorschau: sichtbar in Demo und Entwicklung, im Live-Betrieb nie (dort antwortet auch der Server mit 404).
+ *  Gerätespeicher bringmove.preview.shops = 0 zeigt in der Demo den Live-Zustand mit „Bald“. */
 export function shopsLive(): boolean {
   if (!isDemo() && !__DEV__) return false;
-  try { return (globalThis as any).localStorage?.getItem('bringmove.preview.shops') === '1'; } catch { return false; }
+  try { return (globalThis as any).localStorage?.getItem('bringmove.preview.shops') !== '0'; } catch { return true; }
 }
 
 export type Day = 'mo' | 'di' | 'mi' | 'do' | 'fr' | 'sa' | 'so';
@@ -20,7 +20,7 @@ export type ShopReview = { id: string; stars: number; comment: string | null; at
 export type Branch = { id: string; name: string; street: string; zip: string; city: string; hours: Hours; open: { open: boolean; label: string } | null };
 export type ShopOffer = { id: string; title: string; text: string | null; lastDay: string };
 export type ShopRules = { holdDays: number; pickupNote: string | null; deliveryFrom: number | null };
-export type Shop = ShopCard & { offers: ShopOffer[]; branches: Branch[]; rules: ShopRules; about: string | null; hours: Hours; delivery: boolean; published: boolean; articles: ShopArticle[]; posts: ShopPost[]; reviews: ShopReview[]; businessInfo: BusinessInfo | null };
+export type Shop = ShopCard & { offers: ShopOffer[]; branches: Branch[]; rules: ShopRules; about: string | null; website: string | null; hours: Hours; delivery: boolean; published: boolean; articles: ShopArticle[]; posts: ShopPost[]; reviews: ShopReview[]; businessInfo: BusinessInfo | null };
 export type ShopList = { categories: Record<string, string>; shops: ShopCard[]; ads: ShopAd[] };
 export type ShopAd = { id: string; shop: ShopCard; article: { id: string; name: string; price: number | null; image: string | null } | null };
 export type PlanId = 'free' | 'plus' | 'business';
@@ -49,6 +49,12 @@ export function byGroup(list: ShopArticle[]): [string | null, ShopArticle[]][] {
   return [...m.entries()];
 }
 export const hoursText = (r?: [string, string][]) => r?.length ? r.map(([a, b]) => `${a}–${b}`).join(' und ') : 'Geschlossen';
+/** Gleiche Tage hintereinander in einer Zeile: „Montag bis Freitag“ */
+export function hoursLines(h: Hours): { days: string; time: string }[] {
+  const out: { from: string; to: string; time: string }[] = [];
+  for (const [d, name] of DAYS) { const time = hoursText(h[d]), last = out[out.length - 1]; if (last?.time === time) last.to = name; else out.push({ from: name, to: name, time }); }
+  return out.map(x => ({ days: x.from === x.to ? x.from : `${x.from} bis ${x.to}`, time: x.time }));
+}
 /** Route in Google Maps öffnen und für die Statistik des Ladens zählen (ohne Bezug zur Person) */
 export const openRoute = (s: Pick<ShopCard, 'id' | 'street' | 'zip' | 'city'>, b?: Branch) => { const a = b ?? s; seen(s.id, 'route', b?.id);
   void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${a.street}, ${a.zip} ${a.city}`)}`); };

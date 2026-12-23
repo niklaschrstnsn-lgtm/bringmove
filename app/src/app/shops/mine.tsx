@@ -25,10 +25,11 @@ function usePic() {
 }
 
 function ProfileForm({ d }: { d: MyShop }) {
-  const s = d.shop, { run, busy, error } = useAction(), pick = usePic();
-  const [f, setF] = useState({ name: s?.name ?? d.businessName ?? '', category: s?.category ?? '', about: s?.about ?? '', delivery: d.deliveryWanted, published: s?.published ?? true });
+  const s = d.shop, { run, busy, error, setError } = useAction(), pick = usePic(), [ask, setAsk] = useState(false);
+  const [f, setF] = useState({ name: s?.name ?? d.businessName ?? '', category: s?.category ?? '', about: s?.about ?? '', website: s?.website ?? '', delivery: d.deliveryWanted, published: s?.published ?? true });
   const [hours, setHours] = useState<Hours>(s?.hours ?? {}), [logo, setLogo] = useState<Pic>({ id: d.logoId, url: d.logoUrl }), [cover, setCover] = useState<Pic>({ id: d.coverId, url: d.coverUrl });
   const save = () => run(() => put('/shop/mine', { ...f, hours, logoId: logo.id, coverId: cover.id }), { title: s ? 'Gespeichert' : 'Dein Laden ist angelegt', text: s ? undefined : 'Als Nächstes kannst du Artikel hinzufügen.' });
+  const remove = async () => { if (await run(() => del('/shop/mine'), { title: 'Laden gelöscht' })) setAsk(false); };
   return <>
     {d.limits.media ? <>
     <Pressable onPress={() => pick(setCover)} accessibilityRole="button" accessibilityLabel="Titelbild wählen" style={{ height: 150, borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft2 }}>
@@ -40,12 +41,19 @@ function ProfileForm({ d }: { d: MyShop }) {
     <Field label="Name des Ladens" value={f.name} onChangeText={name => setF({ ...f, name })} />
     <Select label="Kategorie" value={f.category} onChange={category => setF({ ...f, category })} options={Object.entries(d.categories).map(([value, label]) => ({ value, label }))} />
     <Field label="Über den Laden" value={f.about} onChangeText={about => setF({ ...f, about })} multiline placeholder="Was gibt es bei dir, was macht euch aus?" />
+    <Field label="Webseite (freiwillig)" value={f.website} onChangeText={website => setF({ ...f, website })} autoCapitalize="none" keyboardType="url" placeholder="https://" />
     <T w="bold" size={17} color={C.navy}>Öffnungszeiten</T>
     <HoursEditor value={hours} onChange={setHours} />
-    {f.category !== 'essen' && <Check on={f.delivery} onPress={() => setF({ ...f, delivery: !f.delivery })} label="Kunden dürfen Gekauftes von einem Kurier bei mir abholen lassen" />}
+    {!['food', 'bakery'].includes(f.category) && <Check on={f.delivery} onPress={() => setF({ ...f, delivery: !f.delivery })} label="Kunden dürfen Gekauftes von einem Kurier bei mir abholen lassen" />}
     <Check on={f.published} onPress={() => setF({ ...f, published: !f.published })} label="Laden anzeigen" />
-    <ErrorText>{error}</ErrorText>
+    {!ask && <ErrorText>{error}</ErrorText>}
     <Button label={s ? 'Speichern' : 'Laden anlegen'} loading={busy} disabled={!f.category || f.name.trim().length < 2} onPress={save} />
+    {s && <LinkBtn label="Laden löschen" size={14} color={C.muted} onPress={() => { setError(null); setAsk(true); }} />}
+    <Sheet visible={ask} onClose={() => { setError(null); setAsk(false); }} title="Laden löschen?" actions={<><Button label="Endgültig löschen" kind="danger" loading={busy} onPress={remove} /><Button label="Behalten" kind="outline" onPress={() => { setError(null); setAsk(false); }} /></>}>
+      <T>Profil, Artikel, Neuigkeiten, Follower und Bewertungen werden gelöscht. Das lässt sich nicht rückgängig machen.</T>
+      <T color={C.muted}>Willst du nur eine Pause? Dann schalte oben „Laden anzeigen“ aus.</T>
+      <ErrorText>{error}</ErrorText>
+    </Sheet>
   </>;
 }
 

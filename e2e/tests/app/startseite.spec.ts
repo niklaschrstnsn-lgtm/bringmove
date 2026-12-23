@@ -135,7 +135,8 @@ test('Gäste-Start als installierte Android-App läuft unten weiß aus', async (
   expect(await page.getByText('Du hast Fragen?').filter({ visible: true }).evaluate(e => getComputedStyle(e).color)).toBe('rgb(8, 18, 63)');
   expect(await page.evaluate(() => document.body.style.backgroundColor)).toBe('');
   await btn(page, 'Anmelden').click();
-  await expect(btn(page, 'Als Kunde weiter')).toBeVisible();
+  await expect(page.getByText('Schön, dass du').filter({ visible: true })).toBeVisible();
+  await expect(page.getByLabel('E-Mail').filter({ visible: true })).toBeVisible();
 });
 
 // Wunsch Eigentümer 22.12.2026: Hinweise verdecken nichts mehr und „Willkommen zurück“ entfällt

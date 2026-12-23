@@ -1,6 +1,6 @@
 /* Laden-Profil: Kopf mit Folgen und Route, Artikel, Neuigkeiten, Bewertungen, Öffnungszeiten und Impressum */
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
@@ -12,7 +12,7 @@ import { del, get, post, put } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { dmy } from '@/lib/format';
-import { byGroup, dayShort, DAYS, hoursText, openRoute, seen, shopsLive, type Shop, type ShopArticle, type ShopReview } from '@/lib/shops';
+import { byGroup, dayShort, hoursLines, openRoute, seen, shopsLive, type Shop, type ShopArticle, type ShopReview } from '@/lib/shops';
 
 type Tab = 'items' | 'news' | 'reviews' | 'info';
 
@@ -92,11 +92,12 @@ function ShopPage() {
 
       {tab === 'info' && <>
         <View style={{ gap: 6 }}><T w="bold" size={17} color={C.navy}>Öffnungszeiten</T>
-          {s.open ? DAYS.map(([d, l]) => <View key={d} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={C.navySoft}>{l}</T><T>{hoursText(s.hours[d])}</T></View>) : <T color={C.muted}>Der Laden hat noch keine Zeiten angegeben.</T>}</View>
+          {s.open ? hoursLines(s.hours).map(x => <View key={x.days} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={C.navySoft}>{x.days}</T><T>{x.time}</T></View>) : <T color={C.muted}>Der Laden hat noch keine Zeiten angegeben.</T>}</View>
         {s.street && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Adresse</T><T>{s.street}, {s.zip} {s.city}</T><Left><LinkBtn label="Route öffnen (Google Maps)" icon="pin" size={14.5} onPress={() => openRoute(s)} /></Left></View>}
         {s.branches.map(b => <View key={b.id} style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>{b.name}</T><T>{b.street}, {b.zip} {b.city}</T>
           {b.open && <T w="medium" size={14} color={b.open.open ? C.green : C.muted}>{b.open.label}</T>}
           <Left><LinkBtn label={`Route zu ${b.name}`} icon="pin" size={14.5} onPress={() => openRoute(s, b)} /></Left></View>)}
+        {s.website && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Webseite</T><Left><LinkBtn label={s.website.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')} size={14.5} onPress={() => void Linking.openURL(s.website!)} /></Left></View>}
         {s.rules.pickupNote && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Abholung</T><T>{s.rules.pickupNote}</T></View>}
         {s.businessInfo && <Impressum b={s.businessInfo} />}
         {!s.mine && <LinkBtn label="Laden melden" icon="flag" color={C.muted} size={14} onPress={() => openReport()} />}

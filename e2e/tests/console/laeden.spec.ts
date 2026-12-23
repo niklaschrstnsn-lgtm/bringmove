@@ -10,7 +10,7 @@ test('Läden: ausblenden mit Grund und wieder einblenden', async ({ page, reques
   const { devCode } = await (await request.post('/api/me/phone/send-code', { headers, data: { phone: `0151 8${tag}` } })).json();
   expect((await request.post('/api/me/phone/verify', { headers, data: { code: devCode } })).ok()).toBeTruthy();
   expect((await request.put('/api/market/business', { headers, data: { name, legalForm: 'Einzelunternehmen', street: 'Testweg 3', zip: '64283', city: 'Darmstadt', email: 'laden@e2e.test', phone: '06151 654321', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true } })).ok()).toBeTruthy();
-  const mine = await (await request.put('/api/shop/mine', { headers, data: { name, category: 'blumen', about: 'Zum Testen', hours: {}, delivery: true } })).json();
+  const mine = await (await request.put('/api/shop/mine', { headers, data: { name, category: 'flowers', about: 'Zum Testen', hours: {}, delivery: true } })).json();
   const staff = await (await request.post('/api/staff/login', { data: OWNER })).json();
   expect((await request.post(`/api/staff/market/businesses/${reg.user.id}/approve`, { headers: { authorization: 'Bearer ' + staff.token } })).ok()).toBeTruthy();
   const seen = async () => (await request.get(`/api/shops/${mine.shop.id}`)).status();
