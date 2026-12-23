@@ -51,6 +51,7 @@ import { assertMessageAllowed } from './contact.ts';
 import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
 import { openHint, registerHintRoutes } from './hints.ts';
 import { registerSupportBotRoutes, answerHandover } from './supportbot.ts';
+import { registerShopRoutes, forgetShopActivity } from './shops.ts';
 import { registerSubscriptionRoutes } from './subscription.ts';
 import { kycProvider, driverChecks } from './kyc.ts';
 import { customerCents, serviceCents } from './pricing.ts';
@@ -384,6 +385,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run('DELETE FROM order_recipients WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
       run('DELETE FROM order_details WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
       forgetCancelReasons(a.userId);
+      forgetShopActivity(a.userId); // Laden, Artikel, Folgen und Bewertungen (shops.ts)
       return forgetDocumentsOf(a.userId);
     });
     removeDocumentFiles(docFiles);
@@ -747,6 +749,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerModerationRoutes(app);
   registerHintRoutes(app);
   registerSupportBotRoutes(app);
+  registerShopRoutes(app);
   registerSubscriptionRoutes(app);
 
   /* ================= Support-Fälle ================= */

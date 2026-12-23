@@ -7,6 +7,7 @@
  * - Prüfunterlagen (Ausweis, Führerschein, Selfie) werden nur aufgezählt; die Bilder selbst gibt das Team auf Anfrage heraus.
  * - Interne Notizen des Supports gehören nicht in den Export (Art. 15 Abs. 4 / Schutz Dritter – mit Anwalt prüfen).
  */
+import { shopExport } from './shops.ts';
 import { handoversOf, topicLabel } from './supportbot.ts';
 import { sharingLog } from './location.ts';
 import { confirmationsOf } from './trade.ts';
@@ -124,6 +125,7 @@ export function exportUserData(uid: string) {
       .map(m => ({ unterhaltung: m.thread, text: m.body, am: iso(m.created_at) })),
     benachrichtigungen: all('SELECT type, title, body, read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at', uid)
       .map(n => ({ art: n.type, titel: n.title, text: n.body, gelesen: !!n.read, am: iso(n.created_at) })),
+    ...shopExport(uid),
     supportUebergaben: handoversOf(uid).map(h => ({ thema: topicLabel(h.topic), auftrag: h.order_id, dringlichkeit: h.priority, erstellt: iso(h.created_at), angenommen: h.answered_at ? iso(h.answered_at) : null })),
     supportFaelle: all('SELECT * FROM cases WHERE user_id = ? ORDER BY created_at', uid).map(c => ({
       id: c.id, art: c.type, beschreibung: c.description, auftrag: c.order_id, rueckfrage: c.question, antwort: c.answer, erstellt: iso(c.created_at),
