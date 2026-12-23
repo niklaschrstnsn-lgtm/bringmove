@@ -41,7 +41,7 @@ export default function TeamScreen() {
   return (
     <Screen header={<HeaderSub title="Team" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ gap: 4 }}>
-        <T w="extrabold" size={26} color={C.navy}>Dein Team</T>
+        <T w="bold" size={22} color={C.navy}>Dein Team</T>
         <T size={16}>Lade deine Kuriere ein und teile bestätigte Lieferfahrten auf. Angebote und Auszahlungen laufen weiter über {t.company}.</T>
       </View>
       <Info tone="grey">{`Pro Zeitfenster kannst du ${t.capacity} Lieferfahrt${t.capacity === 1 ? '' : 'en'} annehmen – eine für dich und eine für jeden einsatzbereiten Kurier.`}</Info>

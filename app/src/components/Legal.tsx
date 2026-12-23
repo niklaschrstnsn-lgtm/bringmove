@@ -21,7 +21,7 @@ import { useAction } from '@/lib/hooks';
 function TestPay({ courier }: { courier?: boolean }) {
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest?: boolean }>('/meta'), staleTime: 3600_000 });
   if (!meta.data?.paymentTest) return null;
-  return <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, backgroundColor: '#FFF6EC' }}><Icon name="warn" size={18} color={C.accent} />
+  return <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 8, backgroundColor: '#FFF6EC' }}><Icon name="warn" size={18} color={C.accent} />
     <T size={13} style={{ flex: 1 }}><T w="bold" size={13} color={C.navy}>Testzahlung: </T>{courier
       ? 'Es fließt noch kein echtes Geld. Für diese Lieferung bekommst du über BringMove keine Auszahlung.'
       : 'Es wird kein echtes Geld abgebucht, und der Kurier bekommt über BringMove noch keine Auszahlung.'}</T></View>;
@@ -38,7 +38,7 @@ export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: 
   const fees = useFees(), serviceFee = fee ?? fees.serviceFee;
   const price = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
   return (
-    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
       <View style={{ gap: 2 }}><Line label="Lieferpreis" value={money(price)} />
         <T size={13} color={C.muted}>{`Diesen Preis hat ${partner} selbst festgelegt.`}</T></View>
       <View style={{ gap: 2 }}><Line label="Servicegebühr BringMove" value={money(serviceFee)} />
@@ -56,7 +56,7 @@ export function PayoutBreakdown({ price }: { price: number }) {
   const { commissionPercent } = useFees();
   const { fee, net } = payoutFor(price, commissionPercent);
   return (
-    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
       <Line label="Lieferpreis" value={money(price)} />
       <Line label={`Provision BringMove (${commissionPercent} %)`} value={`− ${money(fee)}`} />
       <View style={{ height: 1, backgroundColor: C.line }} />
@@ -72,7 +72,7 @@ export const WITHDRAWAL_TEXT = 'Ich stimme ausdrücklich zu, dass BringMove vor 
 export function WithdrawalCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (<View style={{ gap: 8 }}>
     <T w="semibold" size={13} color={C.navy}>{CONTRACT_SENTENCE}</T>
-    <Pressable onPress={() => onChange(!on)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={WITHDRAWAL_TEXT}
+    <Pressable onPress={() => onChange(!on)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={WITHDRAWAL_TEXT}
       style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 4 }}>
       <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>
         {on && <Icon name="check" size={14} color="#fff" strokeWidth={3} />}</View>

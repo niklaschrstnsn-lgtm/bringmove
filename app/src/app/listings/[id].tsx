@@ -34,8 +34,8 @@ export default function ListingDetail() {
         <LinkBtn label={token ? 'Kurier anschreiben' : 'Anmelden und Kurier anschreiben'} onPress={contact} />
       </View> : undefined}>
       {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: '#EEF1F6' }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
-      <T w="extrabold" size={26} color={C.navy}>{l.title}</T>
-      <View style={{ gap: 2 }}><T w="extrabold" size={32} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{`Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
+      <T w="bold" size={22} color={C.navy}>{l.title}</T>
+      <View style={{ gap: 2 }}><T w="bold" size={24} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{`Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
       {!l.bookable && <Info tone="grey">Dieses Angebot ist gerade nicht buchbar.</Info>}
       <Card padded><ProviderRow l={l} /></Card>
       {!!l.description && <T size={16}>{l.description}</T>}

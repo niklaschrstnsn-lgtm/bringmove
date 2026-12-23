@@ -19,7 +19,7 @@ export default function JoinCompany() {
   return (
     <Screen header={<HeaderSub title="Einladungscode" />} footer={<Button label="Team beitreten" loading={busy} disabled={code.trim().length < 6} onPress={join} />}>
       <View style={{ gap: 4 }}>
-        <T w="extrabold" size={26} color={C.navy}>Für ein Unternehmen fahren</T>
+        <T w="bold" size={22} color={C.navy}>Für ein Unternehmen fahren</T>
         <T size={16}>Hat dir ein Transportunternehmen einen Code geschickt? Gib ihn hier ein.</T>
       </View>
       <Field icon="users" label="Einladungscode" value={code} onChangeText={v => setCode(v.toUpperCase())} autoCapitalize="none" placeholder="8 Zeichen" />

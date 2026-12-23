@@ -47,7 +47,7 @@ function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Logo height={34} />
         <View style={{ gap: 6 }}>
-          <T w="extrabold" size={28} color={C.navy}>Registrierung abschließen</T>
+          <T w="bold" size={22} color={C.navy}>Registrierung abschließen</T>
           <T size={16}>{open.email && open.phone ? 'Bestätige deine E-Mail-Adresse und deine Handynummer, dann kann es losgehen.' : open.email ? 'Bestätige noch deine E-Mail-Adresse, dann kann es losgehen.' : 'Bestätige noch deine Handynummer, dann kann es losgehen.'}</T>
         </View>
         <Card padded>

@@ -22,7 +22,7 @@ function Searches() {
       {!list.data ? <Loading /> : list.data.length === 0
         ? <Empty icon="bell" title="Noch keine Suchaufträge" text="Such im Marktplatz nach etwas und tippe auf „Suche speichern“." />
         : list.data.map(s => (
-          <View key={s.id} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 14, gap: 10 }}>
+          <View key={s.id} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 14, gap: 10 }}>
             <Pressable onPress={() => router.push(`/market?search=${s.id}`)} accessibilityRole="button" accessibilityLabel={`Suchauftrag ${s.name} öffnen${s.newCount ? `, ${s.newCount} neu` : ''}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ flex: 1, gap: 4 }}>

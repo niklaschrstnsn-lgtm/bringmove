@@ -23,7 +23,7 @@ export function ModePicker({ value, onChange }: { value: Mode[]; onChange: (v: M
     const on = value.includes(m);
     return <Pressable key={m} accessibilityRole="button" accessibilityLabel={MODE_LABEL[m]} accessibilityState={{ selected: on }}
       onPress={() => onChange(on ? value.filter(x => x !== m) : MODES.filter(x => x === m || value.includes(x)))}
-      style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#F2F6FF' : '#fff' }}>
+      style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: 10, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#F2F6FF' : '#fff' }}>
       <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : C.soft }}>
         <Icon name={MODE_ICON[m]} size={24} color={on ? '#fff' : C.navy} /></View>
       <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{MODE_LABEL[m]}</T><T size={14}>{MODE_HINT[m]}</T></View>

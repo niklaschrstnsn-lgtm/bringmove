@@ -12,7 +12,7 @@ export default function Selfie() {
   const { run, busy } = useAction(); const { showToast } = useSession(); const [local, setLocal] = useState<string>();
   return (
     <Screen header={<HeaderSub title="Live-Selfie" />}>
-      <T w="extrabold" size={30} color={C.navy}>Live-Selfie</T><T size={17}>Halte dein Gesicht in den Rahmen und schau in die Kamera.</T>
+      <T w="bold" size={22} color={C.navy}>Live-Selfie</T><T size={17}>Halte dein Gesicht in den Rahmen und schau in die Kamera.</T>
       <SelfieFrame local={local} />
       <Button label="Selfie aufnehmen" loading={busy} onPress={async () => {
         const up = await run(() => pickAndUpload('camera', true, false, true)); if (!up) return; setLocal(up.local);

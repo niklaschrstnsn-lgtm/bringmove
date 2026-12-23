@@ -1,8 +1,8 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
- * Entwurf des Eigentümers (21.12.2026): Kopf mit Darmstadt-Bild (Logo, Glocke, Profil, „Hallo …!“) · Suchfeld „Was soll
- * transportiert werden?“ (öffnet die Anfrage mit dieser Bezeichnung) · nächste Aufgabe · laufende Aufträge ·
- * „Schnell. Sicher. Lokal.“ · Sicherheit · Kurier-Angebote durchstöbern · „Bald“-Bereiche · Start-Region.
+ * Vorlage des Eigentümers (23.12.2026): weiße Kopfzeile, schmales Darmstadt-Foto, nächste Aufgabe und laufende Aufträge,
+ * Suchfeld und Liste „Transport anfragen“ (öffnet immer dieselbe Anfrage), darunter Sicherheit, Kurier-Angebote,
+ * „Bald“-Bereiche und Start-Region als ruhige Listen.
  */
 import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
@@ -11,12 +11,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import type { IconName } from './Icon';
 import { Soon } from './Soon';
-import { FadeIn } from './anim';
 import { DraftCard } from './DraftCard';
 import { RunningOrders } from './Start';
-import { CARD_KUNDE, HOME_BG, HOME_SHADOW, HomeHero, PromoCard, TrustCard } from './HomeHero';
+import { HOME_BG, HomeHero, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
-import { C, F } from '@/lib/theme';
+import { C, F, R } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { useNow, useOrders } from '@/lib/hooks';
@@ -28,7 +27,7 @@ export function MarketEntry() {
   const { me } = useSession();
   return (
     <Card onPress={() => router.navigate(marketPath(me) as any)} accessibilityLabel="Marktplatz" style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} color={C.blue} /></View>
+      <Icon name="tag" size={22} color={C.blue} />
       <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Marktplatz</T><T size={13.5} color={C.muted}>Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung</T></View>
       <Icon name="right" size={20} />
     </Card>
@@ -41,7 +40,7 @@ export function ListingsPreview() {
   const list = q.data ?? [];
   const entry = (
     <Card onPress={() => router.push('/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+      <Icon name="truck" size={22} color={C.blue} />
       <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Kurier-Angebote durchstöbern</T><T size={13.5} color={C.muted}>{`${list.length ? `${list.length} Angebot${list.length === 1 ? '' : 'e'} – ` : ''}Preise von Kurieren direkt buchen oder anschreiben`}</T></View>
       <Icon name="right" size={20} />
     </Card>
@@ -50,7 +49,7 @@ export function ListingsPreview() {
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <T w="bold" size={19} color={C.navy}>Kurier-Angebote durchstöbern</T>
+        <T w="bold" size={17} color={C.navy}>Kurier-Angebote durchstöbern</T>
         {list.length > 2 && <T w="semibold" size={14} color={C.blue} onPress={() => router.push('/listings')}>Alle {list.length} anzeigen</T>}
       </View>
       {list.slice(0, 2).map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}
@@ -99,38 +98,62 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) {
   const [text, setText] = useState('');
   const go = () => { onBook(text.trim()); setText(''); };
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 24, minHeight: 72, paddingLeft: 18, paddingRight: 12 }, HOME_SHADOW]}>
-      <Icon name="search" size={26} color={C.blue} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: R.field, borderWidth: 1, borderColor: C.lineStrong, minHeight: 52, paddingLeft: 12, paddingRight: 4 }}>
+      <Icon name="search" size={20} color={C.navySoft} />
       <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={80} placeholder="Was soll transportiert werden?" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
         style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
-        style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
-        <Icon name="arrow" size={24} color="#fff" />
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 6, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
+        <Icon name="arrow" size={20} color="#fff" />
       </Pressable>
     </View>
   );
 }
 
-/** Kachel „Bald verfügbar“ (grau, nicht antippbar) – der Marktplatz ist mit marketLive() nutzbar */
-function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }) {
-  const box = { flex: 1, minWidth: 0, minHeight: 92, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 5, paddingVertical: 8, paddingHorizontal: 2 };
-  const body = <><Icon name={icon} size={25} color={onPress ? C.blue : C.greyText} /><T w="bold" size={12.5} color={onPress ? C.navy : C.greyText} center numberOfLines={1} style={{ letterSpacing: -0.2 }}>{label}</T>{!onPress && <Soon />}</>;
-  if (!onPress) return <View accessibilityLabel={`${label} – bald verfügbar`} style={[box, { backgroundColor: C.greyBg }]}>{body}</View>;
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [box, { backgroundColor: '#fff' }, pressed && { opacity: 0.8 }]}>{body}</Pressable>;
+/** Einstieg in die Transportanfrage: jede Zeile öffnet dieselbe Anfrage, passend vorausgewählt (?art=…, siehe request.tsx) */
+const KINDS: { art: string; label: string; icon: IconName }[] = [
+  { art: 'einzeln', label: 'Einzelnen Gegenstand', icon: 'box' },
+  { art: 'moebel', label: 'Möbel transportieren', icon: 'sofa' },
+  { art: 'mehrere', label: 'Mehrere Gegenstände', icon: 'grid' },
+  { art: 'waren', label: 'Waren abholen lassen', icon: 'store' },
+  { art: 'privat', label: 'Zwischen Privatpersonen', icon: 'users' },
+  { art: 'sonstiges', label: 'Sonstiger Transport', icon: 'more' },
+];
+function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
+  const row = (key: string, icon: IconName, label: string, art: string | undefined, head = false) => (
+    <Pressable key={key} onPress={() => onOpen(art)} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: head ? 58 : 50, paddingHorizontal: 14, backgroundColor: pressed ? C.soft2 : '#fff' }, !head && { borderTopWidth: 1, borderTopColor: C.line }]}>
+      <Icon name={icon} size={head ? 26 : 22} color={C.blue} />
+      <T w={head ? 'bold' : 'medium'} size={head ? 17 : 15.5} color={C.navy} style={{ flex: 1 }}>{label}</T>
+      <Icon name="right" size={18} color={C.navySoft} />
+    </Pressable>
+  );
+  return <View style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, overflow: 'hidden' }}>
+    {row('alle', 'truck', 'Transport anfragen', undefined, true)}
+    {KINDS.map(k => row(k.art, k.icon, k.label, k.art))}
+  </View>;
+}
+
+/** Weitere Bereiche: „Bald“ ist nicht antippbar – der Marktplatz ist mit marketLive() nutzbar */
+function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; onPress?: () => void; first?: boolean }) {
+  const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, minHeight: 48, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line };
+  const body = <><Icon name={icon} size={20} color={onPress ? C.blue : C.greyText} /><T w="medium" size={15} color={onPress ? C.navy : C.greyText} style={{ flex: 1 }}>{label}</T>{onPress ? <Icon name="right" size={18} color={C.navySoft} /> : <Soon />}</>;
+  if (!onPress) return <View accessibilityLabel={`${label} – bald verfügbar`} style={box}>{body}</View>;
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [box, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable>;
 }
 
 function Tiles() {
   const { me } = useSession();
   return (
-    <View style={{ gap: 10 }}>
-      <T w="bold" size={19} color={C.navy}>Mehr bei BringMove</T>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Tile icon="store" label="Marktplatz" onPress={marketLive() ? () => router.navigate(marketPath(me) as any) : undefined} />
+    <View style={{ gap: 8 }}>
+      <T w="bold" size={17} color={C.navy}>Mehr bei BringMove</T>
+      <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>
+        <Tile first icon="store" label="Marktplatz" onPress={marketLive() ? () => router.navigate(marketPath(me) as any) : undefined} />
         <Tile icon="tag" label="Shops" />
         <Tile icon="wrench" label="Montage" />
         <Tile icon="star" label="Services" />
       </View>
-      <T size={12.5} color={C.muted}>Ab- und Aufbau von Möbeln kannst du heute schon beim Transport dazubuchen.</T>
+      <T size={13} color={C.muted}>Ab- und Aufbau von Möbeln kannst du heute schon beim Transport dazubuchen.</T>
     </View>
   );
 }
@@ -138,10 +161,10 @@ function Tiles() {
 /** Start-Region: Pilot in Darmstadt, Warteliste bundesweit */
 function Region() {
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
-      <Icon name="pin" size={24} color={C.blue} />
-      <View style={{ flex: 1 }}><T size={12.5} w="semibold" color={C.muted}>Start-Region</T><T w="bold" size={16} color={C.navy}>Darmstadt</T><T size={13} color={C.muted}>Hier starten wir zuerst. Weitere Städte folgen.</T></View>
-    </Card>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <Icon name="pin" size={20} color={C.blue} />
+      <View style={{ flex: 1 }}><T size={13} color={C.muted}>Start-Region</T><T w="semibold" size={15} color={C.navy}>Darmstadt</T><T size={13} color={C.muted}>Hier starten wir zuerst. Weitere Städte folgen.</T></View>
+    </View>
   );
 }
 
@@ -152,18 +175,18 @@ export function CustomerHome() {
   const now = useNow(60_000);
   const [driverInfo, setDriverInfo] = useState(false);
   if (!me) return null;
-  const book = (title = '') => {
+  const open = (params?: { title?: string; art?: string }) => {
     const pathname = me.registration.done < me.registration.steps ? '/customer/verify' as const : '/customer/request' as const;
-    router.push(title ? { pathname, params: { title } } : pathname);
+    router.push(params ? { pathname, params } : pathname);
   };
+  const book = (title = '') => open(title ? { title } : undefined);
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
 
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
-      <HomeHero title={`Hallo ${me.firstName}!`} sub="Was möchtest du transportieren lassen?" profile="/customer/profile" />
-      <View style={{ marginTop: -40, paddingHorizontal: 18, gap: 18 }}>
-        <RequestSearch onBook={book} />
+      <HomeHero title={`Hallo ${me.firstName}!`} slogan="Schnell. Sicher. Lokal." sub="Finde den passenden Kurier in deiner Nähe." profile="/customer/profile" />
+      <View style={{ marginTop: 16, paddingHorizontal: 18, gap: 18 }}>
         <DraftCard />
 
         {me.registration.done < me.registration.steps && (
@@ -177,11 +200,11 @@ export function CustomerHome() {
         <NextTask active={running} unrated={unrated} />
         {!!running.length && <RunningOrders orders={running} />}
 
-        <FadeIn delay={60}>
-          <PromoCard image={CARD_KUNDE} ratio={900 / 211} title="Schnell. Sicher. Lokal." text="Finde den passenden Kurier in deiner Nähe.">
-            <Button label="Transport anfragen" onPress={() => book()} />
-          </PromoCard>
-        </FadeIn>
+        <View style={{ gap: 10 }}>
+          <T w="bold" size={17} color={C.navy}>Was möchtest du transportieren lassen?</T>
+          <RequestSearch onBook={book} />
+          <RequestList onOpen={art => open(art ? { art } : undefined)} />
+        </View>
         <TrustCard title="Deine Daten sind sicher" />
         <ListingsPreview />
         <Tiles />

@@ -36,7 +36,7 @@ export default function PayoutAccount() {
     <Screen header={<HeaderSub title="Auszahlungskonto" />} footer={<>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={e.data?.account ? 'Konto ändern' : 'Konto verbinden'} disabled={missing.length > 0} loading={busy} onPress={save} /></>}>
       {e.data?.account && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><IconFill name="ok" size={26} color={C.green} />
         <View style={{ flex: 1 }}><T w="bold" color={C.navy}>Verbunden: {e.data.account.iban}</T><T size={13} color={C.muted}>{e.data.account.holder}</T></View></Card>}
-      <T w="extrabold" size={28} color={C.navy}>{e.data?.account ? 'Neues Konto hinterlegen' : 'Bankkonto verbinden'}</T>
+      <T w="bold" size={22} color={C.navy}>{e.data?.account ? 'Neues Konto hinterlegen' : 'Bankkonto verbinden'}</T>
       <T size={16}>Dein Verdienst wird per SEPA-Überweisung auf dieses Konto ausgezahlt.</T>
       <Field icon="user" label="Kontoinhaber" value={holder} onChangeText={setHolder} autoCapitalize="words" />
       <Field icon="card" label="IBAN" value={fmt(iban)} onChangeText={v => setIban(v.slice(0, 42))} autoCapitalize="none" placeholder="DE00 0000 0000 0000 0000 00" error={ibanErr} />

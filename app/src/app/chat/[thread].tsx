@@ -54,21 +54,21 @@ export default function Chat() {
         right={canReport ? <Pressable onPress={() => { setError(null); setReport(true); }} accessibilityRole="button" accessibilityLabel="Gesprächspartner melden" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="flag" size={21} color={C.muted} /></Pressable> : undefined} /></View>
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
         {(msgs.data ?? []).map(m => m.system
-          ? <View key={m.id} style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 }}><T size={12.5} color={C.muted} center>{m.body}</T></View>
+          ? <View key={m.id} style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 5 }}><T size={12.5} color={C.muted} center>{m.body}</T></View>
           : <View key={m.id} style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 18, borderBottomRightRadius: m.mine ? 6 : 18, borderBottomLeftRadius: m.mine ? 18 : 6, paddingHorizontal: 13, paddingVertical: 9 }}>
               <T color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>)}
         {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>Schreib die erste Nachricht.</T>}
-        {reported && <View accessibilityRole="alert" style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}><T size={13} color={C.navy} center>Gemeldet – danke! Unser Team prüft den Chat. Antworte nicht auf Bitten um Vorkasse oder fremde Bezahllinks.</T></View>}
+        {reported && <View accessibilityRole="alert" style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T size={13} color={C.navy} center>Gemeldet – danke! Unser Team prüft den Chat. Antworte nicht auf Bitten um Vorkasse oder fremde Bezahllinks.</T></View>}
       </ScrollView>
       <ToastView footer />
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
         {canWrite ? <>
-          {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
-          {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 12, padding: 10 }}>
+          {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
+          {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 8, padding: 10 }}>
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()} returnKeyType="send"
-              style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+              style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             <Pressable onPress={() => send()} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden"><Icon name="send" size={20} color="#fff" /></Pressable>
           </View>
         </> : <T size={13} color={C.muted} center>Dieser Chat ist abgeschlossen.</T>}

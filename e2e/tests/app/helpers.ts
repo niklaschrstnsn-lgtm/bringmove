@@ -189,8 +189,6 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
   await fill(page, 'Bezeichnung', title);
   if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
   if (opts.size) { await page.getByRole('button', { name: /Größe \(ca\.\)/ }).filter({ visible: true }).first().click(); await page.getByText(opts.size).last().click(); }
-  if (opts.helpers) await tap(page, `${opts.helpers} Helfer`);
-  if (opts.assembly) await btn(page, opts.assembly).click();
   if (opts.vehicle) await btn(page, opts.vehicle).click(); // Fahrzeug auswählen (ab Größe Mittel)
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 2 von 4').filter({ visible: true })).toBeVisible();
@@ -209,8 +207,11 @@ export async function fillRequest(page: Page, title: string, opts: { helpers?: 0
     await fill(page, 'Name des Empfängers', opts.recipient.name);
     await fill(page, 'E-Mail des Empfängers', opts.recipient.email);
   }
-  if (opts.express) await page.getByText(/^Sofort – Abholung und Lieferung/).filter({ visible: true }).click(); // Sofort-Transport statt Zeitfenster
+  if (opts.express) await page.getByRole('radio', { name: 'Soforttransport' }).filter({ visible: true }).click(); // Sofort-Transport statt Zeitfenster
   else { await tap(page, 'Morgen'); await pickSlot(page); }
+  // Zusatzleistungen
+  if (opts.helpers) await tap(page, `${opts.helpers} Helfer`);
+  if (opts.assembly) await btn(page, opts.assembly).click();
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
 }

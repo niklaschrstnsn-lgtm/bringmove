@@ -35,7 +35,7 @@ export default function RideComplete() {
       <Confetti width={width} height={height} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 20, justifyContent: 'center', gap: 6, paddingVertical: 12 }}>
         <SuccessCheck size={height < 720 ? 80 : 104} />
-        <FadeIn delay={500}><T w="extrabold" size={30} color={C.navy} center style={{ letterSpacing: -0.6, lineHeight: 36 }}>Lieferfahrt abgeschlossen!</T></FadeIn>
+        <FadeIn delay={500}><T w="bold" size={22} color={C.navy} center>Lieferfahrt abgeschlossen!</T></FadeIn>
         <FadeIn delay={620}><T size={16} color={C.muted} center>{o.title} · {short(o.pickup.district)} → {short(o.drop.district)}</T></FadeIn>
         <FadeIn delay={800} style={{ alignSelf: 'stretch', marginTop: 18 }}>
           <Card padded style={{ alignItems: 'center', gap: 4 }}>
@@ -48,7 +48,7 @@ export default function RideComplete() {
           </Card>
         </FadeIn>
         {week.data && <FadeIn delay={1100} style={{ alignSelf: 'stretch' }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 16, padding: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}>
             <IconFill name="info" size={22} /><T style={{ flex: 1 }}>Diese Woche: <T w="bold">{money(week.data.week.total)}</T> aus {week.data.week.rides} Lieferfahrt{week.data.week.rides === 1 ? '' : 'en'}</T></View>
         </FadeIn>}
         <FadeIn delay={1250} style={{ alignItems: 'center', gap: 6, marginTop: 10 }}>

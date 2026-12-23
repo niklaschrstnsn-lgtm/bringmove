@@ -37,25 +37,26 @@ export default function Offers() {
   };
   return (
     <Screen header={<HeaderSub title="Kurierangebote" />}>
-      <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={order.image} size={104} />
-        <View style={{ flex: 1, gap: 6 }}><T w="bold" size={19} color={C.navy}>{order.title}</T><T>{order.pickup.district} →{'\n'}{order.drop.district}</T>
-          <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={16} /><T size={14} style={{ flex: 1 }}>{order.window.label}</T></View></View></Card>
+      <View style={{ flexDirection: 'row', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.line }}><Thumb uri={order.image} size={72} />
+        <View style={{ flex: 1, gap: 3 }}><T w="bold" size={17} color={C.navy}>{order.title}</T><T>{order.pickup.district} →{'\n'}{order.drop.district}</T>
+          <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={16} /><T size={14} style={{ flex: 1 }}>{order.window.label}</T></View></View></View>
       {order.status !== 'open' ? <Info>Für diese Anfrage wurde bereits ein Angebot angenommen.</Info>
         : !list.length ? <><Empty icon="users" title="Noch keine Angebote" text={'Kuriere in deiner Nähe wurden informiert.\nNeue Angebote erscheinen hier.'} /><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Kurier ein Angebot macht." /></>
         : <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={19} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={17} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
           {list.map((f, i) => (
             <Card key={f.id} style={{ padding: 14, gap: 12 }}>
-              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
                 <Avatar initials={f.driver.initials} uri={f.driver.avatarUrl} />
-                <View style={{ flex: 1, gap: 3 }}><T w="bold" size={18} color={C.navy}>{f.driver.name}</T>
+                <View style={{ flex: 1, gap: 3 }}><T w="bold" size={16} color={C.navy}>{f.driver.name}</T>
                   {f.driver.company && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name="truck" size={15} color={C.blue} /><T w="semibold" size={13} color={C.blue}>{f.driver.company}</T></View>}
-                  <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Lieferungen</T></Pressable>
-                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><Icon name={MODE_ICON[f.mode ?? 'car']} size={15} color={C.muted} /><T size={13} color={C.muted}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}> · Günstigstes Angebot</T>}</View></View>
-                <View style={{ alignItems: 'flex-end' }}><T w="extrabold" size={24} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
+                  <Pressable accessibilityRole="button" onPress={() => router.push(`/reviews/${f.driver.id}`)} style={{ gap: 2 }}><Stars value={f.driver.rating ?? 0} size={15} /><T size={14}>{f.driver.rating ? rating(f.driver.rating) : 'Neu'} · {f.driver.rides} Lieferungen</T></Pressable>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}><T w="bold" size={20} color={C.navy}>{money(f.deliveryPrice ?? f.price)}</T>
                   {f.kind && <T w="semibold" size={12.5} color={f.kind === 'counter' ? C.muted : C.green}>{f.kind === 'accept' ? 'Zu deinem Wunschpreis' : 'Gegenangebot'}</T>}
                   {!!f.helpers && <T w="semibold" size={13} color={C.navy}>{helpersIncl(f.helpers)}</T>}</View>
               </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}><Icon name={MODE_ICON[f.mode ?? 'car']} size={18} color={C.navySoft} /><T size={14} color={C.navySoft}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="bold" size={13} color={C.green}>Günstigstes Angebot</T>}</View>
               {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
               {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
               <Button label="Angebot wählen" onPress={() => setPick(f)} />

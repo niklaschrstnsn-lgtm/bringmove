@@ -1,5 +1,5 @@
 /* Tab-Leiste.
- * Kunden: Start · Aufträge · großer Mittelknopf „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
+ * Kunden: Start · Aufträge · Mittelknopf „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
  * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
  * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz/Dienstleistungen „Bald“).
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
@@ -57,10 +57,10 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
         if (i === 2) {
           const idle = role === 'driver' && (midIdle || off) && !on;
           return (
-            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', marginTop: -20, gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
-              <View style={[{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue, shadowColor: C.navy, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 4 },
-                idle && { backgroundColor: '#fff', borderWidth: 2, borderColor: off ? '#DDE2EC' : '#C8D0E2', shadowOpacity: 0 }]}>
-                <Icon name={it.icon} size={30} color={idle ? (off ? C.disabled : C.navySoft) : '#fff'} />
+            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
+              <View style={[{ width: 36, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue },
+                idle && { backgroundColor: '#fff', borderWidth: 1.5, borderColor: off ? '#DDE2EC' : '#C8D0E2' }]}>
+                <Icon name={it.icon} size={20} color={idle ? (off ? C.disabled : C.navySoft) : '#fff'} />
               </View>
               <T w={idle ? 'medium' : 'semibold'} size={12.5} color={off ? C.disabled : idle ? C.navySoft : C.navy} center style={{ lineHeight: 15 }}>{it.label}</T>
             </Pressable>
@@ -73,7 +73,6 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
             <T w={on ? 'bold' : 'semibold'} size={12.5} color={color} numberOfLines={1} style={{ letterSpacing: -0.2 }}>{it.label}</T>
-            <View style={{ height: 3, width: 44, borderRadius: 2, backgroundColor: on ? C.blue : 'transparent' }} />
           </Pressable>
         );
       })}
@@ -95,22 +94,19 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
 }
 
 function Choice({ icon, title, text, main, soon, onPress }: { icon: IconName; title: string; text: string; main?: boolean; soon?: boolean; onPress?: () => void }) {
+  const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line };
   if (soon) return (
-    <View accessibilityLabel={`${title} – bald verfügbar`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: C.line, backgroundColor: C.greyBg }}>
-      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><Icon name={icon} size={24} color={C.greyText} /></View>
-      <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.greyText}>{title}</T><T size={13.5} color={C.greyText}>{text}</T></View>
+    <View accessibilityLabel={`${title} – bald verfügbar`} style={row}>
+      <Icon name={icon} size={22} color={C.greyText} />
+      <View style={{ flex: 1 }}><T w="semibold" size={15.5} color={C.greyText}>{title}</T><T size={13.5} color={C.greyText}>{text}</T></View>
       <Soon />
     </View>
   );
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: main ? 16 : 14, borderRadius: 18, borderWidth: main ? 0 : 1, borderColor: C.line, backgroundColor: main ? C.navy : '#fff' }, pressed && { opacity: 0.8 }]}>
-      <View style={{ width: main ? 50 : 44, height: main ? 50 : 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: main ? C.blue : C.soft }}><Icon name={icon} size={26} color={main ? '#fff' : C.blue} /></View>
-      <View style={{ flex: 1, gap: 3 }}>
-        {main && <T w="bold" size={11.5} color={C.accent} style={{ letterSpacing: 0.6 }}>HAUPTFUNKTION</T>}
-        <T w="bold" size={main ? 18 : 16} color={main ? '#fff' : C.navy}>{title}</T><T size={14} color={main ? '#DCE3F5' : C.muted}>{text}</T>
-      </View>
-      <Icon name="right" size={20} color={main ? '#fff' : C.navySoft} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [row, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={main ? 26 : 22} color={C.blue} />
+      <View style={{ flex: 1 }}><T w="bold" size={main ? 17 : 15.5} color={C.navy}>{title}</T><T size={13.5} color={C.muted}>{text}</T></View>
+      <Icon name="right" size={18} color={C.navySoft} />
     </Pressable>
   );
 }

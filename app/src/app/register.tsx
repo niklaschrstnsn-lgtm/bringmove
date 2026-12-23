@@ -101,7 +101,7 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
       {opts.map(o => {
         const on = kind === o.k;
         return (
-          <Pressable key={o.k} onPress={() => onPick(o.k)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label}
+          <Pressable key={o.k} onPress={() => onPick(o.k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
             style={{ flex: 1, height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: on ? C.blue : 'transparent' }}>
             <Icon name={o.icon} size={23} color={on ? '#fff' : C.navy} />
             <T w="semibold" size={16.5} color={on ? '#fff' : C.navy}>{o.label}</T>
@@ -196,7 +196,7 @@ export default function Register() {
         <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <T size={13.5} color={C.muted}>Weitere Kontoarten:</T>
-          <Pressable onPress={() => setKind('company')} accessibilityRole="radio" accessibilityState={{ checked: company }} accessibilityLabel="Als Transportunternehmen"
+          <Pressable onPress={() => setKind('company')} accessibilityRole="radio" accessibilityState={{ checked: company }} aria-checked={company} accessibilityLabel="Als Transportunternehmen"
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: company ? C.blue : '#D5DEEF', backgroundColor: company ? C.soft : '#fff' }}>
             <Icon name="truck" size={17} color={company ? C.blue : C.navy} /><T w="semibold" size={13.5} color={company ? C.blue : C.navy}>Transportunternehmen</T>
           </Pressable>
