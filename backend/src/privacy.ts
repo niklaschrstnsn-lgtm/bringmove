@@ -22,6 +22,7 @@ import { needOut } from './vehicleneed.ts';
 import { expressOut } from './express.ts';
 import { recipientOut } from './recipients.ts';
 import { detailsOut } from './details.ts';
+import { cancelReasonsBy } from './cancelreasons.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { marketExport } from './market.ts';
 import { businessExport } from './business.ts';
@@ -110,6 +111,7 @@ export function exportUserData(uid: string) {
     auftraegeAlsFahrer: asDriver.map(o => ({
       ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),
     })),
+    stornogruende: cancelReasonsBy(uid),
     angebote: all('SELECT f.order_id, f.price_cents, f.helpers, f.status, f.created_at, o.title FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? ORDER BY f.created_at', uid)
       .map(f => ({ auftrag: f.order_id, gegenstand: f.title, preis: euro(f.price_cents), helfer: f.helpers, status: f.status, am: iso(f.created_at) })),
     festpreisAngebote: all('SELECT * FROM listings WHERE driver_id = ? ORDER BY created_at', uid)

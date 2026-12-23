@@ -12,15 +12,15 @@ import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Order } from '@/lib/api';
 import { hm, money, carryShort, carryLong, isoDate, nb } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
+import { DRIVER_REASONS } from '@/lib/reasons';
 
-const REASONS = ['Fahrzeug defekt', 'Krankheit / Notfall', 'Gegenstand passt nicht', 'Sonstiges'];
 export default function Ride() {
   const { me } = useSession();
   const q = useQuery({ queryKey: ['ride'], queryFn: () => get<{ ride: Order | null }>('/driver/ride'), refetchInterval: 5000 });
   const r = q.data?.ride;
   const today = !!r && (r.status !== 'confirmed' || r.window.date <= isoDate());
   const { run, busy } = useAction();
-  const [cancel, setCancel] = useState(false); const [reason, setReason] = useState(REASONS[0]);
+  const [cancel, setCancel] = useState(false); const [reason, setReason] = useState<string | null>(null);
   const header = <HeaderMain role="driver" />;
   if (q.isLoading) return <Screen header={header}><Loading /></Screen>;
   if (!r) return <Screen header={header}><Empty icon="wheel" title="Keine aktive Lieferfahrt" text={me?.employer ? `Sobald dir ${me.employer.name} eine Lieferfahrt zuteilt, findest du sie hier.` : 'Sobald ein Kunde dein Angebot annimmt, findest du die Lieferfahrt hier.'}>{!me?.employer && <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} style={{ alignSelf: 'stretch', marginTop: 10 }} />}</Empty></Screen>;
@@ -78,9 +78,10 @@ export default function Ride() {
         {r.status === 'in_transit' && <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-dropoff`))) router.push(`/driver/drop/${r.id}`); }} />}
         {actions}
       </>}
-      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Lieferfahrt stornieren?" actions={<><Button label="Lieferfahrt stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Lieferfahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
+      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Lieferfahrt stornieren?" actions={<><Button label="Lieferfahrt stornieren" kind="danger" disabled={!reason} loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Lieferfahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); setReason(null); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Die Anfrage wird für den Kunden wieder geöffnet, und er kann ein anderes Angebot wählen.</T>
-        {REASONS.map(x => <Radio key={x} label={x} on={reason === x} onPress={() => setReason(x)} />)}
+        <View style={{ marginTop: 4 }}><T w="semibold" color={C.navy}>Bitte wähle einen Grund</T><T size={13.5} color={C.muted}>Der Kunde und unser Team sehen ihn.</T></View>
+        <View accessibilityRole="radiogroup">{DRIVER_REASONS.map(x => <Radio key={x.key} label={x.label} on={reason === x.key} onPress={() => setReason(x.key)} />)}</View>
       </Sheet>
     </Screen>
   );

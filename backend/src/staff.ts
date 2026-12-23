@@ -31,6 +31,7 @@ import { needOut } from './vehicleneed.ts';
 import { expressOut } from './express.ts';
 import { recipientOut } from './recipients.ts';
 import { detailsOut } from './details.ts';
+import { cancelReasonsOf, cancelReasonStats } from './cancelreasons.ts';
 import { createToken, consumeToken, sendSafe, templates, deviceLabel } from './email.ts';
 
 export type StaffRole = 'owner' | 'admin' | 'support' | 'viewer';
@@ -576,7 +577,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const rating = one(`SELECT ROUND(AVG(stars), 2) avg, COUNT(*) n FROM ratings WHERE from_role = 'customer' AND created_at >= ?`, since)!;
     const offers = one(`SELECT COUNT(*) n, COUNT(DISTINCT order_id) o FROM offers WHERE created_at >= ?`, since)!;
     return {
-      days, series: list,
+      days, series: list, cancelReasons: cancelReasonStats(since),
       totals: {
         created: sum('created'), delivered, cancelled, revenue: sum('revenue'), fee: sum('fee'),
         avgPrice: delivered ? Math.round(sum('revenue') / delivered * 100) / 100 : null,
@@ -619,6 +620,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       express: expressOut(o!.id),
       recipient: recipientOut(o!.id),
       details: detailsOut(o!.id, { full: true }),
+      cancelReasons: cancelReasonsOf(o!.id),
       events: all('SELECT text, created_at at FROM order_events WHERE order_id = ? ORDER BY id', o!.id),
       offers: all('SELECT driver_id, price_cents, status, created_at FROM offers WHERE order_id = ? ORDER BY created_at', o!.id).map(f => ({ driver: name(f.driver_id), priceCents: f.price_cents, status: f.status, at: f.created_at })),
       tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };

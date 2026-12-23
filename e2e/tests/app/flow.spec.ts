@@ -100,7 +100,15 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await expect(page.getByText('Lieferfahrt abgeschlossen!').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('52,00 €', { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('−4,16 €').filter({ visible: true }).first()).toBeVisible(); // 8 % Provision
+  // Kurier bewertet: Sterne, freiwillige Punkte (Lob ab 4, Kritik bis 3 Sterne), erst der Knopf sendet ab
+  await page.getByRole('button', { name: '2 Sterne' }).last().click();
+  await expect(btn(page, 'Angaben stimmten nicht')).toBeVisible();
+  await btn(page, 'Angaben stimmten nicht').click();
   await page.getByRole('button', { name: '5 Sterne' }).last().click();
+  await expect(page.getByRole('button', { name: 'Angaben stimmten nicht' })).toHaveCount(0);
+  await btn(page, 'Gut vorbereitet').click();
+  await btn(page, 'Bewertung abgeben').click();
+  await expect(page.getByText('Danke für deine Bewertung!').filter({ visible: true })).toBeVisible();
   await btn(page, 'Nächsten Auftrag finden').click();
   await logout(page);
 
@@ -113,7 +121,11 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   const rate = page.getByRole('button', { name: /bewerten/ }).filter({ visible: true });
   if (await rate.count()) {
     await rate.first().click();
+    await page.getByRole('button', { name: '1 Stern', exact: true }).last().click();
+    await expect(btn(page, 'Unpünktlich')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pünktlich', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '5 Sterne' }).last().click();
+    await page.getByRole('button', { name: 'Pünktlich', exact: true }).last().click();
     await btn(page, 'Bewertung abgeben').click();
     await page.getByText('Aufträge', { exact: true }).last().click();
     await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();

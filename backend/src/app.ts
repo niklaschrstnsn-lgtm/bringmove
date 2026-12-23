@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
+import { forgetCancelReasons } from './cancelreasons.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerRecipientRoutes } from './recipients.ts';
@@ -379,6 +380,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       // Geschäfte → Kunden: Empfängerdaten (Name, E-Mail) der eigenen Lieferungen mit löschen (recipients.ts)
       run('DELETE FROM order_recipients WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
       run('DELETE FROM order_details WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
+      forgetCancelReasons(a.userId);
       return forgetDocumentsOf(a.userId);
     });
     removeDocumentFiles(docFiles);
@@ -452,7 +454,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     return all(`SELECT * FROM offers WHERE order_id = ? AND status = 'pending' ORDER BY price_cents`, o.id).map(f => ({ id: f.id, mode: f.mode ?? 'car', price: customerCents(f.price_cents) / 100, deliveryPrice: f.price_cents / 100, kind: f.kind ?? null, helpers: f.helpers ?? o.helpers ?? 0, requestedHelpers: o.helpers ?? 0, at: f.updated_at, driver: O.driverPublic(f.driver_id) }));
   });
   app.post('/api/orders/:oid/offers/:fid/accept', async req => { const a = requireAuth(req, 'customer'); requireTerms(a.userId); requireVerifiedContact(a.userId, 'zu buchen'); const p = req.params as any; return O.orderView(O.acceptOffer(a, p.oid, p.fid, B(req))!, a); });
-  app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid)!, a); });
+  app.post('/api/orders/:oid/cancel', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.cancelByCustomer(a, (req.params as any).oid, (req.body ?? {}) as any)!, a); });
   app.post('/api/orders/:oid/reveal-code', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.revealCode(a, (req.params as any).oid)!, a); });
   app.post('/api/orders/:oid/delay/respond', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.respondDelay(a, (req.params as any).oid, !!B(req).accept)!, a); });
   app.post('/api/orders/:oid/rating', async req => { const a = requireAuth(req); return O.orderView(O.rateOrder(a, (req.params as any).oid, B(req))!, a); });

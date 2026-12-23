@@ -29,6 +29,7 @@ import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
 import { detailsFrom, saveDetails, detailsOut, detailsTags } from './details.ts';
+import { CANCEL_REASONS, customerReason, driverReason, saveCancelReason } from './cancelreasons.ts';
 import { recipientFrom, saveRecipient, recipientOut, recipientForDriver, onRecipientOrderEvent } from './recipients.ts';
 import { expressFrom, saveExpress, expressOut, expressOf, assertExpressOffer, assertExpressAccept } from './express.ts';
 import { needFrom, saveNeed, needOut, looseNeed } from './vehicleneed.ts';
@@ -414,14 +415,16 @@ export function declineDirect(auth: Auth, orderId: string, b: Record<string, any
   return getOrder(orderId);
 }
 
-export function cancelByCustomer(auth: Auth, orderId: string) {
+export function cancelByCustomer(auth: Auth, orderId: string, b: Record<string, any> = {}) {
   const o = getOrder(orderId);
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   if (!['open', 'confirmed'].includes(o.status) && !(o.status === 'at_pickup' && pickupIssueOpen(o))) fail(409, 'state', 'Nach der Abholung ist keine Stornierung mehr möglich.');
+  const reason = customerReason(b.reason); // freiwillig, nur für das Team (cancelreasons.ts)
   tx(() => {
     run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE id = ?`, now(), orderId);
     run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), orderId);
     event(orderId, o.status === 'open' ? 'Anfrage zurückgezogen' : 'Vom Kunden storniert');
+    saveCancelReason(orderId, auth.userId, 'customer', reason, o.status !== 'open');
   });
   if (o.status === 'confirmed' || o.status === 'at_pickup') releaseOrder(orderId);
   if (pickupIssueOpen(o)) run('UPDATE orders SET issue_resolved_at = ? WHERE id = ?', now(), orderId);
@@ -679,14 +682,15 @@ export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>)
 export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = ownRide(auth, orderId, ['confirmed', 'at_pickup']);
   if (o.driver_id !== auth.userId) fail(403, 'employee', 'Stornieren kann nur dein Unternehmen. Melde dich dort oder nutze „Problem melden“.');
-  const reason = str(b, 'reason', { optional: true, max: 120 });
+  const reason = driverReason(b.reason);
   tx(() => {
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE order_id = ? AND driver_id = ?`, now(), orderId, auth.userId);
     // zuvor abgelehnte Angebote werden wieder gültig
     run(`UPDATE offers SET status = 'pending', updated_at = ? WHERE order_id = ? AND status = 'rejected'`, now(), orderId);
     run(`UPDATE orders SET status = 'open', driver_id = NULL, price_cents = NULL, service_cents = NULL, fee_percent = NULL, reopened = 1, confirmed_at = NULL, at_pickup_at = NULL WHERE id = ?`, orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
-    event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${reason})` : ''} – Anfrage wieder offen`);
+    event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${CANCEL_REASONS.driver[reason]})` : ''} – Anfrage wieder offen`);
+    saveCancelReason(orderId, auth.userId, 'driver', reason, true);
   });
   releaseOrder(orderId);
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;
