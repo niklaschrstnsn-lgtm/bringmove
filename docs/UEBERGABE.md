@@ -46,14 +46,12 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigaben für PR #139, #140 und #141 sind verbraucht.
 
 **Wartet auf ein Ja des Eigentümers:**
-- **Ruhige Gestaltung der App** (Branch `design/ruhige-app`, Vorlagen des Eigentümers vom 23.12.2026: „Bestehende Funktionen, Eingabefelder, Informationen und Workflows beibehalten – ausschließlich die Gestaltung verbessern“):
-  - **Überall:** Titel 20–24 statt 26–36, Rundungen 6–10, dünne Linien statt Schatten, Hinweise ohne farbigen Kasten.
-  - **Startseite:** weiße Kopfzeile, schmales Darmstadt-Foto, Liste „Transport anfragen“. Jede Zeile öffnet dieselbe Anfrage und wählt nur vorhandene Felder vor (`?art=…`).
-  - **Anfrage:** weiter 4 Schritte und alle Felder. Schrittleiste mit Namen, Kategorie als Kacheln, Gewicht und Zeit als Listen. Tragehilfe sowie Abbau und Aufbau stehen jetzt in Schritt 3 unter „Zusatzleistungen“. Übersicht als eine Liste mit „Ändern“.
-  - **Nebenbei behoben:** Auswahlfelder melden im Browser jetzt auch Vorleseprogrammen, ob sie gewählt sind (`aria-checked`).
-  - **Bewusst nicht aus den Vorlagen übernommen:** „Flexible Zeit“ und Erfolgsseite nach dem Veröffentlichen (neue Funktionen), Festpreis „inkl. 8 % Provision“ (widerspricht der Zahlungswahrheit), Transporter-Foto (echtes Foto vom Eigentümer fehlt).
-  - Backend unverändert, keine Migration. Gäste-Start, Anmeldung und Registrierung behalten ihren Aufbau.
-- **Anfrage verfeinern** (Branch `auftrag/anfrage-verfeinern`, kein PR): ruht, weil es neue Eingabefelder und eine Migration bringt. Weiter erst nach einem Ja.
+- **App nach den Vorlagen, „Anfrage verfeinern“ und Ausfüllen aus der Anzeige** (Branch `design/vorlagen-umsetzen`; PR #159 mit der ruhigen Gestaltung ist gemergt und ausgerollt):
+  - *Gestaltung:* Blau `#0346AE` und Grautöne aus den Vorlagen gemessen; Icons nach dem Bild „Original-Icons“ des Eigentümers (`ART`/`Glyph` in `Icon.tsx`); Kopf mit Menü (`HomeMenu.tsx`), Logo mittig, Glocke; weiße Fläche über dem Foto (`HomeSheet`); flache Leiste; vier Kacheln in Schritt 1; Übersicht mit Fahrzeugzeile; Angebote mit Fahrzeugkopf; Erfolgsseite `customer/requested.tsx`.
+  - *Anfrage verfeinern:* freiwillige Zusatzangaben (`RequestDetails.tsx`, `backend/src/details.ts`). **Neue Tabelle `order_details`** (Migration `2026-12-23-01-order-details`), bestehende Tabellen unverändert. Zugang Abholung sieht der Kurier erst nach der Buchung, Zugang Lieferung und Ansprechpartner erst nach der Abholung.
+  - *Ausfüllen aus der Anzeige:* `app/src/lib/adfill.ts`, feste Regeln auf dem Gerät, keine KI, die Anzeige wird nicht abgerufen. Der Eigentümer wünscht sich hier eine KI (23.12.2026); sie braucht weiter das Codewort und die Punkte aus `docs/KI_ASSISTENT_PLAN.md` Abschnitt 6.
+  - *Bewusst anders als die Vorlagen:* vier statt drei Schritte (Adressen fehlen in den Vorlagen), kein „Flexible Zeit“ (gibt es im Backend nicht), Richtwert statt Festpreis, kein Hinweis auf eine E-Mail auf der Erfolgsseite.
+  - *Vom Eigentümer offen:* echtes Titelfoto, Fahrzeugfotos. (Logo entschieden: das aktuelle bleibt dauerhaft.)
 - **Geschäfte → Kunden, Stufe 1** (Branch `auftrag/geschaefte-kunden`, baut auf `auftrag/sofort-transport` auf, freigegeben 22.12.2026, Deploy gesammelt):
   - **Anlegen:** Freigegebene Händler übernehmen die Geschäftsadresse als Abholort und geben einen Empfänger an (Name, E-Mail; kein Telefon, keine SMS).
   - **E-Mails an den Empfänger:** Er braucht kein Konto. Nach der Buchung bekommt er eine E-Mail mit Liefercode und einem Link `/sendung/<token>`, ohne Anmeldung, `noindex`. Bei Zustellung und Stornierung folgt je eine kurze E-Mail.

@@ -1,0 +1,40 @@
+/** Menü oben links auf der Startseite (Vorlage des Eigentümers, 23.12.2026): kurze Wege zu Seiten, die es schon gibt. */
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { Glyph, Icon, type IconName } from './Icon';
+import { Sheet, T } from './ui';
+import { C } from '@/lib/theme';
+
+const ITEMS: Record<'customer' | 'driver', { icon: IconName; label: string; to: string }[]> = {
+  customer: [
+    { icon: 'box', label: 'Meine Aufträge', to: '/customer/orders' },
+    { icon: 'msg', label: 'Nachrichten', to: '/customer/messages' },
+    { icon: 'truck', label: 'Kurier-Angebote', to: '/listings' },
+    { icon: 'user', label: 'Profil und Einstellungen', to: '/customer/profile' },
+    { icon: 'shield', label: 'Sicherheit und Vertrauen', to: '/help/thema/sicherheit' },
+    { icon: 'help', label: 'Hilfe', to: '/help' },
+  ],
+  driver: [
+    { icon: 'box', label: 'Aufträge', to: '/driver/orders' },
+    { icon: 'msg', label: 'Nachrichten', to: '/driver/messages' },
+    { icon: 'euro', label: 'Einnahmen', to: '/driver/earnings' },
+    { icon: 'user', label: 'Profil und Einstellungen', to: '/driver/profile' },
+    { icon: 'shield', label: 'Sicherheit und Vertrauen', to: '/help/thema/sicherheit' },
+    { icon: 'help', label: 'Hilfe', to: '/help' },
+  ],
+};
+
+export function HomeMenu({ role }: { role: 'customer' | 'driver' }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu" size={26} color={C.navy} /></Pressable>
+    <Sheet visible={open} onClose={() => setOpen(false)} title="Menü">
+      <View>{ITEMS[role].map((it, i) => (
+        <Pressable key={it.label} onPress={() => { setOpen(false); router.navigate(it.to as any); }} accessibilityRole="button" accessibilityLabel={it.label}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
+          <Glyph name={it.icon} size={24} /><T w="medium" size={16} color={C.navy} style={{ flex: 1 }}>{it.label}</T><Icon name="right" size={18} color={C.navySoft} />
+        </Pressable>))}</View>
+    </Sheet>
+  </>;
+}

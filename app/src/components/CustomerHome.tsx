@@ -1,7 +1,7 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
- * Vorlage des Eigentümers (23.12.2026): weiße Kopfzeile, schmales Darmstadt-Foto, nächste Aufgabe und laufende Aufträge,
- * Suchfeld und Liste „Transport anfragen“ (öffnet immer dieselbe Anfrage), darunter Sicherheit, Kurier-Angebote,
+ * Vorlage des Eigentümers (23.12.2026): Kopfzeile mit Menü, Logo und Glocke, schmales Darmstadt-Foto, weiße Fläche mit
+ * nächster Aufgabe, laufenden Aufträgen und der Liste „Transport anfragen“ (öffnet immer dieselbe Anfrage), dann Suchfeld, Sicherheit, Kurier-Angebote,
  * „Bald“-Bereiche und Start-Region als ruhige Listen.
  */
 import { useState } from 'react';
@@ -9,12 +9,13 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
-import type { IconName } from './Icon';
+import { Glyph, type IconName } from './Icon';
 import { Soon } from './Soon';
 import { DraftCard } from './DraftCard';
 import { RunningOrders } from './Start';
-import { HOME_BG, HomeHero, TrustCard } from './HomeHero';
+import { HOME_BG, HomeHero, HomeSheet, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
+import { splitAd } from '@/lib/adfill';
 import { C, F, R } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
@@ -94,13 +95,13 @@ function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
 }
 
 /** Suchfeld: Bezeichnung eintippen → Transportanfrage öffnet sich mit diesem Gegenstand */
-function RequestSearch({ onBook }: { onBook: (title: string) => void }) {
+function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nimmt auch einen Anzeigen-Link
   const [text, setText] = useState('');
   const go = () => { onBook(text.trim()); setText(''); };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: R.field, borderWidth: 1, borderColor: C.lineStrong, minHeight: 52, paddingLeft: 12, paddingRight: 4 }}>
-      <Icon name="search" size={20} color={C.navySoft} />
-      <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={80} placeholder="Was soll transportiert werden?" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
+      <Icon name="search" size={20} color={C.iconGrey} />
+      <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={600} placeholder="Gegenstand oder Link einfügen" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
         style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
         style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 6, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
@@ -114,23 +115,22 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) {
 const KINDS: { art: string; label: string; icon: IconName }[] = [
   { art: 'einzeln', label: 'Einzelnen Gegenstand', icon: 'box' },
   { art: 'moebel', label: 'Möbel transportieren', icon: 'sofa' },
-  { art: 'mehrere', label: 'Mehrere Gegenstände', icon: 'grid' },
+  { art: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes' },
   { art: 'waren', label: 'Waren abholen lassen', icon: 'store' },
   { art: 'privat', label: 'Zwischen Privatpersonen', icon: 'users' },
   { art: 'sonstiges', label: 'Sonstiger Transport', icon: 'more' },
 ];
 function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
-  const row = (key: string, icon: IconName, label: string, art: string | undefined, head = false) => (
-    <Pressable key={key} onPress={() => onOpen(art)} accessibilityRole="button" accessibilityLabel={label}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: head ? 58 : 50, paddingHorizontal: 14, backgroundColor: pressed ? C.soft2 : '#fff' }, !head && { borderTopWidth: 1, borderTopColor: C.line }]}>
-      <Icon name={icon} size={head ? 26 : 22} color={C.blue} />
-      <T w={head ? 'bold' : 'medium'} size={head ? 17 : 15.5} color={C.navy} style={{ flex: 1 }}>{label}</T>
-      <Icon name="right" size={18} color={C.navySoft} />
+  return <View style={{ gap: 12 }}>
+    <Pressable onPress={() => onOpen()} accessibilityRole="button" accessibilityLabel="Transport anfragen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}>
+      <Glyph name="truck" size={46} />
+      <View style={{ flex: 1 }}><T w="bold" size={20} color={C.navy}>Transport anfragen</T><T size={14.5} color={C.navySoft}>Was möchtest du transportieren?</T></View>
     </Pressable>
-  );
-  return <View style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, overflow: 'hidden' }}>
-    {row('alle', 'truck', 'Transport anfragen', undefined, true)}
-    {KINDS.map(k => row(k.art, k.icon, k.label, k.art))}
+    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>{KINDS.map((k, i) => (
+      <Pressable key={k.art} onPress={() => onOpen(k.art)} accessibilityRole="button" accessibilityLabel={k.label}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 48, paddingLeft: 18, paddingRight: 12, backgroundColor: pressed ? C.soft2 : '#fff', borderTopWidth: i ? 1 : 0, borderTopColor: C.line })}>
+        <Glyph name={k.icon} size={28} /><T size={15.5} color={C.navy} style={{ flex: 1 }}>{k.label}</T><Icon name="right" size={20} color={C.navySoft} />
+      </Pressable>))}</View>
   </View>;
 }
 
@@ -175,18 +175,18 @@ export function CustomerHome() {
   const now = useNow(60_000);
   const [driverInfo, setDriverInfo] = useState(false);
   if (!me) return null;
-  const open = (params?: { title?: string; art?: string }) => {
+  const open = (params?: { title?: string; art?: string; ad?: string }) => {
     const pathname = me.registration.done < me.registration.steps ? '/customer/verify' as const : '/customer/request' as const;
     router.push(params ? { pathname, params } : pathname);
   };
-  const book = (title = '') => open(title ? { title } : undefined);
+  const book = (title = '') => { const ad = splitAd(title); open(ad ? { ad: ad.url } : title ? { title: title.slice(0, 80) } : undefined); };
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
 
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
-      <HomeHero title={`Hallo ${me.firstName}!`} slogan="Schnell. Sicher. Lokal." sub="Finde den passenden Kurier in deiner Nähe." profile="/customer/profile" />
-      <View style={{ marginTop: 16, paddingHorizontal: 18, gap: 18 }}>
+      <HomeHero greeting={`Hallo ${me.firstName}!`} title={'Transport einfach.\nSicher. Schnell.'} sub="In Darmstadt und Umgebung" role="customer" />
+      <HomeSheet>
         <DraftCard />
 
         {me.registration.done < me.registration.steps && (
@@ -200,11 +200,8 @@ export function CustomerHome() {
         <NextTask active={running} unrated={unrated} />
         {!!running.length && <RunningOrders orders={running} />}
 
-        <View style={{ gap: 10 }}>
-          <T w="bold" size={17} color={C.navy}>Was möchtest du transportieren lassen?</T>
-          <RequestSearch onBook={book} />
-          <RequestList onOpen={art => open(art ? { art } : undefined)} />
-        </View>
+        <RequestList onOpen={art => open(art ? { art } : undefined)} />
+        <RequestSearch onBook={book} />
         <TrustCard title="Deine Daten sind sicher" />
         <ListingsPreview />
         <Tiles />
@@ -213,7 +210,7 @@ export function CustomerHome() {
         <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
           <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
         </Pressable>
-      </View>
+      </HomeSheet>
       <Sheet visible={driverInfo} onClose={() => setDriverInfo(false)} title="Als Kurier loslegen"
         actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label="Abbrechen" kind="link" onPress={() => setDriverInfo(false)} /></>}>
         <T>Kuriere nutzen bei BringMove ein eigenes Konto mit Ausweis-, Selfie- und Fahrzeugprüfung. Du wirst dafür als {firstName(me.firstName)} abgemeldet und kannst dich jederzeit wieder als Kunde anmelden.</T>

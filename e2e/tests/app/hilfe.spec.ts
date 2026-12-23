@@ -25,7 +25,7 @@ test('Hilfe: Hub für Gäste, Kurier-Themen, Kontaktformular legt einen Fall an'
   // Kunde schreibt dem Support
   await register(page, 'customer', { first: 'Hanna', last: 'Hilfe', email: email('hilfe') });
   await verifyCustomer(page);
-  await page.getByRole('button', { name: /^Profil/ }).filter({ visible: true }).last().click();
+  await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
   await tap(page, 'Hilfe & Support');
   await btn(page, 'Kontakt aufnehmen').click();
   await expect(page.getByText('Anliegen auswählen *').filter({ visible: true }).first()).toBeVisible();

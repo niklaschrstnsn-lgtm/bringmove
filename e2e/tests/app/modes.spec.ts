@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, tap } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, tap, publish } from './helpers';
 
 // Transportarten (backend/src/modes.ts): Fahrradfahrer ohne Führerschein sieht nur kleine Aufträge,
 // der Kunde sieht im Angebot „Kommt mit dem Fahrrad“
@@ -12,10 +12,10 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
   await createRequest(page, 'Schlüsselbund', { size: /^Sehr klein/ });
   await expect(page.getByText('Liefern können:').filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Fahrrad', { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Schlüsselbund').first()).toBeVisible();
   await createRequest(page, 'Kleiderschrank Eiche', { size: /^Groß/ });
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Kleiderschrank Eiche').first()).toBeVisible();
   await logout(page);
 

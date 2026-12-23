@@ -183,12 +183,21 @@ export async function createRequest(page: Page, title: string, opts: { helpers?:
   // Preis-Orientierung für Kunden vor dem Veröffentlichen
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
 }
+/** Veröffentlichen, Erfolgsseite prüfen, zurück zur Startseite */
+export async function publish(page: Page) {
+  await btn(page, 'Anfrage veröffentlichen').click();
+  await expect(page.getByText(/^Transportanfrage\s+erfolgreich erstellt!$/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/^BM-\d{4}-[0-9A-Z_-]{8}$/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Zur Übersicht').click();
+  await expect(page.getByText(/erfolgreich erstellt!$/).filter({ visible: true })).toHaveCount(0);
+}
 /** Füllt die 4 Schritte des Buchungsassistenten aus (auch für Festpreis-Buchungen) */
 export async function fillRequest(page: Page, title: string, opts: { helpers?: 0 | 1 | 2; value?: string; assembly?: string; size?: string | RegExp; vehicle?: string; express?: boolean; shop?: string; recipient?: { name: string; email: string } } = {}) {
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await fill(page, 'Bezeichnung', title);
-  if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
   if (opts.size) { await page.getByRole('button', { name: /Größe \(ca\.\)/ }).filter({ visible: true }).first().click(); await page.getByText(opts.size).last().click(); }
+  if (opts.value || opts.vehicle) await btn(page, 'Weitere Angaben').click(); // Fahrzeug, Warenwert, Umgang
+  if (opts.value) await fill(page, 'Warenwert (optional)', opts.value);
   if (opts.vehicle) await btn(page, opts.vehicle).click(); // Fahrzeug auswählen (ab Größe Mittel)
   await btn(page, /Weiter/).click();
   await expect(page.getByText('Schritt 2 von 4').filter({ visible: true })).toBeVisible();
@@ -257,7 +266,7 @@ export async function home(page: Page) {
   const on = page.getByRole('tab', { selected: true });
   await on.first().waitFor({ timeout: 3000 }).catch(() => {}); // Leiste braucht nach „Zurück“ einen Moment
   if (await on.count()) await on.last().click();
-  await expect(page.getByText('Was möchtest du transportieren lassen?').filter({ visible: true }).first()).toBeInViewport();
+  await expect(page.getByText('Was möchtest du transportieren?').filter({ visible: true }).first()).toBeInViewport();
 }
 
 /** Marktplatz: verkaufen / Gesuch aufgeben – Kunden über „Anfragen“ in der Leiste, sonst über den Knopf auf der Seite */

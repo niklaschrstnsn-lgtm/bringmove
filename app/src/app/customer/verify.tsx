@@ -12,7 +12,7 @@ import { phoneOpen } from '@/components/ContactCheck';
 export default function Verify() {
   const me = useMe();
   // Gegenstand aus dem Suchfeld der Startseite: nach der Bestätigung geht es damit in die Anfrage
-  const { title, art } = useLocalSearchParams<{ title?: string; art?: string }>();
+  const { title, art, ad } = useLocalSearchParams<{ title?: string; art?: string; ad?: string }>();
   const { draft, saveDraft, showToast } = useSession();
   const item = (done: boolean, label: string, sub: string) => <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}><IconFill name={done ? 'ok' : 'pending'} size={26} color={done ? C.green : C.disabled} /><View><T w="bold">{label}</T><T size={13} color={C.muted}>{sub}</T></View></View>;
   const courier = me.role === 'driver';
@@ -26,7 +26,7 @@ export default function Verify() {
     if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
     else showToast({ title: 'Handynummer bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
-    if (title || art) router.push({ pathname: '/customer/request', params: title ? { title } : { art } });
+    if (title || art || ad) router.push({ pathname: '/customer/request', params: ad ? { ad } : title ? { title } : { art } });
   }
   return (
     <Screen header={<HeaderSub title="Kontakt bestätigen" />}>

@@ -1,6 +1,6 @@
 /* Sofort-Transport: Kunde wählt „Sofort“ statt Zeitfenster; Kurier sieht die Angebotsfrist (Uhr fest auf 10:00 Uhr) */
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, createRequest } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, createRequest, publish } from './helpers';
 
 test('Kunde fragt einen Sofort-Transport an – der Kurier sieht „Sofort“ mit Angebotsfrist', async ({ page }) => {
   // 10:00 Uhr Berliner Zeit: Lieferung bis 12:00 Uhr, Angebote bis 10:15 Uhr
@@ -11,7 +11,7 @@ test('Kunde fragt einen Sofort-Transport an – der Kurier sieht „Sofort“ mi
   await verifyCustomer(page);
   await createRequest(page, 'Stehlampe', { size: /^Mittel/, express: true });
   await expect(page.getByText('Sofort · heute bis ca. 12:00 Uhr').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Stehlampe').first()).toBeVisible();
   await logout(page);
 

@@ -6,7 +6,7 @@ test('Kunde: Profilbild und Über mich speichern', async ({ page }) => {
   await open(page);
   await register(page, 'customer', { first: 'Pia', last: 'Profil', email: `pia${Date.now()}@e2e.test`, phone: '0151 23456789' });
   await verifyCustomer(page);
-  await page.getByRole('button', { name: /Profil/ }).filter({ visible: true }).last().click();
+  await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
   await btn(page, 'Profilbild hinzufügen').click();
   await withPhoto(page, () => btn(page, 'Aus Mediathek wählen').click());
   await expect(btn(page, 'Profilbild ändern')).toBeVisible();

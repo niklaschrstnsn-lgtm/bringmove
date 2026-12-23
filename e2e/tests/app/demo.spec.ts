@@ -1,7 +1,7 @@
 /* Demo für Tester (Wunsch Eigentümer 22.12.2026): ohne Bestätigung von E-Mail und Handynummer vom Einstellen bis zum Buchen.
  * Live gilt die Bestätigung weiter – das prüfen die übrigen Tests (open() schaltet sie ein) und backend/test/vermittlung.test.ts. */
 import { test, expect } from '@playwright/test';
-import { open, register, createRequest, fillRequest, onboardDriver, login, logout, email, watchErrors, btn, back, consentWithdrawal, confirmEmail, fill } from './helpers';
+import { open, register, createRequest, fillRequest, onboardDriver, login, logout, email, watchErrors, btn, back, consentWithdrawal, confirmEmail, fill, publish } from './helpers';
 
 test.use({ actionTimeout: 15_000 });
 
@@ -12,8 +12,7 @@ test('Demo: Anfrage einstellen, Kurier sieht sie und bietet an, Kunde bucht – 
   await register(page, 'customer', { first: 'Tina', last: 'Test', email: kunde, phone });
   await expect(page.getByText('Registrierung abschließen').filter({ visible: true })).toHaveCount(0);
   await createRequest(page, 'Bücherregal');
-  await btn(page, 'Anfrage veröffentlichen').click();
-  await expect(page.getByText(/Anfrage veröffentlicht|Warte auf Angebote|Noch keine Angebote/).filter({ visible: true }).first()).toBeVisible();
+  await publish(page);
   // Bleibt nach dem Neuladen erhalten und steht unter „Aufträge“
   await page.waitForTimeout(1500);
   await page.reload();

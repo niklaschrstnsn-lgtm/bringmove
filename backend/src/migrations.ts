@@ -640,6 +640,20 @@ export const MIGRATIONS: Migration[] = [
         created_at INTEGER NOT NULL);`);
     },
   },
+  {
+    // Anfrage verfeinern (details.ts): freiwillige Zusatzangaben je Anfrage, keine Zeile = keine Angaben. Nur neue Tabelle.
+    id: '2026-12-23-01-order-details',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_details (
+        order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+        furniture_type TEXT,
+        fragile INTEGER NOT NULL DEFAULT 0, sensitive INTEGER NOT NULL DEFAULT 0, packed INTEGER NOT NULL DEFAULT 0,
+        pickup_place TEXT, drop_place TEXT, drop_place_note TEXT,
+        pickup_access TEXT, drop_access TEXT,
+        drop_contact_name TEXT, drop_contact_phone TEXT,
+        created_at INTEGER NOT NULL);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
