@@ -143,7 +143,7 @@ export type Order = {
   /** Tragen gewünscht? Und was steht im gebuchten Angebot? */
   carryWanted?: boolean; carryAgreed?: CarryPledge | null;
   payment?: Payment | null;
-  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
+  issue?: { stage: 'pickup' | 'delivery'; reason: string; label: string; note: string | null; at: number; resolved: boolean; caseId: string | null } | null; distanceKm?: number | null; fitsSchedule?: boolean; /** Was dem Kurier für diesen Auftrag fehlt, null = passt */ fitWhy?: string | null; /** „Weitere Aufträge“: warum er nicht unter „Passt zu dir“ steht */ why?: { kind: 'mode' | 'area' | 'schedule' | 'withdrawn'; text: string }; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; km?: number | null; fitModes?: ('car' | 'cargobike' | 'bike' | 'foot')[];
   times: { confirmed?: number; atPickup?: number; pickup?: number; atDropoff?: number; delivered?: number; cancelled?: number };
   delay: { time: string; reason: string; status: 'pending' | 'accepted' | 'declined' | 'expired' | 'replaced'; at: number } | null;
   cancelledBy: string | null;
@@ -180,12 +180,14 @@ export type Order = {
 };
 /** Fahrer-Angebot zum Festpreis */
 export type Listing = {
-  id: string; title: string; description: string | null; price: number; maxSize: 'S' | 'M' | 'L'; helpers: number;
+  id: string; title: string; description: string | null; price: number; maxSize: 'XS' | 'S' | 'M' | 'L'; helpers: number;
+  /** Womit geliefert wird; limits = Grenzen ohne Auto; pausedReason nur für den Kurier selbst */
+  mode: 'car' | 'cargobike' | 'bike' | 'foot'; limits: { kg: number; km: number; pieces: number; weights: string[] } | null; pausedReason?: 'vehicle' | 'mode' | null;
   area: 'all' | { zip: string; name: string }[]; active: boolean; createdAt: number; updatedAt: number;
   driver: DriverPublic | null; mine: boolean; bookable: boolean;
   /** Wann der Anbieter fährt (Direktbuchung nur zu diesen Zeiten) */
   schedule?: Schedule | null;
-  /** Pflichtfotos: so sieht der Kunde, wer kommt und mit welchem Fahrzeug */
+  /** So sieht der Kunde, wer kommt und womit (Fahrzeugfoto: Auto und Lastenrad Pflicht) */
   driverPhoto: string | null; vehiclePhoto: string | null;
 };
 export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; price: number; deliveryPrice?: number; kind?: 'accept' | 'counter' | null; helpers: number; requestedHelpers: number; carryWanted?: boolean; carryTo?: CarryPledge | null; at: number; driver: DriverPublic };
@@ -194,8 +196,6 @@ export type Thread = { thread: string; orderId: string | null; title: string; su
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };
-/** Offene Anfragen, die der Kurier gerade nicht sieht (Fahrzeug/Transportart, Umkreis, Zeiten) */
-export type MarketHidden = { mode: number; area: number; schedule: number };
 /** Zusage des Kuriers im Angebot; null = keine Angabe */
 export type CarryTo = 'flat' | 'door' | 'none';
 export type CarryPledge = { key: CarryTo; label: string };

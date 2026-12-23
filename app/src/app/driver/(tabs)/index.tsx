@@ -1,6 +1,6 @@
 /* Kurier-Startseite (Entwurf des Eigentümers 21.12.2026): Kopf mit Bild, Online-Schalter, neue Aufträge, Sicherheit, Übersicht –
  * dazu Prüfstatus, Direktbuchungen, geplante und aktive Fahrt, Verdienst, Festpreis-Angebote */
-import { HiddenJobs } from '@/components/MarketState';
+import { useOtherJobs } from '@/components/MarketState';
 import { type ReactNode } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -88,7 +88,7 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
     <Card padded style={{ gap: 10, borderColor: '#D6E2FB', backgroundColor: C.soft }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Biete dich zum Festpreis an</T><T size={14}>Kunden sehen dein Foto, dein Auto und deinen Preis und buchen dich direkt.</T></View>
+        <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Biete dich zum Festpreis an</T><T size={14}>Mit dem Auto, dem Rad oder zu Fuß: Kunden sehen dein Foto und deinen Preis und buchen dich direkt.</T></View>
       </View>
       <Button label="Angebot erstellen" onPress={() => router.push('/driver/listing')} />
     </Card>
@@ -96,7 +96,7 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
   return (
     <Card onPress={() => router.push('/driver/listings')} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14 }}>
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
-      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Meine Festpreis-Angebote</T><T size={13.5} color={C.muted}>{active ? `${active} aktiv – Kunden können dich direkt buchen` : 'Alle pausiert – für Kunden unsichtbar'}</T></View>
+      <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Meine Festpreis-Angebote</T><T size={13.5} color={C.muted}>{listings.some(l => l.pausedReason) ? 'Bitte ein Angebot prüfen – es ist pausiert' : active ? `${active} aktiv – Kunden können dich direkt buchen` : 'Alle pausiert – für Kunden unsichtbar'}</T></View>
       <Icon name="right" size={20} />
     </Card>
   );
@@ -166,6 +166,7 @@ export default function DriverHome() {
   const later = [...(planned && nextRide ? [nextRide] : []), ...(ride.data?.upcoming ?? [])];
   const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Lieferfahrt' : `Geplante Lieferfahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
   const stats = <Stats active={(current ? 1 : 0) + later.length} done={d?.completedRides ?? 0} rating={d?.rating ?? null} />;
+  const others = useOtherJobs(false, !!ok && !!d?.online && !current && !me?.employer);
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
@@ -264,9 +265,9 @@ export default function DriverHome() {
       {pushPrompt}{directList}{plannedList}
       <PromoCard title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
         text={!d.online ? 'Geh online, um neue Anfragen zu bekommen.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
+        {none && !!others.data?.length && <T size={14} color={C.navySoft}>{others.data.length === 1 ? 'Ein weiterer Auftrag passt gerade nicht zu deinem Profil. Ansehen kannst du ihn.' : `${others.data.length} weitere Aufträge passen gerade nicht zu deinem Profil. Ansehen kannst du sie.`}</T>}
         {d.online ? <Button label="Aufträge ansehen" onPress={() => router.push('/driver/orders')} /> : <Button label="Online gehen" onPress={() => setOnline(true)} />}
       </PromoCard>
-      {none && <HiddenJobs onShowAll={() => router.push('/driver/orders')} />}
       {jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}
       <TrustCard title="Sicher & zuverlässig" />
       {stats}

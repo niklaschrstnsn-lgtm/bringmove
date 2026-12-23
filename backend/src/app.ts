@@ -56,7 +56,7 @@ import { customerCents, serviceCents } from './pricing.ts';
 import { registerModerationRoutes, isReportReason, reportLabel } from './moderation.ts';
 import { vehicleFromBody, vehicleInfo, catalog as vehicleCatalog } from './vehicles.ts';
 import { driverModes, modesFrom, limitsOut, MODE_LABEL, type Mode } from './modes.ts';
-import { registerListingRoutes, listingThreadAccess, listingThreadsOf } from './listings.ts';
+import { registerListingRoutes, listingThreadAccess, listingThreadsOf, pauseListings } from './listings.ts';
 import { addDocument, reviewSelfie, cleanupDocuments, cleanupOrphanDocuments, forgetDocumentsOf, removeDocumentFiles } from './documents.ts';
 import { registerPrivacyRoutes } from './privacy.ts';
 import { customerPublic, setBio } from './profile.ts';
@@ -469,7 +469,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Fahrer ================= */
   app.get('/api/driver/market', async req => O.market(requireAuth(req, 'driver'), (req.query as any).sort, (req.query as any).all === '1'));
-  app.get('/api/driver/market/hidden', async req => O.marketHidden(requireAuth(req, 'driver')));
+  app.get('/api/driver/market/others', async req => O.marketOthers(requireAuth(req, 'driver'), (req.query as any).all === '1'));
   app.post('/api/orders/:oid/issue', async req => reportIssue(requireAuth(req, 'driver'), (req.params as any).oid, B(req)));
   app.post('/api/orders/:oid/reschedule', async req => reschedule(requireAuth(req), (req.params as any).oid, B(req)));
   app.get('/api/issue-reasons', async () => ISSUE_REASONS);
@@ -554,14 +554,20 @@ export async function buildApp(): Promise<FastifyInstance> {
     const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
     const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
     if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du Fahrzeugdaten nicht ändern.');
+    O.assertRidesFit(a.userId, { vehicle_type: veh.type, vehicle_model: veh.model ?? null, vehicle_custom: veh.custom ?? null, vehicle_area: veh.area ?? null });
     run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
-    return { recheck, user: me(a.userId) };
+    // Anderes Fahrzeug (nicht nur Kennzeichen): Festpreis-Angebote brauchen ein neues Foto, unpassende Angebote entfallen
+    const changed = veh.type !== d.vehicle_type || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
+    const pausedListings = changed ? pauseListings(a.userId, 'vehicle') : 0;
+    O.withdrawUnfit(a.userId); // auch bei anderer Ladefläche
+    return { recheck, pausedListings, user: me(a.userId) };
   });
-  /** Transportarten ändern. Weglassen geht immer; das Auto neu dazunehmen braucht Führerschein + Fahrzeug und eine neue Prüfung */
+  /** Transportarten ändern. Weglassen geht, sobald keine gebuchte Fahrt mehr damit läuft; das Auto neu dazunehmen braucht Führerschein + Fahrzeug und eine neue Prüfung */
   app.patch('/api/driver/modes', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
     const modes = modesFrom(b.modes), before = driverModes(d);
     checkTradeModes(tradeOfDriver(a.userId), modes);
+    O.assertModeFree(a.userId, before.filter(m => !modes.includes(m)));
     const addsCar = modes.includes('car') && !before.includes('car');
     if (addsCar) {
       if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du das nicht ändern.');
@@ -573,7 +579,10 @@ export async function buildApp(): Promise<FastifyInstance> {
         veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
     }
     run('UPDATE drivers SET modes = ? WHERE user_id = ?', modes.join(','), a.userId);
-    return { recheck: addsCar && d.verification === 'verified' && !config.autoApproveDrivers, user: me(a.userId) };
+    // Angebote nur mit dem, was der Kurier noch hat; ein neu eingetragenes Auto braucht ein neues Foto
+    const pausedListings = pauseListings(a.userId, 'mode') + (addsCar ? pauseListings(a.userId, 'vehicle') : 0);
+    O.withdrawUnfit(a.userId);
+    return { pausedListings, recheck: addsCar && d.verification === 'verified' && !config.autoApproveDrivers, user: me(a.userId) };
   });
   app.get('/api/modes', async () => ({ labels: MODE_LABEL, limits: limitsOut() }));
   app.post('/api/orders/:oid/direct/accept', async req => { const a = requireAuth(req, 'driver'); requireVerifiedContact(a.userId, 'Buchungen anzunehmen'); return O.orderView(O.acceptDirect(a, (req.params as any).oid), a); });

@@ -164,7 +164,7 @@ export default function Profile() {
         {d.accountType === 'individual' && <>
           <T w="bold" size={18} color={C.navy}>Transportarten</T>
           <Card onPress={() => router.push('/driver/modes')} accessibilityLabel="Transportarten bearbeiten">
-            <Row icon={MODE_ICON[(d.modes ?? ['car'])[0]]} label={<View style={{ gap: 4 }}><ModeLine modes={d.modes ?? ['car']} color={C.navy} /><T size={13.5} color={C.muted}>Du siehst nur Aufträge, die dazu passen.</T></View>} right={<Icon name="right" size={18} />} />
+            <Row icon={MODE_ICON[(d.modes ?? ['car'])[0]]} label={<View style={{ gap: 4 }}><ModeLine modes={d.modes ?? ['car']} color={C.navy} /><T size={13.5} color={C.muted}>Benachrichtigt wirst du nur bei passenden Aufträgen.</T></View>} right={<Icon name="right" size={18} />} />
           </Card>
         </>}
         {(d.modes ?? ['car']).includes('car') && <>

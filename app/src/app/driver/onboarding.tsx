@@ -125,7 +125,7 @@ export default function Onboarding() {
       {key === 'person' && <><H t={isCompany ? 'Ansprechpartner' : 'Persönliche Daten'} s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
         <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="TT.MM.JJJJ" />
         <Info>{isCompany ? 'Der Ansprechpartner fährt zunächst selbst und muss mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.' : 'Du musst mindestens 18 Jahre alt sein. Fährst du mit dem Auto, brauchst du außerdem einen gültigen Führerschein.'}</Info></>}
-      {key === 'modes' && <><H t="Wie bist du unterwegs?" s="Wähle alles, womit du liefern willst. Du siehst nur Aufträge, die dazu passen." />
+      {key === 'modes' && <><H t="Wie bist du unterwegs?" s="Wähle alles, womit du liefern willst. Benachrichtigt wirst du nur, wenn ein Auftrag dazu passt." />
         <ModePicker value={modes} onChange={setModes} />
         <Info>Ohne Auto brauchst du keinen Führerschein. Ändern kannst du das später jederzeit im Profil unter „Transportarten“.</Info></>}
       {key === 'id' && <><H t="Ausweis hochladen" s={resubmit ? 'Achte auf gutes Licht und keine Spiegelungen.' : 'Vorder- und Rückseite deines Ausweises.'} />

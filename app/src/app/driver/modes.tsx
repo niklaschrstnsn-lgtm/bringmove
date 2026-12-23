@@ -24,14 +24,15 @@ export default function Modes() {
   const { showToast } = useSession();
   const valid = modes.length > 0 && (!addsCar || (lic.every(Boolean) && vehicleValid(veh) && plate.trim().length >= 4));
   const save = async () => {
-    const r = await run(() => patch<{ recheck: boolean; user: Me }>('/driver/modes', { modes, ...(addsCar ? { ...vehicleBody(veh, 'onboarding'), vehiclePlate: plate, licensePhotoIds: lic.map(x => x!.id) } : {}) }));
+    const r = await run(() => patch<{ recheck: boolean; pausedListings?: number; user: Me }>('/driver/modes', { modes, ...(addsCar ? { ...vehicleBody(veh, 'onboarding'), vehiclePlate: plate, licensePhotoIds: lic.map(x => x!.id) } : {}) }));
     if (!r) return;
-    showToast(r.recheck ? { title: 'Gespeichert', text: 'Wir prüfen Führerschein und Fahrzeug – meist in 1–2 Werktagen.' } : { title: 'Transportarten gespeichert' });
+    const paused = r.pausedListings ? ' Dein Festpreis-Angebot ist pausiert, bis du es angepasst hast.' : '';
+    showToast(r.recheck ? { title: 'Gespeichert', text: 'Wir prüfen Führerschein und Fahrzeug – meist in 1–2 Werktagen.' + paused } : { title: 'Transportarten gespeichert', text: paused.trim() || undefined });
     router.back();
   };
   return (
     <Screen header={<HeaderSub title="Transportarten" />} footer={<><ErrorText>{error}</ErrorText><Button label="Speichern" loading={busy} disabled={!valid} onPress={save} /></>}>
-      <T size={16}>Wähle alles, womit du liefern willst. Du siehst nur Aufträge, die dazu passen.</T>
+      <T size={16}>Wähle alles, womit du liefern willst. Benachrichtigt wirst du nur, wenn ein Auftrag dazu passt.</T>
       <ModePicker value={modes} onChange={setModes} />
       {addsCar && <>
         <T w="bold" size={18} color={C.navy}>Führerschein</T>

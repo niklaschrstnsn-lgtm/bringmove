@@ -1,13 +1,12 @@
 /* Auftragsliste des Kuriers: sagt ehrlich, warum nichts (oder nicht alles) zu sehen ist – Prüfung läuft, Selfie fehlt,
- * Fahrzeug/Transportart passt nicht, Umkreis oder Zeiten zu eng (backend: marketHidden in orders.ts, nur Zahlen). */
+ * dazu „Weitere Aufträge“ mit dem Grund je Auftrag (backend: marketOthers in orders.ts). */
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Empty, Info, LinkBtn } from '@/components/ui';
-import { MODE_LABEL } from '@/components/Modes';
-import { useSession } from '@/lib/session';
-import { get, type MarketHidden, type Me } from '@/lib/api';
-import { sizeName } from '@/lib/format';
+import { Button, Empty, Info, LinkBtn, T } from '@/components/ui';
+import { C } from '@/lib/theme';
+import { get, type Me, type Order } from '@/lib/api';
 
 /** Darf der Kurier Aufträge sehen? Gleiche Regel wie assertCanWork im Backend */
 export const marketOpen = (me?: Me | null) => me?.driver?.verification === 'verified' && me.driver.selfieStatus === 'ok';
@@ -21,21 +20,33 @@ export function MarketLocked({ me }: { me?: Me | null }) {
     : <Empty icon="clock" title="Deine Prüfung läuft noch" text="Unser Team sieht sich deine Unterlagen an. Danach siehst du hier Aufträge und kannst online gehen. Wir benachrichtigen dich." />;
 }
 
-const n = (x: number) => x === 1 ? '1 offene Anfrage' : `${x} offene Anfragen`;
-export function HiddenJobs({ everywhere, onShowAll }: { everywhere?: boolean; onShowAll: () => void }) {
-  const { me } = useSession();
-  const { data: h } = useQuery({ queryKey: ['market-hidden'], queryFn: () => get<MarketHidden>('/driver/market/hidden'), refetchInterval: 15_000 });
-  const d = me?.driver;
-  if (!h || !d) return null;
-  const modes = d.modes ?? ['car'], car = modes.includes('car');
-  const mine = [car && (d.vehicle.name ? `${d.vehicle.name}${d.vehicle.fits ? `, bis Größe ${sizeName(d.vehicle.fits)}` : ''}` : MODE_LABEL.car), ...modes.filter(m => m !== 'car').map(m => MODE_LABEL[m])].filter(Boolean).join(' · ');
-  const away = everywhere ? 0 : h.area + h.schedule;
-  const why = [h.area && 'außerhalb deines Umkreises', h.schedule && 'außerhalb deiner Zeiten'].filter(Boolean).join(' oder ');
+/** Alle übrigen offenen Aufträge: ansehen darf jeder, anbieten nur mit passendem Fahrzeug bzw. passender Transportart */
+export function useOtherJobs(everywhere = false, enabled = true) {
+  return useQuery({ queryKey: ['market-others', everywhere], queryFn: () => get<Order[]>(`/driver/market/others${everywhere ? '?all=1' : ''}`), enabled, refetchInterval: 20_000 });
+}
+
+const PAGE = 15;
+export function OtherJobs({ jobs, card }: { jobs: Order[]; card: (o: Order) => ReactNode }) {
+  const [max, setMax] = useState(PAGE);
+  if (!jobs.length) return null;
   return (
     <>
-      {!!away && <View><Info tone="grey">{`${n(away)} ${away === 1 ? 'liegt' : 'liegen'} ${why}.`}</Info><LinkBtn label="Alle Aufträge anzeigen" size={14} onPress={onShowAll} /></View>}
-      {!!h.mode && <View><Info tone="grey">{`${n(h.mode)} ${h.mode === 1 ? 'passt' : 'passen'} nicht zu dem, womit du lieferst (${mine}), zum Beispiel wegen Größe, Gewicht oder Strecke.`}</Info>
-        <LinkBtn label={car ? 'Mein Fahrzeug ansehen' : 'Meine Transportarten ansehen'} size={14} onPress={() => router.push(car ? '/driver/vehicle' : '/driver/modes')} /></View>}
+      <View style={{ gap: 2, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 16, marginTop: 4 }}>
+        <T w="bold" size={17} color={C.navy}>Weitere Aufträge</T>
+        <T size={14} color={C.muted}>Ansehen kannst du alle. Anbieten geht, wenn dein Fahrzeug oder deine Transportart passt.</T>
+      </View>
+      {jobs.slice(0, max).map(card)}
+      {jobs.length > max && <LinkBtn label="Mehr anzeigen" size={15} onPress={() => setMax(max + PAGE)} />}
+    </>
+  );
+}
+
+/** Auf der Auftragsseite: was fehlt, um anzubieten */
+export function CannotOffer({ why }: { why: string }) {
+  return (
+    <>
+      <Info icon="alert"><T w="bold" size={15} color={C.navy}>{why}</T><T size={14} color={C.navySoft}>Du kannst den Auftrag ansehen, aber nicht anbieten. Auch ein geliehenes Auto zählt erst, wenn es in deinem Profil steht und wir Führerschein und Fahrzeug geprüft haben.</T></Info>
+      <Button label="Transportarten und Fahrzeug" kind="outline" onPress={() => router.push('/driver/modes')} />
     </>
   );
 }

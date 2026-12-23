@@ -15,6 +15,7 @@ import { ago, money, PRICE_HINT, carryLong, weightLabel, helpersIncl, sizeName }
 import { ItemsList } from '@/components/Items';
 import { CarryChoice, withAgreed } from '@/components/CarryPledge';
 import { CustomerCard } from '@/components/CustomerCard';
+import { CannotOffer } from '@/components/MarketState';
 
 export default function Job() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -50,11 +51,12 @@ function JobBody({ o }: { o: Order }) {
   const [counter, setCounter] = useState(() => wish == null || (pending && mine?.kind === 'counter'));
   const online = !!me?.driver?.online;
   const taken = o.status !== 'open';
+  const blocked = !taken && !pending ? o.fitWhy ?? null : null; // ansehen ja, anbieten nein
   const p = price;
   if (o.direct?.waiting && !taken) return <DirectBooking o={o} />;
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
-      footer={!taken && online ? <>
+      footer={!taken && online && !blocked ? <>
         <ContractNotice variant="offer" />
         {!counter && wish != null ? <>
           <Button label={pending && mine?.kind === 'accept' ? 'Angaben aktualisieren' : `Auftrag annehmen (${money(wish)})`} loading={busy} onPress={() => send({ accept: true }, { title: pending ? 'Angebot aktualisiert' : 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />
@@ -94,10 +96,11 @@ function JobBody({ o }: { o: Order }) {
         </>}
         {o.customer && !o.assignedTo && <Button label="Zur Lieferfahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
-        {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben" />}
+        {!!blocked && <CannotOffer why={blocked} />}
+        {me && !me.employer && !blocked && <ContactCheck me={me} what="Angebote abzugeben" />}
         {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>{mine!.kind === 'accept' ? 'Zum Wunschpreis angenommen: ' : 'Dein Angebot: '}<T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
-        {!online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
+        {blocked ? null : !online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
           {wish != null && <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="bold" size={24} color={C.navy}>{money(wish)}</T></View>
             {!counter && <PayoutBreakdown price={wish} />}
@@ -121,7 +124,7 @@ function JobBody({ o }: { o: Order }) {
           <T w="bold" size={16} color={C.navy}>Helfer, die du mitbringst</T>
           <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map(n => <Pressable key={n} onPress={() => pickHelpers(n)} accessibilityRole="button" accessibilityState={{ selected: helpers === n }} style={{ flex: 1, alignItems: 'center', borderWidth: 1.5, borderColor: helpers === n ? C.blue : C.field, backgroundColor: helpers === n ? C.blue : '#fff', borderRadius: 8, paddingVertical: 10 }}><T w="semibold" size={14} color={helpers === n ? '#fff' : C.navy}>{n === 0 ? 'Keine' : `${n} Helfer`}</T></Pressable>)}</View>
           {helpers < wanted && <Info tone="grey" icon="alert">{`Der Kunde wünscht ${wanted} Helfer. Er sieht, dass du weniger mitbringst.`}</Info>}
-          <Info>{`Dein Preis gilt für Abholung und Lieferung${helpers ? ` ${helpersIncl(helpers)}` : ''}. Der Kunde sieht deinen Namen, deine Bewertung und dein Fahrzeug.`}</Info>
+          <Info>{`Dein Preis gilt für Abholung und Lieferung${helpers ? ` ${helpersIncl(helpers)}` : ''}. Der Kunde sieht deinen Namen, deine Bewertung und ${mode && mode !== 'car' ? 'womit du lieferst' : 'dein Fahrzeug'}.`}</Info>
         </>}
       </>}
       <ReportButton orderId={o.id} userId={o.customer?.id} reportOrder />
@@ -139,10 +142,11 @@ function DirectBooking({ o }: { o: Order }) {
   const [decline, setDecline] = useState(false), [reason, setReason] = useState('');
   return (
     <Screen header={<HeaderSub title="Direktbuchung" />}
-      footer={<><Button label={`Zum Festpreis ${money(o.direct!.price)} bestätigen`} loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/accept`), { title: 'Buchung bestätigt', text: 'Der Kunde wird informiert. Die genaue Adresse ist jetzt freigegeben.' })) router.replace('/driver/ride'); }} />
+      footer={<><Button label={`Zum Festpreis ${money(o.direct!.price)} bestätigen`} loading={busy} disabled={!!o.fitWhy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/accept`), { title: 'Buchung bestätigt', text: 'Der Kunde wird informiert. Die genaue Adresse ist jetzt freigegeben.' })) router.replace('/driver/ride'); }} />
         <LinkBtn label="Kann ich nicht übernehmen" color={C.red} onPress={() => setDecline(true)} /></>}>
       <Soft style={{ gap: 6 }}><Chip label="Direkt bei dir gebucht" tone="blue" dot /><T>Ein Kunde hat dein Angebot <T w="bold">„{o.direct!.listingTitle}“</T> zum Festpreis von <T w="bold">{money(o.direct!.price)}</T> gebucht.</T></Soft>
       {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
+      {!!o.fitWhy && <Info icon="alert">{`${o.fitWhy}. Bestätigen kannst du diese Buchung deshalb nicht. Lehne sie ab, dann sehen sie andere Kuriere.`}</Info>}
       <T w="bold" size={22} color={C.navy}>{o.title}</T>
       <T color={C.muted}>{o.category} · Größe {sizeName(o.size)} · {ago(o.createdAt)} gebucht</T>
       <List>

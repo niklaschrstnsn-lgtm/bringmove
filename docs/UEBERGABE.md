@@ -47,7 +47,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 
 **Wartet auf ein Ja des Eigentümers:**
 - **Tragen im Angebot und kleines Kundenprofil** (PR #165, gemergt und ausgerollt 23.12.2026): siehe `CLAUDE.md`. **Neue Tabelle `offer_carry`** (Migration `2026-12-23-03-offer-carry`), bestehende Tabellen unverändert.
-- **Leere Auftragsliste erklären, Meldung mit Grund, Hinweis auf vorhandenes Kundenkonto** (Branch `fix/kurier-auftraege-sichtbar`, 23.12.2026): siehe `CLAUDE.md`. Keine Migration.
+- **Alle Aufträge sichtbar, Festpreis für jede Transportart, Regeln beim Autowechsel** (PR #166, Branch `fix/kurier-auftraege-sichtbar`, 23.12.2026): siehe `CLAUDE.md`. **Neue Tabelle `listing_mode`** (Migration `2026-12-23-04-listing-mode`), bestehende Tabellen unverändert.
 - **Gründe beim Stornieren und Bewerten** (PR #163 gemergt, Deploy macht der Eigentümer): siehe `CLAUDE.md`. **Neue Tabelle `order_cancellations`** (Migration `2026-12-23-02-order-cancellations`), bestehende Tabellen unverändert.
 - **Kein Wunschpreis mehr und ruhige Fenster von unten** (PR #162 gemergt und ausgerollt): siehe `CLAUDE.md`. Nur App, Website-Texte, Entwürfe und Tests, Backend unverändert.
 - **App nach den Vorlagen, „Anfrage verfeinern“ und Ausfüllen aus der Anzeige** (PR #160 gemergt und ausgerollt; PR #161 mit Icons für Elektrogeräte und Fahrrad gemergt und ausgerollt):

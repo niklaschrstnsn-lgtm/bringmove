@@ -19,6 +19,8 @@ import { requireAuth } from './auth.ts';
 import { uploadUrl } from './orders.ts';
 import { carryPledgeOf } from './carry.ts';
 import { itemRows } from './items.ts';
+import { MODE_LABEL } from './modes.ts';
+import { listingMode } from './listings.ts';
 import { needOut } from './vehicleneed.ts';
 import { expressOut } from './express.ts';
 import { recipientOut } from './recipients.ts';
@@ -116,7 +118,7 @@ export function exportUserData(uid: string) {
     angebote: all('SELECT f.id, f.order_id, f.price_cents, f.helpers, f.status, f.created_at, o.title FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? ORDER BY f.created_at', uid)
       .map(f => ({ auftrag: f.order_id, gegenstand: f.title, preis: euro(f.price_cents), helfer: f.helpers, tragen: carryPledgeOf(f.id)?.label ?? null, status: f.status, am: iso(f.created_at) })),
     festpreisAngebote: all('SELECT * FROM listings WHERE driver_id = ? ORDER BY created_at', uid)
-      .map(l => ({ id: l.id, titel: l.title, beschreibung: l.description, preis: euro(l.price_cents), maxGroesse: l.max_size, helfer: l.helpers, aktiv: !!l.active && !l.deleted_at, angelegt: iso(l.created_at) })),
+      .map(l => ({ id: l.id, titel: l.title, beschreibung: l.description, preis: euro(l.price_cents), maxGroesse: l.max_size, transportart: MODE_LABEL[listingMode(l.id).mode], helfer: l.helpers, aktiv: !!l.active && !l.deleted_at, angelegt: iso(l.created_at) })),
     nachrichten: all('SELECT thread, body, created_at FROM messages WHERE sender_id = ? ORDER BY created_at', uid)
       .map(m => ({ unterhaltung: m.thread, text: m.body, am: iso(m.created_at) })),
     benachrichtigungen: all('SELECT type, title, body, read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at', uid)

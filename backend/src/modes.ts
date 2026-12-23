@@ -2,7 +2,7 @@
  *
  * Fahrer geben an, wie sie unterwegs sind (drivers.modes, mehrere möglich, Standard „car“).
  * Aus Größe, Gewicht, Strecke und Zusatzleistungen eines Auftrags ergibt sich, welche Transportarten ihn
- * sicher übernehmen können. Auftragsmarkt, Meldungen und Angebote zeigen bzw. erlauben nur passende Aufträge.
+ * sicher übernehmen können. Meldungen, „Passt zu dir“, Angebote und Festpreise gibt es nur für passende Aufträge; ansehen darf jeder Kurier alle (marketOthers).
  * Fürs Auto entscheidet wie bisher das Fahrzeug (fitsSize in vehicles.ts) – ein Kleinwagen sieht kein Sofa.
  *
  * Grenzen (Entscheidung Eigentümer 16.12.2026):
@@ -17,7 +17,7 @@
 import { fail, place, km as kmBetween } from './domain.ts';
 import { vehicleInfo } from './vehicles.ts';
 import { piecesOf } from './items.ts';
-import { needOfOrder, vehicleMeets } from './vehicleneed.ts';
+import { needOfOrder, vehicleMeets, NEED_LABEL } from './vehicleneed.ts';
 
 export const MODES = ['car', 'cargobike', 'bike', 'foot'] as const;
 export type Mode = typeof MODES[number];
@@ -80,6 +80,22 @@ export function fittingModes(d: Record<string, any>, o: OrderLike, km: number | 
   if (need) return driverModes(d).includes('car') && carFits(d, o.size) && vehicleMeets(d, need) ? ['car'] : [];
   return driverModes(d).filter(m => (m === 'car' ? carFits(d, o.size) : modeFits(m, o, km)))
     .sort((a, b) => MODES.indexOf(a) - MODES.indexOf(b));
+}
+
+const CAR_FOR: Record<string, string> = { XS: 'ein Auto', S: 'ein Auto', M: 'mindestens einen Kombi', L: 'einen Transporter oder Hochdachkombi' };
+const MODE_FOR: Partial<Record<Mode, string>> = { cargobike: 'ein Lastenrad', bike: 'ein Fahrrad' };
+/** Was fehlt dem Kurier für diesen Auftrag? null = er kann ihn übernehmen */
+export function whyNotFit(d: Record<string, any>, o: OrderLike, km: number | null): string | null {
+  if (fittingModes(d, o, km).length) return null;
+  const need = needOfOrder(o);
+  if (need) return `Der Kunde wünscht ein größeres Fahrzeug: ${NEED_LABEL[need]}`;
+  const opts = [CAR_FOR[o.size] ?? 'ein Auto', ...orderModes(o, km).map(m => MODE_FOR[m]).filter((x): x is string => !!x)];
+  return `Dafür brauchst du ${opts.length > 1 ? `${opts.slice(0, -1).join(', ')} oder ${opts.at(-1)}` : opts[0]}`;
+}
+
+/** Größte Größe, die der Kurier mit dieser Transportart schafft */
+export function maxSizeFor(d: Record<string, any>, mode: Mode): 'XS' | 'S' | 'M' | 'L' {
+  return mode === 'car' ? vehicleInfo(d).fits ?? 'L' : MODE_LIMITS[mode].maxSize;
 }
 
 /** Strecke Abholung → Lieferung (PLZ-Mittelpunkte, Luftlinie, eine Nachkommastelle) – wie tripKm in orders.ts */
