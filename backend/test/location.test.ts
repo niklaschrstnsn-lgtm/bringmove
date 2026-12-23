@@ -119,7 +119,9 @@ test('Einwilligung ist nachweisbar und steht in der Datenauskunft; der Standort 
   const x = (await call('GET', '/me/export', kurier.t)).body.fahrer.liveStandort;
   assert.equal(x.aktuellePosition, null); assert.ok(x.freigaben.length > 5);
   assert.equal(x.freigaben[0].wortlaut, SHARE_CONSENT.text); assert.ok(x.freigaben[0].von && x.freigaben[0].bis && x.freigaben[0].grund);
-  assert.equal(JSON.stringify(x).includes('49.8'), false);
+  // Zeitangaben vorher entfernen: „…:49.8…Z“ sähe sonst aus wie der Breitengrad
+  const TIME = /\d{4}-\d\d-\d\dT[\d:.]+Z/g; assert.ok(TIME.test(x.freigaben[0].von), 'Zeitformat');
+  assert.equal(JSON.stringify(x).replace(TIME, '').includes('49.8'), false);
   run('UPDATE drivers SET lat = 52.5, lng = 13.4, location_at = ?, base_zip = NULL WHERE user_id = ?', now(), kurier.id);
   assert.equal(basePoint(one('SELECT * FROM drivers WHERE user_id = ?', kurier.id)!), null);
   assert.ok(all('SELECT 1 FROM location_shares').length);
