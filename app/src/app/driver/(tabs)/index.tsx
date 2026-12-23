@@ -119,7 +119,7 @@ function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boole
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.lineStrong, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 }}>
       {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
       <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
-        <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Du erhältst keine neuen Anfragen')}</T></View>
+        <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Neue Aufträge melden wir dir nicht')}</T></View>
       <Toggle value={online} onChange={onChange} locked={!!locked} label="Für Aufträge verfügbar" />
     </View>
   );
@@ -155,7 +155,7 @@ export default function DriverHome() {
   const nextRide = ride.data?.ride;
   const planned = !!nextRide && nextRide.status === 'confirmed' && nextRide.window.date > isoDate();
   const current = planned ? null : nextRide;
-  const market = useQuery({ queryKey: ['market'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok && !!d?.online && !current, refetchInterval: 8000 });
+  const market = useQuery({ queryKey: ['market'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok && !current, refetchInterval: 8000 });
   const offers = useQuery({ queryKey: ['myOffers'], queryFn: () => get<any[]>('/driver/offers'), enabled: !!ok });
   // Direktbuchungen über eigene Festpreis-Angebote: auch offline und während einer Fahrt sichtbar
   const direct = useQuery({ queryKey: ['market', 'direct'], queryFn: () => get<Order[]>('/driver/market'), enabled: !!ok, refetchInterval: 8000, select: list => list.filter(o => o.direct?.waiting) });
@@ -166,7 +166,7 @@ export default function DriverHome() {
   const later = [...(planned && nextRide ? [nextRide] : []), ...(ride.data?.upcoming ?? [])];
   const plannedList = !!later.length && <><SectionHeader title={later.length === 1 ? 'Geplante Lieferfahrt' : `Geplante Lieferfahrten (${later.length})`} />{later.map(o => <PlannedRide key={o.id} o={o} />)}</>;
   const stats = <Stats active={(current ? 1 : 0) + later.length} done={d?.completedRides ?? 0} rating={d?.rating ?? null} />;
-  const others = useOtherJobs(false, !!ok && !!d?.online && !current && !me?.employer);
+  const others = useOtherJobs(false, !!ok && !current && !me?.employer);
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
@@ -174,7 +174,7 @@ export default function DriverHome() {
     <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
   </>;
   const locked = (t: string) => <OnlineCard online={false} locked={t} />;
-  const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : d?.workArea?.notifyOffline ? 'Neue Aufträge melden wir dir weiter, weil du das eingeschaltet hast.' : 'Du erhältst keine neuen Anfragen.' });
+  const setOnline = (v: boolean) => run(() => post('/driver/online', { online: v }), { title: v ? 'Du bist online' : 'Du bist offline', text: v ? 'Du erhältst jetzt neue Anfragen.' : d?.workArea?.notifyOffline ? 'Neue Aufträge melden wir dir weiter, weil du das eingeschaltet hast.' : 'Neue Aufträge melden wir dir nicht. Ansehen kannst du sie weiter.' });
 
   if (!token || me?.role !== 'driver') return (
     <Screen header={header}>
@@ -257,14 +257,15 @@ export default function DriverHome() {
       {plannedList || <Card padded style={{ alignItems: 'center', gap: 8 }}><BoxSearch /><T w="bold" size={18} color={C.navy}>Keine Lieferfahrt eingeteilt</T><T color={C.muted} center>Sobald dir dein Unternehmen eine Lieferfahrt gibt, erscheint sie hier.</T></Card>}
     </Home>
   );
-  const jobs = d.online ? market.data ?? [] : [];
-  const none = d.online && !!market.data && !jobs.length;
+  // Aufträge sieht man immer, auch offline – der Regler gilt nur für die eigene Verfügbarkeit. Direktbuchungen stehen schon oben
+  const jobs = (market.data ?? []).filter(o => !o.direct?.waiting);
+  const none = !!market.data && !jobs.length;
   return (
     <Home>
       <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />
       {pushPrompt}{directList}{plannedList}
       <PromoCard title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
-        text={!d.online ? `Schalte oben auf „Online“, um ${d.workArea?.notifyOffline ? 'Angebote abzugeben' : 'neue Anfragen zu bekommen'}.` : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
+        text={!d.online ? 'Ansehen kannst du Aufträge auch offline. Um Angebote abzugeben, schalte oben auf „Online“.' : none ? 'Wir benachrichtigen dich, sobald neue Aufträge in deiner Nähe eingehen.' : 'Sei schnell und sichere dir einen Transportauftrag.'}>
         {none && !!others.data?.length && <T size={14} color={C.navySoft}>{others.data.length === 1 ? 'Ein weiterer Auftrag passt gerade nicht zu deinem Profil. Ansehen kannst du ihn.' : `${others.data.length} weitere Aufträge passen gerade nicht zu deinem Profil. Ansehen kannst du sie.`}</T>}
         <Button label="Aufträge ansehen" icon="box" onPress={() => router.push('/driver/orders')} />
       </PromoCard>

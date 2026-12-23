@@ -102,6 +102,9 @@ test('Kurier: Angebot wird erst nach Nachfrage zurückgezogen', async ({ page })
   await logout(page);
   await register(page, 'driver', { first: 'Fred', last: 'Fahrer', email: email('zurueck-f') });
   await onboardDriver(page);
+  // Schon offline auf der Startseite sichtbar, Angebote erst online
+  await see(page, 'Rollschrank');
+  await page.screenshot({ path: test.info().outputPath('offline-auftraege.png') });
   await goOnline(page);
   await tap(page, 'Rollschrank');
   await btn(page, 'Angebot abgeben').click();
