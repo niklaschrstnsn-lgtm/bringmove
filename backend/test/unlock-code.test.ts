@@ -13,10 +13,14 @@ const { buildApp } = await import('../src/app.ts');
 const { createStaff } = await import('../src/staff.ts');
 const { addDays, berlinDate } = await import('../src/domain.ts');
 const { all, one } = await import('../src/db.ts');
-const { createTestAccounts, TEST_PASSWORD } = await import('./fixtures.ts');
+const { createTestAccounts, TEST_PASSWORD, leaks } = await import('./fixtures.ts');
 
 const app = await buildApp();
 type R = { status: number; body: any };
+test('Prüfhilfe findet echte Codes, aber keine zufälligen Ziffern', () => {
+  for (const v of ['1234', 1234, 'Neuer Code: 1234.', { a: [{ b: 'code=1234' }] }, 'BM-2026-AB12CD34 Code 1234']) assert.ok(leaks(v, '1234'), JSON.stringify(v));
+  for (const v of [1791234567890, 'BM-2026-1234ABCD', '7f1234-ab', null, { at: 1712345678901 }]) assert.ok(!leaks(v, '1234'), JSON.stringify(v));
+});
 async function call(method: string, url: string, token?: string, payload?: any): Promise<R> {
   const headers: Record<string, string> = token === 'KEY' ? { 'x-admin-key': 'test-admin-key' } : token ? { authorization: `Bearer ${token}` } : {};
   const res = await app.inject({ method: method as any, url: '/api' + url, payload, headers });
@@ -76,7 +80,7 @@ test('Abholcode: Sperre nach 3 Fehlversuchen, Support setzt zurück, Ablauf geht
   // 2. Support (Recht orders.manage) hebt die Sperre auf – der Code steht nicht in der Antwort
   const r = await unlock(oid, sam, { field: 'pickup' });
   assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.newCode, false); assert.equal(r.body.order.codeLock.pickup, false);
-  assert.ok(!JSON.stringify(r.body).includes(pickupCode), 'Antwort enthält keinen Code');
+  assert.ok(!leaks(r.body, pickupCode), 'Antwort enthält keinen Code');
   // Doppelter Versuch → abgewiesen
   assert.equal((await unlock(oid, sam, { field: 'pickup' })).body.error, 'not_locked');
   // Beteiligte erfahren es, ohne Code
@@ -114,7 +118,7 @@ test('Neuer Übergabecode: alter Code gilt nicht mehr, neuer funktioniert', asyn
   const rows = auditRows(oid); const ok = rows.find(a => /Ergebnis: erfolgreich/.test(a.detail));
   assert.ok(ok); assert.equal(ok.actor_id, samId); assert.equal(ok.actor_label, 'Sam Support'); assert.ok(ok.created_at > 0);
   assert.match(ok.detail, /Übergabecode; Art: neuer Code/);
-  for (const a of all('SELECT * FROM audit_log')) for (const code of [oldCode, newCode]) assert.ok(!JSON.stringify(a).includes(code), 'Audit enthält nie einen Code');
+  for (const a of all('SELECT * FROM audit_log')) for (const code of [oldCode, newCode]) assert.ok(!leaks(a, code), 'Audit enthält nie einen Code');
 });
 
 test('Neuer Abholcode geht nicht per SMS, Kunde sieht ihn in der App und gibt ihn weiter', async () => {
@@ -182,7 +186,7 @@ test('Audit-Fehler bei Erfolg: alles wird zurückgerollt, Sperre bleibt, keine B
     for (const newCode of [false, true]) {
       const r = await unlock(oid, sam, { field: 'pickup', newCode });
       assert.equal(r.status, 500, JSON.stringify(r.body));
-      assert.ok(!JSON.stringify(r.body).includes(pickupCode));
+      assert.ok(!leaks(r.body, pickupCode));
     }
   } finally { run('DROP TRIGGER test_audit_kaputt'); }
   // Sperre besteht unverändert: gleicher Code, weiter 3 Fehlversuche

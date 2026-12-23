@@ -13,7 +13,7 @@ const { buildApp } = await import('../src/app.ts');
 const { createStaff } = await import('../src/staff.ts');
 const { addDays, berlinDate } = await import('../src/domain.ts');
 const { one } = await import('../src/db.ts');
-const { createTestAccounts, TEST_PASSWORD } = await import('./fixtures.ts');
+const { createTestAccounts, TEST_PASSWORD, leaks } = await import('./fixtures.ts');
 
 const app = await buildApp();
 type R = { status: number; body: any; text: string };
@@ -74,13 +74,13 @@ test('Abholcode: nur der Kunde sieht ihn, kein Mitarbeiter und nicht der Fahrer'
   // Fahrer bekommt keinen Code
   const drv = await call('GET', `/orders/${oid}`, d);
   assert.equal(drv.status, 200);
-  assert.equal(drv.text.includes(code), false, 'Fahrer darf den Abholcode nicht sehen');
+  assert.equal(leaks(drv.body, code), false, 'Fahrer darf den Abholcode nicht sehen');
   for (const [role, token] of Object.entries(staff)) {
     const app = await call('GET', `/orders/${oid}`, token);
     assert.equal(app.status, 200, `${role}: ${app.text}`);
     assert.equal(app.body.pickupCode, null, `${role} darf den Abholcode nicht sehen`);
     assert.equal(app.body.deliveryCode, null);
-    for (const { url, r } of await staffViews(token, oid)) assert.equal(r.text.includes(code), false, `${role} sieht den Code über ${url}`);
+    for (const { url, r } of await staffViews(token, oid)) assert.equal(leaks(r.body, code), false, `${role} sieht den Code über ${url}`);
   }
 });
 
@@ -95,11 +95,11 @@ test('Übergabecode: nach der Freigabe nur beim Kunden, auch nach der Zustellung
   const code = rev.body.deliveryCode as string;
   assert.match(code, /^\d{4}$/, 'Übergabe-PIN ist 4-stellig');
   const check = async () => {
-    assert.equal((await call('GET', `/orders/${oid}`, d)).text.includes(code), false, 'Fahrer darf den Übergabecode nicht sehen');
+    assert.equal(leaks((await call('GET', `/orders/${oid}`, d)).body, code), false, 'Fahrer darf den Übergabecode nicht sehen');
     for (const [role, token] of Object.entries(staff)) {
       const r = await call('GET', `/orders/${oid}`, token);
       assert.equal(r.body.deliveryCode, null, `${role} darf den Übergabecode nicht sehen`);
-      for (const { url, r: v } of await staffViews(token, oid)) assert.equal(v.text.includes(code), false, `${role} sieht den Code über ${url}`);
+      for (const { url, r: v } of await staffViews(token, oid)) assert.equal(leaks(v.body, code), false, `${role} sieht den Code über ${url}`);
     }
   };
   await check();
