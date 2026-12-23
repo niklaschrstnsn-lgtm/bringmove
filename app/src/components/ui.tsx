@@ -255,7 +255,7 @@ export function Select<V extends string>({ label, icon, value, options, onChange
   );
 }
 export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
@@ -265,22 +265,22 @@ export function StepTitle({ t, s }: { t: string; s?: string }) {
   return <View style={{ gap: 2 }}><T accessibilityRole="header" w="bold" size={20} color={C.navy}>{t}</T>{s ? <T size={15} color={C.muted}>{s}</T> : null}</View>;
 }
 /** Abschnitt in einem Formular */
-export const Label = ({ children, icon, note }: { children: ReactNode; icon?: IconName; note?: string }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>{icon && <Icon name={icon} size={22} color={C.navy} />}<T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>{children}{note ? <T size={16} color={C.navySoft}>{` ${note}`}</T> : null}</T></View>;
+export const Label = ({ children, icon, note }: { children: ReactNode; icon?: IconName; note?: string }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>{icon && <Glyph name={icon} size={24} />}<T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>{children}{note ? <T size={16} color={C.navySoft}>{` ${note}`}</T> : null}</T></View>;
 /** Auswahl als Liste: eine Karte, Zeilen durch Linien getrennt, Punkt rechts */
-export function RadioList<V extends string>({ options, value, onChange }: { options: { value: V; label: string; hint?: string; icon?: IconName; iconColor?: string; badge?: string; a11y?: string }[]; value: V; onChange: (v: V) => void }) {
+export function RadioList<V extends string>({ options, value, onChange }: { options: { value: V; label: string; hint?: string; icon?: IconName; badge?: string; a11y?: string }[]; value: V; onChange: (v: V) => void }) {
   return <View accessibilityRole="radiogroup" style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{options.map((o, i) => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
       style={[st.row, { gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 56 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
-      {o.icon && <Glyph name={o.icon} size={28} color={o.iconColor ?? C.blue} />}
+      {o.icon && <Glyph name={o.icon} size={28} />}
       <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><T w="semibold" size={15.5} color={C.navy}>{o.label}</T>{o.badge ? <View style={{ backgroundColor: '#D2F1DB', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}><T w="medium" size={12} color="#146C35">{o.badge}</T></View> : null}</View>{o.hint ? <T size={13.5} color={C.muted}>{o.hint}</T> : null}</View>
-      <View style={[st.radio, on && { borderColor: C.blue }]}>{on && <View style={st.radioIn} />}</View></Pressable>; })}</View>;
+      <View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View></Pressable>; })}</View>;
 }
 /** Auswahl als Kacheln, zwei je Reihe; Gewähltes mit blauem Rand und Haken */
 export function TileChoice<V extends string>({ options, value, onChange, small }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void; small?: boolean }) {
   return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
       style={[st.row, { gap: 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
-      <Glyph name={o.icon} size={small ? 22 : 32} color={C.blue} /><T w="medium" size={14.5} color={C.navy} style={{ flex: 1, lineHeight: 18 }}>{o.label}</T>
+      <View style={{ width: small ? 24 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={14.5} color={C.navy} style={{ flex: 1, lineHeight: 18 }}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
@@ -409,7 +409,7 @@ export const st = StyleSheet.create({
   knob: { position: 'absolute', left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', ...shadow },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingHorizontal: 12, paddingVertical: 7, minHeight: 56, backgroundColor: '#fff' },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
-  radioIn: { width: 12, height: 12, borderRadius: 6, backgroundColor: C.blue },
+  radioIn: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
   check: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 44 },
   checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
   slot: { borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: '#fff', flexGrow: 1, alignItems: 'center' },

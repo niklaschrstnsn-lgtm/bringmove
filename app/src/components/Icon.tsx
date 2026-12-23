@@ -10,7 +10,7 @@ const P: Record<string, string> = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/><path d="m7.5 5.5 9 5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>',
+  msg: '<path d="M6 3.5h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5.5L8 21.5v-4H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z"/><path d="M8.5 10.5h7"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -20,14 +20,14 @@ const P: Record<string, string> = {
   up: '<path d="m18 15-6-6-6 6"/>',
   back: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
   arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.3l3.8 1.1"/>',
   stairs: '<path d="M3 20h5v-4h4v-4h4V8h5"/><path d="M3 20h18"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62L18.3 9.38a1 1 0 0 0-.78-.38H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
   car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
   wheel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M12 14.4V21M9.7 11.3 3.4 9.6M14.3 11.3l6.3-1.7"/>',
-  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  cal: '<rect x="3" y="4" width="18" height="17.5" rx="2"/><path d="M16.5 2v4M7.5 2v4M3 9.5h18M7 14h1.5M7 17.5h1.5"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
@@ -59,7 +59,6 @@ const P: Record<string, string> = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-  bag: '<path d="M5 8h14l1 13H4z"/><path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4"/>',
   boxes: '<path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/>',
   plusCircle: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
@@ -94,11 +93,11 @@ export type IconName = keyof typeof P;
 /* einmaliges Parsen der Markup-Strings in Elemente */
 type El = { tag: string; attrs: Record<string, string> };
 const cache: Record<string, El[]> = {};
-function parse(name: string): El[] {
+function parse(name: string, src: string = P[name] || ''): El[] {
   if (cache[name]) return cache[name];
   const out: El[] = [];
   const re = /<(path|circle|rect)\s([^>]*?)\/>/g; let m: RegExpExecArray | null;
-  while ((m = re.exec(P[name] || ''))) {
+  while ((m = re.exec(src))) {
     const attrs: Record<string, string> = {};
     m[2].replace(/([\w-]+)="([^"]*)"/g, (_, k, v) => { attrs[k] = v; return ''; });
     out.push({ tag: m[1], attrs });
@@ -117,7 +116,7 @@ export function Icon({ name, size = 22, color = C.navy, strokeWidth = 2 }: { nam
 }
 
 /* Gefüllte Varianten aus den Screens */
-export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'home' | 'user' | 'star' | 'truck' | 'sofa' | 'users' | 'more' | 'bolt' | 'shield'; size?: number; color?: string }) {
+export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'user' | 'star' | 'shield'; size?: number; color?: string }) {
   const s = { width: size, height: size, viewBox: '0 0 24 24' };
   switch (name) {
     case 'info': return <Svg {...s}><Circle cx="12" cy="12" r="11" fill={color} /><Path d="M12 11v6M12 7.2v.1" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" /></Svg>;
@@ -125,20 +124,39 @@ export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | '
     case 'alert': return <Svg {...s}><Circle cx="12" cy="12" r="11" fill={color} /><Path d="M12 6.5v7M12 17.3v.1" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" /></Svg>;
     case 'pending': return <Svg {...s}><Circle cx="12" cy="12" r="11" fill={color} /><Path d="M12 6.5V12l3.5 2" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" /></Svg>;
     case 'pin': return <Svg {...s}><Path d="M12 23s8-7 8-13.2A8 8 0 0 0 4 9.8C4 16 12 23 12 23z" fill={color} /><Circle cx="12" cy="9.8" r="3" fill="#fff" /></Svg>;
-    case 'home': return <Svg {...s}><Path d="M2.6 10.6 12 2.8l9.4 7.8c.4.3.6.8.6 1.3V20a1.5 1.5 0 0 1-1.5 1.5H15v-6.2H9v6.2H3.5A1.5 1.5 0 0 1 2 20v-8.1c0-.5.2-1 .6-1.3z" fill={color} /></Svg>;
     case 'user': return <Svg {...s}><Circle cx="12" cy="7.5" r="4.5" fill={color} /><Path d="M3.5 21.5a8.5 8.5 0 0 1 17 0z" fill={color} /></Svg>;
-    case 'truck': return <Svg {...s}><Path d="M.8 6.4c0-.8.6-1.4 1.4-1.4h11c.8 0 1.4.6 1.4 1.4v11H.8z" fill={color} /><Path d="M15.6 8.4h3.5c.6 0 1.1.3 1.4.8l2.3 3.2c.3.4.4.8.4 1.3v3.7h-7.6z" fill={color} /><Path d="M17 9.9h1.9c.2 0 .4.1.5.3l1.6 2.3h-4z" fill="#fff" /><Circle cx="5.8" cy="17.6" r="2.6" fill={color} stroke="#fff" strokeWidth={1.3} /><Circle cx="5.8" cy="17.6" r=".8" fill="#fff" /><Circle cx="18.4" cy="17.6" r="2.6" fill={color} stroke="#fff" strokeWidth={1.3} /><Circle cx="18.4" cy="17.6" r=".8" fill="#fff" /></Svg>;
-    case 'sofa': return <Svg {...s}><Path d="M5.6 4.8h12.8a2.2 2.2 0 0 1 2.2 2.2v2.1a3 3 0 0 0-2.6 3v1.3H6v-1.3a3 3 0 0 0-2.6-3V7a2.2 2.2 0 0 1 2.2-2.2z" fill={color} /><Path d="M2.8 10.2a1.9 1.9 0 0 1 1.9 1.9v2.7h14.6v-2.7a1.9 1.9 0 1 1 3.8 0v4.7a1.6 1.6 0 0 1-1.6 1.6H2.5a1.6 1.6 0 0 1-1.6-1.6v-4.7a1.9 1.9 0 0 1 1.9-1.9z" fill={color} /><Path d="M3.6 18.4h2.2V20H3.6zM18.2 18.4h2.2V20h-2.2z" fill={color} /></Svg>;
-    case 'users': return <Svg {...s}><Circle cx="8.6" cy="8" r="3.7" fill={color} /><Path d="M1.4 20a7.2 7.2 0 0 1 14.4 0z" fill={color} /><Circle cx="17.2" cy="9" r="2.9" fill={color} /><Path d="M17.4 20h5.4a5.7 5.7 0 0 0-7.6-5.4A8.6 8.6 0 0 1 17.4 20z" fill={color} /></Svg>;
-    case 'more': return <Svg {...s}><Circle cx="4.5" cy="12" r="2" fill={color} /><Circle cx="12" cy="12" r="2" fill={color} /><Circle cx="19.5" cy="12" r="2" fill={color} /></Svg>;
-    case 'bolt': return <Svg {...s}><Path d="M13.8 1.8 4.6 13.4h6.2l-1.4 8.8 9.6-12.2h-6.4z" fill={color} strokeLinejoin="round" /></Svg>;
     case 'shield': return <Svg {...s}><Path d="M12 1.6 3.2 4.8v7c0 6.4 8.8 10.6 8.8 10.6s8.8-4.2 8.8-10.6v-7z" fill={color} /><Path d="m8 12 2.8 2.8L16.2 9" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
     case 'star': return <Svg {...s}><Path d="m12 1.8 3.1 6.4 7 1-5.1 5 1.2 7L12 17.9 5.8 21.2l1.2-7-5.1-5 7-1z" fill={color} /></Svg>;
   }
 }
 
-/** Symbol der Vorlagen: gefüllt, wo es eine gefüllte Form gibt, sonst als Linie */
-const FILLED = { truck: 1, sofa: 1, users: 1, more: 1, pin: 1, bolt: 1 } as const;
-export function Glyph({ name, size = 24, color = C.blue }: { name: IconName; size?: number; color?: string }) {
-  return name in FILLED ? <IconFill name={name as keyof typeof FILLED} size={size} color={color} /> : <Icon name={name} size={size} color={color} strokeWidth={1.8} />;
+/* Icons des Eigentümers (Bild „Original-Icons“, 23.12.2026), als Vektor nachgezeichnet: [viewBox, Breite im Verhältnis zur Höhe, Formen]. „@“ = Farbe änderbar */
+const ART = {
+  truck: ['10 10 380 230', 1.4, '<path d="M48 76H72M30 107H62M24 143H62" stroke="#0452D2" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M258 45h47q22 0 34 18l33 53q10 14 10 28v36q0 16-16 16H258z" fill="#0452D2"/><rect x="68" y="30" width="190" height="156" rx="8" fill="#B5D1FC" stroke="#0452D2" stroke-width="21"/><path d="M76 76H142" stroke="#0452D2" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/><path d="M271 65h30q11 0 17 9l24 38h-71z" fill="#fff"/><path d="M357 131q8 0 8 10t-8 10q-6-3-6-10t6-10z" fill="#B5D1FC"/><circle cx="309" cy="195" r="46" fill="#fff"/><circle cx="309" cy="195" r="28" fill="#fff" stroke="#042E84" stroke-width="20"/><circle cx="130" cy="193" r="28" fill="#fff" stroke="#042E84" stroke-width="20"/>'],
+  box: ['17 0 320 320', 1, '<path d="M177 31 307 86V228L177 289 47 228V86z" fill="#fff" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 86 177 142 307 86M177 142V289" fill="none" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M117 122V157" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M237 122V157" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M182 88 226 68" stroke="#F7A55F" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>'],
+  boxes: ['17 0 320 320', 1, '<path d="M177 31 307 86V228L177 289 47 228V86z" fill="#fff" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 86 177 142 307 86M177 142V289" fill="none" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M117 122V157" stroke="#F07A1B" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/><path d="M182 84 226 64M186 88 222 102" stroke="#F7A55F" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>'],
+  sofa: ['10 10 380 215', 1.4, '<path d="M64 188V207M336 188V207" stroke="#D67620" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/><path d="M77 135V48q0-18 18-18H304q18 0 18 18v87z" fill="#FDC592" stroke="#D67620" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M201 30V130" stroke="#D67620" stroke-width="20"/><path d="M92 130H308V102q0-15 15-15h26q23 0 23 20 0 13-14 17v42q0 14-14 14H56q-14 0-14-14v-42q-14-4-14-17 0-20 23-20h26q15 0 15 15z" fill="#FDC592" stroke="#D67620" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>'],
+  store: ['14 6 366 298', 1.15, '<path d="M64 120H330V275H64z" fill="#fff"/><rect x="113" y="180" width="58" height="56" rx="6" fill="#FCCF95"/><rect x="236" y="178" width="44" height="56" rx="6" fill="#FDE2BF"/><path d="M195 272V188q0-12 12-12t12 12v84z" fill="#8C9CBE" stroke="#4A5F8C" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 130V275M330 130V275" stroke="#042E84" stroke-width="24"/><path d="M85 31H310q8 0 11 7l36 70q6 14-10 16H46q-15-2-9-16L74 38q3-7 11-7z" fill="#93ABD5" stroke="#042E84" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M124 112V124M266 108V124" stroke="#042E84" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M44 279H349" stroke="#042E84" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>'],
+  users: ['13 10 375 245', 1.25, '<circle cx="118" cy="72" r="55" fill="@"/><path d="M23 206c0-40 29-68 65-68h62q28 0 43 20c-21 12-35 37-37 56q-1 10-8 10H38q-15 0-15-18z" fill="@"/><circle cx="279" cy="88" r="56" fill="@"/><path d="M178 226c0-38 30-68 68-68h66c38 0 65 32 66 70q0 18-16 18H194q-16 0-16-20z" fill="@"/>'],
+  more: ['0 0 24 24', 1, '<circle cx="4" cy="12" r="2.3" fill="@"/><circle cx="12" cy="12" r="2.3" fill="@"/><circle cx="20" cy="12" r="2.3" fill="@"/>'],
+  home: ['8 0 320 320', 1, '<path d="M157 26q11-8 22 0L298 112q8 7 8 18V284q0 18-18 18H220q-17 0-17-18V215q0-17-17-17H146q-17 0-17 17V284q0 18-18 18H47q-17 0-17-18V130q0-11 8-18z" fill="@"/>'],
+  clock: ['0 0 338 320', 1, '<circle cx="168" cy="161" r="127" fill="none" stroke="@" stroke-width="27"/><path d="M168 90V166L222 182" fill="none" stroke="@" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>'],
+  bolt: ['0 0 258 320', 1, '<path d="M183 24 146 136H224L69 298 107 184H33z" fill="#FEB108" stroke="#FEB108" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>'],
+  cal: ['5 5 325 325', 1, '<rect x="37" y="72" width="261" height="236" rx="18" fill="#fff"/><path d="M37 142V90q0-18 18-18H280q18 0 18 18v52z" fill="#EDF4FE"/><rect x="37" y="72" width="261" height="236" rx="18" fill="none" stroke="#042E84" stroke-width="25"/><path d="M37 142H298" stroke="#042E84" stroke-width="25"/><path d="M100 40V94M236 40V94" stroke="#042E84" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/><rect x="82" y="183" width="43" height="33" rx="12" fill="#042E84"/><rect x="82" y="237" width="43" height="31" rx="12" fill="#042E84"/><circle cx="160" cy="195" r="12" fill="#B4C6EA"/>'],
+  handshake: ['8 8 384 284', 1.25, '<path d="M97 32 28 118 88 160 168 255 215 256 314 160 370 118 306 32 262 58Q205 32 168 57z" fill="#EDF4FE"/><path d="M168 57Q130 50 97 32L28 118 84 158" fill="none" stroke="#042E84" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M168 57Q205 32 262 58L306 32 370 118 316 156" fill="none" stroke="#042E84" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M192 46Q160 66 148 94 146 122 178 112L214 92Q262 118 312 164 318 196 286 200 284 226 252 232 244 262 212 254L200 244" fill="none" stroke="#042E84" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M243 170 282 204M216 206 248 234" stroke="#042E84" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M96 188 112 170M126 216 142 198M158 246 174 228" stroke="#042E84" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M98 186 110 172M128 214 140 200M160 244 172 230" stroke="#EDF4FE" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'],
+} as const;
+export type ArtName = keyof typeof ART;
+const camel = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/-(\w)/g, (_, c) => c.toUpperCase()), v]));
+
+/** Icon aus dem Satz des Eigentümers; was es dort nicht gibt, als Linie im selben Dunkelblau. Breite Icons ragen links und rechts etwas über `size` hinaus, damit alle gleich hoch wirken. */
+export function Glyph({ name, size = 24, color }: { name: IconName | ArtName; size?: number; color?: string }) {
+  if (name === 'pin') return <IconFill name="pin" size={size} color={color ?? C.iconBlue} />;
+  if (!(name in ART)) return <Icon name={name} size={size} color={color ?? C.iconNavy} strokeWidth={1.9} />;
+  const [viewBox, w, src] = ART[name as ArtName], c = color ?? C.iconNavy;
+  return (
+    <Svg width={size * w} height={size} viewBox={viewBox} fill="none" style={{ flexShrink: 0, marginHorizontal: (size - size * w) / 2 }}>
+      {parse(`art-${name}`, src).map((e, i) => { const a = camel(e.attrs) as any; if (a.fill === '@') a.fill = c; if (a.stroke === '@') a.stroke = c;
+        return e.tag === 'path' ? <Path key={i} {...a} /> : e.tag === 'circle' ? <Circle key={i} {...a} /> : <Rect key={i} {...a} />; })}
+    </Svg>
+  );
 }

@@ -35,6 +35,7 @@ test('Kunde macht genaue Angaben, sieht sie in der Übersicht und im Auftrag; de
   await tap(page, 'Morgen'); await pickSlot(page);
   await btn(page, /Weiter$/).click();
   await expect(page.getByText('Schritt 4 von 4').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Prüfe deine Anfrage.').filter({ visible: true })).toBeInViewport(); // jeder Schritt beginnt oben
   await expect(seen(/Zerbrechlich/i)).toBeVisible();
   await expect(seen('Moritz Nachbar')).toBeVisible();
   await publish(page);

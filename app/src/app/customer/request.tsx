@@ -80,7 +80,7 @@ const CAT_ICON: Record<string, IconName> = { 'Möbel': 'sofa', 'Elektrogeräte':
 type Kind = NonNullable<Req['kind']>;
 const KIND_TILES: { value: Kind; label: string; icon: IconName; a11y?: string }[] = [
   { value: 'einzeln', label: 'Einzelner Gegenstand', icon: 'box' }, { value: 'moebel', label: 'Möbel', icon: 'sofa' },
-  { value: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes', a11y: 'Mehrere Gegenstände in einem Transport' }, { value: 'waren', label: 'Waren abholen', icon: 'bag' },
+  { value: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes', a11y: 'Mehrere Gegenstände in einem Transport' }, { value: 'waren', label: 'Waren abholen', icon: 'store' },
 ];
 /** Gewählte Kachel; ohne ausdrückliche Wahl folgt sie der Kategorie */
 const kindOf = (r: Req): Kind => r.multi ? 'mehrere' : r.kind === 'waren' || r.kind === 'einzeln' ? r.kind : r.category === 'Möbel' ? 'moebel' : 'einzeln';
@@ -270,7 +270,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
   const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
-    <Screen header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
+    <Screen key={step} header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
         <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && !!token && !consent} /></>}>
       {Stepper}
@@ -368,7 +368,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
         <View style={{ height: 1, backgroundColor: C.line, marginTop: 4 }} />
         <Label icon="clock">Wann soll der Transport stattfinden?</Label>
         {canExpress && <RadioList value={r.express ? 'now' : 'plan'} onChange={v => set('express')(v === 'now')} options={[
-          { value: 'now', label: 'Soforttransport', hint: `Abholung und Lieferung bis ca. ${expressUntil()} Uhr`, icon: 'bolt', iconColor: '#F2B233', badge: 'Verfügbar' }, { value: 'plan', label: 'Geplanter Transport', hint: 'Tag und Uhrzeit wählen', icon: 'cal' }]} />}
+          { value: 'now', label: 'Soforttransport', hint: `Abholung und Lieferung bis ca. ${expressUntil()} Uhr`, icon: 'bolt', badge: 'Verfügbar' }, { value: 'plan', label: 'Geplanter Transport', hint: 'Tag und Uhrzeit wählen', icon: 'cal' }]} />}
         {isExpress ? <Info tone="grey">{`Angebote bis ${expressOffersUntil()} Uhr. ${EXPRESS_HINT}`}</Info> : <>
         <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: slotsOn(d).includes(x.slot) ? x.slot : '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} /></>}

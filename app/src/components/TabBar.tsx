@@ -53,10 +53,10 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
-        const color = off ? C.disabled : on ? C.blue : C.navySoft;
+        const color = off ? C.disabled : on ? C.iconBlue : C.iconGrey;
         if (i === 2) {
           const idle = role === 'driver' && midIdle && !on;
-          const c = off ? C.disabled : on ? C.blue : idle ? C.greyText : C.navySoft;
+          const c = off ? C.disabled : on ? C.iconBlue : idle ? C.greyText : C.iconGrey;
           return (
             <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 2 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
               <View style={{ height: 28, justifyContent: 'center' }}><Icon name={it.icon} size={25} color={c} strokeWidth={1.8} /></View>
@@ -67,7 +67,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
         return (
           <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : it.badge ? `${it.label}, ${it.badge} neu` : it.label} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
             <View style={{ height: 28, justifyContent: 'center' }}>
-              {on && it.fill ? <IconFill name={it.fill} size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
+              {on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
             <T w={on ? 'semibold' : 'medium'} size={12} color={color} numberOfLines={1}>{it.label}</T>

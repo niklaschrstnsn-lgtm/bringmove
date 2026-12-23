@@ -13,6 +13,9 @@ export const C = {
   soft2: '#F4F7FD',
   stepLine: '#BFD0F6',
   green: '#1C8A45',
+  iconBlue: '#0452D2', // Icons des Eigentümers: Königsblau, Dunkelblau, Grau
+  iconNavy: '#042E84',
+  iconGrey: '#4B5B78',
   greenDot: '#3FA564', // Haken und Schild wie in den Vorlagen
   amberBg: '#FDEFD4',
   amber: '#E09612',
