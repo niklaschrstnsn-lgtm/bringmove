@@ -112,6 +112,8 @@ export type Me = {
   identityRequest?: { reason: string; at: number } | null;
   /** AGB müssen (noch einmal) bestätigt werden – TermsGate */
   termsRequired?: boolean;
+  /** Läden und Abos für dieses Konto sichtbar (live nur für Vorschau-Konten) */
+  shops?: boolean;
   /** Eingangssperre: noch offene Bestätigungen (ContactGate); null = Konto darf in die App */
   contactOpen?: { email: boolean; phone: boolean } | null;
   /** Profilbild (alle Konten), sonst null */

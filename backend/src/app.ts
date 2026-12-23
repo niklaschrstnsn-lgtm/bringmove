@@ -4,7 +4,7 @@ import { forgetCancelReasons } from './cancelreasons.ts';
 import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
-import { registerShopRoutes, forgetShops } from './shops.ts';
+import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
 import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
 import { shopPlansTick } from './shopplans.ts';
 import { registerRecipientRoutes } from './recipients.ts';
@@ -129,6 +129,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       unreadNotifications: unreadNotes(uid),
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
+      shops: shopsFor(uid), // Läden und Abos sichtbar? (live nur für die Vorschau-Konten)
       identityRequest: identityRequestOut(uid), // Ausweis vom Team angefordert (watch.ts)
       contactOpen: contactOpen(u!), // Eingangssperre: was noch bestätigt werden muss (null = drin)
     };

@@ -41,7 +41,8 @@ function prices(): Record<'plus' | 'business', Record<Interval, number>> | null 
   if (p.length !== 4 || p.some(n => !Number.isInteger(n) || n <= 0)) return null;
   return { plus: { month: p[0], year: p[1] }, business: { month: p[2], year: p[3] } };
 }
-export const bookable = () => !!prices() && (config.dev || !provider().test);
+/** Testweise buchen geht nur in Demo/Entwicklung und solange der Bereich live nur für die Vorschau-Konten offen ist (config.shops aus) */
+export const bookable = () => !!prices() && (config.dev || !config.shops || !provider().test);
 export function plansOut() {
   const p = prices();
   return { bookable: bookable(), test: provider().test, plans: (Object.keys(PLANS) as PlanId[]).map(k => {

@@ -35,8 +35,11 @@ export const config = {
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
   /** E-Mail und Handynummer müssen bestätigt sein (terms.ts). Abschaltbar nur zum Ausprobieren in der Demo – im Live-Betrieb immer an */
   contactCheck: env.NODE_ENV === 'production' || env.CONTACT_CHECK !== 'off',
-  /** Läden (shops.ts): nur Vorschau in Demo, Entwicklung und Tests – im Live-Betrieb immer aus, bis der Eigentümer es freigibt */
+  /** Läden (shops.ts) für alle: nur in Demo, Entwicklung und Tests – im Live-Betrieb aus, bis der Eigentümer es freigibt */
   shops: env.NODE_ENV !== 'production' && env.SHOPS !== 'off',
+  /** Diese Konten sehen Läden und Abos auch im Live-Betrieb (E-Mail-Adressen, mit Komma getrennt; E-Mail muss bestätigt sein). Ohne Eintrag:
+   *  die Konten des Eigentümers aus PHONE_EXEMPT_EMAILS. SHOPS=off schaltet auch das ab. Nur auf Render eintragen, nie ins Repo schreiben */
+  shopsPreviewEmails: env.SHOPS === 'off' ? [] : (env.SHOPS_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   /** Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App (terms.ts contactOpen, Eigentümer 22.12.2026).
    *  Im Live-Betrieb immer an; die älteren Backend-Tests schalten nur diese Eingangssperre ab (CONTACT_GATE=off) */
   contactGate: env.NODE_ENV === 'production' || (env.CONTACT_CHECK !== 'off' && env.CONTACT_GATE !== 'off'),
