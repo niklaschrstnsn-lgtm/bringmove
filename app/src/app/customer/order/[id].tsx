@@ -6,11 +6,11 @@ import { Linking, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PriceBreakdown, ReportButton } from '@/components/Legal';
 import { TipCard } from '@/components/Tip';
-import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Sheet, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
+import { CancelSheet } from '@/components/CancelSheet';
+import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useAction, useOrder } from '@/lib/hooks';
+import { useOrder } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { post } from '@/lib/api';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
 
@@ -19,7 +19,6 @@ const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2,
 export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
-  const { run, busy } = useAction();
   const { showToast } = useSession();
   const [cancel, setCancel] = useState(false);
   if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
@@ -92,9 +91,7 @@ export default function OrderDetail() {
       {o.driver?.id && <ReportButton userId={o.driver.id} orderId={o.id} />}
       {(o.status === 'confirmed' || (o.issue?.stage === 'pickup' && !o.issue.resolved && o.status === 'at_pickup')) && <LinkBtn label="Auftrag stornieren" color={C.red} onPress={() => setCancel(true)} />}
       {['delivered', 'cancelled', 'expired'].includes(o.status) && <Button label="Ähnlichen Transport erneut anfragen" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { from: o.id } })} />}
-      <Sheet visible={cancel} onClose={() => setCancel(false)} title={o.status === 'open' ? (o.direct?.waiting ? 'Buchung zurückziehen?' : 'Anfrage zurückziehen?') : 'Auftrag stornieren?'} actions={<><Button label="Stornieren" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${id}/cancel`), { title: o.status === 'open' ? (o.direct?.waiting ? 'Buchung zurückgezogen' : 'Anfrage zurückgezogen') : 'Auftrag storniert' })) router.dismissTo('/customer'); setCancel(false); }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
-        <T>{o.status === 'open' ? (o.direct?.waiting ? 'Die Buchung wird zurückgezogen. Es entstehen keine Kosten.' : 'Die Anfrage wird zurückgezogen, Kuriere können nicht mehr anbieten. Es entstehen keine Kosten.') : `Bis zur Abholung ist die Stornierung kostenlos${o.price ? ', du bekommst den vollen Betrag zurück' : ''}. ${d?.name ?? 'Der Kurier'} wird informiert.`}</T>
-      </Sheet>
+      <CancelSheet order={o} visible={cancel} onClose={() => setCancel(false)} />
     </Screen>
   );
 }

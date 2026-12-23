@@ -74,7 +74,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await page.getByText('Regal', { exact: true }).filter({ visible: true }).last().click();
   await btn(page, 'Anfrage zurückziehen').click();
   await expect(page.getByText('Anfrage zurückziehen?').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Stornieren').click();
+  await btn(page, /^Zurückziehen$/).click(); // ohne Grund, die Angabe ist freiwillig
   await expect(page.getByText('Anfrage zurückgezogen').filter({ visible: true }).first()).toBeVisible();
   await tab(page, 'Aufträge');
   await btn(page, 'Vergangen').click();

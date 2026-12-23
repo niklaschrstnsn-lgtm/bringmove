@@ -46,8 +46,9 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 3. Weitere Merges nur mit neuem Ja des Eigentümers, die Freigaben für PR #139, #140 und #141 sind verbraucht.
 
 **Wartet auf ein Ja des Eigentümers:**
-- **Kein Wunschpreis mehr und ruhige Fenster von unten** (Branch `fix/fenster-abdunklung`, 23.12.2026): siehe `CLAUDE.md`. Nur App, Website-Texte, Entwürfe und Tests, Backend unverändert.
-- **App nach den Vorlagen, „Anfrage verfeinern“ und Ausfüllen aus der Anzeige** (PR #160 gemergt und ausgerollt; PR #161 mit Icons für Elektrogeräte und Fahrrad gemergt, Deploy steht aus):
+- **Gründe beim Stornieren und Bewerten** (Branch `funktion/gruende-storno-bewertung`, 23.12.2026): siehe `CLAUDE.md`. **Neue Tabelle `order_cancellations`** (Migration `2026-12-23-02-order-cancellations`), bestehende Tabellen unverändert.
+- **Kein Wunschpreis mehr und ruhige Fenster von unten** (PR #162 gemergt und ausgerollt): siehe `CLAUDE.md`. Nur App, Website-Texte, Entwürfe und Tests, Backend unverändert.
+- **App nach den Vorlagen, „Anfrage verfeinern“ und Ausfüllen aus der Anzeige** (PR #160 gemergt und ausgerollt; PR #161 mit Icons für Elektrogeräte und Fahrrad gemergt und ausgerollt):
   - *Gestaltung:* Blau `#0346AE` und Grautöne aus den Vorlagen gemessen; Icons nach dem Bild „Original-Icons“ des Eigentümers (`ART`/`Glyph` in `Icon.tsx`); Kopf mit Menü (`HomeMenu.tsx`), Logo mittig, Glocke; weiße Fläche über dem Foto (`HomeSheet`); flache Leiste; vier Kacheln in Schritt 1; Übersicht mit Fahrzeugzeile; Angebote mit Fahrzeugkopf; Erfolgsseite `customer/requested.tsx`.
   - *Anfrage verfeinern:* freiwillige Zusatzangaben (`RequestDetails.tsx`, `backend/src/details.ts`). **Neue Tabelle `order_details`** (Migration `2026-12-23-01-order-details`), bestehende Tabellen unverändert. Zugang Abholung sieht der Kurier erst nach der Buchung, Zugang Lieferung und Ansprechpartner erst nach der Abholung.
   - *Ausfüllen aus der Anzeige:* `app/src/lib/adfill.ts`, feste Regeln auf dem Gerät, keine KI, die Anzeige wird nicht abgerufen. Der Eigentümer wünscht sich hier eine KI (23.12.2026); sie braucht weiter das Codewort und die Punkte aus `docs/KI_ASSISTENT_PLAN.md` Abschnitt 6.

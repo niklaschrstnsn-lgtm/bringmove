@@ -676,6 +676,12 @@
       const tab = (d, l) => el('button', { class: days === d ? 'on' : null, 'aria-pressed': String(days === d), onclick: () => { views.stats.days = d; render(); } }, l);
       const tile = (n, l) => el('div', { class: 'tile' }, el('div', { class: 'n' }, n), el('div', { class: 'l' }, l));
       const pct = v => v == null ? '–' : `${String(v).replace('.', ',')} %`;
+      // Storno-Gründe: wie oft welcher Grund im gewählten Zeitraum (freiwillig beim Kunden)
+      const reasonCard = c => {
+        const rows = [...c.customer.map(r => ['Kunde', r.label, r.count]), ...(c.customerNone ? [['Kunde', 'Ohne Angabe', c.customerNone]] : []), ...c.driver.map(r => ['Kurier', r.label, r.count])];
+        return el('div', { class: 'card' }, el('h2', {}, 'Gründe beim Stornieren'), rows.length ? el('table', {}, el('thead', {}, el('tr', {}, ['Wer', 'Grund', 'Anzahl'].map(h => el('th', {}, h)))),
+          el('tbody', {}, rows.map(r => el('tr', {}, r.map(v => el('td', {}, String(v))))))) : el('p', { class: 'muted small' }, 'In diesem Zeitraum wurde nichts storniert.'));
+      };
       return [el('h1', {}, 'Statistik'), el('div', { class: 'tabs' }, tab(7, '7 Tage'), tab(30, '30 Tage'), tab(90, '90 Tage')),
         el('h3', {}, 'Umsatz'),
         el('div', { class: 'grid' }, tile(euro(Math.round(t.revenue * 100)), 'Vermittelter Umsatz (zugestellt)'), tile(euro(Math.round(t.fee * 100)), 'Provision BringMove'),
@@ -684,6 +690,7 @@
         el('div', { class: 'grid' }, tile(t.created, 'Anfragen erstellt'), tile(t.delivered, 'Zugestellt'), tile(t.cancelled, 'Storniert'), tile(pct(t.cancelRate), 'Stornoquote'),
           tile(t.expired, 'Abgelaufen ohne Fahrer'), tile(t.offersPerOrder == null ? '–' : String(t.offersPerOrder).replace('.', ','), 'Ø Angebote je Anfrage')),
         barChart('Zugestellte Aufträge pro Tag', st.series, 'delivered', v => `${v} zugestellt`),
+        reasonCard(st.cancelReasons),
         el('h3', {}, 'Nutzer & Qualität'),
         el('div', { class: 'grid' }, tile(t.newCustomers, 'Neue Kunden'), tile(t.newDrivers, 'Neue Fahrer'), tile(t.activeDrivers, 'Fahrer mit Fahrten'),
           tile(t.avgRating == null ? '–' : `${String(t.avgRating).replace('.', ',')} ★`, `Ø Kundenbewertung (${t.ratings})`), tile(t.tickets, 'Support-Fälle')),
@@ -1281,7 +1288,8 @@
           el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, o.serviceCents ? `${euro(o.priceCents + o.serviceCents)} (Lieferpreis ${euro(o.priceCents)} + Servicegebühr ${euro(o.serviceCents)})` : euro(o.priceCents)),
           el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),
           el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
-          o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, { customer: 'Kunde', driver: 'Fahrer', staff: 'Team (gesperrt)' }[o.cancelledBy] ?? o.cancelledBy)] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,
+          o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, { customer: 'Kunde', driver: 'Fahrer', staff: 'Team (gesperrt)' }[o.cancelledBy] ?? o.cancelledBy)] : null,
+          o.cancelReasons?.length ? [el('dt', {}, 'Grund'), el('dd', {}, o.cancelReasons.map(r => `${r.by === 'driver' ? 'Kurier' : 'Kunde'}: ${r.label} (${fmt(r.at)})`).join(' · '))] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,
           el('dt', {}, 'Auftrags-ID'), el('dd', { class: 'mono' }, o.id))),
           o.items ? el('div', { class: 'card' }, el('h2', {}, `Gegenstände (${o.items.pieces} Teile)`),
             el('table', {}, el('thead', {}, el('tr', {}, ['Anzahl', 'Bezeichnung', 'Größe', 'Abgeholt', 'Übergeben'].map(h => el('th', {}, h)))),

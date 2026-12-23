@@ -1,6 +1,6 @@
 /* Feier-Screen nach abgeschlossener Fahrt: Konfetti, Haken, Verdienst zählt hoch */
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,8 @@ import { C, F } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { get, post, type Earnings } from '@/lib/api';
 import { money, short } from '@/lib/format';
+import { ratingTags } from '@/lib/reasons';
+import { RatingTags, StarPicker } from '@/components/RatingTags';
 
 export default function RideComplete() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,8 +20,8 @@ export default function RideComplete() {
   const week = useQuery({ queryKey: ['earnings', 0], queryFn: () => get<Earnings>('/driver/earnings') });
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { run } = useAction();
-  const [stars, setStars] = useState(0);
+  const { run, busy } = useAction();
+  const [stars, setStars] = useState(0), [tags, setTags] = useState<string[]>([]), [sent, setSent] = useState(false);
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const t = setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}), 700);
@@ -28,8 +30,9 @@ export default function RideComplete() {
   const o = q.data;
   if (!o) return <View style={{ flex: 1, backgroundColor: '#fff' }}><Loading /></View>;
   const e = o.earning ?? { price: o.price ?? 0, fee: 0, net: o.price ?? 0 };
-  const rated = !!o.myRating || stars > 0;
-  const rate = async (n: number) => { setStars(n); await run(() => post(`/orders/${id}/rating`, { stars: n })); };
+  const rated = !!o.myRating || sent;
+  const pickStars = (n: number) => { setStars(n); setTags(tags.filter(t => ratingTags('customer', n).includes(t))); };
+  const rate = async () => { if (await run(() => post(`/orders/${id}/rating`, { stars, comment: tags.join(' · ') }))) setSent(true); };
   return (
     <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
       <Confetti width={width} height={height} />
@@ -51,12 +54,13 @@ export default function RideComplete() {
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}>
             <IconFill name="info" size={22} /><T style={{ flex: 1 }}>Diese Woche: <T w="bold">{money(week.data.week.total)}</T> aus {week.data.week.rides} Lieferfahrt{week.data.week.rides === 1 ? '' : 'en'}</T></View>
         </FadeIn>}
-        <FadeIn delay={1250} style={{ alignItems: 'center', gap: 6, marginTop: 10 }}>
+        <FadeIn delay={1250} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 6, marginTop: 10 }}>
           <T w="semibold" color={C.navy}>{rated ? 'Danke für deine Bewertung!' : `Wie war es mit ${o.customer?.name ?? 'dem Kunden'}?`}</T>
-          <View style={{ flexDirection: 'row', gap: 6 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} disabled={rated} onPress={() => rate(n)} accessibilityRole="button" accessibilityLabel={n === 1 ? "1 Stern" : `${n} Sterne`}><IconFill name="star" size={34} color={n <= (stars || o.myRating?.stars || 0) ? C.star : C.starOff} /></Pressable>)}</View>
+          <StarPicker value={o.myRating?.stars ?? stars} onChange={pickStars} size={34} disabled={rated} />
+          {!rated && !!stars && <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 6 }}><RatingTags about="customer" stars={stars} value={tags} onChange={setTags} /><Button label="Bewertung abgeben" kind="outline" loading={busy} onPress={rate} /></View>}
         </FadeIn>
       </ScrollView>
-      <FadeIn delay={1400} style={{ paddingHorizontal: 20, gap: 4 }}>
+      <FadeIn delay={1400} style={{ paddingHorizontal: 20, paddingTop: 10, gap: 4 }}>
         <Button label="Nächsten Auftrag finden" onPress={() => router.replace('/driver')} />
         <Button label="Verdienst ansehen" kind="link" onPress={() => router.replace('/driver/earnings')} />
       </FadeIn>

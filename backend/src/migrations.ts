@@ -654,6 +654,22 @@ export const MIGRATIONS: Migration[] = [
         created_at INTEGER NOT NULL);`);
     },
   },
+  {
+    // Gründe beim Stornieren (cancelreasons.ts): wer hat warum storniert, keine Zeile = keine Angabe. Nur neue Tabelle.
+    id: '2026-12-23-02-order-cancellations',
+    up: db => {
+      db.exec(`CREATE TABLE IF NOT EXISTS order_cancellations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        by_role TEXT NOT NULL CHECK (by_role IN ('customer','driver')),
+        reason TEXT NOT NULL,
+        booked INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_order_cancellations_order ON order_cancellations(order_id);
+        CREATE INDEX IF NOT EXISTS idx_order_cancellations_user ON order_cancellations(user_id);`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

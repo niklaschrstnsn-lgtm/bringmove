@@ -34,7 +34,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
       ['Was kostet ein Transport?', `Den Lieferpreis legt der Kurier fest. Dazu kommen einmalig ${SERVICE_FEE_TEXT} Servicegebühr. Den Gesamtpreis siehst du vor dem Buchen aufgeschlüsselt.`],
       ['Wann bezahle ich?', 'Beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem Code bestätigt ist.'],
       ['Kann ich den Kurier bar bezahlen?', 'Nein, bezahlt wird nur über BringMove. Bittet dich jemand um Barzahlung oder Überweisung, melde es bitte. Ein Trinkgeld kannst du nach der Übergabe in der App geben. Es ist freiwillig und geht zu 100 % an den Kurier.'],
-      ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Du bekommst dann den vollen Betrag zurück, auch die Servicegebühr.'],
+      ['Kann ich stornieren?', 'Bis zur Abholung kannst du kostenlos stornieren. Du bekommst dann den vollen Betrag zurück, auch die Servicegebühr. Einen Grund kannst du freiwillig angeben, den sieht nur unser Team.'],
       ['Gibt es einen Beleg?', 'Ja. Nach der Lieferung findest du den Beleg im Auftrag unter Aufträge → Vergangen.'],
       ['Testzahlung', 'Zurzeit sind alle Zahlungen Testzahlungen. Es wird kein echtes Geld eingezogen, und Kuriere bekommen über BringMove noch nichts ausgezahlt.'],
     ],
