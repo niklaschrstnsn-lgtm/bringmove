@@ -1,5 +1,5 @@
 /* Anmeldung, aktueller Nutzer, Toasts, Gast-Entwurf, Push-Registrierung */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
@@ -15,6 +15,9 @@ export const queryClient = new QueryClient({ defaultOptions: { queries: { retry:
 export const refreshAll = () => queryClient.invalidateQueries();
 
 export type Draft = Record<string, any>;
+/** Selbst gespeicherter Entwurf einer Transportanfrage: nur auf diesem Gerät, je Konto, wird nie automatisch veröffentlicht */
+export type SavedDraft = { id: string; owner: string; at: number; step: number; data: Draft };
+export const MAX_DRAFTS = 10;
 type Toast = { title: string; text?: string; link?: () => void } | null;
 type Ctx = {
   ready: boolean; token: string | null; me: Me | undefined;
@@ -26,13 +29,16 @@ type Ctx = {
   apple: (credential: string, data?: Record<string, any>) => Promise<Me | { needsSignup: true; email: string; firstName: string; lastName: string }>;
   logout: () => Promise<void>;
   toast: Toast; showToast: (t: Exclude<Toast, null>) => void; hideToast: () => void;
+  /** Wartende Anfrage (Gast oder noch nicht bestätigtes Konto): wird nach Anmeldung/Bestätigung veröffentlicht */
   draft: Draft | null; saveDraft: (d: Draft | null) => Promise<void>;
+  /** Eigene Entwürfe, neueste zuerst. keepDraft: „full“ = Höchstzahl erreicht, „failed“ = Gerät hat nicht gespeichert. dropDraft ohne id = alle eigenen */
+  savedDrafts: SavedDraft[]; keepDraft: (data: Draft, step: number, id?: string) => Promise<'ok' | 'full' | 'failed'>; dropDraft: (id?: string) => Promise<void>;
 };
 const SessionCtx = createContext<Ctx>(null as any);
 // „ready“ wartet beim Start auch auf das eigene Konto, damit Seiten mit useMe() nach einem Neuladen nicht leer abstürzen
 export const useSession = () => useContext(SessionCtx);
 export const useMe = () => useContext(SessionCtx).me!;
-const DRAFT_KEY = 'bringmove.draft';
+const DRAFT_KEY = 'bringmove.draft', SAVED_KEY = 'bringmove.drafts';
 
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
@@ -79,6 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [token, setTok] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [saved, setSaved] = useState<SavedDraft[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const meQ = useQuery({ queryKey: ['me'], queryFn: () => get<Me>('/me'), enabled: !!token, refetchInterval: 8_000 });
@@ -87,6 +94,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (async () => {
       const t = await loadToken(); setTok(t);
       const d = await storage.get(DRAFT_KEY); if (d) try { setDraft(JSON.parse(d)); } catch {}
+      const l = await storage.get(SAVED_KEY); if (l) try { const x = JSON.parse(l); if (Array.isArray(x)) setSaved(x); } catch {}
       setReady(true);
     })();
     setUnauthorizedHandler(() => { void setToken(null); setTok(null); queryClient.clear(); router.replace('/'); });
@@ -117,9 +125,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [showToast]);
   const hideToast = useCallback(() => setToast(null), []);
   const saveDraft = useCallback(async (d: Draft | null) => { setDraft(d); if (d) await storage.set(DRAFT_KEY, JSON.stringify(d)); else await storage.del(DRAFT_KEY); }, []);
+  const myId = meQ.data?.id;
+  const savedDrafts = useMemo(() => saved.filter(d => d.owner === myId), [saved, myId]);
+  // Erst schreiben und nachlesen (voller Speicher meldet im Browser keinen Fehler), dann anzeigen
+  const writeSaved = useCallback(async (l: SavedDraft[]) => {
+    try { if (l.length) { const s = JSON.stringify(l); await storage.set(SAVED_KEY, s); if (await storage.get(SAVED_KEY) !== s) return false; } else await storage.del(SAVED_KEY); } catch { return false; }
+    setSaved(l); return true;
+  }, []);
+  const keepDraft = useCallback(async (data: Draft, step: number, id?: string) => {
+    if (!myId) return 'failed' as const;
+    const rest = saved.filter(d => d.id !== id);
+    if (rest.filter(d => d.owner === myId).length >= MAX_DRAFTS) return 'full' as const;
+    const at = Date.now();
+    return await writeSaved([{ id: id ?? `${at.toString(36)}${Math.random().toString(36).slice(2, 7)}`, owner: myId, at, step, data }, ...rest]) ? 'ok' as const : 'failed' as const;
+  }, [saved, myId, writeSaved]);
+  const dropDraft = useCallback(async (id?: string) => { await writeSaved(saved.filter(d => d.owner !== myId || (!!id && d.id !== id))); }, [saved, myId, writeSaved]);
 
   return (
-    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, google, apple, logout, toast, showToast, hideToast, draft, saveDraft }}>
+    <SessionCtx.Provider value={{ ready: ready && !(token && meQ.isLoading), token, me: meQ.data, login, register, google, apple, logout, toast, showToast, hideToast, draft, saveDraft, savedDrafts, keepDraft, dropDraft }}>
       {children}
     </SessionCtx.Provider>
   );

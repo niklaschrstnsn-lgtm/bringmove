@@ -16,7 +16,7 @@ import { Soon } from '@/components/Soon';
 import { HintCard } from '@/components/HintCard';
 
 export default function Profile() {
-  const { token, me, logout } = useSession();
+  const { token, me, logout, dropDraft } = useSession();
   const termsLive = useTermsLive();
   const { run, busy, error } = useAction();
   const [sheet, setSheet] = useState<'logout' | 'delete' | 'avatar' | null>(null);
@@ -212,7 +212,7 @@ export default function Profile() {
         <Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} />
       </>}><T>Das Bild erscheint in deinem Profil in der App. Bitte lade nur ein Foto von dir hoch – keine Fotos anderer Personen.</T></Sheet>
       <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Abmelden?" actions={<><Button label="Abmelden" onPress={async () => { setSheet(null); await logout(); router.replace('/'); }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}><T>Du kannst dich jederzeit wieder anmelden.</T></Sheet>
-      <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+      <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await dropDraft(); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Deine Daten werden gelöscht. Abgeschlossene Aufträge bleiben aus rechtlichen Gründen anonymisiert gespeichert.</T>
         {error && <Info>{error}</Info>}
       </Sheet>
