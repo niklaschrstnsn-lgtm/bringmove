@@ -64,6 +64,7 @@ export default function OrderDetail() {
         <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {o.assembly && <Row icon="grid" label="Montage" value={o.assembly.label} />}
+        {o.vehicleNeed && <Row icon="truck" label="Fahrzeug" value={o.vehicleNeed.label} />}
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} stage={o.status === 'delivered' ? 'delivery' : ['in_transit', 'at_dropoff'].includes(o.status) ? 'pickup' : undefined} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}

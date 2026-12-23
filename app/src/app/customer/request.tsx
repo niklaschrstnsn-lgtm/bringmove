@@ -13,6 +13,7 @@ import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
+import { VehicleNeedPicker, effectiveNeed, NEED_LABEL } from '@/components/VehicleNeed';
 import { ItemsEditor, itemsTitle, itemLine, largestSize, piecesIn, type ItemIn } from '@/components/Items';
 import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
@@ -127,8 +128,11 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
   });
   // Grobe Preisspanne vor dem Veröffentlichen (Gesamtkosten inkl. Servicegebühr; Fahrer nennen ihren eigenen Preis)
+  // Fahrzeug auswählen: nur eine Stufe, die zur Größe passt (sonst „Passend“)
+  const need = listing ? 'any' : effectiveNeed(r.vehicleNeed, r.size, r.multi ? r.items : null);
   const estBody = { size: r.size, weight: r.weight ?? 'unknown', category: r.category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator,
     dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none',
+    ...(need !== 'any' ? { vehicleNeed: need } : {}),
     ...(r.multi && r.items?.length ? { items: r.items.map(i => ({ quantity: i.quantity, size: i.size })) } : {}) };
   const estimate = useQuery({ queryKey: ['estimate', JSON.stringify(estBody)], queryFn: () => post<{ min: number; max: number; modes?: Mode[] }>('/orders/estimate', estBody), enabled: !listing && !!r.category && !!r.size, staleTime: 60_000 });
   const [step, setStep] = useState(step0);
@@ -238,6 +242,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
         <Select icon="grid" label="Kategorie" value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c }))} error={errs.category} />
         {!r.multi && <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />}
         <Field icon="tag" label={r.multi ? 'Warenwert aller Teile zusammen (optional)' : 'Warenwert (optional)'} value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
+        {!listing && <VehicleNeedPicker value={need} onChange={set('vehicleNeed')} size={r.size} items={r.multi ? r.items : null} />}
         <T w="bold" size={16} color={C.navy}>{r.multi && !purchase ? 'Wie schwer ist das schwerste Teil ungefähr?' : 'Wie schwer ist es ungefähr?'}</T>
         <View style={{ gap: 8 }}>{Object.entries(WEIGHTS).map(([k, w]) => <Radio key={k} on={(r.weight ?? 'unknown') === k} label={`${w.label} – ${w.hint}`} onPress={() => setR(x => {
           // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
@@ -308,6 +313,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title }: { step0: nu
         <Title t="Übersicht" s="Prüfe deine Anfrage." />
         <Sum icon="box" label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : 'Gegenstand'} value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category}` : `${r.title} · ${r.category}`} onPress={purchase ? undefined : () => setStep(1)} />
         <Sum icon="expand" label="Größe & Gewicht" value={`${r.multi && !purchase ? `Größtes Teil: ${sizeName(r.size)}` : sizeName(r.size)} · ${weightLabel(r.weight ?? 'unknown')}`} onPress={() => setStep(1)} />
+        {need !== 'any' && <Sum icon="truck" label="Fahrzeug" value={NEED_LABEL[need]} onPress={() => setStep(1)} />}
         {!!r.value.trim() && <Sum icon="shield" label="Warenwert" value={money(Number(r.value.replace(',', '.')))} onPress={() => setStep(1)} />}
         {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
