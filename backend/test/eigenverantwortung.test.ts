@@ -51,7 +51,7 @@ async function ask(c: string, o: Record<string, any>) {
 /** Kurier mit Angabe zum Gewerbe (none = ohne Gewerbe in Eigenverantwortung) */
 async function tradeDriver(email: string, first: string, trade: 'none' | 'later') {
   const d = await register('driver', email, first); const t = d.token;
-  const r = await call('POST', '/driver/onboarding', t, { trade, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes: ['car'], vehicleType: 'Transporter', vehiclePlate: 'DA-BM 1',
+  const r = await call('POST', '/driver/onboarding', t, { trade, insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, ...(trade === 'none' ? { privateLimitsConfirmed: true } : {}), firstName: first, lastName: 'Test', birthDate: '12.03.1994', modes: ['car'], vehicleType: 'Transporter', vehiclePlate: 'DA-BM 1',
     licensePhotoIds: [await upload(t), await upload(t)], idPhotoIds: [await upload(t), await upload(t)], selfiePhotoId: await upload(t) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/admin/drivers/${d.id}/verify`);
