@@ -1,135 +1,135 @@
-/* Ladenprofil (shops.ts): Titelbild, Logo, Folgen, Öffnungszeiten, Standort mit Route, Katalog, Bewertungen */
+/* Laden-Profil: Kopf mit Folgen und Route, Artikel, Neuigkeiten, Bewertungen, Öffnungszeiten und Impressum */
 import { useState } from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, ErrorText, Field, HeaderSub, Loading, Screen, Segmented, Sheet, Stars, T, Thumb } from '@/components/ui';
-import { Icon, IconFill } from '@/components/Icon';
+import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
+import { ArticleGrid, Count, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
+import { Impressum } from '@/components/BusinessInfo';
+import { StarPicker } from '@/components/RatingTags';
+import { C, R } from '@/lib/theme';
 import { del, get, post, put } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
-import { useMe } from '@/lib/session';
-import { dmy, money, rating } from '@/lib/format';
-import { C } from '@/lib/theme';
-import { hoursLines, type Product, type Shop } from '@/lib/shops';
+import { useSession } from '@/lib/session';
+import { dmy } from '@/lib/format';
+import { byGroup, dayShort, hoursLines, openRoute, seen, shopsLive, type Shop, type ShopArticle, type ShopReview } from '@/lib/shops';
 
-export default function ShopPage() {
+type Tab = 'items' | 'news' | 'reviews' | 'info';
+
+function ShopPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const me = useMe();
-  const q = useQuery({ queryKey: ['shop', id], queryFn: () => get<{ shop: Shop }>(`/shops/${id}`) });
-  const [tab, setTab] = useState<'catalog' | 'info' | 'reviews'>('catalog');
-  const [review, setReview] = useState(false), [product, setProduct] = useState<Product | null>(null);
-  const { run, busy } = useAction();
-  if (q.isError) return <Screen header={<HeaderSub title="Laden" />}><T center color={C.muted}>Diesen Laden gibt es nicht (mehr).</T></Screen>;
-  if (!q.data) return <Screen header={<HeaderSub title="Laden" />}><Loading /></Screen>;
-  const s = q.data.shop;
-  const follow = () => {
-    if (!me) { router.push('/login'); return; }
-    run(() => s.following ? del(`/shops/${s.id}/follow`) : post(`/shops/${s.id}/follow`), s.following ? undefined : { title: `Du folgst ${s.name}`, text: 'Neues aus dem Sortiment siehst du in deinen Benachrichtigungen.' }).then(() => q.refetch());
-  };
-  const route = () => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${s.street}, ${s.zip} ${s.city}`)}`);
+  const { token, me } = useSession();
+  const q = useQuery({ queryKey: ['shop', id], queryFn: () => get<Shop>(`/shops/${id}`) });
+  const { run, busy, error, setError } = useAction();
+  const [tab, setTab] = useState<Tab>('items'), [item, setItem] = useState<ShopArticle | null>(null);
+  const [rate, setRate] = useState(false), [stars, setStars] = useState(0), [comment, setComment] = useState('');
+  const [reply, setReply] = useState<ShopReview | null>(null), [report, setReport] = useState<{ review?: ShopReview } | null>(null), [text, setText] = useState('');
+  const [res, setRes] = useState<ShopArticle | null>(null), [qty, setQty] = useState(1), [place, setPlace] = useState('');
+  const header = <HeaderSub title="Laden" />;
+  if (q.isError) return <Screen header={header}><Empty icon="store" title="Laden nicht verfügbar" text={q.error instanceof Error ? q.error.message : 'Diesen Laden gibt es nicht (mehr).'} /></Screen>;
+  if (!q.data) return <Screen header={header}><Loading /></Screen>;
+  const s = q.data, own = s.reviews.find(r => r.mine);
+  const login = () => router.push('/login');
+  const follow = () => token ? void run(() => post(`/shops/${s.id}/follow`, { follow: !s.following })) : login();
+  const openRate = () => { if (!token) return login(); setError(null); setStars(own?.stars ?? 0); setComment(own?.comment ?? ''); setRate(true); };
+  const sendRate = async () => { if (await run(() => put(`/shops/${s.id}/review`, { stars, comment }), { title: 'Danke für deine Bewertung' })) setRate(false); };
+  const dropRate = async () => { if (await run(() => del(`/shops/${s.id}/review`), { title: 'Bewertung gelöscht' })) setRate(false); };
+  const sendReply = async () => { if (reply && await run(() => post(`/shop/reviews/${reply.id}/reply`, { reply: text }), { title: 'Antwort veröffentlicht' })) setReply(null); };
+  const sendReport = async () => { if (await run(() => post(`/shops/${s.id}/report`, { reviewId: report?.review?.id, details: text }), { title: 'Danke für deine Meldung', text: 'Unser Team schaut es sich an.' })) setReport(null); };
+  const openReport = (review?: ShopReview) => { if (!token) return login(); setError(null); setText(''); setReport({ review }); };
+  // Lieferung ist eine normale Transportanfrage; Kuriere haben kein Kundenkonto offen und sehen den Knopf nicht
+  const canDeliver = s.delivery && !s.mine && me?.role !== 'driver';
+  const deliverable = (a: ShopArticle) => canDeliver && (s.rules.deliveryFrom == null || a.price == null || a.price >= s.rules.deliveryFrom);
+  const openItem = (a: ShopArticle) => { if (!s.mine) seen(s.id, 'article', a.id); setItem(a); };
+  const openReserve = (a: ShopArticle) => { setItem(null); if (!token) return login(); setError(null); setQty(1); setPlace(''); setText(''); setRes(a); };
+  const reserve = async () => { if (res && await run(() => post(`/shops/${s.id}/reserve`, { articleId: res.id, qty, note: text, branchId: place || undefined }), { title: 'Reservierung gesendet', text: 'Der Laden meldet sich, sobald alles bereitliegt.' })) { setRes(null); router.push('/shops/reservations' as any); } };
+  const bring = (a?: ShopArticle) => { setItem(null); router.push({ pathname: '/customer/request', params: { shop: s.id, ...(a ? { title: a.name } : {}) } }); };
   return (
-    <Screen header={<HeaderSub title={s.name} />} padded={false} gap={0} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
-      <View>
-        {s.coverUrl ? <Image source={{ uri: s.coverUrl }} style={{ width: '100%', height: 170, backgroundColor: C.soft }} resizeMode="cover" accessibilityLabel="Titelbild" />
-          : <View style={{ width: '100%', height: 110, backgroundColor: C.soft }} />}
-        <View style={{ paddingHorizontal: 18, marginTop: -36, flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-          {s.logoUrl ? <Image source={{ uri: s.logoUrl }} style={{ width: 76, height: 76, borderRadius: 10, borderWidth: 3, borderColor: '#fff', backgroundColor: '#fff' }} accessibilityLabel="Logo" />
-            : <View style={{ width: 76, height: 76, borderRadius: 10, borderWidth: 3, borderColor: '#fff', backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={30} color="#fff">{s.name.slice(0, 1).toUpperCase()}</T></View>}
-          <View style={{ flex: 1, paddingBottom: 4 }}><T size={13.5} color={C.muted}>{s.categoryLabel}</T></View>
+    <Screen header={header} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
+      {s.cover && <Image source={{ uri: s.cover }} accessibilityLabel={`Foto von ${s.name}`} style={{ width: '100%', height: 170, borderRadius: R.card, backgroundColor: C.greyBg }} resizeMode="cover" />}
+      <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+        <ShopLogo s={s} size={68} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <T w="bold" size={21} color={C.navy} accessibilityRole="header">{s.name}</T>
+          <T size={14.5} color={C.muted}>{s.categoryName}{s.city ? ` · ${s.city}` : ''}</T>
+          <RatingLine s={s} />
         </View>
       </View>
-      <View style={{ paddingHorizontal: 18, paddingTop: 10, gap: 12 }}>
-        <View style={{ gap: 2 }}>
-          <T w="bold" size={22} color={C.navy}>{s.name}</T>
-          <T color={C.muted}>{s.street}, {s.zip} {s.city}</T>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, flexWrap: 'wrap' }}>
-            {s.rating.avg != null ? <><Stars value={s.rating.avg} size={15} /><T size={14} color={C.navy}>{rating(s.rating.avg)} ({s.rating.count})</T></> : <T size={14} color={C.muted}>Noch keine Bewertungen</T>}
-            <T size={14} color={C.muted}>{s.followers} {s.followers === 1 ? 'Follower' : 'Follower'}</T>
-            <T size={14} w="semibold" color={s.openNow ? C.green : C.muted}>{s.openNow ? 'Jetzt geöffnet' : 'Gerade geschlossen'}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}><OpenLine s={s} /><T size={14} color={C.muted}>{people(s.followers)}</T></View>
+      {s.mine ? <Button label="Laden bearbeiten" kind="outline" icon="pencil" onPress={() => router.push('/shops/mine' as any)} />
+        : <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Button label={s.following ? 'Du folgst' : 'Folgen'} kind={s.following ? 'outline' : 'primary'} icon={s.following ? 'check' : 'plus'} loading={busy} onPress={follow} style={{ flex: 1 }} />
+          <Button label="Route" kind="outline" icon="pin" onPress={() => openRoute(s)} style={{ flex: 1 }} />
+        </View>}
+      {s.about ? <T>{s.about}</T> : null}
+      <Tabs options={[{ value: 'items', label: 'Artikel' }, { value: 'news', label: 'Neues' }, { value: 'reviews', label: 'Bewertungen' }, { value: 'info', label: 'Info' }]} value={tab} onChange={setTab} />
+
+      {tab === 'items' && s.offers.length > 0 && <View style={{ gap: 10 }}><T w="bold" size={17} color={C.navy}>Aktionen</T>
+        {s.offers.map((o, i) => <View key={o.id} style={{ gap: 2, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T w="semibold" color={C.navy} style={{ flex: 1 }}>{o.title}</T><T size={14} color={C.muted}>bis {dayShort(o.lastDay)}</T></View>{o.text ? <T size={14.5}>{o.text}</T> : null}</View>)}</View>}
+      {tab === 'items' && (s.articles.length ? byGroup(s.articles).map(([g, list], _, all) => <View key={g ?? ''} style={{ gap: 10 }}>
+        {(g || all.length > 1) && <T w="bold" size={17} color={C.navy}>{g ?? 'Weitere Artikel'}</T>}
+        <ArticleGrid items={list} onOpen={openItem} /></View>) : <Empty icon="tag" title="Noch keine Artikel" text="Dieser Laden hat noch nichts eingestellt." />)}
+
+      {tab === 'news' && (s.posts.length ? s.posts.map((p, i) => <View key={p.id} style={{ gap: 8, paddingTop: i ? 14 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+        <T size={13} color={C.muted}>{dmy(p.at)}</T><T>{p.text}</T>
+        {p.image && <Image source={{ uri: p.image }} style={{ width: '100%', height: 200, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
+      </View>) : <Empty icon="bell" title="Noch nichts Neues" text="Folge dem Laden, dann bekommst du seine Neuigkeiten als Mitteilung." />)}
+
+      {tab === 'reviews' && <>
+        {!s.mine && <Button label={own ? 'Meine Bewertung ändern' : 'Laden bewerten'} kind="outline" icon="star" onPress={openRate} />}
+        <T size={13} color={C.muted}>Bewerten kann jedes bestätigte BringMove-Konto. Ob jemand dort eingekauft hat, prüfen wir nicht.</T>
+        {s.reviews.map(r => <View key={r.id} style={{ gap: 6, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="semibold" color={C.navy}>{r.mine ? 'Deine Bewertung' : r.name}</T><T size={13} color={C.muted}>{dmy(r.at)}</T></View>
+          <Stars value={r.stars} size={15} />
+          {r.comment ? <T>{r.comment}</T> : null}
+          {r.reply && <View style={{ borderLeftWidth: 2, borderLeftColor: C.lineStrong, paddingLeft: 12, gap: 2 }}><T w="semibold" size={14} color={C.navy}>Antwort von {s.name}</T><T size={14.5}>{r.reply}</T></View>}
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            {s.mine && <LinkBtn label={r.reply ? 'Antwort ändern' : 'Antworten'} size={14} onPress={() => { setError(null); setText(r.reply ?? ''); setReply(r); }} />}
+            {!r.mine && <LinkBtn label="Melden" size={14} color={C.muted} onPress={() => openReport(r)} />}
           </View>
-        </View>
-        {s.owner ? <Button label="Meinen Laden bearbeiten" kind="outline" icon="pencil" onPress={() => router.push('/shop')} />
-          : <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Button label={s.following ? 'Gefolgt' : 'Folgen'} kind={s.following ? 'outline' : 'primary'} icon={s.following ? 'check' : 'plus'} loading={busy} onPress={follow} /></View>
-            <View style={{ flex: 1 }}><Button label="Route" kind="outline" icon="route" onPress={route} /></View>
-          </View>}
-        {s.description ? <T>{s.description}</T> : null}
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'catalog', label: 'Sortiment' }, { value: 'info', label: 'Infos' }, { value: 'reviews', label: 'Bewertungen' }]} />
-        {tab === 'catalog' && (s.catalog.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          {s.catalog.map(p => <Pressable key={p.id} onPress={() => setProduct(p)} accessibilityRole="button" accessibilityLabel={p.title} style={({ pressed }) => ({ width: '47%', flexGrow: 1, maxWidth: '48.5%', gap: 4, opacity: pressed ? 0.7 : p.available ? 1 : 0.5 })}>
-            <View style={{ aspectRatio: 1, width: '100%', borderRadius: 8, overflow: 'hidden', backgroundColor: C.soft }}>{p.imageUrl ? <Image source={{ uri: p.imageUrl }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={34} color="#7C9BE8" /></View>}</View>
-            <T w="semibold" size={14.5} color={C.navy} numberOfLines={2}>{p.title}</T>
-            <T w="bold" size={14.5} color={C.blue}>{p.price == null ? 'Preis auf Anfrage' : money(p.price)}</T>
-            {!p.available && <T size={12.5} color={C.muted}>Ausgeblendet</T>}
-          </Pressable>)}
-        </View> : <T color={C.muted} center style={{ paddingVertical: 20 }}>Noch keine Artikel im Sortiment.</T>)}
-        {tab === 'info' && <View style={{ gap: 12 }}>
-          <Card padded style={{ gap: 6 }}>
-            <T w="bold" color={C.navy}>Öffnungszeiten</T>
-            {Object.values(s.hours).some(Boolean) ? hoursLines(s.hours).map(l => <View key={l.days} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T>{l.days}</T><T color={l.time === 'geschlossen' ? C.muted : C.ink}>{l.time === 'geschlossen' ? 'Geschlossen' : `${l.time} Uhr`}</T></View>)
-              : <T color={C.muted}>Keine Öffnungszeiten angegeben.</T>}
-          </Card>
-          <Card padded style={{ gap: 6 }}>
-            <T w="bold" color={C.navy}>Standort</T>
-            <T>{s.street}{'\n'}{s.zip} {s.city}</T>
-            <Button label="Route planen" kind="outline" icon="route" onPress={route} small />
-          </Card>
-          {s.website ? <Card padded onPress={() => Linking.openURL(s.website)} accessibilityLabel="Webseite öffnen" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="nav" size={20} /><T style={{ flex: 1 }} color={C.blue} numberOfLines={1}>{s.website.replace(/^https:\/\//, '')}</T></Card> : null}
-        </View>}
-        {tab === 'reviews' && <View style={{ gap: 10 }}>
-          {!s.owner && <Button label={s.myReview ? 'Meine Bewertung ändern' : 'Laden bewerten'} kind="outline" icon="star" onPress={() => me ? setReview(true) : router.push('/login')} />}
-          {s.reviews.length ? s.reviews.map(r => <ReviewCard key={r.id} r={r} owner={s.owner} onReply={() => q.refetch()} />) : <T color={C.muted} center style={{ paddingVertical: 20 }}>Noch keine Bewertungen. Sei die erste Person!</T>}
-        </View>}
-        <View style={{ height: 24 }} />
-      </View>
-      <ReviewSheet visible={review} shopId={s.id} mine={s.myReview} onClose={() => { setReview(false); q.refetch(); }} />
-      <Sheet visible={!!product} onClose={() => setProduct(null)} title={product?.title ?? ''} actions={product && !s.owner && me?.role === 'customer' ? <Button label="Liefern lassen" icon="truck" onPress={() => { const t = product.title; setProduct(null); router.push({ pathname: '/customer/request', params: { title: t } }); }} /> : undefined}>
-        {product && <View style={{ gap: 10 }}>
-          {product.imageUrl ? <Image source={{ uri: product.imageUrl }} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 8, backgroundColor: C.soft }} resizeMode="cover" /> : <Thumb size={88} />}
-          <T w="bold" size={20} color={C.blue}>{product.price == null ? 'Preis auf Anfrage' : money(product.price)}</T>
-          {product.description ? <T>{product.description}</T> : null}
-          <T size={13.5} color={C.muted}>Erhältlich bei {s.name}, {s.street}. Kauf und Bezahlung laufen direkt im Laden{me?.role === 'customer' ? ' – einen Kurier für die Lieferung kannst du hier anfragen.' : '.'}</T>
-        </View>}
+        </View>)}
+      </>}
+
+      {tab === 'info' && <>
+        <View style={{ gap: 6 }}><T w="bold" size={17} color={C.navy}>Öffnungszeiten</T>
+          {s.open ? hoursLines(s.hours).map(x => <View key={x.days} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={C.navySoft}>{x.days}</T><T>{x.time}</T></View>) : <T color={C.muted}>Der Laden hat noch keine Zeiten angegeben.</T>}</View>
+        {s.street && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Adresse</T><T>{s.street}, {s.zip} {s.city}</T><Left><LinkBtn label="Route öffnen (Google Maps)" icon="pin" size={14.5} onPress={() => openRoute(s)} /></Left></View>}
+        {s.branches.map(b => <View key={b.id} style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>{b.name}</T><T>{b.street}, {b.zip} {b.city}</T>
+          {b.open && <T w="medium" size={14} color={b.open.open ? C.green : C.muted}>{b.open.label}</T>}
+          <Left><LinkBtn label={`Route zu ${b.name}`} icon="pin" size={14.5} onPress={() => openRoute(s, b)} /></Left></View>)}
+        {s.website && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Webseite</T><Left><LinkBtn label={s.website.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')} size={14.5} onPress={() => void Linking.openURL(s.website!)} /></Left></View>}
+        {s.rules.pickupNote && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Abholung</T><T>{s.rules.pickupNote}</T></View>}
+        {s.businessInfo && <Impressum b={s.businessInfo} />}
+        {!s.mine && <LinkBtn label="Laden melden" icon="flag" color={C.muted} size={14} onPress={() => openReport()} />}
+      </>}
+
+      <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{item?.available && !s.mine && <Button label="Reservieren" onPress={() => openReserve(item)} />}{item?.available && deliverable(item) && <Button label="Liefern lassen" kind="outline" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
+        {item?.image && <Image source={{ uri: item.image }} style={{ width: '100%', height: 240, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
+        {item && <T w="bold" size={19} color={C.navy}>{priceText(item)}</T>}
+        {item?.description ? <T>{item.description}</T> : null}
+        {item && !item.available && <T color={C.muted}>Gerade nicht da. Frag am besten direkt im Laden nach.</T>}
+        <T size={13.5} color={C.muted}>Gekauft und bezahlt wird direkt beim Laden.{item && deliverable(item) ? ' Für eine Lieferung: Kläre den Kauf zuerst mit dem Laden, dann holt ein Kurier den Artikel dort ab.' : ''}{item && canDeliver && !deliverable(item) ? ` Lieferung ab ${String(s.rules.deliveryFrom).replace('.', ',')} €.` : ''}</T>
+      </Sheet>
+      <Sheet visible={!!res} onClose={() => setRes(null)} title={`${res?.name ?? ''} reservieren`} actions={<Button label="Reservierung senden" loading={busy} onPress={reserve} />}>
+        <Count label="Anzahl" value={qty} onChange={setQty} max={20} />
+        {s.branches.length > 0 && <View style={{ gap: 8 }}><T>Wo abholen?</T><ChoiceChips options={[{ value: '', label: `${s.name}, ${s.street}` }, ...s.branches.map(b => ({ value: b.id, label: b.name }))]} value={place} onChange={setPlace} /></View>}
+        <Field label="Nachricht an den Laden (freiwillig)" value={text} onChangeText={setText} multiline />
+        <T size={13.5} color={C.muted}>Reservieren ist noch kein Kauf. Du schaust dir den Artikel im Laden an und bezahlst dort.</T>
+        <ErrorText>{error}</ErrorText>
+      </Sheet>
+      <Sheet visible={rate} onClose={() => setRate(false)} title={`${s.name} bewerten`} actions={<><Button label="Bewertung veröffentlichen" disabled={!stars} loading={busy} onPress={sendRate} />{own && <Button label="Bewertung löschen" kind="link" onPress={dropRate} />}</>}>
+        <StarPicker value={stars} onChange={setStars} />
+        <Field label="Was möchtest du sagen? (freiwillig)" value={comment} onChangeText={setComment} multiline />
+        {own?.reply && <Info>Wenn du deine Bewertung änderst, verschwindet die alte Antwort des Ladens.</Info>}
+        <ErrorText>{error}</ErrorText>
+      </Sheet>
+      <Sheet visible={!!reply} onClose={() => setReply(null)} title="Auf Bewertung antworten" actions={<Button label="Antwort veröffentlichen" disabled={text.trim().length < 2} loading={busy} onPress={sendReply} />}>
+        <Field label="Deine Antwort" value={text} onChangeText={setText} multiline /><ErrorText>{error}</ErrorText>
+      </Sheet>
+      <Sheet visible={!!report} onClose={() => setReport(null)} title={report?.review ? 'Bewertung melden' : 'Laden melden'} actions={<Button label="Meldung senden" disabled={text.trim().length < 5} loading={busy} onPress={sendReport} />}>
+        <Field label="Was ist los?" value={text} onChangeText={setText} multiline /><ErrorText>{error}</ErrorText>
       </Sheet>
     </Screen>
   );
 }
-
-function ReviewCard({ r, owner, onReply }: { r: Shop['reviews'][number]; owner: boolean; onReply: () => void }) {
-  const [open, setOpen] = useState(false), [text, setText] = useState('');
-  const { run, busy, error } = useAction();
-  return (
-    <Card padded style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" color={C.navy}>{r.author}</T><T size={13} color={C.muted}>{dmy(r.at)}</T></View>
-      <Stars value={r.stars} size={16} />
-      {r.comment ? <T>{r.comment}</T> : null}
-      {r.reply ? <View style={{ backgroundColor: C.soft2, borderRadius: 6, padding: 10, gap: 2 }}><T w="bold" size={13.5} color={C.navy}>Antwort des Ladens</T><T size={14}>{r.reply}</T></View>
-        : owner && (open ? <View style={{ gap: 8 }}>
-          <Field label="Deine Antwort" value={text} onChangeText={setText} multiline />
-          <ErrorText>{error}</ErrorText>
-          <Button label="Antwort veröffentlichen" small loading={busy} disabled={!text.trim()} onPress={async () => { if (await run(() => post(`/me/shop/reviews/${r.id}/reply`, { reply: text }), { title: 'Antwort veröffentlicht' })) onReply(); }} />
-        </View> : <Button label="Antworten" kind="link" small onPress={() => setOpen(true)} />)}
-    </Card>
-  );
-}
-
-function ReviewSheet({ visible, shopId, mine, onClose }: { visible: boolean; shopId: string; mine: Shop['myReview']; onClose: () => void }) {
-  const [stars, setStars] = useState(mine?.stars ?? 0), [comment, setComment] = useState(mine?.comment ?? '');
-  const { run, busy, error } = useAction();
-  const save = async () => { if (await run(() => put(`/shops/${shopId}/review`, { stars, comment }), { title: 'Danke für deine Bewertung' })) onClose(); };
-  return (
-    <Sheet visible={visible} onClose={onClose} title={mine ? 'Bewertung ändern' : 'Laden bewerten'} actions={<>
-      <Button label="Bewertung speichern" loading={busy} disabled={!stars} onPress={save} />
-      {mine && <Button label="Bewertung löschen" kind="link" onPress={async () => { if (await run(() => del(`/shops/${shopId}/review`), { title: 'Bewertung gelöscht' })) onClose(); }} />}
-    </>}>
-      <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
-          {[1, 2, 3, 4, 5].map(i => <Pressable key={i} onPress={() => setStars(i)} accessibilityRole="button" accessibilityLabel={`${i} ${i === 1 ? 'Stern' : 'Sterne'}`} hitSlop={4}><IconFill name="star" size={38} color={stars >= i ? C.star : C.starOff} /></Pressable>)}
-        </View>
-        <Field label="Was hat dir gefallen? (optional)" value={comment} onChangeText={t => setComment(t.slice(0, 500))} multiline />
-        <T size={13} color={C.muted}>Deine Bewertung ist öffentlich mit Vorname und erstem Buchstaben des Nachnamens. Bitte keine Telefonnummern oder Links.</T>
-        <ErrorText>{error}</ErrorText>
-      </View>
-    </Sheet>
-  );
-}
+export default function ShopGate() { return shopsLive() ? <ShopPage /> : <ShopsSoon />; }

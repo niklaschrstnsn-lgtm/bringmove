@@ -17,6 +17,7 @@
  *   Kontaktdaten oder Links im Text → Prüfung durch das Team; Meldungen (`reports`, auch ohne Konto);
  *   ab 3 offenen Meldungen geht ein Inserat automatisch in die Prüfung. Strafen trifft nur ein Mensch.
  */
+import { assertIdentity, liftLocks } from './watch.ts';
 import { config } from './config.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
@@ -1035,7 +1036,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
 
   /* Kaufanfrage (private Zahlung) */
   app.post('/api/market/items/:iid/buy', async req => {
-    const a = requireAuth(req); requireTerms(a.userId); requirePhone(a.userId, 'Kaufanfragen zu senden');
+    const a = requireAuth(req); requireTerms(a.userId); assertIdentity(a.userId); requirePhone(a.userId, 'Kaufanfragen zu senden');
     throttle('buyday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Kaufanfragen gesendet. Morgen geht es weiter.');
     const i = getItem(P(req).iid)!, b = B(req);
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');
@@ -1301,7 +1302,7 @@ export function staffUserReports() {
     return {
       triage: worstTriage(rows),
       user: u ? { id: u.id, name: `${u.first_name} ${u.last_name}`, email: u.email, role: u.role, blocked: !!u.blocked_at } : { id: r.target_id, name: '–' },
-      count: r.n, reports: rows.map(x => ({ id: x.id, triage: triageOf(x), reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: x.reporter_id ? userName(x.reporter_id) : 'ohne Konto' })),
+      count: r.n, reports: rows.map(x => ({ id: x.id, triage: triageOf(x), reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: x.reporter_id ? userName(x.reporter_id) : x.details?.startsWith('Automatisch erkannt') ? 'System' : 'ohne Konto' })),
     };
   }).sort(byTriage);
 }
@@ -1310,6 +1311,7 @@ export function closeUserReports(uid: string, status: 'dismissed' | 'actioned', 
     run('UPDATE reports SET status = ?, resolved_at = ?, note = ? WHERE id = ?', status, now(), note, r.id);
     if (r.reporter_id) notify(r.reporter_id, { type: 'market', title: 'Deine Meldung wurde geprüft', body: status === 'actioned' ? 'Danke! Wir haben Maßnahmen ergriffen.' : 'Danke! Wir haben das Konto geprüft und keinen Verstoß festgestellt.' });
   }
+  if (status === 'dismissed') liftLocks(uid); // gesperrte Chats wieder öffnen (watch.ts)
 }
 
 export function registerMarketStaffRoutes(app: FastifyInstance) {

@@ -25,6 +25,8 @@ import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
+import { assertIdentity, noteCancellation } from './watch.ts';
+import { afterPrivateBooking, assertPrivateLimit, limitAllows } from './privatelimit.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, whyNotFit, type Mode } from './modes.ts';
@@ -363,6 +365,11 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Rec
     run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f!.id);
     fail(409, 'driver_busy', 'Dieser Kurier ist zu diesem Zeitfenster inzwischen ausgebucht. Bitte wähle ein anderes Angebot.');
   }
+  // Private Kuriere: Grenze inzwischen erreicht (privatelimit.ts). Der Kunde erfährt nur, dass das Angebot weg ist.
+  if (!limitAllows(f!.driver_id, f!.price_cents)) {
+    run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), f!.id);
+    fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar. Bitte wähle ein anderes.');
+  }
   confirmWithOffer(o, f!, `Angebot von ${userName(f!.driver_id)} angenommen`);
   run('UPDATE orders SET withdrawal_consent_at = ? WHERE id = ?', now(), orderId);
   notify(f!.driver_id, { orderId, type: 'offer_accepted', title: 'Dein Angebot wurde angenommen', body: `${o.title} · Abholung ${o.win_slot} Uhr`, link: { screen: 'driver/ride' }, image: uploadUrl(o.image) ?? undefined, important: true });
@@ -386,6 +393,7 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
       run(`UPDATE offers SET status = 'withdrawn', updated_at = ? WHERE id = ?`, now(), x.id);
       event(x.order_id, `${userName(f.driver_id)} hat das Angebot zurückgezogen (zu dieser Zeit schon gebucht)`);
     }
+    for (const x of afterPrivateBooking(f.driver_id)) event(x.orderId, `${userName(f.driver_id)} hat das Angebot zurückgezogen`);
     postMessage(`order:${o.id}`, null, `Auftrag bestätigt · ${o.title} · ${o.win_slot} Uhr`, true);
   });
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
@@ -403,11 +411,12 @@ function directForDriver(auth: Auth, orderId: string) {
 }
 /** Anbieter bestätigt die Direktbuchung zum Festpreis des Angebots */
 export function acceptDirect(auth: Auth, orderId: string) {
-  assertCanWork(auth.userId, false);
+  assertCanWork(auth.userId, false); assertIdentity(auth.userId);
   const o = directForDriver(auth, orderId);
   if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt. Lehne die Buchung ab oder schreib dem Kunden.');
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
   const mode = listingMode(o.listing_id).mode;
+  assertPrivateLimit(auth.userId, l.price_cents);
   if (!fittingModes(driverRow(auth.userId)!, o, tripKm(o)).includes(mode)) fail(409, 'mode_mismatch', 'Diese Buchung passt nicht mehr zu deinem Fahrzeug oder deiner Transportart. Bitte lehne sie ab, dann sehen sie andere Kuriere.');
   const fid = id('f');
   run(`INSERT INTO offers (id, order_id, driver_id, price_cents, helpers, mode, status, created_at, updated_at) VALUES (?,?,?,?,?,?, 'pending', ?, ?)`, fid, o.id, auth.userId, l.price_cents, o.helpers ?? 0, mode, now(), now());
@@ -418,7 +427,7 @@ export function acceptDirect(auth: Auth, orderId: string) {
 /** Anbieter lehnt ab: Die Anfrage wird für alle Fahrer im Umkreis veröffentlicht */
 export function declineDirect(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = directForDriver(auth, orderId);
-  const reason = str(b, 'reason', { optional: true, max: 200 });
+  const reason = str(b, 'reason', { optional: true, max: 200 }); assertNoContact(reason || '', 'dem Grund');
   run('UPDATE orders SET direct_driver_id = NULL WHERE id = ?', o.id);
   event(o.id, `${userName(auth.userId)} kann die Direktbuchung nicht übernehmen${reason ? ` (${reason})` : ''} – Anfrage für alle Kuriere veröffentlicht`);
   notify(o.customer_id, { orderId, type: 'direct_declined', title: 'Kurier kann leider nicht', body: `${userName(auth.userId)} kann „${o.title}“ nicht übernehmen${reason ? `: ${reason}` : '.'} Deine Anfrage ist jetzt für alle Kuriere in der Nähe sichtbar.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
@@ -436,6 +445,7 @@ export function cancelByCustomer(auth: Auth, orderId: string, b: Record<string, 
     run(`UPDATE offers SET status = 'expired', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), orderId);
     event(orderId, o.status === 'open' ? 'Anfrage zurückgezogen' : 'Vom Kunden storniert');
     saveCancelReason(orderId, auth.userId, 'customer', reason, o.status !== 'open');
+    if (o.status !== 'open') noteCancellation(o, auth.userId, 'customer');
   });
   if (o.status === 'confirmed' || o.status === 'at_pickup') releaseOrder(orderId);
   if (pickupIssueOpen(o)) run('UPDATE orders SET issue_resolved_at = ? WHERE id = ?', now(), orderId);
@@ -561,7 +571,7 @@ const offerStatus = (orderId: string, uid: string) => one('SELECT status FROM of
 
 export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   if (employerOf(auth.userId)) fail(403, 'employee', 'Angebote gibt dein Unternehmen ab. Du bekommst Lieferfahrten zugewiesen.');
-  assertCanWork(auth.userId);
+  assertCanWork(auth.userId); assertIdentity(auth.userId);
   const o = getOrder(orderId);
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
   assertExpressOffer(orderId);
@@ -578,6 +588,7 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   if (accept && o.wish_price_cents == null) fail(409, 'no_wish', 'Für diese Anfrage gibt es keinen Wunschpreis. Bitte nenne deinen Preis.');
   const kind = accept ? 'accept' : 'counter';
   const cents = accept ? o.wish_price_cents as number : Math.round(num(b, 'price', 0, PRICE_INPUT_MAX_EUR) * 2) * 50; // auf 0,50 € runden
+  assertPrivateLimit(auth.userId, cents);
   // Helfer, die der Fahrer mitbringt (im Preis enthalten); ohne Angabe wie in der Anfrage
   const helpers = b.helpers === undefined || b.helpers === null || b.helpers === '' ? (o.helpers ?? 0) : Number(b.helpers);
   if (!Number.isInteger(helpers) || helpers < 0 || helpers > 2) fail(400, 'validation', 'Bitte gib an, wie viele Helfer du mitbringst (0–2).');
@@ -725,7 +736,7 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
 export function reportDelay(auth: Auth, orderId: string, b: Record<string, any>) {
   const o = ownRide(auth, orderId, ['confirmed', 'at_pickup']);
   const time = str(b, 'time'); if (!/^\d\d:\d\d$/.test(time)) fail(400, 'validation', 'Ungültige Uhrzeit.');
-  const reason = str(b, 'reason', { optional: true, max: 200 });
+  const reason = str(b, 'reason', { optional: true, max: 200 }); assertNoContact(reason || '', 'dem Grund');
   run(`UPDATE delays SET status = 'replaced' WHERE order_id = ? AND status = 'pending'`, orderId);
   run('INSERT INTO delays (id, order_id, new_time, reason, created_at) VALUES (?,?,?,?,?)', id('d'), orderId, time, reason, now());
   event(orderId, `Verspätung gemeldet: ${time} Uhr`);
@@ -744,6 +755,7 @@ export function cancelByDriver(auth: Auth, orderId: string, b: Record<string, an
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     event(orderId, `${userName(auth.userId)} hat storniert${reason ? ` (${CANCEL_REASONS.driver[reason]})` : ''} – Anfrage wieder offen`);
     saveCancelReason(orderId, auth.userId, 'driver', reason, true);
+    noteCancellation(o, auth.userId, 'driver');
   });
   releaseOrder(orderId);
   const n = one(`SELECT COUNT(*) n FROM offers WHERE order_id = ? AND status = 'pending'`, orderId)!.n;

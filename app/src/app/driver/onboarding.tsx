@@ -1,4 +1,4 @@
-/* Fahrer werden: persönliche Daten, Ausweis, Führerschein, Live-Selfie, Fahrzeug.
+/* Fahrer werden: persönliche Daten, Ausweis, Live-Selfie, Fahrzeug (Führerschein nur bestätigen, nicht hochladen).
  * Transportunternehmen haben vorher einen Schritt „Unternehmen“ (Firmendaten, Gewerbenachweis, Versicherung). */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
@@ -13,6 +13,7 @@ import { LEGAL_FORMS, NO_REGISTER } from '@/lib/company';
 import { ModePicker, type Mode } from '@/components/Modes';
 import { DocNotice } from '@/components/DocNotice';
 import { PAYMENT_MODEL } from '@/lib/fees';
+import { LICENSE_TEXT } from '@/components/Modes';
 import type { IconName } from '@/components/Icon';
 import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
 
@@ -37,13 +38,13 @@ export default function Onboarding() {
   // Schlüssel der Schritte; Unternehmen haben zusätzlich „company“ am Anfang
   // Private Fahrer: zusätzlich „Gewerbe & Versicherung“ am Ende (backend/src/trade.ts)
   const isPrivate = !isCompany && me.driver?.accountType === 'individual';
-  // Transportarten (backend/src/modes.ts): Führerschein + Fahrzeug nur mit Auto. Unternehmen fahren immer mit Fahrzeug.
+  // Transportarten (backend/src/modes.ts): Fahrzeug nur mit Auto. Unternehmen fahren immer mit Fahrzeug.
   const [modes, setModes] = useState<Mode[]>(() => (me.driver?.modes as Mode[] | undefined) ?? ['car']);
   const car = isCompany || modes.includes('car');
   const onlyCar = modes.length === 1 && modes[0] === 'car'; // private Mitnahme gibt es nur mit dem Auto
-  type Key = 'company' | 'person' | 'modes' | 'id' | 'license' | 'selfie' | 'vehicle' | 'trade';
-  const keys: Key[] = isCompany ? ['company', 'person', 'id', 'license', 'selfie', 'vehicle']
-    : [...(['modes', 'person', 'id'] as Key[]), ...(car ? ['license'] as Key[] : []), 'selfie', ...(car ? ['vehicle'] as Key[] : []), ...(isPrivate ? ['trade'] as Key[] : [])];
+  type Key = 'company' | 'person' | 'modes' | 'id' | 'selfie' | 'vehicle' | 'trade';
+  const keys: Key[] = isCompany ? ['company', 'person', 'id', 'selfie', 'vehicle']
+    : [...(['modes', 'person', 'id', 'selfie'] as Key[]), ...(car ? ['vehicle'] as Key[] : []), ...(isPrivate ? ['trade'] as Key[] : [])];
   const [step, setStep] = useState(isCompany && me.company?.submitted ? 2 : 1);
   const key = keys[step - 1];
   const total = keys.length;
@@ -52,7 +53,7 @@ export default function Onboarding() {
   const [c, setC] = useState<CompanyForm | null>(me.company ? companyForm(me.company) : null);
   const [trade, setTrade] = useState<{ id: string; local: string } | null>(null);
   const [ids, setIds] = useState<({ id: string; local: string } | null)[]>([null, null]);
-  const [lic, setLic] = useState<({ id: string; local: string } | null)[]>([null, null]);
+  const [license, setLicense] = useState(false);
   const [selfie, setSelfie] = useState<{ id: string; local: string } | null>(null);
   const [tradeStatus, setTradeStatus] = useState<'' | 'registered' | 'later' | 'none'>('');
   const [tradeDoc, setTradeDoc] = useState<{ id: string; local: string } | null>(null);
@@ -66,7 +67,7 @@ export default function Onboarding() {
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'modes' ? modes.length > 0
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'license' ? lic.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh);
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh) && license;
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
@@ -76,11 +77,11 @@ export default function Onboarding() {
     }
     if (step < total) { setStep(step + 1); return; }
     const r = await run(() => post<Me>('/driver/onboarding', { firstName: f.firstName, lastName: f.lastName, birthDate: f.birthDate, idPhotoIds: ids.map(x => x!.id), selfiePhotoId: selfie!.id,
-      ...(isCompany ? {} : { modes }), ...(car ? { ...f, ...vehicleBody(veh, 'onboarding'), licensePhotoIds: lic.map(x => x!.id) } : {}),
+      ...(isCompany ? {} : { modes }), ...(car ? { ...f, ...vehicleBody(veh, 'onboarding'), licenseConfirmed: true } : {}),
       ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, dutiesConfirmed: duties, independentConfirmed: independent, ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
     if (!r) return;
     // Eingereicht: Vorschaubilder nicht länger im Speicher der App halten
-    setIds([null, null]); setLic([null, null]); setSelfie(null); setTradeDoc(null); setTrade(null);
+    setIds([null, null]); setSelfie(null); setTradeDoc(null); setTrade(null);
     // Sofort bestätigt (z. B. Demo) oder Prüfung durch das Team – die Meldung muss zum echten Stand passen
     showToast(r.driver?.verification === 'verified' ? { title: 'Prüfung bestanden', text: 'Du kannst jetzt online gehen.' }
       : { title: 'Unterlagen eingereicht', text: isCompany ? 'Wir prüfen dein Unternehmen – meist in 1–3 Werktagen.' : 'Wir prüfen deine Unterlagen – meist in 1–2 Werktagen.' });
@@ -131,23 +132,20 @@ export default function Onboarding() {
       {key === 'id' && <><H t="Ausweis hochladen" s={resubmit ? 'Achte auf gutes Licht und keine Spiegelungen.' : 'Vorder- und Rückseite deines Ausweises.'} />
         {photoPair(ids, setIds, 'Ausweis')}
         <DocNotice doc="id" /></>}
-      {key === 'license' && <><H t="Führerschein hochladen" s="Vorder- und Rückseite deines Kartenführerscheins (mind. Klasse B)." />
-        {photoPair(lic, setLic, 'Führerschein')}
-        <DocNotice doc="license" />
-        <Info>Wir gleichen Name und Foto mit deinem Ausweis ab. Ohne gültigen Führerschein kannst du keine Lieferfahrten übernehmen.</Info></>}
       {key === 'selfie' && <><H t="Live-Selfie" s="Wir gleichen dein Gesicht mit dem Ausweisfoto ab." /><SelfieFrame local={selfie?.local} />
         <Button label={selfie ? 'Neu aufnehmen' : 'Selfie aufnehmen'} kind={selfie ? 'outline' : 'primary'} loading={busy} onPress={async () => { const up = await run(() => pickAndUpload('camera', true, false, true)); if (up) setSelfie(up); }} />
         <DocNotice doc="selfie" /></>}
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
-        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" /></>}
+        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" />
+        <Check on={license} onPress={() => setLicense(!license)} label={LICENSE_TEXT} /></>}
       {key === 'trade' && <><H t="Wie lieferst du?" s="Wähle, was auf dich zutrifft. Ändern kannst du das später im Profil." />
-        <Info>Gelegentlich etwas auf deinem eigenen Weg mitnehmen und dir die Fahrtkosten teilen: Das geht privat. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>
-        {car && <PlanCard icon="car" title="Privat / Gelegentliche Mitnahme" sub="Nur mit dem Auto, auf deinen eigenen Wegen" on={tradeStatus === 'none'} disabled={!onlyCar} onPress={() => setTradeStatus('none')}
-          text={onlyCar ? 'Du nimmst etwas mit, wenn du ohnehin fährst. Der Auftraggeber beteiligt sich an deinen Fahrtkosten.' : 'Nur wählbar, wenn du ausschließlich mit dem Auto unterwegs bist.'} />}
+        <Info>Ab und zu etwas mit deinem Auto liefern: Das geht privat, bis 250 € im Kalenderjahr. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>
+        {car && <PlanCard icon="car" title="Privat ohne Gewerbe" sub="Nur mit dem Auto, bis 250 € im Jahr" on={tradeStatus === 'none'} disabled={!onlyCar} onPress={() => setTradeStatus('none')}
+          text={onlyCar ? 'Für gelegentliche Lieferfahrten. Sind 250 € erreicht, geht es ab 1. Januar oder mit Gewerbe weiter.' : 'Nur wählbar, wenn du ausschließlich mit dem Auto unterwegs bist.'} />}
         <PlanCard icon="briefcase" title="Gewerblich / Kleingewerbe" sub="Zu Fuß, Rad, Lastenrad oder Auto" on={tradeStatus === 'registered' || tradeStatus === 'later'} onPress={() => setTradeStatus(tradeStatus === 'registered' ? 'registered' : 'later')}
           text="Für regelmäßige Lieferungen mit Gewinnabsicht. Deine Preise legst du selbst fest." />
-        {!car && <T size={13.5} color={C.muted}>Zu Fuß oder mit dem Rad fallen kaum Fahrtkosten an. Deshalb gibt es hier keine private Kostenteilung.</T>}
+        {!car && <T size={13.5} color={C.muted}>Privat ohne Gewerbe geht nur mit dem Auto.</T>}
         {(tradeStatus === 'registered' || tradeStatus === 'later') && <>
           <T w="bold" size={16} color={C.navy}>Hast du dein Gewerbe schon angemeldet?</T>
           <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Reiche ich nach' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later')} />

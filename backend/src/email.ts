@@ -263,7 +263,7 @@ export const templates = {
       ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von Kurieren aus deiner Region vergleichen und eines annehmen.']
       : role === 'market'
         ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Kurier gleich mitbuchen.']
-      : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis und Live-Selfie einreichen, mit Auto auch Führerschein und Fahrzeug.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
+      : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis und Live-Selfie einreichen, mit Auto auch das Fahrzeug angeben.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
     lines: [role === 'driver'
       ? 'Die BringMove-App ist verfügbar. Registriere dich als Kurier und übernimm nach der Prüfung deine ersten Aufträge in deiner Region.'
       : role === 'company'
@@ -331,6 +331,7 @@ export function appUrl(link?: { screen: string; params?: Record<string, string> 
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride',
     'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile', driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie', chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: '/market', 'market/search': `/market?search=${p.id}`, shop: `/shops/${p.id}`,
+    'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations',
   };
   return `${config.publicUrl}/app${(link && map[link.screen]) || fallback}`;
 }

@@ -7,7 +7,7 @@ import { Button, ErrorText, Field, HeaderSub, Icon, MAX_W, Radio, Sheet, T, Thum
 import { LoadState } from '@/components/LoadState';
 import { C, F } from '@/lib/theme';
 import { refreshAll, useSession } from '@/lib/session';
-import { ApiError, get, post, type Message, type Thread } from '@/lib/api';
+import { ApiError, get, post, type Message, type Replies, type Thread } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { ping } from '@/lib/sound';
 import { dayKey, dayTitle, hm } from '@/lib/format';
@@ -32,6 +32,9 @@ export default function Chat() {
   const msgs = useQuery({ queryKey: ['messages', key], queryFn: () => get<Message[]>(`/threads/${encodeURIComponent(key)}/messages`), refetchInterval: 3000 });
   const threads = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads') });
   const t = threads.data?.find(x => x.thread === key);
+  // Auftrag und Festpreis-Angebot: nur fertige Nachrichten vom Server (backend/src/chatreplies.ts), sonst freier Text
+  const rq = useQuery({ queryKey: ['replies', key], queryFn: () => get<Replies>(`/threads/${encodeURIComponent(key)}/replies`) });
+  const fixed = rq.data?.replies ?? null, transport = /^(order|listing):/.test(key), isOrder = key.startsWith('order:');
   const [text, setText] = useState(draft ?? '');
   // Kontaktfilter (backend/src/contact.ts): Telefonnummern, E-Mails, Links und Umgehungsversuche werden nicht zugestellt
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -59,11 +62,9 @@ export default function Chat() {
   const aboutListing = key.startsWith('listing:'); // Fragen zu einem Festpreis-Angebot, vor der Buchung
   const isSupport = key.startsWith('support:');
   const aboutItem = key.startsWith('item:'), itemBuyer = aboutItem && key.endsWith(':' + me?.id);
-  const quick = isSupport ? [] : aboutItem
+  const quick = aboutItem
     ? (itemBuyer ? ['Ist das noch aktuell?', 'Wann passt es dir?', 'Danke!'] : ['Ja, ist noch aktuell.', 'Wann passt es dir?', 'Danke!']) // passt für Angebote und Gesuche
-    : aboutListing
-    ? (me?.role === 'driver' ? ['Ja, das passt.', 'Buch mich gern direkt.', 'Welcher Tag passt dir?'] : ['Ist morgen noch frei?', 'Passt mein Gegenstand?', 'Danke!'])
-    : me?.role === 'driver' ? ['Bin in 10 Min. da.', 'Stehe vor der Tür.', 'Bin am Lieferort.'] : ['Bin zu Hause.', 'Bitte klingeln.', 'Danke!'];
+    : [];
   const canWrite = t?.canWrite ?? true;
   const about = t?.subtitle ? aboutPath(key, me?.role === 'driver') : null;
   const [report, setReport] = useState(false);
@@ -90,12 +91,19 @@ export default function Chat() {
           : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
               <T color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
         </Fragment>)}
-        {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>Schreib die erste Nachricht.</T>}
+        {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>{transport ? 'Wähle unten eine Nachricht aus.' : 'Schreib die erste Nachricht.'}</T>}
         {reported && <View accessibilityRole="alert" style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T size={13} color={C.navy} center>Gemeldet – danke! Unser Team prüft den Chat. Antworte nicht auf Bitten um Vorkasse oder fremde Bezahllinks.</T></View>}
       </ScrollView>
       <ToastView footer />
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
-        {canWrite ? <>
+        {!canWrite ? <T size={13} color={C.muted} center>Dieser Chat ist abgeschlossen.</T>
+        : rq.data?.locked ? <T size={13.5} color={C.muted} center>Dieser Chat ist für dich gesperrt, weil mehrmals Kontaktdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an.</T>
+        : transport ? <>
+          {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 8, padding: 10 }}><Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{(fixed ?? []).map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, opacity: sending ? 0.6 : 1 }}><T w="semibold" size={14} color={C.navy}>{q}</T></Pressable>)}
+            {isOrder && <Pressable onPress={() => router.push('/help')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 11 }}><Icon name="headset" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Ich brauche Hilfe</T></Pressable>}</View>
+          {rq.isError && <T size={13} color={C.muted} center>Die Nachrichten konnten nicht geladen werden. Bitte öffne den Chat noch einmal.</T>}
+        </> : <>
           {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 8, padding: 10 }}>
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
@@ -105,7 +113,7 @@ export default function Chat() {
               style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, minHeight: 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
             <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>
           </View>
-        </> : <T size={13} color={C.muted} center>Dieser Chat ist abgeschlossen.</T>}
+        </>}
       </View>
       <Sheet visible={report} onClose={() => setReport(false)} title="Gesprächspartner melden"
         actions={<><Button label="Melden" kind="danger" disabled={!reason} loading={busy} onPress={sendReport} /><Button label="Abbrechen" kind="link" onPress={() => setReport(false)} /></>}>

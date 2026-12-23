@@ -17,7 +17,7 @@ type Kind = 'private' | 'commercial' | 'company';
 
 export function hintText(kind: Kind, stage: number): { title: string; text: string } {
   const trade = kind === 'private'
-    ? 'Privat möglich sind gelegentliche Mitnahmen auf eigenen Wegen gegen reine Fahrtkostenbeteiligung. Wer regelmäßig oder mit Gewinn liefert, braucht in der Regel ein Gewerbe. Du kannst deinen Status jederzeit ändern lassen – schreib uns dafür im Support-Chat.'
+    ? 'Privat ohne Gewerbe gehen gelegentliche Lieferfahrten bis 250 € im Kalenderjahr. Wer regelmäßig oder mit Gewinn liefert, braucht in der Regel ein Gewerbe. Ein Gewerbe kannst du jederzeit im Profil hinzufügen.'
     : kind === 'commercial' ? 'Bewahre deine Belege aus der App für deine Steuer auf. Ob du Umsatzsteuer ausweisen musst, hängt von deinen gesamten Einnahmen ab.'
       : 'Die Belege zu euren Aufträgen findet ihr unter „Meine Einnahmen“.';
   const tax = 'BringMove kann gesetzlich verpflichtet sein, deine Jahressummen an das Bundeszentralamt für Steuern zu melden. Vor einer Meldung informieren wir dich.';
@@ -33,6 +33,7 @@ export function raiseHint(uid: string) {
   const s = HINT_STAGES.filter(x => t.transactions >= x.count || t.revenue_cents >= x.cents).at(-1); if (!s) return;
   if (one('SELECT 1 FROM courier_hints WHERE user_id = ? AND year = ? AND stage >= ?', uid, year, s.stage)) return;
   const d = one('SELECT account_type, courier_status FROM drivers WHERE user_id = ?', uid); if (!d) return;
+  if (d.account_type === 'individual' && d.courier_status === 'private_cost_sharing') return; // Private haben seit 23.12.2026 eine feste Grenze mit eigenen Hinweisen (privatelimit.ts)
   const h = hintText(d.account_type === 'company' ? 'company' : d.courier_status === 'private_cost_sharing' ? 'private' : 'commercial', s.stage);
   run('INSERT INTO courier_hints (id, user_id, year, stage, text_version, title, text, created_at) VALUES (?,?,?,?,?,?,?,?)', id('ch'), uid, year, s.stage, HINT_VERSION, h.title, h.text, now());
   notify(uid, { type: 'hint', title: h.title, body: 'Im Profil findest du eine kurze Information dazu.', link: { screen: 'driver/profile' } });

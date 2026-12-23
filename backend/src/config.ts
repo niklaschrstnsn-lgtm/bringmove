@@ -95,6 +95,9 @@ export const config = {
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
   /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */
   paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
+  /** Laden-Abos (shopplans.ts): Preise in Cent „Plus Monat,Plus Jahr,Business Monat,Business Jahr“. Leer = Preise offen, keine Buchung.
+   *  Nur auf dem Server eintragen, nicht ins Repo schreiben – es ist öffentlich */
+  shopPlanPrices: (env.SHOP_PLAN_PRICES ?? '').trim(),
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),
   /** AGB veröffentlicht? Nicht im Vorstart (LAUNCH_MODE=waitlist) und nicht bei „offen ohne AGB“ (open) → keine AGB-Zustimmung.

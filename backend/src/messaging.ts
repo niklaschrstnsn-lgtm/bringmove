@@ -54,7 +54,9 @@ export const PUSH_CATEGORY: Record<string, string> = {
 export const pushUrgent = (type: string, important?: unknown) => !!important || !!PUSH_CATEGORY[type] || type === 'offer_accepted' || type === 'ride_assigned';
 /** Nachricht an den Expo-Push-Dienst: Foto des Gegenstands (Android direkt, iOS mit Notification-Service-Extension) und Knöpfe */
 export function pushMessage(to: string, type: string, title: string, body: string, data: { image?: string | null } & Record<string, unknown>) {
-  const categoryId = PUSH_CATEGORY[type];
+  // Transport-Chats kennen nur Knöpfe (chatreplies.ts): keine Texteingabe in der Mitteilung
+  const thread = String((data.link as { params?: Record<string, string> } | undefined)?.params?.thread ?? '');
+  const categoryId = type === 'message' && /^(order|listing):/.test(thread) ? undefined : PUSH_CATEGORY[type];
   const image = data.image && /^https?:\/\//.test(data.image) ? data.image : undefined;
   return {
     to, title, body, data: { ...data, type }, sound: 'default', channelId: 'default',

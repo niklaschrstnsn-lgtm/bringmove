@@ -12,8 +12,9 @@ import { ago } from '@/lib/format';
 const ICON: Record<string, IconName> = {
   new_request: 'box', express_expired: 'clock', new_offer: 'handshake', offer_accepted: 'handshake', offer_rejected: 'x', direct_booking: 'cal', direct_confirmed: 'check', direct_declined: 'x',
   at_pickup: 'pin', in_transit: 'truck', at_dropoff: 'home', delivered: 'check', delay: 'clock', delay_accepted: 'check', delay_declined: 'x', rescheduled: 'cal', issue: 'warn', cancelled: 'x', driver_cancelled: 'x',
-  pickup_code: 'lock', code_locked: 'lock', code_unlocked: 'lock', message: 'chat', hint: 'doc', market: 'tag', case_question: 'headset', case_closed: 'headset',
+  pickup_code: 'lock', code_locked: 'lock', code_unlocked: 'lock', message: 'chat', hint: 'doc', market: 'tag', shop: 'store', case_question: 'headset', case_closed: 'headset',
   selfie_due: 'camera', selfie_ok: 'check', listing_paused: 'camera', verified: 'shield', rejected: 'warn', suspended: 'warn', identity_ok: 'shield', identity_rejected: 'warn',
+  private_limit: 'info', trade_ok: 'check', trade_rejected: 'warn', identity_request: 'id',
   tip: 'euro', refund: 'euro', refund_info: 'euro', team_joined: 'users', team_removed: 'users', ride_assigned: 'truck', ride_unassigned: 'truck', driver_assigned: 'user',
 };
 const iconOf = (type: string): IconName => ICON[type] ?? (/^(payout|claim)_/.test(type) ? 'euro' : 'bell');

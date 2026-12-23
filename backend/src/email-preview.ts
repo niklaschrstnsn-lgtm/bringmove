@@ -40,7 +40,7 @@ ev(kunde, 'Identität nicht bestätigt', 'identity_rejected', 'Identität nicht 
 
 const fahrer = group('Kurier & Unternehmen');
 ev(fahrer, 'Prüfung bestanden', 'verified', 'Prüfung erfolgreich', 'Willkommen bei BringMove! Du kannst jetzt online gehen.');
-ev(fahrer, 'Prüfung nicht bestanden', 'rejected', 'Kurierprüfung nicht bestätigt', 'Das Foto der Führerschein-Rückseite ist nicht lesbar.');
+ev(fahrer, 'Prüfung nicht bestanden', 'rejected', 'Kurierprüfung nicht bestätigt', 'Das Foto der Ausweis-Rückseite ist nicht lesbar.');
 ev(fahrer, 'Konto gesperrt', 'suspended', 'Kurierkonto vorübergehend gesperrt', 'Wegen einer offenen Klärung kannst du aktuell keine neuen Aufträge annehmen.');
 ev(fahrer, 'Live-Selfie fällig', 'selfie_due', 'Live-Selfie fällig', 'Bitte bestätige vor dem nächsten Online-Gehen kurz, dass du es bist.');
 ev(fahrer, 'Angebot angenommen', 'offer_accepted', 'Dein Angebot wurde angenommen', 'Grauer Sessel · Abholung 10:00–12:00 Uhr', order('22,50 €', 'Dein Preis'));

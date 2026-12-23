@@ -7,7 +7,6 @@
  * - Prüfunterlagen (Ausweis, Führerschein, Selfie) werden nur aufgezählt; die Bilder selbst gibt das Team auf Anfrage heraus.
  * - Interne Notizen des Supports gehören nicht in den Export (Art. 15 Abs. 4 / Schutz Dritter – mit Anwalt prüfen).
  */
-import { shopExport } from './shops.ts';
 import { handoversOf, topicLabel } from './supportbot.ts';
 import { sharingLog } from './location.ts';
 import { confirmationsOf } from './trade.ts';
@@ -28,9 +27,12 @@ import { expressOut } from './express.ts';
 import { recipientOut } from './recipients.ts';
 import { detailsOut } from './details.ts';
 import { cancelReasonsBy } from './cancelreasons.ts';
+import { watchBy } from './watch.ts';
+import { privateLimitOut } from './privatelimit.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { marketExport } from './market.ts';
 import { businessExport } from './business.ts';
+import { shopExport } from './shops.ts';
 import { orderMoney } from './refunds.ts';
 
 const iso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null);
@@ -117,6 +119,8 @@ export function exportUserData(uid: string) {
       ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),
     })),
     stornogruende: cancelReasonsBy(uid),
+    auffaelligkeiten: watchBy(uid),
+    privatOhneGewerbe: privateLimitOut(uid),
     angebote: all('SELECT f.id, f.order_id, f.price_cents, f.helpers, f.status, f.created_at, o.title FROM offers f JOIN orders o ON o.id = f.order_id WHERE f.driver_id = ? ORDER BY f.created_at', uid)
       .map(f => ({ auftrag: f.order_id, gegenstand: f.title, preis: euro(f.price_cents), helfer: f.helpers, tragen: carryPledgeOf(f.id)?.label ?? null, status: f.status, am: iso(f.created_at) })),
     festpreisAngebote: all('SELECT * FROM listings WHERE driver_id = ? ORDER BY created_at', uid)
@@ -125,7 +129,6 @@ export function exportUserData(uid: string) {
       .map(m => ({ unterhaltung: m.thread, text: m.body, am: iso(m.created_at) })),
     benachrichtigungen: all('SELECT type, title, body, read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at', uid)
       .map(n => ({ art: n.type, titel: n.title, text: n.body, gelesen: !!n.read, am: iso(n.created_at) })),
-    ...shopExport(uid),
     supportUebergaben: handoversOf(uid).map(h => ({ thema: topicLabel(h.topic), auftrag: h.order_id, dringlichkeit: h.priority, erstellt: iso(h.created_at), angenommen: h.answered_at ? iso(h.answered_at) : null })),
     supportFaelle: all('SELECT * FROM cases WHERE user_id = ? ORDER BY created_at', uid).map(c => ({
       id: c.id, art: c.type, beschreibung: c.description, auftrag: c.order_id, rueckfrage: c.question, antwort: c.answer, erstellt: iso(c.created_at),
@@ -139,6 +142,7 @@ export function exportUserData(uid: string) {
       .map(w => ({ rolle: w.role, plz: w.zip, einwilligung: w.consent_version, einwilligungAm: iso(w.consent_at), eingetragen: iso(w.created_at), bestaetigt: iso(w.confirmed_at) })),
     marktplatz: marketExport(uid),
     haendlerprofil: businessExport(uid),
+    laeden: shopExport(uid),
     hochgeladeneDateien: all('SELECT id, mime, created_at FROM uploads WHERE user_id = ? ORDER BY created_at', uid).map(f => ({ id: f.id, typ: f.mime, am: iso(f.created_at) })),
   };
 }

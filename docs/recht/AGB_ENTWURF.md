@@ -169,7 +169,7 @@ Stand: [DATUM DER FREIGABE], Fassung 1
 
 #### § 18 Prüfung
 
-1. Vor dem ersten Angebot prüfen wir Ausweis und Live-Selfie, bei Lieferungen mit dem Auto auch Führerschein und Fahrzeugdaten, bei Unternehmen die Firmendaten.
+1. Vor dem ersten Angebot prüfen wir Ausweis und Live-Selfie, bei Lieferungen mit dem Auto auch Fahrzeugdaten (den gültigen Führerschein bestätigt der Kurier selbst), bei Unternehmen die Firmendaten.
 2. Das ist eine Sichtprüfung durch unser Team. Sie ist keine Garantie gegenüber Auftraggebern.
 3. Wir können eine Zulassung ablehnen, wenn Unterlagen fehlen, unlesbar oder widersprüchlich sind, und nennen den Grund.
 4. Du bist mindestens 18 Jahre alt. Dein Fahrzeug ist zugelassen, versichert und verkehrssicher.

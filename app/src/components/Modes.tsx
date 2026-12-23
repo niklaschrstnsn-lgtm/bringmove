@@ -4,6 +4,8 @@ import { Icon, IconFill, T } from './ui';
 import { C } from '@/lib/theme';
 import { nb } from '@/lib/format';
 
+/** Wortlaut wie im Backend (trade.ts CONFIRMATIONS.license) – dort wird er mit Zeitpunkt gespeichert */
+export const LICENSE_TEXT = 'Ich habe einen gültigen Führerschein für das Fahrzeug, mit dem ich Aufträge fahre. Darf ich nicht mehr fahren, nehme ich mit dem Auto keine Aufträge mehr an.';
 export type Mode = 'car' | 'cargobike' | 'bike' | 'foot';
 export const MODES: Mode[] = ['car', 'cargobike', 'bike', 'foot'];
 export const MODE_LABEL: Record<Mode, string> = { car: 'Auto', cargobike: 'Lastenrad', bike: 'Fahrrad', foot: 'Zu Fuß' };

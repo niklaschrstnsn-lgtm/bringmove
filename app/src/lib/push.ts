@@ -48,7 +48,8 @@ export async function runPushAction(action: string, data: Data, userText: string
     switch (action) {
       case 'reply': {
         const body = userText?.trim();
-        if (!body || !p.thread) { openLink(data.link); return null; }
+        // Transport-Chats haben nur Knöpfe: dort öffnet „Antworten“ den Chat
+        if (!body || !p.thread || /^(order|listing):/.test(p.thread)) { openLink(data.link); return null; }
         await post(`/threads/${encodeURIComponent(p.thread)}/messages`, { body });
         openLink(data.link);
         return { title: 'Antwort gesendet' };

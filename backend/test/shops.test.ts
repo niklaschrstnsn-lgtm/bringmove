@@ -1,124 +1,205 @@
-// Läden (shops.ts): Ladenprofil, Katalog, Folgen, Bewertungen, Datenauskunft, Live-Betrieb aus
+/* Laden-Profile (shops.ts): nur mit freigegebenem Händlerprofil sichtbar, Artikel, Folgen, Neuigkeiten, Bewertungen, Konsole, Kontolöschung */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 const { buildApp } = await import('../src/app.ts');
-const { run, one, all, id, now } = await import('../src/db.ts');
-const { createTestAccounts, testAccountId, TEST_PASSWORD, TEST_ACCOUNTS } = await import('./fixtures.ts');
-const { openNow } = await import('../src/shops.ts');
-const { clearHits } = await import('../src/ratelimit.ts');
-
+const { all, one, run } = await import('../src/db.ts');
+const { createStaff } = await import('../src/staff.ts');
+const { appUrl } = await import('../src/email.ts');
+const { config } = await import('../src/config.ts');
+const { MIGRATIONS } = await import('../src/migrations.ts');
+const { openState } = await import('../src/shops.ts');
+const { confirmContact } = await import('./fixtures.ts');
 const app = await buildApp();
-createTestAccounts();
-type R = { status: number; body: any };
-async function call(method: string, url: string, token?: string, payload?: any): Promise<R> {
+async function call(method: string, url: string, token?: string, payload?: any) {
   const res = await app.inject({ method: method as any, url: '/api' + url, payload, headers: token ? { authorization: `Bearer ${token}` } : {} });
   return { status: res.statusCode, body: res.json() };
 }
-const login = async (email: string) => { const r = await call('POST', '/auth/login', undefined, { email, password: TEST_PASSWORD }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.token as string; };
-const upload = (uid: string) => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, uid, `${u}.jpg`, 'image/jpeg', now()); return u; };
+let n = 0;
+async function user(first: string, confirmed = true) {
+  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `laden${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${4000000 + n}` });
+  assert.equal(r.status, 200, JSON.stringify(r.body)); if (confirmed) { confirmContact(r.body.user.id); run('UPDATE users SET phone_verified = 1 WHERE id = ?', r.body.user.id); }
+  return { token: r.body.token as string, id: r.body.user.id as string };
+}
+const profile = { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'laden@test.de', phone: '06151 1234567', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true };
+const HOURS = { mo: [['09:00', '13:00'], ['14:00', '18:00']], sa: [['10:00', '14:00']] };
+const base = { name: 'Blumen Test', category: 'flowers', about: 'Frische Sträuße.', hours: HOURS, delivery: true };
+async function shop() {
+  const o = await user('Berta');
+  assert.equal((await call('PUT', '/shop/mine', o.token, base)).body.error, 'business_required');
+  await call('PUT', '/market/business', o.token, profile);
+  const r = await call('PUT', '/shop/mine', o.token, base); assert.equal(r.status, 200, JSON.stringify(r.body));
+  return { ...o, sid: r.body.shop.id as string };
+}
+const approve = (uid: string) => run(`UPDATE business_sellers SET status = 'approved' WHERE user_id = ?`, uid);
+createStaff({ email: 'laden-mod@test.de', password: 'Moderation!Test1', firstName: 'Mod', lastName: 'Test', role: 'support' });
+const staff = (await call('POST', '/staff/login', undefined, { email: 'laden-mod@test.de', password: 'Moderation!Test1' })).body.token as string;
 
-const HOURS = { mo: { open: '09:00', close: '18:00' }, di: { open: '09:00', close: '18:00' }, sa: { open: '10:00', close: '14:00' } };
-
-test('Laden anlegen, Katalog, Folgen, Bewertung, Löschen', async () => {
-  const owner = await login(TEST_ACCOUNTS[1].email), kunde = await login(TEST_ACCOUNTS[0].email);
-  const ownerId = testAccountId(1), kundeId = testAccountId(0);
-
-  // Pflichtangaben und keine Kontaktdaten im Text
-  assert.equal((await call('PUT', '/me/shop', owner, { name: '', category: 'flowers', zip: '64283', street: 'Luisenplatz 1' })).status, 400);
-  assert.equal((await call('PUT', '/me/shop', owner, { name: 'Blumen Test', category: 'flowers', zip: '64283', street: 'Luisenplatz 1', description: 'Ruf an: 0151 12345678' })).body.error, 'contact_blocked');
-  assert.equal((await call('PUT', '/me/shop', owner, { name: 'Blumen Test', category: 'flowers', zip: '64283', street: 'Luisenplatz 1', hours: { mo: { open: '18:00', close: '09:00' } } })).body.error, 'hours');
-  assert.equal((await call('PUT', '/me/shop', owner, { name: 'Blumen Test', category: 'flowers', zip: '64283', street: 'Luisenplatz 1', logoId: upload(kundeId) })).body.error, 'photos'); // fremdes Foto
-
-  const logo = upload(ownerId);
-  const created = await call('PUT', '/me/shop', owner, { name: 'Blumen Test', category: 'flowers', zip: '64283', street: 'Luisenplatz 1', description: 'Frische Sträuße jeden Tag.', hours: HOURS, logoId: logo, website: 'https://example.org' });
-  assert.equal(created.status, 200, JSON.stringify(created.body));
-  const sid = created.body.shop.id;
-  assert.match(created.body.shop.city, /^Darmstadt/);
-  assert.ok(created.body.shop.logoUrl);
-  // ein Laden je Konto: erneutes Speichern ändert
-  assert.equal((await call('PUT', '/me/shop', owner, { name: 'Blumen Test 2', category: 'flowers', zip: '64283', street: 'Luisenplatz 1', hours: HOURS })).body.shop.id, sid);
-
-  // Katalog: Artikel mit Preis und „Preis auf Anfrage“, Obergrenze gegen Missbrauch
-  const p1 = await call('POST', '/me/shop/products', owner, { title: 'Rosenstrauß', price: '24,90', description: '12 rote Rosen' });
-  assert.equal(p1.status, 200);
-  assert.equal((await call('POST', '/me/shop/products', owner, { title: 'Hochzeitsdeko' })).status, 200); // Preis auf Anfrage
-  for (let i = 0; i < 8; i++) assert.equal((await call('POST', '/me/shop/products', owner, { title: `Artikel ${i}`, price: 5 })).status, 200);
-  // Fotos bleiben beim Speichern ohne Bildfelder erhalten
-  assert.ok((await call('PUT', '/me/shop', owner, { name: 'Blumen Test 2', category: 'flowers', zip: '64283', street: 'Luisenplatz 1', hours: HOURS })).body.shop.logoUrl);
-  assert.equal((await call('PATCH', `/me/shop/products/${p1.body.id}`, owner, { title: 'Rosenstrauß groß', price: 29.9, available: true })).status, 200);
-
-  // Öffentlich: Liste, Detail, Nähe
-  const list = await call('GET', '/shops?zip=64289');
-  assert.equal(list.body.shops.length, 1);
-  assert.equal(typeof list.body.shops[0].km, 'number');
-  const guest = await call('GET', `/shops/${sid}`);
-  assert.equal(guest.status, 200);
-  assert.equal(guest.body.shop.catalog.length, 10);
-  assert.equal(guest.body.shop.catalog.find((p: any) => p.title === 'Rosenstrauß groß').price, 29.9);
-  assert.equal(guest.body.shop.catalog.find((p: any) => p.title === 'Hochzeitsdeko').price, null);
-  assert.equal(guest.body.shop.owner, false);
-
-  // Folgen + Neues meldet Folgenden
-  assert.equal((await call('POST', `/shops/${sid}/follow`, owner)).body.error, 'own_shop');
-  assert.equal((await call('POST', `/shops/${sid}/follow`, kunde)).body.followers, 1);
-  assert.equal((await call('GET', '/me/follows', kunde)).body.shops[0].id, sid);
-  await call('DELETE', `/me/shop/products/${p1.body.id}`, owner);
-  clearHits(`shopnews:${sid}`);
-  await call('POST', '/me/shop/products', owner, { title: 'Tulpen', price: 9.5 });
-  assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND type = 'shop_news'`, kundeId));
-
-  // Bewertung: einmal je Konto, änderbar, nicht der eigene Laden, Antwort des Ladens
-  assert.equal((await call('PUT', `/shops/${sid}/review`, owner, { stars: 5 })).body.error, 'own_shop');
-  assert.equal((await call('PUT', `/shops/${sid}/review`, kunde, { stars: 0 })).status, 400);
-  assert.equal((await call('PUT', `/shops/${sid}/review`, kunde, { stars: 4, comment: 'Schöne Sträuße' })).body.rating.avg, 4);
-  assert.equal((await call('PUT', `/shops/${sid}/review`, kunde, { stars: 5, comment: 'Noch besser' })).body.rating.count, 1);
-  assert.ok(one(`SELECT 1 FROM notifications WHERE user_id = ? AND type = 'shop_review'`, ownerId));
-  const rid = one('SELECT id FROM shop_reviews WHERE shop_id = ?', sid)!.id;
-  assert.equal((await call('POST', `/me/shop/reviews/${rid}/reply`, owner, { reply: 'Danke!' })).status, 200);
-  const seen = await call('GET', `/shops/${sid}`, kunde);
-  assert.equal(seen.body.shop.following, true);
-  assert.equal(seen.body.shop.myReview.stars, 5);
-  assert.equal(seen.body.shop.reviews[0].reply, 'Danke!');
-  assert.equal(seen.body.shop.reviews[0].author, 'Kunde T.');
-
-  assert.equal((await call('GET', '/shops/meta')).body.maxProducts, 200);
-
-  // Ausblenden: Gäste sehen den Laden nicht mehr, der Inhaber schon
-  await call('POST', '/me/shop/visibility', owner, { visible: false });
-  assert.equal((await call('GET', `/shops/${sid}`)).status, 404);
-  assert.equal((await call('GET', `/shops/${sid}`, owner)).status, 200);
-  assert.equal((await call('GET', '/shops')).body.shops.length, 0);
-  await call('POST', '/me/shop/visibility', owner, { visible: true });
-
-  // Datenauskunft
-  const exp = await call('GET', '/me/export', kunde);
-  assert.equal(exp.body.gefolgteLaeden.length, 1);
-  assert.equal(exp.body.ladenBewertungen[0].sterne, 5);
-  assert.equal((await call('GET', '/me/export', owner)).body.laden.name, 'Blumen Test 2');
-
-  // Laden löschen entfernt Artikel, Folgen und Bewertungen
-  assert.equal((await call('DELETE', '/me/shop', owner)).status, 200);
-  assert.equal(all('SELECT 1 FROM shop_products').length + all('SELECT 1 FROM shop_follows').length + all('SELECT 1 FROM shop_reviews').length, 0);
+test('Laden ist erst nach der Freigabe des Händlerprofils sichtbar und verschwindet wieder ohne', async () => {
+  const o = await shop();
+  assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404);
+  assert.equal((await call('GET', `/shops/${o.sid}`, o.token)).status, 200, 'Vorschau für den eigenen Laden');
+  grant(o.sid); assert.equal((await call('POST', '/shop/posts', o.token, { text: 'Zu früh dran' })).body.error, 'not_visible');
+  approve(o.id);
+  const pub = (await call('GET', `/shops/${o.sid}`)).body;
+  assert.equal(pub.name, 'Blumen Test'); assert.equal(pub.businessInfo.street, 'Musterweg 1'); assert.equal(pub.rating, null);
+  assert.ok((await call('GET', '/shops?zip=64283')).body.shops.some((s: any) => s.id === o.sid && s.km === 0));
+  assert.equal((await call('GET', '/shops?cat=fashion')).body.shops.length, 0);
+  run(`UPDATE business_sellers SET status = 'pending' WHERE user_id = ?`, o.id);
+  assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404, 'geänderte Pflichtangaben: erst wieder nach der Prüfung');
+  approve(o.id); await call('PUT', '/shop/mine', o.token, { ...base, published: false });
+  assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404);
 });
 
-test('Geöffnet jetzt: Zeit in Berlin', () => {
-  // Mittwoch, 23.12.2026, 10:30 Berlin = 09:30 UTC
-  const at = new Date('2026-12-23T09:30:00Z');
-  assert.equal(openNow({ mi: { open: '09:00', close: '18:00' } }, at), true);
-  assert.equal(openNow({ mi: { open: '11:00', close: '18:00' } }, at), false);
-  assert.equal(openNow({ do: { open: '09:00', close: '18:00' } }, at), false);
+test('Artikel: Preis, Grenze, Kontaktdaten, fremde Fotos und fremde Artikel', async () => {
+  const o = await shop(), x = await shop(); approve(o.id);
+  let r = await call('POST', '/shop/articles', o.token, { name: 'Rosenstrauß', price: '24,90', group: 'Sträuße' });
+  assert.equal(r.body.shop.articles[0].price, 24.9);
+  const aid = r.body.shop.articles[0].id;
+  assert.equal((await call('POST', '/shop/articles', o.token, { name: 'Anruf', description: 'Ruf an: 0151 23456789' })).body.error, 'contact_blocked');
+  assert.equal((await call('POST', '/shop/articles', o.token, { name: 'Falsch', price: '-3' })).body.error, 'price');
+  assert.equal((await call('POST', '/shop/articles', o.token, { name: 'Fremdes Foto', imageId: 'up_gibtsnicht' })).body.error, 'photos');
+  run(`INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES ('up_privat', ?, 'private/ausweis.jpg', 'image/jpeg', 1)`, o.id);
+  assert.equal((await call('POST', '/shop/articles', o.token, { name: 'Ausweisfoto', imageId: 'up_privat' })).body.error, 'photos', 'Prüfunterlagen nie öffentlich');
+  assert.equal((await call('PUT', `/shop/articles/${aid}`, x.token, { name: 'Geklaut' })).status, 404);
+  assert.equal((await call('DELETE', `/shop/articles/${aid}`, x.token)).status, 404);
+  r = await call('PUT', `/shop/articles/${aid}`, o.token, { name: 'Rosenstrauß groß', available: false });
+  assert.deepEqual([r.body.shop.articles[0].price, r.body.shop.articles[0].available], [null, false]);
+  for (let i = 1; i < 10; i++) assert.equal((await call('POST', '/shop/articles', o.token, { name: `Artikel ${i}`, price: i })).status, 200);
+  assert.equal((await call('POST', '/shop/articles', o.token, { name: 'Zu viel' })).body.error, 'article_limit');
+  assert.ok((await call('GET', '/shops?q=rosenstr')).body.shops.some((s: any) => s.id === o.sid), 'Suche findet Artikel');
 });
 
-test('Im Live-Betrieb sind die Läden aus', () => {
+/** Testzeitraum direkt eintragen */
+const grant = (sid: string, plan = 'plus') => run(`INSERT OR REPLACE INTO shop_subscriptions (shop_id, plan, interval, started_at, ends_at, updated_at) VALUES (?,?,'grant',1,?,1)`, sid, plan, Date.now() + 9e8);
+
+test('Folgen und Neuigkeiten: Mitteilung nur an Follower, höchstens vier in 30 Tagen', async () => {
+  const o = await shop(), k = await user('Kim'), z = await user('Zoe'); approve(o.id);
+  assert.equal((await call('POST', '/shop/posts', o.token, { text: 'Ohne Plus geht das nicht.' })).body.error, 'plan_required');
+  grant(o.sid);
+  assert.equal((await call('POST', `/shops/${o.sid}/follow`, o.token, {})).body.error, 'own_shop');
+  assert.equal((await call('POST', `/shops/${o.sid}/follow`)).status, 401);
+  await call('POST', `/shops/${o.sid}/follow`, k.token, {});
+  const f = (await call('POST', `/shops/${o.sid}/follow`, k.token, {})).body;
+  assert.deepEqual([f.followers, f.following], [1, true]);
+  assert.equal((await call('GET', '/shops?following=1', k.token)).body.shops.length, 1);
+  const p = await call('POST', '/shop/posts', o.token, { text: 'Heute frische Tulpen da.' });
+  assert.equal(p.body.postsLeft, 3);
+  const news = (uid: string) => all(`SELECT 1 FROM notifications WHERE user_id = ? AND type = 'shop'`, uid).length;
+  assert.deepEqual([news(k.id), news(z.id)], [1, 0]);
+  await call('DELETE', `/shop/posts/${p.body.shop.posts[0].id}`, o.token);
+  for (let i = 0; i < 3; i++) await call('POST', '/shop/posts', o.token, { text: `Neuigkeit ${i}` });
+  assert.equal((await call('POST', '/shop/posts', o.token, { text: 'Noch eine' })).body.error, 'post_limit', 'Löschen gibt keine neue frei');
+  assert.equal((await call('POST', `/shops/${o.sid}/follow`, k.token, { follow: false })).body.followers, 0);
+});
+
+test('Bewertungen: einmal je Konto, nicht der eigene Laden, Antwort, Melden, Ausblenden', async () => {
+  const o = await shop(), k = await user('Kim'), u = await user('Uwe', false); approve(o.id);
+  assert.equal((await call('PUT', `/shops/${o.sid}/review`, o.token, { stars: 5 })).body.error, 'own_shop');
+  assert.notEqual((await call('PUT', `/shops/${o.sid}/review`, u.token, { stars: 5 })).status, 200, 'nur bestätigte Konten');
+  assert.equal((await call('PUT', `/shops/${o.sid}/review`, k.token, { stars: 6 })).body.error, 'stars');
+  await call('PUT', `/shops/${o.sid}/review`, k.token, { stars: 5, comment: 'Sehr nett.' });
+  let s = (await call('PUT', `/shops/${o.sid}/review`, k.token, { stars: 4, comment: 'Nett, aber voll.' })).body;
+  assert.deepEqual([s.rating, s.ratingCount, s.reviews[0].mine, s.reviews[0].name], [4, 1, true, 'Kim T.']);
+  const rid = s.reviews[0].id;
+  assert.equal((await call('POST', `/shop/reviews/${rid}/reply`, k.token, { reply: 'Ich bin nicht der Laden' })).status, 409);
+  s = (await call('POST', `/shop/reviews/${rid}/reply`, o.token, { reply: 'Danke dir!' })).body; assert.equal(s.reviews[0].reply, 'Danke dir!');
+  assert.equal((await call('POST', `/shops/${o.sid}/report`, o.token, { reviewId: rid, details: 'Das stimmt nicht.' })).status, 200);
+  assert.ok((await call('GET', '/staff/market/user-reports', staff)).body.some((r: any) => JSON.stringify(r).includes(rid)));
+  assert.equal((await call('POST', `/staff/shops/reviews/${rid}/visibility`, k.token, {})).status, 403);
+  assert.equal((await call('POST', `/staff/shops/reviews/${rid}/visibility`, staff, { hidden: true })).status, 200);
+  s = (await call('GET', `/shops/${o.sid}`)).body; assert.deepEqual([s.rating, s.reviews.length], [null, 0]);
+  assert.equal((await call('PUT', `/shops/${o.sid}/review`, k.token, { stars: 1 })).body.error, 'review_hidden');
+  await call('POST', `/staff/shops/${o.sid}/visibility`, staff, { hidden: true, reason: 'Falsche Angaben' });
+  assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404);
+  assert.equal((await call('GET', '/shop/mine', o.token)).body.hiddenByTeam, true);
+});
+
+test('Öffnungszeiten in deutscher Zeit, falsche Zeiten werden abgelehnt', async () => {
+  const at = (iso: string) => openState(HOURS as any, Date.parse(iso)); // Montag, 5.1.2026
+  assert.deepEqual(at('2026-01-05T09:30:00+01:00'), { open: true, label: 'Geöffnet bis 13:00 Uhr' });
+  assert.equal(at('2026-01-05T13:30:00+01:00')!.label, 'Geschlossen, öffnet heute um 14:00 Uhr');
+  assert.equal(at('2026-01-05T18:00:00+01:00')!.label, 'Geschlossen, öffnet Samstag um 10:00 Uhr');
+  assert.equal(at('2026-07-06T09:00:00+02:00')!.open, true, 'Sommerzeit');
+  assert.equal(at('2026-01-04T20:00:00+01:00')!.label, 'Geschlossen, öffnet morgen um 09:00 Uhr');
+  assert.equal(openState({}), null);
+  const o = await shop();
+  for (const mo of [[['18:00', '09:00']], [['9', '10']], [['09:00', '13:00'], ['12:00', '18:00']]]) assert.equal((await call('PUT', '/shop/mine', o.token, { ...base, hours: { mo } })).body.error, 'hours');
+});
+
+test('Datenauskunft enthält Laden, Kontolöschung entfernt alles', async () => {
+  const o = await shop(), k = await user('Kim'); approve(o.id);
+  await call('POST', '/shop/articles', o.token, { name: 'Tulpen', price: 5 });
+  await call('POST', `/shops/${o.sid}/follow`, k.token, {}); await call('PUT', `/shops/${o.sid}/review`, k.token, { stars: 5 });
+  const { exportUserData } = await import('../src/privacy.ts'); const { forgetShops } = await import('../src/shops.ts');
+  assert.equal((exportUserData(o.id) as any).laeden.meinLaden.artikel[0].name, 'Tulpen');
+  assert.equal((exportUserData(k.id) as any).laeden.bewertungen[0].laden, 'Blumen Test');
+  forgetShops(o.id);
+  for (const t of ['shop_products', 'shop_follows', 'shop_reviews']) assert.equal(one(`SELECT COUNT(*) n FROM ${t} WHERE shop_id = ?`, o.sid)!.n, 0);
+  assert.equal((await call('GET', `/shops/${o.sid}`)).status, 404);
+});
+
+test('Webseite nur mit https; neue Artikel melden sich höchstens einmal am Tag und nur bei sichtbarem Laden', async () => {
+  const o = await shop(), k = await user('Kim');
+  for (const website of ['http://laden.test', 'javascript:alert(1)', 'https://', 'https://a b.de', 'https://nutzer@laden.test']) assert.equal((await call('PUT', '/shop/mine', o.token, { ...base, website })).body.error, 'website', website);
+  assert.equal((await call('PUT', '/shop/mine', o.token, { ...base, website: 'https://www.laden.test/start' })).body.shop.website, 'https://www.laden.test/start');
+  assert.equal(appUrl({ screen: 'shops/shop', params: { id: o.sid } }).endsWith(`/app/shops/${o.sid}`), true, 'Link in E-Mails');
+  grant(o.sid); run(`INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES ('up_logo', ?, 'logo.jpg', 'image/jpeg', 1)`, o.id);
+  const save = async (x: object) => (await call('PUT', '/shop/mine', o.token, { ...base, ...x })).body.logoId;
+  assert.deepEqual([await save({ logoId: 'up_logo' }), await save({}), await save({ logoId: null })], ['up_logo', 'up_logo', null], 'Foto bleibt, wenn das Feld fehlt');
+  const news = () => all(`SELECT title, body FROM notifications WHERE user_id = ? AND title LIKE 'Neu bei %'`, k.id);
+  approve(o.id); await call('POST', `/shops/${o.sid}/follow`, k.token, {});
+  approve(o.id); run(`UPDATE business_sellers SET status = 'pending' WHERE user_id = ?`, o.id);
+  await call('POST', '/shop/articles', o.token, { name: 'Vor der Prüfung' }); assert.equal(news().length, 0);
+  approve(o.id);
+  for (const name of ['Tulpen', 'Nelken']) assert.equal((await call('POST', '/shop/articles', o.token, { name })).status, 200);
+  assert.deepEqual(news().map(x => ({ ...x })), [{ title: 'Neu bei Blumen Test', body: 'Tulpen' }]);
+});
+
+test('Inhaber löscht den Laden: erst ohne laufendes Abo und ohne offene Reservierung', async () => {
+  const o = await shop(), k = await user('Kim'); approve(o.id);
+  const aid = (await call('POST', '/shop/articles', o.token, { name: 'Tulpen', price: 5 })).body.shop.articles[0].id;
+  assert.equal((await call('DELETE', '/shop/mine', k.token)).status, 404);
+  run(`INSERT INTO shop_subscriptions (shop_id, plan, interval, started_at, ends_at, updated_at) VALUES (?,'plus','month',1,?,1)`, o.sid, Date.now() + 9e8);
+  assert.equal((await call('DELETE', '/shop/mine', o.token)).body.error, 'plan_active');
+  run('UPDATE shop_subscriptions SET cancelled_at = 1 WHERE shop_id = ?', o.sid);
+  const r = await call('POST', `/shops/${o.sid}/reserve`, k.token, { articleId: aid, qty: 1 }); assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await call('DELETE', '/shop/mine', o.token)).body.error, 'open_reservations');
+  await call('POST', `/shops/reservations/${r.body.id}/cancel`, k.token, {});
+  const done = await call('DELETE', '/shop/mine', o.token); assert.equal(done.status, 200, JSON.stringify(done.body)); assert.equal(done.body.shop, null);
+  for (const t of ['shop_products', 'shop_subscriptions', 'shop_reservations']) assert.equal(one(`SELECT COUNT(*) n FROM ${t} WHERE shop_id = ?`, o.sid)!.n, 0, t);
+  assert.equal((await call('PUT', '/shop/mine', o.token, base)).status, 200, 'danach neu anlegen');
+});
+
+test('Im Live-Betrieb ist der Laden-Bereich auch am Server aus', async () => {
+  const o = await shop(); approve(o.id);
+  config.shops = false;
+  try {
+    for (const [m, u, t] of [['GET', '/shops', undefined], ['GET', `/shops/${o.sid}`, undefined], ['GET', '/shops?q=x', undefined], ['GET', '/shop/mine', o.token], ['POST', '/shop/plan', o.token], ['GET', '/staff/shops', staff]] as const) assert.equal((await call(m, u, t, m === 'POST' ? {} : undefined)).status, 404, u);
+    assert.equal((await call('GET', '/market/business', o.token)).status, 200, 'alles andere läuft weiter');
+  } finally { config.shops = true; }
   const src = `const { config } = await import('./src/config.ts'); console.log(String(config.shops));`;
-  const out = (env: string) => execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', src], { cwd: join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, NODE_ENV: env, JWT_SECRET: 'x'.repeat(40), ADMIN_KEY: 'y'.repeat(40) } as any, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-  assert.equal(out('production'), 'false');
-  assert.equal(out('development'), 'true');
+  const out = (env: string) => execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', src], { cwd: join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, NODE_ENV: env, JWT_SECRET: 'x'.repeat(40), ADMIN_KEY: 'y'.repeat(40), PUBLIC_URL: 'https://example.org' } }).toString().trim().split('\n').at(-1);
+  assert.equal(out('production'), 'false'); assert.equal(out('development'), 'true');
+});
+
+test('Vorhandene Läden aus der ersten Fassung überstehen die Migration', () => {
+  const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE users (id TEXT PRIMARY KEY)'); db.exec(`INSERT INTO users VALUES ('u1'), ('u2')`);
+  const up = (part: string) => MIGRATIONS.find(m => m.id === `2026-12-23-${part}`)!.up(db as any);
+  up('06-shops');
+  db.exec(`INSERT INTO shops (id, owner_id, name, category, description, street, zip, city, website, hours, created_at, updated_at) VALUES ('s1','u1','Alt','flowers','Text','Weg 1','64283','Darmstadt','https://alt.test','{"mo":{"open":"09:00","close":"18:00"},"di":null}',1,1)`);
+  db.exec(`INSERT INTO shop_products (id, shop_id, title, available, created_at, updated_at) VALUES ('p1','s1','Rosen',1,1,1), ('p2','s1','Weg',0,1,1)`);
+  db.exec(`INSERT INTO shop_follows VALUES ('s1','u2',1)`); db.exec(`INSERT INTO shop_reviews (id, shop_id, user_id, stars, created_at) VALUES ('r1','s1','u2',4,1)`);
+  up('08-shops'); up('09-shop-plans');
+  const s = db.prepare('SELECT * FROM shops').get() as any;
+  assert.deepEqual([s.name, s.website, s.status, s.hours, s.delivery, s.rules], ['Alt', 'https://alt.test', 'active', '{"mo":[["09:00","18:00"]]}', 1, '{}']);
+  assert.deepEqual(db.prepare('SELECT id, available, paused FROM shop_products ORDER BY id').all().map(x => Object.values(x as any)), [['p1', 1, 0], ['p2', 1, 1]]);
+  assert.equal((db.prepare('SELECT COUNT(*) n FROM shop_follows').get() as any).n, 1); assert.equal((db.prepare('SELECT hidden FROM shop_reviews').get() as any).hidden, 0);
 });

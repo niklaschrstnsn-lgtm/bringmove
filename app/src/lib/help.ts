@@ -26,7 +26,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
       ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Lieferpreis, die Bewertungen und abgeschlossenen Lieferfahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind. Hast du Hilfe beim Tragen gewünscht, steht dort auch, ob und wie weit der Kurier trägt.'],
       ['Kostet das Tragen extra?', 'Nein, es gibt keinen Zuschlag. Der Kurier rechnet das Tragen in seinen Lieferpreis ein und sagt im Angebot, ob er bis in die Wohnung, bis zur Haustür oder gar nicht trägt. Was im gebuchten Angebot steht, ist vereinbart.'],
       ['Mit wem schließe ich den Vertrag?', 'Der Vertrag über die Lieferung kommt ausschließlich direkt zwischen dir und dem Kurier zustande. BringMove vermittelt lediglich den Kontakt.'],
-      ['Kann ich dem Kurier vorher schreiben?', 'Ja, nach der Buchung über den Chat im Auftrag. Vorher gibt es bei Kurier-Angeboten einen Chat für Fragen. Telefonnummern, E-Mail-Adressen und Links werden erst nach der bezahlten Buchung zugestellt.'],
+      ['Kann ich dem Kurier vorher schreiben?', 'Ja, mit fertigen Nachrichten zum Antippen, zum Beispiel „Bin zu Hause.“ oder „Bitte klingeln.“. Bei Kurier-Angeboten kannst du so vorab Fragen stellen. Alles Wichtige für die Lieferung steht schon im Auftrag. Bei Problemen hilft unser Support.'],
     ],
   },
   zahlung: {
@@ -43,10 +43,10 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   sicherheit: {
     title: 'Sicherheit & Vertrauen', icon: 'shield', text: 'Alles rund um Sicherheit, Prüfungen und Datenschutz.',
     items: [
-      ['Wie werden Kuriere geprüft?', 'Jeder Kurier reicht Ausweis und ein Live-Selfie ein, bei Lieferfahrten mit dem Auto auch Führerschein und Fahrzeugdaten. Unser Team prüft die Unterlagen von Hand, bevor ein Kurier Aufträge sehen kann. Versicherung und Steuern verantwortet jeder Kurier selbst.'],
+      ['Wie werden Kuriere geprüft?', 'Jeder Kurier reicht Ausweis und ein Live-Selfie ein, bei Lieferfahrten mit dem Auto auch Fahrzeugdaten. Unser Team prüft die Unterlagen von Hand, bevor ein Kurier Aufträge sehen kann. Den Führerschein bestätigt der Kurier selbst, wir prüfen ihn nicht. Versicherung und Steuern verantwortet jeder Kurier selbst.'],
       ['Wozu sind Abhol- und Übergabe-Code?', 'Der Verkäufer bekommt einen Abholcode, du einen Übergabe-Code. Der Kurier gibt den jeweiligen Code vor Ort ein. So ist sicher, dass der richtige Gegenstand an die richtige Person geht.'],
       ['Gibt es Fotos?', 'Ja. Der Kurier macht bei Abholung und Lieferung Pflichtfotos vom Gegenstand. Sie helfen, wenn später etwas zu klären ist.'],
-      ['Sind meine Daten sicher?', 'Prüfunterlagen liegen in einem geschützten Bereich, den nur berechtigte Teammitglieder sehen. Ausweis-Rückseite und Führerschein werden 30 Tage nach der Freigabe automatisch gelöscht. Deine Daten kannst du jederzeit unter Profil → „Datenschutz & meine Daten“ abrufen.'],
+      ['Sind meine Daten sicher?', 'Prüfunterlagen liegen in einem geschützten Bereich, den nur berechtigte Teammitglieder sehen. Die Ausweis-Rückseite wird 30 Tage nach der Freigabe automatisch gelöscht. Deine Daten kannst du jederzeit unter Profil → „Datenschutz & meine Daten“ abrufen.'],
       ['Jemand verhält sich falsch', 'Mit „Nutzer/Auftrag melden“ im Auftrag, im Kurierprofil und bei Kurier-Angeboten oder mit der Fahne im Chat meldest du Nutzer und Aufträge. Unser Team sieht sich jede Meldung an. Bei Gefahr wähle sofort 110.'],
     ],
   },
@@ -56,7 +56,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     items: [
       ['Wie finde ich Aufträge?', 'Geh auf der Startseite online. Unter „Aufträge“ steht oben, was zu deinen Transportarten, deinen Zeiten und deinem Umkreis passt. Darunter siehst du unter „Weitere Aufträge“ alle übrigen und was dir dafür fehlt, zum Beispiel ein größeres Auto. Benachrichtigt wirst du nur bei passenden Aufträgen.'],
       ['Wie gebe ich ein Angebot ab?', 'Öffne die Anfrage, stell deinen Preis ein und tippe auf „Angebot abgeben“. Deinen Preis legst du immer selbst fest, unsere Richtwerte sind unverbindlich. Der Kunde entscheidet, welches Angebot er bucht.'],
-      ['Kann ich ein geliehenes Auto nutzen?', 'Ja, wenn du es im Profil einträgst und wir Führerschein und Fahrzeug geprüft haben. Vorher kannst du Aufträge fürs Auto ansehen, aber nicht anbieten. Kläre mit dem Besitzer und der Versicherung, dass du damit liefern darfst.'],
+      ['Kann ich ein geliehenes Auto nutzen?', 'Ja, wenn du es im Profil einträgst und wir das Fahrzeug geprüft haben. Vorher kannst du Aufträge fürs Auto ansehen, aber nicht anbieten. Kläre mit dem Besitzer und der Versicherung, dass du damit liefern darfst.'],
       ['Wie funktioniert ein Festpreis-Angebot?', 'Als gewerblicher Kurier legst du unter „Meine Festpreis-Angebote“ fest, womit du lieferst: Auto, Lastenrad, Fahrrad oder zu Fuß. Für jede Transportart kannst du ein eigenes Angebot anlegen. Wechselst du das Auto, pausiert das Angebot, bis du ein neues Foto aufgenommen hast.'],
       ['Muss ich tragen?', 'Nur, wenn du es im Angebot zusagst. Wünscht der Kunde Tragehilfe, wählst du: bis in die Wohnung, bis zur Haustür oder gar nicht. Rechne das Tragen in deinen Preis ein, vor Ort darfst du nichts nachverlangen.'],
       ['Muss ich Aufträge annehmen?', 'Nein. Du entscheidest selbst, wann und welche Aufträge du übernimmst. Wer Aufträge ablehnt, hat keine Nachteile: keine Sperre, keine schlechtere Platzierung.'],
@@ -66,10 +66,10 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   pruefung: {
     title: 'Dein Profil & Prüfung', icon: 'check', text: 'So wirst du geprüft und freigeschaltet.',
     items: [
-      ['Was brauche ich?', 'Du musst mindestens 18 Jahre alt sein. Du reichst Ausweis und ein Live-Selfie ein. Fährst du mit dem Auto, kommen Führerschein und Fahrzeugdaten dazu.'],
+      ['Was brauche ich?', 'Du musst mindestens 18 Jahre alt sein. Du reichst Ausweis und ein Live-Selfie ein. Fährst du mit dem Auto, kommen Fahrzeugdaten dazu. Deinen Führerschein bestätigst du nur, hochladen musst du ihn nicht.'],
       ['Wie lange dauert die Prüfung?', 'Unser Team prüft deine Unterlagen von Hand. Den Stand siehst du jederzeit auf deiner Startseite. Fehlt etwas, sagen wir dir genau, was.'],
-      ['Brauche ich ein Gewerbe?', 'Gelegentliche Mitnahmen mit dem Auto auf deinen eigenen Wegen gegen eine Beteiligung an den Fahrtkosten sind privat möglich. Wer regelmäßig und mit Gewinnabsicht liefert, auch zu Fuß oder mit dem Rad, braucht ein eigenes Kleingewerbe und handelt auf eigene Rechnung. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst.'],
-      ['Kann ich meine Transportart ändern?', 'Ja, unter Profil → Transportarten. Kommt das Auto dazu, prüfen wir Führerschein und Fahrzeug neu.'],
+      ['Brauche ich ein Gewerbe?', 'Gelegentliche Lieferfahrten mit dem Auto gehen privat, bis 250 € im Kalenderjahr. Deinen Stand siehst du im Profil. Ist die Grenze erreicht, geht es ab 1. Januar oder mit Gewerbe weiter. Wer regelmäßig und mit Gewinnabsicht liefert, auch zu Fuß oder mit dem Rad, braucht ein eigenes Kleingewerbe und handelt auf eigene Rechnung. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst.'],
+      ['Kann ich meine Transportart ändern?', 'Ja, unter Profil → Transportarten. Kommt das Auto dazu, prüfen wir dein Fahrzeug.'],
     ],
   },
   auszahlung: {
@@ -100,7 +100,7 @@ export const TOP_FAQ: [string, string][] = [
   ['Wie funktioniert BringMove?', 'Du stellst eine Transportanfrage. Kuriere aus deiner Region schicken dir Angebote mit ihrem Preis. Du wählst ein Angebot, der Kurier holt ab und liefert. Mit deinem Übergabe-Code bestätigst du, dass alles angekommen ist.'],
   ['Was kostet die Nutzung?', `Registrieren und Anfragen ist kostenlos. Wenn du buchst, zahlst du den Lieferpreis des Kuriers plus ${SERVICE_FEE_TEXT} Servicegebühr. Kuriere zahlen ${COMMISSION_PERCENT} % Provision vom Lieferpreis.`],
   ['Wie finde ich einen Kurier?', 'Du musst nicht suchen: Sobald du eine Anfrage veröffentlichst, sehen sie passende Kuriere in deiner Nähe und melden sich mit einem Angebot.'],
-  ['Wie wird ein Kurier geprüft?', 'Ausweis und Live-Selfie, beim Auto auch Führerschein und Fahrzeug. Unser Team prüft alles von Hand, bevor ein Kurier Aufträge sehen kann.'],
+  ['Wie wird ein Kurier geprüft?', 'Ausweis und Live-Selfie, beim Auto auch das Fahrzeug. Unser Team prüft alles von Hand, bevor ein Kurier Aufträge sehen kann.'],
   ['Sind meine Daten sicher?', 'Kuriere sehen vor der Buchung nur den Stadtteil. Prüfunterlagen liegen geschützt und werden teilweise nach 30 Tagen gelöscht. Deine Daten kannst du jederzeit im Profil abrufen.'],
   ['Was passiert bei Problemen?', 'Melde das Problem direkt im Auftrag oder über „Kontakt aufnehmen“ und füge Fotos hinzu. Unser Team kümmert sich darum und du siehst den Stand unter „Deine Fälle“.'],
   ['Wie kann ich meine Bestellung stornieren?', 'Öffne den Auftrag unter „Aufträge“ und tippe auf „Auftrag stornieren“ (vor der Buchung: „Anfrage zurückziehen“). Bis zur Abholung ist das kostenlos, und du bekommst den vollen Betrag zurück.'],

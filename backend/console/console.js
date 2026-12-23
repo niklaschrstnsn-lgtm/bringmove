@@ -437,7 +437,7 @@
       const list = await api('GET', '/staff/chats');
       const side = el('div', { class: 'card' }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
         el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : pill('beantwortet', 'green')),
-        c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null,
+        c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null, c.businessShop ? el('div', { style: 'margin:3px 0' }, pill('Laden mit Business', 'blue')) : null,
         el('div', { class: 'muted small' }, `${ROLE[c.role] || ''} · ${fmt(c.last.at)}`), el('div', { class: 'small' }, (c.last.fromUser ? '' : 'Du: ') + c.last.body))) : empty('Noch keine Nachrichten.'));
       if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted' }, 'Wähle links eine Unterhaltung.'))];
       const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
@@ -468,9 +468,18 @@
               can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'selfie-ok', {}, 'Selfie bestätigt') }, 'Bestätigen'),
                 el('button', { class: 'danger', onclick: () => { const r = prompt('Warum passt das Selfie nicht? (sieht der Fahrer)'); if (r) driverAct(x, 'selfie-reject', { reason: r }, 'Selfie abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration')),
             can('documents.read') ? selfieCompare(x.id) : null)) : empty('Keine Selfies in Prüfung.')),
+        el('div', { class: 'card', id: 'private' }, el('h2', {}, 'Private Kuriere'),
+          el('p', { class: 'muted small' }, 'Ohne Gewerbe gehen höchstens 250 € im Kalenderjahr. Danach sperrt die App neue Aufträge von selbst. Die Zahl der Fahrten ist nur ein Hinweis, sie sperrt nicht.'),
+          v.private.requests.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+            el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), ' ', pill('Gewerbenachweis prüfen', 'orange'), el('div', { class: 'muted small' }, `hochgeladen ${fmt(x.at)} · Nachweis im Profil ansehen`)),
+            can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'trade-ok', {}, 'Gewerbe bestätigt') }, 'Bestätigen'),
+              el('button', { class: 'danger', onclick: () => { const r = prompt('Was passt am Nachweis nicht? (sieht der Kurier)'); if (r) driverAct(x, 'trade-reject', { reason: r }, 'Nachweis abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration'))),
+          v.private.limits.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+            el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), el('div', { class: 'muted small' }, privateLine(x))), pill(...privatePill(x)))),
+          !v.private.requests.length && !v.private.limits.length ? empty('Niemand nahe an der Grenze, keine Nachweise zu prüfen.') : null),
         el('div', { class: 'card' }, el('h2', {}, 'Fahrerprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
-          el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`),
-              d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat / Gelegentliche Mitnahme (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
+          el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`), duplicateNotes(d.duplicates),
+              d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat ohne Gewerbe (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
             el('td', {}, d.vehicle.type || d.modes || '–', el('div', { class: 'muted small' }, [d.modes && d.modes !== 'Auto' ? d.modes : '', d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, d.identity), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
             el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Fahrer freigegeben') }, 'Freigeben'),
               d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Fahrer):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Fahrer in Prüfung.'),
@@ -509,6 +518,7 @@
       if (st === 'users') return marketUserReports();
       if (st === 'orders') return marketOrderReports();
       if (st === 'business') return marketBusinesses();
+      if (st === 'shops') return marketShops();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
@@ -961,17 +971,20 @@
         el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Konto'), el('dl', { class: 'kv' },
           el('dt', {}, 'E-Mail'), el('dd', {}, u.email, ' ', u.emailVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
           el('dt', {}, 'Telefon'), el('dd', {}, u.phone || '–', ' ', u.phoneVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
-          el('dt', {}, 'Identität'), el('dd', {}, u.identity), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
+          el('dt', {}, 'Identität'), el('dd', {}, u.identity, u.identityRequest ? [' ', pill('Ausweis angefordert', 'orange'), el('div', { class: 'muted small' }, `${fmt(u.identityRequest.at)}: ${u.identityRequest.reason}`)] : null), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
           el('dt', {}, 'Registriert'), el('dd', {}, fmt(u.createdAt)), el('dt', {}, 'Konto-ID'), el('dd', { class: 'mono' }, u.id)),
           can('chats.read') && !u.deleted ? el('p', {}, el('a', { href: '#/chats/' + u.id }, 'Support-Chat öffnen')) : null,
           u.blocked ? el('div', { class: 'note' }, el('strong', {}, 'Gesperrt'), ` seit ${fmt(u.blocked.at)}: ${u.blocked.reason}`) : null,
+          can('identity.verify') && !u.deleted && !u.identityRequest ? el('p', {}, el('button', { class: 'secondary', onclick: () => { const why = prompt('Warum brauchst du den Ausweis? Das sieht die Person. Bis zur Bestätigung gehen keine neuen Buchungen (mind. 5 Zeichen):'); if (why) act(() => api('POST', `/staff/users/${u.id}/identity-request`, { reason: why }), 'Ausweis angefordert'); } }, 'Ausweis anfordern')) : null,
           can('users.block') && !u.deleted ? el('div', { class: 'row', style: 'margin-top:8px' }, u.blocked
             ? el('button', { class: 'secondary', onclick: () => { if (confirm('Konto wieder entsperren?')) act(() => api('POST', `/staff/users/${u.id}/block`, { blocked: false }), 'Konto entsperrt'); } }, 'Entsperren')
             : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Sperre (intern, steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/users/${u.id}/block`, { reason: why }), 'Konto gesperrt'); } }, 'Konto sperren')) : null),
           u.company ? companyCard(u.company) : null,
-          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Führerschein & Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
+          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
             el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Unterwegs mit'), el('dd', {}, d.modes || 'Auto'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
             el('dt', {}, 'Bewertung'), el('dd', {}, d.rating && d.rating.n ? `${d.rating.avg} ★ (${d.rating.n})` : '–')),
+            d.privateLimit ? el('p', { class: 'small' }, 'Privat ohne Gewerbe: ' + privateLine(d.privateLimit), d.privateLimit.reached || d.privateLimit.near ? [' ', pill(...privatePill(d.privateLimit))] : null) : null,
+            duplicateNotes(d.duplicates),
             can('drivers.verify') ? el('div', { class: 'row', style: 'margin-top:12px' },
               d.verification !== 'verified' ? el('button', { onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/verify`), 'Freigegeben') }, 'Freigeben') : null,
               d.verification === 'verified' ? el('button', { class: 'danger', onclick: () => { if (confirm('Fahrer vorübergehend sperren? Er geht sofort offline.')) act(() => api('POST', `/staff/drivers/${u.id}/suspend`, {}), 'Gesperrt'); } }, 'Sperren') : null,
@@ -985,6 +998,11 @@
             u.hints && u.hints.length ? [el('h3', {}, 'Hinweise zu Gewerbe und Steuern'), u.hints.map(h => el('div', { class: 'small', style: 'padding:4px 0' }, `${h.title} · angezeigt ${fmt(h.at)} · ${h.confirmedAt ? 'gelesen ' + fmt(h.confirmedAt) : 'noch nicht gelesen'}`)),
               el('p', { class: 'muted small' }, 'Nur Information. Ein ungelesener Hinweis ist kein Grund für eine Sperre.')] : null) : null))];
   }
+
+  /* Private Kuriere: Stand im Kalenderjahr (privatelimit.ts) und Hinweise auf doppelte Konten (watch.ts) */
+  const privateLine = p => `${euro(Math.round(p.amount * 100))} von 250 € · ${p.rides} ${p.rides === 1 ? 'Fahrt' : 'Fahrten'} in diesem Jahr`;
+  const privatePill = p => p.reached ? ['Grenze erreicht', 'red'] : p.near ? ['nahe an der Grenze', 'orange'] : ['viele Fahrten', 'blue'];
+  const duplicateNotes = list => (list || []).map(x => el('div', { class: 'small' }, pill('Bitte prüfen', 'orange'), ' ', x.text, x.userId ? [' · ', el('a', { href: '#/users/' + x.userId }, 'anderes Konto')] : null));
 
   function companyCard(c) {
     const yes = v => v ? 'ja' : 'nein';
@@ -1057,7 +1075,7 @@
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1138,6 +1156,38 @@
           el('button', { onclick: () => { const n = prompt('Welche Maßnahme? (intern, z. B. „Konto gesperrt“)'); if (n !== null) close(x, { status: 'actioned', note: n }, 'Meldungen geschlossen'); } }, 'Maßnahme ergriffen'),
           x.order.canBlock ? el('button', { class: 'danger', onclick: () => { const n = prompt('Auftrag sperren? Grund (sehen beide Seiten, mind. 5 Zeichen):'); if (n !== null) close(x, { block: true, note: n }, 'Auftrag gesperrt'); } }, 'Auftrag sperren') : null) : null))
         : empty('Keine gemeldeten Aufträge.')];
+  }
+  /* Laden-Profile (backend/src/shops.ts): ansehen, ausblenden, Bewertungen ausblenden */
+  async function marketShops() {
+    const list = await api('GET', '/staff/shops').catch(e => { if (e.code === 'not_found') return null; throw e; });
+    if (!list) return [empty('Läden sind im Live-Betrieb noch ausgeschaltet.')];
+    const mod = can('market.moderate'), rev = can('reviews.moderate');
+    const show = x => x.hiddenReason ? ['ausgeblendet', 'red'] : x.visible ? ['sichtbar', 'green'] : x.published ? ['wartet auf Händlerprofil', 'orange'] : ['vom Laden ausgeschaltet', ''];
+    const hide = x => {
+      const reason = prompt('Grund (sieht der Laden, mind. 5 Zeichen):');
+      if (reason && reason.trim().length >= 5) act(() => api('POST', `/staff/shops/${x.id}/visibility`, { hidden: true, reason: reason.trim() }), 'Laden ausgeblendet');
+      else if (reason) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.');
+    };
+    const planPill = x => x.plan.plan === 'free' ? pill('Kostenlos', '') : pill(`${x.plan.name}${x.plan.interval === 'grant' ? ' (Test)' : ''} bis ${fmt(x.plan.endsAt)}${x.plan.cancelled ? ', gekündigt' : ''}`, 'blue');
+    const grant = (x, plan, name) => {
+      const d = prompt(`${name} kostenlos testen lassen. Wie viele Tage?`, '90');
+      if (d) act(() => api('POST', `/staff/shops/${x.id}/plan`, { plan, days: Number(d) }), 'Testzeitraum freigeschaltet');
+    };
+    return [el('h1', {}, 'Marktplatz'), marketTabs('shops'),
+      el('p', { class: 'muted small' }, 'Laden-Profile mit Artikeln, Neuigkeiten und Bewertungen. Sichtbar nur mit freigegebenem Händlerprofil. Meldungen stehen unter „Gemeldete Nutzer“.'),
+      list.length ? list.map(x => el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.name),
+          el('div', { class: 'muted small' }, `${x.categoryName} · ${[x.street, x.zip, x.city].filter(Boolean).join(' ')} · ${x.articleCount} Artikel · ${x.followers} Follower · ${x.rating == null ? 'keine Bewertung' : `${String(x.rating).replace('.', ',')} Sterne (${x.ratingCount})`}`)), pill(...show(x))),
+        el('div', { class: 'row' }, planPill(x), x.plan.payments.length ? el('span', { class: 'muted small' }, `${x.plan.payments.length} Abo-Zahlung${x.plan.payments.length === 1 ? '' : 'en'}${x.plan.payments.every(p => p.test) ? ' (Test, kein Geld)' : ''}`) : null,
+          can('market.business') && (x.plan.plan === 'free' || x.plan.interval === 'grant') ? [el('button', { class: 'link', onclick: () => grant(x, 'plus', 'Plus') }, 'Plus testen lassen'), el('button', { class: 'link', onclick: () => grant(x, 'business', 'Business') }, 'Business testen lassen'),
+            x.plan.plan !== 'free' ? el('button', { class: 'link', onclick: () => { if (confirm('Testzeitraum jetzt beenden?')) act(() => api('POST', `/staff/shops/${x.id}/plan`, { plan: 'free' }), 'Testzeitraum beendet'); } }, 'Test beenden') : null] : null),
+        x.about ? el('p', { class: 'small' }, x.about) : null,
+        x.hiddenReason ? el('p', { class: 'small error' }, 'Ausgeblendet: ' + x.hiddenReason) : null,
+        x.reviews.length ? el('details', {}, el('summary', { class: 'small' }, `Bewertungen (${x.reviews.length})`), el('ul', { class: 'small' }, x.reviews.map(r => el('li', {}, `${r.stars} Sterne, ${r.name}, ${fmt(r.at)}${r.hidden ? ' (ausgeblendet)' : ''}${r.comment ? ': ' + r.comment : ''} `,
+          rev ? el('button', { class: 'link', onclick: () => act(() => api('POST', `/staff/shops/reviews/${r.id}/visibility`, { hidden: !r.hidden }), 'Gespeichert') }, r.hidden ? 'Einblenden' : 'Ausblenden') : null)))) : null,
+        el('div', { class: 'row' }, can('users.read') ? el('a', { href: '#/users/' + x.userId }, 'Konto ansehen') : null,
+          mod ? (x.hiddenReason ? el('button', { onclick: () => act(() => api('POST', `/staff/shops/${x.id}/visibility`, { hidden: false }), 'Laden wieder sichtbar') }, 'Wieder einblenden') : el('button', { class: 'danger', onclick: () => hide(x) }, 'Ausblenden')) : null)))
+        : empty('Noch keine Läden.')];
   }
   async function marketBusinesses() {
     const list = await api('GET', '/staff/market/businesses?status=' + (views.market.bst || 'pending'));

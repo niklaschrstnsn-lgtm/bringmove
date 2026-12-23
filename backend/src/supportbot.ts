@@ -169,7 +169,7 @@ export function botReply(uid: string, role: string, input: { topic?: string; tex
     const text = v === 'verified' ? ['Dein Konto ist geprüft und freigeschaltet. Du kannst Aufträge annehmen.']
       : v === 'pending' ? ['Deine Unterlagen sind eingereicht und werden gerade von unserem Team geprüft. Du bekommst eine Benachrichtigung, sobald die Prüfung fertig ist.']
       : v === 'rejected' ? ['Deine Prüfung wurde leider nicht freigegeben.', ...(d?.reject_reason ? [`Grund: ${d.reject_reason}`] : []), 'Du kannst deine Unterlagen korrigieren und neu einreichen.']
-      : ['Deine Anmeldung als Kurier ist noch nicht vollständig. Geprüft werden Ausweis und Selfie, mit Auto auch Führerschein und Fahrzeug.'];
+      : ['Deine Anmeldung als Kurier ist noch nicht vollständig. Geprüft werden Ausweis und Selfie, mit Auto auch das Fahrzeug.'];
     return { topic, done: true, text, actions: v === 'verified' ? [{ label: 'Profil öffnen', kind: 'open', to: '/driver/profile' }] : [{ label: v === 'pending' ? 'Stand ansehen' : 'Anmeldung fortsetzen', kind: 'open', to: '/driver/onboarding' }] };
   }
   // account

@@ -7,7 +7,8 @@ export default function Fastify(_opts?: any) {
   const add = (method: string) => (path: string, handler: Handler) => {
     const keys: string[] = [];
     const re = new RegExp('^' + path.replace(/[.]/g, '\\.').replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
-    routes.push({ method, re, keys, handler });
+    // Wie bei Fastify: feste Adressen gehen vor Adressen mit Platzhalter (/shops/reservations vor /shops/:sid)
+    routes[keys.length ? 'push' : 'unshift']({ method, re, keys, handler });
   };
   const app: any = {
     log: { info() {}, warn() {}, error: (e: any) => console.error(e) },

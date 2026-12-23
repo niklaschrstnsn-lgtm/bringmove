@@ -7,10 +7,10 @@ test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page 
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('fahrer'), phone: '0151 11112222' });
   await verifyCustomer(page);
   // Vor dem Einreichen gilt nichts als geprüft (Fehler vom 21.12.2026: Selfie stand grün auf „Geprüft“)
-  await expect(page.getByText('Schritt 1 von 7').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 6').filter({ visible: true })).toBeVisible();
   await back(page);
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
-  for (const doc of ['Ausweis', 'Live-Selfie', 'Führerschein & Fahrzeug']) await expect(page.getByLabel(`${doc}: Fehlt`).filter({ visible: true })).toBeVisible();
+  for (const doc of ['Ausweis', 'Live-Selfie', 'Fahrzeug']) await expect(page.getByLabel(`${doc}: Fehlt`).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Geprüft', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Unterlagen einreichen').click();
   await onboardDriver(page, 'registered', ['Auto'], { contact: false });

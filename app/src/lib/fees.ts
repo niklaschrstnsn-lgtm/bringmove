@@ -12,7 +12,7 @@ export const COMMISSION_PERCENT = 8;
 /** Zahlungsmodell in einem Satz – überall derselbe Wortlaut (Kuriersicht) */
 export const PAYMENT_MODEL = `Der Auftraggeber zahlt deinen Lieferpreis plus ${SERVICE_FEE_TEXT} Servicegebühr beim Buchen über BringMove. ${COMMISSION_PERCENT} % Provision vom Lieferpreis gehen an BringMove, der Rest wird nach Bestätigung durch den Übergabe-PIN für dich freigegeben. Trinkgeld geht zu 100 % an dich.`;
 /** Was bei Kurieren geprüft wird – statt pauschal „geprüfte Kuriere“ */
-export const CHECKED_TEXT = 'Geprüft werden bei Kurieren Ausweis und Live-Selfie, bei Lieferungen mit dem Auto auch Führerschein und Fahrzeugdaten. Versicherung und Steuern verantwortet jeder Kurier selbst.';
+export const CHECKED_TEXT = 'Geprüft werden bei Kurieren Ausweis und Live-Selfie, bei Lieferungen mit dem Auto auch Fahrzeugdaten. Führerschein, Versicherung und Steuern verantwortet jeder Kurier selbst.';
 
 export function useFees() {
   const q = useQuery({ queryKey: ['meta'], queryFn: () => get<{ fees?: { serviceFee: number; commissionPercent?: number } }>('/meta'), staleTime: 3600_000 });

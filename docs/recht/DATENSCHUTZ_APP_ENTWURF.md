@@ -49,11 +49,14 @@ Nennst du Name und Handynummer eines Verkäufers, nutzen wir sie nur für die Ab
 
 #### 7. Prüfung von Kurieren und Unternehmen
 
-Wir prüfen Geburtsdatum, Ausweis und Live-Selfie, mit Auto auch Führerschein, Fahrzeug und Kennzeichen, bei gewerblichen Kurieren den Gewerbenachweis und bei Unternehmen die Firmendaten. Die Prüfung machen Menschen aus unserem Team. Es gibt keine automatische Gesichtserkennung und keinen externen Prüfdienst. **[KYC-ANBIETER ERGÄNZEN, FALLS SPÄTER GEWÄHLT]**
+Wir prüfen Geburtsdatum, Ausweis und Live-Selfie, mit Auto auch Fahrzeug und Kennzeichen (Führerschein nur als Bestätigung, kein Foto), bei gewerblichen Kurieren den Gewerbenachweis und bei Unternehmen die Firmendaten. Die Prüfung machen Menschen aus unserem Team. Es gibt keine automatische Gesichtserkennung und keinen externen Prüfdienst. **[KYC-ANBIETER ERGÄNZEN, FALLS SPÄTER GEWÄHLT]**
 
 | Unterlage | Löschung |
 | --- | --- |
-| Ausweis-Rückseite, Führerschein | 30 Tage nach der Freigabe |
+| Ausweis-Rückseite, früher hochgeladene Führerschein-Fotos | 30 Tage nach der Freigabe |
+| Verhinderte Kontaktaustausch-Versuche im Chat, Muster bei Stornierungen | 90 Tage |
+| Merkmale gesperrter Konten (nur als Prüfwert) gegen erneute Anmeldung | 365 Tage |
+| Stand der 250-€-Grenze nach Kontolöschung (nur als Prüfwert) | bis Jahresende |
 | Ausweis-Vorderseite, Selfie, Gewerbenachweis | mit dem Konto |
 | hochgeladen, aber nicht eingereicht | nach 24 Stunden |
 

@@ -109,23 +109,23 @@ export async function login(page: Page, mail: string) {
   await btn(page, 'Anmelden').click();
 }
 
-/** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Führerschein, Live-Selfie, Fahrzeug → Demo gibt automatisch frei */
-/** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfallen Führerschein und Fahrzeug */
+/** Fahrer-Onboarding (privat): Geburtsdatum, Ausweis, Live-Selfie, Fahrzeug mit Führerschein-Bestätigung → Demo gibt automatisch frei */
+/** Fahrer-Anmeldung. `modes`: Transportarten (Standard: nur Auto); ohne Auto entfällt der Schritt Fahrzeug */
 export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 'none' = 'later', modes: string[] = ['Auto'], { contact = true } = {}) {
   if (contact) await verifyCustomer(page); // Eingangssperre kommt vor den Unterlagen
   await expect(page.getByText(/Schritt \d von \d/).filter({ visible: true }).first()).toBeVisible();
   // Private Kuriere: zuerst „Wie bist du unterwegs?“ (Auto ist vorausgewählt); Unternehmen haben den Schritt nicht
   if (await page.getByText('Wie bist du unterwegs?').filter({ visible: true }).isVisible()) {
     for (const m of ['Auto', 'Lastenrad', 'Fahrrad', 'Zu Fuß']) if ((m === 'Auto') !== modes.includes(m)) await btn(page, m).click();
-    // Die Zahl der Schritte steht ab hier fest: mit Auto 7, ohne 5
-    await expect(page.getByText(`Schritt 1 von ${modes.includes('Auto') ? 7 : 5}`).filter({ visible: true }).last()).toBeVisible();
+    // Die Zahl der Schritte steht ab hier fest: mit Auto 6, ohne 5
+    await expect(page.getByText(`Schritt 1 von ${modes.includes('Auto') ? 6 : 5}`).filter({ visible: true }).last()).toBeVisible();
     await btn(page, /^Weiter/).click();
   }
   await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
   await btn(page, /^Weiter/).click();
   await expect(page.getByText('Was mit deinem Foto passiert').filter({ visible: true }).last()).toBeVisible();
   const car = modes.includes('Auto');
-  for (const doc of car ? ['Ausweis', 'Führerschein'] : ['Ausweis']) {
+  for (const doc of ['Ausweis']) {
     await withPhoto(page, () => page.getByRole('button', { name: `${doc} Vorderseite fotografieren` }).click());
     await withPhoto(page, () => page.getByRole('button', { name: `${doc} Rückseite fotografieren` }).click());
     await btn(page, /^Weiter/).click();
@@ -137,6 +137,7 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
     await page.getByText('Anderes Fahrzeug', { exact: true }).last().click();
     await fill(page, 'Marke und Modell', 'Testwagen Kombi');
     await fill(page, 'Kennzeichen', 'DA-E 2026');
+    await page.getByRole('checkbox', { name: /gültigen Führerschein/ }).filter({ visible: true }).click();
   }
   // Private Kuriere: letzter Schritt „Gewerbe, Versicherung & Eigenverantwortung“ (Unternehmen reichen direkt ein)
   await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
@@ -145,7 +146,7 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
     // Zwei Status: privat (nur Auto, Kostenteilung) oder gewerblich; dazu drei Pflicht-Bestätigungen
     await expect(page.getByText('Wie lieferst du?').filter({ visible: true })).toBeVisible();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
-    await btn(page, trade === 'none' ? 'Privat / Gelegentliche Mitnahme' : 'Gewerblich / Kleingewerbe').click();
+    await btn(page, trade === 'none' ? 'Privat ohne Gewerbe' : 'Gewerblich / Kleingewerbe').click();
     if (trade === 'registered') {
       await btn(page, 'Ja, angemeldet').click();
       await withPhoto(page, () => btn(page, 'Gewerbeanmeldung hochladen').click());

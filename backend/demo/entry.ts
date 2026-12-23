@@ -13,6 +13,7 @@ Object.assign(g.process.env, {
   // Zum Ausprobieren ohne Bestätigung von E-Mail und Handynummer; die Klicktests schalten sie ein (bringmove.preview.contact = 1)
   CONTACT_CHECK: g.localStorage?.getItem('bringmove.preview.contact') === '1' ? 'on' : 'off',
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
+  SHOP_PLAN_PRICES: g.__BM_SHOP_PRICES ?? g.localStorage?.getItem('bringmove.preview.shopprices') ?? '', // Laden-Abos: ohne Angabe „Preis noch offen“
   AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
 const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten

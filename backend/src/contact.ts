@@ -4,6 +4,8 @@
  *  - Danach (Auftrags-Chat, angenommener Kauf): Kontaktdaten sind erlaubt, Bankdaten und Umgehungsversuche weiter nicht.
  *  - Support-Chat: kein Filter.
  * Der Filter ist ein Schutz, keine Garantie – wer gezielt verschleiert, wird über „Melden“ gefunden.
+ *  - Seit 23.12.2026 schreiben Kunde und Kurier im Auftrags-Chat nur noch über Knöpfe (chatreplies.ts); der Filter wirkt im Marktplatz-Chat.
+ *    Versuche werden dort gezählt (watch.ts).
  * Die App prüft nicht selbst, sie zeigt nur die Fehlermeldung von hier. Keine Nicht-ASCII-Zeichen in Regex (Demo). */
 import { fail } from './domain.ts';
 
@@ -22,6 +24,11 @@ const CIRCUMVENT = [
   /\bbarzahlung\b|\bauf die hand\b|\bschwarz (?:zahl|bezahl|mach|fahr)/,
   /\b(?:ohne|ausserhalb (?:von|der)|an|neben)\s+(?:die |der )?(?:bringmove|plattform|app)(?: vorbei)?\b(?=.*\b(?:zahl|bezahl|buch|mach|klaer|abwickel|abrechn|vorbei))/,
   /\b(?:direkt|privat)\s+(?:\w+\s+){0,2}(?:abrechn|abwickel|ueberweis|bezahl|zahl)/, /\b(?:gebuehr|provision)\w*\s+(?:spar|umgeh)/,
+  // Bar, privat oder „ohne App“ ohne Zahl-Verb (Probe 23.12.2026)
+  /\b(?:in|mit|per|als|das|es|dir|mir|euro|eur|zahle?n?|bezahle?n?|gebe)\s+(?:cash|bargeld)\b|\b(?:cash|bargeld)\b.*\b(?:zahl|bezahl|geb|mach|bring|nehm)|^\W*(?:cash|bar)\W*$/,
+  /\b(?:das|es|wir|alles)\s+(?:auch\s+|lieber\s+|einfach\s+)?(?:bar|privat|cash)\s+(?:mach|regel|klaer|loes)/,
+  /\b(?:ohne|ausserhalb (?:von|der)|neben)\s+(?:die |der )?(?:bringmove|plattform|app)\b(?=.*\b(?:regel|loes|geht|gehen|treff|mach|guenstig|billig))/, /\b(?:regel|loes|mach|klaer|treff|kauf|verkauf)\w*\b.*\b(?:ohne|ausserhalb (?:von|der)|neben)\s+(?:die |der )?(?:bringmove|plattform|app)\b/,
+  /\b(?:spar\w*|umgeh\w*)\s+(?:\w+\s+){0,3}(?:gebuehr|provision)/, /\b(?:gib|gebe|gebt)\s+(?:mir|dir)\s+(?:das|dein|mein)\s+geld\b/,
   /\bstornier\w*\b.*\b(?:direkt|privat|bar|guenstiger)\b/, /\b(?:deine|meine|ihre)\s+(?:handy|telefon)?nummer\b/,
 ];
 const plain = (t: string) => t.toLowerCase().replace(/\u00e4/g, 'ae').replace(/\u00f6/g, 'oe').replace(/\u00fc/g, 'ue').replace(/\u00df/g, 'ss');
@@ -41,10 +48,21 @@ export function contactFindings(text: string): string[] {
 }
 export const bypassFindings = (text: string): string[] => { const t = plain(text); return CIRCUMVENT.some(re => re.test(t)) ? [BYPASS] : []; };
 
-/** Nachricht prüfen. released = Zahlung bestätigt bzw. Kauf angenommen */
+/** Genaue Adresse („Rheinstraße 12“), nur in Nachrichten vor der Freigabe. „Umweg 2 km“ ist keine Adresse. */
+const STREET = /\b[a-z-]{3,}(?:strasse|str\.?|allee|gasse|chaussee|damm|ufer|weg|platz|ring)\s*\d{1,4}\s?[a-z]?\b(?!\s*(?:km|cm|mm|m|kg|min|minuten|std|stunden|euro|eur|mal|x|personen|stueck)\b)|\b[a-z-]+er\s+(?:strasse|str\.|allee|weg|platz|ring)\s*\d{1,4}\s?[a-z]?\b(?!\s*(?:km|cm|mm|m|kg|min|minuten|euro|personen)\b)/;
+/** Verschleierte Nummer („o1s1 2345 6789“): Buchstaben, die wie Ziffern aussehen, ersetzen und nur ganze Handynummern suchen */
+const hiddenPhone = (t: string) => /(?:^|\s)(?:0|49|0049)1[5-7]\d(?:[\s/.-]?\d){6,9}(?!\d)/.test(t.replace(/\b(?=[a-z\d]*\d)[osil\d]+\b/g, w => w.replace(/o/g, '0').replace(/s/g, '5').replace(/[il]/g, '1')));
+
+/** Was in einer Nachricht nicht erlaubt ist (leer = in Ordnung). released = Zahlung bestätigt bzw. Kauf angenommen */
+export function messageFindings(text: string, released: boolean): string[] {
+  const contact = contactFindings(text), t = plain(text);
+  if (!contact.includes('Telefonnummer') && hiddenPhone(t)) contact.push('Telefonnummer');
+  if (STREET.test(t)) contact.push('Adresse');
+  return [...(released ? contact.filter(f => f === 'IBAN') : contact), ...bypassFindings(text)];
+}
+/** Nachricht prüfen (ohne Zählen) */
 export function assertMessageAllowed(text: string, released: boolean) {
-  const contact = contactFindings(text);
-  const found = [...(released ? contact.filter(f => f === 'IBAN') : contact), ...bypassFindings(text)];
+  const found = messageFindings(text, released);
   if (!found.length) return;
   fail(400, 'contact_blocked', released
     ? `Nicht gesendet: ${found.join(', ')} erkannt. Bezahlt wird nur über BringMove – so bleibt deine Buchung geschützt.`
