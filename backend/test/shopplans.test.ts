@@ -147,7 +147,7 @@ test('Reservieren: zurücklegen, abholen, ablehnen, stornieren, ablaufen', async
   assert.equal((await res(k.token, { qty: 0 })).status, 400); assert.equal((await res(k.token, { note: 'Ruf an 0151 23456789' })).body.error, 'contact_blocked');
   const r = (await res(k.token, { qty: 2, note: 'Bitte in Rot' })).body; assert.deepEqual([r.status, r.customer], ['open', null]);
   assert.equal((await res(k.token)).body.error, 'already');
-  const desk = (await call('GET', '/shop/reservations', o.token)).body; assert.deepEqual([desk[0].customer, desk[0].note, desk[0].code], ['Kim T.', 'Bitte in Rot', r.code]);
+  const desk = (await call('GET', '/shop/reservations', o.token)).body; assert.deepEqual([desk[0].customer, desk[0].note, desk[0].code, desk[0].label, r.label], ['Kim T.', 'Bitte in Rot', r.code, 'Neu', 'Wartet auf den Laden']);
   assert.equal(JSON.stringify(desk).includes('abo'), false, 'keine E-Mail des Kunden');
   const set = (t: string, status: string, rid = r.id, more = {}) => call('POST', `/shop/reservations/${rid}`, t, { status, ...more });
   assert.equal((await set(x.token, 'ready')).status, 409, 'kein Laden'); assert.equal((await set(o.token, 'done')).body.error, 'state');

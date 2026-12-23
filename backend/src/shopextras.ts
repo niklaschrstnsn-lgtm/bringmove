@@ -129,7 +129,7 @@ const when = (t: number) => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe
 function resOut(r: Row, forShop: boolean) {
   const s = one('SELECT * FROM shops WHERE id = ?', r.shop_id)!, u = forShop ? one('SELECT first_name, last_name FROM users WHERE id = ?', r.user_id) : null;
   const b = r.branch_id ? one('SELECT name, street, zip, city FROM shop_branches WHERE id = ?', r.branch_id) : null, main = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', s.user_id);
-  return { id: r.id, code: r.code, status: r.status, label: RES_LABEL[r.status], article: r.article_name, price: r.price_cents == null ? null : r.price_cents / 100, qty: r.qty, note: r.note, answer: r.answer, holdUntil: r.hold_until, at: r.created_at,
+  return { id: r.id, code: r.code, status: r.status, label: forShop && r.status === 'open' ? 'Neu' : RES_LABEL[r.status], article: r.article_name, price: r.price_cents == null ? null : r.price_cents / 100, qty: r.qty, note: r.note, answer: r.answer, holdUntil: r.hold_until, at: r.created_at,
     shopId: s.id, shop: s.name, place: b?.name ?? s.name, address: b ? `${b.street}, ${b.zip} ${b.city}` : main ? `${main.street}, ${main.zip} ${main.city}` : null, pickupNote: rulesOf(s).pickupNote, customer: u ? shortName(u.first_name, u.last_name) : null };
 }
 const setRes = (r: Row, f: Body) => { const k = Object.keys(f); run(`UPDATE shop_reservations SET ${k.map(x => `${x} = ?`).join(', ')}, updated_at = ? WHERE id = ?`, ...k.map(x => f[x]), now(), r.id); };
