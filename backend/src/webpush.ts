@@ -79,15 +79,16 @@ export function removeSubscription(endpoint: string, userId?: string) {
 }
 
 /** Nachricht an alle Web-Abos eines Kontos (best effort, Fehler werden nur protokolliert) */
-export async function sendWebPush(rows: { token: string }[], msg: { title: string; body: string; url: string; image?: string; tag?: string; important?: boolean }) {
-  const payload = JSON.stringify(msg);
+export async function sendWebPush(rows: { token: string }[], msg: { title: string; body: string; url: string; image?: string; tag?: string; important?: boolean; urgent?: boolean }) {
+  const { urgent, ...content } = msg;
+  const payload = JSON.stringify(content);
   await Promise.all(rows.map(async r => {
     let s: Sub; try { s = JSON.parse(r.token); } catch { return; }
     if (!allowedEndpoint(s.endpoint)) return;
     try {
       const res = await fetch(s.endpoint, {
         method: 'POST',
-        headers: { Authorization: vapidHeader(s.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: msg.important ? 'high' : 'normal' },
+        headers: { Authorization: vapidHeader(s.endpoint), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: msg.important || urgent ? 'high' : 'normal' },
         body: encrypt(payload, s.p256dh, s.auth),
       });
       if (res.status === 404 || res.status === 410) removeSubscription(s.endpoint);

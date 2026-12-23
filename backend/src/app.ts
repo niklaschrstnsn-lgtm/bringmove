@@ -23,7 +23,7 @@ import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
 import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
-import { notify, postMessage, sendSms, smsConfigured } from './messaging.ts';
+import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
@@ -116,7 +116,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       contactCheck: config.contactCheck, registration: { steps: 2, done: 1 + (u!.phone_verified || !config.contactCheck || phoneExempt(u!.email) ? 1 : 0) }, // Konto + Handynummer; Kunden ohne Ausweisprüfung
       addresses: all('SELECT id, label, street, zip, district FROM addresses WHERE user_id = ?', uid),
       homeAddress: homeAddress(uid),
-      unreadNotifications: one('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0', uid)!.n,
+      unreadNotifications: unreadNotes(uid),
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
       contactOpen: contactOpen(u!), // Eingangssperre: was noch bestätigt werden muss (null = drin)
@@ -680,6 +680,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
+    readChatNotes(a.userId, thread);
     return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
   });
   /** Chat-Filter (contact.ts): vor bestätigter Zahlung keine Kontaktdaten, nie Absprachen an der Plattform vorbei. Support-Chat ohne Filter. */
@@ -709,8 +710,9 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (m) {
       const o = O.getOrder(m[1])!;
       if (!O.isRide(o.status)) fail(409, 'closed', 'Dieser Chat ist abgeschlossen.');
-      const other = o.customer_id === a.userId ? o.driver_id : o.customer_id;
-      notify(other, { type: 'message', title: userNameSafe(a.userId), body: body.slice(0, 120), link: { screen: 'chat', params: { thread } } });
+      // Kunde schreibt → Anbieter und (bei Firmen mit Team) auch der Kurier, der wirklich fährt
+      const others = o.customer_id === a.userId ? [...new Set([o.driver_id, o.assigned_driver_id])].filter((u): u is string => !!u) : [o.customer_id];
+      for (const other of others) notify(other, { type: 'message', title: userNameSafe(a.userId), body: body.slice(0, 120), link: { screen: 'chat', params: { thread } } });
     }
     postMessage(thread, a.userId, body);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());

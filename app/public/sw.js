@@ -7,7 +7,7 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
   const icon = new URL('icon-192.png', self.registration.scope).href;
   e.waitUntil(self.registration.showNotification(d.title || 'BringMove', {
-    body: d.body || '', icon, badge: icon, image: d.image, tag: d.tag, renotify: !!d.tag, requireInteraction: !!d.important,
+    body: d.body || '', icon, badge: icon, image: d.image, tag: d.tag, renotify: !!d.tag, silent: false, vibrate: [180, 90, 180], requireInteraction: !!d.important,
     data: { url: d.url || self.registration.scope }, lang: 'de',
   }));
 });

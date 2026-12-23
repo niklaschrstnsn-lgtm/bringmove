@@ -2,27 +2,46 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Empty, HeaderTitle, Icon, Screen, T, Thumb, Button } from '@/components/ui';
+import { LoadState } from '@/components/LoadState';
+import { PushCard } from '@/components/PushCard';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { get, type Thread } from '@/lib/api';
 import { ago } from '@/lib/format';
 
-/** Liste der Unterhaltungen (auch im Postfach) */
+const isSupport = (t: Thread) => t.thread.startsWith('support:');
+
+function ThreadRow({ t }: { t: Thread }) {
+  const last = t.last ? `${t.last.mine ? 'Du: ' : ''}${t.last.body}` : isSupport(t) ? 'Fragen? Schreib uns.' : '';
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push(`/chat/${encodeURIComponent(t.thread)}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      {isSupport(t) ? <View style={{ width: 52, height: 52, borderRadius: 10, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name="headset" size={24} color={C.blue} /></View> : <Thumb uri={t.image} size={52} radius={10} />}
+      <View style={{ flex: 1, gap: 1 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <T w="semibold" size={16} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>
+          {t.last && <T size={13} color={C.muted}>{ago(t.last.at)}</T>}
+        </View>
+        {!!t.subtitle && <T size={13.5} color={C.muted} numberOfLines={1}>{t.subtitle}</T>}
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <T size={14.5} color={t.unread ? C.ink : C.muted} w={t.unread ? 'semibold' : 'regular'} numberOfLines={1} style={{ flex: 1 }}>{last}</T>
+          {t.unread > 0 && <View accessibilityLabel={`${t.unread} ungelesen`} style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Liste der Unterhaltungen (auch im Postfach): laufende zuerst, abgeschlossene darunter */
 export function MessageList() {
   const { token } = useSession();
   const q = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads'), enabled: !!token, refetchInterval: 5000 });
+  const open = (q.data ?? []).filter(t => t.canWrite), past = (q.data ?? []).filter(t => !t.canWrite);
   return (
     <>
-      {(q.data ?? []).map(t => (
-        <Pressable key={t.thread} accessibilityRole="button" onPress={() => router.push(`/chat/${encodeURIComponent(t.thread)}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
-          {t.thread.startsWith('support:') ? <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }}><Icon name="headset" size={22} color="#fff" /></View> : <Thumb uri={t.image} size={48} radius={24} />}
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><T w="bold" size={16} color={C.navy}>{t.title}</T><T size={13} color={C.muted}>{t.last ? ago(t.last.at) : ''}</T></View>
-            <T size={14} color={t.unread ? C.ink : C.muted} w={t.unread ? 'medium' : 'regular'} numberOfLines={1}>{t.subtitle ? `${t.subtitle}: ` : ''}{t.last ? `${t.last.mine ? 'Du: ' : ''}${t.last.body}` : ''}</T>
-          </View>
-          {t.unread > 0 && <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
-        </Pressable>
-      ))}
+      <LoadState q={q} what="Nachrichten" />
+      {open.map(t => <ThreadRow key={t.thread} t={t} />)}
+      {!!past.length && <T accessibilityRole="header" w="semibold" size={14} color={C.muted} style={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: 4 }}>Frühere Chats</T>}
+      {past.map(t => <ThreadRow key={t.thread} t={t} />)}
       {q.data && !q.data.length && <Empty icon="msg" title="Noch keine Nachrichten" text="Hier landen deine Chats mit Kurieren, Käufern, Verkäufern und dem Support." />}
     </>
   );
@@ -32,5 +51,8 @@ export default function Messages() {
   const { token } = useSession();
   const header = <HeaderTitle title="Nachrichten" right={token ? <Bell /> : undefined} />;
   if (!token) return <Screen header={header}><Empty icon="msg" title="Melde dich an" text="Nachrichten mit Kurieren siehst du nach der Anmeldung."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
-  return <Screen header={header} padded={false} gap={0} onRefresh={refreshAll}><MessageList /></Screen>;
+  return <Screen header={header} padded={false} gap={0} onRefresh={refreshAll}>
+    <View style={{ paddingHorizontal: 20 }}><PushCard variant="prompt" text="Dein Handy meldet sich bei neuen Nachrichten – auch wenn BringMove zu ist." /></View>
+    <MessageList />
+  </Screen>;
 }

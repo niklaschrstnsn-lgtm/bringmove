@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { HeaderSub, Screen, Segmented } from '@/components/ui';
+import { PushCard } from '@/components/PushCard';
 import { MessageList } from '@/screens/Messages';
 import { NotificationList } from './notifications';
 import { useSession, refreshAll } from '@/lib/session';
@@ -19,6 +20,7 @@ export default function Inbox() {
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 8 }}>
         <Segmented options={[{ value: 'messages' as const, label: msgs ? `Nachrichten (${msgs})` : 'Nachrichten' }, { value: 'notifications' as const, label: notes ? `Benachrichtigungen (${notes})` : 'Benachrichtigungen' }]} value={tab} onChange={setTab} />
       </View>
+      <View style={{ paddingHorizontal: 20 }}><PushCard variant="prompt" text="Dein Handy meldet sich bei neuen Nachrichten – auch wenn BringMove zu ist." /></View>
       {tab === 'messages' ? <MessageList /> : <NotificationList />}
     </Screen>
   );
