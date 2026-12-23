@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish } from './helpers';
 
 test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
   const errors = watchErrors(page);
@@ -8,7 +8,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: kunde });
   await verifyCustomer(page);
   await createRequest(page, 'Kommode', { helpers: 2 });
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Kommode').first()).toBeVisible();
   await logout(page);
 

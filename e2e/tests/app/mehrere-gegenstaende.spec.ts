@@ -1,6 +1,6 @@
 /* Mehrere Gegenstände in einem Transport: Liste in der Anfrage, Anzeige für Kunde und Fahrer, Abhaken bei der Abholung */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, consentWithdrawal, pickSlot } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, consentWithdrawal, pickSlot, publish } from './helpers';
 
 async function readCode(page: Page, near: string, digits = 6) {
   await expect(page.getByText(near).filter({ visible: true }).first()).toBeVisible();
@@ -58,7 +58,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await expect(page.getByText(/3 × Stuhl \(Mittel\)/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/Größtes Teil: Mittel/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/^Richtwert: ca\. /).filter({ visible: true })).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Sessel + 5 weitere').first()).toBeVisible();
   await page.getByText('Sessel + 5 weitere', { exact: true }).first().click();
   await expect(page.getByText('6 Teile', { exact: true }).filter({ visible: true })).toBeVisible();

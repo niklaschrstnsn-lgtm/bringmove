@@ -1,6 +1,6 @@
 /* Fahrzeug auswählen: Kunde wählt eine Mindest-Fahrzeugstufe; nur passende Kuriere sehen die Anfrage */
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, createRequest } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, logout, email, watchErrors, btn, createRequest, publish } from './helpers';
 
 test('Kunde wählt „Transporter“ und „Mindestens Kombi oder Van“ – der Kombi-Kurier sieht nur die passende Anfrage', async ({ page }) => {
   const errors = watchErrors(page);
@@ -9,14 +9,13 @@ test('Kunde wählt „Transporter“ und „Mindestens Kombi oder Van“ – der
   await verifyCustomer(page);
   // Groß + Transporter
   await createRequest(page, 'Kleiderschrank Eiche', { size: /^Groß/, vehicle: 'Transporter' });
-  await expect(page.getByText('Fahrzeug', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Transporter', { exact: true }).filter({ visible: true }).last()).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Kleiderschrank Eiche').first()).toBeVisible();
   // Mittel + mindestens Kombi
   await createRequest(page, 'Kommode Weiß', { size: /^Mittel/, vehicle: 'Mindestens Kombi oder Van' });
   await expect(page.getByText('Mindestens Kombi oder Van', { exact: true }).filter({ visible: true }).last()).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Kommode Weiß').first()).toBeVisible();
   await logout(page);
 

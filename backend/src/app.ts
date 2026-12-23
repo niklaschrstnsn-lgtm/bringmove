@@ -378,6 +378,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run('DELETE FROM push_tokens WHERE user_id = ?', a.userId); run('DELETE FROM addresses WHERE user_id = ?', a.userId);
       // Geschäfte → Kunden: Empfängerdaten (Name, E-Mail) der eigenen Lieferungen mit löschen (recipients.ts)
       run('DELETE FROM order_recipients WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
+      run('DELETE FROM order_details WHERE order_id IN (SELECT id FROM orders WHERE customer_id = ?)', a.userId);
       return forgetDocumentsOf(a.userId);
     });
     removeDocumentFiles(docFiles);

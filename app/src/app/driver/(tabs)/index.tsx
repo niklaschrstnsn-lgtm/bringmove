@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
-import { HOME_BG, HomeHero, PromoCard, TrustCard } from '@/components/HomeHero';
+import { HOME_BG, HomeHero, HomeSheet, PromoCard, TrustCard } from '@/components/HomeHero';
 import { C, F, R } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
@@ -34,6 +34,7 @@ export function JobCard({ o }: { o: Order }) {
         {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
         {o.items && <T w="semibold" size={13} color={C.navy}>{`${o.items.pieces} Teile`}</T>}
         {o.vehicleNeed && <T w="semibold" size={13} color={C.navy}>{o.vehicleNeed.label}</T>}
+        {!!o.detailTags?.length && <T size={13} color={C.navy}>{o.detailTags.join(' · ')}</T>}
         {o.express && <T w="semibold" size={13} color={C.orange}>{o.express.offersOpen ? `Sofort · ${o.express.offerLabel}` : o.express.label}</T>}
         {(o.weight === 'heavy' || !!o.ad) && <T w="semibold" size={13} color={C.navy}>{[o.weight === 'heavy' ? 'Schwer' : null, o.ad ? `Anzeige: ${o.ad.site ?? 'Link'}` : null].filter(Boolean).join(' · ')}</T>}
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="users" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.offerCount} Angebot{o.offerCount === 1 ? '' : 'e'}{o.myOffer?.status === 'pending' && <T w="bold" size={13.5} color={C.green}>{' · '}Dein Angebot: {money(o.myOffer.price)}</T>}</T></View>
@@ -105,8 +106,8 @@ function Home({ children }: { children: ReactNode }) {
   const { me } = useSession();
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
-      <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" profile="/driver/profile" />
-      <View style={{ marginTop: 16, paddingHorizontal: 18, gap: 16 }}>{children}</View>
+      <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" role="driver" />
+      <HomeSheet gap={16}>{children}</HomeSheet>
     </Screen>
   );
 }

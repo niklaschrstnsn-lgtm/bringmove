@@ -1,6 +1,6 @@
 /* Durchlauf der übrigen Bildschirme: Profil, Datenschutz/Datenauskunft, Benachrichtigungen, Hilfe, Support-Chat, Stornieren, Fahrer-Unterseiten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, tap, back, createRequest, inbox, home } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, tap, back, createRequest, inbox, home, publish } from './helpers';
 
 const heading = (page: Page, text: string) => expect(page.getByText(text, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 const tab = (page: Page, name: string) => page.getByText(name, { exact: true }).filter({ visible: true }).last().click();
@@ -68,9 +68,9 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
 
   // Offene Anfrage ohne Angebote zurückziehen – von der Übersicht aus (Nachrichten erneut antippen)
   await home(page);
-  await expect(page.getByText('Was möchtest du transportieren lassen?').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText('Was möchtest du transportieren?').filter({ visible: true })).toBeVisible();
   await createRequest(page, 'Regal');
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await page.getByText('Regal', { exact: true }).filter({ visible: true }).last().click();
   await btn(page, 'Anfrage zurückziehen').click();
   await expect(page.getByText('Anfrage zurückziehen?').filter({ visible: true })).toBeVisible();

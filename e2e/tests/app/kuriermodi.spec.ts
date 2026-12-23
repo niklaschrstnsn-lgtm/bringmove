@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, fill, createRequest, back } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, logout, login, email, watchErrors, btn, fill, createRequest, back, publish } from './helpers';
 
 // Freie Preise: Wunschpreis ohne Mindestwert, privater Kurier (gelegentliche Mitnahme) sieht nur einen Fahrtkosten-Richtwert; Auftrag melden
 test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, sendet Gegenangebot und kann den Auftrag melden', async ({ page }) => {
@@ -15,7 +15,7 @@ test('Kunde legt Wunschpreis fest, privater Kurier sieht Fahrtkosten-Richtwert, 
   await expect(page.getByText(/Bitte gib einen Preis zwischen 0 und 2000 €/).filter({ visible: true })).toBeVisible();
   await fill(page, 'Wunschpreis (Lieferpreis in €)', '300');
   await expect(page.getByText('302,99 €').filter({ visible: true }).first()).toBeVisible(); // + 2,99 € Servicegebühr
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Stehlampe').first()).toBeVisible();
   await logout(page);
 

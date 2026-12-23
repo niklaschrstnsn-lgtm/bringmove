@@ -8,10 +8,10 @@ import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Fade } from './Fade';
-import { Avatar, Bell, Icon, T } from './ui';
+import { Bell, Icon, T } from './ui';
+import { HomeMenu } from './HomeMenu';
 import { Logo } from './Start';
 import { C } from '@/lib/theme';
-import { useSession } from '@/lib/session';
 
 // Fotos des Eigentümers (Residenzschloss, 21.12.2026), jeweils Bild + Seitenverhältnis
 const HEAD = {
@@ -20,38 +20,39 @@ const HEAD = {
 };
 export const HOME_BG = '#fff';
 const DARK = '8,16,38'; // sehr dunkles Blau über dem Foto, damit weiße Schrift lesbar ist
-const HERO_H = 176;
+const HERO_H = 196;
+const LIP = 16; // so weit ragt die weiße Fläche über das Foto
 
-/** Weiße Kopfzeile (Logo, Glocke/Postfach, Profil), darunter ein schmales Foto vom Residenzschloss mit Begrüßung. */
-export function HomeHero({ title, sub, slogan, profile }: { title: string; sub: string; slogan?: string; profile: '/customer/profile' | '/driver/profile' }) {
+/** Kopf wie in den Vorlagen: Menü links, Logo mittig, Glocke rechts; darunter ein schmales Foto mit Text und die weiße Fläche (HomeSheet), die es leicht überlappt. */
+export function HomeHero({ greeting, title, sub, role }: { greeting?: string; title: string; sub: string; role: 'customer' | 'driver' }) {
   const insets = useSafeAreaInsets();
-  const { me } = useSession();
-  const head = profile === '/driver/profile' ? HEAD.driver : HEAD.customer;
+  const head = HEAD[role];
   return (
     <View>
-      <View style={{ paddingTop: insets.top + 8, paddingBottom: 8, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff' }}>
-        <Logo height={32} />
-        <View style={{ flex: 1 }} />
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff' }}>
+        <HomeMenu role={role} />
+        <View style={{ flex: 1, alignItems: 'center' }}><Logo height={32} /></View>
         <Bell />
-        <Pressable accessibilityRole="button" onPress={() => router.push(profile)} hitSlop={4} accessibilityLabel="Profil öffnen"
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          {me?.avatarUrl ? <Avatar initials={me.initials} uri={me.avatarUrl} size={32} /> : <Icon name="user" size={24} color={C.navy} />}
-        </Pressable>
       </View>
       <View style={{ height: HERO_H, overflow: 'hidden', justifyContent: 'flex-end' }}>
         {/* unten ausgerichtet: Schloss bzw. Kurier bleiben auch auf breiten Bildschirmen sichtbar */}
         <View style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', aspectRatio: head.ratio, minHeight: '100%' }}>
           <Image source={head.image} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} accessibilityLabel="Residenzschloss Darmstadt" />
         </View>
-        <Fade to="bottom" stops={[[0, DARK, 0], [0.35, DARK, 0.3], [0.6, DARK, 0.62], [1, DARK, 0.8]]} />
-        <View style={{ paddingHorizontal: 18, paddingBottom: 14 }}>
-          <T accessibilityRole="header" w="bold" size={22} color="#fff">{title}</T>
-          {slogan ? <T w="semibold" size={16} color="#fff">{slogan}</T> : null}
-          <T size={14.5} color="#fff">{sub}</T>
+        <Fade to="bottom" stops={[[0, DARK, 0.05], [0.35, DARK, 0.35], [0.6, DARK, 0.62], [1, DARK, 0.82]]} />
+        <View style={{ paddingHorizontal: 20, paddingBottom: 14 + LIP }}>
+          {greeting ? <T w="medium" size={14.5} color="#fff">{greeting}</T> : null}
+          <T accessibilityRole="header" w="bold" size={22} color="#fff" style={{ lineHeight: 27 }}>{title}</T>
+          <T size={14.5} color="#fff" style={{ marginTop: 2 }}>{sub}</T>
         </View>
       </View>
     </View>
   );
+}
+
+/** Weiße Fläche unter dem Foto, oben leicht gerundet */
+export function HomeSheet({ children, gap = 18 }: { children: ReactNode; gap?: number }) {
+  return <View style={{ marginTop: -LIP, paddingTop: 18, paddingHorizontal: 18, gap, backgroundColor: '#fff', borderTopLeftRadius: LIP, borderTopRightRadius: LIP }}>{children}</View>;
 }
 
 /** Ruhiger Abschnitt mit Titel, Text und Knopf. */

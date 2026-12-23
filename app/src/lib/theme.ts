@@ -1,18 +1,21 @@
-/* BringMove Design-Tokens – neues Logo (21.12.2026): Königsblau, Dunkelblau, Orange als Akzent; Instrument Sans (Text) + Bricolage Grotesque (große Überschriften) */
+/* BringMove Design-Tokens – Blau- und Grautöne aus den Vorlagen des Eigentümers gemessen (23.12.2026), Orange als Akzent; Instrument Sans (Text) + Bricolage Grotesque (große Überschriften) */
 export const C = {
-  blue: '#1353D4',
-  blueDark: '#0E43B3',
-  navy: '#0A1E5C',
-  navySoft: '#26345E',
-  ink: '#1B2443',
-  muted: '#4F5B7D',
-  line: '#E3E8F3',
-  field: '#DFE5F1',
-  lineStrong: '#CBD3E3', // Rand von Feldern und Umriss-Knöpfen
-  soft: '#EDF2FE',
-  soft2: '#F5F8FE',
+  blue: '#0346AE',
+  blueDark: '#02357F',
+  navy: '#08123F',
+  navySoft: '#2B3553',
+  ink: '#141C38',
+  muted: '#535D78',
+  line: '#E4E8EE',
+  field: '#DFE3ED',
+  lineStrong: '#D3DAE6', // Rand von Feldern und Umriss-Knöpfen
+  soft: '#E6EFFD',
+  soft2: '#F4F7FD',
   stepLine: '#BFD0F6',
-  green: '#1C9A47',
+  green: '#1C8A45',
+  greenDot: '#3FA564', // Haken und Schild wie in den Vorlagen
+  amberBg: '#FDEFD4',
+  amber: '#E09612',
   greenBright: '#1FB24E',
   greenBg: '#E3F5E8',
   accent: '#FF7A00', // Orange der Logo-Nadel

@@ -59,6 +59,10 @@ const P: Record<string, string> = {
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  bag: '<path d="M5 8h14l1 13H4z"/><path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4"/>',
+  boxes: '<path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/>',
+  plusCircle: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
   login: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
@@ -113,7 +117,7 @@ export function Icon({ name, size = 22, color = C.navy, strokeWidth = 2 }: { nam
 }
 
 /* Gefüllte Varianten aus den Screens */
-export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'home' | 'user' | 'star'; size?: number; color?: string }) {
+export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'home' | 'user' | 'star' | 'truck' | 'sofa' | 'users' | 'more' | 'bolt' | 'shield'; size?: number; color?: string }) {
   const s = { width: size, height: size, viewBox: '0 0 24 24' };
   switch (name) {
     case 'info': return <Svg {...s}><Circle cx="12" cy="12" r="11" fill={color} /><Path d="M12 11v6M12 7.2v.1" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" /></Svg>;
@@ -123,6 +127,18 @@ export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | '
     case 'pin': return <Svg {...s}><Path d="M12 23s8-7 8-13.2A8 8 0 0 0 4 9.8C4 16 12 23 12 23z" fill={color} /><Circle cx="12" cy="9.8" r="3" fill="#fff" /></Svg>;
     case 'home': return <Svg {...s}><Path d="M2.6 10.6 12 2.8l9.4 7.8c.4.3.6.8.6 1.3V20a1.5 1.5 0 0 1-1.5 1.5H15v-6.2H9v6.2H3.5A1.5 1.5 0 0 1 2 20v-8.1c0-.5.2-1 .6-1.3z" fill={color} /></Svg>;
     case 'user': return <Svg {...s}><Circle cx="12" cy="7.5" r="4.5" fill={color} /><Path d="M3.5 21.5a8.5 8.5 0 0 1 17 0z" fill={color} /></Svg>;
+    case 'truck': return <Svg {...s}><Path d="M.8 6.4c0-.8.6-1.4 1.4-1.4h11c.8 0 1.4.6 1.4 1.4v11H.8z" fill={color} /><Path d="M15.6 8.4h3.5c.6 0 1.1.3 1.4.8l2.3 3.2c.3.4.4.8.4 1.3v3.7h-7.6z" fill={color} /><Path d="M17 9.9h1.9c.2 0 .4.1.5.3l1.6 2.3h-4z" fill="#fff" /><Circle cx="5.8" cy="17.6" r="2.6" fill={color} stroke="#fff" strokeWidth={1.3} /><Circle cx="5.8" cy="17.6" r=".8" fill="#fff" /><Circle cx="18.4" cy="17.6" r="2.6" fill={color} stroke="#fff" strokeWidth={1.3} /><Circle cx="18.4" cy="17.6" r=".8" fill="#fff" /></Svg>;
+    case 'sofa': return <Svg {...s}><Path d="M5.6 4.8h12.8a2.2 2.2 0 0 1 2.2 2.2v2.1a3 3 0 0 0-2.6 3v1.3H6v-1.3a3 3 0 0 0-2.6-3V7a2.2 2.2 0 0 1 2.2-2.2z" fill={color} /><Path d="M2.8 10.2a1.9 1.9 0 0 1 1.9 1.9v2.7h14.6v-2.7a1.9 1.9 0 1 1 3.8 0v4.7a1.6 1.6 0 0 1-1.6 1.6H2.5a1.6 1.6 0 0 1-1.6-1.6v-4.7a1.9 1.9 0 0 1 1.9-1.9z" fill={color} /><Path d="M3.6 18.4h2.2V20H3.6zM18.2 18.4h2.2V20h-2.2z" fill={color} /></Svg>;
+    case 'users': return <Svg {...s}><Circle cx="8.6" cy="8" r="3.7" fill={color} /><Path d="M1.4 20a7.2 7.2 0 0 1 14.4 0z" fill={color} /><Circle cx="17.2" cy="9" r="2.9" fill={color} /><Path d="M17.4 20h5.4a5.7 5.7 0 0 0-7.6-5.4A8.6 8.6 0 0 1 17.4 20z" fill={color} /></Svg>;
+    case 'more': return <Svg {...s}><Circle cx="4.5" cy="12" r="2" fill={color} /><Circle cx="12" cy="12" r="2" fill={color} /><Circle cx="19.5" cy="12" r="2" fill={color} /></Svg>;
+    case 'bolt': return <Svg {...s}><Path d="M13.8 1.8 4.6 13.4h6.2l-1.4 8.8 9.6-12.2h-6.4z" fill={color} strokeLinejoin="round" /></Svg>;
+    case 'shield': return <Svg {...s}><Path d="M12 1.6 3.2 4.8v7c0 6.4 8.8 10.6 8.8 10.6s8.8-4.2 8.8-10.6v-7z" fill={color} /><Path d="m8 12 2.8 2.8L16.2 9" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
     case 'star': return <Svg {...s}><Path d="m12 1.8 3.1 6.4 7 1-5.1 5 1.2 7L12 17.9 5.8 21.2l1.2-7-5.1-5 7-1z" fill={color} /></Svg>;
   }
+}
+
+/** Symbol der Vorlagen: gefüllt, wo es eine gefüllte Form gibt, sonst als Linie */
+const FILLED = { truck: 1, sofa: 1, users: 1, more: 1, pin: 1, bolt: 1 } as const;
+export function Glyph({ name, size = 24, color = C.blue }: { name: IconName; size?: number; color?: string }) {
+  return name in FILLED ? <IconFill name={name as keyof typeof FILLED} size={size} color={color} /> : <Icon name={name} size={size} color={color} strokeWidth={1.8} />;
 }

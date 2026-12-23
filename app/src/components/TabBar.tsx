@@ -1,5 +1,5 @@
 /* Tab-Leiste.
- * Kunden: Start · Aufträge · Mittelknopf „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
+ * Kunden: Start · Aufträge · „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
  * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
  * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz/Dienstleistungen „Bald“).
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { C } from '@/lib/theme';
 import { Soon } from './Soon';
-import { Icon, IconFill, type IconName } from './Icon';
+import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { MAX_W, Sheet, T } from './ui';
 import { useSession } from '@/lib/session';
 import { marketLive } from '@/lib/market';
@@ -28,7 +28,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     ...(market ? [{ name: 'orders', label: 'Aufträge', icon: 'box' as const }, { name: 'market', label: 'Markt', icon: 'store' as const }]
       : [{ name: 'index', label: 'Start', icon: 'home' as const, fill: 'home' as const }, { name: 'orders', label: 'Aufträge', icon: 'box' as const }]),
-    { name: 'new', label: 'Anfragen', icon: 'plus' },
+    { name: 'new', label: 'Anfragen', icon: 'plusCircle' },
     { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
   ] : [
@@ -53,26 +53,24 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
-        const color = off ? C.disabled : on ? C.blue : C.navy;
+        const color = off ? C.disabled : on ? C.blue : C.navySoft;
         if (i === 2) {
-          const idle = role === 'driver' && (midIdle || off) && !on;
+          const idle = role === 'driver' && midIdle && !on;
+          const c = off ? C.disabled : on ? C.blue : idle ? C.greyText : C.navySoft;
           return (
-            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
-              <View style={[{ width: 36, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: C.blue },
-                idle && { backgroundColor: '#fff', borderWidth: 1.5, borderColor: off ? '#DDE2EC' : '#C8D0E2' }]}>
-                <Icon name={it.icon} size={20} color={idle ? (off ? C.disabled : C.navySoft) : '#fff'} />
-              </View>
-              <T w={idle ? 'medium' : 'semibold'} size={12.5} color={off ? C.disabled : idle ? C.navySoft : C.navy} center style={{ lineHeight: 15 }}>{it.label}</T>
+            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 2 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
+              <View style={{ height: 28, justifyContent: 'center' }}><Icon name={it.icon} size={25} color={c} strokeWidth={1.8} /></View>
+              <T w={on ? 'semibold' : 'medium'} size={12} color={c} numberOfLines={1}>{it.label}</T>
             </Pressable>
           );
         }
         return (
           <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : it.badge ? `${it.label}, ${it.badge} neu` : it.label} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
             <View style={{ height: 28, justifyContent: 'center' }}>
-              {on && it.fill ? <IconFill name={it.fill} size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} />}
+              {on && it.fill ? <IconFill name={it.fill} size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
-            <T w={on ? 'bold' : 'semibold'} size={12.5} color={color} numberOfLines={1} style={{ letterSpacing: -0.2 }}>{it.label}</T>
+            <T w={on ? 'semibold' : 'medium'} size={12} color={color} numberOfLines={1}>{it.label}</T>
           </Pressable>
         );
       })}
@@ -104,7 +102,7 @@ function Choice({ icon, title, text, main, soon, onPress }: { icon: IconName; ti
   );
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [row, pressed && { opacity: 0.7 }]}>
-      <Icon name={icon} size={main ? 26 : 22} color={C.blue} />
+      <Glyph name={icon} size={main ? 30 : 24} />
       <View style={{ flex: 1 }}><T w="bold" size={main ? 17 : 15.5} color={C.navy}>{title}</T><T size={13.5} color={C.muted}>{text}</T></View>
       <Icon name="right" size={18} color={C.navySoft} />
     </Pressable>

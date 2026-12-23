@@ -28,6 +28,7 @@ import { withoutTrade } from './trade.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
 import { MODE_LABEL, driverModes, fittingModes, orderModes, type Mode } from './modes.ts';
+import { detailsFrom, saveDetails, detailsOut, detailsTags } from './details.ts';
 import { recipientFrom, saveRecipient, recipientOut, recipientForDriver, onRecipientOrderEvent } from './recipients.ts';
 import { expressFrom, saveExpress, expressOut, expressOf, assertExpressOffer, assertExpressAccept } from './express.ts';
 import { needFrom, saveNeed, needOut, looseNeed } from './vehicleneed.ts';
@@ -115,6 +116,8 @@ export function orderView(o: Row, auth: Auth) {
     window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: express?.label ?? `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
     // Sofort-Transport (express.ts): 2-Stunden-Fenster und Angebotsfrist – null bei normalen Anfragen
     express,
+    // Anfrage verfeinern (details.ts): Art, Haken, Übergabeort – Zugangshinweise/Ansprechpartner je nach Rolle unten
+    details: detailsOut(o.id), detailTags: detailsTags(o.id),
     pickup: { district: o.pickup_district, zip: o.pickup_zip },
     drop: { district: o.drop_district, zip: o.drop_zip },
     // Gewicht und Anzeige sehen Kunde und Fahrer (auch vor dem Angebot – hilft beim Preis)
@@ -156,6 +159,7 @@ export function orderView(o: Row, auth: Auth) {
       payment: paymentOut(o.id),
       // Geschäfte → Kunden: Empfänger (Name, E-Mail, informiert am) – null bei normalen Lieferungen
       recipient: recipientOut(o.id),
+      details: detailsOut(o.id, { full: true }),
     });
   } else if (isDriver) {
     // Genaue Adresse, Verkäufer-Kontakt und Kundenname erst nach bestätigter Zahlung
@@ -165,6 +169,7 @@ export function orderView(o: Row, auth: Auth) {
       drop: released && afterPickup ? { street: o.drop_street, zip: o.drop_zip, district: o.drop_district } : { district: o.drop_district, zip: o.drop_zip },
       // Empfänger (nur Name) erst zusammen mit der genauen Lieferadresse
       recipient: released && afterPickup ? recipientForDriver(o.id) : null,
+      details: detailsOut(o.id, { pickup: released, drop: released && afterPickup }),
       customer: { id: o.customer_id, name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
       deliveryCodeLength: String(o.delivery_code).length, // ältere Aufträge: 6 Stellen
@@ -292,6 +297,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const wish = wishFrom(b, listing != null);
   const need = needFrom(b, size, items, listing != null);
   const recipient = recipientFrom(b, auth.userId, listing != null);
+  const details = detailsFrom(b, category);
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
   const oid = id('o');
@@ -305,6 +311,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     if (need) saveNeed(oid, need);
     if (ex) saveExpress(oid, ex);
     if (recipient) saveRecipient(oid, recipient);
+    if (details) saveDetails(oid, details);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Preis von ${offerPrice(listing.price_cents)}`);

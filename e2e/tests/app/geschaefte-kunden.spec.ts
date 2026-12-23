@@ -1,6 +1,6 @@
 /* Geschäfte → Kunden: ein freigegebener Händler liefert an einen Empfänger; Empfänger bekommt nach der Buchung eine E-Mail */
 import { test, expect } from '@playwright/test';
-import { open, login, back, watchErrors, btn, createRequest, PASSWORD, PHOTO } from './helpers';
+import { open, login, back, watchErrors, btn, createRequest, PASSWORD, PHOTO, publish } from './helpers';
 
 test('Händler übernimmt die Geschäftsadresse, gibt einen Empfänger an – Kurier sieht keine E-Mail, Empfänger wird bei Buchung informiert', async ({ page }) => {
   const errors = watchErrors(page);
@@ -39,7 +39,7 @@ test('Händler übernimmt die Geschäftsadresse, gibt einen Empfänger an – Ku
   await createRequest(page, 'Blumenstrauß groß', { shop: 'Blumen Kranz', recipient: { name: 'Paula Empfänger', email: 'paula@e2e.test' } });
   await expect(page.getByText('Ludwigstraße 3', { exact: false }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/Paula Empfänger · paula@e2e\.test/).filter({ visible: true })).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Blumenstrauß groß').first()).toBeVisible();
   await page.getByText('Blumenstrauß groß').first().click();
   await expect(page.getByText('Paula Empfänger · wird nach der Buchung informiert').filter({ visible: true })).toBeVisible();

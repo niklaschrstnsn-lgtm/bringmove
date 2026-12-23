@@ -8,7 +8,9 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Segmented, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText } from '@/components/ui';
-import type { IconName } from '@/components/Icon';
+import { Glyph, type IconName } from '@/components/Icon';
+import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
+import { QuickTiles, QUICK, autoTitle, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
 import { C, R } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
@@ -60,23 +62,32 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test((r.recipientEmail ?? '').trim())) e.recipientEmail = 'Bitte gib eine gültige E-Mail-Adresse an.';
     }
   }
+  Object.assign(e, detailErrors(r.details, step));
   return e;
 }
 
 function ZipHint({ zip }: { zip: string }) { const p = usePlace(zip, 'order').data; const name = DISTRICTS[zip] ?? (p?.serviced ? p.name : null); return name ? <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', marginTop: -8 }}><Icon name="check" size={16} color={C.green} /><T size={13.5} color={C.green}>{name} – im Servicegebiet</T></View> : null; }
-function Sum({ icon, label, value, onPress, image }: { icon: IconName; label: string; value: string; onPress?: () => void; image?: string }) {
+function Sum({ icon, label, value, onPress, image, big }: { icon: IconName; label: string; value: string; onPress?: () => void; image?: string; big?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 11, paddingHorizontal: 14 }}>
-      {image ? <Thumb uri={image} size={56} /> : <Icon name={icon} size={20} color={C.blue} />}
-      <View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>{label}</T><T size={14.5} color={C.navySoft}>{value}</T></View>{onPress && <T w="semibold" size={14} color={C.blue}>Ändern</T>}
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: big ? 'center' : 'flex-start', gap: 14, paddingVertical: 11, paddingHorizontal: 14 }}>
+      {big ? (image ? <Thumb uri={image} size={72} h={56} /> : <View style={{ width: 56, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Glyph name={icon} size={32} /></View>) : <Glyph name={icon} size={22} />}
+      <View style={{ flex: 1 }}><T w={big ? 'bold' : 'semibold'} size={big ? 17 : 15} color={C.navy}>{label}</T><T size={14.5} color={C.navySoft}>{value}</T></View>{onPress && <T w="medium" size={14} color={C.blue} style={big ? { alignSelf: 'flex-start' } : undefined}>Bearbeiten</T>}
     </Pressable>
   );
 }
 const STEPS = ['Gegenstand', 'Abholung', 'Lieferung', 'Übersicht'];
 const CAT_ICON: Record<string, IconName> = { 'Möbel': 'sofa', 'Elektrogeräte': 'washer', 'Kartons & Kisten': 'box', 'Fahrrad & Sport': 'bike', 'Sonstiges': 'more' };
-/** Einstieg über die Liste der Startseite (?art=…): wählt nur vorhandene Felder vor, alles bleibt änderbar */
+type Kind = NonNullable<Req['kind']>;
+const KIND_TILES: { value: Kind; label: string; icon: IconName; a11y?: string }[] = [
+  { value: 'einzeln', label: 'Einzelner Gegenstand', icon: 'box' }, { value: 'moebel', label: 'Möbel', icon: 'sofa' },
+  { value: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes', a11y: 'Mehrere Gegenstände in einem Transport' }, { value: 'waren', label: 'Waren abholen', icon: 'bag' },
+];
+/** Gewählte Kachel; ohne ausdrückliche Wahl folgt sie der Kategorie */
+const kindOf = (r: Req): Kind => r.multi ? 'mehrere' : r.kind === 'waren' || r.kind === 'einzeln' ? r.kind : r.category === 'Möbel' ? 'moebel' : 'einzeln';
+/** Einstieg über die Liste der Startseite (?art=…): wählt nur vor, alles bleibt änderbar */
 const KIND: Record<string, Partial<Req>> = {
-  einzeln: { category: '', size: '' }, moebel: { category: 'Möbel' }, waren: { category: '', size: '' }, privat: { category: '', size: '' }, sonstiges: { category: 'Sonstiges' },
+  einzeln: { kind: 'einzeln', category: '', size: '' }, moebel: { kind: 'moebel', category: 'Möbel' }, waren: { kind: 'waren', category: '', size: '', details: { pickupPlace: 'shop' } },
+  privat: { kind: 'einzeln', category: '', size: '' }, sonstiges: { kind: 'einzeln', category: 'Sonstiges' },
   mehrere: { multi: true, items: [{ name: '', quantity: 1, size: 'M' }, { name: '', quantity: 1, size: 'S' }], size: 'M' },
 };
 
@@ -101,14 +112,6 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
-function withAd(x: Req, url: string): Req {
-  const g = adGuess(url);
-  if (!g) return { ...x, adUrl: url };
-  // Noch nichts eingetragen – oder der Titel stammt selbst aus dem vorherigen Link (Kunde tippt/korrigiert den Link)
-  const fresh = !x.title.trim() || (!!x.adUrl && x.title === adGuess(x.adUrl)?.title);
-  return { ...x, adUrl: url, ...(fresh && g.title ? { title: g.title } : {}), ...(fresh && g.category ? { category: g.category } : {}), ...(fresh && g.size ? { size: g.size } : {}) };
-}
-
 function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step0: number; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const { token, me, draft, saveDraft, showToast } = useSession();
   const home = me?.homeAddress;
@@ -138,7 +141,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
       value: item.price ? String(item.price).replace('.', ',') : '', notes: `Marktplatz-Kauf „${item.title}“. Bezahlung des Artikels privat, nicht beim Kurier.`, ...weightFromItem(item.weight, withHome.helpers) };
     // Start mit Anzeigen-Link (z. B. /customer/request?ad=…): neue Anfrage, Vorschlag aus dem Link
     // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…); unbekannte Begriffe: Kategorie und Größe wählt der Kunde selbst
-    const start = ad && adGuess(ad) ? withAd(withHome, ad) : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) }
+    const start = ad && adGuess(ad) ? fillFrom({ ...withHome, adUrl: ad }, {}, readAd(ad, '')).req : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) }
       : art && KIND[art] ? { ...withHome, ...KIND[art], ...(art === 'mehrere' ? { title: itemsTitle(KIND.mehrere.items!) } : {}) } : (draft as Req) ?? withHome;
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
@@ -177,7 +180,34 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
     const items = x.items?.length ? x.items : [{ name: x.title.trim(), quantity: 1, size: x.size || 'M' }, { name: '', quantity: 1, size: 'S' }];
     return { ...x, multi: true, items, title: itemsTitle(items), size: largestSize(items) };
   });
-  const [adNote, setAdNote] = useState(() => !!ad && !!adGuess(ad)?.title);
+  const setDetails = (d: Details) => setR(x => ({ ...x, details: d }));
+  const kind = kindOf(r);
+  const setKind = (k: Kind) => {
+    if (k === kind) return;
+    if (k === 'mehrere') { toggleMulti(); return; }
+    setR(x => {
+      // Von „Möbel“ zu etwas anderem: Kategorie neu wählen lassen statt still „Möbel“ zu behalten
+      const category = k === 'moebel' ? 'Möbel' : kind === 'moebel' ? '' : x.category;
+      const furniture = category === 'Möbel' ? x.details?.furnitureType : undefined;
+      const place = k === 'waren' ? 'shop' : kind === 'waren' && x.details?.pickupPlace === 'shop' ? undefined : x.details?.pickupPlace;
+      return { ...x, multi: false, kind: k, category, assembly: category === 'Möbel' ? x.assembly : undefined, details: { ...x.details, furnitureType: furniture, pickupPlace: place } };
+    });
+  };
+  const setCategory = (v: string) => setR(x => ({ ...x, category: v, kind: x.kind ?? 'einzeln', assembly: v === 'Möbel' ? x.assembly : undefined, details: { ...x.details, furnitureType: v === 'Möbel' ? x.details?.furnitureType : undefined } }));
+  const pickQuick = (q: (typeof QUICK)[number]) => setR(x => ({ ...x, title: autoTitle(x.title) ? q.title : x.title, category: q.category, size: q.size, assembly: undefined, details: { ...x.details, furnitureType: undefined } }));
+  const pickFurniture = (f?: string) => setR(x => ({ ...x, title: f && f !== 'Sonstige Möbel' && !x.multi && autoTitle(x.title) ? f : x.title, details: { ...x.details, furnitureType: f } }));
+  // Anzeige → Formular (lib/adfill.ts): was zuletzt erkannt wurde, was davon übernommen ist und der eingefügte Text (bleibt auf dem Gerät)
+  const [adInfo, setAdInfo] = useState<AdInfo>(() => readAd(r.adUrl ?? '', ''));
+  const [adFilled, setAdFilled] = useState<string[]>(() => ad ? fillFrom({ ...r, title: '', weight: undefined, helpers: 0, details: {} }, {}, readAd(ad, '')).filled : []);
+  const [adText, setAdText] = useState('');
+  const applyAd = (urlIn: string, textIn: string) => {
+    // Geteilter Text mit Link darin: Link herauslösen, den Rest als Anzeigentext lesen
+    const u = splitAd(urlIn), t = splitAd(textIn);
+    const url = u?.rest ? u.url : !urlIn.trim() && t ? t.url : urlIn, text = u?.rest && !textIn.trim() ? u.rest : textIn;
+    const info = readAd(url, text), f = fillFrom({ ...r, adUrl: url }, adInfo, info, listing ? { maxSize: listing.maxSize, fixedHelpers: listing.helpers } : {});
+    setAdText(text); setAdInfo(info); setAdFilled(f.filled); setR(f.req);
+  };
+  const adOpen = [!r.category && 'Kategorie', !r.multi && !r.size && 'Größe', (!r.pickupStreet.trim() || !r.pickupZip) && 'Abholadresse', !r.dropStreet.trim() && 'Lieferadresse', !r.slot && !r.express && 'Zeit'].filter(Boolean).join(', ');
   const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
   const zipPlaces = { pickup: zipOk(r.pickupZip) ? pickupPlace : undefined, drop: zipOk(r.dropZip) ? dropPlace : undefined };
   const zipName = (z: string) => DISTRICTS[z] ?? (z === r.pickupZip ? pickupPlace?.name : dropPlace?.name) ?? z;
@@ -217,8 +247,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
         showToast({ title: 'Buchung gesendet', text: `${listing.driver?.company ?? listing.driver?.name ?? 'Der Kurier'} bestätigt sie in Kürze.` });
         router.dismissTo('/customer'); router.push(`/customer/order/${o.id}`);
       } else {
-        showToast({ title: 'Anfrage veröffentlicht', text: 'Kuriere in deiner Nähe werden informiert.' });
-        router.dismissTo('/customer');
+        router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id } });
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) setNetErr(e.message);
@@ -230,13 +259,14 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
   const Stepper = (
     <View style={{ flexDirection: 'row', marginTop: 4, marginBottom: 6 }}>
       {STEPS.map((l, k) => { const i = k + 1, on = i <= step; return <View key={l} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-        {i > 1 && <View style={{ position: 'absolute', top: 13, right: '50%', marginRight: 18, left: '-50%', marginLeft: 18, height: 1, backgroundColor: on ? C.blue : C.lineStrong }} />}
-        <View style={{ width: 27, height: 27, borderRadius: 14, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#fff' }}>
+        {i > 1 && <View style={{ position: 'absolute', top: 15, right: '50%', marginRight: 21, left: '-50%', marginLeft: 21, height: 1, backgroundColor: on ? C.blue : C.lineStrong }} />}
+        <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#F0F2F7' }}>
           {i < step ? <Icon name="check" size={14} color="#fff" strokeWidth={3} /> : <T w="semibold" size={13.5} color={on ? '#fff' : C.muted}>{i}</T>}
         </View><T w={i === step ? 'semibold' : 'regular'} size={12.5} color={i === step ? C.blue : C.muted} accessible={false}>{l}</T></View>; })}
     </View>
   );
 
+  const carry = carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator });
   const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name}. {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, bis Größe {listing.maxSize}.</T></Soft>;
   return (
@@ -247,24 +277,26 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
       {step === 1 && <>
-        <StepTitle t="Gegenstand" s={purchase ? 'Das holt der Kurier für dich ab.' : 'Was sollen wir für dich transportieren?'} />
-        {!purchase && <View style={{ gap: 8 }}>
-          <Label>Online gekauft? Link einfügen</Label>
-          <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={(v: string) => { setAdNote(!!adGuess(v)?.title && (!r.title.trim() || (!!r.adUrl && r.title === adGuess(r.adUrl)?.title))); setR(x => (adGuess(v) ? withAd(x, v) : { ...x, adUrl: v })); }} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />
-          {adGuess(r.adUrl ?? '') ? <T size={13} color={C.green}>{`Link von ${adGuess(r.adUrl ?? '')!.site} erkannt.${adNote ? ' Bezeichnung, Kategorie und Größe haben wir vorgeschlagen – bitte prüfen.' : ''} Der Kurier sieht Fotos und Maße in der Anzeige.`}</T>
-            : <T size={13} color={C.muted}>Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de. Der Kurier sieht Fotos, Maße und Beschreibung selbst – du musst den Verkäufer nicht extra fragen.</T>}
-        </View>}
-        {purchase ? <Sum icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /> : <>
-        <TileChoice value={r.multi ? 'multi' : 'one'} onChange={v => { if ((v === 'multi') !== !!r.multi) toggleMulti(); }}
-          options={[{ value: 'one', label: 'Einzelner Gegenstand', icon: 'box' }, { value: 'multi', label: 'Mehrere Gegenstände', icon: 'grid', a11y: 'Mehrere Gegenstände in einem Transport' }]} />
+        <StepTitle t={purchase ? 'Gegenstand' : 'Was soll transportiert werden?'} s={purchase ? 'Das holt der Kurier für dich ab.' : undefined} />
+        {purchase ? <Lines><Sum big icon="box" label="Artikel aus deinem Kauf" value={`${r.title} · ${r.category} · Größe ${r.size}`} /></Lines> : <>
+        <TileChoice value={kind} onChange={setKind} options={KIND_TILES} />
+        <More title="Online gekauft? Link einfügen" summary={r.adUrl?.trim() || 'Wir füllen die Anfrage aus der Anzeige für dich aus'} start={!!r.adUrl || kind === 'waren'} force={!!errs.adUrl}>
+          <Field icon="send" label="Link zur Anzeige (optional)" value={r.adUrl ?? ''} onChangeText={(v: string) => applyAd(v, adText)} autoCapitalize="none" keyboardType="url" placeholder="z. B. kleinanzeigen.de/s-anzeige/…" error={errs.adUrl} />
+          <Field icon="copy" label="Text der Anzeige (optional)" value={adText} onChangeText={(v: string) => applyAd(r.adUrl ?? '', v)} multiline placeholder="Text kopieren und hier einfügen: Preis, Maße, Ort und Stockwerk übernehmen wir auch" />
+          {(adFilled.length > 0 || !!adGuess(r.adUrl ?? '')) && <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 8 }}><IconFill name="ok" size={18} color={C.green} /><View style={{ flex: 1, gap: 2 }}>
+            <T size={14} color={C.navy}>{adFilled.length ? `Ausgefüllt: ${adFilled.join(', ')}. Bitte prüfen.` : `Link von ${adGuess(r.adUrl ?? '')!.site} erkannt.`}</T>
+            {!!adOpen && <T size={13.5} color={C.muted}>{`Noch offen: ${adOpen}`}</T>}</View></View>}
+          <T size={13} color={C.muted}>Kleinanzeigen, eBay, Facebook Marketplace, Vinted, markt.de. Wir öffnen die Anzeige nicht. Der eingefügte Text bleibt auf deinem Gerät, der Kurier bekommt den Link und deine Angaben.</T>
+        </More>
         {r.multi ? <ItemsEditor items={r.items ?? []} onChange={setItems} maxSize={listing?.maxSize} errors={itemErrs} />
-          : <Field icon="box" label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="Was soll transportiert werden?" error={errs.title} />}
-        <Label>Kategorie</Label>
-        <TileChoice value={r.category} onChange={v => setR(x => ({ ...x, category: v, assembly: v === 'Möbel' ? x.assembly : undefined }))} options={CATEGORIES.map(c => ({ value: c, label: c, icon: CAT_ICON[c] ?? 'box', a11y: `Kategorie ${c}` }))} />
-        <ErrorText>{errs.category}</ErrorText>
+          : <Field label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Sofa, Schrank, Kühlschrank …" error={errs.title} />}
+        {!r.multi && kind !== 'moebel' && <QuickTiles maxSize={listing?.maxSize} title={r.title} onPick={pickQuick} />}
+        {kind !== 'moebel' && <><Label>Kategorie</Label>
+        <TileChoice small value={r.category} onChange={setCategory} options={CATEGORIES.map(c => ({ value: c, label: c, icon: CAT_ICON[c] ?? 'box', a11y: `Kategorie ${c}` }))} />
+        <ErrorText>{errs.category}</ErrorText></>}
+        {r.category === 'Möbel' && !r.multi && <FurnitureChips value={r.details?.furnitureType} onChange={pickFurniture} />}
         {!r.multi && <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />}
-        <Field icon="tag" label={r.multi ? 'Warenwert aller Teile zusammen (optional)' : 'Warenwert (optional)'} value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} /></>}
-        {!listing && <VehicleNeedPicker value={need} onChange={set('vehicleNeed')} size={r.size} items={r.multi ? r.items : null} />}
+        </>}
         <Label>{r.multi && !purchase ? 'Wie schwer ist das schwerste Teil ungefähr?' : 'Wie schwer ist es ungefähr?'}</Label>
         <RadioList value={r.weight ?? 'unknown'} options={Object.entries(WEIGHTS).map(([value, w]) => ({ value, label: w.label, hint: w.hint, a11y: `${w.label} – ${w.hint}` }))} onChange={k => setR(x => {
           // Schwer: einen Helfer vorschlagen (sofern erlaubt und noch keiner gewählt)
@@ -282,12 +314,17 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
           {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
         </View>
         </>}
+        <More title="Weitere Angaben" force={!!errs.value} summary={[need !== 'any' && NEED_LABEL[need], !!r.value.trim() && !purchase && `Wert ${r.value.trim()} €`, handlingLine(r.details ?? {})].filter(Boolean).join(' · ') || (listing ? 'Optional: Warenwert, zerbrechlich, verpackt' : 'Optional: Fahrzeug, Warenwert, zerbrechlich, verpackt')}>
+          {!listing && <VehicleNeedPicker value={need} onChange={set('vehicleNeed')} size={r.size} items={r.multi ? r.items : null} />}
+          {!purchase && <Field icon="tag" label={r.multi ? 'Warenwert aller Teile zusammen (optional)' : 'Warenwert (optional)'} value={r.value} onChangeText={set('value')} keyboardType="decimal-pad" suffix="€" error={errs.value} />}
+          <Handling d={r.details ?? {}} onChange={setDetails} />
+        </More>
         <Info>{'Kleinteile ohne Maße sind erlaubt.\nNicht erlaubt: Gefahrstoffe, Tiere, Lebensmittel, Waffen.\nBringMove vermittelt nur – für den Gegenstand und seinen Wert bist du selbst verantwortlich.'}</Info>
       </>}
       {step === 2 && purchase && <>
         <StepTitle t="Abholung" s="Vom Verkäufer freigegeben." />
-        <Sum icon="pin" label="Abholadresse" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}${r.pickupFloor ? ` · ${r.pickupFloor}. Stock${r.pickupElevator ? ' mit Aufzug' : ''}` : ''}`} />
-        <Sum icon="user" label="Verkäufer" value={`${r.sellerName} · Handynummer bestätigt`} />
+        <Lines><Sum icon="pin" label="Abholadresse" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}${r.pickupFloor ? ` · ${r.pickupFloor}. Stock${r.pickupElevator ? ' mit Aufzug' : ''}` : ''}`} />
+        <Sum icon="user" label="Verkäufer" value={`${r.sellerName} · Handynummer bestätigt`} /></Lines>
         <Info>Der Verkäufer erhält per SMS einen 6-stelligen Abholcode, sobald ein Kurier bestätigt ist. Ändert er die Adresse, übernehmen wir sie automatisch.</Info>
       </>}
       {step === 2 && !purchase && <>
@@ -298,6 +335,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
         <ZipHint zip={r.pickupZip} />
         <Select icon="stairs" label="Stockwerk" value={String(r.pickupFloor ?? 0)} onChange={(v: string) => set('pickupFloor')(Number(v))} options={FLOORS} />
         {(r.pickupFloor ?? 0) > 0 && <Check on={!!r.pickupElevator} onPress={() => set('pickupElevator')(!r.pickupElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
+        <PickupDetails d={r.details ?? {}} onChange={setDetails} errors={errs} />
         <Label>Verkäufer</Label>
         <Field icon="user" label="Name an der Klingel (optional)" value={r.sellerName} onChangeText={set('sellerName')} placeholder="Nachname" />
         {!r.noSellerPhone && <Field icon="phone" label="Handynummer des Verkäufers" value={r.sellerPhone} onChangeText={set('sellerPhone')} keyboardType="phone-pad" error={errs.sellerPhone} />}
@@ -307,7 +345,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
           : 'Der Verkäufer erhält per SMS einen 6-stelligen Abholcode. Erst damit kann der Kurier die Abholung bestätigen. Die Nummer nutzen wir nur für diesen Auftrag.'}</Info>
       </>}
       {step === 3 && <>
-        <StepTitle t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden?" />
+        <StepTitle t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden – und wann?" />
         {home && (r.dropStreet === home.street && r.dropZip === home.zip
           ? <T size={13} color={C.muted}>Deine hinterlegte Lieferadresse – für diesen Auftrag änderbar.</T>
           : <Pressable onPress={() => setR(x => ({ ...x, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator }))} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}>
@@ -318,6 +356,7 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
         <Select icon="stairs" label="Stockwerk" value={String(r.dropFloor ?? 0)} onChange={(v: string) => set('dropFloor')(Number(v))} options={FLOORS} />
         {(r.dropFloor ?? 0) > 0 && <Check on={!!r.dropElevator} onPress={() => set('dropElevator')(!r.dropElevator)} label="Es gibt einen Aufzug, in den der Gegenstand passt" />}
         <Field icon="doc" label="Hinweise für den Kurier (optional)" value={r.notes} onChangeText={set('notes')} placeholder="z. B. Hinterhaus, 2. Stock" />
+        <DropDetails d={r.details ?? {}} onChange={setDetails} errors={errs} />
         {shop && !listing && <>
           <Check on={!!r.toCustomer} onPress={() => set('toCustomer')(!r.toCustomer)} label="An einen Kunden liefern – Empfänger per E-Mail informieren" />
           {r.toCustomer && <>
@@ -326,16 +365,17 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
             <Info tone="grey">Nach der Buchung bekommt der Empfänger eine E-Mail mit Liefercode und einem Link zur Sendungsverfolgung. Er braucht kein Konto. Der Kurier sieht nur den Namen, und erst nach der Abholung.</Info>
           </>}
         </>}
-        <Label>Abholzeitfenster</Label>
+        <View style={{ height: 1, backgroundColor: C.line, marginTop: 4 }} />
+        <Label icon="clock">Wann soll der Transport stattfinden?</Label>
         {canExpress && <RadioList value={r.express ? 'now' : 'plan'} onChange={v => set('express')(v === 'now')} options={[
-          { value: 'now', label: 'Soforttransport', hint: `Abholung und Lieferung bis ca. ${expressUntil()} Uhr`, icon: 'clock' }, { value: 'plan', label: 'Geplanter Transport', hint: 'Tag und Uhrzeit wählen', icon: 'cal' }]} />}
+          { value: 'now', label: 'Soforttransport', hint: `Abholung und Lieferung bis ca. ${expressUntil()} Uhr`, icon: 'bolt', iconColor: '#F2B233', badge: 'Verfügbar' }, { value: 'plan', label: 'Geplanter Transport', hint: 'Tag und Uhrzeit wählen', icon: 'cal' }]} />}
         {isExpress ? <Info tone="grey">{`Angebote bis ${expressOffersUntil()} Uhr. ${EXPRESS_HINT}`}</Info> : <>
         <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: slotsOn(d).includes(x.slot) ? x.slot : '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} /></>}
         <ErrorText>{errs.slot}</ErrorText>
         {sched && (sched.limited || sched.awayUntil) && <Info tone="grey">{`Der Anbieter fährt: ${sched.summary ?? ''}. Andere Zeiten sind ausgegraut.`}{!DAYS.some(d => slotsOn(d).length) ? ' In den nächsten Tagen ist kein passendes Zeitfenster frei – schreib dem Anbieter oder frag einen Transport für alle Kuriere an.' : ''}</Info>}
         <View style={{ height: 1, backgroundColor: C.line, marginTop: 4 }} />
-        <Label>Zusatzleistungen (optional)</Label>
+        <Label icon="handshake" note="(optional)">Zusatzleistungen</Label>
         <T w="semibold" size={15} color={C.navy}>Tragehilfe</T>
         <ChoiceChips options={[{ value: 0, label: 'Keine' }, { value: 1, label: '1 Helfer' }, { value: 2, label: '2 Helfer' }]} value={r.helpers ?? 0} onChange={set('helpers')} disabled={listing ? (v => v > listing.helpers) : undefined} />
         {r.category === 'Möbel' && !listing && <>
@@ -348,24 +388,30 @@ function Wizard({ step0, from, listing, item, purchase, ad, title, art }: { step
       {step === 4 && <>
         <StepTitle t="Übersicht" s="Prüfe deine Anfrage." />
         <Lines>
-        <Sum icon="box" label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : 'Gegenstand'} value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category}` : `${r.title} · ${r.category}`} image={r.photos[0] ? r.photos[0].local ?? r.photos[0].url : undefined} onPress={purchase ? undefined : () => setStep(1)} />
-        <Sum icon="expand" label="Größe & Gewicht" value={`${r.multi && !purchase ? `Größtes Teil: ${sizeName(r.size)}` : sizeName(r.size)} · ${weightLabel(r.weight ?? 'unknown')}`} onPress={() => setStep(1)} />
-        {need !== 'any' && <Sum icon="truck" label="Fahrzeug" value={NEED_LABEL[need]} onPress={() => setStep(1)} />}
-        {!!r.value.trim() && <Sum icon="shield" label="Warenwert" value={money(Number(r.value.replace(',', '.')))} onPress={() => setStep(1)} />}
-        {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
+        <Sum big icon={CAT_ICON[r.category] ?? 'box'} label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : r.title}
+          value={r.multi && !purchase ? `${(r.items ?? []).map(itemLine).join('\n')}\n${r.category} · Größtes Teil: ${sizeName(r.size)} · Gewicht: ${weightLabel(r.weight ?? 'unknown')}` : `1 Stück · ${r.category} · Größe: ${sizeName(r.size)}\nGewicht: ${weightLabel(r.weight ?? 'unknown')}`}
+          image={r.photos[0] ? r.photos[0].local ?? r.photos[0].url : undefined} onPress={() => setStep(1)} />
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
-        <Sum icon="flag" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />
-        <Sum icon="clock" label="Abholzeitfenster" value={isExpress ? `Sofort · heute bis ca. ${expressUntil()} Uhr` : `${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        <Sum icon="pin" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />
+        <Sum icon="clock" label="Zeit" value={isExpress ? `Sofort · heute bis ca. ${expressUntil()} Uhr` : `Abholung ${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        {!!detailsLine(r.details, r.category) && <Sum icon="doc" label="Details" value={detailsLine(r.details, r.category)} onPress={() => setStep(1)} />}
+        {!!r.details?.dropContactName?.trim() && <Sum icon="user" label="Ansprechpartner vor Ort" value={`${r.details.dropContactName.trim()}${r.details.dropContactPhone?.trim() ? ` · ${r.details.dropContactPhone.trim()}` : ''}`} onPress={() => setStep(3)} />}
+        {!!r.value.trim() && <Sum icon="tag" label="Warenwert" value={money(Number(r.value.replace(',', '.')))} onPress={() => setStep(1)} />}
+        {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
         {r.toCustomer && shop && !listing && <Sum icon="user" label="Empfänger" value={`${(r.recipientName ?? '').trim()} · ${(r.recipientEmail ?? '').trim()}\nbekommt nach der Buchung eine E-Mail`} onPress={() => setStep(3)} />}
-        {(r.assembly ?? 'none') !== 'none' && <Sum icon="grid" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(3)} />}
-        <Sum icon="users" label="Tragehilfe" value={carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator })} onPress={() => setStep(3)} />
+        {need !== 'any' && !estimate.data && <Sum icon="truck" label="Fahrzeug" value={NEED_LABEL[need]} onPress={() => setStep(1)} />}
+        {(r.assembly ?? 'none') !== 'none' && <Sum icon="wrench" label="Montage" value={ASSEMBLY_LABEL[r.assembly!]} onPress={() => setStep(3)} />}
+        {!(r.helpers ?? 0) && <Sum icon="users" label="Tragehilfe" value={carry} onPress={() => setStep(3)} />}
         </Lines>
+        {!!r.helpers && <Pressable onPress={() => setStep(3)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, paddingHorizontal: 14, borderRadius: R.card, backgroundColor: C.amberBg }}>
+          <Glyph name="users" size={22} color={C.amber} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Der Kurier hilft beim Tragen</T><T size={14.5} color={C.navySoft}>{carry}</T></View><T w="medium" size={14} color={C.blue}>Bearbeiten</T></Pressable>}
         {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} />}
-        {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', padding: 14, borderRadius: R.card, backgroundColor: C.soft }}>
-          <Icon name={need === 'any' ? 'tag' : 'truck'} size={22} color={C.blue} />
-          <View style={{ flex: 1 }}><T w="bold" color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.muted}>Inkl. Servicegebühr. Unverbindliche Orientierung – den Preis vereinbarst du frei mit dem Kurier.</T>
-            {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 8, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
+        {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 12, paddingHorizontal: 14, borderRadius: R.card, borderWidth: 1, borderColor: '#CFE0FA', backgroundColor: C.soft }}>
+          <Glyph name="truck" size={44} />
+          <View style={{ flex: 1, gap: 1 }}><T w="semibold" size={15} color={C.navy}>{need === 'any' ? 'Passendes Fahrzeug' : NEED_LABEL[need]}</T>
+            <T w="bold" size={15.5} color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
+            <T size={13} color={C.navySoft}>Inkl. Servicegebühr. Unverbindliche Orientierung – den Preis vereinbarst du frei mit dem Kurier.</T>
+            {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 6, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
         {!listing && <WishPrice value={wishText} onChange={set('wishPrice')} error={showErr ? wishErr : null} />}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>

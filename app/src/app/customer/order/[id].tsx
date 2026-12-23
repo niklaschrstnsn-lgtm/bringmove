@@ -1,3 +1,4 @@
+import { DetailRows } from '@/components/RequestDetails';
 import { LiveBadge } from '@/components/LiveShare';
 import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
@@ -65,6 +66,7 @@ export default function OrderDetail() {
         <Row icon="users" label="Tragehilfe" value={carryLong(o.carry)} />
         {o.assembly && <Row icon="grid" label="Montage" value={o.assembly.label} />}
         {o.vehicleNeed && <Row icon="truck" label="Fahrzeug" value={o.vehicleNeed.label} />}
+        <DetailRows d={o.details} />
         {o.recipient && <Row icon="user" label="Empfänger" value={`${o.recipient.name} · ${o.recipient.notifiedAt ? 'per E-Mail informiert' : 'wird nach der Buchung informiert'}`} />}
         {o.express && o.status === 'open' && <Row icon="clock" label="Sofort-Transport" value={o.express.offersOpen ? o.express.offerLabel : 'Angebotszeit vorbei'} />}
         {o.items && <View><Row icon="box" label="Gegenstände" value={`${o.items.pieces} Teile`} />

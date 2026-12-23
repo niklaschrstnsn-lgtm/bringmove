@@ -8,7 +8,7 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   await register(page, 'customer', { first: 'Stella', last: 'Start', email: email('start-kunde') });
   await verifyCustomer(page, '0151 44443334');
   await expect(page.getByText('Hallo Stella!').filter({ visible: true })).toBeVisible();
-  await expect(page.getByText('Schnell. Sicher. Lokal.').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/^Transport einfach\.\s+Sicher\. Schnell\.$/).filter({ visible: true })).toBeVisible();
   await page.getByLabel('Was soll transportiert werden?').filter({ visible: true }).fill('Fahrrad blau');
   await btn(page, 'Anfrage starten').click();
   await expect(page.getByLabel('Bezeichnung', { exact: false }).filter({ visible: true }).first()).toHaveValue('Fahrrad blau');
@@ -55,8 +55,7 @@ test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vo
   const radio = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last();
   const step1 = () => expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await btn(page, 'Möbel transportieren').click(); await step1();
-  await expect(radio('Kategorie Möbel')).toBeChecked();
-  await expect(radio('Einzelner Gegenstand')).toBeChecked();
+  await expect(radio('Möbel')).toBeChecked();
   await back(page);
   await btn(page, 'Mehrere Gegenstände').click(); await step1();
   await expect(radio('Mehrere Gegenstände in einem Transport')).toBeChecked();
@@ -67,7 +66,13 @@ test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vo
   await back(page);
   // Ohne Vorauswahl: Kategorie wählt der Kunde selbst
   await btn(page, 'Zwischen Privatpersonen').click(); await step1();
+  await expect(radio('Einzelner Gegenstand')).toBeChecked();
   await expect(radio('Kategorie Möbel')).not.toBeChecked();
+  await back(page);
+  // Menü oben links: nur Wege zu Seiten, die es gibt
+  await btn(page, 'Menü öffnen').click();
+  await btn(page, 'Meine Aufträge').click();
+  await expect(page.getByRole('tab', { name: /^Aufträge/ }).filter({ visible: true }).last()).toHaveAttribute('aria-selected', 'true');
   expect(errors).toEqual([]);
 });
 
@@ -104,7 +109,7 @@ test('Gäste-Start: Verläufe hinter Text und Knöpfen bleiben auch nach dem Abm
   expect(await page.locator('linearGradient').count()).toBe(0);
   // Streifen unter der Seite (neuere Android-Browser) dunkelblau, auf anderen Seiten wieder hell
   const bg = () => page.evaluate(() => document.body.style.backgroundColor);
-  expect(await bg()).toBe('rgb(10, 30, 92)');
+  expect(await bg()).toBe('rgb(8, 18, 63)');
   await btn(page, 'Anmelden').click();
   await expect.poll(bg).toBe('');
 });
@@ -120,7 +125,7 @@ test('Gäste-Start als installierte Android-App läuft unten weiß aus', async (
   const fades = page.getByTestId('fade').filter({ visible: true });
   await expect(fades).toHaveCount(2);
   expect(await fades.nth(1).evaluate(e => getComputedStyle(e).backgroundImage)).toMatch(/rgb\(255, 255, 255\) 100%\)$/);
-  expect(await page.getByText('Du hast Fragen?').filter({ visible: true }).evaluate(e => getComputedStyle(e).color)).toBe('rgb(10, 30, 92)');
+  expect(await page.getByText('Du hast Fragen?').filter({ visible: true }).evaluate(e => getComputedStyle(e).color)).toBe('rgb(8, 18, 63)');
   expect(await page.evaluate(() => document.body.style.backgroundColor)).toBe('');
   await btn(page, 'Anmelden').click();
   await expect(btn(page, 'Als Kunde weiter')).toBeVisible();

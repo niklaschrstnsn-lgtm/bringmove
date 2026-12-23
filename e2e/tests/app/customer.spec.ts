@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, register, verifyCustomer, email, watchErrors, createRequest, tap, btn, back } from './helpers';
+import { open, register, verifyCustomer, email, watchErrors, createRequest, tap, btn, back, publish } from './helpers';
 
 test('Kunde: registrieren, Identität bestätigen, Transport anfragen (ohne Warenwert-Grenze)', async ({ page }) => {
   const errors = watchErrors(page);
@@ -33,7 +33,7 @@ test('Registrieren: sagt, was fehlt; E-Mail lässt sich in der Demo direkt best�
   await verifyCustomer(page, undefined, { mail: false });
   await createRequest(page, 'Kleiderschrank', { assembly: 'Abbau + Aufbau' });
   await expect(page.getByText('Abbau und Aufbau').filter({ visible: true }).first()).toBeVisible();
-  await btn(page, 'Anfrage veröffentlichen').click();
+  await publish(page);
   await expect(page.getByText('Kleiderschrank').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
