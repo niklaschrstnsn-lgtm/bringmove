@@ -29,7 +29,7 @@ export default {
 
   /** Kontakt */
   contact: {
-    email: process.env.CONTACT_EMAIL || 'bringmove@gmail.com',
+    email: process.env.CONTACT_EMAIL || 'bringmove.de@gmail.com',
   },
 
   /** Social-Media-Profile – nur eintragen, wenn die Profile existieren. */

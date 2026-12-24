@@ -29,7 +29,8 @@ const api = spawn(process.execPath, ['--experimental-strip-types', '--disable-wa
 let apiLog = ''; api.stdout.on('data', d => apiLog += d); api.stderr.on('data', d => apiLog += d);
 for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* startet noch */ } await new Promise(r => setTimeout(r, 250)); }
 
-const GUIDES = ['/moebeltransport-darmstadt/', '/kleinanzeigen-abholen-lassen/', '/transport-kosten/'];
+const GUIDES = ['/ratgeber/', '/moebeltransport/', '/moebeltransport-darmstadt/', '/moebel-transportieren-ohne-auto/', '/sofa-transportieren/', '/schrank-transportieren/',
+  '/waschmaschine-transportieren/', '/kuehlschrank-transportieren/', '/fahrrad-transportieren/', '/sperrgut-versenden/', '/kleinanzeigen-abholen-lassen/', '/transport-kosten/'];
 const results = [];
 async function t(name, fn) {
   try { await fn(); results.push(['✓', name]); } catch (e) { results.push(['✗', name, e.message.split('\n')[0]]); }
@@ -49,7 +50,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 
 try {
   await t('Seiten liefern Status 200 bzw. 404', async () => {
-    for (const p of ['/', '/fahrer/', ...GUIDES, '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    for (const p of ['/', '/fahrer/', '/geschaeft-eintragen/', ...GUIDES, '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
     assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
   });
 
@@ -67,6 +68,15 @@ try {
       for (const [, j] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(j);
       for (const [, href] of html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)) if (!href.startsWith('/app')) assert.equal((await fetch(BASE + href)).status, 200, `${p} → ${href}`);
     }
+    // Ratgeber: von der Übersicht aus erreichbar, mit Artikel-Daten und eigenem Text (keine Kopien voneinander)
+    const hub = await (await fetch(BASE + '/ratgeber/')).text(), sentences = new Map();
+    for (const g of GUIDES.slice(1)) {
+      const html = await (await fetch(BASE + g)).text(); assert.ok(hub.includes(`href="${g}"`), `${g} fehlt in der Übersicht`);
+      assert.match(html, /"@type":"Article"/); assert.match(html, /"name":"Ratgeber"/); assert.ok(html.includes('href="/ratgeber/"'));
+      const prose = html.match(/<div class="prose">([\s\S]*?)<section class="guide-faq"/)[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      assert.ok(prose.split(' ').length > 250, `${g}: zu wenig eigener Inhalt`);
+      for (const s of prose.split(/[.!?] /).map(x => x.trim()).filter(x => x.length > 60)) { assert.ok(!sentences.has(s), `${g} und ${sentences.get(s)}: gleicher Satz „${s}“`); sentences.set(s, g); }
+    }
     const r = await fetch(BASE + '/transport-kosten/index.html', { redirect: 'manual' });
     assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/transport-kosten/');
   });
@@ -81,7 +91,7 @@ try {
   });
 
   await t('Keine horizontale Scrollbar (320–1920 px)', async () => {
-    for (const path of ['/', '/fahrer/', ...GUIDES, '/kontakt/', '/datenschutz/']) for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
+    for (const path of ['/', '/fahrer/', '/geschaeft-eintragen/', ...GUIDES, '/kontakt/', '/datenschutz/']) for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
       const { page, ctx } = await open(path, { viewport: { width, height: 900 } });
       assert.equal(await noOverflow(page), 0, `${path} @ ${width}px`);
       await ctx.close();
@@ -194,6 +204,26 @@ try {
     await ctx.close();
   });
 
+  await t('Seite für Geschäfte: zeigt die Beispielseite, Eintrag landet immer bei den Geschäften', async () => {
+    for (const device of [devices['Pixel 7'], devices['iPhone SE']]) {
+      const { page, ctx } = await open('/geschaeft-eintragen/', { ...device });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seite scrollt seitlich');
+      await ctx.close();
+    }
+    const { page, ctx } = await open('/geschaeft-eintragen/?rolle=kunde&utm_source=flyer', { ...devices['Pixel 7'] });
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.shop-demo img')].every(i => i.complete && i.naturalWidth > 0)), 'Beispielbild fehlt');
+    assert.match(await page.textContent('.shop-demo figcaption'), /erfunden/);
+    assert.equal(await page.locator('.role-pick').isVisible(), false);
+    await page.locator('.shop-intro .btn').click();
+    await page.fill('#wl-company', 'Rad Beispiel'); await page.fill('#wl-name', 'Kim'); await page.fill('#wl-email', 'radladen@example.de'); await page.fill('#wl-zip', '80331');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor();
+    const row = (await (await fetch(BASE + '/api/admin/waitlist?role=shop')).json()).items.find(r => r.email === 'radladen@example.de');
+    assert.equal(row?.company_name, 'Rad Beispiel'); assert.equal(row.utm_source, 'flyer');
+    await ctx.close();
+  });
+
   await t('Rollenwahl: Geschäft vor Ort hat eigene Felder und eine eigene Gruppe', async () => {
     const { page, ctx } = await open('/?rolle=geschaeft', { ...devices['Pixel 7'] });
     assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
@@ -215,7 +245,7 @@ try {
     if (WAITLIST) {
       await page.goto(BASE + '/'); await page.locator('#geschaefte').scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
       await page.locator('#geschaefte').screenshot({ path: join(SHOTS, 'geschaeft-abschnitt.png') });
-      await page.locator('#geschaefte a').click(); await page.waitForURL(/rolle=geschaeft/); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
+      await page.locator('#geschaefte a').click(); await page.waitForURL(/\/geschaeft-eintragen\//); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
     }
     await ctx.close();
   });

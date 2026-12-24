@@ -1410,6 +1410,14 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .guide .prose ol { list-style: decimal; padding-left: 1.3em; margin: 10px 0; display: grid; gap: 8px; }
 .guide .prose b { color: var(--navy); }
 .guide .prose blockquote { margin: 14px 0; padding: 4px 0 4px 18px; border-left: 2px solid var(--line-2); }
+.guide-crumb { margin-bottom: 14px; font-size: .92rem; }
+.guide-crumb a { display: inline-block; padding: 6px 0; color: var(--ink-2); text-underline-offset: 3px; }
+.guide-group { margin-top: 40px; }
+.guide-group h2 { font-size: 1.15rem; color: var(--navy); }
+.guide-group ul { list-style: none; margin: 10px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.guide-group li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.guide-group a { display: block; color: var(--navy); font-weight: 600; text-underline-offset: 3px; }
+.guide-group span { display: block; margin-top: 2px; color: var(--ink-2); font-size: .95rem; }
 .guide-table { margin: 14px 0 20px; }
 .guide-table table { width: 100%; border-collapse: collapse; font-size: .98rem; }
 .guide-table th, .guide-table td { padding: 12px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
@@ -1428,3 +1436,19 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .guide-more h2 { font-size: 1rem; color: var(--navy); }
 .guide-more ul { margin-top: 10px; display: grid; gap: 8px; }
 .guide-more a { color: var(--navy); text-underline-offset: 3px; }
+
+/* Seite für Geschäfte: Beispielseite neben dem Einstieg, Formular ohne Rollenwahl */
+.waitlist[data-fixed-role] .role-pick { display: none; }
+.shop-intro { display: grid; gap: 40px; }
+.shop-intro .cta-row { margin-top: 24px; }
+.shop-note { margin-top: 16px; color: var(--ink-2); font-size: .95rem; }
+.shop-demo { position: relative; margin: 0; }
+.shop-demo img { display: block; height: auto; border: 1px solid var(--line-2); }
+.shop-demo-pc { width: 94%; border-radius: var(--r); }
+.shop-demo-phone { position: absolute; right: 0; bottom: 14px; width: 27%; border-radius: 12px; }
+.shop-demo figcaption { margin-top: 14px; max-width: 70%; color: var(--ink-2); font-size: .9rem; }
+.shop-page .prose { margin-top: 56px; }
+.shop-page .prose ol { list-style: decimal; padding-left: 1.3em; margin: 10px 0; display: grid; gap: 8px; }
+.shop-page .prose b { color: var(--navy); }
+.shop-signup { margin-top: 64px; scroll-margin-top: 90px; }
+@media (min-width: 960px) { .shop-intro { grid-template-columns: .85fr 1.15fr; gap: 56px; align-items: center; } }
