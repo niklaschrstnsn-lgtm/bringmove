@@ -22,7 +22,7 @@ test('Festpreis zu Fuß: kein Fahrzeugfoto, Grenzen vor dem Buchen sichtbar', as
   await register(page, 'customer', { first: 'Kim', last: 'Kunde', email: email('kunde') });
   await verifyCustomer(page);
   await tap(page, 'Kurier-Angebote durchstöbern');
-  await expect(page.getByText(/^Kommt zu Fuß · bis 5/).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/^Zu Fuß · bis 5/).filter({ visible: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('karte-fuss.png') });
   await tap(page, 'Botengang Innenstadt');
   await btn(page, 'Für 10,99 € buchen').click();
