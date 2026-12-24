@@ -35,7 +35,7 @@ export const webPushEnabled = () => config.pushEnabled;
 export function vapidHeader(endpoint: string, at = Math.floor(Date.now() / 1000)) {
   const { publicKey, key } = vapid();
   const enc = (o: object) => b64u(Buffer.from(JSON.stringify(o)));
-  const data = `${enc({ typ: 'JWT', alg: 'ES256' })}.${enc({ aud: new URL(endpoint).origin, exp: at + 12 * 3600, sub: 'mailto:bringmove@gmail.com' })}`;
+  const data = `${enc({ typ: 'JWT', alg: 'ES256' })}.${enc({ aud: new URL(endpoint).origin, exp: at + 12 * 3600, sub: 'mailto:bringmove.de@gmail.com' })}`;
   const sig = nc.sign('sha256', Buffer.from(data), { key, dsaEncoding: 'ieee-p1363' });
   return `vapid t=${data}.${b64u(sig)}, k=${publicKey}`;
 }

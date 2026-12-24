@@ -56,7 +56,7 @@ function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }
         </Card>
         {open.email && <><EmailVerifyHint me={me} /><ChangeEmail /></>}
         {open.phone && <PhoneConfirm me={me} />}
-        <T size={14} color={C.muted}>So sind bei BringMove nur echte Personen unterwegs. Keine Mail da? Schau auch im Spam-Ordner nach. Bei Problemen schreib uns an bringmove@gmail.com.</T>
+        <T size={14} color={C.muted}>So sind bei BringMove nur echte Personen unterwegs. Keine Mail da? Schau auch im Spam-Ordner nach. Bei Problemen schreib uns an bringmove.de@gmail.com.</T>
         <LinkBtn label="Abmelden" color={C.muted} onPress={() => void logout()} />
       </ScrollView>
     </View>

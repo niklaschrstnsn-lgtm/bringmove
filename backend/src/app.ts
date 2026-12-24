@@ -212,7 +212,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (u) run(`UPDATE users SET ${col} = ?, email_verified = 1 WHERE id = ?`, ident.sub, u.id);
     }
     if (u) {
-      if (u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
+      if (u.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove.de@gmail.com.');
       const sess = createSession(u.id, u.role, device);
       return { token: sess.token, user: me(u.id) };
     }
@@ -242,7 +242,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const u = one('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', email);
     if (!u || !verifyPassword(String(b.password ?? ''), u.password_hash)) { recordHit('login:' + email); recordHit('loginip:' + req.ip); fail(401, 'invalid_login', 'E-Mail oder Passwort ist falsch.'); }
     clearHits('login:' + email);
-    if (u!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove@gmail.com.');
+    if (u!.blocked_at) fail(403, 'blocked', 'Dein Konto ist gesperrt. Bitte wende dich an bringmove.de@gmail.com.');
     const s = createSession(u!.id, u!.role, str(b, 'device', { optional: true, max: 80 }));
     return { token: s.token, user: me(u!.id) };
   });

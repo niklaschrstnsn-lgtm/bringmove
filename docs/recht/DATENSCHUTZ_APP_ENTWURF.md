@@ -11,7 +11,7 @@ Stand: [DATUM DER FREIGABE]. Gilt für bringmove.de, die Warteliste und die App 
 
 #### 1. Verantwortlicher
 
-Niklas Wolfhard Christensen, BringMove (Einzelunternehmen), Heidelberger Straße 103, 64285 Darmstadt, bringmove@gmail.com. Ein Datenschutzbeauftragter ist nicht benannt. **[PRÜFEN: Pflicht wegen Ausweisprüfung?]**
+Niklas Wolfhard Christensen, BringMove (Einzelunternehmen), Heidelberger Straße 103, 64285 Darmstadt, bringmove.de@gmail.com. Ein Datenschutzbeauftragter ist nicht benannt. **[PRÜFEN: Pflicht wegen Ausweisprüfung?]**
 
 #### 2. Aufruf von Website und App
 

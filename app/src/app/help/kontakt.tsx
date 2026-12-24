@@ -23,7 +23,7 @@ export default function HelpContact() {
 
   if (!token) return (
     <HelpScreen title="Kontakt aufnehmen" sub={sub}>
-      <HelpNote icon="user" title="Bitte melde dich an" text="Damit wir dir antworten können, brauchst du ein BringMove-Konto. Du kannst uns auch per E-Mail an bringmove@gmail.com schreiben." />
+      <HelpNote icon="user" title="Bitte melde dich an" text="Damit wir dir antworten können, brauchst du ein BringMove-Konto. Du kannst uns auch per E-Mail an bringmove.de@gmail.com schreiben." />
       <Button label="Anmelden" onPress={() => router.push('/login')} />
       <Button label="Zurück" kind="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/help'))} />
     </HelpScreen>

@@ -55,4 +55,4 @@ BringMove ist eine Transport-Plattform für Darmstadt. Wer etwas gekauft hat (Kl
 - Beispiele bisheriger App- oder Web-Projekte (Portfolio)
 - Wann du anfangen kannst
 
-Kontakt: bringmove@gmail.com
+Kontakt: bringmove.de@gmail.com

@@ -20,7 +20,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 - **ChatGPT** übernimmt für ihn Projektleitung und Prüfung. Er fügt dessen Texte oft in den Chat ein. Widersprechen sie Beschlüssen oder dem Code, das offen sagen.
 - **Bilder:** fertigen ChatGPT-Bild-Prompt schreiben (Format, Motiv, Licht, Farben Königsblau #1353D4 / Orange #FF7A00 / Weiß; keine Logos, Schrift, Marken, Wasserzeichen). Er schickt das Bild zurück. KI-Bilder erfinden in Darmstadt gern Gebäude, das prüfen.
 - **Keine Fake-Daten**, keine Testkonten.
-- **Sicherheit:** Keine Geheimnisse in Chat oder Repo, Werte trägt er selbst in Render ein. `JWT_SECRET`, `PAYOUT_ENCRYPTION_KEY` und `ADMIN_KEY` nie selbst ändern. Seine private E-Mail-Adresse nirgends nach außen geben, öffentlich ist bringmove@gmail.com.
+- **Sicherheit:** Keine Geheimnisse in Chat oder Repo, Werte trägt er selbst in Render ein. `JWT_SECRET`, `PAYOUT_ENCRYPTION_KEY` und `ADMIN_KEY` nie selbst ändern. Seine private E-Mail-Adresse nirgends nach außen geben, öffentlich ist bringmove.de@gmail.com.
 - **Kostenpflichtige Werkzeuge** (z. B. aicut) nur nach Kostenangebot und ausdrücklichem Ja.
 - **KI in der App** erst nach dem Codewort des Eigentümers, siehe `CLAUDE.md` und `docs/VERSCHMELZEN.md`. **Empfehlungsprogramm** ist vollständig entfernt und wird nicht neu gebaut.
 

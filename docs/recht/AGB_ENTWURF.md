@@ -10,7 +10,7 @@ Ungeprüfter Arbeitsentwurf: Beide Texte gelten erst, wenn Anwalt und Steuerbera
 | Punkt | Stand |
 | --- | --- |
 | Betreiber | Niklas Wolfhard Christensen, BringMove (Einzelunternehmen), Heidelberger Straße 103, 64285 Darmstadt |
-| Kontakt | bringmove@gmail.com, +49 176 76819536 |
+| Kontakt | bringmove.de@gmail.com, +49 176 76819536 |
 | Register, USt-IdNr. | kein Handelsregister, noch keine USt-IdNr. |
 | Gewerbe | seit 08.12.2026 als „IT-Dienstleistungen und Softwareentwicklung“ angemeldet, Vermittlung von Transporten noch ergänzen |
 | Hosting und Datenbank | Render (USA), Server in Frankfurt am Main, Datenbank auf demselben Server |
@@ -49,7 +49,7 @@ Stand: [DATUM DER FREIGABE], Fassung 1
 
 #### § 1 Anbieter und Geltung
 
-1. Diese Bedingungen gelten für die Nutzung von BringMove unter bringmove.de und bringmove.de/app. Anbieter ist Niklas Wolfhard Christensen, BringMove (Einzelunternehmen), Heidelberger Straße 103, 64285 Darmstadt, bringmove@gmail.com („BringMove“, „wir“).
+1. Diese Bedingungen gelten für die Nutzung von BringMove unter bringmove.de und bringmove.de/app. Anbieter ist Niklas Wolfhard Christensen, BringMove (Einzelunternehmen), Heidelberger Straße 103, 64285 Darmstadt, bringmove.de@gmail.com („BringMove“, „wir“).
 2. **Auftraggeber** ist, wer einen Transport anfragt oder bucht. **Kurier** ist, wer Transporte anbietet: Privatpersonen, Gewerbetreibende und Transportunternehmen mit ihren Teamkurieren.
 3. Abweichende Bedingungen von Nutzern gelten nur, wenn wir ihnen ausdrücklich zustimmen.
 4. Der Marktplatz ist noch nicht verfügbar. Vor seinem Start ergänzen wir diese Bedingungen.
@@ -83,7 +83,7 @@ Stand: [DATUM DER FREIGABE], Fassung 1
 
 1. Nutzer, Aufträge und Inhalte kannst du über „Melden“ in der App oder per E-Mail melden. Wir bestätigen den Eingang, prüfen sorgfältig und teilen dir das Ergebnis mit.
 2. Bei Verstößen gegen Gesetze oder diese Bedingungen können wir Inhalte entfernen, Funktionen einschränken oder Konten sperren. Dabei berücksichtigen wir Schwere, Häufigkeit und deine Interessen. Entscheidungen treffen Menschen.
-3. Betroffene erhalten eine Begründung und können ihr per E-Mail an bringmove@gmail.com widersprechen. Über den Widerspruch entscheiden wir erneut.
+3. Betroffene erhalten eine Begründung und können ihr per E-Mail an bringmove.de@gmail.com widersprechen. Über den Widerspruch entscheiden wir erneut.
 4. Dass ein Kurier Aufträge ablehnt oder keine Angebote abgibt, ist nie ein Grund für eine Einschränkung.
 
 #### § 7 Haftung von BringMove
