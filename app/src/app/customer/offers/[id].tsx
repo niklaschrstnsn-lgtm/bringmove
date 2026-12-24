@@ -12,6 +12,8 @@ import { Glyph, IconFill } from '@/components/Icon';
 import { CHECKED_TEXT, useFees } from '@/lib/fees';
 import { ContactCheck, contactOpen } from '@/components/ContactCheck';
 import { useMe } from '@/lib/session';
+import { BookingSoon } from '@/components/BookingSoon';
+import { useBookingOpen } from '@/lib/booking';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
 import { post, type Offer } from '@/lib/api';
 import { money, rating, helpersIncl } from '@/lib/format';
@@ -24,6 +26,7 @@ export default function Offers() {
   const { run, busy } = useAction();
   const fees = useFees();
   const me = useMe();
+  const open = useBookingOpen();
   const locked = contactOpen(me); // Buchen erst mit bestätigter E-Mail und Handynummer
   const [chosen, setChosen] = useState<Offer | null>(null);
   // „Annehmen“ in der Push-Mitteilung: genau dieses Angebot mit Bestätigung öffnen (einmal)
@@ -75,8 +78,8 @@ export default function Offers() {
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
-        {locked ? <ContactCheck me={me} what="zu buchen" onOpen={() => setPick(null)} /> : <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
+        {!open ? <BookingSoon text="Angebote annehmen kannst du, sobald wir starten." /> : locked ? <ContactCheck me={me} what="zu buchen" onOpen={() => setPick(null)} /> : <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked || !open} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <CarryLine wanted={pick.carryWanted} pledge={pick.carryTo} />

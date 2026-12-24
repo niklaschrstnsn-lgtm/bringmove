@@ -114,6 +114,8 @@ export type Me = {
   termsRequired?: boolean;
   /** Läden und Abos für dieses Konto sichtbar (live nur für Vorschau-Konten) */
   shops?: boolean;
+  /** Anfragen, anbieten und buchen erlaubt? false = Buchungssperre bis zum Start (lib/booking.ts) */
+  booking?: boolean;
   /** Eingangssperre: noch offene Bestätigungen (ContactGate); null = Konto darf in die App */
   contactOpen?: { email: boolean; phone: boolean } | null;
   /** Profilbild (alle Konten), sonst null */

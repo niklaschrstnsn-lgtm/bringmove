@@ -1,6 +1,8 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
 import { SIZE_SHORT, comesWith } from '@/components/ListingCard';
 import { ContactCheck } from '@/components/ContactCheck';
+import { BookingSoon } from '@/components/BookingSoon';
+import { useBookingOpen } from '@/lib/booking';
 import { ContractNotice } from '@/components/ContractNotice';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { useEffect, useState } from 'react';
@@ -119,6 +121,7 @@ const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? {
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
 function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, store }: { store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
+  const bookingOpen = useBookingOpen();
   const home = me?.homeAddress;
   // Geschäfte → Kunden: freigegebenes Händlerprofil (Geschäftsadresse übernehmen, an einen Empfänger liefern)
   const biz = useQuery({ queryKey: ['market-business'], queryFn: () => get<BusinessOwn>('/market/business'), enabled: !!token, retry: false });
@@ -259,6 +262,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
     if (Object.keys(e).length) { setShowErr(true); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
+    if (!bookingOpen) { if (canKeep) await keep(); return; } // Buchungssperre: vorbereiten ja, veröffentlichen erst zum Start
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
     if (me && me.registration.done < me.registration.steps) { await saveDraft(r); if (saved) await dropDraft(saved.id); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
@@ -293,14 +297,15 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   );
 
   const carry = carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator });
-  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
+  const label = step < 4 ? 'Weiter' : !bookingOpen ? (canKeep ? saved ? 'Änderungen speichern' : 'Als Entwurf speichern' : 'Buchen startet bald') : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name} · {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, {SIZE_SHORT[listing.maxSize]}.</T>{listing.mode !== 'car' && <T w="semibold" size={14} color={C.navy}>{comesWith(listing)}</T>}</Soft>;
   return (
     <Screen key={step} header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
-      footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
+      footer={<>{step === 4 && listing && !!token && bookingOpen && <WithdrawalCheck on={consent} onChange={setConsent} />}
+        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && (bookingOpen ? !!listing && (tooMuch || (!!token && !consent)) : !canKeep)} /></>}>
       {Stepper}
       {directBanner}
+      {(step === 1 || step === 4) && <BookingSoon text={canKeep ? 'Fülle deine Anfrage schon aus und speichere sie als Entwurf. Veröffentlichen kannst du sie zum Start.' : 'Diese Buchung kannst du abschließen, sobald wir starten.'} />}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
       {step === 1 && <>
         <StepTitle t={purchase ? 'Gegenstand' : 'Was soll transportiert werden?'} s={purchase ? 'Das holt der Kurier für dich ab.' : undefined} />

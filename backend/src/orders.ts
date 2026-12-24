@@ -1,5 +1,6 @@
 /* Auftrags-Logik: Status-Maschine, Angebote, Codes, Verspätung, Stornierung, Bewertung */
 import { phoneExempt } from './terms.ts';
+import { assertBooking } from './booking.ts';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { assertNoContact } from './contact.ts';
 import { config } from './config.ts';
@@ -268,6 +269,7 @@ export function estimateFor(b: Record<string, any>, serviceCents: number) {
 }
 
 export function createOrder(auth: Auth, b: Record<string, any>) {
+  assertBooking(auth.userId, b.listingId ? one('SELECT driver_id FROM listings WHERE id = ?', String(b.listingId))?.driver_id : null);
   // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
   const u = one('SELECT email, phone_verified FROM users WHERE id = ?', auth.userId)!;
   if (config.contactCheck && !u.phone_verified && !phoneExempt(u.email)) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
@@ -349,11 +351,13 @@ export function requireWithdrawalConsent(b: Record<string, any> | undefined) {
 export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Record<string, any> = {}) {
   const o = getOrder(orderId);
   if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  assertBooking(auth.userId);
   requireWithdrawalConsent(b);
   if (o.status !== 'open') fail(409, 'state', 'Für diese Anfrage wurde bereits ein Angebot angenommen.');
   assertExpressAccept(orderId);
   const f = one(`SELECT * FROM offers WHERE id = ? AND order_id = ?`, offerId, orderId);
   if (!f || f.status !== 'pending') fail(409, 'offer_gone', 'Dieses Angebot ist nicht mehr verfügbar.');
+  assertBooking(auth.userId, f!.driver_id);
   const d = driverRow(f!.driver_id)!;
   // Fahrzeugwechsel oder Sperre: nicht mit einem ungeprüften Fahrzeug buchen; das Angebot gilt nach der Prüfung wieder
   if (d.verification !== 'verified') fail(409, 'driver_check', 'Dieser Kurier wird gerade neu geprüft. Bitte wähle ein anderes Angebot oder versuche es später noch einmal.');
@@ -413,6 +417,7 @@ function directForDriver(auth: Auth, orderId: string) {
 export function acceptDirect(auth: Auth, orderId: string) {
   assertCanWork(auth.userId, false); assertIdentity(auth.userId);
   const o = directForDriver(auth, orderId);
+  assertBooking(auth.userId, o.customer_id);
   if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt. Lehne die Buchung ab oder schreib dem Kunden.');
   const l = one('SELECT price_cents, title FROM listings WHERE id = ?', o.listing_id)!;
   const mode = listingMode(o.listing_id).mode;
@@ -576,6 +581,7 @@ export function makeOffer(auth: Auth, orderId: string, b: Record<string, any>) {
   if (o.status !== 'open') fail(409, 'state', 'Dieser Auftrag ist nicht mehr verfügbar.');
   assertExpressOffer(orderId);
   if (o.customer_id === auth.userId) fail(403, 'forbidden', 'Eigene Anfragen können nicht angeboten werden.');
+  assertBooking(auth.userId, o.customer_id);
   if (slotTaken(auth.userId, o.win_date, o.win_slot, o.id)) fail(409, 'busy', 'Zu diesem Zeitfenster hast du schon eine Lieferfahrt.');
   const fits = fittingModes(driverRow(auth.userId)!, o, tripKm(o));
   if (!fits.length) fail(409, 'mode_mismatch', 'Dieser Auftrag passt nicht zu deiner Transportart oder deinem Fahrzeug.');

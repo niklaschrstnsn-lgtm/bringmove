@@ -14,6 +14,7 @@ Object.assign(g.process.env, {
   CONTACT_CHECK: g.localStorage?.getItem('bringmove.preview.contact') === '1' ? 'on' : 'off',
   DB_PATH: ':memory:', UPLOAD_DIR: 'uploads', PUBLIC_URL: 'demo:', JWT_SECRET: 'bringmove-demo-secret',
   SHOP_PLAN_PRICES: g.__BM_SHOP_PRICES ?? g.localStorage?.getItem('bringmove.preview.shopprices') ?? '', // Laden-Abos: ohne Angabe „Preis noch offen“
+  BOOKINGS: g.localStorage?.getItem('bringmove.preview.booking') === '0' ? 'closed' : 'open', // Buchungssperre ansehen: bringmove.preview.booking = 0
   // Angaben zum Geschäft sofort freigeben (keine Konsole in der Demo); Klicktests prüfen die Wartezeit mit bringmove.preview.business = manual
   AUTO_APPROVE_BUSINESS: g.localStorage?.getItem('bringmove.preview.business') === 'manual' ? 'false' : 'true',
   AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',

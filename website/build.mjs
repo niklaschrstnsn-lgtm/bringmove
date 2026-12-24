@@ -23,6 +23,8 @@ const WAITLIST = process.env.LAUNCH_MODE === 'waitlist';
 /* LAUNCH_MODE=open: App für alle offen, aber noch ohne AGB und nur mit Testzahlung (Entscheidung Eigentümer 22.12.2026).
  * {{#testpay}}…{{/testpay}} erscheint nur in diesem Modus – Kunden und Kuriere dürfen nicht über die Bezahlung getäuscht werden. */
 const OPEN = process.env.LAUNCH_MODE === 'open';
+/* Buchungssperre (backend/src/booking.ts): {{#soon}}Text solange Buchen gesperrt ist{{/soon}}, {{bookCta}} passt sich an. Nach dem Umstellen von BOOKINGS neu bauen */
+const SOON = OPEN && process.env.BOOKINGS !== 'open';
 const NO_TERMS = WAITLIST || OPEN;
 const todos = [];
 
@@ -187,6 +189,7 @@ const vars = {
   storeBadgesLight: storeBadges('store--light'),
   appState: appsLive ? 'live' : 'soon',
   webApp: config.webApp || '/#app',
+  bookCta: SOON ? 'App schon ansehen' : 'Jetzt Lieferung buchen',
   webAppRegisterDriver: config.webApp ? `${config.webApp}register?role=driver` : '#anmelden',
   webAppRegisterCompany: config.webApp ? `${config.webApp}register?role=company` : '/fahrer/?rolle=company#anmelden',
   contactEmail: config.contact.email
@@ -208,6 +211,7 @@ function render(html, page) {
   for (let i = 0; i < 4; i++) html = html.replace(/\{\{> ([\w-]+)\}\}/g, (_, n) => partial(n));
   // Vorstart-Texte: {{#waitlist}}Text im Vorstart{{else}}Text ab App-Start{{/waitlist}}
   html = html.replace(/\{\{#waitlist\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/waitlist\}\}/g, (_, w, l) => WAITLIST ? w : l);
+  html = html.replace(/\{\{#soon\}\}([\s\S]*?)\{\{\/soon\}\}/g, (_, t) => SOON ? t : '');
   html = html.replace(/\{\{#testpay\}\}([\s\S]*?)\{\{\/testpay\}\}/g, (_, t) => OPEN ? t : '');
   html = html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in page ? page[k] : k in vars ? vars[k] : (() => { throw new Error(`Unbekannte Variable ${m} in ${page.path}`); })()));
   html = html.replace(/<bm-photo ([^>]*)><\/bm-photo>/g, (_, a) => photo(attrs(a)));

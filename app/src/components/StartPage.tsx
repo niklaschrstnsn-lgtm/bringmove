@@ -6,6 +6,7 @@
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
+import { useBookingOpen } from '@/lib/booking';
 import { useCallback, useState } from 'react';
 import { Image, Platform, Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -27,7 +28,7 @@ const NAVY = '10,30,92'; // C.navy
 const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
 
 export function StartPage() {
-  const { draft } = useSession();
+  const { draft } = useSession(), bookingOpen = useBookingOpen();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
@@ -76,7 +77,7 @@ export function StartPage() {
             <View style={{ backgroundColor: light ? C.soft : 'rgba(255,255,255,0.14)', borderRadius: 18, padding: 12, gap: 6 }}>
               <T w="bold" size={15} color={fg} center>Deine Anfrage „{draft.title || 'Dein Gegenstand'}“ ist gespeichert</T>
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
-                <Pressable onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} accessibilityRole="button" hitSlop={8}><T w="bold" size={14.5} color={light ? C.blue : C.accent}>Anmelden und veröffentlichen</T></Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} accessibilityRole="button" hitSlop={8}><T w="bold" size={14.5} color={light ? C.blue : C.accent}>{bookingOpen ? 'Anmelden und veröffentlichen' : 'Anmelden'}</T></Pressable>
                 <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { step: '4' } })} accessibilityRole="button" hitSlop={8}><T w="semibold" size={14.5} color={fg} style={{ textDecorationLine: 'underline' }}>Weiter bearbeiten</T></Pressable>
               </View>
             </View>

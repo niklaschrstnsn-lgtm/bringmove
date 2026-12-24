@@ -1,5 +1,6 @@
 /* Kurier-Startseite (Entwurf des Eigentümers 21.12.2026): Kopf mit Bild, Online-Schalter, neue Aufträge, Sicherheit, Übersicht –
  * dazu Prüfstatus, Direktbuchungen, geplante und aktive Fahrt, Verdienst, Festpreis-Angebote */
+import { BookingSoon } from '@/components/BookingSoon';
 import { useOtherJobs } from '@/components/MarketState';
 import { type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -172,6 +173,7 @@ export default function DriverHome() {
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
+    <BookingSoon courier />
     {me && <LimitNotice me={me} />}{me && <IdentityNotice me={me} />}
     {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben und Geld zu bekommen" />}
     <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
@@ -189,7 +191,7 @@ export default function DriverHome() {
     </Screen>
   );
   if (!d) return <Screen header={header}><View /></Screen>;
-  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch und gib bei Auto dein Fahrzeug an. Danach prüft unser Team deine Angaben.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
+  if (d.verification === 'incomplete') return <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<BookingSoon courier text="Du kannst dich schon jetzt prüfen lassen. Angebote abgeben kannst du zum Start." /><Task icon="id" title="Unterlagen einreichen" text={me?.accountType === 'company' ? 'Reiche Firmendaten, Gewerbenachweis, Ausweis des Ansprechpartners und Fahrzeugdaten ein, um dein Unternehmen prüfen zu lassen.' : 'Lade Ausweis und Live-Selfie hoch und gib bei Auto dein Fahrzeug an. Danach prüft unser Team deine Angaben.'}><Button label="Jetzt starten" onPress={() => router.push('/driver/onboarding')} style={{ marginTop: 8 }} /></Task><TrustCard title="Sicher & zuverlässig" /></Home>;
   if (d.verification === 'rejected') return (
     <Screen header={header}><View style={{ alignItems: 'center', gap: 18, paddingTop: 16 }}><IconFill name="info" size={104} color={C.slate} /><T w="bold" size={25} color={C.navy} center>Deine Kurierprüfung{'\n'}wurde nicht bestätigt</T>
       <Soft style={{ alignSelf: 'stretch' }}><T center size={16}>Grund: {d.rejectReason}</T></Soft><T center size={17}>Du kannst deine Unterlagen{'\n'}einmal erneut einreichen.</T>
@@ -202,7 +204,7 @@ export default function DriverHome() {
       {d.caseId && <Button label="Fall ansehen" onPress={() => router.push(`/case/${d.caseId}`)} />}<LinkBtn label="Hilfe kontaktieren" onPress={() => router.push('/help')} /></View></Screen>
   );
   if (d.verification === 'pending') return (
-    <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}
+    <Home>{locked('Online gehen ist nach erfolgreicher Prüfung möglich.')}<BookingSoon courier text="Deine Prüfung machen wir schon jetzt. Angebote abgeben kannst du zum Start." />
       <Card padded style={{ borderWidth: 2, borderColor: C.blue, gap: 10 }}>
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="clock" size={30} color={C.blue} /><T w="bold" size={18} color={C.navy}>Deine Prüfung läuft</T></View>
         <T>{`Wir prüfen gerade deinen Ausweis${d.checks.vehicle ? ',' : ' und'} dein Selfie${d.checks.vehicle ? ' und deine Fahrzeugdaten' : ''}.`} Das dauert meist <T w="bold">1–2 Werktage</T>.</T>

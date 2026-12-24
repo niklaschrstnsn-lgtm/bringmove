@@ -13,6 +13,7 @@ import { Glyph, type IconName } from './Icon';
 import { Soon } from './Soon';
 import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
+import { BookingSoon } from './BookingSoon';
 import { RunningOrders } from './Start';
 import { HOME_BG, HomeHero, HomeSheet, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
@@ -192,6 +193,7 @@ export function CustomerHome() {
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
       <HomeHero greeting={`Hallo ${me.firstName}!`} title={'Transport einfach.\nSicher. Schnell.'} sub="In Darmstadt und Umgebung" role="customer" />
       <HomeSheet>
+        <BookingSoon />
         <DraftCard />
 
         {me.registration.done < me.registration.steps && (

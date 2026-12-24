@@ -13,6 +13,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4300 + Math.floor(Math.random() * 500);
 const BASE = `http://localhost:${PORT}`;
 const WAITLIST = process.env.LAUNCH_MODE === 'waitlist'; // Vorstart: bundesweite Warteliste, keine AGB
+const SOON = process.env.LAUNCH_MODE === 'open' && process.env.BOOKINGS !== 'open'; // Buchungssperre
 const OPEN = process.env.LAUNCH_MODE === 'open'; // App für alle offen, ohne AGB, mit Testzahlung
 const SHOTS = join(ROOT, 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
@@ -98,13 +99,15 @@ try {
   if (OPEN) await t('Offen für alle: App-Knöpfe statt Warteliste, Testzahlung klar benannt, keine AGB', async () => {
     const { page, ctx } = await open('/', { ...devices['Pixel 7'] });
     assert.equal(await page.locator('[data-cta="hero_app"]').getAttribute('href'), '/app/');
-    assert.match(await page.textContent('[data-cta="hero_app"]'), /Jetzt Lieferung buchen/);
+    assert.match(await page.textContent('[data-cta="hero_app"]'), SOON ? /App schon ansehen/ : /Jetzt Lieferung buchen/);
+    assert.equal(await page.locator('.hero-soon', { hasText: 'Buchen startet bald' }).count(), SOON ? 1 : 0);
     assert.ok(await page.locator('.hero-test', { hasText: 'kein echtes Geld' }).isVisible());
     assert.equal(await page.locator('header', { hasText: 'Warteliste' }).count(), 0);
     assert.equal(await page.locator('a[href="/agb/"]').count(), 0);
     await page.goto(BASE + '/fahrer/');
     assert.equal(await page.locator('[data-cta="driver_hero"]').getAttribute('href'), '/app/register?role=driver');
     assert.ok(await page.locator('.hero-test', { hasText: 'noch kein echtes Geld' }).isVisible());
+    assert.equal(await page.locator('.hero-soon', { hasText: 'Aufträge starten bald' }).count(), SOON ? 1 : 0);
     await page.screenshot({ path: join(SHOTS, 'offen-kurier.png') });
     await page.goto(BASE + '/datenschutz/'); await page.click('main a[href="/datenschutz/app/"]');
     assert.match(await page.textContent('h1'), /für die App/); assert.equal(await noOverflow(page), 0);
