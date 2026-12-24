@@ -24,13 +24,13 @@ export const PLANS: Record<PlanId, { name: string; rank: number; text: string; l
     limits: { articles: 1000, media: true, offers: 10, posts: 4, staff: 10, ads: 6, branches: 20, import: true, stats: 'full', rules: true } },
 };
 /** Leistungen, wie sie die App zeigt. Aus den Grenzen abgeleitet, damit nie etwas beworben wird, was es nicht gibt */
-function features(p: PlanId): string[] {
-  const l = PLANS[p].limits, n = l.articles.toLocaleString('de-DE');
-  if (p === 'free') return ['Eigenes Laden-Profil', 'Öffnungszeiten und Standort', `Bis zu ${n} Artikel`, 'Route für Kunden', 'Reservierungen zum Abholen', 'QR-Code für dein Geschäft', 'Zahl der Besucher deines Profils'];
-  if (p === 'plus') return ['Alles aus Kostenlos', `Bis zu ${n} Artikel`, 'Eigenes Logo und Titelbild', `Bis zu ${l.offers} Aktionen gleichzeitig`, `${l.posts} Neuigkeiten in 30 Tagen an deine Follower`, 'Statistik mit Routen, Artikeln und Reservierungen',
-    `Bis zu ${l.staff} Mitarbeiterzugänge`, `${l.ads} Werbeplätze in 30 Tagen, als „Anzeige“ markiert`, 'Artikelliste hochladen'];
-  return ['Alles aus Plus', `Bis zu ${n} Artikel`, `Bis zu ${l.branches} Filialen mit einem gemeinsamen Sortiment`, `Bis zu ${l.staff} Mitarbeiterzugänge`, 'Statistik je Filiale und über 12 Monate', `${l.ads} Werbeplätze in 30 Tagen`,
-    'Eigene Regeln für Abholung und Lieferung', 'Deine Fragen an den Support stehen beim Team weiter vorn'];
+function rows(p: PlanId): [icon: string, text: string][] {
+  const l = PLANS[p].limits, articles: [string, string] = ['box', `Bis zu ${l.articles.toLocaleString('de-DE')} Artikel`];
+  if (p === 'free') return [['user', 'Eigenes Laden-Profil'], ['clock', 'Öffnungszeiten und Standort'], articles, ['pin', 'Route für Kunden'], ['cal', 'Reservierungen zum Abholen'], ['qr', 'QR-Code für dein Geschäft'], ['chart', 'Zahl der Besucher deines Profils']];
+  if (p === 'plus') return [['checkCircle', 'Alles aus Kostenlos'], articles, ['image', 'Eigenes Logo und Titelbild'], ['tag', `Bis zu ${l.offers} Aktionen gleichzeitig`], ['news', `${l.posts} Neuigkeiten in 30 Tagen an deine Follower`],
+    ['chart', 'Statistik mit Routen, Artikeln und Reservierungen'], ['users', `Bis zu ${l.staff} Mitarbeiterzugänge`], ['megaphone', `${l.ads} Werbeplätze in 30 Tagen, als „Anzeige“ markiert`], ['upload', 'Artikelliste hochladen']];
+  return [['checkCircle', 'Alles aus Plus'], articles, ['store', `Bis zu ${l.branches} Filialen mit einem gemeinsamen Sortiment`], ['users', `Bis zu ${l.staff} Mitarbeiterzugänge`], ['chart', 'Statistik je Filiale und über 12 Monate'],
+    ['megaphone', `${l.ads} Werbeplätze in 30 Tagen`], ['sliders', 'Eigene Regeln für Abholung und Lieferung'], ['headset', 'Deine Fragen an den Support stehen beim Team weiter vorn']];
 }
 const isPlan = (v: unknown): v is PlanId => typeof v === 'string' && Object.hasOwn(PLANS, v);
 
@@ -47,7 +47,7 @@ export function plansOut() {
   const p = prices();
   return { bookable: bookable(), test: provider().test, plans: (Object.keys(PLANS) as PlanId[]).map(k => {
     const q = k === 'free' ? null : p?.[k];
-    return { id: k, name: PLANS[k].name, text: PLANS[k].text, features: features(k), month: k === 'free' ? 0 : q ? q.month / 100 : null, year: k === 'free' ? null : q ? q.year / 100 : null,
+    return { id: k, name: PLANS[k].name, text: PLANS[k].text, features: rows(k).map(r => r[1]), icons: rows(k).map(r => r[0]), month: k === 'free' ? 0 : q ? q.month / 100 : null, year: k === 'free' ? null : q ? q.year / 100 : null,
       saving: q && q.month * 12 > q.year ? (q.month * 12 - q.year) / 100 : null };
   }) };
 }

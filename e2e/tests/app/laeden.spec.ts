@@ -118,6 +118,10 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
   await more();
   await btn(page, 'Dein Abo').click();
   await expect(text(page, /es wird kein Geld abgebucht/)).toBeVisible();
+  // Immer ein Tarif, oben umschalten: Kostenlos ist aktuell, Business zeigt eigene Leistungen
+  await btn(page, 'Kostenlos').click(); await expect(text(page, 'Dein aktueller Tarif')).toBeVisible(); await expect(text(page, 'Bis zu 10 Artikel')).toBeVisible();
+  await btn(page, 'Business').click(); await expect(btn(page, 'Business wählen')).toBeVisible(); await expect(text(page, /oder 200\s€ im Jahr/)).toBeVisible();
+  await btn(page, 'Plus').click(); await expect(text(page, 'Bis zu 10 Artikel')).toHaveCount(0);
   await btn(page, 'Jährlich').click(); await expect(text(page, /20,00\s€ weniger im Jahr/)).toBeVisible();
   await btn(page, 'Monatlich').click(); await btn(page, 'Plus wählen').click();
   await expect(text(page, 'Heute zu zahlen')).toBeVisible();
@@ -155,7 +159,8 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
   await more(); await btn(page, 'Statistik').click(); await expect(text(page, 'Davon abgeholt')).toBeVisible();
 
   // Kündigen und zurücknehmen
-  await more(); await btn(page, 'Dein Abo').click(); await btn(page, 'Abo kündigen').click(); await btn(page, 'Jetzt kündigen').click();
+  await more(); await btn(page, 'Dein Abo').click(); await btn(page, 'Kostenlos').click(); await expect(btn(page, 'Zu Kostenlos wechseln')).toBeVisible();
+  await btn(page, 'Plus').click(); await btn(page, 'Abo kündigen').click(); await btn(page, 'Jetzt kündigen').click();
   await expect(text(page, /Gekündigt\. Läuft noch bis zum/)).toBeVisible();
   await btn(page, 'Plus weiterlaufen lassen').click(); await btn(page, 'Abo behalten').click();
   await expect(text(page, /Verlängert sich am/)).toBeVisible();
