@@ -107,8 +107,15 @@ test('Händlerprofil: Team prüft Pflichtangaben und gibt frei – Inserate ersc
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await expect(page.getByText('Händler in Prüfung', { exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
+  // Wartende Händler zählen im Menü mit, die Kachel führt direkt in die Händlerliste
+  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).locator('.badge-n')).toBeVisible();
+  await page.getByRole('link', { name: /Händler in Prüfung/ }).click();
+  await expect(page).toHaveURL(/#\/market\/business$/);
+  await expect(page.getByRole('button', { name: 'Händler', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Zurück kommt man auch über Menü und Reiter dorthin; die Liste beginnt wieder bei „In Prüfung“
+  await page.getByRole('button', { name: 'Freigegeben', exact: true }).click();
+  await page.getByRole('button', { name: 'Streitfälle', exact: true }).click();
+  await expect(page).toHaveURL(/#\/market\/disputes$/);
   await page.getByRole('button', { name: 'Händler', exact: true }).click();
   const card = page.locator('.card', { hasText: 'Holzwerkstatt E2E' });
   await expect(card.getByText('Kleinunternehmer (§ 19 UStG)')).toBeVisible();

@@ -28,11 +28,14 @@ test('Cockpit: Kennzahlen, Aufgaben und Ereignisse; nur mit Statistik-Recht', as
   const oid = insertDeliveredOrder(testAccountId(0), testAccountId(1), { title: 'Kommode', priceCents: 3000, stars: 5, daysAgo: 2 });
   run('UPDATE orders SET fee_cents = 300, service_cents = 200 WHERE id = ?', oid);
   run(`UPDATE drivers SET verification = 'pending' WHERE user_id = ?`, testAccountId(2));
+  run(`INSERT INTO business_sellers (user_id, company_name, legal_form, street, zip, city, email, phone, representative, withdrawal, status, submitted_at, created_at)
+    VALUES (?, 'Laden Test', 'Einzelunternehmen', 'Weg 1', '64283', 'Darmstadt', 'laden@test.de', '06151 123456', 'Kim Test', 'Widerruf', 'pending', 1, 1)`, testAccountId(0));
   const c = (await call('GET', '/staff/cockpit', owner)).body;
   assert.equal(c.week.delivered, 1); assert.equal(c.week.gmvCents, 3200); assert.equal(c.week.earningsCents, 500);
   assert.equal(c.today.delivered, 0);
   assert.equal(c.week.newCustomers, 1);
   assert.ok(c.todo.some((x: any) => x.label === 'Fahrer warten auf Prüfung' && x.n === 1 && x.href === '#/verify'));
+  assert.ok(c.todo.some((x: any) => x.label === 'Händler in Prüfung' && x.n === 1 && x.href === '#/market/business'));
   assert.ok(c.todo.some((x: any) => x.href === '#/konto' && x.hint), 'Hinweis: Zwei-Faktor-Anmeldung einschalten');
   assert.ok(c.feed.some((e: any) => e.text.startsWith('Zugestellt: Kommode')));
   assert.ok(c.feed.some((e: any) => e.text.startsWith('Neuer Kunde:')));
