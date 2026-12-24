@@ -30,6 +30,10 @@ services:
       - { key: PHONE_EXEMPT_EMAILS, sync: false }
       # Läden und Abos live nur für diese Konten sichtbar (leer = Konten aus PHONE_EXEMPT_EMAILS; SHOPS=off = ganz aus)
       - { key: SHOPS_PREVIEW_EMAILS, sync: false }
+      # Buchungssperre: leer = nur freigegebene Konten können anfragen, anbieten und buchen; „open“ = für alle (erst mit echten Zahlungen und AGB)
+      - { key: BOOKINGS, sync: false }
+      # Weitere Konten, die trotz Sperre buchen dürfen (die aus PHONE_EXEMPT_EMAILS und SHOPS_PREVIEW_EMAILS dürfen es ohnehin)
+      - { key: BOOKING_EMAILS, sync: false }
       # Preise der Laden-Abos in Cent, siehe backend/.env.example (leer = Preis noch offen)
       - { key: SHOP_PLAN_PRICES, sync: false }
       # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)

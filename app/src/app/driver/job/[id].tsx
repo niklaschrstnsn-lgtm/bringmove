@@ -1,3 +1,5 @@
+import { BookingSoon } from '@/components/BookingSoon';
+import { useBookingOpen } from '@/lib/booking';
 import { DetailRows } from '@/components/RequestDetails';
 import { useState } from 'react';
 import { ContractNotice } from '@/components/ContractNotice';
@@ -55,12 +57,13 @@ function JobBody({ o }: { o: Order }) {
   const taken = o.status !== 'open';
   const limit = me?.driver?.privateLimit ?? null; // privat ohne Gewerbe (components/PrivateLimit.tsx)
   const full = !taken && !pending && !!limit?.reached;
+  const open = useBookingOpen(); // Buchungssperre: ansehen und zurückziehen ja, anbieten nein
   const blocked = !taken && !pending ? o.fitWhy ?? null : null; // ansehen ja, anbieten nein
   const p = price;
   if (o.direct?.waiting && !taken) return <DirectBooking o={o} />;
   return (
     <Screen header={<HeaderSub title="Auftrag" />}
-      footer={!taken && online && !blocked && !full ? <>
+      footer={!open ? pending && !taken ? <LinkBtn label="Angebot zurückziehen" onPress={() => setWithdraw(true)} /> : undefined : !taken && online && !blocked && !full ? <>
         <ContractNotice variant="offer" />
         {!counter && wish != null ? <>
           <Button label={pending && mine?.kind === 'accept' ? 'Angaben aktualisieren' : `Auftrag annehmen (${money(wish)})`} loading={busy} onPress={() => send({ accept: true }, { title: pending ? 'Angebot aktualisiert' : 'Auftrag angenommen', text: `Zum Wunschpreis von ${money(wish)} · Der Kunde bestätigt die Buchung.` })} />
@@ -100,12 +103,13 @@ function JobBody({ o }: { o: Order }) {
         </>}
         {o.customer && !o.assignedTo && <Button label="Zur Lieferfahrt" onPress={() => router.push('/driver/ride')} />}
       </> : <>
+        <BookingSoon courier />
         {!!blocked && <CannotOffer why={blocked} />}
         {full && !blocked && me && <LimitNotice me={me} />}
         {me && !me.employer && !blocked && <ContactCheck me={me} what="Angebote abzugeben" />}
         {pending && <Soft style={{ gap: 6 }}><Chip label="Angebot abgegeben" dot /><T>{mine!.kind === 'accept' ? 'Zum Wunschpreis angenommen: ' : 'Dein Angebot: '}<T w="bold">{money(mine!.price)}</T>{mine!.helpers ? ` ${helpersIncl(mine!.helpers)}` : ''} · {ago(mine!.at)}</T><T size={13} color={C.muted}>Der Kunde vergleicht die Angebote. Du wirst benachrichtigt.</T></Soft>}
         {mine && ['rejected', 'expired'].includes(mine.status) && <Info tone="grey">Für diesen Auftrag kannst du kein Angebot mehr abgeben.</Info>}
-        {blocked || full ? null : !online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
+        {blocked || full || !open ? null : !online ? <><Info>Du bist offline. Geh online, um ein Angebot abzugeben.</Info><Button label="Online gehen" loading={busy} onPress={() => run(() => post('/driver/online', { online: true }), { title: 'Du bist online' })} /></> : <>
           {wish != null && <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={17} color={C.navy}>Wunschpreis des Kunden</T><T w="bold" size={24} color={C.navy}>{money(wish)}</T></View>
             {!counter && <PayoutBreakdown price={wish} />}
@@ -150,13 +154,15 @@ export function AdButton({ o }: { o: Order }) {
 /** Direktbuchung über eines deiner Angebote: zum Festpreis bestätigen oder ablehnen */
 function DirectBooking({ o }: { o: Order }) {
   const { run, busy } = useAction();
+  const open = useBookingOpen();
   const [decline, setDecline] = useState(false), [reason, setReason] = useState('');
   return (
     <Screen header={<HeaderSub title="Direktbuchung" />}
-      footer={<><Button label={`Zum Festpreis ${money(o.direct!.price)} bestätigen`} loading={busy} disabled={!!o.fitWhy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/accept`), { title: 'Buchung bestätigt', text: 'Der Kunde wird informiert. Die genaue Adresse ist jetzt freigegeben.' })) router.replace('/driver/ride'); }} />
+      footer={<><Button label={`Zum Festpreis ${money(o.direct!.price)} bestätigen`} loading={busy} disabled={!!o.fitWhy || !open} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/accept`), { title: 'Buchung bestätigt', text: 'Der Kunde wird informiert. Die genaue Adresse ist jetzt freigegeben.' })) router.replace('/driver/ride'); }} />
         <LinkBtn label="Kann ich nicht übernehmen" color={C.red} onPress={() => setDecline(true)} /></>}>
       <Soft style={{ gap: 6 }}><Chip label="Direkt bei dir gebucht" tone="blue" dot /><T>Ein Kunde hat dein Angebot <T w="bold">„{o.direct!.listingTitle}“</T> zum Festpreis von <T w="bold">{money(o.direct!.price)}</T> gebucht.</T></Soft>
       {o.image && <View style={{ marginHorizontal: -20, height: 190, backgroundColor: '#F3F4F6' }}><Image source={{ uri: o.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /></View>}
+      <BookingSoon courier text="Bestätigen kannst du diese Buchung erst zum Start." />
       {!!o.fitWhy && <Info icon="alert">{`${o.fitWhy}. Bestätigen kannst du diese Buchung deshalb nicht. Lehne sie ab, dann sehen sie andere Kuriere.`}</Info>}
       <T w="bold" size={22} color={C.navy}>{o.title}</T>
       <T color={C.muted}>{o.category} · Größe {sizeName(o.size)} · {ago(o.createdAt)} gebucht</T>

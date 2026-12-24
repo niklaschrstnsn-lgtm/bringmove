@@ -42,6 +42,11 @@ export const config = {
   /** Diese Konten sehen Läden und Abos auch im Live-Betrieb (E-Mail-Adressen, mit Komma getrennt; E-Mail muss bestätigt sein). Ohne Eintrag:
    *  die Konten des Eigentümers aus PHONE_EXEMPT_EMAILS. SHOPS=off schaltet auch das ab. Nur auf Render eintragen, nie ins Repo schreiben */
   shopsPreviewEmails: env.SHOPS === 'off' ? [] : (env.SHOPS_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
+  /** Anfragen, anbieten und buchen für alle (booking.ts)? Im Live-Betrieb gesperrt, bis auf Render BOOKINGS=open steht (Eigentümer 24.12.2026) */
+  bookings: env.NODE_ENV === 'production' ? env.BOOKINGS === 'open' : env.BOOKINGS !== 'closed',
+  /** Diese Konten dürfen trotz Sperre buchen: BOOKING_EMAILS und alle, die in SHOPS_PREVIEW_EMAILS oder PHONE_EXEMPT_EMAILS stehen.
+   *  Nur auf Render eintragen, nie ins Repo schreiben */
+  bookingEmails: [env.BOOKING_EMAILS, env.SHOPS_PREVIEW_EMAILS, env.PHONE_EXEMPT_EMAILS].join(',').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   /** Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App (terms.ts contactOpen, Eigentümer 22.12.2026).
    *  Im Live-Betrieb immer an; die älteren Backend-Tests schalten nur diese Eingangssperre ab (CONTACT_GATE=off) */
   contactGate: env.NODE_ENV === 'production' || (env.CONTACT_CHECK !== 'off' && env.CONTACT_GATE !== 'off'),

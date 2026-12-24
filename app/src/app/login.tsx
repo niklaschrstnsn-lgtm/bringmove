@@ -59,7 +59,7 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
     {
       if (me.role === 'driver') { router.replace('/driver'); return; }
       if (publish && draft) {
-        if (me.contactOpen) { router.replace('/customer'); return; } // Eingangssperre; die Anfrage bleibt als Entwurf
+        if (me.booking === false || me.contactOpen) { router.replace('/customer'); return; } // Buchungssperre, Eingangssperre; die Anfrage bleibt als Entwurf
         if (me.registration.done < me.registration.steps) { router.replace('/customer/verify'); return; }
         await publishDraft(draft as Req); await saveDraft(null); await refreshAll();
         showToast({ title: 'Anfrage veröffentlicht', text: 'Kuriere in deiner Nähe werden informiert.' });

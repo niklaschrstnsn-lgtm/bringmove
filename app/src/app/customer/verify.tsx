@@ -19,12 +19,12 @@ export default function Verify() {
   async function finish() {
     await refreshAll();
     if (courier) {
-      showToast({ title: 'Handynummer bestätigt', text: me.emailVerified ? 'Du kannst jetzt Angebote abgeben.' : 'Bestätige noch deine E-Mail-Adresse.' });
+      showToast({ title: 'Handynummer bestätigt', text: me.emailVerified ? me.booking === false ? 'Zum Start kannst du Angebote abgeben.' : 'Du kannst jetzt Angebote abgeben.' : 'Bestätige noch deine E-Mail-Adresse.' });
       if (me.emailVerified) router.dismissTo('/driver');
       return;
     }
-    if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
-    else showToast({ title: 'Handynummer bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
+    if (draft && me.booking !== false) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
+    else showToast({ title: 'Handynummer bestätigt', text: me.booking === false ? 'Sobald das Buchen startet, kannst du Transporte anfragen.' : 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
     if (title || art || ad) router.push({ pathname: '/customer/request', params: ad ? { ad } : title ? { title } : { art } });
   }
