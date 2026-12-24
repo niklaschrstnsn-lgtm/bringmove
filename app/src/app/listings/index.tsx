@@ -1,4 +1,5 @@
 /* Fahrer-Angebote zum Festpreis durchsuchen (auch ohne Anmeldung) */
+import { useFees } from '@/lib/fees';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
@@ -9,6 +10,7 @@ import { C } from '@/lib/theme';
 import { get, type Listing } from '@/lib/api';
 
 export default function Listings() {
+  const { direct } = useFees();
   const [size, setSize] = useState<'' | 'XS' | 'S' | 'M' | 'L'>('');
   const q = useQuery({ queryKey: ['listings', size], queryFn: () => get<Listing[]>(`/listings${size ? `?size=${size}` : ''}`) });
   return (
@@ -19,7 +21,7 @@ export default function Listings() {
       {!q.data ? <Loading /> : q.data.length === 0
         ? <Empty icon="truck" title="Noch keine Angebote" text={size ? 'Für diese Größe gibt es gerade kein Angebot. Stell einfach eine Anfrage – Kuriere schicken dir Angebote.' : 'Gerade gibt es keine Kurier-Angebote. Stell eine Anfrage – Kuriere schicken dir Angebote.'} />
         : q.data.map(l => <ListingCard key={l.id} l={l} onPress={() => router.push(`/listings/${l.id}`)} />)}
-      <Info tone="grey">Angezeigt ist der Gesamtpreis: Lieferpreis plus Servicegebühr. Lieber Preise vergleichen? Stell eine normale Anfrage.</Info>
+      <Info tone="grey">{direct ? 'Angezeigt ist der Preis, den du direkt an den Kurier zahlst.' : 'Angezeigt ist der Gesamtpreis: Lieferpreis plus Servicegebühr.'} Lieber Preise vergleichen? Stell eine normale Anfrage.</Info>
     </Screen>
   );
 }

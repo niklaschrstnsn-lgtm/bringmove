@@ -815,6 +815,18 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE TABLE local_stats (site_id TEXT NOT NULL REFERENCES local_sites(id) ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (site_id, day, kind, source))');
     },
   },
+  {
+    // Direkt bezahlen (directpay.ts) und Abo-Bestellungen der Läden per Überweisung (planorders.ts). Nur neue Tabellen.
+    // shop_plan_orders bewusst ohne Verweis auf Laden und Konto: Rechnungen müssen auch nach einer Löschung aufbewahrt werden
+    id: '2026-12-24-03-direct-pay',
+    up: db => {
+      db.exec(`CREATE TABLE direct_payments (order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE, amount_cents INTEGER NOT NULL, due TEXT NOT NULL CHECK (due IN ('pickup','delivery')), methods TEXT NOT NULL, paid_at INTEGER, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE TABLE courier_pay_methods (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, methods TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+      db.exec(`CREATE TABLE shop_plan_orders (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, shop_id TEXT NOT NULL, user_id TEXT NOT NULL, plan TEXT NOT NULL, interval TEXT NOT NULL, kind TEXT NOT NULL, amount_cents INTEGER NOT NULL, credit_cents INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL CHECK (status IN ('open','paid','cancelled')), created_at INTEGER NOT NULL, due_at INTEGER NOT NULL, closed_at INTEGER, closed_by TEXT, invoice_no TEXT UNIQUE, invoice TEXT)`);
+      db.exec('CREATE INDEX shop_plan_orders_shop ON shop_plan_orders(shop_id, status)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

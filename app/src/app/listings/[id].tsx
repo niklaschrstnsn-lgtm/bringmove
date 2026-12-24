@@ -6,7 +6,7 @@ import { Button, Card, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, T }
 import { ProviderRow, SIZE_SHORT, areaLabel, comesWith, helpersLabel } from '@/components/ListingCard';
 import { MODE_ICON } from '@/components/Modes';
 import { C } from '@/lib/theme';
-import { useFees } from '@/lib/fees';
+import { payMethodText, useFees } from '@/lib/fees';
 import { ReportButton } from '@/components/Legal';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
@@ -36,7 +36,7 @@ export default function ListingDetail() {
       </View> : undefined}>
       {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: '#EEF1F6' }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
       <T w="bold" size={22} color={C.navy}>{l.title}</T>
-      <View style={{ gap: 2 }}><T w="bold" size={24} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{`Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
+      <View style={{ gap: 2 }}><T w="bold" size={24} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{fees.direct ? `Vom Kurier festgelegt. Du zahlst direkt an ihn (${payMethodText(l.driver?.payMethods)}), ohne Gebühren.` : `Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
       {!l.bookable && <Info tone="grey">Dieses Angebot ist gerade nicht buchbar.</Info>}
       <Card padded><ProviderRow l={l} /></Card>
       {!!l.description && <T size={16}>{l.description}</T>}

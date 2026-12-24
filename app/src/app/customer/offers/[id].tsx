@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C, R } from '@/lib/theme';
 import { Glyph, IconFill } from '@/components/Icon';
-import { CHECKED_TEXT, useFees } from '@/lib/fees';
+import { CHECKED_TEXT, payMethodText, useFees } from '@/lib/fees';
 import { ContactCheck, contactOpen } from '@/components/ContactCheck';
 import { useMe } from '@/lib/session';
 import { useAction, useOffers, useOrder } from '@/lib/hooks';
@@ -65,13 +65,14 @@ export default function Offers() {
               </View>
               {f.driver.bio ? <Pressable accessibilityRole="button" accessibilityLabel={`Profil von ${f.driver.name}`} onPress={() => router.push(`/reviews/${f.driver.id}`)}><T size={14} color={C.ink} numberOfLines={2}>„{f.driver.bio}“</T></Pressable> : null}
               <CarryLine wanted={f.carryWanted} pledge={f.carryTo} />
+              {fees.direct && <T size={14} color={C.ink}>Bezahlung: {payMethodText(f.driver.payMethods)}</T>}
               {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
               </View>
             </Card>
           ))}
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: R.card, backgroundColor: '#EDEEF3' }}><IconFill name="shield" size={32} color={C.greenDot} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Sicher & transparent</T><T size={14} color={C.navySoft}>Fotos, Codes und Bewertungen</T></View></View>
-          <Info>{`Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
+          <Info>{fees.direct ? `Das sind die Preise, die Kuriere selbst festlegen. Du zahlst sie direkt an den Kurier, dazu kommen keine Gebühren. ${CHECKED_TEXT}` : `Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>
         </>}
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
@@ -80,8 +81,8 @@ export default function Offers() {
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <CarryLine wanted={pick.carryWanted} pledge={pick.carryTo} />
-          <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} />
-          <T size={13} color={C.muted}>{`Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
+          <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} methods={pick.driver.payMethods} atPickup={!!order.recipient} />
+          <T size={13} color={C.muted}>{fees.direct ? 'Mit der Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. ' : `Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
           </>}
       </Sheet>
       <CancelSheet order={order} visible={cancel} onClose={() => setCancel(false)} />

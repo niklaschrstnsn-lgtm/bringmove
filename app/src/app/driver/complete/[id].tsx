@@ -46,7 +46,7 @@ export default function RideComplete() {
             <CountUp value={e.net} delay={900} duration={1300} format={n => `+${money(n)}`} style={{ fontFamily: F.extrabold, fontSize: height < 720 ? 38 : 44, color: C.green, letterSpacing: -1 }} />
             <View style={{ alignSelf: 'stretch', gap: 6, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Lieferpreis</T><T>{money(e.price)}</T></View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Provision BringMove{week.data ? ` (${week.data.feePercent} %)` : ''}</T><T>−{money(e.fee)}</T></View>
+              {!e.fee ? <T size={13.5} color={C.muted}>Direkt vom Kunden, ohne Abzug.</T> : <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T color={C.muted}>Provision BringMove{week.data ? ` (${week.data.feePercent} %)` : ''}</T><T>−{money(e.fee)}</T></View>}
             </View>
           </Card>
         </FadeIn>

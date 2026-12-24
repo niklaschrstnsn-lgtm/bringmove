@@ -8,6 +8,7 @@
  *    Versuche werden dort gezählt (watch.ts).
  * Die App prüft nicht selbst, sie zeigt nur die Fehlermeldung von hier. Keine Nicht-ASCII-Zeichen in Regex (Demo). */
 import { fail } from './domain.ts';
+import { config } from './config.ts';
 
 const DIGIT = '(?:null|eins|zwei|zwo|drei|vier|fuenf|sechs|sieben|acht|neun)';
 const PATTERNS: [RegExp, string][] = [
@@ -16,19 +17,25 @@ const PATTERNS: [RegExp, string][] = [
   [new RegExp(`${DIGIT}(?:[\\s,.-]*${DIGIT}){5,}`), 'Telefonnummer'],
   [/[^\s@]+@[^\s@]+\.[a-z]{2,}|\S+\s*(?:\(at\)|\[at\]|\{at\})\s*\S+|@\s?(?:gmail|gmx|web|outlook|hotmail|icloud|yahoo|t-online)\b/, 'E-Mail-Adresse'],
   [/https?:\/\/|\bwww\.|\b[a-z0-9-]{2,}\.(?:de|com|net|org|eu|app|info|io|me|link|shop|ly)\b/, 'Link'],
-  [/whats ?app|\bwapp\b|telegram|\bsignal\b|\binsta(?:gram)?\b|snapchat|facebook|messenger|discord|pay ?pal|western union|\bvenmo\b|\brevolut\b/, 'Kontakt oder Zahlung außerhalb von BringMove'],
+  [/whats ?app|\bwapp\b|telegram|\bsignal\b|\binsta(?:gram)?\b|snapchat|facebook|messenger|discord|western union|\bvenmo\b|\brevolut\b/, 'Kontakt oder Zahlung außerhalb von BringMove'],
 ];
-/** An der Plattform vorbei buchen oder zahlen */
-const CIRCUMVENT = [
+/** Absprachen über das Bezahlen. Erlaubt, solange sich beide direkt bezahlen (config.directPay), sonst Umgehung */
+const PAY_TALK = [
   /\bbar(?:geld|zahlung)?\s+(?:zahl|bezahl|geb|bei (?:abholung|uebergabe|lieferung)|auf die hand|in die hand)/, /\b(?:zahl|bezahl|geb)\w*\s+(?:\w+\s+){0,4}bar\b/,
-  /\bbarzahlung\b|\bauf die hand\b|\bschwarz (?:zahl|bezahl|mach|fahr)/,
-  /\b(?:ohne|ausserhalb (?:von|der)|an|neben)\s+(?:die |der )?(?:bringmove|plattform|app)(?: vorbei)?\b(?=.*\b(?:zahl|bezahl|buch|mach|klaer|abwickel|abrechn|vorbei))/,
-  /\b(?:direkt|privat)\s+(?:\w+\s+){0,2}(?:abrechn|abwickel|ueberweis|bezahl|zahl)/, /\b(?:gebuehr|provision)\w*\s+(?:spar|umgeh)/,
-  // Bar, privat oder „ohne App“ ohne Zahl-Verb (Probe 23.12.2026)
+  /\bbarzahlung\b|\bauf die hand\b/,
+  /\b(?:direkt|privat)\s+(?:\w+\s+){0,2}(?:abrechn|abwickel|ueberweis|bezahl|zahl)/,
   /\b(?:in|mit|per|als|das|es|dir|mir|euro|eur|zahle?n?|bezahle?n?|gebe)\s+(?:cash|bargeld)\b|\b(?:cash|bargeld)\b.*\b(?:zahl|bezahl|geb|mach|bring|nehm)|^\W*(?:cash|bar)\W*$/,
   /\b(?:das|es|wir|alles)\s+(?:auch\s+|lieber\s+|einfach\s+)?(?:bar|privat|cash)\s+(?:mach|regel|klaer|loes)/,
+  /\b(?:gib|gebe|gebt)\s+(?:mir|dir)\s+(?:das|dein|mein)\s+geld\b/,
+];
+/** An der Plattform vorbei buchen: immer Umgehung */
+const CIRCUMVENT = [
+  /\bschwarz (?:zahl|bezahl|mach|fahr)/, /\b(?:das|es|wir|alles)\s+(?:auch\s+|lieber\s+|einfach\s+)?privat\s+(?:mach|regel|klaer|loes)/,
+  /\b(?:ohne|ausserhalb (?:von|der)|an|neben)\s+(?:die |der )?(?:bringmove|plattform|app)(?: vorbei)?\b(?=.*\b(?:zahl|bezahl|buch|mach|klaer|abwickel|abrechn|vorbei))/,
+  /\b(?:gebuehr|provision)\w*\s+(?:spar|umgeh)/,
+  // Bar, privat oder „ohne App“ ohne Zahl-Verb (Probe 23.12.2026)
   /\b(?:ohne|ausserhalb (?:von|der)|neben)\s+(?:die |der )?(?:bringmove|plattform|app)\b(?=.*\b(?:regel|loes|geht|gehen|treff|mach|guenstig|billig))/, /\b(?:regel|loes|mach|klaer|treff|kauf|verkauf)\w*\b.*\b(?:ohne|ausserhalb (?:von|der)|neben)\s+(?:die |der )?(?:bringmove|plattform|app)\b/,
-  /\b(?:spar\w*|umgeh\w*)\s+(?:\w+\s+){0,3}(?:gebuehr|provision)/, /\b(?:gib|gebe|gebt)\s+(?:mir|dir)\s+(?:das|dein|mein)\s+geld\b/,
+  /\b(?:spar\w*|umgeh\w*)\s+(?:\w+\s+){0,3}(?:gebuehr|provision)/,
   /\bstornier\w*\b.*\b(?:direkt|privat|bar|guenstiger)\b/, /\b(?:deine|meine|ihre)\s+(?:handy|telefon)?nummer\b/,
 ];
 const plain = (t: string) => t.toLowerCase().replace(/\u00e4/g, 'ae').replace(/\u00f6/g, 'oe').replace(/\u00fc/g, 'ue').replace(/\u00df/g, 'ss');
@@ -37,6 +44,7 @@ const BYPASS = 'Absprache an BringMove vorbei';
 /** Welche Kontaktdaten stehen im Text? (leer = keine) */
 export function contactFindings(text: string): string[] {
   const found: string[] = [];
+  if (!config.directPay && /pay ?pal/.test(plain(text))) found.push('Kontakt oder Zahlung außerhalb von BringMove');
   let rest = plain(text).replace(/\b(?:www\.)?bringmove\.de\b/g, ' ');
   for (const [re, label] of PATTERNS) {
     if (found.includes(label) || !re.test(rest)) continue;
@@ -46,7 +54,7 @@ export function contactFindings(text: string): string[] {
   }
   return found;
 }
-export const bypassFindings = (text: string): string[] => { const t = plain(text); return CIRCUMVENT.some(re => re.test(t)) ? [BYPASS] : []; };
+export const bypassFindings = (text: string): string[] => { const t = plain(text); return [...CIRCUMVENT, ...(config.directPay ? [] : PAY_TALK)].some(re => re.test(t)) ? [BYPASS] : []; };
 
 /** Genaue Adresse („Rheinstraße 12“), nur in Nachrichten vor der Freigabe. „Umweg 2 km“ ist keine Adresse. */
 const STREET = /\b[a-z-]{3,}(?:strasse|str\.?|allee|gasse|chaussee|damm|ufer|weg|platz|ring)\s*\d{1,4}\s?[a-z]?\b(?!\s*(?:km|cm|mm|m|kg|min|minuten|std|stunden|euro|eur|mal|x|personen|stueck)\b)|\b[a-z-]+er\s+(?:strasse|str\.|allee|weg|platz|ring)\s*\d{1,4}\s?[a-z]?\b(?!\s*(?:km|cm|mm|m|kg|min|minuten|euro|personen)\b)/;
@@ -65,11 +73,11 @@ export function assertMessageAllowed(text: string, released: boolean) {
   const found = messageFindings(text, released);
   if (!found.length) return;
   fail(400, 'contact_blocked', released
-    ? `Nicht gesendet: ${found.join(', ')} erkannt. Bezahlt wird nur über BringMove – so bleibt deine Buchung geschützt.`
-    : `Nicht gesendet: ${found.join(', ')} erkannt. Kontaktdaten und Adresse werden automatisch freigegeben, sobald die Buchung bezahlt ist.`);
+    ? `Nicht gesendet: ${found.join(', ')} erkannt. ${config.directPay ? 'Bitte schick keine Bankdaten im Chat. Bezahlt wird bei der Übergabe.' : 'Bezahlt wird nur über BringMove – so bleibt deine Buchung geschützt.'}`
+    : `Nicht gesendet: ${found.join(', ')} erkannt. Kontaktdaten und Adresse werden automatisch freigegeben, sobald die Buchung ${config.directPay ? 'bestätigt' : 'bezahlt'} ist.`);
 }
 /** Öffentliche Texte (Auftrag, Kurier-Angebot): keine Kontaktdaten */
 export function assertNoContact(text: string, where: string) {
   const found = [...contactFindings(text), ...bypassFindings(text)];
-  if (found.length) fail(400, 'contact_blocked', `Bitte entferne aus ${where}: ${found.join(', ')}. Kontaktdaten werden erst nach der bezahlten Buchung freigegeben.`);
+  if (found.length) fail(400, 'contact_blocked', `Bitte entferne aus ${where}: ${found.join(', ')}. Kontaktdaten werden erst nach der ${config.directPay ? 'bestätigten' : 'bezahlten'} Buchung freigegeben.`);
 }

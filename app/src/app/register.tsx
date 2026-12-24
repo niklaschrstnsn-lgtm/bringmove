@@ -14,7 +14,7 @@ import { Fade, WHITE } from '@/components/Fade';
 import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
-import { PAYMENT_MODEL } from '@/lib/fees';
+import { useFees } from '@/lib/fees';
 import { C, F } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { ApiError, get } from '@/lib/api';
@@ -113,6 +113,7 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
 }
 
 export default function Register() {
+  const { model, direct } = useFees();
   const params = useLocalSearchParams<{ role?: string; google?: string }>();
   const { register, google, apple, showToast } = useSession();
   const termsLive = useTermsLive();
@@ -235,7 +236,7 @@ export default function Register() {
           {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : <ShieldOk />}
           <View style={{ flex: 1, gap: 4 }}>
             <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
-            {PERKS[kind].lines.map(l => <View key={l} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="check" size={17} color={C.navy} strokeWidth={2.6} /><T size={14.5} color={C.ink} style={{ flex: 1 }}>{l}</T></View>)}
+            {PERKS[kind].lines.map(l => (direct && l === 'Auszahlung über BringMove' ? 'Kunden zahlen direkt an euch, ohne Abzug' : l)).map(l => <View key={l} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="check" size={17} color={C.navy} strokeWidth={2.6} /><T size={14.5} color={C.ink} style={{ flex: 1 }}>{l}</T></View>)}
           </View>
         </View>
 
@@ -247,20 +248,20 @@ export default function Register() {
             <View style={{ flex: 1, gap: 4 }}>
               <T w="bold" size={16} color={C.navy}>Verifizierung erforderlich</T>
               <T size={14} color={C.muted}>{company ? 'Deine Firmendaten werden geprüft, bevor du Aufträge annehmen kannst.' : 'Deine Angaben werden geprüft, um als Kurier tätig zu sein.'}</T>
-              {why && <T size={14} color={C.ink} style={{ marginTop: 4 }}>{CHECK_TEXT[pro]}</T>}
+              {why && <T size={14} color={C.ink} style={{ marginTop: 4 }}>{direct ? CHECK_TEXT[pro].replace(' Ausgezahlt wird auf ein Konto deines Unternehmens.', '') : CHECK_TEXT[pro]}</T>}
             </View>
             <IconFill name="info" size={22} color={C.blue} />
           </Pressable>
         )}
 
         {kind === 'driver' && <Info tone="grey">Hinweis: Wenn du regelmäßig Lieferungen gegen Bezahlung übernimmst, brauchst du in Deutschland in der Regel ein Kleingewerbe (online meist in etwa 15 Minuten erledigt). Du handelst bei BringMove auf eigene Rechnung – Preis, Zeiten und Aufträge bestimmst du selbst.</Info>}
-        {pro && <Info tone="grey">{PAYMENT_MODEL}</Info>}
+        {pro && <Info tone="grey">{model}</Info>}
 
         {beta && (codeOpen || betaCode
           ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
           : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
         <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich möchte ein Konto bei BringMove und habe die Datenschutzerklärung gelesen.'} />
-        {!termsLive && <T size={13} color={C.muted}>Zurzeit sind alle Zahlungen Testzahlungen: Es fließt kein echtes Geld. Unsere AGB folgen, dann bitten wir dich um deine Zustimmung.</T>}
+        {!termsLive && <T size={13} color={C.muted}>{direct ? '' : 'Zurzeit sind alle Zahlungen Testzahlungen: Es fließt kein echtes Geld. '}Unsere AGB folgen, dann bitten wir dich um deine Zustimmung.</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
           {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
           <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />

@@ -1,4 +1,5 @@
 /* API-Client für das BringMove-Backend */
+import type { PayMethod } from './fees';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -139,7 +140,7 @@ export type Company = {
   insuranceConfirmed: boolean; tradeLicenseUploaded: boolean; submitted: boolean;
 };
 export type Address = { id: string; label: string; street: string; zip: string; district: string };
-export type DriverPublic = { id: string; name: string; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string | null; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; plate: string | null; rating: number | null; ratingCount: number; rides: number; avatarUrl?: string | null; bio?: string | null; memberSince?: number };
+export type DriverPublic = { id: string; name: string; /** Womit sich der Kurier direkt bezahlen lässt */ payMethods?: PayMethod[]; company: string | null; vehicleType?: string | null; cargo?: string | null; initials: string; vehicle: string | null; modes?: ('car' | 'cargobike' | 'bike' | 'foot')[]; plate: string | null; rating: number | null; ratingCount: number; rides: number; avatarUrl?: string | null; bio?: string | null; memberSince?: number };
 export type OrderStatus = 'open' | 'confirmed' | 'at_pickup' | 'in_transit' | 'at_dropoff' | 'delivered' | 'cancelled' | 'expired';
 export type Order = {
   id: string; title: string; category: string; size: 'XS' | 'S' | 'M' | 'L'; value: number | null; image: string | null; photos: string[];
@@ -158,6 +159,7 @@ export type Order = {
   cancelledBy: string | null;
   /** Unterwegs: teilt der Kurier seinen Live-Standort für diesen Auftrag? */
   locationSharing?: boolean;
+  /** Kuriersicht: direkte Zahlung des Kunden */ directPay?: Payment | null;
   driver?: DriverPublic | null; pickupCode?: string | null; deliveryCode?: string | null; codeRevealed?: boolean;
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
@@ -206,7 +208,8 @@ export type Thread = { thread: string; orderId: string | null; title: string; su
 export type Replies = { replies: string[] | null; locked: boolean };
 export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
-export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded'; label: string; amount: number; test: boolean; provider: string; at: number };
+export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded' | 'direct'; label: string; amount: number; test: boolean; provider: string; at: number;
+  /** Nur bei 'direct' (Kunde zahlt den Kurier selbst): wann fällig, vom Kurier bestätigt, womit */ due?: 'pickup' | 'delivery'; paid?: boolean; methods?: PayMethod[]; methodText?: string };
 /** Zusage des Kuriers im Angebot; null = keine Angabe */
 export type CarryTo = 'flat' | 'door' | 'none';
 export type CarryPledge = { key: CarryTo; label: string };
@@ -237,11 +240,12 @@ export type Earnings = {
   years?: { year: number; transactions: number; revenue: number; fee: number; tips: number }[];
   /** Trinkgeld (100 % an den Kurier, getrennt vom Verdienst) */
   tips?: { total: number; items: { title: string; amount: number; at: number; test: boolean }[] };
+  /** Direkt bezahlen: Zahlungswege des Kuriers; platform = es gibt Beträge aus der Zahlung über BringMove */ direct?: boolean; platform?: boolean; payMethods?: PayMethod[];
   available: number; held: number; inReview: number; offsetPending: number; minPayout: number; feePercent: number; totalEarned: number;
   /** Auszahlungsschutz: nicht auszahlbarer Teil (Testfahrten, Fahrten ohne echte Kundenzahlung) und ob der Schutz aktiv ist (Live-Betrieb) */
   notPayable?: number; guarded?: boolean;
   week: { start: string; offset: number; days: { date: string; amount: number; rides: number }[]; total: number; rides: number; lastWeek: number };
-  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; original: { fee: number; earning: number }; inReview: number; refunds: RefundLine[]; at: number; held: boolean; basis?: 'echt' | 'test' | 'offen' | 'ohne' | 'unklar' }[];
+  items: { orderId: string; title: string; image: string | null; price: number; fee: number; earning: number; original: { fee: number; earning: number }; inReview: number; refunds: RefundLine[]; at: number; held: boolean; basis?: 'echt' | 'direkt' | 'test' | 'offen' | 'ohne' | 'unklar' }[];
   payouts: Payout[]; account: { holder: string; iban: string; updatedAt: number } | null; claims: Claim[];
 };
 export type Receipt = {
@@ -326,6 +330,7 @@ export type SellerEarnings = { account: PayeeAccount | null; provider: string; t
 export type MarketQuery = Partial<Record<'q' | 'kind' | 'cat' | 'cond' | 'min' | 'max' | 'free' | 'bringmove' | 'sellerType' | 'zip' | 'radius', string>>;
 export type SavedSearch = { id: string; name: string; query: MarketQuery; summary: string; notify: boolean; createdAt: number; newCount: number };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number;
+  /** Erlaubte Zahlungsarten beim Kauf */ payModes?: ('private' | 'platform')[];
   kinds: Record<string, string>; attributes: Record<string, MarketAttrDef[]>; promotions: { id: 'bump' | 'highlight' | 'top'; label: string; price: number; days: number; text: string }[] };
 
 /** Team eines Transportunternehmens */

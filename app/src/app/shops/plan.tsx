@@ -1,4 +1,4 @@
-/* Laden-Abo (Aussehen nach den Bildern des Eigentümers, 24.12.2026: immer ein Tarif, oben umschalten): Tarife ansehen, buchen, wechseln, kündigen (Backend: shopplans.ts). Solange der Zahlungsanbieter im Testmodus ist, fließt kein Geld. */
+/* Laden-Abo (Aussehen nach den Bildern des Eigentümers, 24.12.2026: immer ein Tarif, oben umschalten): Tarife ansehen, buchen, wechseln, kündigen (Backend: shopplans.ts). Bei Zahlung per Überweisung (plans.transfer, planorders.ts): bestellen, überweisen, verlängern, Rechnungen. Solange der Zahlungsanbieter im Testmodus ist, fließt kein Geld. */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -19,6 +19,7 @@ function status(s: Subscription) {
   const end = dmy(s.endsAt);
   if (s.next) return `Ab dem ${end} läuft dein Laden mit ${s.next.name}.`;
   if (s.interval === 'grant') return `Kostenloser Test bis zum ${end}. Danach geht es mit Kostenlos weiter, es entstehen keine Kosten.`;
+  if (s.transfer) return `Bezahlt bis zum ${end}. Es verlängert sich nicht von selbst.${s.extend ? ' Verlängern kannst du jetzt.' : ''}`;
   return s.cancelled ? `Gekündigt. Läuft noch bis zum ${end}, danach mit Kostenlos.` : `Verlängert sich am ${end} um ${s.interval === 'year' ? 'ein Jahr' : 'einen Monat'}. Du kannst bis dahin kündigen.`;
 }
 /** Preis wie in der Vorlage: volle Euro ohne „,00“ */
@@ -43,19 +44,22 @@ function PlanPage() {
   if (!plans.data || (token && !mine.data)) return <Screen header={header}><Loading /></Screen>;
   const p = plans.data, x = mine.data?.extras, sub = x?.plan, owner = !!mine.data?.owner, name = (id: string) => p.plans.find(k => k.id === id)!.name;
   const choose = async (k: Plan) => { setError(null); const r = await run(() => post<PlanQuote>('/shop/plan', { plan: k.id, interval, quote: true })); if (r) setQ(r); };
-  const book = async () => { if (q && await run(() => post('/shop/plan', { plan: q.plan, interval: q.interval, amount: q.amount, confirm: true }), { title: q.kind === 'keep' ? 'Dein Abo läuft weiter' : q.kind === 'later' ? 'Wechsel vorgemerkt' : `${name(q.plan)} ist aktiv` })) setQ(null); };
+  const book = async () => { if (q && await run(() => post('/shop/plan', { plan: q.plan, interval: q.interval, amount: q.amount, confirm: true }), { title: q.kind !== 'keep' && p.transfer && q.amount > 0 ? 'Bestellt. Jetzt überweisen' : q.kind === 'keep' ? 'Dein Abo läuft weiter' : q.kind === 'later' ? 'Wechsel vorgemerkt' : `${name(q.plan)} ist aktiv` })) setQ(null); };
+  const dropOrder = () => run(() => post('/shop/plan/order/cancel', {}), { title: 'Bestellung zurückgezogen' });
   const cancel = async () => { if (await run(() => post('/shop/plan/cancel', {}), { title: 'Abo gekündigt' })) setStop(false); };
   const running = sub?.plan ?? 'free', k = p.plans.find(z => z.id === (tab ?? (running === 'free' ? 'plus' : running)))!, paid = k.id !== 'free', mineNow = k.id === running && !!x; // ohne eigenen Tarif zuerst Plus zeigen
-  const on = mineNow && (!paid || (sub?.interval === interval && !sub.cancelled && !sub.next)), price = paid && interval === 'year' ? k.year : k.month;
-  const canStop = owner && !!sub?.interval && !sub.cancelled && (sub.interval !== 'grant' || !!sub.next), askStop = () => { setError(null); setStop(true); };
+  const extend = mineNow && paid && !!sub?.extend, order = owner ? sub?.order : null;
+  const on = mineNow && !extend && (!paid || !!sub?.transfer || (sub?.interval === interval && !sub.cancelled && !sub.next)), price = paid && interval === 'year' ? k.year : k.month;
+  const canStop = owner && !!sub?.interval && !sub.transfer && !sub.cancelled && (sub.interval !== 'grant' || !!sub.next), askStop = () => { setError(null); setStop(true); };
   const big = (label: string, onPress: () => void, kind: 'primary' | 'outline' = 'primary') => <Button label={label} kind={kind} loading={busy && !q && !stop} onPress={onPress} style={{ borderRadius: 999, minHeight: 54 }} />;
   const note = (t: string) => <T size={14} color={C.navySoft} center>{t}</T>;
   const footer = !x ? <>{big(paid ? 'Zuerst Laden anlegen' : 'Kostenlos starten', () => router.push('/shops/mine' as any))}{note(paid ? 'Danach kannst du das Abo wählen' : 'Keine Kosten, kein Ablaufdatum')}</>
     : on ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 44 }}><Icon name="checkCircle" size={20} color={C.blue} /><T w="semibold" color={C.blue}>Dein aktueller Tarif</T></View>
     : !owner ? note('Das Abo kann nur die Inhaberin oder der Inhaber ändern.')
     : !paid ? canStop && sub?.interval !== 'grant' ? <>{big('Zu Kostenlos wechseln', askStop, 'outline')}{note('Dein Abo läuft bis zum bezahlten Ende weiter')}</> : note(sub?.endsAt ? `Ab dem ${dmy(sub.endsAt)} geht es ${sub.next ? `mit ${sub.next.name}` : 'mit Kostenlos'} weiter.` : 'Keine Kosten, kein Ablaufdatum')
+    : order ? note(`Offene Bestellung: Bitte überweise ${money(order.amount)} mit dem Verwendungszweck ${order.code}.`)
     : !p.bookable ? note('Abos können noch nicht gebucht werden.')
-    : <>{big(mineNow && sub?.cancelled ? `${k.name} weiterlaufen lassen` : `${k.name} wählen`, () => void choose(k))}{note(interval === 'year' ? 'Kündbar zum Ende des bezahlten Jahres' : 'Monatlich kündbar zum Ende des bezahlten Zeitraums')}</>;
+    : <>{big(extend ? `${k.name} verlängern` : mineNow && sub?.cancelled ? `${k.name} weiterlaufen lassen` : `${k.name} wählen`, () => void choose(k))}{note(p.transfer ? 'Bezahlung per Überweisung, keine automatische Verlängerung' : interval === 'year' ? 'Kündbar zum Ende des bezahlten Jahres' : 'Monatlich kündbar zum Ende des bezahlten Zeitraums')}</>;
   return (
     <Screen header={header} footer={footer} gap={16} onRefresh={() => { void plans.refetch(); void mine.refetch(); }} refreshing={mine.isRefetching}>
       <Pills options={p.plans.map(z => ({ value: z.id, label: z.name }))} value={k.id} onChange={v => { setError(null); setTab(v); }} />
@@ -64,6 +68,12 @@ function PlanPage() {
       </View>
       <View style={{ gap: 2 }}><T w="bold" size={28} color={C.navy} accessibilityRole="header">{k.name}{mineNow && sub?.interval === 'grant' ? ' (Test)' : ''}</T><T size={17} color={C.muted}>{k.text}</T></View>
       {mineNow && paid && sub && <T w="medium" color={C.blue}>{status(sub)}</T>}
+      {order && <View accessibilityLabel="Offene Überweisung" style={{ gap: 8, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.lineStrong }}>
+        <T w="bold" size={18} color={C.navy}>Bitte überweisen</T>
+        <T color={C.navySoft}>{`${order.label}. Sobald dein Geld bei uns angekommen ist, schalten wir das Abo frei und du bekommst die Rechnung.`}</T>
+        <Line k="Betrag" v={money(order.amount)} bold /><Line k="Empfänger" v={order.pay.name} /><Line k="IBAN" v={order.pay.iban} /><Line k="Verwendungszweck" v={order.code} bold /><Line k="Bitte bis" v={dmy(order.dueAt)} />
+        <LinkBtn label="Bestellung zurückziehen" size={14.5} color={C.muted} onPress={() => void dropOrder()} />
+      </View>}
       {paid && <Pills options={[{ value: 'month', label: 'Monatlich' }, { value: 'year', label: 'Jährlich' }]} value={interval} onChange={setInt} />}
       <View style={{ gap: 2 }}>
         {price == null ? <T w="bold" size={20} color={C.navy}>Preis noch offen</T> : <T w="bold" size={30} color={C.navy}>{euro(price)}{paid && <T w="bold" size={19} color={C.navy}> {per(interval)}</T>}</T>}
@@ -73,14 +83,17 @@ function PlanPage() {
       {!q && !stop && <ErrorText>{error}</ErrorText>}
       {p.bookable && p.test && <T size={14} color={C.muted}>Testmodus: Du kannst alles ausprobieren, es wird kein Geld abgebucht.</T>}
       {paid && <T size={14} color={C.muted}>Ein Abo ändert nichts an der Reihenfolge der Läden. Werbeplätze stehen getrennt und heißen „Anzeige“.</T>}
-      {mineNow && !!sub?.payments.length && <View style={{ gap: 8 }}><T w="bold" size={17} color={C.navy}>Zahlungen</T>{sub.payments.map(z => <View key={z.id} style={{ gap: 2, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line }}><Line k={z.label} v={money(z.amount)} /><T size={13.5} color={C.muted}>{dmy(z.from)} bis {dmy(z.to)}{z.credit ? `, ${money(z.credit)} angerechnet` : ''}{z.test ? ' · Testzahlung' : ''}</T></View>)}</View>}
+      {!!sub?.invoices?.length && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Rechnungen</T>{sub.invoices.map(z => <Pressable key={z.id} accessibilityRole="button" accessibilityLabel={`Rechnung ${z.number}`} onPress={() => router.push(`/shops/rechnung/${z.id}` as any)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, borderTopWidth: 1, borderTopColor: C.line }}><View style={{ flex: 1 }}><T w="medium" color={C.navy}>{z.label}</T><T size={13.5} color={C.muted}>{z.number}, {dmy(z.at)}</T></View><T w="medium" color={C.navy}>{money(z.amount)}</T><Icon name="right" size={18} /></Pressable>)}</View>}
+      {mineNow && !sub?.invoices?.length && !!sub?.payments.length && <View style={{ gap: 8 }}><T w="bold" size={17} color={C.navy}>Zahlungen</T>{sub.payments.map(z => <View key={z.id} style={{ gap: 2, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line }}><Line k={z.label} v={money(z.amount)} /><T size={13.5} color={C.muted}>{dmy(z.from)} bis {dmy(z.to)}{z.credit ? `, ${money(z.credit)} angerechnet` : ''}{z.test ? ' · Testzahlung' : ''}</T></View>)}</View>}
       {mineNow && paid && canStop && <LinkBtn label={sub?.interval === 'grant' ? 'Gebuchten Wechsel zurücknehmen' : 'Abo kündigen'} size={14.5} color={C.muted} onPress={askStop} />}
 
-      <Sheet visible={!!q} onClose={() => setQ(null)} title={q ? `${name(q.plan)} ${q.kind === 'keep' ? 'behalten' : 'buchen'}` : ''} actions={<Button label={q?.kind === 'keep' ? 'Abo behalten' : p.test ? 'Testweise buchen' : 'Zahlungspflichtig buchen'} loading={busy} onPress={book} />}>
+      <Sheet visible={!!q} onClose={() => setQ(null)} title={q ? `${name(q.plan)} ${q.kind === 'keep' ? 'behalten' : p.transfer ? 'bestellen' : 'buchen'}` : ''} actions={<Button label={q?.kind === 'keep' ? 'Abo behalten' : p.test ? 'Testweise buchen' : p.transfer ? 'Zahlungspflichtig bestellen' : 'Zahlungspflichtig buchen'} loading={busy} onPress={book} />}>
         {q && q.kind !== 'keep' && <View style={{ gap: 8 }}><Line k={`${name(q.plan)}, ${q.interval === 'year' ? 'ein Jahr' : 'ein Monat'}`} v={money(q.price)} />
           {q.credit > 0 && <Line k="Rest deines Abos" v={`– ${money(q.credit)}`} />}
-          <Line k={q.kind === 'now' ? 'Heute zu zahlen' : `Zu zahlen am ${dmy(q.startsAt)}`} v={money(q.amount)} bold /></View>}
-        {q && <T color={C.navySoft}>{q.kind === 'keep' ? 'Deine Kündigung oder dein geplanter Wechsel wird zurückgenommen. Heute zahlst du nichts.' : `${q.kind === 'now' ? 'Startet sofort und läuft' : 'Startet nach deinem laufenden Zeitraum und läuft'} bis zum ${dmy(q.endsAt)}. Danach verlängert es sich um ${q.interval === 'year' ? 'ein Jahr' : 'einen Monat'} für ${money(q.price)}, bis du kündigst.`}</T>}
+          <Line k={p.transfer ? 'Zu überweisen' : q.kind === 'now' ? 'Heute zu zahlen' : `Zu zahlen am ${dmy(q.startsAt)}`} v={money(q.amount)} bold /></View>}
+        {q && <T color={C.navySoft}>{q.kind === 'keep' ? 'Deine Kündigung oder dein geplanter Wechsel wird zurückgenommen. Heute zahlst du nichts.' : p.transfer ? `${q.amount > 0 ? 'Nach der Bestellung zeigen wir dir unsere Bankverbindung. ' : ''}${q.kind === 'later' ? `Der neue Zeitraum beginnt am ${dmy(q.startsAt)}` : q.amount > 0 ? 'Das Abo startet, sobald dein Geld bei uns angekommen ist,' : 'Das Abo startet sofort'} und läuft ${q.interval === 'year' ? 'ein Jahr' : 'einen Monat'}. Danach endet es von selbst, wenn du nicht verlängerst.`
+          : `${q.kind === 'now' ? 'Startet sofort und läuft' : 'Startet nach deinem laufenden Zeitraum und läuft'} bis zum ${dmy(q.endsAt)}. Danach verlängert es sich um ${q.interval === 'year' ? 'ein Jahr' : 'einen Monat'} für ${money(q.price)}, bis du kündigst.`}</T>}
         {p.test && q?.kind !== 'keep' && <T size={13.5} color={C.muted}>Testzahlung: Es wird kein Geld abgebucht.</T>}
         <ErrorText>{error}</ErrorText>
       </Sheet>

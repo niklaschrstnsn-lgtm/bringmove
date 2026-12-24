@@ -11,7 +11,8 @@ import type { IconName } from '@/components/Icon';
 import { Logo } from '@/components/Start';
 import { C, F } from '@/lib/theme';
 import { FaqItem } from '@/lib/faq';
-import { HELP_TOPICS } from '@/lib/help';
+import { useFees } from '@/lib/fees';
+import { helpTopics } from '@/lib/help';
 
 const HEAD = require('@/assets/images/brand/welcome-darmstadt.jpg');
 export const HELP_BG = '#F6F8FD';
@@ -119,6 +120,7 @@ export function MoreQuestions({ icon = 'headset' }: { icon?: IconName }) {
 export function TopicHub({ title, sub, keys }: { title: string; sub: string; keys: string[] }) {
   const [q, setQ] = useState('');
   const s = q.trim().toLowerCase();
+  const HELP_TOPICS = helpTopics(useFees().direct);
   const hits = s ? keys.flatMap(k => HELP_TOPICS[k].items).filter(([a, b]) => (a + ' ' + b).toLowerCase().includes(s)) : [];
   return (
     <HelpScreen title={title} sub={sub}>

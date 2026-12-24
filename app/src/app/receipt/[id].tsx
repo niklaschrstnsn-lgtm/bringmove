@@ -22,7 +22,7 @@ function asText(r: Receipt) {
     ...(r.role === 'customer' && r.serviceFee ? [`Lieferpreis: ${money(r.price - r.serviceFee)}`, `Servicegebühr BringMove: ${money(r.serviceFee)}`, `Gesamtpreis: ${money(r.price)}`] : [`Lieferpreis: ${money(r.price)}`])];
   if (r.tip) lines.push(`Trinkgeld (100 % an den Kurier): ${money(r.tip)}`);
   if (r.payment) lines.push(`${r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'}: ${r.payment.label}`);
-  if (r.role === 'provider') lines.push(`Provision BringMove (${r.feePercent} %): −${money(r.fee)}`, `Dein Verdienst: ${money(r.net)}`);
+  if (r.role === 'provider') lines.push(...(r.fee ? [`Provision BringMove (${r.feePercent} %): −${money(r.fee)}`] : []), `Dein Verdienst: ${money(r.net)}`);
   for (const x of r.refunds ?? []) lines.push(`Erstattung am ${dmy(x.at)}: −${money(x.amount)} (Verantwortung: ${x.liability})${x.claim ? `, Rückforderung ${money(x.claim.amount)}: ${x.claim.status}` : ''}`);
   if (r.refunds?.length && r.role === 'customer') lines.push(`Bezahlt nach Erstattung: ${money(r.paidNet)}`);
   if (r.current) lines.push(`Provision nach Erstattung: −${money(r.current.fee)}`, `Dein Verdienst nach Erstattung: ${money(r.current.net)}${r.current.inReview ? ` (${money(r.current.inReview)} in Prüfung)` : ''}`);
@@ -61,7 +61,7 @@ export default function ReceiptScreen() {
         {r.payment && <Line label={r.payment.test ? 'Zahlung (Testmodus)' : 'Zahlung'} value={r.payment.label} />}
         {!!r.tip && <Line label="Trinkgeld (100 % an den Kurier)" value={money(r.tip)} />}
         {r.role === 'provider' && <>
-          <Line label={`Provision BringMove (${r.feePercent} %)`} value={`−${money(r.fee)}`} />
+          {!!r.fee && <Line label={`Provision BringMove (${r.feePercent} %)`} value={`−${money(r.fee)}`} />}
           <Line label="Dein Verdienst" value={money(r.net)} strong={!r.current} />
         </>}
         {!!r.refunds?.length && <>

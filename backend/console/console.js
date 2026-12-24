@@ -326,7 +326,7 @@
             kpi('Anfragen', T.requests, W.requests), kpi('Zugestellt', T.delivered, W.delivered),
             kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Fahrer', T.newDrivers, W.newDrivers),
             kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
-          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung (noch Testzahlungen). Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
+          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung${c.direct ? '. Zurzeit zahlen Kunden direkt an Kuriere, Einnahmen kommen nur aus Laden-Abos' : ' (noch Testzahlungen), dazu bezahlte Laden-Abos'}. Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
         el('div', { class: 'card' }, el('h2', {}, 'Wartet auf dich'),
           c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), x.hint ? el('span', { class: 'muted small' }, 'empfohlen') : el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
         el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Servicegebiete'), el('a', { href: '#/areas' }, 'Neue Stadt …')),
@@ -570,11 +570,11 @@
     async payments() {
       const st = views.payments.st || '';
       const list = await api('GET', '/staff/payments' + (st ? '?status=' + st : ''));
-      const C = { authorized: 'blue', captured: 'green', released: '', refunded: 'orange' };
+      const C = { direct: 'blue', authorized: 'blue', captured: 'green', released: '', refunded: 'orange' };
       const tab = (v, l) => el('button', { class: st === v ? 'on' : null, onclick: () => { views.payments.st = v; render(); } }, l);
       return [el('h1', {}, 'Kundenzahlungen'),
         list.some(p => p.test) ? el('p', { class: 'note' }, 'Testmodus: Diese Zahlungen sind nicht echt – es wird kein Geld eingezogen oder erstattet.') : null,
-        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('authorized', 'Wartet auf Übergabe'), tab('captured', 'Freigegeben'), tab('refunded', 'Erstattet'), tab('released', 'Storniert')),
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('direct', 'Direkt bezahlt'), tab('authorized', 'Wartet auf Übergabe'), tab('captured', 'Freigegeben'), tab('refunded', 'Erstattet'), tab('released', 'Storniert')),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Kunde', 'Betrag', 'Status', 'Datum', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(p => el('tr', {}, el('td', {}, el('a', { href: '#/orders/' + p.orderId }, p.title)), el('td', {}, p.customer), el('td', {}, euro(Math.round(p.amount * 100))),
             el('td', {}, pill(p.label, C[p.status]), p.test ? el('div', { class: 'muted small' }, 'Testzahlung') : null), el('td', { class: 'small' }, fmt(p.at)),
@@ -1218,7 +1218,16 @@
       const d = prompt(`${name} kostenlos testen lassen. Wie viele Tage?`, '90');
       if (d) act(() => api('POST', `/staff/shops/${x.id}/plan`, { plan, days: Number(d) }), 'Testzeitraum freigeschaltet');
     };
+    // Abo-Bestellungen per Überweisung: erst das Konto prüfen, dann bestätigen (planorders.ts)
+    const orders = can('market.business') ? await api('GET', '/staff/shop-orders') : [];
+    const orderCard = o => el('div', { class: 'card' },
+      el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, `${euro(Math.round(o.amount * 100))} von ${o.shop}`),
+        el('div', { class: 'muted small' }, `${o.label} · Verwendungszweck ${o.code} · bestellt ${fmt(o.at)} · Frist ${fmt(o.dueAt)}`)), pill('Zahlung offen', 'orange')),
+      el('div', { class: 'row' },
+        el('button', { onclick: () => { if (confirm(`Sind ${euro(Math.round(o.amount * 100))} mit dem Verwendungszweck ${o.code} auf dem Konto? Danach läuft das Abo und die Rechnung wird erstellt.`)) act(() => api('POST', `/staff/shop-orders/${o.id}/paid`, { confirm: true }), 'Zahlung bestätigt, Abo ist freigeschaltet'); } }, 'Zahlung eingegangen'),
+        el('button', { class: 'secondary', onclick: () => { if (confirm(`Bestellung ${o.code} ohne Zahlung schließen?`)) act(() => api('POST', `/staff/shop-orders/${o.id}/cancel`, {}), 'Bestellung geschlossen'); } }, 'Schließen')));
     return [el('h1', {}, 'Marktplatz'), marketTabs('shops'),
+      orders.length ? [el('h2', {}, `Abo-Zahlungen offen (${orders.length})`), orders.map(orderCard), el('h2', {}, 'Läden')] : null,
       el('p', { class: 'muted small' }, 'Laden-Profile mit Artikeln, Neuigkeiten und Bewertungen. Sichtbar nur mit freigegebenem Händlerprofil. Meldungen stehen unter „Gemeldete Nutzer“.'),
       list.length ? list.map(x => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.name),

@@ -1,4 +1,5 @@
 /* Transport anfragen – 4 Schritte: Gegenstand & Tragehilfe · Abholung (mit Stockwerk) · Lieferung (mit Stockwerk) & Zeit · Übersicht */
+import { useFees } from '@/lib/fees';
 import { SIZE_SHORT, comesWith } from '@/components/ListingCard';
 import { ContactCheck } from '@/components/ContactCheck';
 import { ContractNotice } from '@/components/ContractNotice';
@@ -118,6 +119,7 @@ const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? {
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
 function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, store }: { store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
+  const fees = useFees();
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
   const home = me?.homeAddress;
   // Geschäfte → Kunden: freigegebenes Händlerprofil (Geschäftsadresse übernehmen, an einen Empfänger liefern)
@@ -432,12 +434,12 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         </Lines>
         {!!r.helpers && <Pressable onPress={() => setStep(3)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12, paddingHorizontal: 14, borderRadius: R.card, backgroundColor: C.amberBg }}>
           <Glyph name="users" size={22} color={C.amber} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Tragehilfe gewünscht</T><T size={14.5} color={C.navySoft}>{carry}</T><T size={13.5} color={C.navySoft}>Kuriere sagen im Angebot, ob und wie weit sie tragen.</T></View><T w="medium" size={14} color={C.blue}>Bearbeiten</T></Pressable>}
-        {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} />}
+        {listing && <PriceBreakdown total={listing.price} partner={listing.driver?.company ?? listing.driver?.name} methods={listing.driver?.payMethods} />}
         {!listing && estimate.data && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 12, paddingHorizontal: 14, borderRadius: R.card, borderWidth: 1, borderColor: '#CFE0FA', backgroundColor: C.soft }}>
           <Glyph name="truck" size={44} />
           <View style={{ flex: 1, gap: 1 }}><T w="semibold" size={15} color={C.navy}>{need === 'any' ? 'Passendes Fahrzeug' : NEED_LABEL[need]}</T>
             <T w="bold" size={15.5} color={C.navy}>{`Richtwert: ca. ${money(estimate.data.min / 100)} – ${money(estimate.data.max / 100)}`}</T>
-            <T size={13} color={C.navySoft}>Inkl. Servicegebühr, nur zur Orientierung. Kuriere schicken dir ihre eigenen Preise, du wählst aus.</T>
+            <T size={13} color={C.navySoft}>{fees.direct ? 'Nur zur Orientierung, ohne Gebühren.' : 'Inkl. Servicegebühr, nur zur Orientierung.'} Kuriere schicken dir ihre eigenen Preise, du wählst aus.</T>
             {(estimate.data.modes?.length ?? 0) > 1 && <View style={{ marginTop: 6, gap: 4 }}><T size={13} w="semibold" color={C.navy}>Liefern können:</T><ModeLine modes={estimate.data.modes!} color={C.navy} /></View>}</View>
         </View>}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>

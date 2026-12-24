@@ -16,6 +16,7 @@ import { serviceCents } from './pricing.ts';
 import { balance } from './payouts.ts';
 import { classifyCase } from './triage.ts';
 import { config } from './config.ts';
+import { isDirect } from './directpay.ts';
 import { pickupIssueOpen } from './issues.ts';
 
 export type BotAction = { label: string; kind: 'open' | 'topic' | 'human'; to?: string; topic?: string; orderId?: string };
@@ -80,7 +81,7 @@ function ownOrder(uid: string, orderId: string) {
   if (!o || (o.customer_id !== uid && !canDrive(o, uid))) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   return o!;
 }
-const testNote = () => (config.paymentProvider !== 'stripe' ? ['Hinweis: Zurzeit läuft alles als Testzahlung, es fließt kein echtes Geld.'] : []);
+const testNote = () => (!config.directPay && config.paymentProvider !== 'stripe' ? ['Hinweis: Zurzeit läuft alles als Testzahlung, es fließt kein echtes Geld.'] : []);
 
 /** Stand eines Auftrags in einfachen Sätzen, für Kunde und Kurier. */
 function orderState(o: Row, forDriver: boolean): { text: string[]; actions: BotAction[] } {
@@ -108,7 +109,7 @@ function orderState(o: Row, forDriver: boolean): { text: string[]; actions: BotA
 function cancelState(o: Row): { text: string[]; actions: BotAction[] } {
   const open = { label: 'Zum Auftrag (dort stornieren)', kind: 'open' as const, to: `/customer/order/${o.id}` };
   if (o.status === 'open') return { text: [`Deine Anfrage „${o.title}“ ist noch nicht gebucht. Du kannst sie jederzeit kostenlos zurückziehen.`], actions: [open] };
-  if (o.status === 'confirmed') return { text: [`„${o.title}“ kannst du bis zur Abholung kostenlos stornieren. Du bekommst den vollen Betrag zurück.`, 'Auf der Auftragsseite unten auf „Auftrag stornieren“ tippen – du wirst vorher noch einmal gefragt.'], actions: [open] };
+  if (o.status === 'confirmed') return { text: [`„${o.title}“ kannst du bis zur Abholung kostenlos stornieren.${isDirect(o.id) ? '' : ' Du bekommst den vollen Betrag zurück.'}`, 'Auf der Auftragsseite unten auf „Auftrag stornieren“ tippen – du wirst vorher noch einmal gefragt.'], actions: [open] };
   if (o.status === 'at_pickup' && pickupIssueOpen(o)) return { text: ['Die Abholung war nicht möglich. Du kannst jetzt kostenlos stornieren oder einen neuen Termin wählen.'], actions: [open] };
   return { text: [`„${o.title}“ wurde schon abgeholt. Ab der Abholung ist keine Stornierung mehr möglich.`, 'Gibt es ein Problem? Dann hilft dir ein Mitarbeiter persönlich weiter.'], actions: [HUMAN] };
 }
@@ -150,11 +151,20 @@ export function botReply(uid: string, role: string, input: { topic?: string; tex
     if (orders.length === 1) { const r = topic === 'cancel' ? cancelState(orders[0]) : orderState(orders[0], roleOf(role) === 'driver'); return { topic, ...r, done: true }; }
     return { topic, text: ['Um welchen Auftrag geht es?'], actions: [], orders: orders.slice(0, 6).map(o => ({ id: o.id, title: o.title, label: orderLabel(o) })) };
   }
+  if (topic === 'payment' && config.directPay) return { topic, done: true, text: [
+    'BringMove kostet dich nichts. Du zahlst nur den Lieferpreis, und zwar direkt an den Kurier.',
+    'Bezahlt wird bei der Übergabe. Wie der Kurier bezahlt werden kann, zum Beispiel bar, steht beim Angebot und im Auftrag. Gib ihm danach deinen Übergabe-PIN.',
+    'Zahle nichts im Voraus. BringMove nimmt kein Geld an und kann deshalb auch nichts erstatten.'],
+    actions: [{ label: 'Meine Aufträge', kind: 'open', to: '/customer/orders' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
   if (topic === 'payment') return { topic, done: true, text: [
     `So bezahlst du: Beim Buchen zahlst du den Lieferpreis des Kuriers plus ${money(serviceCents())} Servicegebühr – alles in einer Zahlung über BringMove.`,
     'Der Kurier bekommt sein Geld erst, wenn du die Übergabe mit deinem Übergabe-PIN bestätigt hast. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück.',
     'Belege findest du am abgeschlossenen Auftrag.', ...testNote()],
     actions: [{ label: 'Meine Aufträge', kind: 'open', to: '/customer/orders' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
+  if (topic === 'payout' && config.directPay) return { topic, done: true, text: [
+    'Der Kunde bezahlt dich direkt bei der Übergabe. Du bekommst den ganzen Lieferpreis, BringMove zieht nichts ab.',
+    'Lass dir das Geld geben, bevor du den Übergabe-PIN eingibst. Womit Kunden dich bezahlen können, stellst du unter „Verdienst“ ein.'],
+    actions: [{ label: 'Verdienst öffnen', kind: 'open', to: '/driver/earnings' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
   if (topic === 'payout') {
     const b = balance(uid);
     return { topic, done: true, text: [

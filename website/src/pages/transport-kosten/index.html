@@ -16,7 +16,7 @@
     <div class="prose">
       {{#testpay}}<p><b>Zurzeit ist die Bezahlung eine Testzahlung.</b> Beim Buchen wird kein echtes Geld abgebucht.</p>{{/testpay}}
       <h2>Richtwerte nach Größe</h2>
-      <p>Für Strecken bis {{freeKm}} km Luftlinie, ohne Helfer und Treppen. Die Servicegebühr von {{serviceFee}} ist schon enthalten.</p>
+      <p>Für Strecken bis {{freeKm}} km Luftlinie, ohne Helfer und Treppen. {{#direct}}Dazu kommen keine Gebühren.{{else}}Die Servicegebühr von {{serviceFee}} ist schon enthalten.{{/direct}}</p>
       {{hintTable}}
       <h2>Was den Preis verändert</h2>
       <p>So rechnet der Richtwert in der App weiter:</p>
@@ -37,9 +37,9 @@
     <section class="guide-faq" aria-labelledby="gf">
       <h2 id="gf" class="h3">Häufige Fragen zu den Kosten</h2>
       <div class="faq" data-faq>
-        <details class="faq-item"><summary>Kommen später noch Kosten dazu?</summary><div class="faq-a"><p>Du siehst den Gesamtpreis vor der Buchung: Preis des Kuriers plus {{serviceFee}} Servicegebühr. Trinkgeld ist freiwillig.</p></div></details>
-        <details class="faq-item"><summary>Kostet eine Anfrage etwas?</summary><div class="faq-a"><p>Nein. Die Anfrage ist kostenlos und unverbindlich. Erst wenn du ein Angebot buchst, zahlst du.</p></div></details>
-        <details class="faq-item"><summary>Kann ich kostenlos stornieren?</summary><div class="faq-a"><p>Ja, bis zur Abholung. Dann bekommst du den vollen Betrag zurück.</p></div></details>
+        <details class="faq-item"><summary>Kommen später noch Kosten dazu?</summary><div class="faq-a"><p>{{#direct}}Nein. Du zahlst nur den Preis, den du vor der Buchung siehst, und zwar direkt an den Kurier. BringMove selbst ist für dich zurzeit kostenlos.{{else}}Du siehst den Gesamtpreis vor der Buchung: Preis des Kuriers plus {{serviceFee}} Servicegebühr. Trinkgeld ist freiwillig.{{/direct}}</p></div></details>
+        <details class="faq-item"><summary>Kostet eine Anfrage etwas?</summary><div class="faq-a"><p>Nein. Die Anfrage ist kostenlos und unverbindlich. {{#direct}}Bezahlt wird erst bei der Übergabe, direkt an den Kurier.{{else}}Erst wenn du ein Angebot buchst, zahlst du.{{/direct}}</p></div></details>
+        <details class="faq-item"><summary>Kann ich kostenlos stornieren?</summary><div class="faq-a"><p>{{#direct}}Ja, bis zur Abholung.{{else}}Ja, bis zur Abholung. Dann bekommst du den vollen Betrag zurück.{{/direct}}</p></div></details>
       </div>
     </section>
 {{> guide-end}}

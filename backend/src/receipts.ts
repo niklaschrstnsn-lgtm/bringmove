@@ -8,6 +8,7 @@ import { requireAuth } from './auth.ts';
 import { config } from './config.ts';
 import { companyOut } from './company.ts';
 import { paymentOut } from './payments.ts';
+import { isDirect } from './directpay.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { orderMoney } from './refunds.ts';
 import { feePercentOf } from './payouts.ts';
@@ -41,7 +42,7 @@ export function receipt(orderId: string, userId: string) {
     ...(role === 'provider' ? { fee, feePercent: feePercentOf(o!), net: Math.round((price - fee) * 100) / 100 } : {}),
     // Trinkgeld: freiwillig, 100 % an den Kurier, nicht Teil des Preises
     tip: tipOf(o!.id)?.amount ?? null,
-    payment: role === 'customer' ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
+    payment: role === 'customer' || isDirect(o!.id) ? (() => { const p = paymentOut(o!.id); return p && p.status === 'captured' && m.refundedCents > 0 ? { ...p, label: 'Teilweise erstattet' } : p; })() : null,
     ...(m.refunds.length ? {
       refunds: refundLines,
       refunded: m.refundedCents / 100,
@@ -52,7 +53,7 @@ export function receipt(orderId: string, userId: string) {
     } : {}),
     note: role === 'customer'
       ? 'Leistung vermittelt über BringMove. Vertragspartner für den Transport ist der genannte Anbieter. Dieser Beleg ist keine Rechnung.'
-      : 'Die Provision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',
+      : isDirect(o!.id) ? 'Der Kunde hat dich direkt bezahlt, BringMove hat nichts einbehalten. Dieser Beleg ist keine Rechnung.' : 'Die Provision wird mit deinem Verdienst verrechnet. Dieser Beleg ist keine Rechnung.',
   };
 }
 

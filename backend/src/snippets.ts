@@ -1,6 +1,7 @@
 /* Textbausteine für die Support-Konsole (Antwortvorlagen für Chat und Rückfragen).
  * Platzhalter {vorname} ersetzt die Konsole beim Einfügen durch den Vornamen des Nutzers.
  * Lesen: alle mit chats.read · Anlegen/Ändern/Löschen: ab Administration (snippets.manage), im Audit-Protokoll. */
+import { config } from './config.ts';
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now } from './db.ts';
 import { fail, str } from './domain.ts';
@@ -22,7 +23,7 @@ export function registerSnippetRoutes(app: FastifyInstance) {
   const P = (req: any) => (req.params ?? {}) as Record<string, string>;
   app.get('/api/staff/snippets', async req => {
     requireStaff(req, 'chats.read');
-    return { categories: SNIPPET_CATEGORIES, items: all('SELECT * FROM canned_responses ORDER BY category, title').map(out) };
+    return { categories: SNIPPET_CATEGORIES, items: all('SELECT * FROM canned_responses ORDER BY category, title').map(out).map(x => config.directPay ? { ...x, body: x.body.replace(' Du bekommst dann den vollen Betrag zurück.', '') } : x) }; // direkt bezahlt: es gibt nichts zu erstatten
   });
   app.post('/api/staff/snippets', async req => {
     const s = requireStaff(req, 'snippets.manage'); const f = fields(B(req)); const sid = id('cr');

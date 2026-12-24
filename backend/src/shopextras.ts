@@ -14,6 +14,7 @@ import { contactFindings } from './contact.ts';
 import { notify } from './messaging.ts';
 import { throttle, hitsFor, recordHit } from './ratelimit.ts';
 import { pickTops } from './market.ts';
+import { cancelOrder, invoiceOut } from './planorders.ts';
 import { limitsOf, planOf, plansOut, subscriptionOut, bookPlan, cancelPlan, PLANS, type PlanId } from './shopplans.ts';
 import { DAYS, articles, cardOut, clean, image, mineOut, openState, optAuth, ownShop, parseArticle, parseHours, publicShop, shownArticles, visible, type Hours } from './shops.ts';
 
@@ -210,6 +211,9 @@ export function registerShopExtraRoutes(app: FastifyInstance) {
   app.get('/api/shop/plans', async () => plansOut());
   app.post('/api/shop/plan', async req => { const u = me(req), q = bookPlan(needOwner(u), B(req)); return B(req).quote === true ? q : { ...q, mine: mineOut(u) }; });
   app.post('/api/shop/plan/cancel', async req => { const u = me(req); cancelPlan(needOwner(u)); return mineOut(u); });
+
+  app.post('/api/shop/plan/order/cancel', async req => { const u = me(req); cancelOrder(needOwner(u).id, u); return mineOut(u); });
+  app.get('/api/shop/invoices/:oid', async req => invoiceOut(P(req).oid, me(req)));
 
   /* Zählen: Route und Artikel; der Besuch zählt beim Öffnen des Profils (shops.ts) */
   app.post('/api/shops/:sid/seen', async req => {

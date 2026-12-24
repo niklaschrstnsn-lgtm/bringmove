@@ -34,6 +34,14 @@ services:
       - { key: SHOPS_PREVIEW_EMAILS, sync: false }
       # Kostenlose Webseiten für Geschäfte (docs/LOCAL.md): on = für alle, leer = nur Vorschau-Konten, off = ganz aus
       - { key: LOCAL, sync: false }
+      # direct = direkt bezahlen ohne Gebühren, platform = wie vorher über BringMove mit Gebühren (docs/DIREKT_BEZAHLEN.md)
+      - { key: PAYMENT_MODE, value: direct }
+      # Laden-Abos per Überweisung: Empfänger, Anschrift, IBAN, Steuernummer, Umsatzsteuer (nur im Dashboard eintragen)
+      - { key: INVOICE_NAME, sync: false }
+      - { key: INVOICE_ADDRESS, sync: false }
+      - { key: INVOICE_IBAN, sync: false }
+      - { key: INVOICE_TAX_ID, sync: false }
+      - { key: INVOICE_VAT, sync: false }
       # Preise der Laden-Abos in Cent, siehe backend/.env.example (leer = Preis noch offen)
       - { key: SHOP_PLAN_PRICES, sync: false }
       # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)

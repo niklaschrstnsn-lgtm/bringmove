@@ -65,6 +65,7 @@ Umgesetzte Regeln (alle serverseitig geprüft):
 
 ## Verdienst & Auszahlung (Fahrer)
 
+- **Zurzeit bezahlen sich Kunde und Kurier direkt, ohne Gebühren** (`PAYMENT_MODE`, `docs/DIREKT_BEZAHLEN.md`). Die folgenden Punkte gelten mit `PAYMENT_MODE=platform`.
 - Bei jeder Übergabe wird der Fahrerverdienst festgeschrieben: Auftragspreis minus Vermittlungsprovision (`PLATFORM_FEE_PERCENT`, 8 %, je Auftrag festgeschrieben). Kunden zahlen Lieferpreis + 2,99 € Servicegebühr (`SERVICE_FEE_CENTS`). Trinkgeld geht ohne Abzug an den Kurier.
 - Der Fahrer verbindet sein Bankkonto (IBAN mit Prüfsumme, Kontoinhaber muss zum geprüften Namen passen, Bestätigung per Passwort). Die IBAN wird AES-256-GCM-verschlüsselt gespeichert; jede Änderung löst eine Sicherheits-Benachrichtigung aus.
 - „Jetzt auszahlen“ ab `MIN_PAYOUT_EUR` (Standard 10 €). Verdienst aus Fahrten mit offenem Support-Fall wird zurückgehalten.

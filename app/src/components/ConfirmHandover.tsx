@@ -1,12 +1,14 @@
-/* Abholung bzw. Übergabe bestätigen: Abholcode (6-stellig) bzw. Übergabe-PIN (4-stellig, ältere Aufträge 6) + 2 Pflichtfotos */
+/* Bezahlt der Kunde direkt (backend/src/directpay.ts), fragt die Seite vor dem Bestätigen, ob das Geld da ist.
+ * Abholung bzw. Übergabe bestätigen: Abholcode (6-stellig) bzw. Übergabe-PIN (4-stellig, ältere Aufträge 6) + 2 Pflichtfotos */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, T, ErrorText } from './ui';
+import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, Sheet, T, ErrorText } from './ui';
 import { C } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { post, type Order } from '@/lib/api';
 import { ItemsChecklist } from './Items';
+import { money } from '@/lib/format';
 
 export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'delivery' }) {
   const isPick = kind === 'pickup';
@@ -21,8 +23,11 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const allChecked = !o.items || o.items.list.every(i => checked.includes(i.id));
   const ok = code.length === len && photos.every(Boolean) && !locked && allChecked;
   const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
-  const submit = async () => {
-    const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id), ...(o.items ? { checkedItems: checked } : {}) }),
+  // Direkte Zahlung, die bei diesem Schritt fällig ist
+  const due = o.directPay?.due === kind && !o.directPay.paid ? o.directPay : null, [ask, setAsk] = useState(false);
+  const submit = async (paid?: boolean) => {
+    setAsk(false);
+    const r = await run(() => post(`/orders/${o.id}/${isPick ? 'confirm-pickup' : 'confirm-delivery'}`, { code, photoIds: photos.map(p => p!.id), ...(o.items ? { checkedItems: checked } : {}), ...(paid ? { paid: true } : {}) }),
       isPick ? { title: 'Abholung bestätigt', text: 'Die Lieferadresse ist jetzt freigegeben.' } : undefined);
     if (r) router.replace(isPick ? '/driver/ride' : `/driver/complete/${o.id}`); else setCode('');
   };
@@ -41,15 +46,22 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
         <ItemsChecklist list={o.items.list} checked={checked} stage={kind} onToggle={id => setChecked(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]))} />
         <T size={13.5} color={C.muted}>Fehlt etwas oder passt es nicht? Tippe unten auf „Problem melden“ – bestätige erst, wenn alles stimmt.</T>
       </>}
+      {due && <Info icon="alert">{`Lass dir zuerst ${money(due.amount)} geben (${due.methodText}). ${isPick ? 'Nimm die Ware erst danach mit.' : 'Gib den PIN erst danach ein.'}`}</Info>}
       <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-PIN des Kunden eingeben'}</T>
       <CodeInput length={len} value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
       <ErrorText>{locked ? 'Zu viele Fehlversuche. Bitte kontaktiere den Support.' : error}</ErrorText>
       <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>{tile(0, 'Gegenstand\ngesamt')}{tile(1, 'Zustand / Details')}</View>
       <Info>Bitte nur den Gegenstand fotografieren – keine Personen, Hausnummern oder Kennzeichen.</Info>
-      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} disabled={!ok} loading={busy} onPress={submit} />
+      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} disabled={!ok} loading={busy} onPress={() => (due ? setAsk(true) : void submit())} />
       <LinkBtn label={isPick ? 'Abholung nicht möglich?' : 'Übergabe nicht möglich?'} color={C.red} onPress={() => router.push(`/driver/issue/${o.id}`)} />
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
+      <Sheet visible={ask} onClose={() => setAsk(false)} title={`Hast du ${money(due?.amount ?? 0)} bekommen?`} actions={<>
+        <Button label="Ja, Geld erhalten" loading={busy} onPress={() => void submit(true)} />
+        <Button label="Noch nicht, trotzdem bestätigen" kind="outline" onPress={() => void submit()} />
+        <Button label="Abbrechen" kind="link" onPress={() => setAsk(false)} /></>}>
+        <T>Der Kunde bezahlt dich direkt. BringMove hat das Geld nicht und kann es dir später nicht auszahlen.</T>
+      </Sheet>
     </Screen>
   );
 }

@@ -34,6 +34,7 @@ import { registerAppGate } from './appgate.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
+import { setMethods } from './directpay.ts';
 import { registerStaffRoutes, audit, requireStaff } from './staff.ts';
 import { registerReceiptRoutes } from './receipts.ts';
 import { registerRefundRoutes } from './refunds.ts';
@@ -108,7 +109,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   // commit: welcher Stand läuft (setzt Render beim Build), damit sich ein Deploy von außen prüfen lässt
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
-  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: config.paymentProvider !== 'stripe', beta: !!config.betaCode, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+  app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
+    beta: !!config.betaCode, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -635,6 +637,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Teamfahrer werden über ihr Unternehmen bezahlt
   const noEmployee = (uid: string) => { if (employerOf(uid)) fail(403, 'employee', 'Du fährst für ein Unternehmen – ausgezahlt wird an dein Unternehmen.'); };
   app.put('/api/driver/payout-account', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); requireVerifiedContact(a.userId, 'ein Auszahlungskonto zu hinterlegen'); return P.setAccount(a, B(req)); });
+  // Womit Kunden den Kurier direkt bezahlen können (directpay.ts)
+  app.put('/api/driver/pay-methods', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); return { payMethods: setMethods(a.userId, B(req).methods) }; });
   app.delete('/api/driver/payout-account', async req => P.deleteAccount(requireAuth(req, 'driver')));
   app.post('/api/driver/payouts', async req => { const a = requireAuth(req, 'driver'); noEmployee(a.userId); requireVerifiedContact(a.userId, 'eine Auszahlung zu beantragen'); return P.requestPayout(a); });
   app.get('/api/admin/payouts', async req => { requireAdmin(req); return P.listPayouts((req.query as any).status); });

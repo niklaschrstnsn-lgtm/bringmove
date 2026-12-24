@@ -167,6 +167,45 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
   expect(errors).toEqual([]);
 });
 
+test('Abo per Überweisung: bestellen, Bankdaten, zurückziehen, nach Geldeingang Rechnung', async ({ page }) => {
+  const errors = watchErrors(page), shot = async (n: string) => { if (process.env.DIREKT_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.DIREKT_SHOTS}/${n}.png` }); } };
+  await page.addInitScript(() => {
+    localStorage.setItem('bringmove.preview.shopprices', '1000,10000,2000,20000'); // erfundene Preise
+    (globalThis as any).process = { env: { ADMIN_KEY: 'e2e-schluessel' }, argv: [] }; // Geldeingang wie in der Konsole bestätigen
+  });
+  await open(page, { paymode: 'direct' });
+  const { shop } = await accounts(page);
+  await approve(page, shop.id);
+  const api = (m: string, u: string, b?: unknown, token?: string) => page.evaluate(async ([m, u, b, t]) => {
+    const r = await (globalThis as any).BringMoveDemo.request(m, '/api' + u, t ? { Authorization: 'Bearer ' + t } : { 'x-admin-key': 'e2e-schluessel' }, b); if (r.status >= 300) throw new Error(`${m} ${u} ${r.status} ${JSON.stringify(r.body)}`); return r.body;
+  }, [m, u, b, token] as const);
+  await api('PUT', '/shop/mine', { name: 'Blumen Test', category: 'flowers', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true }, shop.token);
+  const plan = async () => { await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, 'Mehr').click(); await btn(page, 'Dein Abo').click(); };
+  const order = async () => {
+    await btn(page, 'Plus wählen').click();
+    await expect(text(page, 'Zu überweisen')).toBeVisible(); await expect(text(page, /Danach endet es von selbst/)).toBeVisible();
+    await shot('5-abo-bestellen');
+    await btn(page, 'Zahlungspflichtig bestellen').click();
+    await expect(text(page, 'Bitte überweisen')).toBeVisible();
+  };
+  await plan(); await order();
+  await expect(text(page, 'DE89 3704 0044 0532 0130 00')).toBeVisible(); await expect(text(page, 'Beispiel Inhaber')).toBeVisible();
+  await shot('6-abo-ueberweisen');
+  await btn(page, 'Bestellung zurückziehen').click();
+  await expect(page.getByText('Bitte überweisen').filter({ visible: true })).toHaveCount(0);
+  // Noch einmal bestellen, Geld geht ein: Abo läuft, endet von selbst, Rechnung liegt bereit
+  await order();
+  const [o] = await api('GET', '/staff/shop-orders');
+  await api('POST', `/staff/shop-orders/${o.id}/paid`, { confirm: true });
+  await plan();
+  await expect(text(page, /Es verlängert sich nicht von selbst/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abo kündigen' }).filter({ visible: true })).toHaveCount(0);
+  await btn(page, /^Rechnung RE-/).click();
+  await expect(text(page, 'Rechnungsbetrag')).toBeVisible(); await expect(text(page, /§ 19 UStG/)).toBeVisible(); await expect(text(page, 'Blumen Test')).toBeVisible();
+  await shot('7-rechnung');
+  expect(errors).toEqual([]);
+});
+
 test('Live-Zustand, Läden aus: „Shops“ ist nicht antippbar, die Seite zeigt „Bald“', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.shops', '0'));
   await open(page);

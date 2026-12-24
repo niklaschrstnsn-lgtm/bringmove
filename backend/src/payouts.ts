@@ -10,6 +10,7 @@ import { companyName } from './company.ts';
 import { earningCounts, earningForBalance, orderMoney, consentedOffsets, settleOffsets, reopenOffsets, claimsOf, payoutParts } from './refunds.ts';
 import { paymentBasis, BASIS_LABEL, type PaymentBasis } from './payments.ts';
 import { audit, type Staff } from './staff.ts';
+import { methodsOf } from './directpay.ts';
 import { sepaKeyStatus, sealSepaExport, openSepaExport, sha256 } from './sepa-crypto.ts';
 
 /* ---------- IBAN ---------- */
@@ -61,18 +62,19 @@ function earningsRows(uid: string) {
 const offsetTotal = (uid: string) => one(`SELECT COALESCE(SUM(i.amount_cents), 0) s FROM payout_items i JOIN payouts p ON p.id = i.payout_id
   WHERE p.user_id = ? AND p.status != 'failed' AND i.kind = 'claim_offset'`, uid)!.s as number;
 export function balance(uid: string) {
-  const rows = earningsRows(uid);
+  const every = earningsRows(uid);
+  const rows = every.filter(r => r.basis !== 'direkt'); // direkt bezahlt: Das Geld hat der Kurier schon, daraus entsteht nie Guthaben
   const earned = rows.filter(r => !r.held).reduce((s, r) => s + r.net, 0);
   const held = rows.filter(r => r.held).reduce((s, r) => s + r.net, 0);
   const inReview = rows.reduce((s, r) => s + r.inReview, 0);
   const paidOut = one(`SELECT COALESCE(SUM(amount_cents), 0) s FROM payouts WHERE user_id = ? AND status != 'failed'`, uid)!.s;
   const plain = earned - paidOut - offsetTotal(uid);
-  if (!config.blockTestPayouts) return { available: plain, notPayable: 0, guarded: false, held, inReview, rows };
+  if (!config.blockTestPayouts) return { available: plain, notPayable: 0, guarded: false, held, inReview, rows, every };
   // Auszahlungsschutz (Plan 2.3): höchstens der freie Verdienst aus Fahrten mit echter Kundenzahlung.
   // Frei = Nettoverdienst (Plan A, unverändert) − ausgezahlt, in Überweisung oder beantragt.
   const realFree = rows.filter(r => !r.held && r.basis === 'echt').reduce((s, r) => { const p = payoutParts(r.id); return s + Math.max(0, r.net - p.paid - p.requested); }, 0);
   const available = Math.min(plain, realFree);
-  return { available, notPayable: Math.max(0, plain - available), guarded: true, held, inReview, rows };
+  return { available, notPayable: Math.max(0, plain - available), guarded: true, held, inReview, rows, every };
 }
 const payoutOut = (p: Row) => ({ id: p.id, amount: p.amount_cents / 100, status: p.status, iban: p.iban_masked, reference: p.reference, createdAt: p.created_at, paidAt: p.paid_at, failReason: p.fail_reason });
 export function account(uid: string) {
@@ -81,7 +83,7 @@ export function account(uid: string) {
 }
 
 export function earningsOverview(auth: Auth, weekOffset = 0) {
-  const { available, notPayable, guarded, held, inReview, rows } = balance(auth.userId);
+  const { available, notPayable, guarded, held, inReview, every: rows } = balance(auth.userId);
   // aktuelle Woche (Mo–So, Berliner Zeit)
   const today = berlinDate();
   const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
@@ -98,6 +100,8 @@ export function earningsOverview(auth: Auth, weekOffset = 0) {
   const tips = { total: tipRows.reduce((s2, t) => s2 + t.amount_cents, 0) / 100, items: tipRows.map(t => ({ title: t.title, amount: t.amount_cents / 100, at: t.created_at, test: !!t.test })) };
   return {
     tips,
+    // Direkt bezahlen (directpay.ts): womit Kunden den Kurier bezahlen können; platform = es gibt noch Beträge aus der Zahlung über BringMove
+    direct: config.directPay, payMethods: methodsOf(auth.userId), platform: rows.some(r => r.basis !== 'direkt'),
     available: available / 100, held: held / 100, inReview: inReview / 100, notPayable: notPayable / 100, guarded,
     // Mit ausdrücklicher Zustimmung zur Verrechnung vorgemerkt (wird bei der nächsten Auszahlung abgezogen)
     offsetPending: consentedOffsets(auth.userId).reduce((s, x) => s + x.open, 0) / 100, minPayout: config.minPayoutCents / 100, feePercent: config.platformFeePercent,

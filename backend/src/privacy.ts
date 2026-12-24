@@ -115,11 +115,13 @@ export function exportUserData(uid: string) {
       preis: euro(orderCustomerCents(o)), fahrer: person(o.driver_id), ...erstattungKunde(o), bewertungen: ratingsFor(o, 'customer'),
       zahlungen: all('SELECT amount_cents, status, provider, test, created_at FROM payments WHERE order_id = ? ORDER BY created_at', o.id)
         .map(p => ({ betrag: euro(p.amount_cents), status: p.status, anbieter: p.provider, testzahlung: !!p.test, am: iso(p.created_at) })),
+      direktzahlungen: all('SELECT amount_cents, paid_at, created_at FROM direct_payments WHERE order_id = ?', o.id).map(p => ({ betrag: euro(p.amount_cents), gebucht: iso(p.created_at), vomKurierBestaetigt: iso(p.paid_at) })),
       trinkgeld: all('SELECT amount_cents, test, created_at FROM order_tips WHERE order_id = ?', o.id).map(t => ({ betrag: euro(t.amount_cents), testzahlung: !!t.test, am: iso(t.created_at) })),
     })),
     auftraegeAlsFahrer: asDriver.map(o => ({
       ...orderCommon(o), kunde: person(o.customer_id), preis: euro(o.price_cents), provision: euro(o.fee_cents), verdienst: euro(o.driver_earning_cents), ...erstattungFahrer(o), bewertungen: ratingsFor(o, 'driver'),
     })),
+    zahlungswegeAlsKurier: all('SELECT methods, updated_at FROM courier_pay_methods WHERE user_id = ?', uid).map(p => ({ wege: p.methods, geaendert: iso(p.updated_at) }))[0] ?? null,
     stornogruende: cancelReasonsBy(uid),
     auffaelligkeiten: watchBy(uid),
     privatOhneGewerbe: privateLimitOut(uid),

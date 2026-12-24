@@ -5,7 +5,7 @@ import { Button, Check, CodeShow, HeaderSub, IconFill, Info, LinkBtn, Loading, S
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { post } from '@/lib/api';
-import { firstName, hm } from '@/lib/format';
+import { firstName, hm, money } from '@/lib/format';
 
 export default function HandoverCode() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,6 +30,7 @@ export default function HandoverCode() {
         <Check label="Ich habe keine Schäden festgestellt." on={c2} onPress={() => setC2(!c2)} />
         <Button label="Code anzeigen" disabled={!(c1 && c2)} loading={busy} onPress={() => run(() => post(`/orders/${id}/reveal-code`))} />
       </> : <>
+        {o.payment?.status === 'direct' && o.payment.due === 'delivery' && !o.payment.paid && <Info icon="alert">{`Gib ${firstName(d.name)} zuerst ${money(o.payment.amount)} (${o.payment.methodText}). Nenne danach den Code.`}</Info>}
         <T center style={{ marginTop: 12 }}>Nenne {d.name} diesen Code:</T>
         <CodeShow code={o.deliveryCode} />
         <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center', alignItems: 'center' }}><ActivityIndicator color={C.blue} /><T color={C.muted}>Warte auf Bestätigung durch {firstName(d.name)} …</T></View>

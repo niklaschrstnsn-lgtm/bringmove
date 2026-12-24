@@ -1,4 +1,5 @@
 /* Privat ohne Gewerbe: Stand der Jahresgrenze und „Gewerbe hinzufügen“ (Nachweis hochladen, das Team prüft, gleiches Konto) */
+import { useFees } from '@/lib/fees';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, ErrorText, HeaderSub, Info, Loading, Screen, T } from '@/components/ui';
@@ -11,6 +12,7 @@ import { pickAndUpload, useAction } from '@/lib/hooks';
 import { post, type Me } from '@/lib/api';
 
 export default function PrivateDriver() {
+  const { direct } = useFees();
   const { me, showToast } = useSession();
   const { run, busy, error } = useAction();
   const header = <HeaderSub title="Privat ohne Gewerbe" />;
@@ -31,7 +33,7 @@ export default function PrivateDriver() {
       {l.reached && <T>{`Du hast deine Grenze für dieses Jahr erreicht. ${REACHED_TEXT} Bis dahin kannst du Aufträge ansehen und gebuchte Lieferfahrten zu Ende bringen.`}</T>}
       <View style={{ gap: 6 }}>
         <T w="bold" size={16.5} color={C.navy}>So zählt die Grenze</T>
-        <T size={14.5}>Es zählt der volle Betrag deiner Lieferfahrten ab der Buchung, mit Trinkgeld über die App. Wird eine Lieferfahrt storniert, zählt sie nicht mehr.</T>
+        <T size={14.5}>Es zählt der volle Betrag deiner Lieferfahrten ab der Buchung{direct ? '' : ', mit Trinkgeld über die App'}. Wird eine Lieferfahrt storniert, zählt sie nicht mehr.</T>
         <T size={14.5}>Hast du noch andere Nebeneinkünfte, zählen sie mit. Darum kümmerst du dich selbst.</T>
       </View>
       <View style={{ height: 1, backgroundColor: C.line }} />

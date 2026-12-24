@@ -18,7 +18,9 @@ export function watchErrors(page: Page) {
 
 /** contact = false: wie die Demo für Tester (ohne Bestätigung von E-Mail und Handynummer); sonst mit den Regeln des Live-Betriebs */
 /** contact: E-Mail/SMS-Prüfung an; autoBusiness: Angaben zum Geschäft sofort frei wie in der echten Demo (sonst wartet es wie im Live-Betrieb auf das Team) */
-export async function open(page: Page, { contact = true, autoBusiness = false } = {}) {
+/** paymode: die meisten Tests prüfen weiter die Zahlung über BringMove (platform); direkt-bezahlen.spec.ts prüft das direkte Bezahlen */
+export async function open(page: Page, { contact = true, autoBusiness = false, paymode = 'platform' as 'platform' | 'direct' } = {}) {
+  await page.addInitScript(m => localStorage.setItem('bringmove.preview.paymode', m), paymode);
   if (contact) await page.addInitScript(() => localStorage.setItem('bringmove.preview.contact', '1'));
   if (!autoBusiness) await page.addInitScript(() => localStorage.setItem('bringmove.preview.business', 'manual'));
   await page.goto('/');

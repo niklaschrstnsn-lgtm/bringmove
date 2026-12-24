@@ -357,7 +357,7 @@ export function eventMail(type: string, title: string, body: string, orderId?: s
   // Kunde sieht den Endpreis inkl. Servicegebühr (pricing.ts), Anbieter seinen Preis
   const shown = o && o.price_cents != null ? (isCustomer ? orderCustomerCents(o) : o.price_cents) : null;
   const details: [string, string][] = o ? [['Auftrag', o.title], ['Strecke', `${o.pickup_district} → ${o.drop_district}`], ['Termin', `${isoToDe(o.win_date)}, ${o.win_slot} Uhr`],
-    ...(shown != null && (cfg.price || isCustomer) ? [[isCustomer ? 'Gesamtpreis inkl. Servicegebühr' : 'Dein Preis', euro(shown)] as [string, string]] : [])] : [];
+    ...(shown != null && (cfg.price || isCustomer) ? [[isCustomer ? (o.service_cents ? 'Gesamtpreis inkl. Servicegebühr' : 'Preis') : 'Dein Preis', euro(shown)] as [string, string]] : [])] : [];
   const target = link ? appUrl(link) : orderId && isCustomer ? appUrl({ screen: 'customer/order', params: { id: orderId } }) : appUrl(null, DEFAULT_TARGET[type] ?? '/notifications');
   return {
     subject: title, name, heading: title, preheader: body, kicker: cfg.kicker, tone: cfg.tone, icon: cfg.icon,
