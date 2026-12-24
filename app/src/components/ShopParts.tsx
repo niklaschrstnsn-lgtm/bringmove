@@ -43,10 +43,10 @@ export function FollowButton({ s, wide }: { s: ShopCard; wide?: boolean }) {
     } catch (e) { showToast({ title: 'Das hat nicht geklappt', text: e instanceof Error ? e.message : 'Bitte versuche es erneut.' }); }
     setBusy(false);
   };
-  const fg = on ? C.navy : '#fff';
+  const fg = on ? C.navy : C.onBtn;
   return (
     <Pressable onPress={() => void toggle()} disabled={busy} hitSlop={4} accessibilityRole="button" accessibilityLabel={wide ? (on ? 'Du folgst' : 'Folgen') : on ? `${s.name} nicht mehr folgen` : `${s.name} folgen`}
-      style={({ pressed }) => ({ minHeight: wide ? 50 : 40, flex: wide ? 1 : undefined, paddingHorizontal: 14, borderRadius: wide ? 20 : 16, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? C.lineStrong : C.blue, backgroundColor: on ? C.white : pressed ? C.blueDark : C.blue, opacity: busy ? 0.6 : 1 })}>
+      style={({ pressed }) => ({ minHeight: wide ? 50 : 40, flex: wide ? 1 : undefined, paddingHorizontal: 14, borderRadius: wide ? 20 : 16, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? C.lineStrong : C.btn, backgroundColor: on ? C.white : pressed ? C.btnDark : C.btn, opacity: busy ? 0.6 : 1 })}>
       <Icon name={on ? 'check' : 'plus'} size={wide ? 20 : 17} color={fg} /><T w="semibold" size={wide ? 16 : 14.5} color={fg}>{on ? 'Du folgst' : 'Folgen'}</T>
     </Pressable>
   );
