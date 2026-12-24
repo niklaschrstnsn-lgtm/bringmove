@@ -15,6 +15,10 @@ test('Inhaber: Cockpit auf dem Handy, bleibt angemeldet', async ({ page }) => {
   await page.goto('/console/#/cockpit');
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
+  // Kästchen sitzt links neben dem Text, nicht darüber
+  const keep = page.getByLabel(/angemeldet bleiben/), box = (await keep.boundingBox())!, label = (await page.locator('label[for=keep]').boundingBox())!;
+  expect(box.width).toBeLessThan(24); expect(Math.abs(box.x - label.x)).toBeLessThan(2);
+  expect(Math.abs(box.y + box.height / 2 - label.y - label.height / 2)).toBeLessThan(3);
   await page.getByLabel(/angemeldet bleiben/).check();
   await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('heading', { name: 'Cockpit', level: 1 })).toBeVisible();
