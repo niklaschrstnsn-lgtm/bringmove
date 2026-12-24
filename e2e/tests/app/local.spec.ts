@@ -81,6 +81,39 @@ test('Kunden sehen die Seite in der App, Zahlen kommen in Echtzeit', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('Folgen steht direkt am Geschäft: in der Liste, auf der Seite und unter „Ich folge“', async ({ page }) => {
+  const errors = watchErrors(page), go = (to: string) => page.evaluate(p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, to);
+  await start(page, 'local5@test.de'); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Follower in der App')).toBeVisible();
+  await go('/shops'); await expect(btn(page, 'Webseite von Blumenhaus Müller')).toBeVisible(); await expect(page.getByText('Folgen', { exact: true }).filter({ visible: true })).toHaveCount(0); // Geschäfte folgen nicht
+  await go('/shop'); await page.getByText('Mein Laden', { exact: true }).filter({ visible: true }).last().click(); await btn(page, 'Abmelden').click(); await btn(page, 'Abmelden').click(); await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();
+  // Gast sieht den Knopf auch, er führt zur Anmeldung
+  await go('/shops'); await btn(page, 'Blumenhaus Müller folgen').click(); await expect(btn(page, 'Anmelden')).toBeVisible(); await go('/');
+  await register(page, 'customer', { first: 'Mia', last: 'Muster', email: 'folgt@test.de' });
+  await go('/shops'); await btn(page, 'Blumenhaus Müller folgen').click(); await expect(btn(page, 'Blumenhaus Müller nicht mehr folgen')).toBeVisible(); await shot(page, 'folgen-liste');
+  await page.getByText('Ich folge', { exact: true }).filter({ visible: true }).last().click(); await expect(btn(page, 'Webseite von Blumenhaus Müller')).toBeVisible();
+  await btn(page, 'Webseite von Blumenhaus Müller').click(); await expect(page.getByText('1 Follower')).toBeVisible(); await shot(page, 'folgen-seite');
+  await btn(page, 'Blumenhaus Müller nicht mehr folgen').click(); await expect(page.getByText('0 Follower')).toBeVisible(); await expect(btn(page, 'Blumenhaus Müller folgen')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Eigener Eingang für Geschäfte: Kunden kommen nicht weiter, Geschäfte registrieren sich direkt', async ({ page }) => {
+  const errors = watchErrors(page), go = (to: string) => page.evaluate(p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, to);
+  // Kundenkonto aus der Zeit vor der Warteliste
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Mia', last: 'Muster', email: 'kunde@test.de' }); await expect(page.getByText('Was möchtest du transportieren lassen?').or(page.getByText(/^Hallo Mia/)).first()).toBeVisible();
+  await page.waitForTimeout(1500); // die Demo schreibt ihre Datenbank verzögert in den Browser
+  await page.context().addCookies([{ name: 'bm_laden', value: '1', url: page.url() }]);
+  await page.goto('/'); await expect(page.getByText('Für Kunden startet BringMove bald')).toBeVisible(); await shot(page, 'eingang-kunde');
+  await btn(page, 'Geschäft registrieren').click(); await expect(page.getByText('Zeig dein Geschäft in deiner Region')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Als Kunde' })).toHaveCount(0); await expect(page.getByText('Du hast einen Einladungscode?')).toHaveCount(0); await shot(page, 'eingang-registrieren');
+  await go('/register?role=driver'); await expect(page.getByText('Zeig dein Geschäft in deiner Region')).toBeVisible();
+  await registerForm(page, 'shop', { first: 'Erika', last: 'Muster', email: 'eingang@test.de' }); await expect(btn(page, 'Eigene Webseite (freiwillig)')).toBeVisible();
+  await expect.poll(async () => (await page.context().cookies()).filter(c => c.name === 'bm_laden').map(c => `${c.value} ${c.path}`)).toContain('2 /app');
+  await page.getByText('Mein Laden', { exact: true }).filter({ visible: true }).last().click(); await btn(page, 'Abmelden').click(); await btn(page, 'Abmelden').click();
+  await expect(page.getByText('Melde dich als Geschäft an.')).toBeVisible(); await shot(page, 'eingang-anmelden');
+  await go('/market'); await expect(page.getByText('Melde dich als Geschäft an.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test.describe('am Computer', () => {
   test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
   test('Editor zeigt Bereiche und Seite nebeneinander, ein Klick auf die Seite öffnet den Bereich', async ({ page }) => {

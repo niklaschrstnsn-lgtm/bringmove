@@ -96,9 +96,15 @@ Die Liste ordnet Suchbegriffe der passenden Seite zu. Sie enthält keine Suchzah
 Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in ihrer Übersicht Besucher, Aufrufe und Besuche über Google, soweit der Browser die Herkunft mitschickt.
 
 ## Einschalten
-Der Knopf auf `/geschaeft-eintragen/` führt erst direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach sofort `/app/local`), wenn die Website offen ist (`LAUNCH_MODE` nicht `waitlist`), `/api/meta` `shopSignup` meldet und kein Einladungscode nötig ist. Bis dahin bleibt die Warteliste.
+**Eigener Eingang für Geschäfte (24.12.2026):** Mit `LOCAL=on` kommen Geschäfte schon im Vorstart hinein, ohne Zugangscode. Kunden und Kuriere bleiben auf der Warteliste.
+- `backend/src/appgate.ts` lässt ohne Code nur Anmeldung, Registrierung als Geschäft und den Bereich für Geschäfte durch. `/app` zeigt weiter „Die App startet bald“, dazu einen Link für Geschäfte.
+- Das Cookie `bm_laden` sagt der App, dass nur dieser Bereich offen ist (`app/src/lib/door.ts`, `components/ShopDoor.tsx`). Wer sich mit einem Kunden- oder Kurierkonto anmeldet, bekommt das erklärt und kommt nicht weiter. Es ist kein Zugangsrecht, die Rechte prüft der Server.
+- Neue Kunden- und Kurierkonten brauchen weiter den Einladungscode; ohne `BETA_CODE` gibt es im Vorstart keine.
+- `/api/meta` `shopOpen` = Geschäfte kommen ohne Code hinein. Dann führt `/geschaeft-eintragen/` direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach `/app/local`), sonst bleibt die Warteliste.
 
-`LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar. Solange die App im Vorstart zu ist, braucht man für den Editor den Zugangscode.
+**Folgen:** Kunden folgen einem Geschäft direkt in der Liste oder auf seiner Seite (`local_follows`, `POST /api/local/sites/:slug/follow`). Veröffentlicht es ein neues Angebot, bekommen sie eine Mitteilung, höchstens eine am Tag. Auf der öffentlichen Seite steht der Knopf erst, wenn die App für Kunden offen ist. Das Geschäft sieht nur die Anzahl, keine Namen.
+
+`LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar.
 
 ## Offen
 - Datenschutzerklärung und Nutzungsbedingungen um Geschäftsseiten ergänzen (Prüfung durch einen Anwalt), Impressumspflichten besonderer Berufe klären.

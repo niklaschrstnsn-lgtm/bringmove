@@ -13,6 +13,7 @@ const { all, one, run, now } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { createStaff } = await import('../src/staff.ts');
 const { localExport, slugify, sourceOf } = await import('../src/local.ts');
+const { exportUserData } = await import('../src/privacy.ts');
 const { BRANCHES, PALETTES, SECTIONS, TOPICS, iconFor, orderOf } = await import('../src/localdesign.ts');
 const { ICONS } = await import('../src/localicons.ts');
 import type { Colors } from '../src/localdesign.ts';
@@ -119,6 +120,32 @@ test('In der App: Liste, Suche, einzelne Seite, passend zum Laden, eigene Besuch
   const st = (await call('GET', '/local/mine/stats', o.token)).body; assert.deepEqual([st.views.now, st.sources, st.taps.call, st.live], [1, [{ id: 'app', n: 1 }], 1, 1]);
   await call('POST', '/local/mine/pause', o.token, { paused: true }); assert.equal((await app2(`/local/sites/${o.slug}`)).statusCode, 404); assert.equal((await app2('/local/sites?q=blumen+app')).json().length, 0);
   assert.equal((await call('GET', '/local/mine/stats', x.token)).status, 404, 'fremde Zahlen sieht niemand');
+});
+
+test('Folgen: nur mit privatem Konto, Neues kommt als Mitteilung, höchstens einmal am Tag', async () => {
+  const o = await site('Folge Laden', { extra: { offers: [] } }), other = await user();
+  const c = await call('POST', '/auth/register', undefined, { role: 'customer', email: 'folgt@test.de', password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Mia', lastName: 'Test', phone: '0151 7000001' }), k = { token: c.body.token as string, id: c.body.user.id as string }; confirmContact(k.id);
+  const url = `/local/sites/${o.slug}`, card = async (t?: string) => (await call('GET', url, t)).body, follow = (t: string | undefined, on = true) => call('POST', url + '/follow', t, { follow: on });
+  assert.equal((await follow(undefined)).status, 401); assert.equal((await follow(other.token)).status, 403); assert.equal((await follow(o.token)).status, 403);
+  assert.equal((await follow(k.token)).status, 200); assert.equal((await follow(k.token)).status, 200, 'zweimal ist nicht schlimm');
+  let s = await card(k.token); assert.deepEqual([s.followers, s.following, s.mine], [1, true, false]); s = await card(o.token); assert.deepEqual([s.followers, s.following, s.mine], [1, false, true]); assert.equal((await card()).following, false);
+  assert.deepEqual((await call('GET', '/local/sites?following=1', k.token)).body.map((x: any) => x.slug), [o.slug]); assert.deepEqual((await call('GET', '/local/sites?following=1')).body, []);
+  assert.equal((await call('GET', '/local/mine/stats', o.token)).body.followers, 1);
+  const news = () => all(`SELECT title, body, data FROM notifications WHERE user_id = ? AND type = 'shop'`, k.id), offers = async (...titles: string[]) => { const d = (await mine(o.token)).draft; await put(o.token, { ...d, offers: titles.map(title => ({ title, text: '', until: '', image: null })), sections: d.sections.map((x: any) => x.id === 'offers' ? { ...x, on: true } : x) }); await publish(o.token); };
+  await publish(o.token); assert.equal(news().length, 0, 'ohne neues Angebot keine Mitteilung');
+  await offers('Tulpen 5 €'); assert.deepEqual(news().map(x => [x.title, x.body]), [['Neu bei Folge Laden', 'Tulpen 5 €']]); assert.match(news()[0].data as string, new RegExp(`"local/site".*${o.slug}`));
+  await offers('Tulpen 5 €', 'Rosen 9 €'); assert.equal(news().length, 1, 'höchstens eine am Tag');
+  assert.equal(exportUserData(k.id).gefolgteGeschaefte[0].geschaeft, 'Folge Laden');
+  await call('POST', '/local/mine/pause', o.token, { paused: true }); assert.equal((await follow(k.token, false)).status, 200, 'aufhören geht auch, wenn die Seite aus ist'); await call('POST', '/local/mine/pause', o.token, { paused: false }); assert.equal((await card(k.token)).followers, 0);
+  // Seite gelöscht oder Konto gelöscht: nichts bleibt stehen
+  await follow(k.token); await call('DELETE', '/local/mine', o.token); assert.equal(one('SELECT COUNT(*) n FROM local_follows')!.n, 0);
+});
+
+test('Öffentliche Seite: „Folgen“ führt in die App, aber erst, wenn Kunden hinein können', async () => {
+  const o = await site('Folge Web'), html = async () => (await page(`/geschaefte/${o.slug}`)).body, was = [config.webAppDir, config.appClosed] as const;
+  assert.doesNotMatch(await html(), />Folgen</);
+  config.webAppDir = '/tmp'; config.appClosed = false; assert.match(await html(), new RegExp(`href="/app/site/${o.slug}"[^>]*>.*Folgen</a>`));
+  config.appClosed = true; assert.doesNotMatch(await html(), /Folgen</); [config.webAppDir, config.appClosed] = was as any;
 });
 
 test('Titelbild: ohne eigenes Foto das Symbolbild der Branche, nie bei Google oder beim Teilen, eigenes Foto ersetzt es', async () => {

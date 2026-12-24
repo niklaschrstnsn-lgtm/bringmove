@@ -23,7 +23,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'bm-e2e-'));
 if (WAITLIST) { mkdirSync(join(tmp, 'app')); writeFileSync(join(tmp, 'app/index.html'), '<!doctype html><html><head><title>App</title></head><body><div id="root">App</div></body></html>'); }
 const api = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/server.ts'], {
   cwd: join(ROOT, '../backend'),
-  env: { ...process.env, ...(WAITLIST ? { WEBAPP_DIR: join(tmp, 'app'), BETA_CODE: 'e2e-code' } : {}), PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development', DEV_OPEN_ADMIN: 'true' },
+  env: { ...process.env, ...(WAITLIST ? { WEBAPP_DIR: join(tmp, 'app'), BETA_CODE: 'e2e-code', LOCAL: 'off' } : {}), PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development', DEV_OPEN_ADMIN: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let apiLog = ''; api.stdout.on('data', d => apiLog += d); api.stderr.on('data', d => apiLog += d);
@@ -213,7 +213,7 @@ try {
       await ctx.close();
     }
     const ctx = await browser.newContext({ ...devices['Pixel 7'] }), page = await ctx.newPage();
-    await page.route('**/api/meta', r => r.fulfill({ json: { shopSignup: false, beta: false } })); // Registrierung für Geschäfte noch zu: Warteliste
+    await page.route('**/api/meta', r => r.fulfill({ json: { shopSignup: false, shopOpen: false, beta: false } })); // Registrierung für Geschäfte noch zu: Warteliste
     await page.goto(BASE + '/geschaeft-eintragen/?rolle=kunde&utm_source=flyer');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.shop-demo img')].every(i => i.complete && i.naturalWidth > 0)), 'Beispielbild fehlt');
     assert.match(await page.textContent('.shop-demo figcaption'), /erfunden/);
@@ -228,15 +228,15 @@ try {
     await ctx.close();
   });
 
-  if (OPEN) await t('Seite für Geschäfte: Ist die Registrierung offen, führt der Knopf direkt zu „Als Geschäft“, mit Einladungscode bleibt die Warteliste', async () => {
+  await t('Seite für Geschäfte: Ist ihr Eingang offen, führt der Knopf direkt zu „Als Geschäft“ (auch im Vorstart), sonst bleibt die Warteliste', async () => {
     const ctx = await browser.newContext({ ...devices['Pixel 7'] });
     const visit = async meta => { const page = await ctx.newPage(); await page.route('**/api/meta', r => r.fulfill({ json: meta })); await Promise.all([page.waitForResponse('**/api/meta'), page.goto(BASE + '/geschaeft-eintragen/')]); await page.waitForTimeout(200); return page; };
-    const on = await visit({ shopSignup: true, beta: false });
+    const on = await visit({ shopSignup: true, shopOpen: true, beta: true });
     assert.equal(await on.locator('[data-waitlist]').isVisible(), false); assert.equal(await noOverflow(on), 0);
     for (const a of await on.locator('[data-shop-cta]').all()) { assert.ok(await a.isVisible()); assert.match(await a.getAttribute('href'), /\/app\/register\?role=shop&ziel=webseite$/); }
-    assert.match(await on.locator('[data-shop-login]').getAttribute('href'), /\/app\/local$/);
+    assert.match(await on.locator('[data-shop-login]').getAttribute('href'), /\/app\/login\?ziel=webseite$/);
     await on.locator('#eintragen').screenshot({ path: join(SHOTS, 'geschaeft-registrierung-offen.png') });
-    for (const meta of [{ shopSignup: true, beta: true }, { shopSignup: false, beta: false }]) { const off = await visit(meta); assert.ok(await off.locator('[data-waitlist]').isVisible()); assert.equal(await off.locator('.shop-intro [data-shop-cta]').getAttribute('href'), '#eintragen'); }
+    for (const meta of [{ shopSignup: true, shopOpen: false, beta: true }, { shopSignup: false, beta: false }]) { const off = await visit(meta); assert.ok(await off.locator('[data-waitlist]').isVisible()); assert.equal(await off.locator('.shop-intro [data-shop-cta]').getAttribute('href'), '#eintragen'); }
     await ctx.close();
   });
 

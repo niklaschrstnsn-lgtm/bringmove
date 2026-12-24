@@ -34,7 +34,7 @@ export type LocalOptions = {
   actions: Record<ActionId, string>; actionLabels: Record<ActionId, string>; icons: Record<string, string>;
 };
 type Pair = { now: number; before: number };
-export type LocalStats = { visitors: Pair; views: Pair; google: Pair; days: { day: string; n: number }[]; today: { visitors: number; views: number }; /** Aufrufe in den letzten 30 Minuten */ live: number; at: number; sources: { id: string; n: number }[]; taps: Record<ActionId, number> };
+export type LocalStats = { visitors: Pair; views: Pair; google: Pair; days: { day: string; n: number }[]; today: { visitors: number; views: number }; followers: number; /** Aufrufe in den letzten 30 Minuten */ live: number; at: number; sources: { id: string; n: number }[]; taps: Record<ActionId, number> };
 export const SOURCE: Record<string, string> = { google: 'Google', app: 'BringMove-App', bringmove: 'BringMove-Webseite', social: 'Instagram, Facebook und Co.', search: 'Andere Suchmaschinen', direct: 'Direkt, zum Beispiel über einen Link', other: 'Andere Webseiten' };
 export const TAPS: Record<ActionId, string> = { call: 'Anrufen', route: 'Route', whatsapp: 'WhatsApp', mail: 'E-Mail' };
 export type LocalStatus = 'draft' | 'review' | 'live-review' | 'live' | 'paused' | 'rejected' | 'hidden';
@@ -44,7 +44,7 @@ export type LocalSite = {
 };
 export type LocalMine = { options: LocalOptions; sample: boolean; site: LocalSite | null; suggest?: { name: string; zip: string; branch: string } };
 /** Öffentliche Seite eines Geschäfts, wie sie Kunden in der App sehen */
-export type SiteCard = { slug: string; name: string; branch: string; place: string; city: string; tagline: string; image: string | null; logo: string | null; open: { open: boolean; label: string } | null; test: boolean };
+export type SiteCard = { slug: string; name: string; branch: string; place: string; city: string; tagline: string; image: string | null; logo: string | null; open: { open: boolean; label: string } | null; test: boolean; followers: number; following: boolean; mine: boolean };
 export type SitePage = SiteCard & { share: string | null; html: string };
 /** Bereiche im Editor: Abschnitte der Seite und die festen Teile drumherum */
 export type Part = SectionId | 'top' | 'design' | 'perks' | 'closing' | 'legal' | 'google';

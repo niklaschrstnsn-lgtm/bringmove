@@ -21,7 +21,7 @@ export const complete = (d: Doc): Doc => ({ ...d, headline: d.headline ?? '', cl
 export const SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp' } as const;
 export type SocialId = keyof typeof SOCIAL;
 /** public = echte Seite, app = dieselbe Seite in der App, preview = Vorschau-Link, edit = im Editor mit Hinweisen auf leere Abschnitte */
-export type Ctx = { mode: 'public' | 'app' | 'preview' | 'edit'; url: string; site: string; img: (id: string | null) => string | null; logo: string; /** Symbolbild der Branche, solange das Geschäft kein eigenes Titelbild hat */ stock?: (branch: string) => string; index: boolean; test: boolean; at: number; cityUrl?: string | null };
+export type Ctx = { mode: 'public' | 'app' | 'preview' | 'edit'; url: string; site: string; img: (id: string | null) => string | null; logo: string; /** Symbolbild der Branche, solange das Geschäft kein eigenes Titelbild hat */ stock?: (branch: string) => string; index: boolean; test: boolean; at: number; cityUrl?: string | null; /** „Folgen“ führt in die App */ follow?: string | null };
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const jsonLd = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
@@ -55,7 +55,7 @@ h1,h2{text-wrap:balance}h1,h2,.h{font:${HEAD[f]}}h1{font-size:clamp(36px,4.5vw,6
 .skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:9;background:#fff;padding:8px 14px}
 .flag{background:var(--ink);color:#fff;font-size:15px;line-height:1.45}.flag .w{padding-top:9px;padding-bottom:9px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:10px 24px;border:0;border-radius:10px;background:var(--btn);color:var(--on);font:600 17px/1.2 ${TEXT};text-decoration:none;text-align:center;cursor:pointer}.btn svg{width:20px;height:20px}.btn:hover{text-decoration:underline}
-.btn.line{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.round{border-radius:26px}.btn.line{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
 .bar{background:${c.top ? 'var(--deep)' : '#fff'};color:${c.top ? '#fff' : 'var(--ink)'}}.bar .w{display:flex;align-items:center;gap:12px 32px;min-height:76px}
 .bar .home{text-decoration:none;font-size:22px;margin-right:auto}.bar .home img{height:52px;width:auto;max-width:230px;object-fit:contain;object-position:left}.bar .bm{background:#fff;border-radius:8px;padding:6px 10px}.bar .bm img{height:26px;width:auto}${c.top ? '.bar .home:not(.bm) img{background:#fff;border-radius:8px;padding:5px 8px}' : ''}
 .bar nav{display:flex;flex-wrap:wrap;gap:4px 26px;font-size:16px;font-weight:500}.bar nav a{text-decoration:none;padding:8px 0}.bar nav a:hover{text-decoration:underline}.bar .btn{min-height:44px;padding:8px 18px;font-size:16px;flex:none}
@@ -188,7 +188,7 @@ export function renderSite(raw: Doc, c: Ctx, today: string) {
     if (j > i) { main += `<div class="info"><div class="w">${shown.slice(i, j).map(s => `${open1(s)}${h2(s.title)}${s.html}</section>`).join('')}</div></div>`; i = j; } else main += wide(shown[i++]); }
 
   const label = `${d.branch === 'other' ? 'Geschäft' : br.name}${d.contact.city ? ` in ${d.contact.city}` : ''}`, services = shown.find(s => s.id === 'services') ?? shown.find(s => s.id === 'highlights');
-  const head1 = `<div class="in"><p class="pill">${esc(label)}</p><h1>${esc(d.headline || d.name || 'Name deines Geschäfts')}</h1>${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}${open ? `<p class="now">${icon('clock')}<b>${esc(open.label)}</b></p>` : ''}<div class="acts">${button(' on')}${services ? `<a class="btn line" href="#${services.id}">${esc(services.title)}</a>` : ''}</div></div>`;
+  const head1 = `<div class="in"><p class="pill">${esc(label)}</p><h1>${esc(d.headline || d.name || 'Name deines Geschäfts')}</h1>${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}${open ? `<p class="now">${icon('clock')}<b>${esc(open.label)}</b></p>` : ''}<div class="acts">${button(' on')}${services ? `<a class="btn line" href="#${services.id}">${esc(services.title)}</a>` : ''}${c.follow ? `<a class="btn line round" href="${esc(c.follow)}" rel="nofollow">${icon('heart')}Folgen</a>` : ''}</div></div>`;
   // Google, Vorschaubild und Übersichten bekommen nie das Symbolbild, nur eigene Fotos
   const own = d.layout === 'ruhig' ? '' : pic(d.cover, d.layout === 'bild' ? '' : d.name, 'cover', false), stock = own || d.layout === 'ruhig' || !c.stock ? '' : `<img class="cover" src="${esc(c.stock(d.branch))}" alt="" width="1280" height="720" fetchpriority="high">`, cover = own || stock, sign = stock && '<p class="sign">Symbolbild, mit KI erstellt</p>', deco = cover || d.layout === 'ruhig' ? '' : icon(br.icon, 'deco');
   const hero = d.layout === 'ruhig' ? `<div class="hero plain" data-part="top"><div class="w">${head1}</div></div>` : !cover ? `<div class="hero nopic" data-part="top">${deco}<div class="w">${head1}</div></div>`

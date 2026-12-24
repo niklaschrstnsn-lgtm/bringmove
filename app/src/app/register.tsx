@@ -23,6 +23,7 @@ import type { AppleResult } from '@/components/AppleButton';
 import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
 import { Logo } from '@/components/Start';
+import { leaveToSite, shopDoor } from '@/lib/door';
 
 type Kind = 'customer' | 'driver' | 'company' | 'shop';
 const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
@@ -119,12 +120,13 @@ export default function Register() {
   const termsLive = useTermsLive();
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
   const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
-  const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' || params.role === 'shop' ? params.role : 'customer');
+  const [kind, setKind] = useState<Kind>(shopDoor ? 'shop' : params.role === 'driver' || params.role === 'company' || params.role === 'shop' ? params.role : 'customer');
   const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '', password2: '' });
   const [terms, setTerms] = useState(false);
-  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean; contactGate?: boolean; shopSignup?: boolean }>('/meta'), staleTime: 3600_000 });
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean; contactGate?: boolean; shopSignup?: boolean; shopOpen?: boolean }>('/meta'), staleTime: 3600_000 });
   const gate = !!meta.data?.contactGate; // E-Mail und Handynummer müssen vor dem ersten Öffnen der App bestätigt sein
-  const beta = !!meta.data?.beta; const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
+  const beta = !!meta.data?.beta && !(kind === 'shop' && meta.data.shopOpen); // Geschäfte brauchen keinen Einladungscode mehr, sobald ihr Eingang offen ist
+  const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const company = kind === 'company', shop = kind === 'shop';
@@ -183,7 +185,7 @@ export default function Register() {
         <Image source={pro ? HEAD_KURIER : HEAD_KUNDE} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel={pro ? 'Kurier mit Rucksack in der Stadt' : 'Stadt im Abendlicht'} />
         <Fade to="right" stops={[[0, WHITE, 0.92], [0.6, WHITE, 0.55], [1, WHITE, 0]]} />
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}>
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
             style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
             <Icon name="back" size={22} color={C.navy} />
           </Pressable>
@@ -195,7 +197,7 @@ export default function Register() {
 
       {/* Weißes Feld über dem Bild */}
       <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
-        <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>
+        {shopDoor ? <View style={{ height: 10 }} /> : <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>}
         {/* Kurier: allein oder als Firma (Wunsch Eigentümer 24.12.2026, vorher unter „Weitere Kontoarten“) */}
         {pro && <View style={{ gap: 8 }}>
           <T w="bold" size={17} color={C.navy}>Wie arbeitest du?</T>
