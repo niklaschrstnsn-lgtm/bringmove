@@ -28,6 +28,7 @@ const api = spawn(process.execPath, ['--experimental-strip-types', '--disable-wa
 let apiLog = ''; api.stdout.on('data', d => apiLog += d); api.stderr.on('data', d => apiLog += d);
 for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* startet noch */ } await new Promise(r => setTimeout(r, 250)); }
 
+const GUIDES = ['/moebeltransport-darmstadt/', '/kleinanzeigen-abholen-lassen/', '/transport-kosten/'];
 const results = [];
 async function t(name, fn) {
   try { await fn(); results.push(['✓', name]); } catch (e) { results.push(['✗', name, e.message.split('\n')[0]]); }
@@ -47,12 +48,39 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 
 try {
   await t('Seiten liefern Status 200 bzw. 404', async () => {
-    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    for (const p of ['/', '/fahrer/', ...GUIDES, '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
     assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
   });
 
+  await t('Suchmaschinen: Titel, Beschreibung, eine Überschrift, Adresse und strukturierte Daten je Seite', async () => {
+    const urls = [...(await (await fetch(BASE + '/sitemap.xml')).text()).matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)].map(m => m[1]);
+    for (const g of GUIDES) assert.ok(urls.includes(g), `${g} fehlt in der Sitemap`);
+    const titles = new Set(), texts = new Set();
+    for (const p of urls) {
+      const html = await (await fetch(BASE + p)).text();
+      const title = html.match(/<title>([^<]+)/)[1].replace(/&amp;/g, '&'), text = html.match(/name="description" content="([^"]+)"/)[1];
+      assert.ok(title.length <= 65, `${p}: Titel zu lang (${title.length})`); assert.ok(text.length <= 165, `${p}: Beschreibung zu lang (${text.length})`);
+      assert.ok(!titles.has(title) && !texts.has(text), `${p}: Titel oder Beschreibung doppelt`); titles.add(title); texts.add(text);
+      assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1, `${p}: h1`);
+      assert.ok(html.match(/rel="canonical" href="([^"]+)"/)[1].endsWith(p), `${p}: canonical`); assert.doesNotMatch(html, /name="robots" content="noindex/);
+      for (const [, j] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(j);
+      for (const [, href] of html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)) if (!href.startsWith('/app')) assert.equal((await fetch(BASE + href)).status, 200, `${p} → ${href}`);
+    }
+    const r = await fetch(BASE + '/transport-kosten/index.html', { redirect: 'manual' });
+    assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/transport-kosten/');
+  });
+
+  await t('Kostenseite: Richtwerte stimmen mit der App überein', async () => {
+    const html = (await (await fetch(BASE + '/transport-kosten/')).text()).replace(/&nbsp;/g, ' ');
+    const est = async b => (await fetch(BASE + '/api/orders/estimate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pickupZip: '64283', dropZip: '64283', category: 'Möbel', ...b }) })).json();
+    const e = c => (c / 100).toFixed(2).replace('.', ',') + ' €';
+    for (const b of [{ size: 'XS' }, { size: 'S' }, { size: 'M' }, { size: 'L' }, { size: 'L', helpers: 1, pickupFloor: 3 }]) {
+      const x = await est(b); assert.ok(html.includes(`${e(x.min)} bis ${e(x.max)}`), JSON.stringify([b, x]));
+    }
+  });
+
   await t('Keine horizontale Scrollbar (320–1920 px)', async () => {
-    for (const path of ['/', '/fahrer/', '/kontakt/', '/datenschutz/']) for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
+    for (const path of ['/', '/fahrer/', ...GUIDES, '/kontakt/', '/datenschutz/']) for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
       const { page, ctx } = await open(path, { viewport: { width, height: 900 } });
       assert.equal(await noOverflow(page), 0, `${path} @ ${width}px`);
       await ctx.close();
@@ -393,7 +421,7 @@ try {
   });
 
   await t('Screenshots (Desktop, Tablet, Smartphone)', async () => {
-    for (const [path, name] of [['/', 'start'], ['/fahrer/', 'fahrer'], ['/kontakt/', 'kontakt']]) for (const [vp, opts] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', { ...devices['iPad Mini'] }], ['mobil', { ...devices['iPhone 13'] }]]) {
+    for (const [path, name] of [['/', 'start'], ['/fahrer/', 'fahrer'], ['/kontakt/', 'kontakt'], ...GUIDES.map(p => [p, p.replaceAll('/', '')])]) for (const [vp, opts] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', { ...devices['iPad Mini'] }], ['mobil', { ...devices['iPhone 13'] }]]) {
       const { page, ctx } = await open(path, opts);
       await page.evaluate(() => document.querySelectorAll('.reveal').forEach(e => e.classList.add('is-in')));
       await page.waitForTimeout(1300);

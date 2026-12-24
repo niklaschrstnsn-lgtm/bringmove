@@ -43,8 +43,16 @@ export function readDomain() {
   // Einsatzgebiet der Fahrer (Umkreis-Stufen in km) – optional, falls area.ts (noch) fehlt
   let radius = [];
   try { radius = JSON.parse(readFileSync(join(ROOT, '../backend/src/area.ts'), 'utf8').match(/RADIUS_OPTIONS = (\[[^\]]+\])/)[1]); } catch { /* ohne Einsatzgebiet */ }
+  // Unverbindlicher Preis-Richtwert – dieselben Werte wie priceHintFor() in orders.ts (Seite /transport-kosten/)
+  const ord = readFileSync(join(ROOT, '../backend/src/orders.ts'), 'utf8');
+  const num = re => { const m = ord.match(re); if (!m) throw new Error(`Richtwert nicht gefunden: ${re}`); return Number(m[1]); };
+  const hint = {
+    size: Object.fromEntries([...dom.match(/PRICE_HINT[^=]*= \{([^}]+)\}/)[1].matchAll(/(\w+): \[(\d+), (\d+)\]/g)].map(m => [m[1], [+m[2], +m[3]]])),
+    freeKm: num(/FREE_KM = (\d+)/), perKm: num(/EURO_PER_KM = (\d+)/), maxKm: num(/MAX_KM_EXTRA = (\d+)/),
+    helper: num(/helpers \* (\d+)/), floor: num(/stairs \* (\d+)/), assembly: num(/ASSEMBLY_HINT_EUR = (\d+)/),
+  };
   if (districts.length < 3 || !categories.length || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
-  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius, serviceFee };
+  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius, serviceFee, hint };
 }
 const D = readDomain();
 
@@ -158,6 +166,19 @@ function areaMap() {
 // „Darmstadt-Mitte“ → auf dem Handy nur „Mitte“ (Präfix per CSS ausgeblendet), damit PLZ und Name je in eine Zeile passen
 const districtList = D.districts.map(d => { const m = /^Darmstadt-(.+)$/.exec(d.name); return `<li><span class="zip">${d.zip}</span><span class="dn">${m ? `<span class="dn-city">Darmstadt-</span>${esc(m[1])}` : esc(d.name)}</span></li>`; }).join('');
 
+/* ---------------- Preis-Richtwerte (Ratgeberseiten) ---------------- */
+const euro = n => `${n.toFixed(2).replace('.', ',')}&nbsp;€`;
+const hintRange = (size, extra = 0) => { const [lo, hi] = D.hint.size[size]; return `${euro(lo + extra + D.serviceFee)} bis ${euro(hi + extra + D.serviceFee)}`; };
+const table = (head, rows) => `<div class="guide-table"><table><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const H = D.hint;
+const hintTable = table(['Größe', 'Richtwert gesamt'], [['Sehr klein, passt in einen Rucksack', hintRange('XS')], ['Klein, z. B. Karton', hintRange('S')], ['Mittel, z. B. Stuhl', hintRange('M')], ['Groß, z. B. Sofa oder Waschmaschine', hintRange('L')]]);
+const extraTable = table(['Zuschlag', 'Betrag'], [['Je Helfer (höchstens zwei)', `+ ${H.helper}&nbsp;€`], ['Je Stockwerk ohne Aufzug', `+ ${H.floor}&nbsp;€`], [`Je Kilometer über ${H.freeKm}&nbsp;km`, `+ ${H.perKm}&nbsp;€, höchstens ${H.maxKm}&nbsp;€`], ['Abbau oder Aufbau, je Seite', `+ ${H.assembly}&nbsp;€`]]);
+const exampleTable = table(['Transport', 'Richtwert gesamt'], [
+  ['Karton, kurze Strecke', hintRange('S')],
+  ['Waschmaschine aus dem 3. Stock ohne Aufzug ins Erdgeschoss, ein Helfer', hintRange('L', H.helper + 3 * H.floor)],
+  [`Sofa vom Erdgeschoss in den 2. Stock ohne Aufzug, zwei Helfer, ${H.freeKm + 4}&nbsp;km`, hintRange('L', 2 * H.helper + 2 * H.floor + 4 * H.perKm)]]);
+const listOf = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} und ${a.at(-1)}` : a.join('');
+
 /* ---------------- Gemeinsame Variablen ---------------- */
 const year = new Date().getFullYear();
 const social = Object.entries(config.social).filter(([, u]) => u);
@@ -173,6 +194,9 @@ const vars = {
   categoryList: D.categories.join(', '),
   prohibitedList: 'Gefahrstoffe (z. B. Benzin, Gasflaschen), Tiere, Lebensmittel, Waffen und Munition, Feuerwerk sowie Medikamente',
   districtNames: D.districts.map(d => d.name.replace('Darmstadt-', '')).join(', '),
+  darmstadtNames: listOf(D.districts.filter(d => d.name.startsWith('Darmstadt-')).map(d => d.name.replace('Darmstadt-', ''))),
+  umlandNames: listOf(D.districts.filter(d => !d.name.startsWith('Darmstadt')).map(d => d.name)),
+  hintS: hintRange('S'), hintL: hintRange('L'), hintTable, extraTable, exampleTable, freeKm: H.freeKm,
   districtCount: D.districts.length,
   maxValueNum: D.maxValue,
   feeNum: D.feePercent,
@@ -243,6 +267,7 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
   const schemas = [];
   if (meta.schema?.includes('org')) schemas.push({ '@context': 'https://schema.org', '@type': 'Organization', name: 'BringMove', ...(config.siteUrl ? { url: config.siteUrl + '/', logo: config.siteUrl + '/icon-512.png' } : {}), areaServed: WAITLIST ? { '@type': 'Country', name: 'Deutschland' } : { '@type': 'City', name: 'Darmstadt' }, ...(social.length ? { sameAs: social.map(([, u]) => u) } : {}), description: meta.description });
   if (meta.schema?.includes('website') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'BringMove', url: config.siteUrl + '/', inLanguage: 'de-DE' });
+  if (meta.schema?.includes('service') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'Service', name: meta.serviceName, description: meta.description, url: absUrl(path), provider: { '@type': 'Organization', name: 'BringMove', url: config.siteUrl + '/' }, areaServed: ['Darmstadt', ...D.districts.filter(d => !d.name.startsWith('Darmstadt')).map(d => d.name)].map(name => ({ '@type': 'City', name })) });
   const faq = faqSchema(body); if (faq) schemas.push(faq);
   if (meta.breadcrumb && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'BringMove', item: config.siteUrl + '/' }, { '@type': 'ListItem', position: 2, name: meta.breadcrumb, item: absUrl(path) }] });
 
@@ -251,6 +276,7 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
     ...page,
     robots: noindex ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow, max-image-preview:large">',
     canonicalTag: config.siteUrl && !noindex ? `<link rel="canonical" href="${page.canonical}">` : '',
+    verification: path === '/' && config.googleVerification ? `<meta name="google-site-verification" content="${esc(config.googleVerification)}">` : '',
     ogUrl: config.siteUrl ? `<meta property="og:url" content="${page.canonical}">` : '',
     ogImage: og,
     ogImageAlt: esc(meta.ogImageAlt || 'BringMove – private Abholung und Lieferung'),
@@ -262,14 +288,14 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
   const dest = join(OUT, rel);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, out);
-  pages.push({ path, noindex, priority: meta.priority ?? 0.5 });
+  pages.push({ path, noindex, priority: meta.priority ?? 0.5, updated: meta.updated });
 }
 
 /* ---------------- Sitemap, robots.txt ---------------- */
-const today = new Date().toISOString().slice(0, 10);
+// lastmod nur mit echtem Änderungsdatum („updated“ in der Seite) – ein Datum, das sich bei jedem Bau ändert, ignoriert Google
 const indexable = pages.filter(p => !p.noindex).sort((a, b) => b.priority - a.priority);
 if (config.siteUrl) {
-  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map(p => `  <url><loc>${config.siteUrl}${p.path}</loc><lastmod>${today}</lastmod><priority>${p.priority}</priority></url>`).join('\n')}\n</urlset>\n`);
+  writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map(p => `  <url><loc>${config.siteUrl}${p.path}</loc>${p.updated ? `<lastmod>${p.updated}</lastmod>` : ''}<priority>${p.priority}</priority></url>`).join('\n')}\n</urlset>\n`);
 }
 writeFileSync(join(OUT, 'robots.txt'), `# BringMove\nUser-agent: *\nAllow: /\nDisallow: /api/\n${config.siteUrl ? `\nSitemap: ${config.siteUrl}/sitemap.xml\n` : ''}`);
 

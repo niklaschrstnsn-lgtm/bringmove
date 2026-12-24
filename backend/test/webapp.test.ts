@@ -21,6 +21,7 @@ test('Web-App wird unter /app/ ausgeliefert, App-Routen fallen auf index.html zu
   let r = await app.inject({ url: '/app' }); assert.equal(r.statusCode, 302); assert.equal(r.headers.location, '/app/');
   r = await app.inject({ url: '/app/' }); assert.equal(r.statusCode, 200);
   assert.match(r.body, /rel="manifest" href="\/app\/manifest.webmanifest"/);
+  assert.equal(r.headers['x-robots-tag'], 'noindex');
   assert.match(String(r.headers['content-security-policy']), /tile\.openstreetmap\.org/);
   // Fotos werden im Browser als data:/blob: eingelesen, bevor sie hochgeladen werden (Profilbild, Inserate)
   assert.match(String(r.headers['content-security-policy']), /connect-src 'self' blob: data:/);
