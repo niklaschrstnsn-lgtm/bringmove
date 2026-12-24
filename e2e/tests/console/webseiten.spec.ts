@@ -37,4 +37,13 @@ test('Webseiten: ablehnen mit Grund, freigeben, ausblenden und wieder einblenden
   await expect(card.getByText('Ausgeblendet: Angaben stimmen nicht')).toBeVisible(); expect(await status()).not.toBe(200);
   await card.getByRole('button', { name: 'Wieder einblenden' }).click();
   await expect(card.getByText('online', { exact: true })).toBeVisible(); expect(await status()).toBe(200);
+
+  // Besucher über Google: Die Zahlen des Geschäfts ändern sich sofort, ein Tipp auf „Route“ wird gezählt
+  const stats = async () => (await request.get('/api/local/mine/stats', { headers })).json(), before = await stats();
+  const ctx = await page.context().browser()!.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 } }), guest = await ctx.newPage();
+  await guest.goto(path, { referer: 'https://www.google.com/' }); await expect(guest.locator('h1')).toHaveText('Fahrräder. Service. Leidenschaft.');
+  await guest.locator('a[data-tipp="route"]').first().evaluate(a => { a.addEventListener('click', e => e.preventDefault()); (a as HTMLElement).click(); });
+  await expect.poll(async () => { const s = await stats(); return [s.live - before.live, s.today.visitors - before.today.visitors, s.sources.find((x: { id: string }) => x.id === 'google')?.n, s.taps.route]; }).toEqual([1, 1, 1, 1]);
+  for (const [n, u] of [['uebersicht', '/geschaefte'], ['stadt', '/geschaefte/darmstadt']]) { await guest.goto(u); await expect(guest.locator('h1')).toBeVisible(); expect(await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); if (process.env.LOCAL_SHOTS) await guest.screenshot({ path: `${process.env.LOCAL_SHOTS}/${n}.png` }); }
+  await ctx.close();
 });

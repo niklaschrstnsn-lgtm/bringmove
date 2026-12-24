@@ -357,6 +357,16 @@
     });
   }
 
+  /* ---------- Seite für Geschäfte: Sobald die Registrierung für Geschäfte offen ist, führt der Knopf direkt dorthin, sonst zur Warteliste ---------- */
+  const shopPage = $('.shop-page');
+  if (shopPage && CFG.webApp) fetch(`${CFG.apiBase}/api/meta`).then(r => r.ok ? r.json() : null).then(m => {
+    if (!m || !m.shopSignup || m.beta) return; // mit Einladungscode bliebe man vor der Tür stehen
+    shopPage.querySelectorAll('[data-shop-wait]').forEach(e => { e.hidden = true; });
+    shopPage.querySelectorAll('[data-shop-open]').forEach(e => { e.hidden = false; });
+    shopPage.querySelectorAll('[data-shop-cta]').forEach(a => { a.href = `${CFG.webApp}register?role=shop&ziel=webseite`; });
+    shopPage.querySelectorAll('[data-shop-login]').forEach(a => { a.href = `${CFG.webApp}local`; });
+  }).catch(() => { /* ohne Verbindung bleibt die Warteliste */ });
+
   /* ---------- Farbe unter der Seite (Gestenleiste auf Android): passend zum Inhalt am unteren Rand ---------- */
   const atEdge = { hero: false, footer: false };
   const edge = () => {

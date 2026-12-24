@@ -121,6 +121,13 @@ export function Icon({ name, size = 22, color = C.navy, strokeWidth = 2 }: { nam
   );
 }
 
+/** Symbol, dessen Formen vom Server kommen (Symbole der Geschäftsseiten, backend/src/localicons.ts) */
+export function ServerIcon({ name, src, size = 22, color = C.navy }: { name: string; src?: string; size?: number; color?: string }) {
+  if (!src) return <Icon name="star" size={size} color={color} />;
+  return <Svg width={size} height={size} style={{ flexShrink: 0 }} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    {parse(`server-${name}`, src).map((e, i) => { const a = camel(e.attrs) as any; return e.tag === 'path' ? <Path key={i} {...a} /> : e.tag === 'circle' ? <Circle key={i} {...a} /> : <Rect key={i} {...a} />; })}</Svg>;
+}
+
 /* Gefüllte Varianten aus den Screens */
 export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'user' | 'star' | 'shield'; size?: number; color?: string }) {
   const s = { width: size, height: size, viewBox: '0 0 24 24' };

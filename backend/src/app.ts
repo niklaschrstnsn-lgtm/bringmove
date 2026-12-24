@@ -111,7 +111,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), local: config.local, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 

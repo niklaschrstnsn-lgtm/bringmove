@@ -58,6 +58,10 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   const radio = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last().click();
   if (kind !== 'customer') await radio(kind === 'shop' ? 'Als Geschäft' : 'Als Kurier');
   if (kind === 'company') await radio('Als Transportfirma');
+  await registerForm(page, kind, p);
+}
+/** Das Formular selbst, wenn die Kontoart schon gewählt ist (z. B. Link von der Website) */
+export async function registerForm(page: Page, kind: 'customer' | 'driver' | 'company' | 'shop', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
   const submit = kind === 'customer' || kind === 'shop' ? 'Jetzt registrieren' : 'Weiter';
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');

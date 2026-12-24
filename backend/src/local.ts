@@ -25,11 +25,13 @@ import { hitsFor, recordHit, throttle } from './ratelimit.ts';
 import { audit, requireStaff } from './staff.ts';
 import { requireShopAccount } from './shopaccount.ts';
 import { DAYS, image, openState, parseHours } from './shops.ts';
-import { BRANCHES, FONTS, LAYOUTS, LIMITS, MIN_INDEX, PALETTES, SECTIONS, TOPICS, orderOf, type FontId, type LayoutId, type Palette, type SectionId } from './localdesign.ts';
-import { SOCIAL, renderNote, renderOverview, renderSite, type Card, type Ctx, type Doc, type Overview, type SocialId } from './localpage.ts';
+import { ACTIONS, ACTION_LABEL, BRANCHES, FONTS, LAYOUTS, LIMITS, MIN_INDEX, PALETTES, SECTIONS, TOPICS, orderOf, type ActionId, type FontId, type LayoutId, type Palette, type SectionId } from './localdesign.ts';
+import { ICONS, type IconId } from './localicons.ts';
+import { SOCIAL, complete, renderNote, renderOverview, renderSite, type Card, type Ctx, type Doc, type Overview, type SocialId } from './localpage.ts';
 import { sampleDoc, sampleFiles } from './localsample.ts';
 
 type Body = Record<string, any>;
+const optAuth = (req: FastifyRequest) => { if (!req.headers.authorization) return null; try { return requireAuth(req); } catch { return null; } };
 const B = (r: FastifyRequest) => (r.body ?? {}) as Body;
 const P = (r: FastifyRequest) => r.params as Record<string, string>;
 const DAY_MS = 86400_000, NO_REGISTER = ['Einzelunternehmen', 'GbR', 'Freiberuflich', 'Verein'];
@@ -83,11 +85,13 @@ export function parseDoc(b: Body, uid: string, old: Doc): { doc: Doc; issues: Re
   const sections = [...list(b.sections, 20), ...orderOf(branch).map(x => ({ id: x, on: false, title: '' }))].filter(x => Object.hasOwn(SECTIONS, String(x.id)) && !seen.has(x.id) && !!seen.add(x.id)).map(x => ({ id: x.id as SectionId, on: x.on === true, title: line(x.title, 50) }));
   const doc: Doc = {
     branch, palette: pick<Palette>(b.palette, PALETTES, old.palette), font: pick<FontId>(b.font, FONTS, old.font), layout: pick<LayoutId>(b.layout, LAYOUTS, old.layout),
-    name: line(b.name, 60), tagline: line(b.tagline, 90), logo: img(b.logo), cover: img(b.cover), seo: line(b.seo, 155),
+    name: line(b.name, 60), headline: line(b.headline, 60), tagline: line(b.tagline, 90), logo: img(b.logo), cover: img(b.cover), seo: line(b.seo, 155),
     contact: { street: line(c.street, 80), zip: line(c.zip, 10).replace(/\D/g, '').slice(0, 5), city: line(c.city, 60), phone: line(c.phone, 30), email: line(c.email, 120).toLowerCase(), website },
     imprint: { company: line(i.company, 120), legalForm: FORMS.includes(i.legalForm) ? i.legalForm : '', representative: line(i.representative, 120), registerCourt: line(i.registerCourt, 80), registerNo: line(i.registerNo, 40), vatId: line(i.vatId, 20).toUpperCase().replace(/\s/g, '') },
+    action: { kind: pick<ActionId>(b.action?.kind, ACTIONS, 'call'), label: line(b.action?.label, 30) }, closing: line(b.closing, 60),
+    perks: list(b.perks, LIMITS.perks).map(x => ({ text: line(x.text, 40), icon: pick<IconId>(x.icon, ICONS, BRANCHES[branch].icon) })).filter(x => x.text),
     hours, social, about: { text: text(a.text, 2000).trim(), image: img(a.image) },
-    services: list(b.services, LIMITS.services).map(x => ({ name: line(x.name, 60), text: line(x.text, 200) })).filter(x => x.name),
+    services: list(b.services, LIMITS.services).map(x => ({ name: line(x.name, 60), text: line(x.text, 200), image: img(x.image) })).filter(x => x.name),
     highlights: list(b.highlights, LIMITS.highlights).map(x => ({ name: line(x.name, 60), text: line(x.text, 160), price: line(x.price, 30), image: img(x.image) })).filter(x => x.name),
     offers: list(b.offers, LIMITS.offers).map(x => ({ title: line(x.title, 80), text: text(x.text, 400).trim(), until: /^\d{4}-\d{2}-\d{2}$/.test(String(x.until ?? '')) && !Number.isNaN(Date.parse(x.until)) ? x.until as string : '', image: img(x.image) })).filter(x => x.title),
     gallery: list(b.gallery, LIMITS.gallery).map(x => ({ image: img(x.image)!, alt: line(x.alt, 120) })).filter(x => x.image),
@@ -113,17 +117,26 @@ export function missing(d: Doc): { part: string; text: string }[] {
 const identity = (d: Doc) => { const { website: _w, ...c } = d.contact; return JSON.stringify([d.name, d.branch, c, d.imprint]); };
 
 function emptyDoc(branch: string, name: string, zip: string, city: string): Doc {
-  const t = BRANCHES[branch], on: SectionId[] = ['about', 'hours', 'contact', 'services', 'highlights', 'gallery'];
-  return { branch, palette: t.palette, font: t.font, layout: t.layout, name, tagline: '', logo: null, cover: null, seo: '', contact: { street: '', zip, city, phone: '', email: '', website: '' },
+  const t = BRANCHES[branch], on: SectionId[] = ['about', 'hours', 'contact', 'services']; // der Rest ist freiwillig und geht an, sobald etwas eingetragen ist
+  return { branch, palette: t.palette, font: t.font, layout: t.layout, name, headline: t.headline, tagline: t.tagline, action: { kind: 'call', label: '' }, perks: [], closing: '', logo: null, cover: null, seo: '', contact: { street: '', zip, city, phone: '', email: '', website: '' },
     imprint: { company: '', legalForm: '', representative: '', registerCourt: '', registerNo: '', vatId: '' }, hours: {}, social: { instagram: '', facebook: '', tiktok: '', youtube: '', whatsapp: '' }, about: { text: '', image: null },
     services: [], highlights: [], offers: [], gallery: [], sections: orderOf(branch).map(x => ({ id: x, on: on.includes(x), title: '' })) };
 }
-/** Schon bekannte Firmenangaben (Händlerprofil, Transportunternehmen) als Vorschlag übernehmen */
+/** Schon bekannte Angaben als Vorschlag übernehmen, damit niemand etwas zweimal eintippt: Laden in der App, Händlerprofil, Transportunternehmen */
 function known(uid: string, d: Doc) {
+  const shop = one('SELECT * FROM shops WHERE owner_id = ?', uid);
+  if (shop) { d.hours = JSON.parse(shop.hours); d.about.text = shop.description; d.logo = shop.logo_id; d.cover = shop.cover_id; Object.assign(d.contact, { street: shop.street, website: shop.website }); }
   const b = one('SELECT * FROM business_sellers WHERE user_id = ?', uid), c = b ? null : companyRow(uid), x = b ?? c; if (!x) return d;
   Object.assign(d.imprint, { company: b?.company_name ?? c?.name ?? '', legalForm: x.legal_form ?? '', representative: b?.representative ?? '', registerCourt: x.register_court ?? '', registerNo: x.register_no ?? '', vatId: x.vat_id ?? '' });
   Object.assign(d.contact, { street: x.street ?? '', zip: x.zip ?? d.contact.zip, city: x.city ?? d.contact.city, phone: b?.phone ?? '', email: b?.email ?? '' });
   return d;
+}
+
+const SHOP_BRANCH: Record<string, string> = { bakery: 'bakery', flowers: 'flowers', fashion: 'fashion', home: 'furniture', tech: 'electronics', books: 'books', sport: 'bike' };
+/** Vorbelegung beim Anlegen, wenn es den Laden in der App schon gibt */
+function suggest(uid: string) {
+  const s = one('SELECT name, category, zip FROM shops WHERE owner_id = ?', uid), b = one('SELECT company_name, zip FROM business_sellers WHERE user_id = ?', uid);
+  return { name: (s?.name ?? b?.company_name ?? '') as string, zip: (b?.zip ?? s?.zip ?? '') as string, branch: SHOP_BRANCH[s?.category] ?? '' };
 }
 
 /* ---------- Darstellung ---------- */
@@ -136,7 +149,7 @@ let towns: Set<string> | null = null;
 /** Adressen, die wie ein Ort heißen, bleiben für die Ortsübersicht frei */
 const isTown = (slug: string) => (towns ??= new Set(allPlz().map(p => slugify(p.town)))).has(slug);
 const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null });
-const render = (s: Row, mode: Ctx['mode'], d: Doc = JSON.parse(mode === 'public' ? s.live : s.draft)) => renderSite(d, ctx(s, mode), berlinDate());
+const render = (s: Row, mode: Ctx['mode'], d: Doc = JSON.parse(mode === 'public' || mode === 'app' ? s.live : s.draft)) => renderSite(d, ctx(s, mode), berlinDate());
 
 /* ---------- Besuche: nur Zähler je Tag und Herkunft, nichts über Personen ---------- */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|lighthouse|headless|monitor|curl|wget|python|axios|node/i;
@@ -144,32 +157,49 @@ export function sourceOf(ref: string, host: string): string {
   let h = ''; try { h = new URL(ref).hostname.replace(/^www\./, ''); } catch { return 'direct'; }
   if (h === host.replace(/^www\./, '')) return 'bringmove';
   if (/^(.+\.)?google\.[a-z.]{2,6}$/.test(h)) return 'google';
+  if (/^(.+\.)?(instagram|facebook|tiktok|youtube|whatsapp|pinterest)\.com$|^(wa\.me|t\.co|x\.com|youtu\.be)$/.test(h)) return 'social';
   return /^(.+\.)?(bing|duckduckgo|ecosia|yahoo|startpage|qwant)\.[a-z.]{2,6}$/.test(h) ? 'search' : 'other';
 }
-function countVisit(req: FastifyRequest, s: Row) {
-  if (req.method !== 'GET' || BOT.test(req.headers['user-agent'] ?? 'bot')) return;
-  const day = berlinDate(), source = sourceOf(req.headers.referer ?? '', new URL(base()).hostname), key = `local:${s.id}:${day}:${req.ip}`;
+/** Zeitpunkte der letzten Aufrufe je Seite, nur im Arbeitsspeicher und nur für „gerade eben“ in der Übersicht */
+const recent = new Map<string, number[]>();
+const LIVE_MS = 30 * 60_000;
+const liveNow = (sid: string) => { const list = (recent.get(sid) ?? []).filter(t => t > now() - LIVE_MS); if (list.length) recent.set(sid, list); else recent.delete(sid); return list; };
+const bump = (sid: string, kind: string, source: string) => run('INSERT INTO local_stats (site_id, day, kind, source, n) VALUES (?,?,?,?,1) ON CONFLICT(site_id, day, kind, source) DO UPDATE SET n = n + 1', sid, berlinDate(), kind, source);
+const isBot = (req: FastifyRequest) => BOT.test(req.headers['user-agent'] ?? 'bot');
+function countVisit(req: FastifyRequest, s: Row, app = false) {
+  if (req.method !== 'GET' || isBot(req)) return;
+  const source = app ? 'app' : sourceOf(req.headers.referer ?? '', new URL(base()).hostname), key = `local:${s.id}:${berlinDate()}:${req.ip}`;
   if (hitsFor(key + ':n', DAY_MS) >= 50) return; // ein Gerät kann die Zahlen nicht hochtreiben
-  recordHit(key + ':n');
-  const add = (kind: string) => run('INSERT INTO local_stats (site_id, day, kind, source, n) VALUES (?,?,?,?,1) ON CONFLICT(site_id, day, kind, source) DO UPDATE SET n = n + 1', s.id, day, kind, source);
-  add('view'); if (!hitsFor(key, DAY_MS)) { recordHit(key); add('visitor'); }
+  recordHit(key + ':n'); bump(s.id, 'view', source); recent.set(s.id, [...liveNow(s.id).slice(-499), now()]);
+  if (!hitsFor(key, DAY_MS)) { recordHit(key); bump(s.id, 'visitor', source); }
+}
+/** Tipp auf Anrufen, Route usw.: nur eine Zahl je Tag */
+function countTap(req: FastifyRequest, s: Row, kind: string, source: string) {
+  const key = `local-tap:${s.id}:${berlinDate()}:${req.ip}`;
+  if (!Object.hasOwn(ACTIONS, kind) || isBot(req) || hitsFor(key, DAY_MS) >= 20) return;
+  recordHit(key); bump(s.id, 'tap_' + kind, source);
 }
 function statsOut(sid: string) {
   const today = berlinDate(), from = addDays(today, -29), before = addDays(today, -59);
   const sum = (kind: string, a: string, b: string, source?: string) => one(`SELECT COALESCE(SUM(n),0) n FROM local_stats WHERE site_id = ? AND kind = ? AND day >= ? AND day <= ?${source ? ' AND source = ?' : ''}`, ...[sid, kind, a, b, ...(source ? [source] : [])])!.n as number;
   const pair = (kind: string, source?: string) => ({ now: sum(kind, from, today, source), before: sum(kind, before, addDays(from, -1), source) });
   const byDay = new Map(all(`SELECT day, SUM(n) n FROM local_stats WHERE site_id = ? AND kind = 'visitor' AND day >= ? GROUP BY day`, sid, from).map(r => [r.day as string, r.n as number]));
-  return { visitors: pair('visitor'), views: pair('view'), google: pair('visitor', 'google'), days: Array.from({ length: 30 }, (_, i) => { const day = addDays(from, i); return { day, n: byDay.get(day) ?? 0 }; }) };
+  return { visitors: pair('visitor'), views: pair('view'), google: pair('visitor', 'google'), days: Array.from({ length: 30 }, (_, i) => { const day = addDays(from, i); return { day, n: byDay.get(day) ?? 0 }; }),
+    today: { visitors: sum('visitor', today, today), views: sum('view', today, today) }, live: liveNow(sid).length, at: now(),
+    sources: all(`SELECT source id, SUM(n) n FROM local_stats WHERE site_id = ? AND kind = 'visitor' AND day >= ? GROUP BY source ORDER BY n DESC, source`, sid, from) as unknown as { id: string; n: number }[],
+    taps: Object.fromEntries(Object.keys(ACTIONS).map(k => [k, sum('tap_' + k, from, today)])) };
 }
 
 /* ---------- Ausgabe an den Inhaber ---------- */
 const OPTIONS = {
-  branches: Object.entries(BRANCHES).map(([k, x]) => ({ id: k, name: x.name, palette: x.palette, font: x.font, layout: x.layout, highlights: x.highlights, tagline: x.tagline, ideas: x.ideas, order: orderOf(k) })),
-  palettes: Object.entries(PALETTES).map(([k, x]) => ({ id: k, ...x })), fonts: FONTS, layouts: LAYOUTS, sections: SECTIONS, social: SOCIAL, legalForms: FORMS, noRegister: NO_REGISTER, limits: LIMITS,
+  branches: Object.entries(BRANCHES).map(([k, x]) => ({ id: k, name: x.name, palette: x.palette, font: x.font, layout: x.layout, icon: x.icon, highlights: x.highlights, headline: x.headline, tagline: x.tagline, services: x.services, closing: x.closing, ideas: x.ideas.map(i => i[0]), perks: x.perks.map(([text, icon]) => ({ text, icon })), order: orderOf(k) })),
+  palettes: Object.entries(PALETTES).map(([k, x]) => ({ id: k, ...x })), fonts: FONTS, layouts: LAYOUTS, sections: SECTIONS, social: SOCIAL, legalForms: FORMS, noRegister: NO_REGISTER, limits: LIMITS, actions: ACTIONS, actionLabels: ACTION_LABEL,
+  /** Symbole, die der Editor zeichnen muss: für die Branchen und zum Aussuchen bei den Vorteilen */
+  icons: Object.fromEntries([...new Set(Object.values(BRANCHES).flatMap(b => [b.icon, ...b.perks.map(p => p[1])]))].map(i => [i, ICONS[i]])) as Partial<Record<IconId, string>>,
 };
 function mineOut(uid: string, issues: Record<string, string> = {}) {
-  const s = own(uid); if (!s) return { options: OPTIONS, sample: config.dev, site: null };
-  const draft = JSON.parse(s.draft) as Doc, ids = [draft.logo, draft.cover, draft.about.image, ...draft.highlights.map(x => x.image), ...draft.offers.map(x => x.image), ...draft.gallery.map(x => x.image)].filter(Boolean) as string[];
+  const s = own(uid); if (!s) return { options: OPTIONS, sample: config.dev, site: null, suggest: suggest(uid) };
+  const draft = complete(JSON.parse(s.draft)), ids = [draft.logo, draft.cover, draft.about.image, ...draft.services.map(x => x.image), ...draft.highlights.map(x => x.image), ...draft.offers.map(x => x.image), ...draft.gallery.map(x => x.image)].filter(Boolean) as string[];
   return { options: OPTIONS, sample: config.dev, site: {
     status: s.hidden_at ? 'hidden' : s.review ? (s.live ? 'live-review' : 'review') : s.live ? s.status : s.reject_reason ? 'rejected' : 'draft', paused: s.status === 'paused', test: !!s.test, reason: s.hidden_at ? s.hidden_reason : s.reject_reason,
     draft, images: Object.fromEntries(ids.map(x => [x, image(x)])), issues, missing: missing(draft), changed: s.draft !== (s.review ?? s.live), online: visible(s), needsReview: needsReview(s, draft, uid),
@@ -248,11 +278,25 @@ export function registerLocalRoutes(app: FastifyInstance) {
     if (s) { if (!visible(s)) return note(reply, s.status === 'paused' && !s.hidden_at ? 'paused' : 'gone'); countVisit(req, s); return send(reply, render(s, 'public')); }
     const o = overview('city', P(req).slug); return o ? send(reply, renderOverview(o, chrome())) : note(reply, 'gone');
   }));
+  app.post('/geschaefte/:slug/tipp/:kind', open((req, reply) => { const s = one('SELECT * FROM local_sites WHERE slug = ?', P(req).slug); if (s && visible(s)) countTap(req, s, P(req).kind, 'web'); return reply.status(204).send(); }));
   for (const [path, kind] of [['branchen', 'branch'], ['themen', 'topic']] as const) app.get(`/${path}/:key/:city`, open((req, reply) => { const o = overview(kind, P(req).city, P(req).key); return o ? send(reply, renderOverview(o, chrome())) : note(reply, 'gone'); }));
   for (const p of ['/geschaefte/', '/geschaefte/:a/', '/branchen/:a/:b/', '/themen/:a/:b/']) app.get(p, open((req, reply) => reply.redirect(req.url.split('?')[0].replace(/\/+$/, ''), 301))); // jede Seite nur unter einer Adresse
   app.get('/sitemap-geschaefte.xml', open((_req, reply) => reply.header('cache-control', 'public, max-age=300').type('application/xml; charset=utf-8').send(sitemap())));
 
+  /* Dieselben Seiten in der App (Liste, ?shop= Seite zu einem Laden, einzelne Seite). Vor dem Start (LOCAL aus) sehen sie nur die Vorschau-Konten */
+  const inApp = (req: FastifyRequest) => { if (!localFor(optAuth(req)?.userId)) fail(404, 'not_found', 'Nicht gefunden.'); };
+  const bySlug = (req: FastifyRequest) => { inApp(req); const s = one('SELECT * FROM local_sites WHERE slug = ?', P(req).slug); return s && visible(s) ? s : fail(404, 'not_found', 'Diese Seite gibt es nicht mehr.')!; };
+  app.get('/api/local/sites', async req => { inApp(req); const q = slugify(line((req.query as Body).q, 60)), shop = line((req.query as Body).shop, 40), owner = shop ? one('SELECT owner_id FROM shops WHERE id = ?', shop)?.owner_id : null;
+    return all(`SELECT * FROM local_sites WHERE live IS NOT NULL AND status = 'live' AND hidden_at IS NULL${config.dev ? '' : ' AND test = 0'} ORDER BY published_at DESC LIMIT 500`).filter(s => visible(s) && (!shop || s.owner_id === owner)).map(s => ({ ...cardOf(s), slug: s.slug as string, city: s.city as string, test: !!s.test }))
+      .filter(c => !q || slugify(`${c.name} ${c.branch} ${c.city}`).includes(q)).slice(0, 60); });
+  app.get('/api/local/sites/:slug', async req => { const s = bySlug(req); if (s.owner_id !== optAuth(req)?.userId) countVisit(req, s, true); return { ...cardOf(s), slug: s.slug, test: !!s.test, share: config.local ? siteUrl(s.slug) : null, html: render(s, 'app').html }; });
+  app.post('/api/local/sites/:slug/tap', async req => { const s = bySlug(req); countTap(req, s, String(B(req).kind ?? ''), 'app'); return { ok: true }; });
+
   /* Eigene Seite */
+  /** Artikel aus dem eigenen Laden in der App, zum Übernehmen als Produkte. Fotos gehören demselben Konto und können mit */
+  app.get('/api/local/mine/articles', async req => { const uid = need(req); return all('SELECT p.* FROM shop_products p JOIN shops s ON s.id = p.shop_id WHERE s.owner_id = ? AND p.paused = 0 ORDER BY p.created_at, p.rowid LIMIT 60', uid)
+    .map(a => ({ name: line(a.title, 60), text: line(a.description, 160), price: a.price_cents == null ? '' : `${(a.price_cents / 100).toFixed(2).replace('.', ',')} €`, image: a.image_id as string | null, url: image(a.image_id) })); });
+  app.get('/api/local/mine/stats', async req => statsOut(mine(need(req)).id));
   app.get('/api/local/mine', async req => mineOut(need(req)));
   app.post('/api/local/mine', async req => {
     const uid = need(req), b = B(req); if (own(uid)) fail(409, 'exists', 'Du hast schon eine Webseite.'); requireShopAccount(uid, 'eine Webseite');
@@ -292,7 +336,7 @@ export function registerLocalRoutes(app: FastifyInstance) {
         ids[f] = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', ids[f], uid, f, f.endsWith('.png') ? 'image/png' : 'image/jpeg', now()); }
       const d = sampleDoc(ids, addDays(berlinDate(), 21)), sid = create(uid, d, true); goLive(one('SELECT * FROM local_sites WHERE id = ?', sid)!, JSON.stringify(d));
       // Beispielzahlen, damit die Übersicht etwas zeigt; die App kennzeichnet sie (test)
-      for (let i = 59; i >= 0; i--) for (const [source, k] of [['google', 5], ['direct', 3], ['other', 2]] as const) { const n = Math.max(1, Math.round((k + ((i * 7 + k * 3) % 5)) * (1.5 - i / 80))); for (const [kind, m] of [['visitor', n], ['view', Math.round(n * 1.7)]] as const) run('INSERT INTO local_stats (site_id, day, kind, source, n) VALUES (?,?,?,?,?)', sid, addDays(berlinDate(), -i), kind, source, m); }
+      for (let i = 59; i >= 0; i--) for (const [source, k] of [['google', 5], ['app', 4], ['direct', 3], ['social', 2]] as const) { const n = Math.max(1, Math.round((k + ((i * 7 + k * 3) % 5)) * (1.5 - i / 80))); for (const [kind, m] of [['visitor', n], ['view', Math.round(n * 1.7)], ...(source === 'google' ? [['tap_call', i % 3 ? 1 : 0], ['tap_route', i % 2]] as const : [])] as const) if (m) run('INSERT INTO local_stats (site_id, day, kind, source, n) VALUES (?,?,?,?,?)', sid, addDays(berlinDate(), -i), kind, source, m); }
     });
     return mineOut(uid);
   });

@@ -212,7 +212,9 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seite scrollt seitlich');
       await ctx.close();
     }
-    const { page, ctx } = await open('/geschaeft-eintragen/?rolle=kunde&utm_source=flyer', { ...devices['Pixel 7'] });
+    const ctx = await browser.newContext({ ...devices['Pixel 7'] }), page = await ctx.newPage();
+    await page.route('**/api/meta', r => r.fulfill({ json: { shopSignup: false, beta: false } })); // Registrierung für Geschäfte noch zu: Warteliste
+    await page.goto(BASE + '/geschaeft-eintragen/?rolle=kunde&utm_source=flyer');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.shop-demo img')].every(i => i.complete && i.naturalWidth > 0)), 'Beispielbild fehlt');
     assert.match(await page.textContent('.shop-demo figcaption'), /erfunden/);
     assert.equal(await page.locator('.role-pick').isVisible(), false);
@@ -223,6 +225,18 @@ try {
     await page.locator('.form-done').waitFor();
     const row = (await (await fetch(BASE + '/api/admin/waitlist?role=shop')).json()).items.find(r => r.email === 'radladen@example.de');
     assert.equal(row?.company_name, 'Rad Beispiel'); assert.equal(row.utm_source, 'flyer');
+    await ctx.close();
+  });
+
+  if (OPEN) await t('Seite für Geschäfte: Ist die Registrierung offen, führt der Knopf direkt zu „Als Geschäft“, mit Einladungscode bleibt die Warteliste', async () => {
+    const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+    const visit = async meta => { const page = await ctx.newPage(); await page.route('**/api/meta', r => r.fulfill({ json: meta })); await Promise.all([page.waitForResponse('**/api/meta'), page.goto(BASE + '/geschaeft-eintragen/')]); await page.waitForTimeout(200); return page; };
+    const on = await visit({ shopSignup: true, beta: false });
+    assert.equal(await on.locator('[data-waitlist]').isVisible(), false); assert.equal(await noOverflow(on), 0);
+    for (const a of await on.locator('[data-shop-cta]').all()) { assert.ok(await a.isVisible()); assert.match(await a.getAttribute('href'), /\/app\/register\?role=shop&ziel=webseite$/); }
+    assert.match(await on.locator('[data-shop-login]').getAttribute('href'), /\/app\/local$/);
+    await on.locator('#eintragen').screenshot({ path: join(SHOTS, 'geschaeft-registrierung-offen.png') });
+    for (const meta of [{ shopSignup: true, beta: true }, { shopSignup: false, beta: false }]) { const off = await visit(meta); assert.ok(await off.locator('[data-waitlist]').isVisible()); assert.equal(await off.locator('.shop-intro [data-shop-cta]').getAttribute('href'), '#eintragen'); }
     await ctx.close();
   });
 

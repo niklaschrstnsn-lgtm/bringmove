@@ -48,7 +48,8 @@ if (Platform.OS !== 'web') {
 }
 
 /** Startseite je Konto: Kunde, Kurier oder Geschäft */
-export const homePath = (me: Pick<Me, 'role' | 'shopAccount'>) => (me.role === 'driver' ? '/driver' : me.shopAccount ? '/shop' : '/customer') as any;
+/** to = 'webseite': Geschäfte, die von der Website kommen, landen direkt bei ihrer eigenen Seite */
+export const homePath = (me: Pick<Me, 'role' | 'shopAccount'>, to?: string) => (me.role === 'driver' ? '/driver' : me.shopAccount ? (to === 'webseite' ? '/local' : '/shop') : '/customer') as any;
 
 /** Marktplatz: angemeldet als Tab in der unteren Leiste, sonst als eigene Seite */
 export const marketPath = (me?: Me | null) => me?.role === 'customer' ? '/customer/market' : me?.role === 'driver' ? '/driver/market' : '/market';

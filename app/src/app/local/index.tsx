@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Chip, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { Button, Chip, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { ServerIcon } from '@/components/Icon';
 import { LocalPreview } from '@/components/LocalPreview';
 import { MissingList, PublishSheet } from '@/components/LocalPublish';
 import { C, R } from '@/lib/theme';
@@ -13,19 +14,21 @@ import { useSession } from '@/lib/session';
 import { isoToDmy } from '@/lib/format';
 import { hoursLines } from '@/lib/shops';
 import { NeedShopAccount } from '@/components/NeedShopAccount';
-import { localLive, setLocal, STATUS, type LocalMine, type LocalSite, type LocalStats, type Part } from '@/lib/local';
+import { localLive, useSitesLive, setLocal, SOURCE, STATUS, TAPS, type LocalMine, type LocalSite, type LocalStats, type Part } from '@/lib/local';
 
 const edit = (part?: Part) => router.push((part ? `/local/edit?part=${part}` : '/local/edit') as any);
 
 function Create({ d }: { d: LocalMine }) {
-  const { run, busy, error } = useAction(), [branch, setBranch] = useState(''), [name, setName] = useState(''), [zip, setZip] = useState('');
+  const { run, busy, error } = useAction(), k = d.suggest, [branch, setBranch] = useState(k?.branch ?? ''), [name, setName] = useState(k?.name ?? ''), [zip, setZip] = useState(k?.zip ?? '');
   const go = async () => { const r = await run(() => post<LocalMine>('/local/mine', { branch, name, zip })); if (r) { setLocal(r); edit(); } };
   const sample = async () => { const r = await run(() => post<LocalMine>('/local/sample')); if (r) setLocal(r); };
   return <>
     <T w="bold" size={22} color={C.navy}>Deine eigene Webseite, kostenlos</T>
-    <T>Mit Bildern, Öffnungszeiten, Leistungen und Kontakt. Du wählst eine Vorlage für deine Branche und passt alles selbst an. Online geht sie erst, wenn du es bestätigst.</T>
+    <T>Wähle deine Branche, das passende Design ist dann schon fertig. Texte, Fotos und Farben änderst du, wann du willst. Online geht die Seite erst, wenn du es bestätigst.</T>
     <T w="bold" size={16} color={C.navy} style={{ marginTop: 8 }}>Was für ein Geschäft hast du?</T>
-    <ChoiceChips value={branch} onChange={setBranch} options={d.options.branches.map(b => ({ value: b.id, label: b.name }))} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{d.options.branches.map(b => { const c = d.options.palettes.find(p => p.id === b.palette)!, on = b.id === branch;
+      return <Pressable key={b.id} onPress={() => setBranch(b.id)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={b.name} style={{ flexGrow: 1, flexBasis: 150, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, padding: 8, borderRadius: R.card, borderWidth: on ? 2 : 1, borderColor: on ? C.blue : C.lineStrong, margin: on ? 0 : 1 }}>
+        <View style={{ width: 42, height: 42, borderRadius: R.field, backgroundColor: c.deep, alignItems: 'center', justifyContent: 'center' }}><ServerIcon name={b.icon} src={d.options.icons[b.icon]} size={23} color={c.on === '#FFFFFF' ? '#fff' : c.btn} /></View><T w="medium" size={14.5} color={C.navy} style={{ flex: 1 }}>{b.name.replace('geschäft', '\u00ADgeschäft')}</T></Pressable>; })}</View>
     <Field label="Name deines Geschäfts" value={name} onChangeText={setName} /><Field label="Postleitzahl" value={zip} onChangeText={v => setZip(v.replace(/\D/g, '').slice(0, 5))} keyboardType="number-pad" />
     <ErrorText>{error}</ErrorText>
     <Button label="Seite anlegen" loading={busy} disabled={!branch || name.trim().length < 2 || zip.length !== 5} onPress={go} />
@@ -43,13 +46,27 @@ function Days({ days }: { days: LocalStats['days'] }) {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={13} color={C.muted}>{isoToDmy(days[0].day).slice(0, 6)}</T><T size={13} color={C.muted}>Heute</T></View>
   </View>;
 }
+/** Anteile als Balken, eine Farbe, die Zahl steht daneben */
+function Bars({ rows }: { rows: [string, number][] }) {
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return <View style={{ gap: 10 }}>{rows.map(([label, n]) => <View key={label} accessible accessibilityLabel={`${label}: ${n}`} style={{ gap: 4 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T size={14.5} style={{ flex: 1 }}>{label}</T><T w="semibold" size={14.5} color={C.navy}>{n}</T></View>
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: C.soft }}><View style={{ height: 6, borderRadius: 3, width: `${100 * n / max}%`, backgroundColor: C.blue }} /></View></View>)}</View>;
+}
+/** Zahlen in Echtzeit: Solange die Übersicht offen ist, werden sie alle 10 Sekunden neu geholt */
 function Numbers({ s }: { s: LocalSite }) {
-  const st = s.stats, cell = (label: string, p: { now: number; before: number }, i: number) => <View key={label} style={{ flex: 1, paddingLeft: i ? 14 : 0, borderLeftWidth: i ? 1 : 0, borderLeftColor: C.line }}><T size={14} color={C.muted}>{label}</T><T w="bold" size={24} color={C.navy}>{p.now}</T><T size={13} color={C.muted}>davor {p.before}</T></View>;
-  return <View style={{ gap: 14 }}>
-    <View><T w="bold" size={17} color={C.navy}>Besucher</T><T size={14} color={C.muted}>{s.test ? 'Beispielzahlen der Testseite, ' : ''}{s.test ? 'letzte 30 Tage' : 'Letzte 30 Tage'}</T></View>
-    <View style={{ flexDirection: 'row', gap: 14 }}>{cell('Besucher', st.visitors, 0)}{cell('Aufrufe', st.views, 1)}{cell('Über Google', st.google, 2)}</View>
+  const q = useQuery({ queryKey: ['local-stats'], queryFn: () => get<LocalStats>('/local/mine/stats'), refetchInterval: 10_000, initialData: s.stats }), st = q.data;
+  const cell = (label: string, n: number, sub: string, i: number) => <View key={label} style={{ flex: 1, paddingLeft: i ? 14 : 0, borderLeftWidth: i ? 1 : 0, borderLeftColor: C.line }}><T size={14} color={C.muted}>{label}</T><T w="bold" size={24} color={C.navy}>{n}</T><T size={13} color={C.muted}>{sub}</T></View>;
+  const taps = (Object.keys(TAPS) as (keyof typeof TAPS)[]).filter(k => st.taps[k]).map(k => [TAPS[k], st.taps[k]] as [string, number]);
+  return <View style={{ gap: 16 }}>
+    <View><T w="bold" size={17} color={C.navy}>Besucher</T>{s.test && <T size={14} color={C.muted}>Beispielzahlen der Testseite, letzte 30 Tage</T>}</View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLiveRegion="polite"><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: st.live ? C.greenDot : C.lineStrong }} />
+      <View style={{ flex: 1 }}><T w="medium" color={C.navy}>{st.live ? `${st.live} ${st.live === 1 ? 'Aufruf' : 'Aufrufe'} in den letzten 30 Minuten` : 'Gerade schaut niemand vorbei'}</T><T size={13} color={C.muted}>{q.isError ? 'Keine Verbindung, wir versuchen es weiter' : `Stand ${new Date(st.at).toLocaleTimeString('de-DE')}, aktualisiert sich von allein`}</T></View></View>
+    <View style={{ flexDirection: 'row', gap: 14 }}>{cell('Heute', st.today.visitors, 'Besucher', 0)}{cell('30 Tage', st.visitors.now, `davor ${st.visitors.before}`, 1)}{cell('Aufrufe', st.views.now, `davor ${st.views.before}`, 2)}</View>
     <Days days={st.days} />
-    <T size={13} color={C.muted}>Jedes Gerät zählt einmal am Tag. Wer dich besucht, speichern wir nicht. „Über Google“ zählt nur, wenn der Browser die Herkunft mitschickt.</T>
+    <View style={{ gap: 10 }}><T w="semibold" color={C.navy}>Woher sie kommen</T>{st.sources.length ? <Bars rows={st.sources.map(x => [SOURCE[x.id] ?? x.id, x.n])} /> : <T size={14} color={C.muted}>Sobald jemand deine Seite besucht, siehst du hier, ob er über Google, die App oder einen Link kam.</T>}</View>
+    <View style={{ gap: 10 }}><T w="semibold" color={C.navy}>Was sie angetippt haben</T>{taps.length ? <Bars rows={taps} /> : <T size={14} color={C.muted}>Hier zählen wir, wie oft jemand auf Anrufen, Route, WhatsApp oder E-Mail tippt.</T>}</View>
+    <T size={13} color={C.muted}>Jedes Gerät zählt einmal am Tag. Wer dich besucht, speichern wir nicht, deshalb stehen hier keine Namen. „Google“ zählt nur, wenn der Browser die Herkunft mitschickt.</T>
   </View>;
 }
 function Dashboard({ d }: { d: LocalMine }) {
@@ -80,10 +97,10 @@ function Dashboard({ d }: { d: LocalMine }) {
   </>;
 }
 export default function MyLocal() {
-  const { token, me } = useSession(), on = localLive(), q = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: on && !!token });
+  const { token, me } = useSession(), open = useSitesLive(), on = token ? localLive() : open, q = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: on && !!token });
   return <Screen header={<HeaderSub title="Meine Webseite" />}>
     {!on ? <Empty icon="store" title="Eigene Webseite" text="Bald kannst du hier kostenlos eine Webseite für dein Geschäft bauen." />
-      : !token ? <Empty icon="store" title="Eigene Webseite für dein Geschäft" text="Melde dich an, dann kannst du loslegen."><Button label="Anmelden" onPress={() => router.push('/login')} /></Empty>
+      : !token ? <Empty icon="store" title="Eigene Webseite für dein Geschäft" text="Kostenlos und direkt hier im Browser, am Handy oder Computer."><Button label="Als Geschäft registrieren" onPress={() => router.replace('/register?role=shop&ziel=webseite' as any)} /><Button label="Anmelden" kind="outline" onPress={() => router.replace('/login?ziel=webseite' as any)} /></Empty>
       : q.data ? (q.data.site ? <Dashboard d={q.data} /> : me && !me.shopAccount ? <NeedShopAccount what="eine Webseite" /> : <Create d={q.data} />) : q.isError ? <Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /> : <Loading />}
   </Screen>;
 }

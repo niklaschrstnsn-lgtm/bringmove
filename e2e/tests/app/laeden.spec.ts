@@ -216,8 +216,17 @@ test('Abo per Überweisung: bestellen, Bankdaten, zurückziehen, nach Geldeingan
   expect(errors).toEqual([]);
 });
 
-test('Live-Zustand, Läden aus: „Shops“ ist nicht antippbar, die Seite zeigt „Bald“', async ({ page }) => {
+test('Live-Zustand, Läden aus, Geschäftsseiten an: die Seite zeigt nur die Geschäfte', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.shops', '0'));
+  await open(page);
+  const { kunde } = await accounts(page);
+  await login(page, kunde.email);
+  await btn(page, 'Läden in deiner Nähe').click();
+  await expect(page.getByPlaceholder('Name, Branche oder Ort').filter({ visible: true })).toBeVisible(); await expect(text(page, 'Noch kein Geschäft gefunden')).toBeVisible();
+});
+
+test('Live-Zustand, Läden aus: „Shops“ ist nicht antippbar, die Seite zeigt „Bald“', async ({ page }) => {
+  await page.addInitScript(() => { for (const k of ['shops', 'local']) localStorage.setItem('bringmove.preview.' + k, '0'); });
   await open(page);
   const { kunde } = await accounts(page);
   await login(page, kunde.email);

@@ -2,20 +2,24 @@
 
 Stand: 24.12.2026 · Entwurf, im Live-Betrieb **aus**, bis `LOCAL=on` gesetzt ist.
 
-Jedes Geschäft (Blumenladen, Bäckerei, Fahrradladen, Handwerk, Dienstleistung …) baut sich in der App selbst eine Seite. Sie steht unter `bringmove.de/geschaefte/<name>-<ort>`. Es wird nichts verkauft: Highlights sind ein Schaufenster, gekauft wird im Laden.
+Jedes Geschäft (Blumenladen, Bäckerei, Fahrradladen, Handwerk, Dienstleistung …) baut sich in der App selbst eine Seite. Sie steht unter `bringmove.de/geschaefte/<name>-<ort>`. Es wird nichts verkauft: Produkte sind freiwillig und nur ein Schaufenster, gekauft wird im Laden.
 
 ## Aufbau
 | Teil | Datei |
 |---|---|
 | Branchen, Farben, Schriften, Abschnitte, Themen, Grenzen | `backend/src/localdesign.ts` |
+| Symbole (Lucide, ISC) und Zeichen der sozialen Netze (Simple Icons, CC0) | `backend/src/localicons.ts` |
 | Darstellung der Seite (reines HTML ohne Skript im Editor) | `backend/src/localpage.ts` |
 | Endpunkte, Prüfung, Übersichten, Sitemap, Zählung | `backend/src/local.ts` |
 | Testseite „Blumenhaus Müller“ | `backend/src/localsample.ts`, Bilder `backend/demo/beispiel/` |
 | Übersicht für Geschäfte, Editor, Ansicht | `app/src/app/local/`, `app/src/components/Local*.tsx`, `app/src/lib/local.ts` |
+| Ansicht für Kunden in der App | `app/src/app/site/[slug].tsx`, `app/src/components/SiteList.tsx`, „Läden aus der Region“ |
 | Prüfung durch das Team | Konsole → Marktplatz → Webseiten (`marketSites` in `console.js`) |
 | Tests | `backend/test/local.test.ts`, `e2e/tests/app/local.spec.ts`, `e2e/tests/console/webseiten.spec.ts` |
 
 Neue Tabellen: `local_sites` (Entwurf, eingereichte und veröffentlichte Fassung getrennt) und `local_stats` (Zahlen je Tag). Bestehende Tabellen bleiben unverändert. Eine neue Branche ist ein Eintrag in `BRANCHES`, ein neues Thema ein Eintrag in `TOPICS`. Schlüssel nie umbenennen, sie stehen in gespeicherten Seiten.
+
+Geschäfte brauchen keine installierte App: Registrieren, Bearbeiten und Zahlen laufen im Browser, am Handy und am Computer.
 
 ## Regeln
 - **Nichts geht ohne ausdrückliche Bestätigung online** (`confirm: true`), und nur mit bestätigter E-Mail-Adresse und Handynummer.
@@ -24,12 +28,16 @@ Neue Tabellen: `local_sites` (Entwurf, eingereichte und veröffentlichte Fassung
 - Jedes Konto hat genau eine Seite und kann nur seine eigene bearbeiten. Bilder müssen vom selben Konto hochgeladen sein.
 - Eingaben werden immer als Text ausgegeben, nie als HTML. Die Seiten haben eine strenge CSP. Hochgeladene Dateien bekommen ihre Endung aus dem erkannten Bildtyp.
 - Der Ort kommt aus der Postleitzahl, damit niemand in einer fremden Stadt gelistet wird.
-- Keine Cookies, keine Einbindung von Google oder Instagram. Die Zählung speichert keine Personen, nur Summen je Tag.
+- Keine Cookies, keine Einbindung von Google oder Instagram. Die Zählung speichert keine Personen, nur Summen je Tag: Besucher, Aufrufe, Herkunft (Google, BringMove-App, soziale Netze, Link …) und Tipps auf Anrufen, Route, WhatsApp, E-Mail. „Letzte 30 Minuten“ steht nur im Arbeitsspeicher und ist nach einem Neustart leer. Die Übersicht holt die Zahlen alle 10 Sekunden neu.
+- Knöpfe gibt es nur für Funktionen, die es gibt: Anrufen, WhatsApp, E-Mail, Route. „Termin buchen“ oder „Bestellen“ kommt erst mit der Funktion.
+- Werbespruch, Vorteile und Leistungen sind Vorschläge der Branche. Vorteile und Leistungen muss das Geschäft selbst antippen, damit nichts Falsches online steht. Preise und Jahreszahlen schlagen wir nie vor.
 - Die Testseite ist oben als Testseite gekennzeichnet, `noindex` und steht in keiner Übersicht und keiner Sitemap. Im Live-Betrieb lässt sie sich nicht anlegen.
 - Laden-Profile in der App und ihre Tarife sind davon getrennt und unverändert.
 
 ## Gestaltung
-Die Seite gehört dem Geschäft: oben stehen Logo und Name des Geschäfts, BringMove nur klein im Fuß. Das Titelbild bleibt unverdeckt, der Name steht auf einer Farbfläche in der gewählten Farbe. Überschriften in einer von drei Ladenschriften (selbst gehostet, OFL). Keine Symbole vor Textzeilen, keine Kästen mit Schatten, keine runden Karten. Die acht Farben sind auf Lesbarkeit geprüft (Test „Kontrast“).
+Vorlage waren zwölf Beispielbilder des Eigentümers (24.12.2026). Das Geschäft wählt nur seine Branche, Farbe, Schrift, Aufbau, Symbole und Überschrift sind dann eingestellt (`BRANCHES`, `PALETTES`). Von oben nach unten: Kopf mit Logo und Knopf, Titelbild mit Verlauf und großer Überschrift, Leiste mit bis zu vier Vorteilen, Über uns, Leistungen als Kacheln, Produkte, Angebote, Galerie, Zeiten und Kontakt, Banner mit Knopf, dunkler Fuß. BringMove steht nur klein ganz unten. Alle Farben sind auf Lesbarkeit geprüft (Test „Kontrast“). Seiten im alten Format ergänzt `complete()` beim Anzeigen.
+
+Der Editor trennt „Das Wichtigste“ (Pflicht, mit Haken) von „Freiwillig“. Ein freiwilliger Abschnitt schaltet sich ein, sobald dort das Erste eingetragen ist. In der App sehen Kunden dieselbe Seite in einem Rahmen ohne Skripte.
 
 Die Fotos der Testseite sind mit KI erzeugt und nur Platzhalter. Echte Geschäfte laden eigene Fotos hoch.
 
@@ -85,6 +93,8 @@ Die Liste ordnet Suchbegriffe der passenden Seite zu. Sie enthält keine Suchzah
 Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in ihrer Übersicht Besucher, Aufrufe und Besuche über Google, soweit der Browser die Herkunft mitschickt.
 
 ## Einschalten
+Der Knopf auf `/geschaeft-eintragen/` führt erst direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach sofort `/app/local`), wenn die Website offen ist (`LAUNCH_MODE` nicht `waitlist`), `/api/meta` `shopSignup` meldet und kein Einladungscode nötig ist. Bis dahin bleibt die Warteliste.
+
 `LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar. Solange die App im Vorstart zu ist, braucht man für den Editor den Zugangscode.
 
 ## Offen

@@ -114,7 +114,7 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
 
 export default function Register() {
   const { model, direct } = useFees();
-  const params = useLocalSearchParams<{ role?: string; google?: string }>();
+  const params = useLocalSearchParams<{ role?: string; google?: string; ziel?: string }>();
   const { register, google, apple, showToast } = useSession();
   const termsLive = useTermsLive();
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
@@ -148,7 +148,7 @@ export default function Register() {
       const ready = kind === 'customer' && 'contactCheck' in me && me.contactCheck === false; // Demo ohne Bestätigung
       const gated = 'contactOpen' in me && !!me.contactOpen; // Eingangssperre sagt selbst, wie es weitergeht
       if (!gated) showToast({ title: 'Konto erstellt', text: shop ? 'Jetzt kannst du dein Geschäft einrichten.' : ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
-      router.replace(shop ? '/shop' as any : kind === 'customer' && (ready || gated) ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
+      router.replace(shop ? (params.ziel === 'webseite' ? '/local' : '/shop') as any : kind === 'customer' && (ready || gated) ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) {
       if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
       setNoPhone(e instanceof ApiError && e.code === 'phone');
@@ -162,7 +162,7 @@ export default function Register() {
       const r = await google(credential);
       if ('needsSignup' in r) { setGs({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: `Zu deinem Google-Konto gibt es schon ein BringMove-Konto.${other(r)}` });
-      router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
+      router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r, params.ziel) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
   async function withApple({ credential, firstName, lastName }: AppleResult) {
@@ -171,7 +171,7 @@ export default function Register() {
       const r = await apple(credential, { firstName, lastName });
       if ('needsSignup' in r) { setGs({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
       showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: `Zu deinem Apple-Konto gibt es schon ein BringMove-Konto.${other(r)}` });
-      router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
+      router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r, params.ziel) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
   const pro = kind === 'customer' || kind === 'shop' ? null : kind;
@@ -278,7 +278,7 @@ export default function Register() {
         {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <T size={15} color={C.muted}>Du hast bereits ein Konto?</T>
-          <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(kind === 'customer' ? '/login?role=customer' : '/login?role=driver')} />
+          <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(kind === 'customer' ? '/login?role=customer' : shop && params.ziel === 'webseite' ? '/login?ziel=webseite' as any : '/login?role=driver')} />
         </View>
       </View>
     </Screen>
