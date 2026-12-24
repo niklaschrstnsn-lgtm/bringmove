@@ -51,7 +51,7 @@ export default function SupportAssistant() {
 
   if (!token) return (
     <HelpScreen title="Support-Assistent" sub="Schnelle Antworten rund um deine Aufträge.">
-      <HelpNote icon="user" title="Bitte melde dich an" text="Der Assistent schaut in deine Aufträge. Dafür brauchst du ein BringMove-Konto. Du erreichst uns auch per E-Mail an bringmove@gmail.com." />
+      <HelpNote icon="user" title="Bitte melde dich an" text="Der Assistent schaut in deine Aufträge. Dafür brauchst du ein BringMove-Konto. Du erreichst uns auch per E-Mail an bringmove.de@gmail.com." />
       <Button label="Anmelden" onPress={() => router.push('/login')} />
     </HelpScreen>
   );

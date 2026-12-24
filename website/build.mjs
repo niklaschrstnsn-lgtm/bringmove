@@ -254,7 +254,14 @@ function faqSchema(html) {
   return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(i => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) };
 }
 
-for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
+/* Ratgeber: Übersicht und „Mehr zum Thema“ entstehen aus den Angaben „guide“ und „related“ der Seiten – so fehlt nirgends ein Link */
+const pageFiles = walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'));
+const guides = new Map(pageFiles.flatMap(f => { const g = JSON.parse(read(f).match(/^<!--(\{[\s\S]*?\})-->/)?.[1] ?? '{}').guide; return g ? [['/' + relative(join(SRC, 'pages'), dirname(f)).split('\\').join('/') + '/', g]] : []; }).sort((a, b) => a[1].order - b[1].order));
+const guideLink = p => { const g = guides.get(p); if (!g) throw new Error(`Unbekannter Ratgeber ${p}`); return `<a href="${p}">${esc(g.label)}</a>`; };
+const guideGroups = [...new Set([...guides.values()].map(g => g.group))];
+vars.guideList = guideGroups.map(n => `<section class="guide-group"><h2>${esc(n)}</h2><ul>${[...guides].filter(([, g]) => g.group === n).map(([p, g]) => `<li>${guideLink(p)}<span>${esc(g.teaser)}</span></li>`).join('')}</ul></section>`).join('\n    ');
+
+for (const file of pageFiles) {
   const raw = read(file);
   const m = raw.match(/^<!--(\{[\s\S]*?\})-->\n?/);
   if (!m) throw new Error(`Front-Matter fehlt in ${file}`);
@@ -265,15 +272,20 @@ for (const file of walk(join(SRC, 'pages')).filter(f => f.endsWith('.html'))) {
   const legalKey = meta.legal;
   const noindex = meta.noindex || (legalKey && !config.legalReady[legalKey]) || path === '/404.html';
   if (legalKey && !config.legalReady[legalKey]) todos.push(`${path}: Rechtstext ist ein Entwurf (legalReady.${legalKey} = false)`);
-  const page = { ...meta, path, canonical: absUrl(path), noindex };
+  const page = { ...meta, path, canonical: absUrl(path), noindex, guideMore: (meta.related ?? []).map(p => `<li>${guideLink(p)}</li>`).join('\n        ') };
   let body = render(raw.slice(m[0].length), page);
 
   const schemas = [];
   if (meta.schema?.includes('org')) schemas.push({ '@context': 'https://schema.org', '@type': 'Organization', name: 'BringMove', ...(config.siteUrl ? { url: config.siteUrl + '/', logo: config.siteUrl + '/icon-512.png' } : {}), areaServed: WAITLIST ? { '@type': 'Country', name: 'Deutschland' } : { '@type': 'City', name: 'Darmstadt' }, ...(social.length ? { sameAs: social.map(([, u]) => u) } : {}), description: meta.description });
   if (meta.schema?.includes('website') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'BringMove', url: config.siteUrl + '/', inLanguage: 'de-DE' });
   if (meta.schema?.includes('service') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'Service', name: meta.serviceName, description: meta.description, url: absUrl(path), provider: { '@type': 'Organization', name: 'BringMove', url: config.siteUrl + '/' }, areaServed: ['Darmstadt', ...D.districts.filter(d => !d.name.startsWith('Darmstadt')).map(d => d.name)].map(name => ({ '@type': 'City', name })) });
+  if (meta.schema?.includes('article') && config.siteUrl) {
+    const pic = body.match(/<img class="guide-photo" src="([^"]+)"/)?.[1], org = { '@type': 'Organization', name: 'BringMove', url: config.siteUrl + '/', logo: { '@type': 'ImageObject', url: config.siteUrl + '/icon-512.png' } };
+    schemas.push({ '@context': 'https://schema.org', '@type': 'Article', headline: meta.ogTitle, description: meta.description, inLanguage: 'de-DE', mainEntityOfPage: absUrl(path), ...(pic ? { image: absUrl(pic) } : {}), datePublished: meta.published, dateModified: meta.updated, author: org, publisher: org });
+  }
+  if (meta.schema?.includes('collection') && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: meta.ogTitle, description: meta.description, url: absUrl(path), inLanguage: 'de-DE', mainEntity: { '@type': 'ItemList', itemListElement: [...guides].map(([p, g], i) => ({ '@type': 'ListItem', position: i + 1, name: g.label, url: absUrl(p) })) } });
   const faq = faqSchema(body); if (faq) schemas.push(faq);
-  if (meta.breadcrumb && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'BringMove', item: config.siteUrl + '/' }, { '@type': 'ListItem', position: 2, name: meta.breadcrumb, item: absUrl(path) }] });
+  if (meta.breadcrumb && config.siteUrl) schemas.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['BringMove', '/'], ...(meta.guide ? [['Ratgeber', '/ratgeber/']] : []), [meta.breadcrumb, path]].map(([name, p], i) => ({ '@type': 'ListItem', position: i + 1, name, item: absUrl(p) })) });
 
   const og = absUrl(assetMap['/assets/img/' + (meta.ogImage || 'og-home.png')] || '/assets/img/og-home.png');
   const head = render(partial('head'), {

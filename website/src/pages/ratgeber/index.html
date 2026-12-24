@@ -1,0 +1,26 @@
+<!--{
+  "title": "Ratgeber: Möbel und Geräte transportieren | BringMove",
+  "ogTitle": "Ratgeber: Möbel, Geräte und Käufe richtig transportieren",
+  "description": "Sofa, Schrank, Waschmaschine, Kühlschrank oder Fahrrad transportieren: Anleitungen, Checklisten und Kosten, verständlich erklärt und kostenlos.",
+  "schema": ["collection"],
+  "breadcrumb": "Ratgeber",
+  "updated": "2026-12-24",
+  "priority": 0.8
+}-->
+<body class="page-sub">
+{{> header}}
+<main id="main" class="subpage guide">
+  <div class="container narrow">
+    <p class="kicker">Ratgeber</p>
+    <h1 class="h1">Möbel, Geräte und Käufe transportieren</h1>
+    <p class="lead">Anleitungen für alles, was nicht in den Rucksack passt: richtig messen, tragen, verpacken und sicher ans Ziel bringen.</p>
+    {{guideList}}
+    <section class="guide-cta" aria-labelledby="guide-cta-title">
+      <h2 id="guide-cta-title" class="h3">Lieber bringen lassen?</h2>
+      <p>{{#waitlist}}BringMove vermittelt Kuriere aus deiner Region. Wir starten in Darmstadt, die Warteliste ist für ganz Deutschland offen.{{else}}BringMove vermittelt Kuriere aus der Region, zurzeit in Darmstadt und Umgebung.{{/waitlist}}</p>
+      <div class="cta-row"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="guide_hub">{{#waitlist}}Auf die Warteliste{{else}}App öffnen{{/waitlist}}</a></div>
+    </section>
+  </div>
+</main>
+{{> footer}}
+</body>

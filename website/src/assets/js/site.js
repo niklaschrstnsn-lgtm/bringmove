@@ -279,7 +279,7 @@
     const field = n => form.elements[n];
     const radios = $$('input[name="role"]', form);
     const role = () => radios.find(r => r.checked)?.value || '';
-    const start = ['customer', 'driver', 'company', 'shop'].includes(roleParam) ? roleParam : form.dataset.defaultRole;
+    const start = form.dataset.fixedRole ? form.dataset.fixedRole : ['customer', 'driver', 'company', 'shop'].includes(roleParam) ? roleParam : form.dataset.defaultRole;
     const def = radios.find(r => r.value === start); if (def) def.checked = true;
     const applyRole = () => {
       const r = role();

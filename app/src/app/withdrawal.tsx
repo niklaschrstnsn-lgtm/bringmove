@@ -8,7 +8,7 @@ import { openLegal, showWithdrawal } from '@/lib/legal';
 const PARTS: [string, string[]][] = [
   ['Widerrufsrecht', [
     'Du hast das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.',
-    'Um dein Widerrufsrecht auszuüben, musst du uns (BringMove, Name und Anschrift siehe Impressum, E-Mail: bringmove@gmail.com) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über deinen Entschluss, diesen Vertrag zu widerrufen, informieren. Du kannst dafür das Muster-Widerrufsformular unten verwenden, das jedoch nicht vorgeschrieben ist.',
+    'Um dein Widerrufsrecht auszuüben, musst du uns (BringMove, Name und Anschrift siehe Impressum, E-Mail: bringmove.de@gmail.com) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über deinen Entschluss, diesen Vertrag zu widerrufen, informieren. Du kannst dafür das Muster-Widerrufsformular unten verwenden, das jedoch nicht vorgeschrieben ist.',
     'Zur Wahrung der Widerrufsfrist reicht es aus, dass du die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absendest.',
   ]],
   ['Folgen des Widerrufs', [
@@ -20,7 +20,7 @@ const PARTS: [string, string[]][] = [
   ]],
   ['Muster-Widerrufsformular', [
     'Wenn du den Vertrag widerrufen willst, fülle bitte dieses Formular aus und sende es zurück.',
-    'An BringMove (Name und Anschrift siehe Impressum), E-Mail: bringmove@gmail.com:',
+    'An BringMove (Name und Anschrift siehe Impressum), E-Mail: bringmove.de@gmail.com:',
     'Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über die Erbringung der folgenden Dienstleistung (*)',
     'Bestellt am (*):\nName des/der Verbraucher(s):\nAnschrift des/der Verbraucher(s):\nUnterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier):\nDatum:',
     '(*) Unzutreffendes streichen.',
