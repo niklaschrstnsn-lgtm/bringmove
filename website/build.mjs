@@ -297,7 +297,7 @@ const indexable = pages.filter(p => !p.noindex).sort((a, b) => b.priority - a.pr
 if (config.siteUrl) {
   writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexable.map(p => `  <url><loc>${config.siteUrl}${p.path}</loc>${p.updated ? `<lastmod>${p.updated}</lastmod>` : ''}<priority>${p.priority}</priority></url>`).join('\n')}\n</urlset>\n`);
 }
-writeFileSync(join(OUT, 'robots.txt'), `# BringMove\nUser-agent: *\nAllow: /\nDisallow: /api/\n${config.siteUrl ? `\nSitemap: ${config.siteUrl}/sitemap.xml\n` : ''}`);
+writeFileSync(join(OUT, 'robots.txt'), `# BringMove\nUser-agent: *\nAllow: /\nDisallow: /api/\n${config.siteUrl ? `\nSitemap: ${config.siteUrl}/sitemap.xml\n${process.env.LOCAL === 'on' ? `Sitemap: ${config.siteUrl}/sitemap-geschaefte.xml\n` : ''}` : ''}`);
 
 /* ---------------- Bericht ---------------- */
 const uniq = [...new Set(todos)];

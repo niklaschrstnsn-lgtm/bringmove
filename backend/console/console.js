@@ -543,6 +543,7 @@
       if (st === 'orders') return marketOrderReports();
       if (st === 'business') return marketBusinesses();
       if (st === 'shops') return marketShops();
+      if (st === 'sites') return marketSites();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
@@ -1099,7 +1100,7 @@
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1182,6 +1183,26 @@
         : empty('Keine gemeldeten Aufträge.')];
   }
   /* Laden-Profile (backend/src/shops.ts): ansehen, ausblenden, Bewertungen ausblenden */
+  /* Kostenlose Webseiten von Geschäften (backend/src/local.ts): neue und geänderte Angaben prüfen, ausblenden */
+  async function marketSites() {
+    const list = await api('GET', '/staff/local'), waiting = list.filter(x => x.waiting), rest = list.filter(x => !x.waiting);
+    const ask = (x, text, go) => { const reason = prompt(text); if (reason && reason.trim().length >= 5) act(() => go(reason.trim()), 'Gespeichert'); else if (reason) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.'); };
+    const rows = d => [['Name', d.name], ['Adresse', [d.contact.street, d.contact.zip, d.contact.city].filter(Boolean).join(' ')], ['Telefon', d.contact.phone], ['E-Mail', d.contact.email], ['Firma', [d.imprint.company, d.imprint.legalForm].filter(Boolean).join(', ')], ['Vertreten durch', d.imprint.representative], ['Register', [d.imprint.registerCourt, d.imprint.registerNo].filter(Boolean).join(' ')], ['USt-IdNr.', d.imprint.vatId]];
+    const card = x => { const before = x.before && rows(x.before);
+      return el('div', { class: 'card' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.name), el('div', { class: 'muted small' }, x.branch + (x.test ? ' · Testseite' : ''))),
+          pill(...(x.hiddenReason ? ['ausgeblendet', 'red'] : x.waiting ? [x.before ? 'Änderung prüfen' : 'neu, prüfen', 'orange'] : x.online ? ['online', 'green'] : ['pausiert', '']))),
+        el('table', {}, rows(x).map(([k, v], i) => v || (before && before[i][1]) ? el('tr', {}, el('td', { class: 'muted small' }, k), el('td', {}, v || '–', before && before[i][1] !== v ? el('div', { class: 'small muted' }, 'bisher: ' + (before[i][1] || '–')) : null)) : null)),
+        x.about ? el('p', { class: 'small' }, x.about) : null, x.hiddenReason ? el('p', { class: 'small error' }, 'Ausgeblendet: ' + x.hiddenReason) : null,
+        el('div', { class: 'row' }, el('a', { href: x.waiting ? x.previewUrl : x.url, target: '_blank', rel: 'noopener' }, 'Seite ansehen'),
+          x.waiting && can('market.business') ? [el('button', { onclick: () => { if (confirm(`„${x.name}“ freigeben? Die Seite ist danach öffentlich.`)) act(() => api('POST', `/staff/local/${x.id}/review`, { ok: true }), 'Webseite ist online'); } }, 'Freigeben'),
+            el('button', { class: 'secondary', onclick: () => ask(x, 'Was soll das Geschäft ändern? (mind. 5 Zeichen, wird angezeigt)', reason => api('POST', `/staff/local/${x.id}/review`, { ok: false, reason })) }, 'Ablehnen')] : null,
+          can('market.moderate') ? (x.hiddenReason ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/local/${x.id}/visibility`, { hidden: false }), 'Wieder sichtbar') }, 'Wieder einblenden')
+            : el('button', { class: 'danger', onclick: () => ask(x, 'Grund (sieht das Geschäft, mind. 5 Zeichen):', reason => api('POST', `/staff/local/${x.id}/visibility`, { hidden: true, reason })) }, 'Ausblenden')) : null)); };
+    return [el('h1', {}, 'Marktplatz'), marketTabs('sites'),
+      el('p', { class: 'muted small' }, 'Kostenlose Webseiten von Geschäften. Prüfe vor der Freigabe, ob es das Geschäft gibt und Name, Adresse und Impressum zusammenpassen. Texte und Bilder können Geschäfte danach ohne neue Prüfung ändern.'),
+      waiting.length ? [el('h2', {}, `Wartet auf Prüfung (${waiting.length})`), waiting.map(card)] : null, rest.length ? [el('h2', {}, 'Veröffentlicht'), rest.map(card)] : null, list.length ? null : empty('Noch keine Webseiten eingereicht.')];
+  }
   async function marketShops() {
     const list = await api('GET', '/staff/shops').catch(e => { if (e.code === 'not_found') return null; throw e; });
     if (!list) return [empty('Läden sind im Live-Betrieb noch ausgeschaltet.')];

@@ -5,6 +5,7 @@ import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
+import { registerLocalRoutes, forgetLocal, localFor } from './local.ts';
 import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
 import { shopPlansTick } from './shopplans.ts';
 import { registerRecipientRoutes } from './recipients.ts';
@@ -13,7 +14,7 @@ import multipart from '@fastify/multipart';
 import staticFiles from '@fastify/static';
 import { mkdirSync, createWriteStream, unlinkSync } from 'node:fs';
 import { assertPrivateDirSafe, filePath, privateName } from './files.ts';
-import { resolve, extname } from 'node:path';
+import { resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { verifyGoogleToken, googleEnabled } from './google.ts';
@@ -92,7 +93,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   mkdirSync(config.uploadDir, { recursive: true });
   // Prüfunterlagen: eigener Ordner, nie statisch ausgeliefert (files.ts); nur der Server-Nutzer darf hinein
   assertPrivateDirSafe(); mkdirSync(config.privateDir, { recursive: true, mode: 0o700 });
-  await app.register(staticFiles, { root: resolve(config.uploadDir), prefix: '/uploads/', decorateReply: false });
+  await app.register(staticFiles, { root: resolve(config.uploadDir), prefix: '/uploads/', decorateReply: false,
+    setHeaders: res => { res.header('x-content-type-options', 'nosniff'); res.header('content-security-policy', "default-src 'none'; sandbox"); } }); // Fotos sind nur Fotos, nie eine Seite
 
   app.setErrorHandler((err: any, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) });
@@ -131,6 +133,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       unreadMessages: unreadMessages(uid),
       termsRequired: termsRequired(u!),
       shops: shopsFor(uid), // Läden und Abos sichtbar? (live nur für die Vorschau-Konten)
+      local: localFor(uid), // eigene Webseite bauen (local.ts)
       identityRequest: identityRequestOut(uid), // Ausweis vom Team angefordert (watch.ts)
       contactOpen: contactOpen(u!), // Eingangssperre: was noch bestätigt werden muss (null = drin)
     };
@@ -395,7 +398,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -437,7 +440,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (!/^image\/(jpeg|png|webp|heic)$/.test(file!.mimetype)) fail(400, 'type', 'Nur Fotos (JPG, PNG, WEBP, HEIC) sind erlaubt.');
     // ?purpose=document: Ausweis, Führerschein, Selfie, Gewerbenachweis → ab dem ersten Moment privat, ohne Link (files.ts)
     const isDoc = (req.query as any)?.purpose === 'document';
-    const base = `${randomBytes(16).toString('hex')}${(extname(file!.filename || '') || '.jpg').replace(/[^.a-zA-Z0-9]/g, '').slice(0, 6) || '.jpg'}`;
+    // Endung aus dem Bildtyp, nie aus dem mitgeschickten Dateinamen (sonst ließe sich eine .html-Datei ablegen)
+    const base = `${randomBytes(16).toString('hex')}${{ 'image/png': '.png', 'image/webp': '.webp', 'image/heic': '.heic' }[file!.mimetype] ?? '.jpg'}`;
     const stored = isDoc ? privateName(base) : base, path = filePath(stored);
     await pipeline(file!.file, createWriteStream(path, isDoc ? { mode: 0o600 } : undefined));
     if (file!.file.truncated) { try { unlinkSync(path); } catch { /* schon weg */ } fail(413, 'too_large', 'Das Foto ist zu groß (max. 8 MB).'); }
@@ -854,6 +858,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerMarketRoutes(app);
   registerBusinessRoutes(app);
   registerShopRoutes(app); registerShopExtraRoutes(app);
+  registerLocalRoutes(app);
   registerRecipientRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
