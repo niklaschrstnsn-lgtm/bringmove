@@ -143,12 +143,14 @@ function suggest(uid: string) {
 /** In der Browser-Demo gibt es die Bilder der Website nicht, dort kommen sie aus dem Demo-Speicher (demo/entry.ts) */
 const logo = () => config.publicUrl === 'demo:' ? 'demo:/uploads/beispiel-bringmove.png' : '/assets/img/logo.png';
 const chrome = () => ({ site: base(), logo: logo() });
+/** Titelbild je Branche (website/src/assets/img/branchen/, mit KI erstellt), bis das Geschäft ein eigenes Foto hochlädt */
+const stock = (branch: string) => config.publicUrl === 'demo:' ? `demo:/uploads/branche-${branch}.webp` : `/assets/img/branchen/${branch}.webp`;
 /** Ort für Adresse und Übersichten: immer aus der Postleitzahl, damit niemand in einer fremden Stadt auftaucht */
 const cityOf = (d: Doc) => placeInfo(d.contact.zip).town ?? d.contact.city;
 let towns: Set<string> | null = null;
 /** Adressen, die wie ein Ort heißen, bleiben für die Ortsübersicht frei */
 const isTown = (slug: string) => (towns ??= new Set(allPlz().map(p => slugify(p.town)))).has(slug);
-const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null });
+const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), stock, mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null });
 const render = (s: Row, mode: Ctx['mode'], d: Doc = JSON.parse(mode === 'public' || mode === 'app' ? s.live : s.draft)) => renderSite(d, ctx(s, mode), berlinDate());
 
 /* ---------- Besuche: nur Zähler je Tag und Herkunft, nichts über Personen ---------- */

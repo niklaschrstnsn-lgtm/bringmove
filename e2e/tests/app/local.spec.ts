@@ -47,7 +47,10 @@ test('Eigene Seite von null: Vorlage, Vorschläge, Bild, fehlende Angaben, Prüf
   await btn(page, 'Vorschau').click(); await expect(frame(page).locator('.perks li')).toHaveText(['Eigene Werkstatt', 'Kaffee gratis']); await btn(page, 'Bearbeiten').click();
   await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Knopf und Banner am Ende bearbeiten').click(); await page.getByRole('radio', { name: 'Route planen' }).last().click(); await expect(page.getByText('Dafür fehlt noch deine Adresse')).toBeVisible(); await saved(page);
   await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Bildergalerie bearbeiten').click();
-  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('h1')).toHaveText('Fahrräder. Service. Leidenschaft.'); await expect(frame(page).locator('#services h3')).toHaveText('Fahrradreparatur'); await expect(frame(page).locator('#gallery img')).toHaveCount(1); await expect(frame(page).locator('#about .hint')).toBeVisible();
+  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('h1')).toHaveText('Fahrräder. Service. Leidenschaft.'); await expect(frame(page).locator('#services h3')).toHaveText('Fahrradreparatur');
+  // Ohne eigenes Foto: Symbolbild der Branche mit Hinweis
+  await expect(frame(page).getByText('Symbolbild, mit KI erstellt')).toBeVisible(); await expect.poll(() => frame(page).locator('img.cover').evaluate(e => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(1000); await shot(page, 'handy-titelbild');
+  await expect(frame(page).locator('#gallery img')).toHaveCount(1); await expect(frame(page).locator('#about .hint')).toBeVisible();
   await btn(page, 'Bearbeiten').click(); await btn(page, 'Bild 1 löschen').click(); await saved(page); await expect(frame(page).locator('#gallery img')).toHaveCount(0);
   await btn(page, 'Veröffentlichen').click(); await expect(page.getByText('Das fehlt noch', { exact: true })).toBeVisible(); await shot(page, 'handy-fehlt');
   await btn(page, 'Ein paar Sätze „Über uns“ (mindestens 80 Zeichen) ergänzen').click(); await fill(page, 'Dein Text', 'Wir reparieren Räder aller Marken und beraten dich in Ruhe. Komm einfach mit deinem Rad vorbei, wir schauen es uns an.'); await btn(page, 'Zurück zur Übersicht').click();

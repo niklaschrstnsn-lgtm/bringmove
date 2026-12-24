@@ -1,7 +1,7 @@
 /* BringMove Local (local.ts, localpage.ts): Rechte, Entwurf, Bestätigung, Prüfung, öffentliche Seite, Übersichten, Zählung, Sicherheit */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -119,6 +119,15 @@ test('In der App: Liste, Suche, einzelne Seite, passend zum Laden, eigene Besuch
   const st = (await call('GET', '/local/mine/stats', o.token)).body; assert.deepEqual([st.views.now, st.sources, st.taps.call, st.live], [1, [{ id: 'app', n: 1 }], 1, 1]);
   await call('POST', '/local/mine/pause', o.token, { paused: true }); assert.equal((await app2(`/local/sites/${o.slug}`)).statusCode, 404); assert.equal((await app2('/local/sites?q=blumen+app')).json().length, 0);
   assert.equal((await call('GET', '/local/mine/stats', x.token)).status, 404, 'fremde Zahlen sieht niemand');
+});
+
+test('Titelbild: ohne eigenes Foto das Symbolbild der Branche, nie bei Google oder beim Teilen, eigenes Foto ersetzt es', async () => {
+  for (const b of Object.keys(BRANCHES)) { const f = new URL(`../../website/src/assets/img/branchen/${b}.webp`, import.meta.url); assert.ok(existsSync(f), `Titelbild für ${b} fehlt`); assert.ok(statSync(f).size < 130_000, `Titelbild ${b} ist zu groß`); }
+  const o = await site('Blumen Titel', { extra: { cover: null, layout: 'bild' } }), html = async (x: any) => (await put(o.token, { ...o.s.draft, ...x })).body.site.html as string;
+  const live = (await page(`/geschaefte/${o.slug}`)).body; assert.match(live, /class="cover" src="\/assets\/img\/branchen\/flowers\.webp" alt=""/); assert.match(live, /Symbolbild, mit KI erstellt/);
+  assert.equal(live.split('/branchen/flowers.webp').length, 2, 'nur im Titel, nicht in og:image oder den Google-Daten');
+  assert.match(await html({ layout: 'geteilt' }), /Symbolbild/); assert.doesNotMatch(await html({ layout: 'ruhig' }), /Symbolbild|branchen\/flowers/);
+  assert.doesNotMatch(await html({ cover: upload(o.id) }), /Symbolbild|branchen\/flowers/);
 });
 
 test('Nur eigene, öffentliche Bilder', async () => {

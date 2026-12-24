@@ -11,6 +11,7 @@ Jedes Geschäft (Blumenladen, Bäckerei, Fahrradladen, Handwerk, Dienstleistung 
 | Symbole (Lucide, ISC) und Zeichen der sozialen Netze (Simple Icons, CC0) | `backend/src/localicons.ts` |
 | Darstellung der Seite (reines HTML ohne Skript im Editor) | `backend/src/localpage.ts` |
 | Endpunkte, Prüfung, Übersichten, Sitemap, Zählung | `backend/src/local.ts` |
+| Titelbild je Branche, bis ein eigenes da ist | `website/src/assets/img/branchen/<branche>.webp`, `stock` in `local.ts` |
 | Testseite „Blumenhaus Müller“ | `backend/src/localsample.ts`, Bilder `backend/demo/beispiel/` |
 | Übersicht für Geschäfte, Editor, Ansicht | `app/src/app/local/`, `app/src/components/Local*.tsx`, `app/src/lib/local.ts` |
 | Ansicht für Kunden in der App | `app/src/app/site/[slug].tsx`, `app/src/components/SiteList.tsx`, „Läden aus der Region“ |
@@ -38,6 +39,8 @@ Geschäfte brauchen keine installierte App: Registrieren, Bearbeiten und Zahlen 
 Vorlage waren zwölf Beispielbilder des Eigentümers (24.12.2026). Das Geschäft wählt nur seine Branche, Farbe, Schrift, Aufbau, Symbole und Überschrift sind dann eingestellt (`BRANCHES`, `PALETTES`). Von oben nach unten: Kopf mit Logo und Knopf, Titelbild mit Verlauf und großer Überschrift, Leiste mit bis zu vier Vorteilen, Über uns, Leistungen als Kacheln, Produkte, Angebote, Galerie, Zeiten und Kontakt, Banner mit Knopf, dunkler Fuß. BringMove steht nur klein ganz unten. Alle Farben sind auf Lesbarkeit geprüft (Test „Kontrast“). Seiten im alten Format ergänzt `complete()` beim Anzeigen.
 
 Der Editor trennt „Das Wichtigste“ (Pflicht, mit Haken) von „Freiwillig“. Ein freiwilliger Abschnitt schaltet sich ein, sobald dort das Erste eingetragen ist. In der App sehen Kunden dieselbe Seite in einem Rahmen ohne Skripte.
+
+**Titelbild:** Ohne eigenes Foto zeigt die Seite das Symbolbild der Branche mit dem sichtbaren Hinweis „Symbolbild, mit KI erstellt“. Es wird nicht gespeichert (`cover` bleibt leer), ein eigenes Foto ersetzt es sofort, der Aufbau „ruhig“ zeigt keins. Google-Daten, Vorschaubild beim Teilen und Übersichten bekommen es nie. Jede Branche in `BRANCHES` braucht ihre Datei (Test), Ablage 1280 × 720, Motiv rechts, keine Personen, Schriften oder Logos.
 
 Die Fotos der Testseite sind mit KI erzeugt und nur Platzhalter. Echte Geschäfte laden eigene Fotos hoch.
 
