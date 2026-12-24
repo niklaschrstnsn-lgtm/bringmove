@@ -31,7 +31,7 @@ BringMove ist eine Transport-Plattform für Darmstadt. Wer etwas gekauft hat (Kl
   - Blau `#1E40AF`
   - Papierweiß `#faf7f2`
   - Akzent Bernstein
-- Bestehende Schriften: Bricolage Grotesque (Überschriften) und Instrument Sans (Text).
+- Bestehende Schriften: Bricolage Grotesque (App, Überschriften), Sofia Sans Condensed (Website, Überschriften) und Instrument Sans (Text).
 - Sprache überall Deutsch, Ansprache „du“.
 - Barrierefreiheit:
   - Tippflächen mindestens 44 px

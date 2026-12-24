@@ -347,7 +347,7 @@ try {
       const { page, ctx } = await open(path, { viewport: { width: 393, height: 780 }, isMobile: true, hasTouch: true });
       const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 48, bottomMax: 48 } });
       const root = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      await page.waitForTimeout(400); assert.equal(await root(), NAVY, path + ' oben');
+      await page.waitForTimeout(400); assert.equal(await root(), WHITE, path + ' oben');
       await page.evaluate(() => window.scrollTo({ top: 1800, behavior: 'instant' })); await page.waitForTimeout(700);
       const bar = await page.locator('[data-sticky-cta]').evaluate(e => ({ bg: getComputedStyle(e).backgroundColor, bottom: e.getBoundingClientRect().bottom, btn: e.firstElementChild.getBoundingClientRect().bottom }));
       assert.equal(bar.bg, NAVY); assert.equal(await root(), NAVY, path + ' Knopfleiste'); assert.equal(Math.round(bar.bottom), 780); assert.ok(bar.btn <= 780 - 48, 'Knopf über der Gestenleiste');

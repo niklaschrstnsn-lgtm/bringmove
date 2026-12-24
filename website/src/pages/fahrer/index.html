@@ -14,49 +14,38 @@
 <main id="main">
 
   <!-- ============ HERO ============ -->
-  <section class="hero hero--photo hero--driver" aria-labelledby="hero-title" data-hero>
-    {{> hero-bg}}
-    <div class="container hero-grid">
-      <div class="hero-copy">
-        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Kuriere gesucht · Start in Darmstadt{{else}}Kuriere gesucht in Darmstadt &amp; Umgebung{{/waitlist}}</p>
-        <h1 id="hero-title" class="display"><span class="line"><span>Dein Weg. Deine Zeit.</span></span> <span class="line"><span class="hl">Dein Preis.</span></span></h1>
-        <p class="lead">Übernimm Abholungen und Lieferungen in deiner Nähe – mit dem Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. Du siehst passende Aufträge, legst deinen Preis selbst fest und entscheidest, was du übernimmst.</p>
-        <div class="cta-row">
-          <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">{{#waitlist}}Jetzt als Kurier vormerken{{else}}Jetzt als Kurier registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
-          <a class="btn btn--ghost-light btn--lg" href="#so">So funktioniert’s</a>
-        </div>
-        {{#testpay}}<p class="hero-trust hero-test"><bm-icon name="info" size="18"></bm-icon><span>Die Bezahlung ist noch eine Testzahlung: Über BringMove bekommst du für Lieferungen noch kein echtes Geld.</span></p>{{/testpay}}
-        <ul class="hero-ticks">
-          <li><bm-icon name="route" size="18"></bm-icon>Auto, Lastenrad, Fahrrad oder zu Fuß</li>
-          <li><bm-icon name="toggle" size="18"></bm-icon>Online gehen, wann du willst</li>
-          <li><bm-icon name="hand" size="18"></bm-icon>Ablehnen hat keine Nachteile</li>
-        </ul>
-        <p class="hero-company"><bm-icon name="van" size="18"></bm-icon><span>Du hast ein Transportunternehmen? <a href="#unternehmen">So machst du als Firma mit</a></span></p>
+  <section class="hero hero--split" aria-labelledby="hero-title" data-hero>
+    <div class="hero-copy">
+      <p class="hero-place">{{#waitlist}}Kuriere gesucht · Start in Darmstadt{{else}}Kuriere gesucht in Darmstadt &amp; Umgebung{{/waitlist}}</p>
+      <h1 id="hero-title" class="display"><span>Dein Weg.</span> <span>Deine Zeit.</span> <span>Dein Preis.</span></h1>
+      <p class="lead">Übernimm Abholungen und Lieferungen in deiner Nähe – mit dem Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. Du siehst passende Aufträge, legst deinen Preis selbst fest und entscheidest, was du übernimmst.</p>
+      <div class="cta-row">
+        <a class="btn btn--primary btn--lg" href="{{webAppRegisterDriver}}" data-track="cta_click" data-cta="driver_hero">{{#waitlist}}Jetzt als Kurier vormerken{{else}}Jetzt als Kurier registrieren{{/waitlist}}</a>
+        <a class="textlink" href="#so">So funktioniert’s</a>
       </div>
-      <div class="hero-visual" data-tilt>
-        <img class="app-shot hero-shot" src="/assets/img/app/app-fahrer.webp" width="458" height="972" alt="Kurier-Startseite der BringMove-App: Online-Schalter und neue Aufträge in der Nähe" fetchpriority="high">
-        <p class="shot-note">App-Ansicht mit Beispieldaten</p>
-        <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Angebot angenommen</b><small>Kommode · Heute 16–18 Uhr</small></span></div>
-      </div>
+      {{#testpay}}<p class="hero-trust hero-test">Die Bezahlung ist noch eine Testzahlung: Über BringMove bekommst du für Lieferungen noch kein echtes Geld.</p>{{/testpay}}
+      <p class="hero-trust">Online gehen, wann du willst. Ablehnen hat keine Nachteile.</p>
+      <p class="hero-company">Du hast ein Transportunternehmen? <a href="#unternehmen">So machst du als Firma mit</a></p>
     </div>
+    <img class="split-photo" src="/assets/img/photos/sessel-kofferraum-1400.webp" srcset="/assets/img/photos/sessel-kofferraum-760.webp 760w, /assets/img/photos/sessel-kofferraum-1400.webp 1400w" sizes="(max-width: 899px) 100vw, 54vw" width="1400" height="1050" alt="Ein Kurier hebt einen Sessel in den Kofferraum seines Kombis" fetchpriority="high">
   </section>
 
   <!-- ============ SO VERDIENST DU ============ -->
   <section class="section" id="so" aria-labelledby="so-title">
     <div class="container">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">So funktioniert’s</p>
         <h2 id="so-title" class="h2">Du entscheidest. Du nennst den Preis.</h2>
         <p class="sub">Menschen in deiner Nähe brauchen jemanden, der etwas abholt und bringt. BringMove stellt den Kontakt her. Den Vertrag über die Lieferung schließt du direkt mit dem Kunden, {{#direct}}bezahlt wirst du direkt von ihm. BringMove zieht nichts ab.{{else}}bezahlt wird über BringMove. Vom Lieferpreis gehen {{feePercent}} Provision ab.{{/direct}}</p>
       </header>
       <ol class="flow m-scroll" data-carousel>
-        <li class="reveal"><span class="flow-n">1</span><bm-icon name="pin" size="26"></bm-icon><h3>Aufträge ansehen</h3><p>Du siehst Gegenstand, Größe, Fotos, Zeitfenster, Entfernung, Stockwerke und ob Helfer gewünscht sind. Die genaue Adresse kommt erst, wenn der Auftrag deiner ist.</p></li>
-        <li class="reveal"><span class="flow-n">2</span><bm-icon name="euro" size="26"></bm-icon><h3>Preis festlegen</h3><p>Du siehst die Anfrage und schickst ein Angebot mit deinem eigenen Preis. Die App zeigt nur einen unverbindlichen Richtwert.</p></li>
-        <li class="reveal"><span class="flow-n">3</span><bm-icon name="checkCircle" size="26"></bm-icon><h3>Kunde wählt dich</h3><p>Bucht der Kunde dein Angebot, ist der Auftrag fest. Dann bekommst du Adresse und Kontakt.</p></li>
-        <li class="reveal"><span class="flow-n">4</span><bm-icon name="key" size="26"></bm-icon><h3>Abholen</h3><p>Beim Verkäufer bestätigst du die Abholung mit seinem Code und machst zwei Fotos vom Gegenstand.</p></li>
-        <li class="reveal"><span class="flow-n">5</span><bm-icon name="home" size="26"></bm-icon><h3>Liefern</h3><p>Beim Kunden: zwei Fotos, vierstelligen Übergabe-PIN eingeben, fertig. Danach bewertet ihr euch gegenseitig.</p></li>
+        <li><bm-icon name="pin" size="26"></bm-icon><h3>Aufträge ansehen</h3><p>Du siehst Gegenstand, Größe, Fotos, Zeitfenster, Entfernung, Stockwerke und ob Helfer gewünscht sind. Die genaue Adresse kommt erst, wenn der Auftrag deiner ist.</p></li>
+        <li><bm-icon name="euro" size="26"></bm-icon><h3>Preis festlegen</h3><p>Du siehst die Anfrage und schickst ein Angebot mit deinem eigenen Preis. Die App zeigt nur einen unverbindlichen Richtwert.</p></li>
+        <li><bm-icon name="checkCircle" size="26"></bm-icon><h3>Kunde wählt dich</h3><p>Bucht der Kunde dein Angebot, ist der Auftrag fest. Dann bekommst du Adresse und Kontakt.</p></li>
+        <li><bm-icon name="key" size="26"></bm-icon><h3>Abholen</h3><p>Beim Verkäufer bestätigst du die Abholung mit seinem Code und machst zwei Fotos vom Gegenstand.</p></li>
+        <li><bm-icon name="home" size="26"></bm-icon><h3>Liefern</h3><p>Beim Kunden: zwei Fotos, vierstelligen Übergabe-PIN eingeben, fertig. Danach bewertet ihr euch gegenseitig.</p></li>
       </ol>
-      <div class="pay reveal">
+      <div class="pay">
         <figure class="pay-photo">
           <img src="/assets/img/photos/fahrer-navigation-760.webp" srcset="/assets/img/photos/fahrer-navigation-760.webp 760w, /assets/img/photos/fahrer-navigation-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Ein Kurier tippt im Auto auf die Navigation in seinem Handy">
         </figure>
@@ -80,16 +69,16 @@
 
   <section class="section section--tint" id="flexibel" aria-labelledby="flex-title">
     <div class="container">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">Flexibel</p>
         <h2 id="flex-title" class="h2">Nebenbei. Nicht nach Dienstplan.</h2>
       </header>
       <div class="bento">
-        <article class="tile tile--hero tile--photo reveal"><img class="tile-bg" src="/assets/img/photos/fahrer-abend-760.webp" srcset="/assets/img/photos/fahrer-abend-760.webp 760w, /assets/img/photos/fahrer-abend-1400.webp 1400w" sizes="(min-width: 1000px) 580px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt=""><bm-icon name="toggle" size="34"></bm-icon><h3>Online, wenn du Zeit hast</h3><p>Ein Schalter in der App: online oder offline. Keine Schichten, keine Mindeststunden, keine Pflicht.</p></article>
-        <article class="tile reveal"><bm-icon name="hand" size="28"></bm-icon><h3>Deine Auswahl</h3><p>Du gibst nur für Aufträge ein Angebot ab, die zu dir und deinem Tag passen. Ablehnen kostet dich weder Sichtbarkeit noch Bewertung.</p></article>
-        <article class="tile reveal"><bm-icon name="route" size="28"></bm-icon><h3>Deine Art zu liefern</h3><p>Mit dem eigenen Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. BringMove stellt keine Fahrzeuge.</p></article>
-        <article class="tile reveal"><bm-icon name="pin" size="28"></bm-icon><h3>Dein Einsatzgebiet</h3><p>Du gibst eine PLZ und einen Umkreis von {{radiusRange}} an. Bist du online, meldet dir die App neue Aufträge darin. Offline nur, wenn du das ausdrücklich einschaltest.</p></article>
-        <article class="tile reveal"><bm-icon name="calendar" size="28"></bm-icon><h3>Gut planbar</h3><p>Zwei-Stunden-Zeitfenster, teils bis zu 14 Tage im Voraus.</p></article>
+        <article class="tile tile--hero tile--photo"><img class="tile-bg" src="/assets/img/photos/fahrer-abend-760.webp" srcset="/assets/img/photos/fahrer-abend-760.webp 760w, /assets/img/photos/fahrer-abend-1400.webp 1400w" sizes="(min-width: 1000px) 580px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt=""><bm-icon name="toggle" size="34"></bm-icon><h3>Online, wenn du Zeit hast</h3><p>Ein Schalter in der App: online oder offline. Keine Schichten, keine Mindeststunden, keine Pflicht.</p></article>
+        <article class="tile"><bm-icon name="hand" size="28"></bm-icon><h3>Deine Auswahl</h3><p>Du gibst nur für Aufträge ein Angebot ab, die zu dir und deinem Tag passen. Ablehnen kostet dich weder Sichtbarkeit noch Bewertung.</p></article>
+        <article class="tile"><bm-icon name="route" size="28"></bm-icon><h3>Deine Art zu liefern</h3><p>Mit dem eigenen Auto, dem Lastenrad, dem Fahrrad oder zu Fuß. BringMove stellt keine Fahrzeuge.</p></article>
+        <article class="tile"><bm-icon name="pin" size="28"></bm-icon><h3>Dein Einsatzgebiet</h3><p>Du gibst eine PLZ und einen Umkreis von {{radiusRange}} an. Bist du online, meldet dir die App neue Aufträge darin. Offline nur, wenn du das ausdrücklich einschaltest.</p></article>
+        <article class="tile"><bm-icon name="calendar" size="28"></bm-icon><h3>Gut planbar</h3><p>Zwei-Stunden-Zeitfenster, teils bis zu 14 Tage im Voraus.</p></article>
       </div>
     </div>
   </section>
@@ -97,17 +86,17 @@
   <!-- ============ FAHRZEUGE ============ -->
   <section class="section" id="fahrzeug" aria-labelledby="fz-title">
     <div class="container">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">Welches Auto passt?</p>
         <h2 id="fz-title" class="h2">Für fast jedes Auto gibt es passende Aufträge.</h2>
         <p class="sub">Kunden geben die Größe an, von sehr klein bis groß. Die Beispiele sind nur eine Orientierung – du entscheidest bei jedem Auftrag selbst anhand von Größe und Fotos.</p>
       </header>
-      <figure class="wide-photo wide-photo--cars reveal"><img src="/assets/img/photos/fahrzeuge-760.webp" srcset="/assets/img/photos/fahrzeuge-760.webp 760w, /assets/img/photos/fahrzeuge-1400.webp 1400w" sizes="(min-width: 1240px) 1160px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Kleinwagen, ein Kombi und ein Kleintransporter parken nebeneinander vor einem Altbau"></figure>
+      <figure class="wide-photo wide-photo--cars"><img src="/assets/img/photos/fahrzeuge-760.webp" srcset="/assets/img/photos/fahrzeuge-760.webp 760w, /assets/img/photos/fahrzeuge-1400.webp 1400w" sizes="(min-width: 1240px) 1160px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Kleinwagen, ein Kombi und ein Kleintransporter parken nebeneinander vor einem Altbau"></figure>
       <ul class="vehicles">
-        <li class="reveal"><bm-icon name="car" size="34"></bm-icon><h3>Kleinwagen</h3><p class="v-size"><span class="on">Klein</span><span>Mittel</span><span>Groß</span></p><p>Kartons, Lampen, Deko, Kleinteile</p></li>
-        <li class="reveal"><bm-icon name="car" size="38"></bm-icon><h3>Kombi</h3><p class="v-size"><span class="on">Klein</span><span class="on">Mittel</span><span>Groß</span></p><p>Sessel, Stühle, kleine Regale, Fahrräder</p></li>
-        <li class="reveal"><bm-icon name="van" size="38"></bm-icon><h3>Van</h3><p class="v-size"><span class="on">Klein</span><span class="on">Mittel</span><span class="on">Groß</span></p><p>Kommoden, Schreibtische, Waschmaschinen</p></li>
-        <li class="reveal"><bm-icon name="van" size="44"></bm-icon><h3>Transporter</h3><p class="v-size"><span class="on">Klein</span><span class="on">Mittel</span><span class="on">Groß</span></p><p>Sofas, große Regale, mehrere Teile auf einmal</p></li>
+        <li><bm-icon name="car" size="34"></bm-icon><h3>Kleinwagen</h3><p class="v-size"><span class="on">Klein</span><span>Mittel</span><span>Groß</span></p><p>Kartons, Lampen, Deko, Kleinteile</p></li>
+        <li><bm-icon name="car" size="38"></bm-icon><h3>Kombi</h3><p class="v-size"><span class="on">Klein</span><span class="on">Mittel</span><span>Groß</span></p><p>Sessel, Stühle, kleine Regale, Fahrräder</p></li>
+        <li><bm-icon name="van" size="38"></bm-icon><h3>Van</h3><p class="v-size"><span class="on">Klein</span><span class="on">Mittel</span><span class="on">Groß</span></p><p>Kommoden, Schreibtische, Waschmaschinen</p></li>
+        <li><bm-icon name="van" size="44"></bm-icon><h3>Transporter</h3><p class="v-size"><span class="on">Klein</span><span class="on">Mittel</span><span class="on">Groß</span></p><p>Sofas, große Regale, mehrere Teile auf einmal</p></li>
       </ul>
     </div>
   </section>
@@ -115,15 +104,15 @@
   <!-- ============ OHNE AUTO ============ -->
   <section class="section section--tint" id="ohne-auto" aria-labelledby="oa-title">
     <div class="container">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">Kein Auto? Kein Problem.</p>
         <h2 id="oa-title" class="h2">Liefern geht auch mit dem Fahrrad oder zu Fuß.</h2>
         <p class="sub">Nicht alles braucht einen Transporter. Kleine Dinge bringst du mit dem Rad, dem Lastenrad oder zu Fuß – ohne Führerschein. Benachrichtigt wirst du nur, wenn ein Auftrag zu dir passt. Diese Lieferungen übernimmst du gewerblich, meist mit einem Kleingewerbe.</p>
       </header>
       <ul class="modes">
-        <li class="reveal"><figure><img src="/assets/img/photos/fahrrad-640.webp" srcset="/assets/img/photos/fahrrad-640.webp 640w, /assets/img/photos/fahrrad-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Ein Kurier mit Helm und Lieferrucksack fährt auf dem Fahrrad durch eine Einkaufsstraße"></figure>
+        <li><figure><img src="/assets/img/photos/fahrrad-640.webp" srcset="/assets/img/photos/fahrrad-640.webp 640w, /assets/img/photos/fahrrad-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Ein Kurier mit Helm und Lieferrucksack fährt auf dem Fahrrad durch eine Einkaufsstraße"></figure>
           <div><h3>Fahrrad &amp; Lastenrad</h3><p>Fahrrad: kleine Dinge bis Größe S und etwa 15 kg, z. B. Schuhe, Bücher, Elektronik. Lastenrad: bis Größe M und etwa 40 kg, z. B. Stuhl oder Karton. Strecken bis etwa 8 km.</p></div></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/zufuss-640.webp" srcset="/assets/img/photos/zufuss-640.webp 640w, /assets/img/photos/zufuss-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Eine Kurierin mit Lieferrucksack und Einkaufstüte geht zu Fuß durch die Stadt und schaut auf ihr Handy"></figure>
+        <li><figure><img src="/assets/img/photos/zufuss-640.webp" srcset="/assets/img/photos/zufuss-640.webp 640w, /assets/img/photos/zufuss-1200.webp 1200w" sizes="(min-width: 900px) 560px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Eine Kurierin mit Lieferrucksack und Einkaufstüte geht zu Fuß durch die Stadt, das Handy in der Hand"></figure>
           <div><h3>Zu Fuß</h3><p>Sehr Kleines, das in einen Rucksack passt – bis etwa 5 kg und rund 2 km Strecke. Ideal für Schlüssel, Handys, Kleidung oder kleine Päckchen.</p></div></li>
       </ul>
     </div>
@@ -132,16 +121,16 @@
   <!-- ============ SO WIRST DU FAHRER ============ -->
   <section class="section" id="werden" aria-labelledby="werden-title">
     <div class="container werden">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">In vier Schritten</p>
         <h2 id="werden-title" class="h2">So wirst du Kurier bei BringMove.</h2>
         <p class="sub">{{#waitlist}}Die Registrierung startet bald – direkt im Browser, ohne Download. Trag dich jetzt ein, dann melden wir uns.{{else}}Die Registrierung läuft vollständig in der App – direkt im Browser, ohne Download.{{/waitlist}}</p>
       </header>
       <ol class="timeline">
         <li class="reveal is-now"><span class="tl-dot"></span><div><p class="tl-tag">Jetzt möglich</p>{{#waitlist}}<h3>Auf die Warteliste</h3><p><a href="#anmelden">Trag dich ein</a> – wir melden uns, sobald die Registrierung in deiner Region startet.</p>{{else}}<h3>App öffnen</h3><p><a href="{{webAppRegisterDriver}}">BringMove im Browser öffnen</a> – auf dem Handy oder am Computer. Apps für iPhone und Android folgen.</p>{{/waitlist}}</div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Registrieren</h3><p>Womit du lieferst · Persönliche Daten · Ausweis (Vorder- und Rückseite) · Live-Selfie · privat (nur mit dem Auto) oder gewerblich. Mit Auto zusätzlich Fahrzeug mit Kennzeichen.</p></div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Unser Team sieht die Fotos von Ausweis und Selfie von Hand durch, beim Auto auch die Fahrzeugdaten. Den Stand siehst du in der App.</p></div></li>
-        <li class="reveal"><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; loslegen</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
+        <li><span class="tl-dot"></span><div><h3>Registrieren</h3><p>Womit du lieferst · Persönliche Daten · Ausweis (Vorder- und Rückseite) · Live-Selfie · privat (nur mit dem Auto) oder gewerblich. Mit Auto zusätzlich Fahrzeug mit Kennzeichen.</p></div></li>
+        <li><span class="tl-dot"></span><div><h3>Prüfung</h3><p>Unser Team sieht die Fotos von Ausweis und Selfie von Hand durch, beim Auto auch die Fahrzeugdaten. Den Stand siehst du in der App.</p></div></li>
+        <li><span class="tl-dot"></span><div><h3>Einsatzgebiet wählen &amp; loslegen</h3><p>Leg deinen Umkreis fest, schalte dich online und gib dein erstes Angebot ab.</p></div></li>
       </ol>
     </div>
   </section>
@@ -149,34 +138,34 @@
   <!-- ============ VORAUSSETZUNGEN ============ -->
   <section class="section" id="voraussetzungen" aria-labelledby="vs-title">
     <div class="container reqs">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">Voraussetzungen</p>
         <h2 id="vs-title" class="h2">Das brauchst du.</h2>
         <p class="sub">Kein Vorstellungsgespräch und kein Lebenslauf. Nur ein paar klare Punkte.</p>
       </header>
       <ul class="req-list">
-        <li class="reveal"><bm-icon name="calendar" size="26"></bm-icon><div><h3>Mindestens 18 Jahre</h3><p>Dein Geburtsdatum wird bei der Registrierung mit deinem Ausweis abgeglichen.</p></div></li>
-        <li class="reveal"><bm-icon name="idCard" size="26"></bm-icon><div><h3>Ausweis – und mit Auto ein Führerschein</h3><p>Du fotografierst deinen Ausweis von beiden Seiten und machst ein Live-Selfie zur Bestätigung. Fährst du mit dem Auto, brauchst du einen gültigen Führerschein. Das bestätigst du in der App, hochladen musst du ihn nicht.</p></div></li>
-        <li class="reveal"><bm-icon name="car" size="26"></bm-icon><div><h3>Auto, Fahrrad oder deine Füße</h3><p>Kleinwagen, Kombi, Van oder Transporter mit Kennzeichen – oder Fahrrad, Lastenrad und zu Fuß für kleine Lieferungen. <bm-todo>Klären: Muss das Auto auf dich zugelassen sein oder sind z. B. Familienautos erlaubt?</bm-todo></p></div></li>
-        <li class="reveal"><bm-icon name="phone" size="26"></bm-icon><div><h3>Smartphone mit Kamera &amp; Navigation</h3><p>Für die Fotos bei Abholung und Übergabe. Die Navigation öffnet sich in deiner eigenen Karten-App. Deinen Live-Standort teilst du nur, wenn du willst: für einen einzelnen Auftrag, von der Abholung bis zur Ankunft. Ein Dauer-Tracking gibt es nicht.</p></div></li>
-        <li class="reveal" id="gewerbe"><bm-icon name="key" size="26"></bm-icon><div><h3>Privat oder gewerblich</h3><p><b>Privat ohne Gewerbe:</b> nur mit dem Auto, für gelegentliche Lieferfahrten bis 250 € im Kalenderjahr. <b>Gewerblich / Kleingewerbe:</b> für alle, die regelmäßig oder mit Gewinnabsicht liefern, und immer mit Fahrrad, Lastenrad oder zu Fuß. Dafür brauchst du ein eigenes Gewerbe, meist ein Kleingewerbe. Das meldest du bei deiner Stadt oder Gemeinde an, oft geht das online. Du kannst dich vorher registrieren und den Nachweis in der App nachreichen.</p></div></li>
-        <li class="reveal"><bm-icon name="shield" size="26"></bm-icon><div><h3>Passende Versicherung</h3><p>Private Kfz- und Haftpflichtversicherungen decken bezahlte Lieferungen in der Regel nicht ab. Das gilt mit dem Auto, dem Rad und zu Fuß. Kläre den Schutz mit deiner Versicherung, bevor du das erste Mal lieferst.</p></div></li>
-        <li class="reveal"><bm-icon name="pin" size="26"></bm-icon><div>{{#waitlist}}<h3>Unterwegs in deiner Region</h3><p>Du lieferst in deiner Gegend. Wir starten Region für Region – zuerst in Darmstadt, danach dort, wo sich genug Kuriere und Kunden eintragen.</p>{{else}}<h3>Unterwegs im Startgebiet</h3><p>Alle Aufträge liegen in Darmstadt und Umgebung: {{districtNames}}.</p>{{/waitlist}}</div></li>
+        <li><bm-icon name="calendar" size="26"></bm-icon><div><h3>Mindestens 18 Jahre</h3><p>Dein Geburtsdatum wird bei der Registrierung mit deinem Ausweis abgeglichen.</p></div></li>
+        <li><bm-icon name="idCard" size="26"></bm-icon><div><h3>Ausweis – und mit Auto ein Führerschein</h3><p>Du fotografierst deinen Ausweis von beiden Seiten und machst ein Live-Selfie zur Bestätigung. Fährst du mit dem Auto, brauchst du einen gültigen Führerschein. Das bestätigst du in der App, hochladen musst du ihn nicht.</p></div></li>
+        <li><bm-icon name="car" size="26"></bm-icon><div><h3>Auto, Fahrrad oder deine Füße</h3><p>Kleinwagen, Kombi, Van oder Transporter mit Kennzeichen – oder Fahrrad, Lastenrad und zu Fuß für kleine Lieferungen. <bm-todo>Klären: Muss das Auto auf dich zugelassen sein oder sind z. B. Familienautos erlaubt?</bm-todo></p></div></li>
+        <li><bm-icon name="phone" size="26"></bm-icon><div><h3>Smartphone mit Kamera &amp; Navigation</h3><p>Für die Fotos bei Abholung und Übergabe. Die Navigation öffnet sich in deiner eigenen Karten-App. Deinen Live-Standort teilst du nur, wenn du willst: für einen einzelnen Auftrag, von der Abholung bis zur Ankunft. Ein Dauer-Tracking gibt es nicht.</p></div></li>
+        <li id="gewerbe"><bm-icon name="key" size="26"></bm-icon><div><h3>Privat oder gewerblich</h3><p><b>Privat ohne Gewerbe:</b> nur mit dem Auto, für gelegentliche Lieferfahrten bis 250 € im Kalenderjahr. <b>Gewerblich / Kleingewerbe:</b> für alle, die regelmäßig oder mit Gewinnabsicht liefern, und immer mit Fahrrad, Lastenrad oder zu Fuß. Dafür brauchst du ein eigenes Gewerbe, meist ein Kleingewerbe. Das meldest du bei deiner Stadt oder Gemeinde an, oft geht das online. Du kannst dich vorher registrieren und den Nachweis in der App nachreichen.</p></div></li>
+        <li><bm-icon name="shield" size="26"></bm-icon><div><h3>Passende Versicherung</h3><p>Private Kfz- und Haftpflichtversicherungen decken bezahlte Lieferungen in der Regel nicht ab. Das gilt mit dem Auto, dem Rad und zu Fuß. Kläre den Schutz mit deiner Versicherung, bevor du das erste Mal lieferst.</p></div></li>
+        <li><bm-icon name="pin" size="26"></bm-icon><div>{{#waitlist}}<h3>Unterwegs in deiner Region</h3><p>Du lieferst in deiner Gegend. Wir starten Region für Region – zuerst in Darmstadt, danach dort, wo sich genug Kuriere und Kunden eintragen.</p>{{else}}<h3>Unterwegs im Startgebiet</h3><p>Alle Aufträge liegen in Darmstadt und Umgebung: {{districtNames}}.</p>{{/waitlist}}</div></li>
       </ul>
-      <p class="fineprint reveal"><bm-icon name="info" size="18"></bm-icon><span>Du handelst auf eigene Rechnung und bist nicht bei BringMove angestellt. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst. Wir dürfen keine Steuer- oder Rechtsberatung leisten. <bm-todo>Hinweise zu Gewerbe, Steuern und Versicherung anwaltlich prüfen lassen.</bm-todo></span></p>
+      <p class="fineprint"><bm-icon name="info" size="18"></bm-icon><span>Du handelst auf eigene Rechnung und bist nicht bei BringMove angestellt. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst. Wir dürfen keine Steuer- oder Rechtsberatung leisten. <bm-todo>Hinweise zu Gewerbe, Steuern und Versicherung anwaltlich prüfen lassen.</bm-todo></span></p>
     </div>
   </section>
 
   <!-- ============ UNTERNEHMEN ============ -->
   <section class="section section--tint" id="unternehmen" aria-labelledby="firma-title">
     <div class="container company">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">Für Unternehmen</p>
         <h2 id="firma-title" class="h2">Du hast ein Transport&shy;unternehmen?</h2>
         <p class="sub">Speditionen, Kurierdienste, Umzugsfirmen und andere Transport-Dienstleister sehen Aufträge in ihrer Region, bieten eigene Preise an und entscheiden selbst, was sie übernehmen. Sie liefern immer gewerblich und in eigener Verantwortung. Eine private Mitnahme gibt es für Firmen nicht.</p>
       </header>
       <div class="company-grid">
-        <div class="company-card reveal">
+        <div class="company-card">
           <h3>So registrierst du dein Unternehmen</h3>
           <p>In der App wählst du bei der Registrierung <b>„Als Transportunternehmen“</b> und gibst die Firmendaten an. Wir prüfen sie, bevor ihr Aufträge annehmen könnt.</p>
           <ul class="checks">
@@ -188,12 +177,12 @@
             <li><bm-icon name="check" size="20"></bm-icon><span>Bei Fahrzeugen über 3,5 t: Nummer der Güterkraftverkehrserlaubnis oder EU-Lizenz</span></li>
           </ul>
         </div>
-        <div class="company-card company-card--navy reveal">
+        <div class="company-card company-card--navy">
           <figure class="company-photo"><img src="/assets/img/photos/transporter-gurte-760.webp" srcset="/assets/img/photos/transporter-gurte-760.webp 760w, /assets/img/photos/transporter-gurte-1400.webp 1400w" sizes="(min-width: 900px) 480px, 100vw" width="1400" height="788" loading="lazy" decoding="async" alt="Ein Kurier sichert Sessel, Waschmaschine und Fahrrad mit Spanngurten in einem Transporter"></figure>
           <h3>Abrechnung</h3>
           <p>{{#direct}}Der Kunde bezahlt dein Unternehmen direkt bei der Übergabe. BringMove zieht nichts ab.{{else}}Der Kunde bezahlt über BringMove. Nach bestätigter Übergabe gehen {{feePercent}} Provision vom Lieferpreis ab, der Rest wird für dein Unternehmen freigegeben. Wann er auf dem Konto ankommt, hängt von der Zahlungsart und dem Zahlungsanbieter ab.{{/direct}} Keine Anmelde- oder Monatsgebühr.</p>
           <p>Dein Team lädst du per Einladungscode ein und verteilst dort die Lieferfahrten. Für Kunden erscheint jedes Angebot unter eurem Firmennamen.</p>
-          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">{{#waitlist}}Firma vormerken{{else}}Unternehmen registrieren{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
+          <a class="btn btn--primary btn--lg" href="{{webAppRegisterCompany}}" data-track="cta_click" data-cta="company_section">{{#waitlist}}Firma vormerken{{else}}Unternehmen registrieren{{/waitlist}}</a>
         </div>
       </div>
     </div>
@@ -202,7 +191,7 @@
   <!-- ============ FAQ ============ -->
   <section class="section section--tint" id="faq" aria-labelledby="faq-title">
     <div class="container faq-wrap">
-      <header class="section-head reveal">
+      <header class="section-head">
         <p class="kicker">Kurier-FAQ</p>
         <h2 id="faq-title" class="h2">Fragen von Kurieren</h2>
       </header>
@@ -226,7 +215,7 @@
   <!-- ============ ANMELDEN ============ -->
   <section class="section" id="anmelden" aria-labelledby="anmelden-title">
     <div class="container">
-      <div class="signup reveal">
+      <div class="signup">
         <div class="signup-copy">
           <p class="kicker kicker--light">Kurier werden</p>
           <h2 id="anmelden-title" class="h2">Sei von Anfang an dabei.</h2>

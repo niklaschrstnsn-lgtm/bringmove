@@ -180,24 +180,6 @@
     counters.forEach(el => cio.observe(el));
   }
 
-  /* ---------- Hero: leichte Tiefe (Foto-Parallaxe, Telefon folgt dem Zeiger) ---------- */
-  const hero = $('[data-hero]');
-  if (hero && !reduced) {
-    const img = $('.hero-bg img', hero);
-    let ticking = false;
-    const par = () => { ticking = false; const y = Math.min(scrollY, hero.offsetHeight); if (img) img.style.setProperty('--py', `${(y * 0.18).toFixed(1)}px`); };
-    addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(par); } }, { passive: true });
-    const tilt = $('[data-tilt]', hero);
-    if (tilt && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      hero.addEventListener('pointermove', e => {
-        const r = tilt.getBoundingClientRect();
-        const x = (e.clientX - (r.left + r.width / 2)) / innerWidth, y = (e.clientY - (r.top + r.height / 2)) / innerHeight;
-        tilt.style.setProperty('--ry', `${(x * 7).toFixed(2)}deg`); tilt.style.setProperty('--rx', `${(-y * 5).toFixed(2)}deg`);
-      });
-      hero.addEventListener('pointerleave', () => { tilt.style.setProperty('--ry', '0deg'); tilt.style.setProperty('--rx', '0deg'); });
-    }
-  }
-
   /* ---------- Handy: Wischleisten mit Punkten ---------- */
   for (const list of $$('[data-carousel]')) {
     const dots = document.createElement('div');
@@ -368,16 +350,14 @@
   }).catch(() => { /* ohne Verbindung bleibt die Warteliste */ });
 
   /* ---------- Farbe unter der Seite (Gestenleiste auf Android): passend zum Inhalt am unteren Rand ---------- */
-  const atEdge = { hero: false, footer: false };
+  const atEdge = { footer: false };
   const edge = () => {
     const bar = document.querySelector('[data-sticky-cta].is-visible');
-    doc.dataset.edge = (bar && getComputedStyle(bar).display !== 'none') || atEdge.hero ? 'dark' : atEdge.footer ? 'footer' : 'light';
+    doc.dataset.edge = (bar && getComputedStyle(bar).display !== 'none') ? 'dark' : atEdge.footer ? 'footer' : 'light';
   };
   if ('IntersectionObserver' in window) {
-    for (const [key, sel] of [['hero', '.hero--photo'], ['footer', '.site-footer']]) {
-      const el = document.querySelector(sel);
-      if (el) new IntersectionObserver(([en]) => { atEdge[key] = en.isIntersecting; edge(); }, { rootMargin: '-99% 0px 0px 0px' }).observe(el);
-    }
+    const el = document.querySelector('.site-footer');
+    if (el) new IntersectionObserver(([en]) => { atEdge.footer = en.isIntersecting; edge(); }, { rootMargin: '-99% 0px 0px 0px' }).observe(el);
   }
 
   /* ---------- Fahrer-Seite: mobile Sticky-CTA ---------- */
