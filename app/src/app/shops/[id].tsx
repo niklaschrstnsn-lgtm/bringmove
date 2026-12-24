@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
 import { ArticleGrid, Count, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
 import { Impressum } from '@/components/BusinessInfo';
+import { openSite, useSites } from '@/components/SiteList';
 import { StarPicker } from '@/components/RatingTags';
 import { C, R } from '@/lib/theme';
 import { del, get, post, put } from '@/lib/api';
@@ -20,7 +21,7 @@ function ShopPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token, me } = useSession();
   const q = useQuery({ queryKey: ['shop', id], queryFn: () => get<Shop>(`/shops/${id}`) });
-  const { run, busy, error, setError } = useAction();
+  const site = useSites({ shop: id }).data?.[0], { run, busy, error, setError } = useAction();
   const [tab, setTab] = useState<Tab>('items'), [item, setItem] = useState<ShopArticle | null>(null);
   const [rate, setRate] = useState(false), [stars, setStars] = useState(0), [comment, setComment] = useState('');
   const [reply, setReply] = useState<ShopReview | null>(null), [report, setReport] = useState<{ review?: ShopReview } | null>(null), [text, setText] = useState('');
@@ -62,6 +63,7 @@ function ShopPage() {
           {!biz && <Button label={s.following ? 'Du folgst' : 'Folgen'} kind={s.following ? 'outline' : 'primary'} icon={s.following ? 'check' : 'plus'} loading={busy} onPress={follow} style={{ flex: 1 }} />}
           <Button label="Route" kind="outline" icon="pin" onPress={() => openRoute(s)} style={{ flex: 1 }} />
         </View>}
+      {site && <Button label="Webseite ansehen" kind="outline" icon="monitor" onPress={() => openSite(site.slug)} />}
       {s.about ? <T>{s.about}</T> : null}
       <Tabs options={[{ value: 'items', label: 'Artikel' }, { value: 'news', label: 'Neues' }, { value: 'reviews', label: 'Bewertungen' }, { value: 'info', label: 'Info' }]} value={tab} onChange={setTab} />
 

@@ -13,7 +13,9 @@ const { all, one, run, now } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { createStaff } = await import('../src/staff.ts');
 const { localExport, slugify, sourceOf } = await import('../src/local.ts');
-const { BRANCHES, PALETTES, SECTIONS, TOPICS, orderOf } = await import('../src/localdesign.ts');
+const { BRANCHES, PALETTES, SECTIONS, TOPICS, iconFor, orderOf } = await import('../src/localdesign.ts');
+const { ICONS } = await import('../src/localicons.ts');
+import type { Colors } from '../src/localdesign.ts';
 const { confirmContact } = await import('./fixtures.ts');
 const app = await buildApp();
 const profile = { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'laden@test.de', phone: '06151 1234567', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true };
@@ -53,7 +55,10 @@ const review = (uid: string, ok: boolean, reason?: string, t = admin) => call('P
 test('Gestaltung: Farben sind gut lesbar, Vorlagen sind vollständig', () => {
   const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  for (const p of Object.values(PALETTES)) { assert.ok(ratio(p.main, '#ffffff') >= 4.5, p.name); assert.ok(ratio(p.main, p.soft) >= 4.5, p.name + ' auf hell'); assert.ok(ratio('#566076', p.soft) >= 4.5, p.name + ' Nebentext'); }
+  for (const p of Object.values(PALETTES)) { assert.ok(ratio(p.main, '#ffffff') >= 4.5, p.name); assert.ok(ratio(p.main, p.soft) >= 4.5, p.name + ' auf hell'); assert.ok(ratio('#565d68', p.soft) >= 4.5, p.name + ' Nebentext');
+    const c = p as Colors; for (const [a, b, what] of [[c.on, c.btn, 'Knopf'], ['#ffffff', c.deep, 'dunkle Fläche'], [c.onBan ?? '#ffffff', c.ban ?? c.deep, 'Banner']]) assert.ok(ratio(a, b) >= 4.5, `${c.name} ${what} ${ratio(a, b)}`);
+    if (c.band && c.on !== '#FFFFFF') assert.ok(ratio(c.btn, c.deep) >= 3, c.name + ' Symbole'); }
+  for (const b of Object.values(BRANCHES)) { for (const [text, icon] of [...b.ideas, ...b.perks]) assert.ok(text.length <= 40 && ICONS[icon], text); assert.ok(ICONS[b.icon] && b.headline.length <= 60 && b.tagline.length <= 90 && b.closing.length <= 60 && b.perks.length >= 4, b.name); assert.doesNotMatch(b.headline + b.tagline + b.closing, /seit \d|beste|günstigste|Nr\. ?1|garantiert/i); }
   for (const [k, b] of Object.entries(BRANCHES)) { assert.deepEqual([...orderOf(k)].sort(), Object.keys(SECTIONS).sort(), k); assert.ok(b.ideas.length >= 3); assert.equal(b.slug, slugify(b.slug)); }
   assert.equal(new Set(Object.values(BRANCHES).map(b => b.slug)).size, Object.keys(BRANCHES).length);
   assert.equal(new Set(TOPICS.map(t => t.slug)).size, TOPICS.length);
@@ -75,6 +80,45 @@ test('Anlegen, speichern, falsche Angaben gehen nicht verloren, aber auch nicht 
   assert.equal(r.draft.contact.website, ''); assert.equal(r.draft.social.instagram, 'https://www.instagram.com/backstube.test'); assert.equal(r.draft.palette, BRANCHES.bakery.palette);
   assert.equal(r.draft.services.length, 1); assert.equal(r.draft.services[0].text.length, 200); assert.equal(r.draft.highlights.length, 8);
   assert.equal(r.draft.sections[0].id, 'gallery'); assert.equal(r.draft.sections.length, Object.keys(SECTIONS).length);
+});
+
+test('Beim Anlegen passt das Design zur Branche, Vorteile werden nur vorgeschlagen, Angaben aus dem Laden kommen mit', async () => {
+  const o = await user(); run(`INSERT INTO shops (id, owner_id, name, category, description, zip, hours, logo_id, created_at, updated_at) VALUES ('shp_t', ?, 'Salon Test', 'services', 'Wir schneiden Haare.', '64283', '{"mo":[["09:00","18:00"]]}', ?, ?, ?)`, o.id, upload(o.id), now(), now());
+  const r = (await call('POST', '/local/mine', o.token, { branch: 'beauty', name: 'Salon Test', zip: '64283' })).body, d = r.site.draft;
+  assert.deepEqual([d.palette, d.headline, d.perks, d.about.text, d.hours.mo[0][0]], ['pink', BRANCHES.beauty.headline, [], 'Wir schneiden Haare.', '09:00']); assert.ok(d.logo);
+  assert.ok(r.options.branches.find((b: any) => b.id === 'beauty').perks.every((p: any) => r.options.icons[p.icon]), 'der Editor kennt jedes Symbol');
+  const s = (await put(o.token, { ...d, headline: 'x'.repeat(90), action: { kind: 'route', label: 'So kommst du her' }, perks: [{ text: 'Parkplätze', icon: 'car' }, { text: '', icon: 'car' }, { text: 'Hübsch', icon: 'quatsch' }, { text: 'a' }, { text: 'b' }, { text: 'c' }], services: [{ name: 'Haarschnitt', image: d.logo }] })).body.site;
+  assert.equal(s.draft.headline.length, 60); assert.deepEqual(s.draft.action, { kind: 'route', label: 'So kommst du her' }); assert.deepEqual(s.draft.perks.map((p: any) => p.icon), ['car', 'scissors', 'scissors']); assert.equal(s.draft.services[0].image, d.logo); assert.ok(s.images[d.logo]);
+  assert.equal((await put(o.token, { ...d, action: { kind: 'buchen', label: '' } })).body.site.draft.action.kind, 'call', 'nur Knöpfe, die es gibt');
+  assert.deepEqual([iconFor('Haarschnitt', 'beauty'), iconFor('Fahrradreparatur', 'other'), iconFor('Irgendwas', 'bakery')], ['scissors', 'wrench', 'croissant']);
+});
+
+test('Seiten aus der Zeit vor dem neuen Design bleiben online und lassen sich weiter bearbeiten', async () => {
+  const o = await site('Blumen Alt'), old = JSON.parse(one('SELECT live FROM local_sites WHERE id = ?', o.sid)!.live); for (const k of ['headline', 'action', 'perks', 'closing']) delete old[k]; old.services = [{ name: 'Sträuße', text: '' }];
+  run('UPDATE local_sites SET live = ?, draft = ? WHERE id = ?', JSON.stringify(old), JSON.stringify(old), o.sid);
+  const r = await page(`/geschaefte/${o.slug}`); assert.equal(r.statusCode, 200); assert.match(r.body, /<h1>Blumen Alt/); assert.match(r.body, /Sträuße/);
+  const m = await mine(o.token); assert.deepEqual([m.draft.headline, m.draft.perks, m.draft.services[0].image, m.needsReview], ['', [], null, false]); assert.equal((await put(o.token, { ...m.draft, headline: 'Neu' })).status, 200);
+});
+
+test('Knopf: zeigt nur Wege, für die es Angaben gibt', async () => {
+  const o = await site('Blumen Knopf'), d = o.s.draft, html = async (x: any) => (await put(o.token, { ...d, ...x })).body.site.html as string;
+  assert.match(await html({}), /class="btn on" href="tel:061511234567" data-tipp="call">Jetzt anrufen/);
+  assert.match(await html({ action: { kind: 'whatsapp', label: 'Schreib uns' } }), /class="btn on" href="tel:/, 'ohne Nummer kein WhatsApp');
+  assert.match(await html({ action: { kind: 'whatsapp', label: 'Schreib uns' }, social: { whatsapp: '0151 2345678' } }), /class="btn on" href="https:\/\/wa\.me\/491512345678"[^>]*>Schreib uns/);
+  assert.match(await html({ action: { kind: 'route', label: '' } }), /data-tipp="route"[^>]*>Route planen/);
+});
+
+test('In der App: Liste, Suche, einzelne Seite, passend zum Laden, eigene Besuche zählen nicht', async () => {
+  const o = await site('Blumen App', { extra: { offers: [] } }), x = await user(), app2 = (u: string, t?: string) => app.inject({ url: '/api' + u, headers: { ...UA, ...(t ? { authorization: `Bearer ${t}` } : {}) } });
+  const list = (await app2('/local/sites?q=blumen+app')).json(); assert.deepEqual([list.length, list[0].slug, list[0].name, list[0].branch], [1, o.slug, 'Blumen App', 'Blumenladen']); assert.equal((await app2('/local/sites?q=gibtsnicht')).json().length, 0);
+  run(`INSERT INTO shops (id, owner_id, name, category, zip, created_at, updated_at) VALUES ('shp_app', ?, 'Blumen App', 'flowers', '64283', ?, ?)`, o.id, now(), now());
+  assert.deepEqual((await app2('/local/sites?shop=shp_app')).json().map((s: any) => s.slug), [o.slug]); assert.deepEqual((await app2('/local/sites?shop=gibtsnicht')).json(), []);
+  const one1 = (await app2(`/local/sites/${o.slug}`, x.token)).json(); assert.match(one1.html, /<h1>/); assert.doesNotMatch(one1.html, /noch nicht veröffentlicht/); assert.equal(one1.share, o.s.url);
+  await app2(`/local/sites/${o.slug}`, o.token);
+  assert.equal((await app.inject({ method: 'POST', url: `/api/local/sites/${o.slug}/tap`, payload: { kind: 'call' }, headers: UA })).statusCode, 200);
+  const st = (await call('GET', '/local/mine/stats', o.token)).body; assert.deepEqual([st.views.now, st.sources, st.taps.call, st.live], [1, [{ id: 'app', n: 1 }], 1, 1]);
+  await call('POST', '/local/mine/pause', o.token, { paused: true }); assert.equal((await app2(`/local/sites/${o.slug}`)).statusCode, 404); assert.equal((await app2('/local/sites?q=blumen+app')).json().length, 0);
+  assert.equal((await call('GET', '/local/mine/stats', x.token)).status, 404, 'fremde Zahlen sieht niemand');
 });
 
 test('Nur eigene, öffentliche Bilder', async () => {
@@ -118,9 +162,9 @@ test('Änderungen: Texte sofort, Name und Impressum erst nach neuer Prüfung, di
   assert.equal((await mine(o.token)).changed, true); assert.doesNotMatch((await page(`/geschaefte/${o.slug}`)).body, /Neuer Spruch/, 'Entwurf ist nicht öffentlich');
   assert.equal((await publish(o.token)).body.site.status, 'live'); assert.match((await page(`/geschaefte/${o.slug}`)).body, /Neuer Spruch/);
   await put(o.token, { ...d, name: 'Ganz Anders', tagline: '' });
-  assert.equal((await publish(o.token)).body.site.status, 'live-review'); assert.match((await page(`/geschaefte/${o.slug}`)).body, /<h1>Blumen Wechsel/);
+  assert.equal((await publish(o.token)).body.site.status, 'live-review'); assert.match((await page(`/geschaefte/${o.slug}`)).body, /<title>Blumen Wechsel/);
   const row = (await call('GET', '/staff/local', support)).body.find((x: any) => x.userId === o.id); assert.equal(row.before.name, 'Blumen Wechsel'); assert.equal(row.name, 'Ganz Anders');
-  await review(o.id, true); const after = await page(`/geschaefte/${o.slug}`); assert.match(after.body, /<h1>Ganz Anders/, 'Adresse bleibt gleich');
+  await review(o.id, true); const after = await page(`/geschaefte/${o.slug}`); assert.match(after.body, /<title>Ganz Anders/, 'Adresse bleibt gleich');
 });
 
 test('Freigegebenes Händlerprofil mit gleichen Angaben spart die zweite Prüfung', async () => {
@@ -170,7 +214,7 @@ test('Hochgeladene Dateien können nie als Seite ausgeführt werden', async () =
 
 test('Suchmaschinen: Titel, Beschreibung, eine feste Adresse und geprüfte Unternehmensdaten', async () => {
   const o = await site('Florales Beispiel', { zip: '64283' }), r = await page(`/geschaefte/${o.slug}`), ld = JSON.parse(/ld\+json">(.*?)<\/script>/.exec(r.body)![1]);
-  assert.match(r.body, /<title>Florales Beispiel – Blumenladen in Darmstadt<\/title>/); assert.match(r.body, /name="description" content="Wir sind ein Geschäft/); assert.match(r.body, new RegExp(`rel="canonical" href="https://test.example/geschaefte/${o.slug}"`)); assert.match(r.body, /content="index, follow/);
+  assert.match(r.body, /<title>Florales Beispiel – Blumenladen in Darmstadt<\/title>/); assert.match(r.body, /name="description" content="Sträuße und Pflanzen für jeden Anlass. Wir sind/); assert.match(r.body, new RegExp(`rel="canonical" href="https://test.example/geschaefte/${o.slug}"`)); assert.match(r.body, /content="index, follow/);
   assert.equal(ld['@type'], 'Florist'); assert.equal(ld.address.addressLocality, 'Darmstadt'); assert.equal(ld.openingHoursSpecification.length, 2); assert.equal(ld.aggregateRating, undefined, 'keine erfundenen Bewertungen');
   assert.equal((await page(`/geschaefte/${o.slug}/`)).headers.location, `/geschaefte/${o.slug}`);
   const pre = await page(o.s.previewUrl.replace('https://test.example', '')); assert.equal(pre.statusCode, 200); assert.match(pre.body, /noindex/); assert.doesNotMatch(pre.body, /ld\+json|canonical/); assert.match(pre.body, /noch nicht veröffentlicht/);
@@ -204,9 +248,12 @@ test('Gleiche Namen bekommen eigene Adressen, Ortsnamen bleiben frei', async () 
 test('Besucher werden gezählt, ohne etwas über sie zu speichern', async () => {
   const o = await site('Blumen Zahl'), get = (h = {}) => page(`/geschaefte/${o.slug}`, { ...UA, ...h });
   await get({ referer: 'https://www.google.de/' }); await get(); await page(`/geschaefte/${o.slug}`, { 'user-agent': 'Googlebot/2.1' });
+  const tap = (kind: string, ua: Record<string, string> = UA) => app.inject({ method: 'POST', url: `/geschaefte/${o.slug}/tipp/${kind}`, headers: ua });
+  for (let i = 0; i < 2; i++) assert.equal((await tap('route')).statusCode, 204); await tap('quatsch'); await tap('call', { 'user-agent': 'Googlebot/2.1' });
+  const l = (await call('GET', '/local/mine/stats', o.token)).body; assert.deepEqual([l.taps, l.today, l.live, l.sources.map((x: any) => x.id)], [{ call: 0, whatsapp: 0, mail: 0, route: 2 }, { visitors: 1, views: 2 }, 2, ['google']]);
   const st = (await mine(o.token)).stats; assert.deepEqual([st.visitors.now, st.views.now, st.google.now, st.days.length, st.days[29].n], [1, 2, 1, 30, 1]);
   assert.deepEqual(Object.keys(all('SELECT * FROM local_stats LIMIT 1')[0]).sort(), ['day', 'kind', 'n', 'site_id', 'source']);
-  assert.deepEqual([sourceOf('https://google.de/x', 'bringmove.de'), sourceOf('https://bringmove.de/a', 'bringmove.de'), sourceOf('', 'bringmove.de'), sourceOf('https://duckduckgo.com/', 'bringmove.de'), sourceOf('https://google.boese.example/', 'bringmove.de')], ['google', 'bringmove', 'direct', 'search', 'other']);
+  assert.deepEqual([sourceOf('https://google.de/x', 'bringmove.de'), sourceOf('https://bringmove.de/a', 'bringmove.de'), sourceOf('', 'bringmove.de'), sourceOf('https://duckduckgo.com/', 'bringmove.de'), sourceOf('https://google.boese.example/', 'bringmove.de'), sourceOf('https://l.instagram.com/?u=x', 'bringmove.de')], ['google', 'bringmove', 'direct', 'search', 'other', 'social']);
 });
 
 test('Testseite: immer gekennzeichnet, nie bei Google, nie in Übersichten, im Live-Betrieb nicht vorhanden', async () => {
@@ -220,7 +267,8 @@ test('Ausgeschaltet: nichts öffentlich, nur Vorschau-Konten bauen und zeigen ü
   const o = await site('Blumen Vorschau'), x = await user(); const email = one('SELECT email FROM users WHERE id = ?', o.id)!.email as string;
   (config as any).local = false; (config as any).localPreviewEmails = [email];
   try {
-    for (const u of [`/geschaefte/${o.slug}`, '/geschaefte', '/geschaefte/darmstadt', '/sitemap-geschaefte.xml', '/branchen/blumenlaeden/darmstadt']) assert.equal((await page(u)).statusCode, 404, u);
+    for (const u of [`/geschaefte/${o.slug}`, '/geschaefte', '/geschaefte/darmstadt', '/sitemap-geschaefte.xml', '/branchen/blumenlaeden/darmstadt', '/api/local/sites', `/api/local/sites/${o.slug}`]) assert.equal((await page(u)).statusCode, 404, u);
+    assert.equal((await call('GET', '/local/sites', x.token)).status, 404); assert.equal((await call('GET', `/local/sites/${o.slug}`, o.token)).body.share, null, 'Vorschau-Konto sieht die Seite in der App, einen öffentlichen Link gibt es noch nicht');
     assert.equal((await call('GET', '/local/mine', x.token)).status, 404); assert.equal((await call('GET', '/me', x.token)).body.local, false);
     assert.equal((await call('GET', '/local/mine', o.token)).status, 200); assert.equal((await call('GET', '/me', o.token)).body.local, true);
     assert.equal((await page(o.s.previewUrl.replace('https://test.example', ''))).statusCode, 200);

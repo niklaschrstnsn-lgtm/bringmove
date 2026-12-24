@@ -3,15 +3,15 @@ import { useState, type ReactNode } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Button, ChoiceChips, Field, LinkBtn, RadioList, Select, T } from '@/components/ui';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon, ServerIcon, type IconName } from '@/components/Icon';
 import { HoursEditor } from '@/components/HoursEditor';
 import { C, R } from '@/lib/theme';
-import { uploadPhoto } from '@/lib/api';
+import { get, uploadPhoto } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 import { useSession } from '@/lib/session';
 import { addDays, dayKey, isoToDmy } from '@/lib/format';
-import { move, onWhite, type LocalDoc, type LocalOptions, type Part, type SocialId } from '@/lib/local';
+import { move, onWhite, type LocalDoc, type ActionId, type LocalOptions, type Part, type SocialId } from '@/lib/local';
 
 export type FormProps = { doc: LocalDoc; o: LocalOptions; issues: Record<string, string>; img: (id: string | null) => string | null; addImg: (id: string, url: string) => void; set: (p: Partial<LocalDoc>) => void };
 const Left = ({ children }: { children: ReactNode }) => <View style={{ alignItems: 'flex-start' }}>{children}</View>;
@@ -53,26 +53,55 @@ function Items<X>({ list, onChange, max, name, add, blank, children }: { list: X
 const Ideas = ({ list, onPick }: { list: string[]; onPick: (s: string) => void }) => list.length ? <View style={{ gap: 8 }}><Note>Vorschläge für deine Branche. Tippe nur an, was es bei dir wirklich gibt.</Note><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{list.map(s => <Pressable key={s} onPress={() => onPick(s)} accessibilityRole="button" accessibilityLabel={`${s} hinzufügen`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: C.lineStrong }}><Icon name="plus" size={15} color={C.blue} /><T w="medium" size={14} color={C.navy}>{s}</T></Pressable>)}</View></View> : null;
 
 function Top(p: FormProps) {
-  const { doc, set, o } = p, idea = o.branches.find(b => b.id === doc.branch)?.tagline;
+  const { doc, set, o } = p, b = o.branches.find(x => x.id === doc.branch);
+  const idea = (k: 'headline' | 'tagline') => !doc[k] && b?.[k] ? <Left><LinkBtn size={14} label={`„${b[k]}“ übernehmen`} onPress={() => set({ [k]: b[k] })} /></Left> : null;
   return <>
     <Field label="Name deines Geschäfts" value={doc.name} onChangeText={name => set({ name })} />
-    <Field label="Kurzer Spruch" value={doc.tagline} onChangeText={tagline => set({ tagline })} placeholder={idea} />
-    {!doc.tagline && idea ? <Left><LinkBtn size={14} label={`„${idea}“ übernehmen`} onPress={() => set({ tagline: idea })} /></Left> : null}
+    <Field label="Große Überschrift" value={doc.headline} onChangeText={headline => set({ headline: headline.slice(0, 60) })} placeholder={b?.headline} />
+    {idea('headline') ?? <Note>Steht groß auf dem Titelbild. Ohne Überschrift steht dort der Name.</Note>}
+    <Field label="Kurzer Spruch darunter" value={doc.tagline} onChangeText={tagline => set({ tagline: tagline.slice(0, 90) })} placeholder={b?.tagline} />
+    {idea('tagline')}
     <Picture label="Logo" logo id={doc.logo} p={p} onChange={logo => set({ logo })} h={110} />
     {doc.layout === 'ruhig' ? <Note>Dein Aufbau zeigt kein Titelbild. Das änderst du unter „Farben und Aufbau“.</Note> : <Picture label="Titelbild" id={doc.cover} p={p} onChange={cover => set({ cover })} h={150} />}
+    {doc.layout === 'bild' && <Note>Am besten ein Querformat, auf dem das Wichtigste rechts zu sehen ist. Links steht der Text.</Note>}
   </>;
 }
+function Perks({ doc, o, set }: FormProps) {
+  const l = doc.perks, b = o.branches.find(x => x.id === doc.branch), [pick, setPick] = useState<number | null>(null), save = (perks: LocalDoc['perks']) => set({ perks }), full = l.length >= o.limits.perks;
+  const ideas = (b?.perks ?? []).filter(i => !l.some(x => x.text === i.text));
+  return <><Note>Bis zu {o.limits.perks} Vorteile mit Symbol, direkt unter dem Titelbild. Tippe nur an, was wirklich stimmt.</Note>
+    {!full && ideas.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ideas.map(i => <Pressable key={i.text} onPress={() => save([...l.filter(x => x.text), i])} accessibilityRole="button" accessibilityLabel={`${i.text} hinzufügen`} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 42, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: C.lineStrong }}><ServerIcon name={i.icon} src={o.icons[i.icon]} size={18} color={C.blue} /><T w="medium" size={14} color={C.navy}>{i.text}</T></Pressable>)}</View>}
+    {l.map((x, i) => <View key={i} style={{ gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+        <Pressable onPress={() => setPick(pick === i ? null : i)} accessibilityRole="button" accessibilityLabel={`Symbol für Vorteil ${i + 1} ändern`} style={{ width: 52, height: 52, borderRadius: R.field, borderWidth: 1, borderColor: pick === i ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center' }}><ServerIcon name={x.icon} src={o.icons[x.icon]} size={24} color={C.blue} /></Pressable>
+        <View style={{ flex: 1 }}><Field label={`Vorteil ${i + 1}`} value={x.text} onChangeText={text => save(l.map((y, n) => n === i ? { ...y, text: text.slice(0, 40) } : y))} /></View><Tool icon="trash" label={`Vorteil ${i + 1} löschen`} onPress={() => { setPick(null); save(l.filter((_, n) => n !== i)); }} /></View>
+      {pick === i && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.entries(o.icons).map(([k, src]) => <Pressable key={k} onPress={() => { save(l.map((y, n) => n === i ? { ...y, icon: k } : y)); setPick(null); }} accessibilityRole="button" accessibilityLabel={`Symbol ${k}`} style={{ width: 44, height: 44, borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: k === x.icon ? C.soft : C.soft2 }}><ServerIcon name={k} src={src} size={21} /></Pressable>)}</View>}
+    </View>)}
+    {!full && <Button kind="outline" icon="plus" label="Eigenen Vorteil schreiben" onPress={() => save([...l, { text: '', icon: b?.icon ?? 'star' }])} />}</>;
+}
+/** Der farbige Knopf und das Banner am Ende der Seite */
+function Closing({ doc, o, set }: FormProps) {
+  const a = doc.action, b = o.branches.find(x => x.id === doc.branch), c = doc.contact;
+  const lacks: Record<ActionId, string> = { call: c.phone ? '' : 'Dafür fehlt noch deine Telefonnummer unter „Adresse und Kontakt“.', mail: c.email ? '' : 'Dafür fehlt noch deine E-Mail-Adresse unter „Adresse und Kontakt“.', route: c.street ? '' : 'Dafür fehlt noch deine Adresse unter „Adresse und Kontakt“.', whatsapp: doc.social.whatsapp ? '' : 'Dafür fehlt noch deine Handynummer unter „Social Media“.' };
+  return <><T w="medium" size={14} color={C.navySoft}>Was soll der farbige Knopf tun?</T>
+    <RadioList value={a.kind} onChange={kind => set({ action: { ...a, kind } })} options={(Object.keys(o.actions) as ActionId[]).map(value => ({ value, label: o.actions[value] }))} />
+    {lacks[a.kind] ? <Note>{lacks[a.kind]}</Note> : null}
+    <Field label="Text auf dem Knopf" value={a.label} onChangeText={label => set({ action: { ...a, label: label.slice(0, 30) } })} placeholder={o.actionLabels[a.kind]} />
+    <Field label="Satz im Banner am Ende" value={doc.closing} onChangeText={closing => set({ closing: closing.slice(0, 60) })} placeholder={b?.closing} />
+    <Note>Einen Knopf für Termine oder Bestellungen gibt es, sobald BringMove das kann.</Note></>;
+}
 function Design({ doc, o, set }: FormProps) {
+  const [more, setMore] = useState(false);
   return <>
-    <Select label="Vorlage für deine Branche" value={doc.branch} options={o.branches.map(b => ({ value: b.id, label: b.name }))} onChange={id => { const b = o.branches.find(x => x.id === id)!; set({ branch: id, palette: b.palette, font: b.font, layout: b.layout, sections: b.order.map(x => doc.sections.find(s => s.id === x)!) }); }} />
-    <Note>Eine neue Vorlage ändert Farbe, Schrift und Reihenfolge. Deine Texte und Bilder bleiben.</Note>
+    <Select label="Deine Branche" value={doc.branch} options={o.branches.map(b => ({ value: b.id, label: b.name }))} onChange={id => { const b = o.branches.find(x => x.id === id)!; set({ branch: id, palette: b.palette, font: b.font, layout: b.layout, sections: b.order.map(x => doc.sections.find(s => s.id === x)!) }); }} />
+    <Note>Das passende Design stellt sich von allein ein. Deine Texte und Bilder bleiben.</Note>
     <T w="medium" size={14} color={C.navySoft}>Farbe</T>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{o.palettes.map(c => { const on = c.id === doc.palette; return <Pressable key={c.id} onPress={() => set({ palette: c.id })} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Farbe ${c.name}`} style={{ width: 74, alignItems: 'center', gap: 5 }}>
-      <View style={{ width: 74, height: 44, borderRadius: R.field, borderWidth: 2, borderColor: on ? C.navy : C.line, flexDirection: 'row', overflow: 'hidden' }}><View style={{ flex: 2, backgroundColor: c.main, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={18} color="#fff" />}</View><View style={{ flex: 1, backgroundColor: c.soft }} /></View><T size={13} w={on ? 'semibold' : 'regular'} color={C.navy}>{c.name}</T></Pressable>; })}</View>
-    <T w="medium" size={14} color={C.navySoft}>Schrift</T>
+      <View style={{ width: 74, height: 44, borderRadius: R.field, borderWidth: 2, borderColor: on ? C.navy : C.line, flexDirection: 'row', overflow: 'hidden' }}><View style={{ flex: 3, backgroundColor: c.hero === 'light' ? c.soft : c.deep }} /><View style={{ flex: 3, backgroundColor: c.btn, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={18} color={c.on} />}</View></View><T size={13} w={on ? 'semibold' : 'regular'} color={C.navy} center>{c.name}</T></Pressable>; })}</View>
+    {!more ? <Left><LinkBtn size={14.5} label="Mehr einstellen: Schrift und Aufbau" onPress={() => setMore(true)} /></Left> : <><T w="medium" size={14} color={C.navySoft}>Schrift</T>
     <ChoiceChips value={doc.font} onChange={font => set({ font })} options={Object.entries(o.fonts).map(([value, label]) => ({ value, label }))} />
     <T w="medium" size={14} color={C.navySoft}>Aufbau oben</T>
-    <RadioList value={doc.layout} onChange={layout => set({ layout })} options={Object.entries(o.layouts).map(([value, label]) => ({ value, label }))} />
+    <RadioList value={doc.layout} onChange={layout => set({ layout })} options={Object.entries(o.layouts).map(([value, label]) => ({ value, label }))} /></>}
   </>;
 }
 function About(p: FormProps) {
@@ -89,15 +118,20 @@ function Contact({ doc, set, issues }: FormProps) {
     <Field label="Andere Webseite (freiwillig)" value={c.website} onChangeText={f('website')} autoCapitalize="none" keyboardType="url" placeholder="www.beispiel.de" error={issues['contact.website']} />
     <Note>Diese Angaben sieht jeder, der deine Seite besucht. Den Knopf „Route“ gibt es automatisch dazu.</Note></>;
 }
-function Services({ doc, o, set }: FormProps) {
-  const l = doc.services, ideas = (o.branches.find(b => b.id === doc.branch)?.ideas ?? []).filter(i => !l.some(x => x.name === i));
-  return <>{l.length < o.limits.services && <Ideas list={ideas} onPick={name => set({ services: [...l.filter(x => x.name), { name, text: '' }] })} />}
-    <Items list={l} onChange={services => set({ services })} max={o.limits.services} name="Leistung" add="Leistung hinzufügen" blank={{ name: '', text: '' }}>{(x, s) => <><Field label="Name" value={x.name} onChangeText={name => s({ name })} /><Field label="Kurz erklärt (freiwillig)" value={x.text} onChangeText={text => s({ text })} /></>}</Items></>;
+function Services(p: FormProps) {
+  const { doc, o, set } = p, l = doc.services, ideas = (o.branches.find(b => b.id === doc.branch)?.ideas ?? []).filter(i => !l.some(x => x.name === i));
+  return <>{l.length < o.limits.services && <Ideas list={ideas} onPick={name => set({ services: [...l.filter(x => x.name), { name, text: '', image: null }] })} />}
+    <Items list={l} onChange={services => set({ services })} max={o.limits.services} name="Leistung" add="Leistung hinzufügen" blank={{ name: '', text: '', image: null }}>{(x, s) => <><Field label="Name" value={x.name} onChangeText={name => s({ name })} /><Field label="Kurz erklärt (freiwillig)" value={x.text} onChangeText={text => s({ text })} /><Picture label="Bild (freiwillig, sonst steht dort ein Symbol)" id={x.image} p={p} onChange={image => s({ image })} h={110} /></>}</Items></>;
 }
+type Article = { name: string; text: string; price: string; image: string | null; url: string | null };
 function Highlights(p: FormProps) {
-  const { doc, o, set } = p;
-  return <><Note>Ein Schaufenster, kein Online-Verkauf: Besucher sehen Bild und Preis und kommen zu dir in den Laden.</Note>
-    <Items list={doc.highlights} onChange={highlights => set({ highlights })} max={o.limits.highlights} name="Highlight" add="Highlight hinzufügen" blank={{ name: '', text: '', price: '', image: null }}>{(x, s) => <>
+  const { doc, o, set } = p, { me, showToast } = useSession(), [list, setList] = useState<Article[] | null>(null), free = o.limits.highlights - doc.highlights.length;
+  const load = async () => { try { const a = await get<Article[]>('/local/mine/articles'); if (a.length) setList(a); else showToast({ title: 'In deinem Laden stehen noch keine Artikel' }); } catch (e) { showToast({ title: e instanceof Error ? e.message : 'Das hat nicht geklappt.' }); } };
+  const take = (a: Article) => { if (a.image && a.url) p.addImg(a.image, a.url); set({ highlights: [...doc.highlights.filter(x => x.name), { name: a.name, text: a.text, price: a.price, image: a.image }] }); }, rest = (list ?? []).filter(a => !doc.highlights.some(h => h.name === a.name));
+  return <><Note>Ein Schaufenster, kein Online-Verkauf: Besucher sehen Bild und Preis und kommen zu dir in den Laden. Du musst keine Produkte zeigen.</Note>
+    {me?.hasShop && free > 0 && (!list ? <Button kind="outline" icon="store" label="Artikel aus meinem Laden übernehmen" onPress={() => void load()} />
+      : rest.length > 0 && <View>{rest.map((a, i) => <Pressable key={i} onPress={() => take(a)} accessibilityRole="button" accessibilityLabel={`${a.name} übernehmen`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>{a.url ? <Image source={{ uri: a.url }} style={{ width: 44, height: 44, borderRadius: R.field }} /> : null}<View style={{ flex: 1 }}><T w="medium" color={C.navy}>{a.name}</T>{a.price ? <T size={13.5} color={C.muted}>{a.price}</T> : null}</View><Icon name="plus" size={18} color={C.blue} /></Pressable>)}</View>)}
+    <Items list={doc.highlights} onChange={highlights => set({ highlights })} max={o.limits.highlights} name="Produkt" add="Produkt hinzufügen" blank={{ name: '', text: '', price: '', image: null }}>{(x, s) => <>
       <Picture label="Bild" id={x.image} p={p} onChange={image => s({ image })} h={120} /><Field label="Name" value={x.name} onChangeText={name => s({ name })} /><Field label="Preis (freiwillig)" value={x.price} onChangeText={price => s({ price })} placeholder="z. B. ab 24,90 €" /><Field label="Kurz beschrieben (freiwillig)" value={x.text} onChangeText={text => s({ text })} /></>}</Items></>;
 }
 function Offers(p: FormProps) {
@@ -135,9 +169,9 @@ function Google({ doc, set, o }: FormProps) {
     <Field label="Eigene Beschreibung (freiwillig)" multiline value={doc.seo} onChangeText={seo => set({ seo: seo.slice(0, 155) })} placeholder="Was findet man bei dir, und wo?" /><Note>{doc.seo.length} von 155 Zeichen. Ohne eigene Beschreibung nehmen wir den Anfang von „Über uns“.</Note></>;
 }
 const Hours = ({ doc, set, issues }: FormProps) => <><HoursEditor value={doc.hours} onChange={hours => set({ hours })} />{issues.hours && <T size={14} color={C.red}>{issues.hours}</T>}</>;
-export const FORMS: Record<Part, (p: FormProps) => ReactNode> = { top: Top, design: Design, about: About, hours: Hours, contact: Contact, services: Services, highlights: Highlights, offers: Offers, gallery: Gallery, social: Social, legal: Legal, google: Google };
+export const FORMS: Record<Part, (p: FormProps) => ReactNode> = { top: Top, design: Design, perks: Perks, closing: Closing, about: About, hours: Hours, contact: Contact, services: Services, highlights: Highlights, offers: Offers, gallery: Gallery, social: Social, legal: Legal, google: Google };
 /** Zurück vom Zusatz: eigene Überschrift eines Abschnitts */
 export function SectionTitle({ part, doc, o, set }: FormProps & { part: Part }) {
   const s = doc.sections.find(x => x.id === part); if (!s) return null;
-  return <Field label="Überschrift auf der Seite" value={s.title} onChangeText={title => set({ sections: doc.sections.map(x => x.id === part ? { ...x, title } : x) })} placeholder={part === 'highlights' ? o.branches.find(b => b.id === doc.branch)?.highlights : o.sections[s.id].title} />;
+  return <Field label="Überschrift auf der Seite" value={s.title} onChangeText={title => set({ sections: doc.sections.map(x => x.id === part ? { ...x, title } : x) })} placeholder={part === 'highlights' || part === 'services' ? o.branches.find(b => b.id === doc.branch)?.[part] : o.sections[s.id].title} />;
 }

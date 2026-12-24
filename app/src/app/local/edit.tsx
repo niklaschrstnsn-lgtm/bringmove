@@ -11,14 +11,18 @@ import { LocalPreview } from '@/components/LocalPreview';
 import { PublishSheet } from '@/components/LocalPublish';
 import { C } from '@/lib/theme';
 import { get, put } from '@/lib/api';
-import { localLive, move, setLocal, type LocalDoc, type LocalMine, type Part } from '@/lib/local';
+import { localLive, move, setLocal, type LocalDoc, type LocalMine, type Part, type SectionId } from '@/lib/local';
 
-const ICON: Record<Part, IconName> = { top: 'image', design: 'sliders', about: 'user', hours: 'clock', contact: 'pin', services: 'wrench', highlights: 'star', offers: 'megaphone', gallery: 'camera', social: 'heart', legal: 'doc', google: 'search' };
-const NAME = { top: 'Name, Logo und Titelbild', design: 'Farben und Aufbau', legal: 'Impressum', google: 'So findet dich Google' } as const;
+const ICON: Record<Part, IconName> = { top: 'image', design: 'sliders', perks: 'check', closing: 'phone', about: 'user', hours: 'clock', contact: 'pin', services: 'wrench', highlights: 'star', offers: 'megaphone', gallery: 'camera', social: 'heart', legal: 'doc', google: 'search' };
+const NAME = { perks: 'Deine Vorteile', closing: 'Knopf und Banner am Ende', top: 'Name, Logo und Titelbild', design: 'Farben und Aufbau', legal: 'Impressum', google: 'So findet dich Google' } as const;
 
-function PartRow({ icon, label, sub, onPress, children, first }: { icon: IconName; label: string; sub?: string; onPress: () => void; children?: React.ReactNode; first?: boolean }) {
+/** So bleibt es einfach: oben, was jede Seite braucht, darunter alles Freiwillige */
+const MAIN: Part[] = ['top', 'about', 'services', 'hours', 'contact', 'legal'], EXTRA: Part[] = ['perks', 'highlights', 'offers', 'gallery', 'social', 'closing'];
+const Head = ({ title, text }: { title: string; text?: string }) => <View style={{ marginTop: 6 }}><T w="bold" size={16} color={C.navy}>{title}</T>{text ? <T size={14} color={C.muted}>{text}</T> : null}</View>;
+
+function PartRow({ icon, label, sub, onPress, children, first, done, warn }: { icon: IconName; label: string; sub?: string; onPress: () => void; children?: React.ReactNode; first?: boolean; done?: boolean; warn?: boolean }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} bearbeiten`} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}><Icon name={icon} size={20} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" color={C.navy}>{label}</T>{sub ? <T size={13} color={C.muted}>{sub}</T> : null}</View>{!children && <Icon name="right" size={18} color={C.navySoft} />}</Pressable>{children}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} bearbeiten`} style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, opacity: pressed ? 0.6 : 1 })}><Icon name={icon} size={20} color={C.blue} /><View style={{ flex: 1 }}><T w="medium" color={C.navy}>{label}</T>{sub ? <T size={13} color={warn ? '#9A4A10' : C.muted}>{sub}</T> : null}</View>{done && <Icon name="check" size={18} color={C.green} />}{!children && <Icon name="right" size={18} color={C.navySoft} />}</Pressable>{children}
   </View>;
 }
 function Editor({ data, start }: { data: LocalMine; start: Part | null }) {
@@ -36,20 +40,32 @@ function Editor({ data, start }: { data: LocalMine; start: Part | null }) {
   const open = (p: Part | null) => { setPart(p); setView('edit'); form.current?.scrollTo({ y: 0, animated: false }); }, onDrag = (i: number, by: -1 | 1) => set({ sections: move(doc.sections, i, by) });
   const props: FormProps = { doc, o, issues: site.issues, img: id => id ? local[id] ?? site.images[id] ?? null : null, addImg: (id, url) => setLocalImg(l => ({ ...l, [id]: url })), set };
   const name = (p: Part) => p in NAME ? NAME[p as keyof typeof NAME] : o.sections[p as keyof typeof o.sections].name, Form = part ? FORMS[part] : null, back = () => part ? open(null) : router.canGoBack() ? router.back() : router.replace('/local' as any);
-  const count: Partial<Record<Part, number>> = { services: doc.services.length, highlights: doc.highlights.length, offers: doc.offers.length, gallery: doc.gallery.length };
+  /** Freiwillige Abschnitte gehen von allein an, sobald dort das Erste eingetragen ist */
+  const setIn = (id: Part, n: Partial<LocalDoc>) => { const v = n[id as 'services'], had = doc[id as 'services'], filled = (x: unknown) => Array.isArray(x) ? x.length > 0 : !!x && Object.values(x).some(y => typeof y === 'string' && !!y);
+    set(id in o.sections && !n.sections && filled(v) && !filled(had) ? { ...n, sections: doc.sections.map(s => s.id === id ? { ...s, on: true } : s) } : n); };
+  const todo = (p: Part) => site.missing.some(m => m.part === p), [sort, setSort] = useState(false);
+  const count: Partial<Record<Part, number>> = { perks: doc.perks.length, services: doc.services.length, highlights: doc.highlights.length, offers: doc.offers.length, gallery: doc.gallery.length };
+  const onOff = (id: SectionId) => <Toggle label={`${o.sections[id].name} anzeigen`} value={!!doc.sections.find(s => s.id === id)?.on} onChange={on => set({ sections: doc.sections.map(x => x.id === id ? { ...x, on } : x) })} />;
   const publish = async () => { await flush(); if (!dirty.current) setAsk(true); };
   const status = <T size={13} color={state === 'error' ? C.red : C.muted} accessibilityLiveRegion="polite">{state === 'busy' ? 'Speichert …' : state === 'error' ? fail || 'Nicht gespeichert' : 'Entwurf gespeichert'}</T>;
   const button = <Button small={wide} label={site.changed || !site.publishedAt ? 'Veröffentlichen' : 'Alles veröffentlicht'} disabled={!site.changed && !!site.publishedAt && state === 'saved'} onPress={() => void publish()} />;
   const panel = <ScrollView ref={form} style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: 8, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
     {part && Form ? <><Pressable onPress={() => open(null)} accessibilityRole="button" accessibilityLabel="Zurück zur Übersicht" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}><Icon name="back" size={20} /><T w="bold" size={18} color={C.navy}>{name(part)}</T></Pressable>
-      <Form key={part} {...props} /><SectionTitle {...props} part={part} />
+      <Form key={part} {...props} set={n => setIn(part, n)} /><SectionTitle {...props} part={part} />
     </> : <>
-      <View><PartRow first icon={ICON.top} label={NAME.top} onPress={() => open('top')} /><PartRow icon={ICON.design} label={NAME.design} sub={o.branches.find(b => b.id === doc.branch)?.name} onPress={() => open('design')} /></View>
-      <View><T w="bold" size={16} color={C.navy}>Abschnitte</T><T size={14} color={C.muted}>Mit den Pfeilen verschieben, mit dem Schalter ein- und ausblenden.</T></View>
-      <View>{doc.sections.map((s, i) => <PartRow key={s.id} first={!i} icon={ICON[s.id]} label={o.sections[s.id].name} sub={count[s.id] != null ? (count[s.id] ? `${count[s.id]} ${count[s.id] === 1 ? 'Eintrag' : 'Einträge'}` : 'Noch leer') : undefined} onPress={() => open(s.id)}>
-        <Tool icon="up" label={`${o.sections[s.id].name} nach oben`} off={!i} onPress={() => onDrag(i, -1)} /><Tool icon="down" label={`${o.sections[s.id].name} nach unten`} off={i === doc.sections.length - 1} onPress={() => onDrag(i, 1)} />
-        <Toggle label={`${o.sections[s.id].name} anzeigen`} value={s.on} onChange={on => set({ sections: doc.sections.map(x => x.id === s.id ? { ...x, on } : x) })} /></PartRow>)}</View>
-      <View><T w="bold" size={16} color={C.navy}>Pflichtangaben und Google</T><PartRow first icon={ICON.legal} label={NAME.legal} onPress={() => open('legal')} /><PartRow icon={ICON.google} label={NAME.google} onPress={() => open('google')} /></View>
+      {sort ? <>
+        <Pressable onPress={() => setSort(false)} accessibilityRole="button" accessibilityLabel="Zurück zur Übersicht" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}><Icon name="back" size={20} /><T w="bold" size={18} color={C.navy}>Reihenfolge</T></Pressable>
+        <T size={14} color={C.muted}>Mit den Pfeilen verschieben, mit dem Schalter ein- und ausblenden.</T>
+        <View>{doc.sections.map((s, i) => <PartRow key={s.id} first={!i} icon={ICON[s.id]} label={o.sections[s.id].name} onPress={() => open(s.id)}>
+          <Tool icon="up" label={`${o.sections[s.id].name} nach oben`} off={!i} onPress={() => onDrag(i, -1)} /><Tool icon="down" label={`${o.sections[s.id].name} nach unten`} off={i === doc.sections.length - 1} onPress={() => onDrag(i, 1)} />{onOff(s.id)}</PartRow>)}</View>
+      </> : <>
+        <Head title="Das Wichtigste" text={site.missing.length ? 'Füll diese Punkte aus, dann kann deine Seite online gehen.' : 'Alles da. Du kannst jederzeit etwas ändern.'} />
+        <View>{MAIN.map((p, i) => <PartRow key={p} first={!i} icon={ICON[p]} label={name(p)} sub={todo(p) ? 'Hier fehlt noch etwas' : undefined} warn={todo(p)} done={!todo(p)} onPress={() => open(p)} />)}</View>
+        <Head title="Freiwillig" text="Nur wenn du magst. Den Rest lässt du einfach weg." />
+        <View>{EXTRA.map((p, i) => <PartRow key={p} first={!i} icon={ICON[p]} label={name(p)} sub={count[p] != null ? (count[p] ? `${count[p]} ${count[p] === 1 ? 'Eintrag' : 'Einträge'}` : 'Noch leer') : undefined} onPress={() => open(p)}>{p in o.sections ? onOff(p as SectionId) : undefined}</PartRow>)}</View>
+        <Head title="Aussehen" />
+        <View><PartRow first icon={ICON.design} label={NAME.design} sub={o.palettes.find(c => c.id === doc.palette)?.name} onPress={() => open('design')} /><PartRow icon="menu" label="Reihenfolge ändern" onPress={() => setSort(true)} /><PartRow icon={ICON.google} label={NAME.google} onPress={() => open('google')} /></View>
+      </>}
     </>}
   </ScrollView>;
   const devices = <Segmented value={device} onChange={setDevice} options={[{ value: 'desktop', label: 'Computer' }, { value: 'phone', label: 'Handy' }]} />;

@@ -23,11 +23,11 @@ test('Testseite öffnen, ändern und nur mit Bestätigung veröffentlichen', asy
   // Name und Farbe
   await btn(page, 'Name, Logo und Titelbild bearbeiten').click(); await fill(page, 'Name deines Geschäfts', 'Blumenhaus Sonnenschein'); await saved(page);
   await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Farben und Aufbau bearbeiten').click(); await btn(page, 'Farbe Rosé').click(); await saved(page); await shot(page, 'handy-farben');
-  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('h1')).toHaveText('Blumenhaus Sonnenschein'); await expect(frame(page).locator('.flag')).toContainText('frei erfunden');
-  expect(await frame(page).locator('.btn.on').evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(168, 50, 88)'); await shot(page, 'handy-vorschau');
+  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('.bar .home img')).toHaveAttribute('alt', 'Blumenhaus Sonnenschein'); await expect(frame(page).locator('h1')).toHaveText('Blumen, die Freude machen.'); await expect(frame(page).locator('.flag')).toContainText('frei erfunden');
+  expect(await frame(page).locator('.btn.on').evaluate(e => getComputedStyle(e).backgroundColor)).toBe('rgb(184, 56, 106)'); await shot(page, 'handy-vorschau');
   // Abschnitt verschieben und ausblenden
   await btn(page, 'Bearbeiten').click(); await btn(page, 'Zurück zur Übersicht').click();
-  await btn(page, 'Bildergalerie nach oben').click(); await page.getByRole('switch', { name: 'Produkt-Highlights anzeigen' }).filter({ visible: true }).last().click(); await saved(page);
+  await btn(page, 'Reihenfolge ändern bearbeiten').click(); for (let i = 0; i < 4; i++) await btn(page, 'Bildergalerie nach oben').click(); await page.getByRole('switch', { name: 'Produkte anzeigen' }).filter({ visible: true }).last().click(); await saved(page);
   await btn(page, 'Vorschau').click(); await expect(frame(page).locator('#highlights')).toHaveCount(0);
   const ids = await frame(page).locator('section[data-part]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.part)); expect(ids.indexOf('gallery')).toBeLessThan(ids.indexOf('services'));
   // Veröffentlichen: ohne Haken gesperrt
@@ -39,10 +39,15 @@ test('Testseite öffnen, ändern und nur mit Bestätigung veröffentlichen', asy
 
 test('Eigene Seite von null: Vorlage, Vorschläge, Bild, fehlende Angaben, Prüfung', async ({ page }) => {
   await start(page, 'local2@test.de', true);
-  await btn(page, 'Fahrradladen').click(); await fill(page, 'Name deines Geschäfts', 'Radwerk Test'); await fill(page, 'Postleitzahl', '64283'); await btn(page, 'Seite anlegen').click();
+  await btn(page, 'Fahrradladen').click(); await shot(page, 'handy-branche'); await fill(page, 'Name deines Geschäfts', 'Radwerk Test'); await fill(page, 'Postleitzahl', '64283'); await btn(page, 'Seite anlegen').click();
   await btn(page, 'Leistungen bearbeiten').click(); await btn(page, 'Fahrradreparatur hinzufügen').click(); await saved(page); await btn(page, 'Zurück zur Übersicht').click();
   await btn(page, 'Bildergalerie bearbeiten').click(); const pick = page.waitForEvent('filechooser'); await btn(page, 'Bilder hinzufügen').click(); await (await pick).setFiles([PHOTO]); await expect(btn(page, 'Bild 1 löschen')).toBeVisible(); await saved(page);
-  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('#services h3')).toHaveText('Fahrradreparatur'); await expect(frame(page).locator('#gallery img')).toHaveCount(1); await expect(frame(page).locator('#about .hint')).toBeVisible();
+  // Vorteile: Vorschlag antippen, eigenen schreiben, Symbol tauschen
+  await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Deine Vorteile bearbeiten').click(); await btn(page, 'Eigene Werkstatt hinzufügen').click(); await btn(page, 'Eigenen Vorteil schreiben').click(); await fill(page, 'Vorteil 2', 'Kaffee gratis'); await btn(page, 'Symbol für Vorteil 2 ändern').click(); await btn(page, 'Symbol coffee').click(); await saved(page); await shot(page, 'handy-vorteile');
+  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('.perks li')).toHaveText(['Eigene Werkstatt', 'Kaffee gratis']); await btn(page, 'Bearbeiten').click();
+  await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Knopf und Banner am Ende bearbeiten').click(); await page.getByRole('radio', { name: 'Route planen' }).last().click(); await expect(page.getByText('Dafür fehlt noch deine Adresse')).toBeVisible(); await saved(page);
+  await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Bildergalerie bearbeiten').click();
+  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('h1')).toHaveText('Fahrräder. Service. Leidenschaft.'); await expect(frame(page).locator('#services h3')).toHaveText('Fahrradreparatur'); await expect(frame(page).locator('#gallery img')).toHaveCount(1); await expect(frame(page).locator('#about .hint')).toBeVisible();
   await btn(page, 'Bearbeiten').click(); await btn(page, 'Bild 1 löschen').click(); await saved(page); await expect(frame(page).locator('#gallery img')).toHaveCount(0);
   await btn(page, 'Veröffentlichen').click(); await expect(page.getByText('Das fehlt noch', { exact: true })).toBeVisible(); await shot(page, 'handy-fehlt');
   await btn(page, 'Ein paar Sätze „Über uns“ (mindestens 80 Zeichen) ergänzen').click(); await fill(page, 'Dein Text', 'Wir reparieren Räder aller Marken und beraten dich in Ruhe. Komm einfach mit deinem Rad vorbei, wir schauen es uns an.'); await btn(page, 'Zurück zur Übersicht').click();
@@ -52,15 +57,25 @@ test('Eigene Seite von null: Vorlage, Vorschläge, Bild, fehlende Angaben, Prüf
   await expect(btn(page, 'Zur Prüfung senden')).toBeHidden(); await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Zurück').click(); await expect(page.getByText('Wird geprüft', { exact: true })).toBeVisible();
 });
 
+test('Kunden sehen die Seite in der App, Zahlen kommen in Echtzeit', async ({ page }) => {
+  const errors = watchErrors(page); await start(page, 'local4@test.de'); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Beispielzahlen der Testseite, letzte 30 Tage')).toBeVisible();
+  await expect(page.getByText('Woher sie kommen')).toBeVisible(); await expect(page.getByLabel(/^BringMove-App: \d+$/)).toBeVisible(); await expect(page.getByText('Gerade schaut niemand vorbei')).toBeVisible();
+  await page.evaluate(() => { history.pushState({}, '', '/shops'); dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByText('Geschäfte stellen sich vor')).toBeVisible(); await shot(page, 'app-liste'); await btn(page, 'Webseite von Blumenhaus Müller').click();
+  const site = page.frameLocator('iframe[title="Webseite von Blumenhaus Müller"]'); await expect(site.locator('h1')).toHaveText('Blumen, die Freude machen.'); await shot(page, 'app-seite');
+  await expect(site.locator('.bar .btn')).toHaveAttribute('target', '_top'); await site.locator('.dark a', { hasText: 'Impressum' }).click(); await expect(site.locator('#impressum')).toBeInViewport(); await expect(site.locator('h1')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test.describe('am Computer', () => {
   test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
   test('Editor zeigt Bereiche und Seite nebeneinander, ein Klick auf die Seite öffnet den Bereich', async ({ page }) => {
     const errors = watchErrors(page); await start(page, 'local3@test.de'); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Beispielzahlen der Testseite, letzte 30 Tage')).toBeVisible(); await shot(page, 'computer-uebersicht');
-    await btn(page, 'Bearbeiten').click(); await expect(frame(page).locator('h1')).toHaveText('Blumenhaus Müller'); await shot(page, 'computer-editor');
+    await btn(page, 'Bearbeiten').click(); await expect(frame(page).locator('h1')).toHaveText('Blumen, die Freude machen.'); await shot(page, 'computer-editor');
     const box = (await page.getByTestId('vorschau-flaeche').last().boundingBox())!; await page.mouse.click(box.x + 200, box.y + 300);
-    await expect(page.getByText('Name, Logo und Titelbild')).toBeVisible(); await expect(page.getByLabel('Kurzer Spruch').last()).toBeVisible(); await shot(page, 'computer-kopf');
-    await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Produkt-Highlights bearbeiten').click(); await shot(page, 'computer-highlights');
-    await btn(page, 'Highlight 1 löschen').click(); await expect(frame(page).locator('#highlights h3')).toHaveCount(3);
+    await expect(page.getByText('Name, Logo und Titelbild')).toBeVisible(); await expect(page.getByLabel('Kurzer Spruch darunter').last()).toBeVisible(); await shot(page, 'computer-kopf');
+    await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Produkte bearbeiten').click(); await shot(page, 'computer-highlights');
+    await btn(page, 'Produkt 1 löschen').click(); await expect(frame(page).locator('#highlights h3')).toHaveCount(3);
     await btn(page, 'Handy').click(); await shot(page, 'computer-handyansicht'); expect(errors).toEqual([]);
   });
 });

@@ -793,7 +793,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .role-opt input:checked + span { border-color: #fff; background: rgb(255 255 255 / .14); }
 .role-opt input:checked + span::before { border-color: #fff; box-shadow: inset 0 0 0 4px var(--navy), inset 0 0 0 10px #fff; }
 .role-opt input:focus-visible + span { outline: 3px solid var(--sky); outline-offset: 2px; }
-.waitlist [hidden] { display: none !important; }
+.waitlist [hidden], .shop-page [hidden] { display: none !important; }
 .waitlist .field-err[data-err="role"]:empty { display: none; }
 @media (min-width: 640px) { .role-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .role-pick legend { grid-column: 1 / -1; } }
 .app-cta .waitlist { max-width: 680px; }

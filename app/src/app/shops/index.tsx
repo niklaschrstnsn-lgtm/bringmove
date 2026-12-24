@@ -5,12 +5,14 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChoiceChips, Empty, Field, HeaderSub, LinkBtn, Loading, Screen, Segmented, T, Thumb } from '@/components/ui';
 import { ShopRow, ShopsSoon } from '@/components/ShopParts';
+import { SiteList, useSites } from '@/components/SiteList';
 import { ZipField } from '@/components/ZipField';
 import { C } from '@/lib/theme';
 import { get } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { money } from '@/lib/format';
 import { shopsLive, type ShopList } from '@/lib/shops';
+import { useSitesLive } from '@/lib/local';
 
 function Shops() {
   const { token, me } = useSession();
@@ -18,7 +20,7 @@ function Shops() {
   const near = /^\d{5}$/.test(zip) ? zip : '';
   const params = new URLSearchParams({ ...(term.trim() ? { q: term.trim() } : {}), ...(cat ? { cat } : {}), ...(near ? { zip: near } : {}), ...(tab === 'mine' ? { following: '1' } : {}) }).toString();
   const q = useQuery({ queryKey: ['shops', params], queryFn: () => get<ShopList>(`/shops?${params}`), placeholderData: p => p });
-  const list = q.data?.shops ?? [];
+  const list = q.data?.shops ?? [], w = useSites(term.trim() ? { q: term.trim() } : {}), sites = tab === 'all' && !cat ? w.data ?? [] : [];
   return (
     <Screen header={<HeaderSub title="Läden" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       {token && !me?.shopAccount && <Segmented options={[{ value: 'all', label: 'Alle Läden' }, { value: 'mine', label: 'Ich folge' }]} value={tab} onChange={setTab} />}
@@ -34,11 +36,18 @@ function Shops() {
         <T size={13} color={C.muted}>{near ? 'Die nächsten Läden zuerst' : 'Neue Läden zuerst'}</T>
         {list.map((s, i) => <ShopRow key={s.id} s={s} first={!i} />)}
       </View> : tab === 'mine' ? <Empty icon="heart" title="Du folgst noch keinem Laden" text="Tippe in einem Laden auf „Folgen“, dann bekommst du seine Neuigkeiten." />
-        : <Empty icon="store" title="Keinen Laden gefunden" text="Versuche einen anderen Begriff oder eine andere Kategorie." />}
+        : sites.length ? null : <Empty icon="store" title="Keinen Laden gefunden" text="Versuche einen anderen Begriff oder eine andere Kategorie." />}
+      {sites.length > 0 && <View style={{ gap: 2, marginTop: 6 }}><T w="bold" size={17} color={C.navy}>Geschäfte stellen sich vor</T><SiteList sites={sites} /></View>}
       {token && !me?.shopAccount && <LinkBtn label="Meine Reservierungen" icon="inbox" size={14.5} onPress={() => router.push('/shops/reservations' as any)} />}
       {me?.hasShop ? <LinkBtn label="Zu „Mein Laden“" icon="store" size={14.5} onPress={() => router.push('/shops/mine' as any)} />
         : !me?.shopAccount && <LinkBtn label="Du hast ein Geschäft? So kommst du dazu" icon="store" size={14.5} onPress={() => token ? router.push('/shops/mine' as any) : router.push({ pathname: '/register', params: { role: 'shop' } })} />}
     </Screen>
   );
 }
-export default function ShopsGate() { return shopsLive() ? <Shops /> : <ShopsSoon />; }
+/** Nur die Webseiten der Geschäfte, solange die Läden mit Artikeln noch aus sind */
+function Sites() {
+  const [term, setTerm] = useState(''), q = useSites(term.trim() ? { q: term.trim() } : {});
+  return <Screen header={<HeaderSub title="Geschäfte" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}><Field icon="search" value={term} onChangeText={setTerm} placeholder="Name, Branche oder Ort" />
+    {!q.data ? (q.isError ? <Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /> : <Loading />) : q.data.length ? <SiteList sites={q.data} /> : <Empty icon="store" title="Noch kein Geschäft gefunden" text="Versuche einen anderen Begriff." />}</Screen>;
+}
+export default function ShopsGate() { const sites = useSitesLive(); return shopsLive() ? <Shops /> : sites ? <Sites /> : <ShopsSoon />; }

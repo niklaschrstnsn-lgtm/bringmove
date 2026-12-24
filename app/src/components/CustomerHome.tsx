@@ -21,6 +21,7 @@ import { C, F, R } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
+import { sitesLive } from '@/lib/local';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
@@ -151,7 +152,7 @@ function Tiles() {
       <T w="bold" size={17} color={C.navy}>Mehr bei BringMove</T>
       <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>
         <Tile first icon="store" label="Marktplatz" onPress={marketLive() ? () => router.navigate(marketPath(me) as any) : undefined} />
-        <Tile icon="tag" label={shopsLive() ? 'Läden in deiner Nähe' : 'Shops'} onPress={shopsLive() ? () => router.push('/shops' as any) : undefined} />
+        <Tile icon="tag" label={shopsLive() || sitesLive() ? 'Läden in deiner Nähe' : 'Shops'} onPress={shopsLive() || sitesLive() ? () => router.push('/shops' as any) : undefined} />
         <Tile icon="wrench" label="Montage" />
         <Tile icon="star" label="Services" />
       </View>

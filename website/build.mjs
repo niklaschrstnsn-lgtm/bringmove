@@ -228,7 +228,7 @@ if (!config.siteUrl) todos.push('SITE_URL fehlt: Canonical-URLs, Sitemap und Soc
 
 /* ---------------- Seiten rendern ---------------- */
 const partial = n => read(join(SRC, 'partials', n + '.html'));
-const runtimeConfig = JSON.stringify({ apiBase: config.apiBase, tracking: config.tracking, appsLive, waitlist: WAITLIST, districts: D.districts.map(d => [d.zip, d.name]) });
+const runtimeConfig = JSON.stringify({ apiBase: config.apiBase, tracking: config.tracking, appsLive, waitlist: WAITLIST, webApp: WAITLIST ? '' : config.webApp, districts: D.districts.map(d => [d.zip, d.name]) });
 const pages = [];
 
 function render(html, page) {
