@@ -253,7 +253,7 @@
   /* ---------- Rahmen mit Navigation ---------- */
   const NAV = [
     ['#/cockpit', 'Cockpit', 'stats.read'], ['jarvis.html', 'Jarvis', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
-    ['#/users', 'Nutzer', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'],
+    ['#/users', 'Nutzer', 'users.read'], ['#/couriers', 'Kuriere', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
     ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
@@ -296,7 +296,7 @@
           tile(o.tickets.urgent, 'Hoch / dringend', '#/tickets', true), tile(o.tickets.unassigned, 'Ohne Bearbeiter', '#/tickets'), tile(o.tickets.mine, 'Mir zugewiesen', '#/tickets'), tile(o.chats.unanswered, 'Chats warten auf Antwort', '#/chats', true)),
         el('h3', {}, 'Betrieb'),
         el('div', { class: 'grid' }, tile(o.drivers.pending, 'Fahrer warten auf Prüfung', '#/verify', true), tile(o.selfies.pending, 'Selfies in Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Fahrer', '#/verify'),
-          tile(o.drivers.online, 'Fahrer online', '#/users'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
+          tile(o.drivers.online, 'Fahrer online', '#/couriers/online'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         o.market ? el('h3', {}, 'Marktplatz') : null,
         o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
@@ -317,7 +317,7 @@
         el('div', { class: 'row between' }, el('h1', { style: 'margin:0' }, 'Cockpit'),
           el('button', { class: 'secondary', onclick: () => render(), 'aria-label': 'Aktualisieren' }, '↻')),
         el('p', { class: 'muted small' }, `Stand ${new Date(c.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert sich alle 30 Sekunden`),
-        el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Fahrer online', '#/users'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
+        el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Fahrer online', '#/couriers/online'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
           big(c.live.activeRides, 'Gerade unterwegs', '#/orders'), big(c.live.ridesToday, 'Fahrten heute', '#/orders')),
         el('div', { class: 'card' }, el('h2', {}, 'Heute'),
           el('div', { class: 'kpis' },
@@ -501,6 +501,30 @@
           el('tbody', {}, list.map(u => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + u.id; } },
             el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, ROLE[u.role], u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
             el('td', {}, u.identity), el('td', { class: 'small' }, fmt(u.createdAt))))))) : empty('Keine Treffer.')];
+    },
+
+    async couriers(arg) {
+      // „Fahrer online“ im Cockpit öffnet die Liste gleich gefiltert
+      if (arg === 'online') { views.couriers.f = { ...(views.couriers.f || {}), online: true }; history.replaceState(null, '', '#/couriers'); }
+      const f = views.couriers.f || { q: '', online: false };
+      const list = await api('GET', '/staff/couriers?' + new URLSearchParams({ q: f.q || '', online: f.online ? '1' : '' }));
+      const search = el('input', { type: 'search', placeholder: 'Name, E-Mail oder Konto-ID …', value: f.q || '', 'aria-label': 'Kuriere suchen', onchange: e => { views.couriers.f = { ...f, q: e.target.value }; render(); } });
+      const tab = (val, label) => el('button', { class: !!f.online === val ? 'on' : null, 'aria-pressed': String(!!f.online === val), onclick: () => { views.couriers.f = { ...f, online: val }; render(); } }, label);
+      const since = ts => { if (!ts) return '–'; const m = Math.round((Date.now() - ts) / 60000); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.round(m / 60)} Std.` : fmt(ts); };
+      const KIND = { individual: 'Einzelkurier', company: 'Unternehmen', employee: 'Teamkurier' };
+      const CHECK = { incomplete: ['Anmeldung offen', ''], verified: ['geprüft', 'green'], pending: ['in Prüfung', 'orange'], rejected: ['abgelehnt', 'red'], suspended: ['gesperrt', 'red'] };
+      const online = list.filter(c => c.online).length;
+      return [el('h1', {}, 'Kuriere'),
+        el('p', { class: 'muted small' }, `${online} von ${list.length} ${f.online ? 'gefundenen ' : ''}Kurieren online. Online heißt: Der Kurier hat „Für Aufträge verfügbar“ eingeschaltet. Ein Standort wird hier nie angezeigt.`),
+        el('div', { class: 'tabs' }, tab(false, 'Alle'), tab(true, 'Nur online')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Kurier', 'Status', 'Unterwegs mit', 'Gebiet', 'Lieferungen', 'Zuletzt aktiv'].map(h => el('th', {}, h)))),
+          el('tbody', {}, list.map(c => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + c.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/users/' + c.id; } },
+            el('td', {}, el('strong', {}, c.name), c.blocked ? pill('gesperrt', 'red') : null, el('div', { class: 'muted small' }, [KIND[c.accountType] || c.accountType, c.company].filter(Boolean).join(' · '))),
+            el('td', {}, c.online ? pill('online', 'green') : pill('offline', ''), ' ', pill(...(CHECK[c.verification] || [c.verification, ''])), c.ridesNow ? el('div', { class: 'small' }, c.ridesNow === 1 ? '1 laufende Fahrt' : `${c.ridesNow} laufende Fahrten`) : null),
+            el('td', {}, c.modes.join(', ')),
+            el('td', { class: 'small' }, c.area || '–'),
+            el('td', {}, String(c.delivered), c.rating ? el('div', { class: 'muted small' }, `★ ${String(c.rating).replace('.', ',')} (${c.ratingCount})`) : null),
+            el('td', { class: 'small' }, since(c.lastSeen))))))) : empty(f.online ? 'Gerade ist kein Kurier online.' : 'Keine Kuriere gefunden.')];
     },
 
     async orders(oid) {
