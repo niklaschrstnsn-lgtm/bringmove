@@ -261,9 +261,17 @@ try {
     if (WAITLIST) {
       await page.goto(BASE + '/'); await page.locator('#geschaefte').scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
       await page.locator('#geschaefte').screenshot({ path: join(SHOTS, 'geschaeft-abschnitt.png') });
-      await page.locator('#geschaefte a').click(); await page.waitForURL(/\/geschaeft-eintragen\//); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
+      await page.locator('#geschaefte .shop-row a').click(); await page.waitForURL(/\/geschaeft-eintragen\//); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
     }
     await ctx.close();
+  });
+
+  if (WAITLIST) await t('Startseite: Link zu allen Geschäften erst, wenn dort jemand steht', async () => {
+    for (const n of [0, 3]) {
+      const { page, ctx } = await open('/robots.txt'); await page.route('**/api/meta', r => r.fulfill({ json: { localSites: n } }));
+      const got = page.waitForResponse(/\/api\/meta/); await page.goto(BASE + '/'); await got; await page.waitForTimeout(200);
+      const a = page.locator('[data-sites] a[href="/geschaefte"]'); assert.equal(await a.count(), n ? 1 : 0); assert.equal(await page.locator('[data-sites]').isVisible(), n > 0); await ctx.close();
+    }
   });
 
   if (WAITLIST) await t('Vorstart: /app zeigt „startet bald“, kein Knopf führt in die App, Zugangscode öffnet sie', async () => {
