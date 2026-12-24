@@ -276,6 +276,24 @@ test('Übersichten: nur echte Geschäfte, ab drei im Google-Index, Sitemap passt
   assert.equal((await page('/geschaefte')).statusCode, 200);
 });
 
+test('Alle Geschäfte: suchen nach Wort, Ort, Postleitzahl, Branche und Öffnungszeit, ohne Konto', async () => {
+  const day = (from: string, to: string) => Object.fromEntries(['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'].map(d => [d, [[from, to]]])) as any;
+  const always = day('00:00', '23:59'), a = await site('Suchrad Eins', { branch: 'bike', extra: { services: [{ name: 'Inspektion & Wartung', text: '', image: null }], hours: always } });
+  const far = await site('Suchrad Fern', { branch: 'bike', zip: '10115', extra: { hours: day('03:00', '03:01') } }), shoe = await site('Suchschuh');
+  const names = async (q: string) => [...(await page('/geschaefte?' + q)).body.matchAll(/<h2>(Such[^<]+)<\/h2>/g)].map(m => m[1]).sort();
+  assert.deepEqual(await names('q=such'), ['Suchrad Eins', 'Suchrad Fern', 'Suchschuh']); assert.deepEqual(await names('q=such+wartung'), ['Suchrad Eins'], 'auch nach Leistungen'); assert.deepEqual(await names('q=such+fahrradl%C3%A4den'), ['Suchrad Eins', 'Suchrad Fern'], 'auch nach der Branche');
+  assert.deepEqual(await names('q=such&ort=Darmstadt'), ['Suchrad Eins', 'Suchschuh']); assert.deepEqual(await names('q=such&ort=64293'), ['Suchrad Eins', 'Suchschuh'], 'Umkreis um die Postleitzahl'); assert.deepEqual(await names('q=such&ort=berlin'), ['Suchrad Fern']);
+  assert.deepEqual(await names('q=such&branche=fahrradlaeden&ort=darmstadt'), ['Suchrad Eins']); assert.deepEqual(await names('q=suchrad&offen=1'), ['Suchrad Eins']);
+  const all1 = await page('/geschaefte'), some = await page('/geschaefte?q=such'); assert.match(some.body, /3 Geschäfte/); assert.match(some.headers['x-robots-tag'] as string, /noindex/); assert.match(all1.headers['content-security-policy'] as string, /form-action 'self'/);
+  assert.match((await page('/geschaefte?q=gibtesnicht')).body, /Dazu haben wir noch kein Geschäft/); assert.match((await page('/geschaefte?ort=Quatschhausen')).body, /kennen wir nicht/); assert.equal((await page('/geschaefte?seite=99&q=such&q=x&branche=egal')).statusCode, 200);
+  const evil = (await page('/geschaefte?q=' + encodeURIComponent('"><script>alert(1)</script>') + '&ort=' + encodeURIComponent('<img src=x>'))).body; assert.doesNotMatch(evil, /<script>alert|<img src=x/);
+  assert.match((await page(`/geschaefte/darmstadt`)).body, /name="ort" value="Darmstadt"/); assert.equal((await app.inject('/api/meta')).json().localSites > 2, true);
+  // „Folgen“ steht auf der Karte, sobald Kunden in die App können
+  const was = [config.webAppDir, config.appClosed] as const; assert.doesNotMatch(some.body, />Folgen</); config.webAppDir = '/tmp'; config.appClosed = false;
+  assert.match((await page('/geschaefte?q=such')).body, new RegExp(`href="/app/site/${a.slug}"[^>]*>Folgen<`)); [config.webAppDir, config.appClosed] = was as any;
+  await call('POST', '/local/mine/pause', far.token, { paused: true }); assert.deepEqual(await names('q=suchrad'), ['Suchrad Eins']); void shoe;
+});
+
 test('Gleiche Namen bekommen eigene Adressen, Ortsnamen bleiben frei', async () => {
   const a = await site('Zwilling'), b = await site('Zwilling'); assert.deepEqual([a.slug, b.slug], ['zwilling-darmstadt', 'zwilling-darmstadt-2']);
   assert.notEqual((await site('Darmstadt')).slug, 'darmstadt');

@@ -1399,6 +1399,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .shop-row { display: grid; gap: 20px; align-items: center; padding: 28px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .shop-row p:not(.kicker) { margin-top: 8px; max-width: 40em; }
 @media (min-width: 900px) { .shop-row { grid-template-columns: 1fr auto; gap: 48px; } }
+.shop-find { margin-top: 18px; }
 .app-soon .cta-row { margin-top: 28px; }
 .app-soon details { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
 .app-soon summary { cursor: pointer; font-weight: 600; color: var(--navy); min-height: 44px; display: flex; align-items: center; }
