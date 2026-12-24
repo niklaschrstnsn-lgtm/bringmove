@@ -627,6 +627,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .footer-brand p { margin-top: 18px; max-width: 26em; }
 .footer-area { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 500; }
 .footer-area .ic { color: var(--sky); }
+.footer-mail a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .footer-nav { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
 .footer-nav h2 { font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fff; margin-bottom: 14px; }
 .footer-nav ul { display: grid; gap: 10px; }
