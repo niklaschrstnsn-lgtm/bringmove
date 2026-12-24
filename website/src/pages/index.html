@@ -45,7 +45,19 @@
     </ul>
   </div>
 
-  <!-- ============ ABLAUF ============ -->
+{{#film}}  <!-- ============ VIDEO ============ -->
+  <section class="section section--film" id="video" aria-labelledby="video-title">
+    <div class="container">
+      <h2 id="video-title" class="h2">BringMove in einer Minute</h2>
+      <a class="film" href="/assets/video/bringmove-quer.mp4" data-film data-src="/assets/video/bringmove-hoch.mp4">
+        <picture><source media="(max-width: 640px)" srcset="/assets/img/film-hoch.webp" width="720" height="1280"><img src="/assets/img/film-quer.webp" width="1280" height="720" loading="lazy" decoding="async" alt=""></picture>
+        <span class="film-play"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>Video ansehen</span>
+      </a>
+      <p class="film-note">Ohne Ton, alles steht als Text im Bild. Fotos sind Symbolbilder.</p>
+    </div>
+  </section>
+
+{{/film}}  <!-- ============ ABLAUF ============ -->
   <section class="section" id="ablauf" aria-labelledby="ablauf-title">
     <div class="container">
       <header class="section-head section-head--center reveal">

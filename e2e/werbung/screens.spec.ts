@@ -40,7 +40,7 @@ async function account(page: Page, role: 'customer' | 'driver', first: string, l
 async function driver(page: Page, first: string, last: string, vehicleModel: string, plate: string) {
   const t = await account(page, 'driver', first, last);
   const up = () => upload(page, t, 'kategorien/k-handy.webp');
-  await api(page, 'POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, firstName: first, lastName: last, birthDate: '14.05.1993', vehicleModel, vehiclePlate: plate,
+  await api(page, 'POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: last, birthDate: '14.05.1993', vehicleModel, vehiclePlate: plate,
     idPhotoIds: [await up(), await up()], licensePhotoIds: [await up(), await up()], selfiePhotoId: await up() });
   await api(page, 'POST', '/driver/online', t, { online: true });
   return t;
@@ -60,6 +60,7 @@ async function go(page: Page, path: string) {
 }
 
 test('Werbe-Screenshots', async ({ page }) => {
+  const noon = new Date(); noon.setUTCHours(12, 5, 0, 0); await page.clock.install({ time: noon }); // immer tagsüber, sonst steht „Ankunft 23:40 Uhr“ im Bild
   await page.goto('/');
   await page.waitForFunction(() => (globalThis as any).BringMoveDemo);
   await page.evaluate(() => (globalThis as any).BringMoveDemo.ready);
@@ -84,7 +85,7 @@ test('Werbe-Screenshots', async ({ page }) => {
       const o = await api(page, 'POST', '/orders', cust, { ...base, title: ['Kommode', 'Sessel', 'Waschmaschine', 'Esstisch', 'Fahrrad', 'Bücherregal'][i % 6], date: day(1 + Math.floor(i / 6)), slot: meta.slots[i % 6] });
       await api(page, 'POST', `/orders/${o.id}/offer`, drv, { price: 30 + (i % 4) * 5 });
       const [f] = await api(page, 'GET', `/orders/${o.id}/offers`, cust);
-      const c = await api(page, 'POST', `/orders/${o.id}/offers/${f.id}/accept`, cust);
+      const c = await api(page, 'POST', `/orders/${o.id}/offers/${f.id}/accept`, cust, { withdrawalConsent: true });
       await api(page, 'POST', `/orders/${o.id}/arrive-pickup`, drv);
       await api(page, 'POST', `/orders/${o.id}/confirm-pickup`, drv, { code: c.pickupCode, photoIds: [await upload(page, drv, 'kategorien/k-handy.webp'), await upload(page, drv, 'kategorien/k-handy.webp')] });
       await api(page, 'POST', `/orders/${o.id}/arrive-dropoff`, drv);
@@ -98,40 +99,19 @@ test('Werbe-Screenshots', async ({ page }) => {
   // 1) Sofa: offen, drei Angebote
   const sofa = await api(page, 'POST', '/orders', lena, { ...base, title: 'Graues 3-Sitzer-Sofa', size: 'L', weight: 'heavy', helpers: 1, pickupStreet: 'Rheinstraße 45', pickupZip: '64283', dropStreet: 'Lauteschlägerstraße 9', dropZip: '64289', sellerName: 'Familie Schneider', date: day(2), slot: '16:00–18:00', photoIds: [await upload(page, lena, 'kategorien/k-sofa.webp')] });
   await api(page, 'POST', '/notifications/read-all', lena);
-  for (const [t, p] of [[jonas, 42], [tarek, 39], [mira, 45]] as const) await api(page, 'POST', `/orders/${sofa.id}/offer`, t, { price: p, helpers: 1 });
+  for (const [t, p] of [[jonas, 42], [tarek, 39], [mira, 45]] as const) await api(page, 'POST', `/orders/${sofa.id}/offer`, t, { price: p, helpers: 1, carryTo: 'flat' });
   // 2) Sessel: unterwegs mit Tarek (Live-Verfolgung)
   const sessel = await api(page, 'POST', '/orders', lena, { ...base, title: 'Blauer Sessel', pickupStreet: 'Dieburger Straße 120', pickupZip: '64287', dropStreet: 'Lauteschlägerstraße 9', dropZip: '64289', date: day(3), slot: '14:00–16:00', photoIds: [await upload(page, lena, 'kategorien/k-sessel.webp')] });
   await api(page, 'POST', `/orders/${sessel.id}/offer`, tarek, { price: 25 });
   const [sf] = await api(page, 'GET', `/orders/${sessel.id}/offers`, lena);
-  const sc = await api(page, 'POST', `/orders/${sessel.id}/offers/${sf.id}/accept`, lena);
+  const sc = await api(page, 'POST', `/orders/${sessel.id}/offers/${sf.id}/accept`, lena, { withdrawalConsent: true });
   await api(page, 'POST', `/orders/${sessel.id}/arrive-pickup`, tarek);
   await api(page, 'POST', `/orders/${sessel.id}/confirm-pickup`, tarek, { code: sc.pickupCode, photoIds: [await upload(page, tarek, 'kategorien/k-sessel.webp'), await upload(page, tarek, 'photos/sessel-kofferraum-760.webp')] });
 
-  /* ---------- Marktplatz ---------- */
-  const sellers = [await account(page, 'customer', 'Julia', 'Schmitt'), await account(page, 'customer', 'David', 'Lang'), await account(page, 'customer', 'Sarah', 'Koch')];
-  const items = [
-    ['Skandi-Sofa, 3-Sitzer, grau', 'moebel', 'like_new', 280, '64283', 'L', 'kategorien/k-sofa.webp', 'Kaum benutzt, Nichtraucher-Haushalt. Breite 210 cm. Abholung oder Lieferung über BringMove.', { width: 210, height: 85, depth: 90, color: 'Grau' }],
-    ['Trekkingrad 28 Zoll, dunkelblau', 'fahrrad', 'good', 190, '64285', 'M', 'kategorien/k-fahrrad.webp', '21 Gänge, Scheibenbremsen, frisch gewartet.', {}],
-    ['Samtsessel Navy mit Holzbeinen', 'moebel', 'like_new', 95, '64289', 'M', 'kategorien/k-sessel.webp', 'Sehr bequem, keine Flecken.', { color: 'Blau' }],
-    ['Doppelbett Eiche 160×200', 'moebel', 'good', 150, '64287', 'L', 'kategorien/k-bett.webp', 'Massivholz, ohne Matratze. Zerlegbar.', { width: 160, material: 'Eiche' }],
-    ['Waschmaschine 7 kg, A+++', 'haushalt', 'good', 160, '64293', 'L', 'kategorien/k-waschmaschine.webp', 'Läuft einwandfrei, 3 Jahre alt.', { works: 'Ja' }],
-    ['Esstisch Massivholz, 160 cm', 'moebel', 'good', 120, '64295', 'L', 'kategorien/k-tisch.webp', 'Leichte Gebrauchsspuren, sehr stabil.', { width: 160, material: 'Holz' }],
-  ] as const;
-  const ids: string[] = [];
-  for (const [i, [title, category, condition, price, zip, size, img, description, attrs]] of items.entries()) {
-    const s = sellers[i % 3];
-    const it = await api(page, 'POST', '/market/items', s, { title, category, condition, price, priceType: i === 2 ? 'negotiable' : 'fixed', zip, size, description, attrs, pickup: true, bringmove: true, imageIds: [await upload(page, s, img)] });
-    ids.push(it.id);
-  }
-  await api(page, 'PUT', `/market/favorites/${ids[0]}`, lena).catch(() => {});
-  // Chat zwischen Lena und der Verkäuferin des Sofas
-  const thread = `item:${ids[0]}:${(await api(page, 'GET', '/me', lena)).id}`;
-  await api(page, 'POST', `/threads/${thread}/messages`, lena, { body: 'Hallo! Ist das Sofa noch zu haben?' });
-  await api(page, 'POST', `/threads/${thread}/messages`, sellers[0], { body: 'Hi Lena, ja, ist noch da 😊' });
-  await api(page, 'POST', `/threads/${thread}/messages`, lena, { body: 'Super! Ich würde es nehmen und den Transport über BringMove buchen. Passt dir Samstag?' });
-  await api(page, 'POST', `/threads/${thread}/messages`, sellers[0], { body: 'Samstag passt perfekt, ab 10 Uhr bin ich da.' });
-  await api(page, 'PUT', '/me/bio', sellers[0], { bio: 'Wir ziehen um und verkaufen gut erhaltene Möbel aus unserem Nichtraucher-Haushalt. Abholung in Darmstadt-Mitte oder Lieferung über BringMove.' });
-  const juliaId = (await api(page, 'GET', '/me', sellers[0])).id;
+  // Tarek gibt seinen Live-Standort für diesen Auftrag frei
+  const sharing = await api(page, 'GET', '/driver/location-sharing', tarek);
+  await api(page, 'POST', `/orders/${sessel.id}/location-sharing`, tarek, { share: true, version: sharing.consent.version });
+
   // Eine neue Anfrage, die Tarek als Fahrer sieht
   await api(page, 'PUT', '/driver/payout-account', tarek, { holder: 'Tarek Sahin', iban: 'DE89 3704 0044 0532 0130 00', password: PASSWORD }); // Beispiel-IBAN aus der Norm
   for (const t of [tarek, jonas, mira]) await api(page, 'POST', '/notifications/read-all', t);
@@ -146,27 +126,20 @@ test('Werbe-Screenshots', async ({ page }) => {
   await go(page, `/customer/offers/${sofa.id}`);
   await expect(page.getByText(/Tarek/).filter({ visible: true }).first()).toBeVisible();
   await shot(page, '03-angebote');
+  await page.setViewportSize({ width: 390, height: 1180 }); // langes Bild zum Scrollen im Vorstellungsvideo
+  await shot(page, '03-angebote-lang');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /Angebot wählen/ }).filter({ visible: true }).first().click();
   await expect(page.getByText(/Buchung abschließen/).filter({ visible: true }).first()).toBeVisible();
   await shot(page, '04-buchen');
 
-  // Live-Karte: Kartenkacheln sind in der Cloud-Umgebung gesperrt → hier keine Aufnahme
+  // Live-Karte (simulierte Fahrt der Demo)
+  await go(page, `/customer/track/${sessel.id}`);
+  await page.waitForTimeout(3000); // Kartenbilder laden
+  await shot(page, '05-live');
 
   await go(page, '/customer/orders');
   await shot(page, '06-auftraege');
-
-  await go(page, '/customer/market');
-  await expect(page.getByText('Skandi-Sofa, 3-Sitzer, grau').filter({ visible: true }).first()).toBeVisible();
-  await shot(page, '07-marktplatz');
-  await go(page, `/market/item/${ids[0]}`);
-  await expect(page.getByText('Skandi-Sofa, 3-Sitzer, grau').filter({ visible: true }).first()).toBeVisible();
-  await shot(page, '08-artikel');
-  await go(page, `/chat/${encodeURIComponent(thread)}`);
-  await expect(page.getByText(/Samstag passt perfekt/).filter({ visible: true }).first()).toBeVisible();
-  await shot(page, '09-chat');
-  await go(page, `/market/seller/${juliaId}`);
-  await expect(page.getByText(/Nichtraucher-Haushalt/).filter({ visible: true }).first()).toBeVisible();
-  await shot(page, '14-verkaeufer');
 
   // Anfrage stellen (Schritt 1 mit Foto)
   await go(page, '/customer/request');
@@ -175,13 +148,13 @@ test('Werbe-Screenshots', async ({ page }) => {
   const chooser = page.waitForEvent('filechooser');
   await page.getByText(/Fotos\s*hinzufügen/).filter({ visible: true }).last().click();
   await (await chooser).setFiles(IMG + 'kategorien/k-sessel.webp');
-  await page.getByText('Tragehilfe', { exact: true }).filter({ visible: true }).last().scrollIntoViewIfNeeded();
-  await page.getByText(/^Fotos \(optional/).filter({ visible: true }).last().evaluate(e => e.scrollIntoView({ block: 'center' }));
+
+  await page.getByLabel('Bezeichnung', { exact: true }).filter({ visible: true }).last().evaluate(e => { (e as HTMLElement).blur(); e.scrollIntoView({ block: 'center' }); });
   await shot(page, '02-anfrage');
 
   /* ---------- Aufnahmen: Fahrer ---------- */
   await as(page, tarek, '/');
-  await expect(page.getByText(/Guten (Morgen|Tag|Abend), Tarek/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Hallo Tarek!').filter({ visible: true }).first()).toBeVisible();
   await shot(page, '10-fahrer-start');
   await page.getByText('Aufträge', { exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText(/Kommode mit 4 Schubladen/).filter({ visible: true }).first()).toBeVisible();

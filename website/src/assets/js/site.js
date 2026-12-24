@@ -36,6 +36,17 @@
     }
   }
 
+  /* ---------- Vorstellungsvideo: Hochformat auf dem Handy, lädt erst nach dem Tippen ---------- */
+  for (const link of $$('[data-film]')) link.addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const box = document.createElement('div'), v = document.createElement('video');
+    box.className = 'film'; v.controls = true; v.playsInline = true; v.autoplay = true; v.muted = true;
+    v.setAttribute('aria-label', 'Vorstellungsvideo: BringMove in einer Minute');
+    v.src = matchMedia('(max-width: 640px)').matches ? link.dataset.src : link.getAttribute('href');
+    box.append(v); link.replaceWith(box); v.focus();
+  });
+
   /* ---------- Einwilligung & Tracking ---------- */
   const T = CFG.tracking || {};
   const trackingConfigured = !!(T.metaPixelId || T.tiktokPixelId || T.ga4Id);
