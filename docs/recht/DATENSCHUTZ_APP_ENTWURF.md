@@ -64,7 +64,7 @@ Die Fotos liegen in einem geschützten Bereich, Kunden sehen sie nie. Rechtsgrun
 
 #### 8. Live-Standort
 
-Kuriere können ihren Standort freiwillig für einen einzelnen Auftrag teilen, nur zwischen Abholung und Ankunft am Lieferort (Einwilligung, Art. 6 Abs. 1 lit. a DSGVO). Der Kunde sieht ihn auf etwa 100 Meter gerundet.
+Kuriere können ihren Standort freiwillig für einen einzelnen Auftrag teilen, nur zwischen Abholung und Ankunft am Lieferort (Einwilligung, Art. 6 Abs. 1 lit. a DSGVO). Der Kunde sieht auf einer Karte, in welcher Straße der Kurier ist (auf etwa 10 Meter gerundet). **[PRÜFEN: Einwilligungstext vom 24.12.2026; hält der Kurier unterwegs bei einem anderen Kunden, sieht der Kunde dieses Auftrags auch diese Straße]**
 
 Wir speichern nur die letzte Position, keinen Verlauf. Sie wird gelöscht, sobald das Teilen endet, spätestens nach sechs Stunden. Beenden geht jederzeit und hat keine Nachteile.
 

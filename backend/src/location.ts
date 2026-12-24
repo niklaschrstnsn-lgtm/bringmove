@@ -5,8 +5,8 @@
  *   nichts im Auftragsmarkt, bei Bewertungen oder Sperren darf diese Tabelle lesen.
  * - Es endet automatisch: Ankunft am Lieferort, Zustellung, Storno, gemeldetes Problem, Fahrerwechsel, „Offline“, Abmelden,
  *   Sperre, spätestens nach MAX_SHARE. Beenden durch den Kurier jederzeit.
- * - Gespeichert wird nur die letzte Position, auf etwa 100 m gerundet, direkt bei der Freigabe – kein Verlauf, kein Tempo,
- *   keine Straße. Beim Ende wird sie gelöscht; übrig bleibt das Protokoll der Einwilligung (wann, welcher Text, warum beendet).
+ * - Gespeichert wird nur die letzte Position, auf etwa 10 m gerundet (Wunsch Eigentümer 24.12.2026: der Kunde sieht die Straße),
+ *   direkt bei der Freigabe – kein Verlauf, kein Tempo. Wer noch der alten Fassung zugestimmt hat, bleibt bei etwa 100 m. Beim Ende wird sie gelöscht; übrig bleibt das Protokoll der Einwilligung (wann, welcher Text, warum beendet).
  * - Sehen kann sie nur der Kunde dieses Auftrags und der Kurier selbst – nicht das Firmenkonto, nicht das Team.
  * Texte sind ein Entwurf und vor dem Start anwaltlich zu prüfen (docs/texte/RECHTSTEXTE_ENTWURF.md, Teil C). */
 import { all, one, run, tx, id, now, type Row } from './db.ts';
@@ -16,10 +16,14 @@ import type { Auth } from './auth.ts';
 
 /** Text der Einwilligung. Ändert er sich: neue Fassung eintragen und die alte in SHARE_ARCHIVE behalten. */
 export const SHARE_CONSENT = {
-  version: '2026-12-22',
-  text: 'Ich teile meinen ungefähren Live-Standort mit dem Kunden dieses Auftrags, damit er sieht, wann ich ankomme. Das ist freiwillig und gilt nur für diesen Auftrag. Es endet automatisch, sobald ich am Lieferort bin oder der Auftrag abgebrochen wird. Ich kann es jederzeit beenden.',
+  version: '2026-12-24',
+  text: 'Ich teile meinen genauen Live-Standort mit dem Kunden dieses Auftrags. Er sieht unterwegs auf einer Karte, in welcher Straße ich bin und wann ich ankomme. Das ist freiwillig und gilt nur für diesen Auftrag. Es endet automatisch, sobald ich am Lieferort bin oder der Auftrag abgebrochen wird. Ich kann es jederzeit beenden.',
 } as const;
-export const SHARE_ARCHIVE: { version: string; text: string }[] = [];
+export const SHARE_ARCHIVE: { version: string; text: string }[] = [
+  { version: '2026-12-22', text: 'Ich teile meinen ungefähren Live-Standort mit dem Kunden dieses Auftrags, damit er sieht, wann ich ankomme. Das ist freiwillig und gilt nur für diesen Auftrag. Es endet automatisch, sobald ich am Lieferort bin oder der Auftrag abgebrochen wird. Ich kann es jederzeit beenden.' },
+];
+/** Hat der Kurier der straßengenauen Fassung zugestimmt? Nur dann feiner runden. */
+export const isPrecise = (s: Row) => s.text_version !== '2026-12-22';
 const textOf = (v: string) => (v === SHARE_CONSENT.version ? SHARE_CONSENT.text : SHARE_ARCHIVE.find(a => a.version === v)?.text ?? null);
 
 export type EndReason = 'courier' | 'arrived' | 'finished' | 'issue' | 'offline' | 'logout' | 'expired';
@@ -29,8 +33,8 @@ const END_LABEL: Record<EndReason, string> = {
 };
 const MAX_SHARE = 6 * 3600_000;
 export const FRESH_POSITION = 10 * 60_000;
-/** Auf 3 Nachkommastellen gerundet = etwa 100 m */
-const rough = (x: number) => Math.round(x * 1000) / 1000;
+/** 4 Nachkommastellen = etwa 10 m, 3 = etwa 100 m (alte Fassung) */
+const rounded = (x: number, precise: boolean) => { const f = precise ? 10_000 : 1000; return Math.round(x * f) / f; };
 
 /** Darf für diesen Auftrag gerade geteilt werden? */
 const shareable = (o: Row) => o.status === 'in_transit' && !(o.issue_at && !o.issue_resolved_at);
@@ -47,16 +51,16 @@ export function activeShare(o: Row): Row | null {
   const s = one('SELECT * FROM location_shares WHERE order_id = ? AND ended_at IS NULL', o.id);
   return s && shareable(o) && s.user_id === rider(o) && now() - s.started_at < MAX_SHARE ? s : null;
 }
-/** Frische Position (ungefähr) oder null */
+/** Frische Position oder null */
 export function sharedPosition(o: Row): { lat: number; lng: number; heading: number | null; at: number } | null {
   const s = activeShare(o);
   return s?.lat != null && now() - s.located_at < FRESH_POSITION ? { lat: s.lat, lng: s.lng, heading: s.heading, at: s.located_at } : null;
 }
-/** Für /api/me: laufende Freigabe des Kuriers (die App sendet nur, solange sie hier steht) */
-export function currentShare(uid: string): { orderId: string; title: string; since: number } | null {
-  const s = one('SELECT order_id, started_at FROM location_shares WHERE user_id = ? AND ended_at IS NULL', uid);
+/** Für /api/me: laufende Freigabe des Kuriers (die App sendet nur, solange sie hier steht). precise: die App darf straßengenau senden */
+export function currentShare(uid: string): { orderId: string; title: string; since: number; precise: boolean } | null {
+  const s = one('SELECT order_id, started_at, text_version FROM location_shares WHERE user_id = ? AND ended_at IS NULL', uid);
   const o = s && one('SELECT * FROM orders WHERE id = ?', s.order_id);
-  return s && o && activeShare(o) ? { orderId: o.id, title: o.title, since: s.started_at } : null;
+  return s && o && activeShare(o) ? { orderId: o.id, title: o.title, since: s.started_at, precise: isPrecise(s) } : null;
 }
 
 /** POST /api/orders/:oid/location-sharing {share, version} */
@@ -82,7 +86,7 @@ export function recordPosition(uid: string, b: Record<string, any>) {
   const cur = currentShare(uid);
   if (!cur) return { ok: true, active: false };
   const heading = Number.isFinite(Number(b.heading)) && b.heading != null ? Math.round(Number(b.heading)) % 360 : null;
-  run('UPDATE location_shares SET lat = ?, lng = ?, heading = ?, located_at = ? WHERE order_id = ? AND user_id = ? AND ended_at IS NULL', rough(lat), rough(lng), heading, now(), cur.orderId, uid);
+  run('UPDATE location_shares SET lat = ?, lng = ?, heading = ?, located_at = ? WHERE order_id = ? AND user_id = ? AND ended_at IS NULL', rounded(lat, cur.precise), rounded(lng, cur.precise), heading, now(), cur.orderId, uid);
   return { ok: true, active: true };
 }
 

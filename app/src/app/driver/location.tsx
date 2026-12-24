@@ -12,7 +12,7 @@ import { dmy, hm } from '@/lib/format';
 const FACTS = [
   ['Freiwillig', 'Du schaltest den Live-Standort für jeden Auftrag einzeln ein. Ohne Freigabe lieferst du ganz normal weiter. Es hat keinen Einfluss auf Aufträge oder Bewertungen.'],
   ['Nur unterwegs', 'Teilen geht erst nach der Abholung. Es endet automatisch, sobald du am Lieferort bist, der Auftrag abgebrochen wird, du ein Problem meldest, offline gehst oder dich abmeldest, spätestens nach 6 Stunden.'],
-  ['Nur ungefähr', 'Der Kunde dieses Auftrags sieht deine Position auf etwa 100 Meter gerundet und die Ankunftszeit. Unser Team und dein Unternehmen sehen sie nicht.'],
+  ['Nur für diesen Kunden', 'Der Kunde dieses Auftrags sieht auf einer Karte, in welcher Straße du bist (auf etwa 10 Meter gerundet), und die Ankunftszeit. Unser Team und dein Unternehmen sehen sie nicht.'],
   ['Kein Verlauf', 'Gespeichert wird nur die letzte Position. Nach dem Ende wird sie gelöscht. Ist die App geschlossen, wird nichts gesendet.'],
   ['Widerruf', 'Mit „Teilen beenden“ nimmst du deine Einwilligung sofort zurück. Dass und wann du zugestimmt hast, speichern wir als Nachweis, ohne Ort.'],
 ];

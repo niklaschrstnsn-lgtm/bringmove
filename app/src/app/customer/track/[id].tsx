@@ -32,15 +32,16 @@ export default function LiveTrack() {
   const o = q.data, d = o.driver!;
   return (
     <Screen header={<HeaderSub title="Lieferung verfolgen" />} padded={false} gap={0}>
-      {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} route={t.data.route} target={t.data.target} height={380} />
+      {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} route={t.data.route} target={t.data.target} height={380} follow />
         : <MapSvg progress={t.data?.progress ?? 0} height={380} />}
       <View style={{ paddingHorizontal: 20, marginTop: -40 }}>
         <Card padded style={{ gap: 10 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={28} color={C.blue} />
             <View style={{ flex: 1 }}>{headline(o.status, t.data)}</View></View>
           {t.data?.sharing ? <><LiveBadge />
-              <T size={13} color={C.muted}>{t.data.simulated ? 'Demo: simulierte Lieferfahrt. In der App siehst du die ungefähre Position des Kuriers.'
-                : t.data.locationAt ? `Ungefähre Position, aktualisiert ${ago(t.data.locationAt)}${t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}`
+              {!!t.data.street && !!t.data.driverPosition && <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Icon name="pin" size={20} color={C.blue} /><T w="bold" size={16} color={C.navy} style={{ flex: 1 }}>{`Gerade hier: ${t.data.street}`}</T></View>}
+              <T size={13} color={C.muted}>{t.data.simulated ? 'Demo: simulierte Lieferfahrt. In der App siehst du auf der Karte, in welcher Straße der Kurier ist.'
+                : t.data.locationAt ? `${t.data.precise ? 'Position' : 'Ungefähre Position'} aktualisiert ${ago(t.data.locationAt)}${t.data.etaSource === 'route' ? ' · Fahrzeit über Straßen berechnet' : ' · Fahrzeit geschätzt'}`
                   : 'Die Position erscheint gleich. Bis dahin ist die Ankunft geschätzt.'}</T></>
             : o.status === 'in_transit' && t.data ? <T size={13} color={C.muted}>Kein Live-Standort für diesen Auftrag, die Ankunft ist geschätzt. Kuriere entscheiden freiwillig, ob sie ihn teilen. Fragen kannst du im Chat stellen.</T> : null}
           <View style={{ height: 1, backgroundColor: C.line }} />

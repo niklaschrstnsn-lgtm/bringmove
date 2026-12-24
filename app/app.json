@@ -14,7 +14,7 @@
       "infoPlist": {
         "NSCameraUsageDescription": "BringMove nutzt die Kamera für Fotos deines Gegenstands, Pflichtfotos und das Live-Selfie.",
         "NSPhotoLibraryUsageDescription": "BringMove nutzt deine Fotos, um deinen Gegenstand zu zeigen.",
-        "NSLocationWhenInUseUsageDescription": "Nur wenn du es für einen Auftrag einschaltest, sieht der Kunde unterwegs ungefähr, wo du bist und wann du ankommst."
+        "NSLocationWhenInUseUsageDescription": "Nur wenn du es für einen Auftrag einschaltest, sieht der Kunde unterwegs, in welcher Straße du bist und wann du ankommst."
       }
     },
     "android": {
@@ -71,7 +71,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Nur wenn du es für einen Auftrag einschaltest, sieht der Kunde unterwegs ungefähr, wo du bist und wann du ankommst."
+          "locationWhenInUsePermission": "Nur wenn du es für einen Auftrag einschaltest, sieht der Kunde unterwegs, in welcher Straße du bist und wann du ankommst."
         }
       ]
     ],
