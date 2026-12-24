@@ -12,6 +12,7 @@ import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { isoToDmy } from '@/lib/format';
 import { hoursLines } from '@/lib/shops';
+import { NeedShopAccount } from '@/components/NeedShopAccount';
 import { localLive, setLocal, STATUS, type LocalMine, type LocalSite, type LocalStats, type Part } from '@/lib/local';
 
 const edit = (part?: Part) => router.push((part ? `/local/edit?part=${part}` : '/local/edit') as any);
@@ -79,10 +80,10 @@ function Dashboard({ d }: { d: LocalMine }) {
   </>;
 }
 export default function MyLocal() {
-  const { token } = useSession(), on = localLive(), q = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: on && !!token });
+  const { token, me } = useSession(), on = localLive(), q = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: on && !!token });
   return <Screen header={<HeaderSub title="Meine Webseite" />}>
     {!on ? <Empty icon="store" title="Eigene Webseite" text="Bald kannst du hier kostenlos eine Webseite für dein Geschäft bauen." />
-      : !token ? <Empty icon="store" title="Eigene Webseite für dein Geschäft" text="Melde dich an, dann kannst du loslegen."><Button label="Anmelden" onPress={() => router.push('/login?role=customer')} /></Empty>
-      : q.data ? (q.data.site ? <Dashboard d={q.data} /> : <Create d={q.data} />) : q.isError ? <Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /> : <Loading />}
+      : !token ? <Empty icon="store" title="Eigene Webseite für dein Geschäft" text="Melde dich an, dann kannst du loslegen."><Button label="Anmelden" onPress={() => router.push('/login')} /></Empty>
+      : q.data ? (q.data.site ? <Dashboard d={q.data} /> : me && !me.shopAccount ? <NeedShopAccount what="eine Webseite" /> : <Create d={q.data} />) : q.isError ? <Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /> : <Loading />}
   </Screen>;
 }

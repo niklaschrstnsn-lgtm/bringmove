@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Logo as BrandLogo } from '@/components/Start';
 import { Button, Field, LinkBtn, T, ErrorText } from '@/components/ui';
-import { useSession, refreshAll } from '@/lib/session';
+import { useSession, refreshAll, homePath } from '@/lib/session';
 import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
@@ -29,7 +29,7 @@ export default function Login() {
 }
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
-/** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde oder Kurier, und öffnet den passenden Bereich */
+/** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
 function LoginForm({ role, publish }: { role?: string; publish?: string }) {
   const insets = useSafeAreaInsets();
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
@@ -57,7 +57,7 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
   }
   async function afterLogin(me: Me) {
     {
-      if (me.role === 'driver') { router.replace('/driver'); return; }
+      if (me.role === 'driver' || me.shopAccount) { router.replace(homePath(me)); return; }
       if (publish && draft) {
         if (me.contactOpen) { router.replace('/customer'); return; } // Eingangssperre; die Anfrage bleibt als Entwurf
         if (me.registration.done < me.registration.steps) { router.replace('/customer/verify'); return; }
@@ -80,7 +80,7 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
           <View style={{ alignItems: 'center', paddingHorizontal: 24, gap: 8, paddingBottom: 140 }}>
             <BrandLogo height={50} />
             <T w="extrabold" size={27} color={C.navy} center style={{ letterSpacing: -0.5, lineHeight: 32, marginTop: 10 }}>Schön, dass du{'\n'}wieder da bist!</T>
-            <T w="medium" size={16} color={C.navy} center>Melde dich an – wir öffnen automatisch deinen Bereich als Kunde oder Kurier.</T>
+            <T w="medium" size={16} color={C.navy} center>Melde dich an – wir öffnen automatisch deinen Bereich als Kunde, Kurier oder Geschäft.</T>
           </View>
         </View>
         <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>

@@ -20,6 +20,7 @@ import { uploadUrl } from './orders.ts';
 import { requireStaff, audit } from './staff.ts';
 import { openOrders, ordersExport } from './planorders.ts';
 import { dropPlanOrder, payPlanOrder, grantPlan, limitsOf, planOf, subscriptionOut, PLANS } from './shopplans.ts';
+import { assertPrivateAccount, requireShopAccount, samePhone } from './shopaccount.ts';
 import { adsFor, branchesOut, count, extrasOut, isTeam, nearest, needShop, offersOut, rulesOf, shopOf } from './shopextras.ts';
 
 type Body = Record<string, any>;
@@ -185,6 +186,7 @@ export function registerShopRoutes(app: FastifyInstance) {
   app.post('/api/shops/:sid/follow', async req => {
     const a = requireAuth(req), s = publicShop(P(req).sid, a.userId);
     if (isTeam(s, a.userId)) fail(400, 'own_shop', 'Das ist dein eigener Laden.');
+    if (B(req).follow !== false) assertPrivateAccount(a.userId);
     if (B(req).follow === false) run('DELETE FROM shop_follows WHERE shop_id = ? AND user_id = ?', s.id, a.userId);
     else run('INSERT OR IGNORE INTO shop_follows (shop_id, user_id, created_at) VALUES (?,?,?)', s.id, a.userId, now());
     return detailOut(s, a.userId);
@@ -193,7 +195,8 @@ export function registerShopRoutes(app: FastifyInstance) {
   /* Bewerten */
   app.put('/api/shops/:sid/review', async req => {
     const a = requireAuth(req), s = publicShop(P(req).sid, a.userId), b = B(req);
-    if (isTeam(s, a.userId)) fail(403, 'own_shop', 'Den eigenen Laden kannst du nicht bewerten.');
+    if (isTeam(s, a.userId) || samePhone(a.userId, s.owner_id)) fail(403, 'own_shop', 'Den eigenen Laden kannst du nicht bewerten.');
+    assertPrivateAccount(a.userId);
     requireVerifiedContact(a.userId, 'zu bewerten');
     throttle('shopreview:' + a.userId, 10, 3600_000, 'Du hast gerade viele Bewertungen geschrieben. Bitte versuche es später erneut.');
     const stars = Number(b.stars); if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail(400, 'stars', 'Bitte wähle 1 bis 5 Sterne.');
@@ -225,6 +228,7 @@ export function registerShopRoutes(app: FastifyInstance) {
   app.put('/api/shop/mine', async req => {
     const a = requireAuth(req), b = B(req), old = ownShop(a.userId);
     if (!old && shopOf(a.userId)) fail(403, 'owner_only', 'Das kann nur der Inhaber des Ladens.');
+    if (!old) requireShopAccount(a.userId, 'einen Laden');
     const biz = one('SELECT street, zip, city FROM business_sellers WHERE user_id = ?', a.userId) ?? fail(409, 'business_required', 'Bitte gib zuerst dein Händlerprofil mit Impressum an.');
     const category = str(b, 'category', { max: 20 }); if (!SHOP_CATEGORIES[category]) fail(400, 'validation', 'Bitte wähle eine Kategorie.');
     const f = { name: clean(str(b, 'name', { min: 2, max: 60 }), 'dem Namen'), category, description: clean(str(b, 'about', { optional: true, max: 600 }), 'der Beschreibung'), website: website(b.website), street: biz!.street, zip: biz!.zip, city: biz!.city, hours: JSON.stringify(parseHours(b.hours)),

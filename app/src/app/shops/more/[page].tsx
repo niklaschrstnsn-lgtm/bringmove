@@ -118,7 +118,7 @@ function Staff({ d }: P) {
     {x.invites.map((s, i) => <Entry key={s.code} i={i + x.staff.length} title={`${s.name}: ${s.code}`} sub="Offene Einladung, gilt 14 Tage"><Left><LinkBtn label="Zurückziehen" size={14} color={C.muted} onPress={() => void run(() => del(`/shop/invites/${s.code}`), { title: 'Einladung zurückgezogen' })} /></Left></Entry>)}
     {x.staff.length + x.invites.length < d.limits.staff ? <><Head>Jemanden einladen</Head><Field label="Name" value={name} onChangeText={setName} /><ErrorText>{error}</ErrorText>
       <Button label="Code erstellen" loading={busy} disabled={name.trim().length < 2} onPress={async () => { if (await run(() => post('/shop/invites', { name }), { title: 'Code erstellt' })) setName(''); }} />
-      <T size={13.5} color={C.muted}>Die Person meldet sich mit eigenem Konto an, öffnet „Mein Laden“ und gibt dort den Code ein.</T></> : d.limits.staff > 0 && <T size={13.5} color={C.muted}>Alle {d.limits.staff} Zugänge sind vergeben.</T>}
+      <T size={13.5} color={C.muted}>Die Person meldet sich mit ihrem normalen Konto an, öffnet „Läden aus der Region“, tippt unten auf „Du hast ein Geschäft?“ und gibt den Code ein.</T></> : d.limits.staff > 0 && <T size={13.5} color={C.muted}>Alle {d.limits.staff} Zugänge sind vergeben.</T>}
   </>;
 }
 function Join() {

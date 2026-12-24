@@ -37,8 +37,9 @@ function ShopPage() {
   const sendReply = async () => { if (reply && await run(() => post(`/shop/reviews/${reply.id}/reply`, { reply: text }), { title: 'Antwort veröffentlicht' })) setReply(null); };
   const sendReport = async () => { if (await run(() => post(`/shops/${s.id}/report`, { reviewId: report?.review?.id, details: text }), { title: 'Danke für deine Meldung', text: 'Unser Team schaut es sich an.' })) setReport(null); };
   const openReport = (review?: ShopReview) => { if (!token) return login(); setError(null); setText(''); setReport({ review }); };
+  const biz = !!me?.shopAccount; // Kundenfunktionen gibt es im Laden-Konto nicht
   // Lieferung ist eine normale Transportanfrage; Kuriere haben kein Kundenkonto offen und sehen den Knopf nicht
-  const canDeliver = s.delivery && !s.mine && me?.role !== 'driver';
+  const canDeliver = s.delivery && !s.mine && !biz && me?.role !== 'driver';
   const deliverable = (a: ShopArticle) => canDeliver && (s.rules.deliveryFrom == null || a.price == null || a.price >= s.rules.deliveryFrom);
   const openItem = (a: ShopArticle) => { if (!s.mine) seen(s.id, 'article', a.id); setItem(a); };
   const openReserve = (a: ShopArticle) => { setItem(null); if (!token) return login(); setError(null); setQty(1); setPlace(''); setText(''); setRes(a); };
@@ -56,9 +57,9 @@ function ShopPage() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}><OpenLine s={s} /><T size={14} color={C.muted}>{people(s.followers)}</T></View>
-      {s.mine ? <Button label="Laden bearbeiten" kind="outline" icon="pencil" onPress={() => router.push('/shops/mine' as any)} />
+      {s.mine ? <Button label="Laden bearbeiten" kind="outline" icon="pencil" onPress={() => router.push((biz ? '/shop/profile' : '/shops/mine') as any)} />
         : <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button label={s.following ? 'Du folgst' : 'Folgen'} kind={s.following ? 'outline' : 'primary'} icon={s.following ? 'check' : 'plus'} loading={busy} onPress={follow} style={{ flex: 1 }} />
+          {!biz && <Button label={s.following ? 'Du folgst' : 'Folgen'} kind={s.following ? 'outline' : 'primary'} icon={s.following ? 'check' : 'plus'} loading={busy} onPress={follow} style={{ flex: 1 }} />}
           <Button label="Route" kind="outline" icon="pin" onPress={() => openRoute(s)} style={{ flex: 1 }} />
         </View>}
       {s.about ? <T>{s.about}</T> : null}
@@ -76,7 +77,7 @@ function ShopPage() {
       </View>) : <Empty icon="bell" title="Noch nichts Neues" text="Folge dem Laden, dann bekommst du seine Neuigkeiten als Mitteilung." />)}
 
       {tab === 'reviews' && <>
-        {!s.mine && <Button label={own ? 'Meine Bewertung ändern' : 'Laden bewerten'} kind="outline" icon="star" onPress={openRate} />}
+        {!s.mine && !biz && <Button label={own ? 'Meine Bewertung ändern' : 'Laden bewerten'} kind="outline" icon="star" onPress={openRate} />}
         <T size={13} color={C.muted}>Bewerten kann jedes bestätigte BringMove-Konto. Ob jemand dort eingekauft hat, prüfen wir nicht.</T>
         {s.reviews.map(r => <View key={r.id} style={{ gap: 6, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="semibold" color={C.navy}>{r.mine ? 'Deine Bewertung' : r.name}</T><T size={13} color={C.muted}>{dmy(r.at)}</T></View>
@@ -103,7 +104,7 @@ function ShopPage() {
         {!s.mine && <LinkBtn label="Laden melden" icon="flag" color={C.muted} size={14} onPress={() => openReport()} />}
       </>}
 
-      <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{item?.available && !s.mine && <Button label="Reservieren" onPress={() => openReserve(item)} />}{item?.available && deliverable(item) && <Button label="Liefern lassen" kind="outline" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
+      <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{item?.available && !s.mine && !biz && <Button label="Reservieren" onPress={() => openReserve(item)} />}{item?.available && deliverable(item) && <Button label="Liefern lassen" kind="outline" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
         {item?.image && <Image source={{ uri: item.image }} style={{ width: '100%', height: 240, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
         {item && <T w="bold" size={19} color={C.navy}>{priceText(item)}</T>}
         {item?.description ? <T>{item.description}</T> : null}

@@ -8,8 +8,8 @@ if (SHOTS) test.use({ deviceScaleFactor: 2 });
 const btn = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).last();
 /** team = wie im echten Betrieb prüft das Team, sonst gibt die Demo sofort frei */
 async function start(page: Page, email: string, team = false) {
-  await open(page, { contact: false, autoBusiness: !team }); await register(page, 'customer', { first: 'Erika', last: 'Muster', email });
-  await btn(page, 'Menü öffnen').click(); await btn(page, 'Webseite für mein Geschäft').click();
+  await open(page, { contact: false, autoBusiness: !team }); await register(page, 'shop', { first: 'Erika', last: 'Muster', email });
+  await btn(page, 'Eigene Webseite (freiwillig)').click();
   await expect(page.getByText('Deine eigene Webseite, kostenlos')).toBeVisible();
   if (SHOTS) await btn(page, 'Schließen').click({ timeout: 2000 }).catch(() => {}); // Meldung „Konto erstellt“ verdeckt sonst das Bild
 }

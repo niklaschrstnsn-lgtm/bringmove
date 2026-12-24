@@ -1,9 +1,9 @@
 /*
  * Registrierung im neuen Design (Vorlage des Eigentümers 21.12.2026):
- * Kopfbild mit Logo und „Registrieren“, Umschalter „Als Kunde“ / „Als Kurier“, Felder als Karten,
+ * Kopfbild mit Logo und „Registrieren“, Umschalter „Als Kunde“ / „Als Kurier“ / „Als Geschäft“, Felder als Karten,
  * Vorteile-Karte, bei Kurier/Unternehmen Schrittanzeige und Hinweis zur Prüfung,
  * „Jetzt registrieren“ bzw. „Weiter“, darunter Google/Apple und „Einloggen“.
- * Alles von vorher bleibt: Transportunternehmen (unter „Weitere Kontoarten“), Vor- und Nachname,
+ * Alles von vorher bleibt: Transportunternehmen (Auswahl unter „Als Kurier“), Vor- und Nachname,
  * Passwortregeln + Auge, Einladungscode (nur mit BETA_CODE), Zustimmung, Datenschutz-Link, „Es fehlt noch …“.
  */
 import { useState } from 'react';
@@ -16,23 +16,23 @@ import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { useFees } from '@/lib/fees';
 import { C, F } from '@/lib/theme';
-import { useSession } from '@/lib/session';
-import { ApiError, get } from '@/lib/api';
+import { homePath, useSession } from '@/lib/session';
+import { ApiError, get, type Me } from '@/lib/api';
 import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
-import { Soon } from '@/components/Soon';
 import { Logo } from '@/components/Start';
 
-type Kind = 'customer' | 'driver' | 'company';
+type Kind = 'customer' | 'driver' | 'company' | 'shop';
 const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
 const HEAD_KURIER = require('@/assets/images/brand/register-kurier.jpg');
-const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen' };
+const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen', shop: 'Zeig dein Geschäft in deiner Region' };
 const PERKS: Record<Kind, { title: string; lines: string[] }> = {
   customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Angebote von Kurieren aus deiner Region', 'Übergabe mit Code und Fotos'] },
   driver: { title: 'Deine Vorteile als Kurier', lines: ['Flexible Aufträge in deiner Nähe', 'Zu Fuß, mit dem Rad oder dem Auto', 'Preise selbst festlegen', 'Ablehnen jederzeit ohne Nachteile'] },
   company: { title: 'Deine Vorteile als Unternehmen', lines: ['Aufträge in deinem Gebiet', 'Kuriere per Einladungscode ins Team holen', 'Preise selbst festlegen', 'Auszahlung über BringMove'] },
+  shop: { title: 'Deine Vorteile als Geschäft', lines: ['Eigener Bereich, getrennt von deinem privaten Konto', 'Profil mit Öffnungszeiten und Adresse', 'Artikel zeigen, wenn du möchtest', 'Der Einstieg ist kostenlos'] },
 };
 const STEPS: Record<'driver' | 'company', string[]> = {
   driver: ['Konto', 'Angaben & Unterlagen', 'Prüfung', 'Startklar'],
@@ -95,16 +95,16 @@ function Steps({ labels }: { labels: string[] }) {
 }
 
 function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
-  const opts: { k: Kind; label: string; icon: IconName }[] = [{ k: 'customer', label: 'Als Kunde', icon: 'user' }, { k: 'driver', label: 'Als Kurier', icon: 'car' }];
+  const opts: { k: Kind; label: string; icon: IconName }[] = [{ k: 'customer', label: 'Als Kunde', icon: 'user' }, { k: 'driver', label: 'Als Kurier', icon: 'car' }, { k: 'shop', label: 'Als Geschäft', icon: 'store' }];
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: '#fff', shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
       {opts.map(o => {
-        const on = kind === o.k;
+        const on = kind === o.k || (o.k === 'driver' && kind === 'company');
         return (
-          <Pressable key={o.k} onPress={() => onPick(o.k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
-            style={{ flex: 1, height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: on ? C.blue : 'transparent' }}>
-            <Icon name={o.icon} size={23} color={on ? '#fff' : C.navy} />
-            <T w="semibold" size={16.5} color={on ? '#fff' : C.navy}>{o.label}</T>
+          <Pressable key={o.k} onPress={() => { if (!on) onPick(o.k); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
+            style={{ flex: 1, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.blue : 'transparent' }}>
+            <Icon name={o.icon} size={22} color={on ? '#fff' : C.navy} />
+            <T w="semibold" size={14.5} numberOfLines={1} color={on ? '#fff' : C.navy}>{o.label}</T>
           </Pressable>
         );
       })}
@@ -119,15 +119,15 @@ export default function Register() {
   const termsLive = useTermsLive();
   // Mit Google: kommt vom Login (takePendingGoogle) oder vom Knopf hier – dann ohne E-Mail/Passwort
   const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
-  const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' ? params.role : 'customer');
+  const [kind, setKind] = useState<Kind>(params.role === 'driver' || params.role === 'company' || params.role === 'shop' ? params.role : 'customer');
   const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '', password2: '' });
   const [terms, setTerms] = useState(false);
-  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean; contactGate?: boolean }>('/meta'), staleTime: 3600_000 });
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean; contactGate?: boolean; shopSignup?: boolean }>('/meta'), staleTime: 3600_000 });
   const gate = !!meta.data?.contactGate; // E-Mail und Handynummer müssen vor dem ersten Öffnen der App bestätigt sein
   const beta = !!meta.data?.beta; const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
-  const company = kind === 'company';
+  const company = kind === 'company', shop = kind === 'shop';
   // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Jetzt registrieren“ / „Weiter“
   const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
@@ -147,21 +147,22 @@ export default function Register() {
       const me = gs ? await (gs.provider === 'apple' ? apple : google)(gs.credential, data) : await register({ ...data, email, password });
       const ready = kind === 'customer' && 'contactCheck' in me && me.contactCheck === false; // Demo ohne Bestätigung
       const gated = 'contactOpen' in me && !!me.contactOpen; // Eingangssperre sagt selbst, wie es weitergeht
-      if (!gated) showToast({ title: 'Konto erstellt', text: ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
-      router.replace(kind === 'customer' && (ready || gated) ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
+      if (!gated) showToast({ title: 'Konto erstellt', text: shop ? 'Jetzt kannst du dein Geschäft einrichten.' : ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
+      router.replace(shop ? '/shop' as any : kind === 'customer' && (ready || gated) ? '/customer' : kind === 'customer' ? '/customer/verify' : '/driver/onboarding');
     } catch (e) {
       if (e instanceof ApiError && e.code === 'beta_code') setCodeOpen(true);
       setNoPhone(e instanceof ApiError && e.code === 'phone');
-      setErr(!(e instanceof ApiError) ? 'Registrierung fehlgeschlagen.' : e.code === 'email_taken' && kind !== 'customer' ? `${e.message} Ist es ein Kundenkonto? Dann nimm für dein Kurierkonto eine andere E-Mail-Adresse.` : e.message);
+      setErr(!(e instanceof ApiError) ? 'Registrierung fehlgeschlagen.' : e.code === 'email_taken' && kind !== 'customer' && !shop ? `${e.message} Ist es ein Kundenkonto? Dann nimm für dein Kurierkonto eine andere E-Mail-Adresse.` : e.message);
     } finally { setBusy(false); }
   }
+  const other = (r: Me) => (shop && !r.shopAccount ? ' Für dein Geschäft brauchst du eine andere E-Mail-Adresse.' : '');
   async function withGoogle(credential: string) {
     setBusy(true); setErr(null);
     try {
       const r = await google(credential);
       if ('needsSignup' in r) { setGs({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
-      showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Google-Konto gibt es schon ein BringMove-Konto.' });
-      router.replace(r.role === 'driver' ? '/driver' : kind === 'customer' ? '/customer' : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
+      showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: `Zu deinem Google-Konto gibt es schon ein BringMove-Konto.${other(r)}` });
+      router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
   async function withApple({ credential, firstName, lastName }: AppleResult) {
@@ -169,11 +170,11 @@ export default function Register() {
     try {
       const r = await apple(credential, { firstName, lastName });
       if ('needsSignup' in r) { setGs({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); setF(x => ({ ...x, firstName: x.firstName || r.firstName, lastName: x.lastName || r.lastName })); return; }
-      showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: 'Zu deinem Apple-Konto gibt es schon ein BringMove-Konto.' });
-      router.replace(r.role === 'driver' ? '/driver' : kind === 'customer' ? '/customer' : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
+      showToast({ title: `Willkommen zurück, ${r.firstName}!`, text: `Zu deinem Apple-Konto gibt es schon ein BringMove-Konto.${other(r)}` });
+      router.replace(r.role === 'driver' || r.shopAccount || shop || kind === 'customer' ? homePath(r) : '/customer?kurier=1'); // Kurier gewählt, aber es ist ein Kundenkonto: erklären
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
-  const pro = kind === 'customer' ? null : kind;
+  const pro = kind === 'customer' || kind === 'shop' ? null : kind;
   const errOf = (k: string, msg: string) => (tried && missing.includes(k) ? msg : undefined);
   return (
     <Screen padded={false} gap={0} bg="#F6F8FD">
@@ -195,21 +196,26 @@ export default function Register() {
       {/* Weißes Feld über dem Bild */}
       <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
         <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <T size={13.5} color={C.muted}>Weitere Kontoarten:</T>
-          <Pressable onPress={() => setKind('company')} accessibilityRole="radio" accessibilityState={{ checked: company }} aria-checked={company} accessibilityLabel="Als Transportunternehmen"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: company ? C.blue : '#D5DEEF', backgroundColor: company ? C.soft : '#fff' }}>
-            <Icon name="truck" size={17} color={company ? C.blue : C.navy} /><T w="semibold" size={13.5} color={company ? C.blue : C.navy}>Transportunternehmen</T>
-          </Pressable>
-          <View accessibilityLabel="Geschäft oder Dienstleister – bald verfügbar" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, backgroundColor: C.greyBg }}>
-            <Icon name="store" size={17} color={C.greyText} /><T w="semibold" size={13.5} color={C.greyText}>Geschäft/Dienstleister</T><Soon />
+        {/* Kurier: allein oder als Firma (Wunsch Eigentümer 24.12.2026, vorher unter „Weitere Kontoarten“) */}
+        {pro && <View style={{ gap: 8 }}>
+          <T w="bold" size={17} color={C.navy}>Wie arbeitest du?</T>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
+            {([['driver', 'Einzelperson', 'user', 'Ich liefere selbst'], ['company', 'Transportfirma', 'truck', 'Auch Spedition oder Umzug']] as const).map(([k, label, icon, sub]) => {
+              const on = kind === k;
+              return <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Als ${label}`}
+                style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : '#E4EAF6', backgroundColor: on ? C.soft : '#fff' }}>
+                <Icon name={icon} size={22} color={on ? C.blue : C.navy} /><T w="semibold" size={15.5} color={on ? C.blue : C.navy}>{label}</T><T size={13} color={C.muted}>{sub}</T>
+              </Pressable>;
+            })}
           </View>
-        </View>
+        </View>}
 
         {pro && <View style={{ paddingVertical: 4 }}><Steps labels={STEPS[pro]} /></View>}
 
         {gs && <Info>{`Du registrierst dich mit deinem ${gs.provider === 'apple' ? 'Apple' : 'Google'}-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info>}
 
+        {shop && <Info>{`Nimm für dein Geschäft eine andere E-Mail-Adresse als für dein privates Konto. Deine Handynummer darf dieselbe sein.${meta.data?.shopSignup === false ? ' Im Moment sind Konten für Geschäfte nur für freigeschaltete E-Mail-Adressen möglich.' : ''}`}</Info>}
+        {shop && <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>}
         {company && <>
           <T w="bold" size={17} color={C.navy}>Unternehmen</T>
           <RegField icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" error={errOf('Firmenname', 'Bitte den Firmennamen angeben.')} />
@@ -220,7 +226,7 @@ export default function Register() {
           <RegField icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', 'Bitte Vornamen angeben.')} />
           <RegField icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', 'Bitte Nachnamen angeben.')} />
         </View>
-        {!gs && <RegField icon="mail" label={company ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
+        {!gs && <RegField icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
           error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
         <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
           hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
@@ -233,7 +239,7 @@ export default function Register() {
 
         {/* Vorteile */}
         <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
-          {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : <ShieldOk />}
+          {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : shop ? <Icon name="store" size={44} color={C.blue} /> : <ShieldOk />}
           <View style={{ flex: 1, gap: 4 }}>
             <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
             {PERKS[kind].lines.map(l => (direct && l === 'Auszahlung über BringMove' ? 'Kunden zahlen direkt an euch, ohne Abzug' : l)).map(l => <View key={l} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="check" size={17} color={C.navy} strokeWidth={2.6} /><T size={14.5} color={C.ink} style={{ flex: 1 }}>{l}</T></View>)}

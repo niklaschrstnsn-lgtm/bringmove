@@ -22,14 +22,14 @@ async function call(method: string, url: string, token?: string, payload?: any) 
   return { status: res.statusCode, body: res.json() };
 }
 let n = 0;
-async function user(first: string) {
-  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `abo${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${5000000 + n}` });
+async function user(first: string, role = 'customer') {
+  const r = await call('POST', '/auth/register', undefined, { role, email: `abo${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${5000000 + n}` });
   assert.equal(r.status, 200, JSON.stringify(r.body)); confirmContact(r.body.user.id); run('UPDATE users SET phone_verified = 1 WHERE id = ?', r.body.user.id);
   return { token: r.body.token as string, id: r.body.user.id as string };
 }
 const base = { name: 'Blumen Test', category: 'flowers', about: 'Frisch.', hours: { mo: [['09:00', '18:00']], sa: [['10:00', '14:00']] }, delivery: true };
 async function shop() {
-  const o = await user('Berta');
+  const o = await user('Berta', 'shop');
   await call('PUT', '/market/business', o.token, { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'laden@test.de', phone: '06151 1234567', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true });
   const r = await call('PUT', '/shop/mine', o.token, base); assert.equal(r.status, 200, JSON.stringify(r.body));
   run(`UPDATE business_sellers SET status = 'approved' WHERE user_id = ?`, o.id);

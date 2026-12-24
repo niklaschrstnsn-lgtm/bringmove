@@ -25,7 +25,7 @@ async function call(method: string, url: string, token?: string, payload?: any) 
 const page = (url: string, headers: Record<string, string> = {}) => app.inject({ url, headers });
 let n = 0;
 async function user(confirmed = true) {
-  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `local${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Lena', lastName: 'Test', phone: `0151 ${5000000 + n}` });
+  const r = await call('POST', '/auth/register', undefined, { role: 'shop', email: `local${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Lena', lastName: 'Test', phone: `0151 ${5000000 + n}` });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   if (confirmed) { confirmContact(r.body.user.id); run('UPDATE users SET phone_verified = 1 WHERE id = ?', r.body.user.id); }
   return { token: r.body.token as string, id: r.body.user.id as string };

@@ -39,8 +39,8 @@ async function register(role: string, first: string) {
   (await import('./fixtures.ts')).confirmContact(r.body.user.id);
   return { token: r.body.token as string, id: r.body.user.id as string };
 }
-async function customer() {
-  const c = await register('customer', 'Kim');
+async function customer(kind = 'customer') {
+  const c = await register(kind, 'Kim');
   const r = await call('POST', '/me/phone/send-code', c.token, {});
   await call('POST', '/me/phone/verify', c.token, { code: r.body.devCode });
   return c;
@@ -159,7 +159,7 @@ const admin = await login('dir-admin@test.de'), support = await login('dir-suppo
 /** Bezahlten Zeitraum ablaufen lassen (Beginn liegt wie im echten Betrieb vor dem Ende) */
 const expire = (sid: string) => { run('UPDATE shop_plan_payments SET period_start = period_start - ? WHERE shop_id = ?', 40 * DAY, sid); run('UPDATE shop_subscriptions SET ends_at = ? WHERE shop_id = ?', Date.now() - 1000, sid); };
 async function shop() {
-  const o = await customer();
+  const o = await customer('shop');
   await call('PUT', '/market/business', o.token, { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'Musterweg 1', zip: '64283', city: 'Darmstadt', email: 'laden@test.de', phone: '06151 1234567', representative: 'Berta Test, Inhaberin', smallBusiness: true, withdrawal: 'Widerrufsbelehrung '.repeat(8), confirm: true });
   const r = await call('PUT', '/shop/mine', o.token, { name: 'Blumen Test', category: 'flowers', about: 'Frisch.', hours: { mo: [['09:00', '18:00']] }, delivery: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));

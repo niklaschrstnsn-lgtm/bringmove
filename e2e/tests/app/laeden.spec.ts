@@ -12,14 +12,14 @@ async function accounts(page: Page) {
       return r.body;
     };
     const tag = String(Date.now()).slice(-6);
-    const account = async (first: string, k: number) => {
+    const account = async (first: string, k: number, role = 'customer') => {
       const email = `${first.toLowerCase()}${tag}@e2e.test`;
-      const { token, user } = await R('POST', '/auth/register', undefined, { role: 'customer', firstName: first, lastName: 'Test', email, password: PASSWORD, acceptTerms: true, phone: `0151 6${tag}${k}` });
+      const { token, user } = await R('POST', '/auth/register', undefined, { role, firstName: first, lastName: 'Test', email, password: PASSWORD, acceptTerms: true, phone: `0151 6${tag}${k}` });
       const { devCode } = await R('POST', '/me/phone/send-code', token, {}); await R('POST', '/me/phone/verify', token, { code: devCode });
       const { devToken } = await R('POST', '/me/email/send-verification', token, {}); await R('POST', '/auth/email/verify', undefined, { token: devToken });
       return { email, token, id: user.id };
     };
-    const shop = await account('Berta', 1), kunde = await account('Kim', 2);
+    const shop = await account('Berta', 1, 'shop'), kunde = await account('Kim', 2);
     await R('PUT', '/market/business', shop.token, { name: 'Blumen Test', legalForm: 'Einzelunternehmen', street: 'Testweg 3', zip: '64283', city: 'Darmstadt', email: 'laden@e2e.test', phone: '06151 654321',
       representative: 'Berta Test (Inhaberin)', registerCourt: '', registerNo: '', vatId: '', smallBusiness: true, withdrawal: 'Widerrufsbelehrung: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.', confirm: true });
     return { shop, kunde };
@@ -39,21 +39,32 @@ async function as(page: Page, token: string) {
   await btn(page, 'Läden in deiner Nähe').click();
 }
 
+/** Laden-Konto: landet direkt im eigenen Bereich mit eigener Leiste */
+async function asShop(page: Page, token: string) {
+  await page.waitForTimeout(500);
+  await page.evaluate(t => localStorage.setItem('bringmove.token', t), token);
+  await page.goto('/');
+  await expect(tab(page, 'Mein Laden')).toBeVisible();
+}
+const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).filter({ visible: true }).last();
+
 test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern lassen', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   const { shop, kunde } = await accounts(page);
   await login(page, shop.email);
-  await btn(page, 'Läden in deiner Nähe').click();
-  await btn(page, /Mein Laden/).click();
+  // Eigener Bereich mit eigener Leiste, ohne Kundenfunktionen
+  await expect(tab(page, 'Reservierungen')).toBeVisible(); await expect(page.getByRole('button', { name: /^Anfragen/ })).toHaveCount(0);
+  await page.evaluate(() => { history.pushState(null, '', '/customer/orders'); dispatchEvent(new PopStateEvent('popstate')); }); await expect(page).toHaveURL(/\/shop$/); await expect(tab(page, 'Mein Laden')).toBeVisible();
   await expect(text(page, /prüft noch deine Angaben/)).toBeVisible();
+  await btn(page, 'Laden anlegen').click();
   await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Pflanzen').click();
   await fill(page, 'Über den Laden', 'Frische Sträuße.'); await fill(page, 'Webseite (freiwillig)', 'https://www.blumen-test.example');
   await page.getByRole('switch', { name: 'Montag geöffnet' }).click();
   await btn(page, 'Mittagspause hinzufügen').click();
   await expect(page.getByLabel('Von (2)').filter({ visible: true })).toHaveValue('14:00');
   await btn(page, 'Laden anlegen').click();
-  await btn(page, 'Artikel').click(); await btn(page, 'Artikel hinzufügen').click();
+  await btn(page, 'Artikel zeigen (freiwillig)').click(); await btn(page, 'Artikel hinzufügen').click();
   await withPhoto(page, () => btn(page, 'Foto hinzufügen').click());
   await expect(btn(page, 'Foto ändern')).toBeVisible();
   await fill(page, 'Name', 'Rosenstrauß'); await fill(page, 'Preis (leer = auf Anfrage)', '24,90'); await fill(page, 'Abteilung (freiwillig)', 'Sträuße');
@@ -80,21 +91,20 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await page.waitForTimeout(300);
 
   // Laden (mit Plus) veröffentlicht eine Neuigkeit und antwortet; der Follower bekommt eine Mitteilung
-  await as(page, shop.token);
-  await btn(page, /Mein Laden/).click();
-  await btn(page, 'Neues').click(); await expect(text(page, /gibt es mit Plus/)).toBeVisible();
-  await grant(page, 'plus', shop.token); await as(page, shop.token); await btn(page, /Mein Laden/).click();
-  await btn(page, 'Neues').click(); await fill(page, 'Was gibt es Neues?', 'Heute frische Tulpen.');
+  await asShop(page, shop.token); await tab(page, 'Artikel').click();
+  await btn(page, 'Neuigkeiten').click(); await expect(text(page, /gibt es mit Plus/)).toBeVisible();
+  await grant(page, 'plus', shop.token); await asShop(page, shop.token); await tab(page, 'Artikel').click();
+  await btn(page, 'Neuigkeiten').click(); await fill(page, 'Was gibt es Neues?', 'Heute frische Tulpen.');
   await btn(page, 'Veröffentlichen').click();
   await expect(text(page, 'Noch 3 von 4 in 30 Tagen.')).toBeVisible();
-  await btn(page, 'Laden ansehen').click(); await btn(page, 'Bewertungen').click();
+  await tab(page, 'Start').click(); await btn(page, 'Laden ansehen').click(); await btn(page, 'Bewertungen').click();
   await btn(page, 'Antworten').click(); await fill(page, 'Deine Antwort', 'Danke dir!'); await btn(page, 'Antwort veröffentlichen').click();
   await expect(text(page, 'Danke dir!')).toBeVisible();
   const news = await page.evaluate(async t => { const r = await (globalThis as any).BringMoveDemo.request('GET', '/api/notifications', { Authorization: 'Bearer ' + t }); return JSON.stringify(r.body); }, kunde.token);
   expect(news).toContain('Neues von Blumen Test'); expect(news).toContain('Blumen Test hat geantwortet');
 
-  // Laden löschen: erst nach der Rückfrage, danach beginnt „Mein Laden“ von vorn
-  await as(page, shop.token); await btn(page, /Mein Laden/).click();
+  // Laden löschen: erst nach der Rückfrage, danach beginnt es von vorn
+  await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); await btn(page, 'Profil und Öffnungszeiten').click();
   await btn(page, 'Laden löschen').click(); await btn(page, 'Behalten').click();
   await btn(page, 'Laden löschen').click(); await btn(page, 'Endgültig löschen').click();
   await expect(btn(page, 'Laden anlegen')).toBeVisible();
@@ -112,7 +122,7 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
     await R('PUT', '/shop/mine', { name: 'Blumen Test', category: 'flowers', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true });
     await R('POST', '/shop/articles', { name: 'Rosenstrauß', price: 24.9 });
   }, shop.token);
-  const more = async () => { await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, 'Mehr').click(); };
+  const more = async () => { await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); };
 
   // Tarife ansehen und Plus testweise buchen
   await more();
@@ -152,7 +162,7 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
   await expect(text(page, '2 × Rosenstrauß')).toBeVisible(); await expect(text(page, 'Wartet auf den Laden')).toBeVisible();
   await page.waitForTimeout(500);
 
-  await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, '1 neue Reservierung').click();
+  await asShop(page, shop.token); await expect(tab(page, 'Reservierungen, 1 neu')).toBeVisible(); await btn(page, '1 neue Reservierung').click();
   await expect(text(page, /Kim T\./)).toBeVisible(); await btn(page, 'Liegt bereit').click();
   await expect(text(page, /Abholen bis/)).toBeVisible(); await btn(page, 'Abgeholt').click();
   await expect(text(page, 'Keine offenen Reservierungen')).toBeVisible();
@@ -180,7 +190,7 @@ test('Abo per Überweisung: bestellen, Bankdaten, zurückziehen, nach Geldeingan
     const r = await (globalThis as any).BringMoveDemo.request(m, '/api' + u, t ? { Authorization: 'Bearer ' + t } : { 'x-admin-key': 'e2e-schluessel' }, b); if (r.status >= 300) throw new Error(`${m} ${u} ${r.status} ${JSON.stringify(r.body)}`); return r.body;
   }, [m, u, b, token] as const);
   await api('PUT', '/shop/mine', { name: 'Blumen Test', category: 'flowers', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true }, shop.token);
-  const plan = async () => { await as(page, shop.token); await btn(page, /Mein Laden/).click(); await btn(page, 'Mehr').click(); await btn(page, 'Dein Abo').click(); };
+  const plan = async () => { await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); await btn(page, 'Dein Abo').click(); };
   const order = async () => {
     await btn(page, 'Plus wählen').click();
     await expect(text(page, 'Zu überweisen')).toBeVisible(); await expect(text(page, /Danach endet es von selbst/)).toBeVisible();
@@ -219,10 +229,9 @@ test('Demo: Angaben zum Geschäft sind sofort frei, der Laden ist ohne Konsole z
   const errors = watchErrors(page);
   await open(page, { autoBusiness: true });
   const { kunde } = await accounts(page);
-  await register(page, 'customer', { first: 'Lena', last: 'Laden', email: email('demoladen') });
+  await register(page, 'shop', { first: 'Lena', last: 'Laden', email: email('demoladen'), phone: '0151 77776666' });
   await verifyCustomer(page, '0151 77776666');
-  await btn(page, 'Läden in deiner Nähe').click();
-  await btn(page, /Mein Laden/).click();
+  await btn(page, 'Laden anlegen').or(tab(page, 'Artikel')).last().click();
   await expect(text(page, /In der Demo sind sie sofort freigegeben/)).toBeVisible();
   await btn(page, 'Angaben zum Geschäft machen').click();
   await fill(page, 'Firma', 'Lenas Laden');
@@ -238,8 +247,9 @@ test('Demo: Angaben zum Geschäft sind sofort frei, der Laden ist ohne Konsole z
   await expect(page.getByText('Freigegeben', { exact: true }).filter({ visible: true })).toBeVisible();
 
   const own = await page.evaluate(() => localStorage.getItem('bringmove.token')) as string;
-  await as(page, own); await btn(page, /Mein Laden/).click();
+  await asShop(page, own);
   await expect(text(page, /prüft noch deine Angaben/)).toHaveCount(0);
+  await btn(page, 'Laden anlegen').click();
   await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Pflanzen').click();
   await btn(page, 'Laden anlegen').click();
   await expect(btn(page, 'Laden ansehen')).toBeVisible();
@@ -247,5 +257,25 @@ test('Demo: Angaben zum Geschäft sind sofort frei, der Laden ist ohne Konsole z
   await as(page, kunde.token);
   await btn(page, 'Laden Lenas Laden').click();
   await expect(text(page, 'Lenas Laden')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Kundenkonto: kein „Mein Laden“ im Profil, neuer Laden nur mit eigenem Konto, alter Laden bleibt erreichbar', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  const { kunde } = await accounts(page);
+  await login(page, kunde.email);
+  await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
+  await expect(btn(page, 'Läden aus der Region')).toBeVisible(); await expect(page.getByRole('button', { name: 'Mein Laden' })).toHaveCount(0);
+  await btn(page, 'Läden aus der Region').click(); await btn(page, /Du hast ein Geschäft/).click();
+  await expect(text(page, 'Eigenes Konto für dein Geschäft')).toBeVisible(); await expect(btn(page, /Code eingeben/)).toBeVisible();
+  await btn(page, 'Abmelden und Geschäft registrieren').click();
+  await expect(page.getByRole('radio', { name: 'Als Geschäft' }).filter({ visible: true }).last()).toHaveAttribute('aria-checked', 'true');
+
+  // Laden aus der Zeit vor dem eigenen Zugang
+  await page.evaluate(([id]) => (globalThis as any).__BM_DB.run(`INSERT INTO shops (id, owner_id, name, category, description, street, zip, city, hours, delivery, status, created_at, updated_at) VALUES ('sh_alt', ?, 'Alter Laden', 'other', '', 'Testweg 1', '64283', 'Darmstadt', '{}', 0, 'active', 1, 1)`, [id]), [kunde.id]);
+  await page.evaluate(t => (globalThis as any).BringMoveDemo.request('GET', '/api/notifications', { Authorization: 'Bearer ' + t }), kunde.token);
+  await as(page, kunde.token); await btn(page, /Mein Laden/).click();
+  await expect(page.getByLabel('Name des Ladens').filter({ visible: true }).last()).toHaveValue('Alter Laden');
   expect(errors).toEqual([]);
 });

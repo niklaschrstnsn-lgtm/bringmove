@@ -23,6 +23,7 @@ import { uploadUrl } from './orders.ts';
 import { notify } from './messaging.ts';
 import { hitsFor, recordHit, throttle } from './ratelimit.ts';
 import { audit, requireStaff } from './staff.ts';
+import { requireShopAccount } from './shopaccount.ts';
 import { DAYS, image, openState, parseHours } from './shops.ts';
 import { BRANCHES, FONTS, LAYOUTS, LIMITS, MIN_INDEX, PALETTES, SECTIONS, TOPICS, orderOf, type FontId, type LayoutId, type Palette, type SectionId } from './localdesign.ts';
 import { SOCIAL, renderNote, renderOverview, renderSite, type Card, type Ctx, type Doc, type Overview, type SocialId } from './localpage.ts';
@@ -254,7 +255,7 @@ export function registerLocalRoutes(app: FastifyInstance) {
   /* Eigene Seite */
   app.get('/api/local/mine', async req => mineOut(need(req)));
   app.post('/api/local/mine', async req => {
-    const uid = need(req), b = B(req); if (own(uid)) fail(409, 'exists', 'Du hast schon eine Webseite.');
+    const uid = need(req), b = B(req); if (own(uid)) fail(409, 'exists', 'Du hast schon eine Webseite.'); requireShopAccount(uid, 'eine Webseite');
     const branch = str(b, 'branch', { max: 20 }); if (!Object.hasOwn(BRANCHES, branch)) fail(400, 'validation', 'Bitte wähle eine Branche.');
     const p = placeInfo(str(b, 'zip', { max: 5 })); if (!p.known) fail(400, 'validation', 'Diese Postleitzahl kennen wir nicht.');
     create(uid, known(uid, emptyDoc(branch, line(str(b, 'name', { min: 2, max: 60 }), 60), p.zip, p.town ?? '')));
@@ -284,7 +285,7 @@ export function registerLocalRoutes(app: FastifyInstance) {
   /** Testseite „Blumenhaus Müller“ zum Ausprobieren: nur Demo und Entwicklung, immer als Testseite gekennzeichnet und nie im Google-Index */
   app.post('/api/local/sample', async req => {
     const uid = need(req); if (!config.dev) fail(404, 'not_found', 'Nicht gefunden.');
-    if (own(uid)) fail(409, 'exists', 'Du hast schon eine Webseite.');
+    if (own(uid)) fail(409, 'exists', 'Du hast schon eine Webseite.'); requireShopAccount(uid, 'eine Webseite');
     tx(() => {
       const ids: Record<string, string> = {};
       for (const f of sampleFiles) { const from = resolve('demo/beispiel', f.replace('beispiel-', '')), to = resolve(config.uploadDir, f); if (existsSync(from) && !existsSync(to)) copyFileSync(from, to);

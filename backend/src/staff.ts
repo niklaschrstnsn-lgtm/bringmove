@@ -1,6 +1,7 @@
 /* Support-Konsole: Mitarbeiter-Anmeldung, Rollen & Rechte, Tickets, interne Notizen, Support-Chat, Prüfungen, Audit-Protokoll.
  * Mitarbeiter sind Konten mit users.role = 'admin' und einem Eintrag in `staff` (Rolle). Kunden- und Fahrerkonten haben hier nie Zugriff.
  * Oberfläche: backend/console/ (ausgeliefert unter /console/). */
+import { isShopAccount, phoneOf } from './shopaccount.ts';
 import { openHandover, answerHandover } from './supportbot.ts';
 import { endSharingOf } from './location.ts';
 import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
@@ -315,7 +316,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
       payouts: perms.includes('payouts.manage') ? { requested: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`) } : null,
       market: { review: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), reports: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open' AND target_type = 'item'`),
         orderReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'order'`), userReports: n(`SELECT COUNT(DISTINCT target_id) n FROM reports WHERE status = 'open' AND target_type = 'user'`), disputes: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), businesses: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), active: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, now()) },
-      users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
+      users: { customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND id NOT IN (SELECT user_id FROM shop_accounts) AND deleted_at IS NULL`), drivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND deleted_at IS NULL`) },
     };
   });
 
@@ -344,7 +345,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const o = c!.order_id ? one('SELECT * FROM orders WHERE id = ?', c!.order_id) : null;
     return {
       ...ticketRow(c), description: c!.description, question: c!.question, answer: c!.answer,
-      user: { id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, phone: contact ? u.phone : maskPhone(u.phone), since: u.created_at },
+      user: { id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, phone: contact ? phoneOf(u) : maskPhone(phoneOf(u)), since: u.created_at },
       order: o ? orderSummary(o) : null,
       photos: all('SELECT u.file FROM case_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.case_id = ?', c!.id).map(r => `${config.publicUrl}/uploads/${r.file}`),
       history: all('SELECT text, created_at at FROM case_events WHERE case_id = ? ORDER BY id', c!.id),
@@ -431,12 +432,12 @@ export function registerStaffRoutes(app: FastifyInstance) {
   /* ===== Nutzer ===== */
   app.get('/api/staff/users', async req => {
     requireStaff(req, 'users.read'); const q = String(Q(req).q ?? '').trim().slice(0, 60);
-    const role = ['customer', 'driver'].includes(Q(req).role) ? Q(req).role : null;
+    const role = ['customer', 'driver', 'shop'].includes(Q(req).role) ? Q(req).role : null;
     const l = `%${q}%`;
-    return all(`SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.identity_status, u.phone_verified, u.created_at, u.deleted_at, u.blocked_at, d.verification
-      FROM users u LEFT JOIN drivers d ON d.user_id = u.id WHERE u.role != 'admin' ${role ? 'AND u.role = ?' : ''} AND (? = '' OR u.email LIKE ? OR u.first_name || ' ' || u.last_name LIKE ? OR u.id = ?)
-      ORDER BY u.created_at DESC LIMIT 100`, ...(role ? [role] : []), q, l, l, q)
-      .map(u => ({ id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, identity: u.identity_status, phoneVerified: !!u.phone_verified, driverVerification: u.verification ?? null, createdAt: u.created_at, deleted: !!u.deleted_at, blocked: !!u.blocked_at }));
+    return all(`SELECT u.id, u.role, u.email, u.first_name, u.last_name, u.identity_status, u.phone_verified, u.created_at, u.deleted_at, u.blocked_at, d.verification, sa.user_id shop_account
+      FROM users u LEFT JOIN drivers d ON d.user_id = u.id LEFT JOIN shop_accounts sa ON sa.user_id = u.id WHERE u.role != 'admin' ${role === 'shop' ? 'AND sa.user_id IS NOT NULL' : role ? 'AND u.role = ? AND sa.user_id IS NULL' : ''} AND (? = '' OR u.email LIKE ? OR u.first_name || ' ' || u.last_name LIKE ? OR u.id = ?)
+      ORDER BY u.created_at DESC LIMIT 100`, ...(role && role !== 'shop' ? [role] : []), q, l, l, q)
+      .map(u => ({ id: u.id, role: u.role, shopAccount: !!u.shop_account, name: `${u.first_name} ${u.last_name}`, email: u.email, identity: u.identity_status, phoneVerified: !!u.phone_verified, driverVerification: u.verification ?? null, createdAt: u.created_at, deleted: !!u.deleted_at, blocked: !!u.blocked_at }));
   });
   /* Kuriere auf einen Blick: online zuerst, dann zuletzt aktiv. Nur Stand und Kennzahlen – keine Position, kein Standort. */
   app.get('/api/staff/couriers', async req => {
@@ -464,7 +465,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const contact = permissionsOf(s.role).includes('contact.read');
     audit(s, 'Nutzerprofil angesehen', uid, null);
     return {
-      id: u!.id, role: u!.role, name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? u!.phone : maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
+      id: u!.id, role: u!.role, shopAccount: isShopAccount(uid), name: `${u!.first_name} ${u!.last_name}`, email: u!.email, emailVerified: !!u!.email_verified, phone: contact ? phoneOf(u!) : maskPhone(phoneOf(u!)), phoneVerified: !!u!.phone_verified,
       identity: u!.identity_status, birthDate: contact ? u!.birth_date : null, createdAt: u!.created_at, deleted: !!u!.deleted_at,
       blocked: u!.blocked_at ? { at: u!.blocked_at, reason: u!.blocked_reason } : null,
       identityRequest: identityRequestOut(uid),
@@ -623,7 +624,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
         expired: n(`SELECT COUNT(*) n FROM orders WHERE status = 'expired' AND created_at >= ?`, since),
         offersPerOrder: offers.o ? Math.round(offers.n / offers.o * 10) / 10 : null,
         avgRating: rating.avg, ratings: rating.n,
-        newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND created_at >= ?`, since),
+        newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND id NOT IN (SELECT user_id FROM shop_accounts) AND created_at >= ?`, since),
         newDrivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND created_at >= ?`, since),
         activeDrivers: n(`SELECT COUNT(DISTINCT driver_id) n FROM orders WHERE status = 'delivered' AND delivered_at >= ?`, since),
         tickets: n('SELECT COUNT(*) n FROM cases WHERE created_at >= ?', since),

@@ -111,6 +111,9 @@ export function RegisterCards() {
       <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'company' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
         <Icon name="truck" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Spedition, Kurier oder Umzugsfirma? Hier registrieren</T>
       </Pressable>
+      <Pressable onPress={() => router.push({ pathname: '/register', params: { role: 'shop' } })} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
+        <Icon name="store" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue} style={{ flexShrink: 1 }}>Laden oder Geschäft? Hier registrieren</T>
+      </Pressable>
     </View>
   );
 }
@@ -201,6 +204,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(marketLive() ? [item('tag', 'Marktplatz', () => router.push('/market'))] : []), ...(shopsLive() ? [item('store', 'Läden in deiner Nähe', () => router.push('/shops' as any))] : []), item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Kurier registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
+    item('store', 'Als Geschäft registrieren', () => router.push({ pathname: '/register', params: { role: 'shop' } })),
     item('truck', 'Als Unternehmen registrieren', () => router.push({ pathname: '/register', params: { role: 'company' } })),
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz & meine Daten', () => router.push('/privacy')),
   ];

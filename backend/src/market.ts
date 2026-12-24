@@ -22,6 +22,7 @@ import { config } from './config.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { all, one, run, tx, id, now, type Row } from './db.ts';
 import { fail, str, street, zipServiced, areaState, place, DISTRICTS, SIZES, PRICE_HINT, km, money, shortName, normPhone } from './domain.ts';
+import { assertPrivateAccount, phoneOf } from './shopaccount.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { requireTerms, phoneExempt } from './terms.ts';
 import { notify, postMessage } from './messaging.ts';
@@ -600,11 +601,11 @@ export function transportFor(pid: string, uid: string) {
   if (!p.pickup_street) fail(409, 'pickup_missing', 'Der Verkäufer hat die Abholadresse noch nicht freigegeben. Wir sagen dir Bescheid.');
   if (activeTransport(p)) fail(409, 'exists', 'Für diesen Kauf ist schon ein Transport gebucht.');
   const i = one('SELECT * FROM items WHERE id = ?', p.item_id)!;
-  const s = one('SELECT first_name, last_name, phone FROM users WHERE id = ?', p.seller_id)!;
+  const s = one('SELECT id, first_name, last_name, phone FROM users WHERE id = ?', p.seller_id)!;
   return {
     title: i.title.slice(0, 80), category: TRANSPORT_CAT[i.category] ?? 'Sonstiges', size: i.size, value: String(p.price_cents / 100),
     pickupStreet: p.pickup_street, pickupZip: i.zip, pickupFloor: p.pickup_floor ?? 0, pickupElevator: !!p.pickup_elevator,
-    sellerName: s.last_name, sellerPhone: s.phone ? normPhone(s.phone) : '',
+    sellerName: s.last_name, sellerPhone: phoneOf(s) ? normPhone(phoneOf(s)!) : '',
   };
 }
 export function linkTransport(pid: string, orderId: string, slotEnd: number) {
@@ -1038,7 +1039,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
 
   /* Kaufanfrage (private Zahlung) */
   app.post('/api/market/items/:iid/buy', async req => {
-    const a = requireAuth(req); requireTerms(a.userId); assertIdentity(a.userId); requirePhone(a.userId, 'Kaufanfragen zu senden');
+    const a = requireAuth(req); assertPrivateAccount(a.userId); requireTerms(a.userId); assertIdentity(a.userId); requirePhone(a.userId, 'Kaufanfragen zu senden');
     throttle('buyday:' + a.userId, 30, 24 * 60 * 60_000, 'Du hast heute schon sehr viele Kaufanfragen gesendet. Morgen geht es weiter.');
     const i = getItem(P(req).iid)!, b = B(req);
     if (i.seller_id === a.userId) fail(400, 'own_item', 'Das ist dein eigenes Inserat.');

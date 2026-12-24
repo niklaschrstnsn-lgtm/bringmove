@@ -7,6 +7,7 @@ import { Badge } from '@/components/ItemCard';
 import { Impressum } from '@/components/BusinessInfo';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
+import { useSession } from '@/lib/session';
 import { LEGAL_FORMS } from '@/lib/company';
 import { get, put, type BusinessOwn } from '@/lib/api';
 import { dmy } from '@/lib/format';
@@ -24,11 +25,11 @@ function toForm(d: BusinessOwn): Form {
 
 function Editor({ data, onDone }: { data: BusinessOwn; onDone: () => void }) {
   const [f, setF] = useState<Form>(() => toForm(data));
-  const { run, busy, error } = useAction();
+  const { run, busy, error } = useAction(), shop = !!useSession().me?.shopAccount;
   const set = (k: keyof Form) => (v: any) => setF(x => ({ ...x, [k]: v }));
-  const save = async () => { if (await run(() => put('/market/business', f), { title: 'Zur Prüfung gesendet', text: 'Wir melden uns, sobald das Team dein Händlerprofil geprüft hat.' })) onDone(); };
+  const save = async () => { if (await run(() => put('/market/business', f), { title: 'Zur Prüfung gesendet', text: 'Wir melden uns, sobald das Team deine Angaben geprüft hat.' })) onDone(); };
   return <>
-    <Info>Wer regelmäßig oder mit Gewinnabsicht verkauft, handelt gewerblich und muss Pflichtangaben machen. Nach der Prüfung erscheinen deine Inserate mit „Händler“, Impressum und Widerrufsbelehrung.</Info>
+    <Info>{shop ? 'Diese Angaben stehen im Impressum deines Ladens. Unser Team prüft sie, danach ist dein Laden sichtbar.' : 'Wer regelmäßig oder mit Gewinnabsicht verkauft, handelt gewerblich und muss Pflichtangaben machen. Nach der Prüfung erscheinen deine Inserate mit „Händler“, Impressum und Widerrufsbelehrung.'}</Info>
     <Field label="Firma" value={f.name} onChangeText={set('name')} />
     <Select label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(l => ({ value: l, label: l }))} />
     <Field label="Straße und Hausnummer" value={f.street} onChangeText={set('street')} />
@@ -50,7 +51,8 @@ function Editor({ data, onDone }: { data: BusinessOwn; onDone: () => void }) {
 export default function BusinessScreen() {
   const q = useQuery({ queryKey: ['market-business'], queryFn: () => get<BusinessOwn>('/market/business') });
   const [editing, setEditing] = useState(false);
-  const header = <HeaderSub title="Händlerprofil" />;
+  const shop = !!useSession().me?.shopAccount;
+  const header = <HeaderSub title={shop ? 'Angaben zum Geschäft' : 'Händlerprofil'} />;
   if (q.isError) return <Screen header={header}><Empty icon="alert" title="Nicht verfügbar" text={q.error instanceof Error ? q.error.message : 'Bitte versuche es später erneut.'} /></Screen>;
   if (!q.data) return <Screen header={header}><Loading /></Screen>;
   const d = q.data;
@@ -59,9 +61,9 @@ export default function BusinessScreen() {
     <Screen header={header} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T w="bold" size={18} color={C.navy}>Status</T>
         <Badge label={d.statusLabel ?? ''} tone={d.status === 'approved' ? 'green' : d.status === 'rejected' ? 'orange' : 'blue'} /></View>
-      {d.status === 'pending' && <Info>Unser Team prüft deine Angaben{d.submittedAt ? ` (eingereicht am ${dmy(d.submittedAt)})` : ''}. Bis dahin erscheinen neue Inserate als Privatverkauf.</Info>}
+      {d.status === 'pending' && <Info>Unser Team prüft deine Angaben{d.submittedAt ? ` (eingereicht am ${dmy(d.submittedAt)})` : ''}. {shop ? 'Bis dahin ist dein Laden noch nicht sichtbar, du kannst aber alles vorbereiten.' : 'Bis dahin erscheinen neue Inserate als Privatverkauf.'}</Info>}
       {d.status === 'rejected' && <Info icon="alert">Abgelehnt: {d.rejectReason}{'\n'}Bitte korrigiere deine Angaben und sende sie erneut.</Info>}
-      {d.status === 'approved' && <Info>Deine Inserate erscheinen als „Händler“ mit diesen Angaben.</Info>}
+      {d.status === 'approved' && <Info>{shop ? 'Diese Angaben stehen im Impressum deines Ladens.' : 'Deine Inserate erscheinen als „Händler“ mit diesen Angaben.'}</Info>}
       {d.profile && <Impressum b={d.profile} />}
       <Button label="Angaben ändern" kind="outline" onPress={() => setEditing(true)} />
       {d.status === 'approved' && <T size={13.5} color={C.muted}>Änderungen werden erneut geprüft.</T>}

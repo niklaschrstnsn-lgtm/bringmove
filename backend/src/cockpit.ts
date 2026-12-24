@@ -36,7 +36,7 @@ function period(since: number) {
     cancelled: n(`SELECT COUNT(*) n FROM orders WHERE status = 'cancelled' AND cancelled_at >= ?`, since),
     earningsCents: (d.earn as number) + marketFees + promotions + plans, planCents: plans, marketFeeCents: marketFees, promotionCents: promotions,
     refundCents: Math.round(refundStats(since).amount * 100),
-    newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND created_at >= ?`, since),
+    newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND id NOT IN (SELECT user_id FROM shop_accounts) AND created_at >= ?`, since),
     newDrivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND created_at >= ?`, since),
     purchases: n('SELECT COUNT(*) n FROM purchases WHERE created_at >= ?', since),
     newItems: n('SELECT COUNT(*) n FROM items WHERE created_at >= ?', since),
@@ -106,7 +106,7 @@ export function cockpit(perms: string[], userId: string | null = null) {
     },
     direct: config.directPay,
     totals: {
-      customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`),
+      customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND id NOT IN (SELECT user_id FROM shop_accounts) AND deleted_at IS NULL`),
       drivers: n(`SELECT COUNT(*) n FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.verification = 'verified' AND u.deleted_at IS NULL`),
       waitlist: n('SELECT COUNT(*) n FROM waitlist'),
     },

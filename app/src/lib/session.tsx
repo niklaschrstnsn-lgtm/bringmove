@@ -47,6 +47,9 @@ if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
 }
 
+/** Startseite je Konto: Kunde, Kurier oder Geschäft */
+export const homePath = (me: Pick<Me, 'role' | 'shopAccount'>) => (me.role === 'driver' ? '/driver' : me.shopAccount ? '/shop' : '/customer') as any;
+
 /** Marktplatz: angemeldet als Tab in der unteren Leiste, sonst als eigene Seite */
 export const marketPath = (me?: Me | null) => me?.role === 'customer' ? '/customer/market' : me?.role === 'driver' ? '/driver/market' : '/market';
 /** Ziel aus einer Benachrichtigung in eine App-Route übersetzen */
@@ -62,6 +65,8 @@ function targetOf(link?: Link): string | undefined {
     shop: `/shops/${p.id}`, 'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', local: '/local', 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations',
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
+  // Laden-Konto: gleiche Ziele im eigenen Bereich
+  if (queryClient.getQueryData<Me>(['me'])?.shopAccount) Object.assign(map, { 'shops/mine': '/shop/mine', 'shops/desk': '/shop/desk' });
   return map[link.screen];
 }
 /** Vom SessionProvider gesetzt: Benachrichtigungen des anderen Profils wechseln vor dem Öffnen dorthin */
