@@ -132,7 +132,7 @@ export default function EarningsScreen() {
     <Screen header={<HeaderSub title="Meine Einnahmen" />} onRefresh={() => q.refetch()}>
       {/* Guthaben */}
       {viaPlatform && <FadeIn>
-        <View style={{ backgroundColor: C.blue, borderRadius: 8, padding: 20, gap: 6, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: C.fill, borderRadius: 12, padding: 20, gap: 6, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', right: -40, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.08)' }} />
           <View style={{ position: 'absolute', right: 30, bottom: -60, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.06)' }} />
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
@@ -141,7 +141,7 @@ export default function EarningsScreen() {
           {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
           {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
           {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
-          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 8, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: C.white, borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
           {!e.account ? <T size={13} color="#DCE6FF" center>Verbinde zuerst dein Bankkonto.</T>
@@ -169,7 +169,7 @@ export default function EarningsScreen() {
       {/* Konto */}
       {viaPlatform && <FadeIn delay={80}>
         <Card onPress={() => router.push('/driver/payout-account')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={24} color={C.blue} /></View>
+          <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={24} color={C.blue} /></View>
           <View style={{ flex: 1 }}>{e.account ? <><T w="bold" color={C.navy}>{e.account.iban}</T><T size={13} color={C.muted}>{e.account.holder}</T></> : <><T w="bold" color={C.navy}>Bankkonto verbinden</T><T size={13} color={C.muted}>Für Auszahlungen per SEPA-Überweisung</T></>}</View>
           {e.account ? <T w="semibold" size={14} color={C.blue}>Ändern</T> : <Icon name="right" size={20} />}
         </Card>
@@ -185,7 +185,7 @@ export default function EarningsScreen() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
             <T w="bold" size={24} color={C.navy}>{money(e.week.total)}</T>
-            {diff != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: diff >= 0 ? C.greenBg : C.orangeBg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 6 }}>
+            {diff != null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: diff >= 0 ? C.greenBg : C.orangeBg, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 6 }}>
               <Icon name={diff >= 0 ? 'up' : 'down'} size={14} color={diff >= 0 ? C.green : C.orange} /><T w="semibold" size={13} color={diff >= 0 ? C.green : C.orange}>{Math.abs(diff)} %</T></View>}
           </View>
           <T size={13} color={C.muted}>{e.week.rides} Lieferfahrt{e.week.rides === 1 ? '' : 'en'}{e.feePercent ? ` · nach ${e.feePercent} % Provision` : ''}</T>
@@ -227,7 +227,7 @@ export default function EarningsScreen() {
       <SectionHeader title="Letzte Lieferfahrten" />
       {e.items.length ? <Card>{e.items.slice(0, 12).map((it, i) => (
         <Pressable key={it.orderId} accessibilityRole="button" accessibilityLabel={`Beleg für ${it.title}`} onPress={() => router.push(`/receipt/${it.orderId}`)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
-          <Thumb uri={it.image} size={48} radius={10} />
+          <Thumb uri={it.image} size={48} radius={14} />
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{it.title}</T><T size={13} color={C.muted}>{dmy(it.at)}{it.fee ? ` · ${money(it.price)} − ${money(it.fee)} Provision` : it.basis === 'direkt' ? ' · direkt bezahlt' : ''}</T></View>
           <View style={{ alignItems: 'flex-end' }}><T w="bold" color={it.held ? C.orange : C.green}>+{money(it.earning)}</T>{notReal(it.basis) ? <T size={11} color={C.orange}>{e.guarded ? 'nicht auszahlbar' : 'Testfahrt'}</T> : it.held ? <T size={11} color={C.orange}>zurückgehalten</T>
             : it.inReview > 0 ? <T size={11} color={C.orange}>{money(it.inReview)} in Prüfung</T> : it.refunds?.length ? <T size={11} color={C.muted}>Erstattung · Beleg</T> : <T size={11} color={C.blue}>Beleg</T>}</View>
@@ -240,7 +240,7 @@ export default function EarningsScreen() {
         <T>{disputeKind === 'objection' ? 'Schreib, warum du mit der Entscheidung nicht einverstanden bist (mind. 10 Zeichen). Der Fall wird dann erneut geprüft.' : 'Schreib, was passiert ist (mind. 10 Zeichen). Unser Team entscheidet erst danach.'}</T>
         <Field label={disputeKind === 'objection' ? 'Dein Widerspruch' : 'Deine Stellungnahme'} value={text} onChangeText={setText} multiline />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {photos.map(p => <Thumb key={p.id} uri={p.uri} size={56} radius={10} />)}
+          {photos.map(p => <Thumb key={p.id} uri={p.uri} size={56} radius={14} />)}
           {photos.length < 5 && <Button label={uploading ? 'Lädt …' : 'Fotos als Belege anfügen'} kind="outline" disabled={uploading} onPress={addPhotos} />}
         </View>
         <ErrorText>{act.error}</ErrorText>

@@ -31,7 +31,7 @@ export function QuickTiles({ maxSize, title, onPick }: { maxSize?: string; title
   const list = QUICK.filter(q => !maxSize || RANK[q.size] <= RANK[maxSize]);
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{list.map(q => { const on = q.title === title;
     return <Pressable key={q.label} accessibilityRole="button" accessibilityLabel={`Schnellwahl ${q.label}`} onPress={() => onPick(q)}
-      style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: R.field, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, backgroundColor: on ? C.soft : '#fff' }}>
+      style={{ minHeight: 38, justifyContent: 'center', paddingHorizontal: 12, borderRadius: R.field, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, backgroundColor: on ? C.soft : C.white }}>
       <T w="medium" size={14} color={C.navy}>{q.label}</T></Pressable>; })}</View>;
 }
 

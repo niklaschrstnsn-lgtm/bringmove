@@ -46,16 +46,16 @@ export default function HelpContact() {
       <Select label="Anliegen" icon="headset" value={reason} options={CONTACT_REASONS.map(r => ({ value: r, label: r }))} onChange={setReason} />
 
       <T w="bold" size={16} color={C.navy}>Deine Nachricht *</T>
-      <View style={{ backgroundColor: '#fff', borderRadius: 10, borderWidth: 1.5, borderColor: tried && msg.trim().length < 10 ? C.red : '#E4EAF6', padding: 14 }}>
+      <View style={{ backgroundColor: C.white, borderRadius: 14, borderWidth: 1.5, borderColor: tried && msg.trim().length < 10 ? C.red : '#E4EAF6', padding: 14 }}>
         <TextInput value={msg} onChangeText={t => setMsg(t.slice(0, MAX))} multiline maxLength={MAX} accessibilityLabel="Deine Nachricht"
           placeholder="Beschreibe kurz, wie wir dir helfen können." placeholderTextColor={C.muted}
           style={[{ minHeight: 130, fontFamily: F.regular, fontSize: 16, color: C.ink, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <T size={12.5} color={C.muted} style={{ alignSelf: 'flex-end' }}>{msg.length}/{MAX}</T>
       </View>
 
-      <View style={{ backgroundColor: '#fff', borderRadius: 10, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9D5EE', padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        {file ? <Image source={{ uri: file.local }} style={{ width: 52, height: 52, borderRadius: 10 }} accessibilityLabel="Angehängtes Bild" />
-          : <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E8EFFD', alignItems: 'center', justifyContent: 'center' }}><Icon name="clip" size={24} color={C.blue} /></View>}
+      <View style={{ backgroundColor: C.white, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lineStrong, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {file ? <Image source={{ uri: file.local }} style={{ width: 52, height: 52, borderRadius: 14 }} accessibilityLabel="Angehängtes Bild" />
+          : <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="clip" size={24} color={C.blue} /></View>}
         <View style={{ flex: 1 }}>
           <T w="bold" size={15} color={C.navy}>{file ? 'Datei angehängt' : 'Optional: Datei anhängen'}</T>
           <T size={13} color={C.muted}>z. B. Screenshot oder Beleg</T>

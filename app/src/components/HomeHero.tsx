@@ -11,17 +11,17 @@ import { Fade } from './Fade';
 import { Bell, Icon, T } from './ui';
 import { HomeMenu } from './HomeMenu';
 import { Logo } from './Start';
-import { C } from '@/lib/theme';
+import { BLUR, C, GLASS, PAGE } from '@/lib/theme';
 
 // Fotos des Eigentümers (Residenzschloss, 21.12.2026), jeweils Bild + Seitenverhältnis
 const HEAD = {
   customer: { image: require('@/assets/images/brand/home-kunde.jpg'), ratio: 1200 / 975 },
   driver: { image: require('@/assets/images/brand/home-kurier.jpg'), ratio: 1120 / 895 },
 };
-export const HOME_BG = '#fff';
-const DARK = '8,16,38'; // sehr dunkles Blau über dem Foto, damit weiße Schrift lesbar ist
+export const HOME_BG = PAGE;
+const SHADE = '8,16,38'; // sehr dunkles Blau über dem Foto, damit weiße Schrift lesbar ist
 const HERO_H = 196;
-const LIP = 16; // so weit ragt die weiße Fläche über das Foto
+const LIP = 22; // so weit ragt die weiße Fläche über das Foto
 
 /** Kopf wie in den Vorlagen: Menü links, Logo mittig, Glocke rechts; darunter ein schmales Foto mit Text und die weiße Fläche (HomeSheet), die es leicht überlappt. */
 export function HomeHero({ greeting, title, sub, role }: { greeting?: string; title: string; sub: string; role: 'customer' | 'driver' }) {
@@ -29,7 +29,7 @@ export function HomeHero({ greeting, title, sub, role }: { greeting?: string; ti
   const head = HEAD[role];
   return (
     <View>
-      <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff' }}>
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: PAGE }}>
         <HomeMenu role={role} />
         <View style={{ flex: 1, alignItems: 'center' }}><Logo height={32} /></View>
         <Bell />
@@ -39,7 +39,7 @@ export function HomeHero({ greeting, title, sub, role }: { greeting?: string; ti
         <View style={{ position: 'absolute', left: 0, bottom: 0, width: '100%', aspectRatio: head.ratio, minHeight: '100%' }}>
           <Image source={head.image} resizeMode="cover" style={{ position: 'absolute', width: '100%', height: '100%' }} accessibilityLabel="Residenzschloss Darmstadt" />
         </View>
-        <Fade to="bottom" stops={[[0, DARK, 0.05], [0.35, DARK, 0.35], [0.6, DARK, 0.62], [1, DARK, 0.82]]} />
+        <Fade to="bottom" stops={[[0, SHADE, 0.05], [0.35, SHADE, 0.35], [0.6, SHADE, 0.62], [1, SHADE, 0.82]]} />
         <View style={{ paddingHorizontal: 20, paddingBottom: 14 + LIP }}>
           {greeting ? <T w="medium" size={14.5} color="#fff">{greeting}</T> : null}
           <T accessibilityRole="header" w="bold" size={22} color="#fff" style={{ lineHeight: 27 }}>{title}</T>
@@ -52,7 +52,7 @@ export function HomeHero({ greeting, title, sub, role }: { greeting?: string; ti
 
 /** Weiße Fläche unter dem Foto, oben leicht gerundet */
 export function HomeSheet({ children, gap = 18 }: { children: ReactNode; gap?: number }) {
-  return <View style={{ marginTop: -LIP, paddingTop: 18, paddingHorizontal: 18, gap, backgroundColor: '#fff', borderTopLeftRadius: LIP, borderTopRightRadius: LIP }}>{children}</View>;
+  return <View style={{ marginTop: -LIP, paddingTop: 18, paddingHorizontal: 18, gap, paddingBottom: GLASS ? 96 : 0, backgroundColor: C.white, ...BLUR, borderTopLeftRadius: LIP, borderTopRightRadius: LIP }}>{children}</View>;
 }
 
 /** Ruhiger Abschnitt mit Titel, Text und Knopf. */

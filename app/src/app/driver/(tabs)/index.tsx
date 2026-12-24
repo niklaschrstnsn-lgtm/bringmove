@@ -89,7 +89,7 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
   if (!listings.length) return (
     <Card padded style={{ gap: 10, borderColor: '#D6E2FB', backgroundColor: C.soft }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' }}><Icon name="truck" size={24} color={C.blue} /></View>
         <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>Biete dich zum Festpreis an</T><T size={14}>Mit dem Auto, dem Rad oder zu Fuß: Kunden sehen dein Foto und deinen Preis und buchen dich direkt.</T></View>
       </View>
       <Button label="Angebot erstellen" onPress={() => router.push('/driver/listing')} />
@@ -118,7 +118,7 @@ function Home({ children }: { children: ReactNode }) {
 /** Schwebende Karte mit Online-Schalter; `locked` = noch nicht möglich (Prüfung läuft) */
 function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boolean; notifyOffline?: boolean; onChange?: (v: boolean) => void; locked?: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.lineStrong, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: R.card, borderWidth: 1, borderColor: C.lineStrong, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 }}>
       {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
       <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
         <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Neue Aufträge melden wir dir nicht')}</T></View>

@@ -54,7 +54,7 @@ export function AppleButton({ onCredential, onError, mode = 'signin', demo }: { 
   }
   return (
     <Pressable onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel={mode === 'signup' ? 'Mit Apple registrieren' : 'Mit Apple anmelden'}
-      style={({ pressed }) => [{ minHeight: 44, borderRadius: 8, backgroundColor: '#000', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'center', width: '100%', maxWidth: 400 }, (pressed || busy) && { opacity: 0.8 }]}>
+      style={({ pressed }) => [{ minHeight: 44, borderRadius: 12, backgroundColor: '#000', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'center', width: '100%', maxWidth: 400 }, (pressed || busy) && { opacity: 0.8 }]}>
       <View style={{ marginTop: -2 }}>
         <Svg width={16} height={19} viewBox="0 0 170 200"><Path fill="#fff" d="M150.4 155.9c-2.8 6.4-6.1 12.3-9.9 17.7-5.2 7.4-9.5 12.5-12.7 15.3-5.1 4.7-10.5 7.1-16.4 7.2-4.2 0-9.2-1.2-15.1-3.6-5.9-2.4-11.3-3.6-16.3-3.6-5.2 0-10.8 1.2-16.8 3.6-6 2.4-10.9 3.7-14.5 3.8-5.6.2-11.2-2.3-16.8-7.4-3.6-3.1-8-8.5-13.4-16.1-5.7-8.1-10.4-17.4-14.1-28.1C1.9 123.4 0 111.9 0 100.8c0-12.7 2.7-23.7 8.2-32.9 4.3-7.4 10.1-13.2 17.3-17.5 7.2-4.3 15-6.5 23.4-6.6 4.6 0 10.6 1.4 18.1 4.2 7.5 2.8 12.3 4.2 14.4 4.2 1.6 0 6.9-1.7 15.9-5 8.5-3.1 15.7-4.3 21.6-3.8 16 1.3 28 7.6 36 18.9-14.3 8.7-21.4 20.8-21.2 36.4.1 12.1 4.5 22.2 13.1 30.2 3.9 3.7 8.3 6.6 13.1 8.6-1.1 3.1-2.2 6.1-3.5 9zM118.1 3.3c0 9.5-3.5 18.4-10.4 26.6-8.4 9.8-18.5 15.5-29.5 14.6-.1-1.1-.2-2.3-.2-3.6 0-9.1 4-18.9 11-26.9 3.5-4 8-7.4 13.4-10.1C107.8 1.3 113 .1 117.9 0c.1 1.1.2 2.2.2 3.3z" /></Svg>
       </View>

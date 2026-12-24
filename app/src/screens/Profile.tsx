@@ -97,7 +97,7 @@ export default function Profile() {
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Pressable onPress={() => setSheet('avatar')} accessibilityRole="button" accessibilityLabel={me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'} style={{ width: 92, height: 92 }}>
             <Avatar initials={me.initials} size={92} uri={me.avatarUrl} />
-            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.blue, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.fill, borderWidth: 3, borderColor: C.edge, alignItems: 'center', justifyContent: 'center' }}>
               {photoBusy ? <T size={11} w="bold" color="#fff">…</T> : <Icon name="camera" size={17} color="#fff" />}
             </View>
           </Pressable>
@@ -126,7 +126,7 @@ export default function Profile() {
               <T size={13} color={C.muted}>{floorLabel(me.homeAddress.floor)}{me.homeAddress.floor > 0 ? (me.homeAddress.elevator ? ' · mit Aufzug' : ' · ohne Aufzug') : ''}</T></View></View>}
               right={<T w="semibold" size={14} color={C.blue}>Ändern</T>} />
           </Card>
-          : <Pressable accessibilityRole="button" onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
+          : <Pressable accessibilityRole="button" onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
         <T size={13} color={C.muted}>Wird bei neuen Anfragen automatisch als Ziel eingetragen. Die Abholadresse gibst du bei jedem Auftrag neu an.</T>
       </> : <>
         <List>{nameRow}{me.birthDate ? <Row icon="cal" label="Geburtsdatum" value={me.birthDate} /> : null}</List>

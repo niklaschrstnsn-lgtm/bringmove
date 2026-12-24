@@ -91,11 +91,11 @@ export default function Onboarding() {
   type Pic = { id: string; local: string } | null;
   const photoPair = (list: Pic[], setList: (fn: (x: Pic[]) => Pic[]) => void, doc: string) => (
     <View style={{ flexDirection: 'row', gap: 12 }}>{['Vorderseite', 'Rückseite'].map((l, i) => <Pressable key={l} accessibilityRole="button" accessibilityLabel={`${doc} ${l} fotografieren`} onPress={async () => { const up = await run(() => pickAndUpload('camera', false, false, true)); if (up) setList(x => x.map((y, k) => k === i ? up : y)); }}
-      style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
-      {list[i] ? <><Image source={{ uri: list[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></> : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View>
+      style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
+      {list[i] ? <><Image source={{ uri: list[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 14 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></> : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View>
   );
   const Steps = <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>{keys.map((_, k) => { const i = k + 1; return <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>{i > 1 && <View style={{ width: total > 4 ? 22 : 32, height: 2, backgroundColor: C.stepLine }} />}
-    <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
+    <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.fill, borderColor: C.blue }]}>
       {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>; })}</View>;
   return (
     <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Kurier werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
@@ -117,7 +117,7 @@ export default function Onboarding() {
         <Check on={c.heavyVehicles} onPress={() => setc('heavyVehicles')(!c.heavyVehicles)} label="Wir setzen auch Fahrzeuge über 3,5 t ein" />
         {c.heavyVehicles && <Field icon="doc" label="Nr. der Güterkraftverkehrserlaubnis / EU-Lizenz" value={c.licenseNo} onChangeText={setc('licenseNo')} />}
         <Pressable accessibilityRole="button" onPress={async () => { const up = await run(() => pickAndUpload('library', false, false, true)); if (up) setTrade(up); }}
-          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: trade ? C.green : C.line, borderRadius: 10, padding: 14 }}>
+          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: trade ? C.green : C.line, borderRadius: 14, padding: 14 }}>
           {trade ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{NO_REGISTER.includes(c.legalForm) ? 'Gewerbeanmeldung hochladen' : 'Handelsregisterauszug hochladen'}</T><T size={13} color={C.muted}>{trade ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan, nicht älter als 6 Monate'}</T></View>
         </Pressable>
@@ -152,7 +152,7 @@ export default function Onboarding() {
           <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Reiche ich nach' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later')} />
         </>}
         {tradeStatus === 'registered' && <Pressable accessibilityRole="button" accessibilityLabel="Gewerbeanmeldung hochladen" onPress={async () => { const up = await run(() => pickAndUpload('library', false, false, true)); if (up) setTradeDoc(up); }}
-          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: tradeDoc ? C.green : C.line, borderRadius: 10, padding: 14 }}>
+          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: tradeDoc ? C.green : C.line, borderRadius: 14, padding: 14 }}>
           {tradeDoc ? <IconFill name="ok" size={26} color={C.green} /> : <Icon name="doc" size={26} color={C.blue} />}
           <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>Gewerbeanmeldung hochladen</T><T size={13} color={C.muted}>{tradeDoc ? 'Hochgeladen – tippen zum Ersetzen' : 'Foto oder Scan der Anmeldung vom Gewerbeamt'}</T></View>
         </Pressable>}
@@ -170,14 +170,14 @@ export default function Onboarding() {
 function planFits(t: string, onlyCar: boolean) { return !!t && !(t === 'none' && !onlyCar); }
 function PlanCard({ icon, title, sub, text, on, disabled, onPress }: { icon: IconName; title: string; sub: string; text: string; on: boolean; disabled?: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} disabled={disabled} accessibilityState={{ selected: on, disabled }}
-    style={{ opacity: disabled ? 0.55 : 1, flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#EEF3FE' : '#fff', borderRadius: 10, padding: 16 }}>
-    <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#E8EFFD' }}><Icon name={icon} size={22} color={on ? '#fff' : C.blue} /></View>
+    style={{ opacity: disabled ? 0.55 : 1, flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : C.white, borderRadius: 14, padding: 16 }}>
+    <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.fill : C.soft }}><Icon name={icon} size={22} color={on ? '#fff' : C.blue} /></View>
     <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16.5} color={C.navy}>{title}</T><T w="semibold" size={13.5} color={C.blue}>{sub}</T><T size={14} color={C.ink}>{text}</T></View>
-    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : '#B8C3DC', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue }} />}</View>
+    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : '#B8C3DC', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.fill }} />}</View>
   </Pressable>;
 }
 export function SelfieFrame({ local }: { local?: string }) {
-  return <View style={{ height: 300, borderRadius: 8, backgroundColor: '#1E2A4D', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+  return <View style={{ height: 300, borderRadius: 12, backgroundColor: '#1E2A4D', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
     {local ? <Image source={{ uri: local }} style={{ position: 'absolute', width: '100%', height: '100%' }} /> : null}
     <View style={{ width: 180, height: 236, borderRadius: 118, borderWidth: 3, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.85)' }} /></View>;
 }

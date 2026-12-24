@@ -18,10 +18,10 @@ type Reply = { topic: string; text: string[]; actions: Action[]; orders?: { id: 
 type Entry = { id: number; me?: string; bot?: Reply; feedback?: boolean };
 
 const Bubble = ({ mine, children }: { mine?: boolean; children: React.ReactNode }) => (
-  <View style={{ maxWidth: '88%', alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? C.blue : '#fff', borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, paddingHorizontal: 14, paddingVertical: 10, gap: 6, borderWidth: mine ? 0 : 1, borderColor: '#E4EAF6' }}>{children}</View>
+  <View style={{ maxWidth: '88%', alignSelf: mine ? 'flex-end' : 'flex-start', backgroundColor: mine ? C.fill : C.white, borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, paddingHorizontal: 14, paddingVertical: 10, gap: 6, borderWidth: mine ? 0 : 1, borderColor: C.line }}>{children}</View>
 );
 const Chip = ({ label, onPress, strong }: { label: string; onPress: () => void; strong?: boolean }) => (
-  <Pressable onPress={onPress} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: strong ? C.blue : '#C9D5EE', backgroundColor: strong ? '#E8EFFD' : '#fff', borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9, minHeight: 40, justifyContent: 'center' }}>
+  <Pressable onPress={onPress} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: strong ? C.blue : '#C9D5EE', backgroundColor: strong ? C.soft : C.white, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9, minHeight: 40, justifyContent: 'center' }}>
     <T w="semibold" size={14} color={C.navy}>{label}</T>
   </Pressable>
 );
@@ -96,11 +96,11 @@ export default function SupportAssistant() {
         </View>)}
       </View>
 
-      {ho ? <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1.5, borderColor: ho.urgent ? C.red : '#C9D5EE', padding: 14, gap: 10 }}>
+      {ho ? <View style={{ backgroundColor: C.white, borderRadius: 16, borderWidth: 1.5, borderColor: ho.urgent ? C.red : '#C9D5EE', padding: 14, gap: 10 }}>
         <T w="bold" size={16} color={C.navy}>An einen Mitarbeiter übergeben</T>
         {ho.urgent && <T w="bold" size={14} color={C.red}>Bei Gefahr sofort 110 oder 112 wählen.</T>}
         <TextInput value={note} onChangeText={t => setNote(t.slice(0, 1000))} multiline maxLength={1000} accessibilityLabel="Was ist passiert?" placeholder="Was ist passiert? (optional)" placeholderTextColor={C.muted}
-          style={[{ minHeight: 90, fontFamily: F.regular, fontSize: 16, color: C.ink, textAlignVertical: 'top', borderWidth: 1, borderColor: '#E4EAF6', borderRadius: 12, padding: 10 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+          style={[{ minHeight: 90, fontFamily: F.regular, fontSize: 16, color: C.ink, textAlignVertical: 'top', borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 10 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <T size={13} color={C.muted}>Unser Team sieht, was du hier angesehen hast, und antwortet dir im Support-Chat. Du bekommst eine Benachrichtigung.</T>
         <ErrorText>{error}</ErrorText>
         <Button label="An Mitarbeiter übergeben" loading={busy} onPress={handover} />
@@ -108,8 +108,8 @@ export default function SupportAssistant() {
       </View> : <>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <TextInput value={text} onChangeText={t => setText(t.slice(0, 500))} placeholder="Oder kurz schreiben, worum es geht …" accessibilityLabel="Dein Anliegen" placeholderTextColor="#9AA3BA" onSubmitEditing={send} returnKeyType="send"
-            style={[{ flex: 1, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#C9D5EE', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
-          <Pressable onPress={send} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden"><Icon name="send" size={20} color="#fff" /></Pressable>
+            style={[{ flex: 1, backgroundColor: C.white, borderWidth: 1.5, borderColor: C.lineStrong, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+          <Pressable onPress={send} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden"><Icon name="send" size={20} color="#fff" /></Pressable>
         </View>
         <ErrorText>{error}</ErrorText>
         <Button label="Mit einem Mitarbeiter sprechen" kind="outline" onPress={() => human(lastTopic ?? 'other')} />

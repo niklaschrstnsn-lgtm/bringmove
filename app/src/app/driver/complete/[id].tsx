@@ -28,13 +28,13 @@ export default function RideComplete() {
     return () => clearTimeout(t);
   }, []);
   const o = q.data;
-  if (!o) return <View style={{ flex: 1, backgroundColor: '#fff' }}><Loading /></View>;
+  if (!o) return <View style={{ flex: 1, backgroundColor: C.white }}><Loading /></View>;
   const e = o.earning ?? { price: o.price ?? 0, fee: 0, net: o.price ?? 0 };
   const rated = !!o.myRating || sent;
   const pickStars = (n: number) => { setStars(n); setTags(tags.filter(t => ratingTags('customer', n).includes(t))); };
   const rate = async () => { if (await run(() => post(`/orders/${id}/rating`, { stars, comment: tags.join(' · ') }))) setSent(true); };
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
+    <View style={{ flex: 1, backgroundColor: C.white, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
       <Confetti width={width} height={height} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 20, justifyContent: 'center', gap: 6, paddingVertical: 12 }}>
         <SuccessCheck size={height < 720 ? 80 : 104} />
@@ -51,7 +51,7 @@ export default function RideComplete() {
           </Card>
         </FadeIn>
         {week.data && <FadeIn delay={1100} style={{ alignSelf: 'stretch' }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 14, padding: 14 }}>
             <IconFill name="info" size={22} /><T style={{ flex: 1 }}>Diese Woche: <T w="bold">{money(week.data.week.total)}</T> aus {week.data.week.rides} Lieferfahrt{week.data.week.rides === 1 ? '' : 'en'}</T></View>
         </FadeIn>}
         <FadeIn delay={1250} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 6, marginTop: 10 }}>

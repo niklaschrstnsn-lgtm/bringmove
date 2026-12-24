@@ -18,7 +18,7 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
-const NAVY = '10,30,92'; // C.navy
+const NAVY = '10,30,92'; // '#08123F'
 
 /**
  * Als App installiert färbt Android den Bereich unter der Seite fest in der Farbe aus dem Manifest (weiß, passend zur Tab-Leiste);
@@ -33,15 +33,15 @@ export function StartPage() {
   const width = Math.min(winW, MAX_W);
 
   const [light] = useState(installedOnAndroid);
-  const fg = light ? C.navy : '#fff';
+  const fg = light ? '#08123F' : '#fff';
 
   // Im Browser nimmt der Streifen unter der Seite die Hintergrundfarbe an: hier dunkelblau wie der Verlauf
   useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'web' || light) return;
     const theme = document.querySelector('meta[name="theme-color"]');
     const before = theme?.getAttribute('content');
-    document.body.style.backgroundColor = C.navy;
-    theme?.setAttribute('content', C.navy);
+    document.body.style.backgroundColor = '#08123F';
+    theme?.setAttribute('content', '#08123F');
     return () => { document.body.style.backgroundColor = ''; if (before) theme?.setAttribute('content', before); };
   }, [light]));
 
@@ -60,11 +60,11 @@ export function StartPage() {
 
         {/* Kopf: Logo mittig (kein Menü mehr, Wunsch Eigentümer 21.12.2026) */}
         <View style={{ paddingTop: insets.top + 14, alignItems: 'center' }}>
-          <Logo height={50} />
+          <Logo height={50} onLight />
         </View>
         <View pointerEvents="none" style={{ paddingHorizontal: 24, paddingTop: 26, gap: 10 }}>
-          <T w="extrabold" size={34} color={C.navy} center style={{ letterSpacing: -0.8, lineHeight: 39 }}>Willkommen bei{'\n'}BringMove</T>
-          <T w="medium" size={18} color={C.navy} center style={{ lineHeight: 25 }}>Menschen verbinden. Dinge bewegen.</T>
+          <T w="extrabold" size={34} color="#08123F" center style={{ letterSpacing: -0.8, lineHeight: 39 }}>Willkommen bei{'\n'}BringMove</T>
+          <T w="medium" size={18} color="#08123F" center style={{ lineHeight: 25 }}>Menschen verbinden. Dinge bewegen.</T>
         </View>
 
         <View style={{ flex: 1 }} pointerEvents="box-none" />
@@ -82,11 +82,11 @@ export function StartPage() {
             </View>
           )}
 
-          <Pressable onPress={() => router.push('/register')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' }]}>
+          <Pressable onPress={() => router.push('/register')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: pressed ? C.btnDark : C.fill, alignItems: 'center', justifyContent: 'center' }]}>
             <T w="bold" size={18} color="#fff">Konto erstellen</T>
           </Pressable>
-          <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, light && { borderWidth: 1.5, borderColor: C.navy }, pressed && { opacity: 0.85 }]}>
-            <T w="bold" size={18} color={C.navy}>Anmelden</T>
+          <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, light && { borderWidth: 1.5, borderColor: '#08123F' }, pressed && { opacity: 0.85 }]}>
+            <T w="bold" size={18} color="#08123F">Anmelden</T>
           </Pressable>
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 6 }}>
             <T size={15} color={fg}>Du hast Fragen?</T>

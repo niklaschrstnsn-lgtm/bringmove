@@ -33,11 +33,11 @@ export function NotificationList() {
     const orange = n.important && !n.read && URGENT.includes(n.type);
     return (
       <Pressable key={n.id} accessibilityRole="button" onPress={() => open(n)} style={{ flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
-        {n.image ? <Thumb uri={n.image} size={48} radius={10} /> : <View style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: orange ? C.orangeBg : C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name={iconOf(n.type)} size={23} color={orange ? C.orange : C.navy} /></View>}
+        {n.image ? <Thumb uri={n.image} size={48} radius={14} /> : <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: orange ? C.orangeBg : C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name={iconOf(n.type)} size={23} color={orange ? C.orange : C.navy} /></View>}
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
             <T w={n.read ? 'medium' : 'bold'} size={16} color={C.navy} style={{ flex: 1 }}>{n.title}</T>
-            {!n.read && <View accessibilityLabel="Neu" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.blue, marginTop: 7 }} />}
+            {!n.read && <View accessibilityLabel="Neu" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.fill, marginTop: 7 }} />}
           </View>
           <T size={14.5} color={n.read ? C.muted : C.ink}>{n.body}</T>
           <T size={13} color={C.muted}>{ago(n.at)}</T>
