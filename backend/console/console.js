@@ -269,7 +269,7 @@
   }
   let lastCounts = null;
   /** Zahlen an den Menüpunkten aus der Übersicht */
-  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) + (o.market.orderReports || 0) } : {}) });
+  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) + (o.market.orderReports || 0) + (o.market.businesses || 0) } : {}) });
   /** Menü-Zahlen im Hintergrund aktualisieren (bei jedem Seitenwechsel und jede Minute) – ohne die Seite neu zu zeichnen */
   async function refreshCounts() {
     if (!token || !me || !can('tickets.read')) return;
@@ -299,7 +299,7 @@
           tile(o.drivers.online, 'Fahrer online', '#/couriers/online'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         o.market ? el('h3', {}, 'Marktplatz') : null,
-        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market', true), tile(o.market.reports, 'Offene Meldungen', '#/market', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market', true), tile(o.market.active, 'Aktive Inserate', '#/market')) : null,
+        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market/review', true), tile(o.market.reports, 'Offene Meldungen', '#/market/reported', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market/disputes', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market/users', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market/business', true), tile(o.market.active, 'Aktive Inserate', '#/market/active')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
     },
 
@@ -536,7 +536,9 @@
         list.length ? orderTable(list) : empty('Keine Aufträge in dieser Ansicht.')];
     },
 
-    async market() {
+    /** Reiter steht in der Adresse (#/market/business), damit Kacheln direkt dorthin führen; ohne Angabe der zuletzt offene */
+    async market(arg) {
+      if (MARKET_TABS.includes(arg)) views.market.st = arg;
       const st = views.market.st || 'review';
       if (st === 'disputes' || st === 'purchases') return marketPurchases(st);
       if (st === 'users') return marketUserReports();
@@ -1096,9 +1098,10 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
+  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'promotions'];
   /** Reiter der Marktplatz-Ansicht (Inserate, Käufe/Streitfälle, gemeldete Nutzer) */
   function marketTabs(st) {
-    const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { views.market.st = val; render(); } }, label);
+    const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { if (location.hash === '#/market/' + val) render(); else location.hash = '#/market/' + val; } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
       el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('promotions', 'Werbung'));
   }
@@ -1432,6 +1435,6 @@
       shell([el('h1', {}, 'Das hat nicht geklappt'), el('p', { class: 'error' }, e.message), el('button', { onclick: render }, 'Erneut versuchen')], lastCounts);
     }
   }
-  window.addEventListener('hashchange', render);
+  window.addEventListener('hashchange', () => { views.market.bst = null; render(); }); // Händlerliste beginnt immer bei „In Prüfung“
   render();
 })();
