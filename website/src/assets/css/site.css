@@ -470,7 +470,7 @@ body.nav-open { overflow: hidden; }
 @media (min-width: 960px) { .faq-wrap { grid-template-columns: .8fr 1.6fr; gap: 64px; align-items: start; } .faq-wrap .section-head { position: sticky; top: calc(var(--header-h) + 32px); } }
 
 /* ---------- App-CTA ---------- */
-.app-cta { position: relative; display: grid; gap: 32px; border-radius: var(--r-xl); padding: clamp(28px, 5vw, 72px); background: radial-gradient(120% 90% at 100% 0%, rgb(64 120 255 / .45), transparent 55%), linear-gradient(135deg, var(--navy) 0%, var(--navy-900) 100%); color: #d6dcf1; overflow: hidden; box-shadow: var(--shadow-lg); }
+.app-cta { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; border-radius: var(--r-xl); padding: clamp(28px, 5vw, 72px); background: radial-gradient(120% 90% at 100% 0%, rgb(64 120 255 / .45), transparent 55%), linear-gradient(135deg, var(--navy) 0%, var(--navy-900) 100%); color: #d6dcf1; overflow: hidden; box-shadow: var(--shadow-lg); }
 .app-cta .h2 { color: #fff; }
 .app-cta-copy > p:not(.kicker) { margin-top: 16px; font-size: 1.08rem; max-width: 34em; color: #cfd5ee; }
 .app-cta-visual { display: none; }
@@ -511,7 +511,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .wl-privacy b { color: #fff; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .waitlist .btn { justify-self: start; }
-.waitlist .btn--block { justify-self: stretch; }
+.waitlist .btn--block { justify-self: stretch; white-space: normal; text-align: center; }
 .spinner { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgb(255 255 255 / .35); border-top-color: #fff; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .is-loading .spinner { display: inline-block; }
@@ -795,7 +795,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .role-opt input:focus-visible + span { outline: 3px solid var(--sky); outline-offset: 2px; }
 .waitlist [hidden] { display: none !important; }
 .waitlist .field-err[data-err="role"]:empty { display: none; }
-@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .role-pick legend, .role-opt:last-of-type { grid-column: 1 / -1; } }
+@media (min-width: 640px) { .role-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .role-pick legend { grid-column: 1 / -1; } }
 .app-cta .waitlist { max-width: 680px; }
 
 /* Fahrer-Seite: Unternehmen */
@@ -1394,3 +1394,12 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 .rs-n { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--blue); color: #fff; font-family: var(--font-display); font-weight: 700; }
 .rs-list b { display: block; color: var(--navy); font-family: var(--font-display); font-size: 1.1rem; letter-spacing: -.01em; }
 .rs-list span:not(.rs-n) { color: var(--muted); }
+
+/* ---------- Vorstart: Geschäfte vormerken, Seite „Die App startet bald“ ---------- */
+.shop-row { display: grid; gap: 20px; align-items: center; padding: 28px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.shop-row p:not(.kicker) { margin-top: 8px; max-width: 40em; }
+@media (min-width: 900px) { .shop-row { grid-template-columns: 1fr auto; gap: 48px; } }
+.app-soon .cta-row { margin-top: 28px; }
+.app-soon details { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+.app-soon summary { cursor: pointer; font-weight: 600; color: var(--navy); min-height: 44px; display: flex; align-items: center; }
+.app-soon .tp-form { margin-top: 12px; max-width: 360px; }

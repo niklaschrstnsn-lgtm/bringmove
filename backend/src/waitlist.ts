@@ -18,8 +18,11 @@ import { createToken, consumeToken, readUnsubscribeToken, sendSafe, templates } 
 /** Version des Einwilligungstexts im Formular – bei Textänderung erhöhen (Nachweis nach Art. 7 Abs. 1 DSGVO) */
 export const CONSENT_VERSION = '2026-11-30';
 export const VEHICLE_TYPES = ['Kleinwagen', 'Kombi', 'Van', 'Transporter'];
-export type WaitlistRole = 'driver' | 'customer' | 'company' | 'market';
-export const WAITLIST_ROLES: WaitlistRole[] = ['customer', 'driver', 'company', 'market'];
+export type WaitlistRole = 'driver' | 'customer' | 'company' | 'market' | 'shop';
+export const WAITLIST_ROLES: WaitlistRole[] = ['customer', 'driver', 'company', 'market', 'shop'];
+/** Geschäfte vor Ort stehen in waitlist als 'company' mit Eintrag in waitlist_shops (so bleibt die bestehende Tabelle unverändert).
+ *  Deshalb die Gruppe immer hierüber lesen, nie über waitlist.role allein. */
+export const WAITLIST_ROLE = "CASE WHEN waitlist.id IN (SELECT waitlist_id FROM waitlist_shops) THEN 'shop' ELSE waitlist.role END";
 const isRole = (v: unknown): v is WaitlistRole => WAITLIST_ROLES.includes(v as WaitlistRole);
 
 /* ---- einfache Drosselung pro Client (nur im Speicher, gehasht, nicht persistiert) ---- */
@@ -58,9 +61,10 @@ export function registerWaitlist(app: FastifyInstance) {
     const zip = str(b, 'zip', { max: 5 });
     if (!/^\d{5}$/.test(zip)) fail(400, 'zip', 'Bitte gib eine gültige fünfstellige PLZ ein.');
     const firstName = str(b, 'firstName', { optional: true, max: 60 });
-    if ((role === 'driver' || role === 'company') && firstName.length < 2) fail(400, 'first_name', role === 'company' ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
-    const companyName = role === 'company' ? str(b, 'companyName', { optional: true, max: 120 }) : '';
-    if (role === 'company' && companyName.length < 2) fail(400, 'company_name', 'Bitte gib den Namen deines Unternehmens ein.');
+    const firm = role === 'company' || role === 'shop';
+    if ((role === 'driver' || firm) && firstName.length < 2) fail(400, 'first_name', firm ? 'Bitte gib den Vornamen der Ansprechperson ein.' : 'Bitte gib deinen Vornamen ein.');
+    const companyName = firm ? str(b, 'companyName', { optional: true, max: 120 }) : '';
+    if (firm && companyName.length < 2) fail(400, 'company_name', role === 'shop' ? 'Bitte gib den Namen deines Geschäfts ein.' : 'Bitte gib den Namen deines Unternehmens ein.');
     let vehicle: string | null = null;
     if (role === 'driver') {
       vehicle = str(b, 'vehicleType', { optional: true, max: 40 }) || null;
@@ -72,7 +76,8 @@ export function registerWaitlist(app: FastifyInstance) {
     const page = typeof b.page === 'string' && b.page.startsWith('/') ? b.page.slice(0, 120) : null;
     const inArea = zipServiced(zip) ? 1 : 0;
     const t = now();
-    const existing = one('SELECT id, confirmed_at FROM waitlist WHERE role = ? AND email = ?', role, email);
+    const stored = role === 'shop' ? 'company' : role;
+    const existing = one('SELECT id, confirmed_at FROM waitlist WHERE role = ? AND email = ?', stored, email);
     let wid: string;
     if (existing) {
       wid = existing.id;
@@ -84,10 +89,12 @@ export function registerWaitlist(app: FastifyInstance) {
       run(`INSERT INTO waitlist (id, role, email, first_name, company_name, zip, in_area, vehicle_type, consent_version, consent_at,
              utm_source, utm_medium, utm_campaign, utm_content, utm_term, landing_path, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        wid, role, email, firstName || null, companyName || null, zip, inArea, vehicle, CONSENT_VERSION, t,
+        wid, stored, email, firstName || null, companyName || null, zip, inArea, vehicle, CONSENT_VERSION, t,
         utmVal(u.source), utmVal(u.medium), utmVal(u.campaign), utmVal(u.content), utmVal(u.term), page, t, t);
       recordSignup(wid, role, u, !!inArea, t);
     }
+    if (role === 'shop') run('INSERT OR IGNORE INTO waitlist_shops (waitlist_id) VALUES (?)', wid);
+    else if (existing) run('DELETE FROM waitlist_shops WHERE waitlist_id = ?', wid);
     // Double-Opt-in: Wir schreiben erst nach Klick auf den Bestätigungslink. Bereits bestätigte Adressen bekommen keine neue Mail.
     if (!existing?.confirmed_at) {
       const token = createToken('waitlist_confirm', { ref: wid });
@@ -99,7 +106,7 @@ export function registerWaitlist(app: FastifyInstance) {
   /** Klick auf den Bestätigungslink (Seite /warteliste-bestaetigen/) */
   app.post('/api/waitlist/confirm', async req => {
     const tk = consumeToken('waitlist_confirm', ((req.body ?? {}) as any).token);
-    const row = one('SELECT id, role FROM waitlist WHERE id = ?', tk.ref) ?? fail(410, 'gone', 'Diese Anmeldung gibt es nicht mehr.');
+    const row = one(`SELECT id, ${WAITLIST_ROLE} AS role FROM waitlist WHERE id = ?`, tk.ref) ?? fail(410, 'gone', 'Diese Anmeldung gibt es nicht mehr.');
     run('UPDATE waitlist SET confirmed_at = COALESCE(confirmed_at, ?), updated_at = ? WHERE id = ?', now(), now(), row!.id);
     recordConfirm(row!.id);
     return { ok: true, role: row!.role };
@@ -116,12 +123,12 @@ export function registerWaitlist(app: FastifyInstance) {
   app.get('/api/admin/waitlist', async (req, reply) => {
     requireAdmin(req);
     const q = req.query as Record<string, string>;
-    const where = [q.role ? 'role = ?' : '', q.confirmed === '1' ? 'confirmed_at IS NOT NULL' : q.confirmed === '0' ? 'confirmed_at IS NULL' : ''].filter(Boolean);
-    const rows = all(`SELECT * FROM waitlist ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`, ...(q.role ? [q.role] : []));
+    const where = [q.role ? `${WAITLIST_ROLE} = ?` : '', q.confirmed === '1' ? 'confirmed_at IS NOT NULL' : q.confirmed === '0' ? 'confirmed_at IS NULL' : ''].filter(Boolean);
+    const rows = all(`SELECT waitlist.*, ${WAITLIST_ROLE} AS role FROM waitlist ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC`, ...(q.role ? [q.role] : []));
     if (q.format !== 'csv') {
       // Übersicht je Gruppe (unabhängig vom Filter): so viele Kunden, Fahrer, Unternehmen, Marktplatz-Interessenten
       const byRole: Record<string, { total: number; confirmed: number }> = Object.fromEntries(WAITLIST_ROLES.map(r => [r, { total: 0, confirmed: 0 }]));
-      for (const r of all('SELECT role, COUNT(*) n, SUM(confirmed_at IS NOT NULL) c FROM waitlist GROUP BY role')) byRole[r.role] = { total: Number(r.n), confirmed: Number(r.c ?? 0) };
+      for (const r of all(`SELECT ${WAITLIST_ROLE} AS grp, COUNT(*) n, SUM(confirmed_at IS NOT NULL) c FROM waitlist GROUP BY grp`)) byRole[r.grp] = { total: Number(r.n), confirmed: Number(r.c ?? 0) };
       return { count: rows.length, items: rows, byRole };
     }
     const cols = ['id', 'role', 'email', 'first_name', 'company_name', 'zip', 'in_area', 'vehicle_type', 'consent_version', 'consent_at', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_path', 'created_at', 'confirmed_at', 'notified_at'];
@@ -134,9 +141,9 @@ export function registerWaitlist(app: FastifyInstance) {
   app.post('/api/admin/waitlist/notify', async req => {
     requireAdmin(req);
     const b = (req.body ?? {}) as Record<string, any>;
-    const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', 'role muss customer, driver, company oder market sein.');
+    const role: WaitlistRole = isRole(b.role) ? b.role : fail(400, 'validation', 'role muss customer, driver, company, market oder shop sein.');
     // Bundesweite Warteliste: Start-Mail nur an Einträge aus Gebieten, die gerade freigeschaltet sind
-    const open = all('SELECT id, email, first_name, zip FROM waitlist WHERE role = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL', role);
+    const open = all(`SELECT id, email, first_name, zip FROM waitlist WHERE ${WAITLIST_ROLE} = ? AND confirmed_at IS NOT NULL AND notified_at IS NULL`, role);
     const rows = open.filter(r => zipServiced(r.zip));
     const outside = open.length - rows.length;
     if (b.dryRun) return { ok: true, wouldSend: rows.length, outside };

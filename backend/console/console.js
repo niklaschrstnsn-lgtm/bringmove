@@ -383,7 +383,7 @@
       const n = x => x || el('span', { class: 'muted' }, '0');
       const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Warteliste Markt', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, rows.slice(0, 40).map(r => el('tr', {}, el('td', {}, el('strong', {}, r.town), el('div', { class: 'muted small' }, `${r.state} · ${r.zips.slice(0, 4).join(', ')}${r.zips.length > 4 ? ' …' : ''}`), r.paused ? pill('pausiert', 'orange') : null),
-          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n(r.waitMarket || 0)), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
+          el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n((r.waitMarket || 0) + (r.waitShops || 0))), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
           el('td', {}, !r.serviced && sys ? el('button', { class: 'secondary', onclick: () => { remember(); Object.assign(f, { mode: 'town', town: r.town, name: r.town }); render(); setTimeout(() => document.getElementById('area-town')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); } }, 'Als Gebiet vormerken') : null)))))) : empty(emptyText);
       return [el('h1', {}, 'Gebiete & Nachfrage'),
         el('p', { class: 'muted' }, 'BringMove kennt alle deutschen PLZ. Aufträge und Inserate sind nur in aktiven Gebieten möglich – neue Städte schaltest du hier frei.'),
@@ -757,7 +757,7 @@
     async waitlist() {
       const role = views.waitlist.role || '';
       const data = await api('GET', '/admin/waitlist' + (role ? '?role=' + role : ''));
-      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz' };
+      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz', shop: 'Geschäft' };
       const tab = (v, l) => el('button', { class: role === v ? 'on' : null, onclick: () => { views.waitlist.role = v; render(); } }, l);
       async function csv() {
         try {
@@ -779,11 +779,11 @@
       }
       const items = data.items;
       return [el('div', { class: 'row between' }, el('h1', {}, 'Warteliste'), el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: csv }, 'CSV exportieren'), el('button', { onclick: notifyAll }, 'Start-Mail senden …'))),
-        data.byRole ? el('div', { class: 'grid mini', style: 'margin-bottom:12px' }, ['customer', 'driver', 'company', 'market'].map(r => {
+        data.byRole ? el('div', { class: 'grid mini', style: 'margin-bottom:12px' }, ['customer', 'driver', 'company', 'shop', 'market'].map(r => {
           const b = data.byRole[r] || { total: 0, confirmed: 0 };
-          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Fahrer', company: 'Unternehmen', market: 'Marktplatz' }[r]} · ${b.confirmed} bestätigt`));
+          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Fahrer', company: 'Unternehmen', shop: 'Geschäfte', market: 'Marktplatz' }[r]} · ${b.confirmed} bestätigt`));
         })) : null,
-        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('market', 'Marktplatz')),
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('shop', 'Geschäfte'), tab('market', 'Marktplatz')),
         el('div', { class: 'grid' }, el('div', { class: 'tile' }, el('div', { class: 'n' }, items.length), el('div', { class: 'l' }, 'Einträge')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.confirmed_at).length), el('div', { class: 'l' }, 'E-Mail bestätigt')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.in_area).length), el('div', { class: 'l' }, 'im Servicegebiet')),

@@ -798,6 +798,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`CREATE TABLE shop_stats (shop_id TEXT NOT NULL REFERENCES shops(id) ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (shop_id, day, kind, ref))`);
     },
   },
+  {
+    // Warteliste: Welche Einträge sind Geschäfte vor Ort? Eigene Tabelle, waitlist selbst bleibt unverändert (waitlist.ts)
+    id: '2026-12-24-01-waitlist-shops',
+    up: db => { db.exec('CREATE TABLE IF NOT EXISTS waitlist_shops (waitlist_id TEXT PRIMARY KEY REFERENCES waitlist(id) ON DELETE CASCADE)'); },
+  },
 ];
 
 export function runMigrations(db: Db) {

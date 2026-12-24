@@ -2,7 +2,7 @@
  * und prüft die Seiten im Browser (Chromium via Playwright) auf Desktop, Tablet und Smartphone.
  *   npm run test:e2e        (Screenshots landen in screenshots/) */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,9 +18,11 @@ const SHOTS = join(ROOT, 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
 
 const tmp = mkdtempSync(join(tmpdir(), 'bm-e2e-'));
+// Vorstart: kleine Ersatz-App, um den Zugangscode zu prüfen (appgate.ts)
+if (WAITLIST) { mkdirSync(join(tmp, 'app')); writeFileSync(join(tmp, 'app/index.html'), '<!doctype html><html><head><title>App</title></head><body><div id="root">App</div></body></html>'); }
 const api = spawn(process.execPath, ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', 'src/server.ts'], {
   cwd: join(ROOT, '../backend'),
-  env: { ...process.env, PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development', DEV_OPEN_ADMIN: 'true' },
+  env: { ...process.env, ...(WAITLIST ? { WEBAPP_DIR: join(tmp, 'app'), BETA_CODE: 'e2e-code' } : {}), PORT: String(PORT), HOST: '127.0.0.1', DB_PATH: join(tmp, 'e2e.db'), UPLOAD_DIR: join(tmp, 'up'), WEBSITE_DIR: join(ROOT, 'dist'), NODE_ENV: 'development', DEV_OPEN_ADMIN: 'true' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let apiLog = ''; api.stdout.on('data', d => apiLog += d); api.stderr.on('data', d => apiLog += d);
@@ -45,7 +47,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 
 try {
   await t('Seiten liefern Status 200 bzw. 404', async () => {
-    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
+    for (const p of ['/', '/fahrer/', '/kontakt/', '/impressum/', '/datenschutz/', '/datenschutz/app/', ...(WAITLIST || OPEN ? [] : ['/agb/']), '/app-start/', '/e-mail-bestaetigen/', '/passwort-zuruecksetzen/', '/warteliste-bestaetigen/', '/abmelden/', '/robots.txt', '/site.webmanifest']) assert.equal((await fetch(BASE + p)).status, 200, p);
     assert.equal((await fetch(BASE + '/gibt-es-nicht')).status, 404);
   });
 
@@ -158,6 +160,48 @@ try {
     const row = list.items.find(r => r.email === 'e2e-fahrer@example.de');
     assert.ok(row, 'Eintrag fehlt in der Datenbank');
     assert.equal(row.utm_source, 'instagram'); assert.equal(row.utm_content, 'reel_a'); assert.equal(row.vehicle_type, 'Kombi'); assert.equal(row.in_area, 1);
+    await ctx.close();
+  });
+
+  await t('Rollenwahl: Geschäft vor Ort hat eigene Felder und eine eigene Gruppe', async () => {
+    const { page, ctx } = await open('/?rolle=geschaeft', { ...devices['Pixel 7'] });
+    assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
+    assert.match(await page.locator('label[for="wl-company"]').innerText(), /Name des Geschäfts/);
+    assert.match(await page.locator('label[for="wl-name"]').innerText(), /Ansprechperson/);
+    assert.equal(await page.locator('#wl-vehicle').isVisible(), false);
+    // Formular bleibt innerhalb der Karte (ragte am Handy rechts heraus)
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.app-cta [data-waitlist] *')].every(e => e.getBoundingClientRect().right <= document.querySelector('.app-cta').getBoundingClientRect().right)), 'Formular ragt aus der Karte');
+    await page.fill('#wl-name', 'Kim'); await page.fill('#wl-email', 'laden@example.de'); await page.fill('#wl-zip', '64283');
+    await page.locator('[data-waitlist] input[name="consent"]').check();
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    assert.match(await page.textContent('[data-err="companyName"]'), /Namen deines Geschäfts/);
+    await page.fill('#wl-company', 'Blumen Beispiel');
+    await page.locator('[data-waitlist]').screenshot({ path: join(SHOTS, 'geschaeft-formular.png') });
+    await page.locator('[data-waitlist] button[type="submit"]').click();
+    await page.locator('.form-done').waitFor(); assert.match(await page.textContent('.form-done'), /Geschäfte aus deiner Region/);
+    const list = await (await fetch(BASE + '/api/admin/waitlist?role=shop')).json();
+    assert.equal(list.items.find(r => r.email === 'laden@example.de')?.company_name, 'Blumen Beispiel');
+    if (WAITLIST) {
+      await page.goto(BASE + '/'); await page.locator('#geschaefte').scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
+      await page.locator('#geschaefte').screenshot({ path: join(SHOTS, 'geschaeft-abschnitt.png') });
+      await page.locator('#geschaefte a').click(); await page.waitForURL(/rolle=geschaeft/); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
+    }
+    await ctx.close();
+  });
+
+  if (WAITLIST) await t('Vorstart: /app zeigt „startet bald“, kein Knopf führt in die App, Zugangscode öffnet sie', async () => {
+    const { page, ctx } = await open('/app/login', { ...devices['Pixel 7'] });
+    assert.match(await page.textContent('h1'), /startet bald/); assert.equal(await noOverflow(page), 0);
+    await page.screenshot({ path: join(SHOTS, 'app-startet-bald.png') });
+    await page.locator('summary').click(); await page.fill('#app-code', 'falsch');
+    await page.route('**/app/?code=falsch', r => r.continue());
+    await page.locator('details button').click(); await page.locator('[role="alert"]', { hasText: 'stimmt nicht' }).waitFor();
+    problems.splice(0, problems.length, ...problems.filter(p => !/403/.test(p))); // falscher Code: gewollte Antwort 403
+    await page.screenshot({ path: join(SHOTS, 'app-code-falsch.png') });
+    await page.fill('#app-code', 'E2E-Code'); await page.locator('details button').click(); await page.locator('#root').waitFor({ state: 'attached' });
+    assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, '/app/');
+    await page.goto(BASE + '/app/login'); assert.equal(await page.locator('#root').count(), 1);
+    for (const p of ['/', '/fahrer/', '/kontakt/']) { await page.goto(BASE + p); assert.equal(await page.locator('a[href^="/app"]').count(), 0, p); }
     await ctx.close();
   });
 
@@ -318,7 +362,7 @@ try {
   });
 
   await t('Passwort vergessen: Link aus der Mail → neues Passwort → Login klappt', async () => {
-    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test', phone: '+4915100000077', acceptTerms: true });
+    await api('/api/auth/register', { role: 'customer', email: 'reset@example.de', password: 'Alt!Passwort11', firstName: 'Rita', lastName: 'Test', phone: '+4915100000077', acceptTerms: true, betaCode: 'e2e-code' });
     await api('/api/auth/password/forgot', { email: 'reset@example.de' });
     const token = await mailToken('reset@example.de', 'passwordReset');
     const { page, ctx } = await open(`/passwort-zuruecksetzen/?token=${encodeURIComponent(token)}`, { ...devices['iPhone 13'] });

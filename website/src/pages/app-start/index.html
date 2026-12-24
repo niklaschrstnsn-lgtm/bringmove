@@ -1,0 +1,32 @@
+<!--{
+  "title": "Die App startet bald – BringMove",
+  "ogTitle": "Die App startet bald – BringMove",
+  "description": "BringMove startet bald. Trag dich auf die Warteliste ein, dann sagen wir dir Bescheid.",
+  "noindex": true
+}-->
+<body class="page-sub">
+{{> header}}
+<main id="main" class="subpage">
+  <div class="container narrow app-soon">
+    <p class="kicker">BringMove-App</p>
+    <h1 class="h1">Die App startet bald.</h1>
+    <p class="lead">Wir bereiten den Start in Darmstadt vor. Trag dich auf die Warteliste ein, dann schreiben wir dir, sobald es in deiner Region losgeht.</p>
+    <div class="cta-row">
+      <a class="btn btn--primary btn--lg" href="/#app">Auf die Warteliste</a>
+      <a class="btn btn--ghost btn--lg" href="/kontakt/">Kontakt</a>
+    </div>
+    <!--code--><details data-code>
+      <summary>Ich habe einen Zugangscode</summary>
+      <form class="tp-form" action="/app/" method="get">
+        <div class="field">
+          <label for="app-code">Zugangscode</label>
+          <input id="app-code" name="code" required maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <p class="field-err" role="alert"><!--note--></p>
+        </div>
+        <button class="btn btn--dark" type="submit">App öffnen</button>
+      </form>
+    </details><!--/code-->
+  </div>
+</main>
+{{> footer}}
+</body>
