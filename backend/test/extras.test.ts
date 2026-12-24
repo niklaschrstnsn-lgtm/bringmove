@@ -122,6 +122,12 @@ test('Sammel-E-Mail für Konten ohne Push; nicht mit Push, nicht abbestellt, hö
   runDueJobs(true);
   assert.equal(mails().length, 1);
   await call('PATCH', '/me', k, { settings: { emails: true } });
+  // Ansicht „Einfach & groß“ bleibt am Konto und lässt die übrigen Einstellungen stehen
+  const easy = (await call('PATCH', '/me', k, { settings: { easy: true } })).body.settings;
+  assert.deepEqual([easy.easy, easy.emails], [true, true]);
+  assert.equal((await call('GET', '/me', k)).body.settings.easy, true);
+  await call('PATCH', '/me', k, { settings: { easy: false } });
+  assert.equal((await call('GET', '/me', k)).body.settings.easy, false);
 });
 
 test('Chat-Filter vor der Buchung: Kontaktdaten, Links und Umgehungsversuche werden nicht zugestellt', async () => {

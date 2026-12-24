@@ -5,7 +5,7 @@ import { Bell, Button, Card, Chip, Empty, HeaderTitle, Icon, Screen, Segmented, 
 import { DraftCard } from '@/components/DraftCard';
 import { SavedDrafts } from '@/components/SavedDrafts';
 import { PastList } from '@/components/PastList';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useOrders } from '@/lib/hooks';
 
@@ -15,12 +15,12 @@ export default function Orders() {
   const active = useOrders('active', !!token);
   const [seg, setSeg] = useState<'active' | 'past'>('active');
   const n = active.data?.length ?? 0;
-  if (!token) return <Screen header={<HeaderTitle title="Aufträge" />}><Empty icon="lock" title="Melde dich an" text="Um deine Aufträge zu sehen, melde dich an."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ marginTop: 10, alignSelf: 'stretch' }} /></Empty></Screen>;
+  if (!token) return <Screen header={<HeaderTitle title={easy.on ? 'Meine Aufträge' : 'Aufträge'} />}><Empty icon="lock" title="Melde dich an" text="Um deine Aufträge zu sehen, melde dich an."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ marginTop: 10, alignSelf: 'stretch' }} /></Empty></Screen>;
   return (
-    <Screen header={<HeaderTitle title="Aufträge" right={<Bell />} />} onRefresh={refreshAll}>
+    <Screen header={<HeaderTitle title={easy.on ? 'Meine Aufträge' : 'Aufträge'} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'active' as const, label: n ? `Laufend (${n})` : 'Laufend' }, { value: 'past' as const, label: 'Vergangen' }]} />
       {seg === 'active' && <><DraftCard /><SavedDrafts /></>}
-      {seg === 'active' && active.data && !n && <Empty icon="box" title="Keine laufenden Aufträge" text="Tippe unten auf das Plus, um einen Transport anzufragen."><Button label="Transport anfragen" onPress={() => router.push('/customer/request')} style={{ marginTop: 10, alignSelf: 'stretch' }} /></Empty>}
+      {seg === 'active' && active.data && !n && <Empty icon="box" title="Keine laufenden Aufträge" text={easy.on ? 'Hier sehen Sie Ihre Aufträge, sobald Sie etwas angefragt haben.' : 'Tippe unten auf das Plus, um einen Transport anzufragen.'}><Button label="Transport anfragen" onPress={() => router.push('/customer/request')} style={{ marginTop: 10, alignSelf: 'stretch' }} /></Empty>}
       {seg === 'active' && active.data?.map(o => (
         <Card key={o.id} onPress={() => router.push(o.status === 'open' && o.offerCount ? `/customer/offers/${o.id}` : `/customer/order/${o.id}`)} style={{ flexDirection: 'row', gap: 14, padding: 12, alignItems: 'center' }}>
           <Thumb uri={o.image} size={88} />

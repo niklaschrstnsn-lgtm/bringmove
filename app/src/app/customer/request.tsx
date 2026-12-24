@@ -93,7 +93,7 @@ const KIND: Record<string, Partial<Req>> = {
 };
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string; day?: string; slot?: string }>();
   const { savedDrafts } = useSession();
   // Entwurf nur beim Öffnen lesen: Nach dem Veröffentlichen oder Löschen ist er weg, die Seite aber noch kurz sichtbar
   const [saved] = useState(() => savedDrafts.find(d => d.id === params.draft));
@@ -107,7 +107,7 @@ export default function RequestWizard() {
   const store = useQuery({ queryKey: ['shop', params.shop], queryFn: () => get<Shop>(`/shops/${params.shop}`), enabled: !!params.shop });
   if ((params.shop && !store.data && !store.isError) || (params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard step0={Number(params.step ?? 1)} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} store={store.data} />;
+  return <Wizard step0={Number(params.step ?? 1)} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} store={store.data} day={params.day} slot={params.slot} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -118,7 +118,7 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
-function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, store }: { store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
+function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, store, day, slot }: { /** Schon gewählt in „Ihre Anfrage“ (einfache Ansicht) */ day?: string; slot?: string; store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const fees = useFees();
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
   const home = me?.homeAddress;
@@ -158,6 +158,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
     // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…); unbekannte Begriffe: Kategorie und Größe wählt der Kunde selbst
     const start = ad && adGuess(ad) ? fillFrom({ ...withHome, adUrl: ad }, {}, readAd(ad, '')).req : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) }
       : art && KIND[art] ? { ...withHome, ...KIND[art], ...(art === 'mehrere' ? { title: itemsTitle(KIND.mehrere.items!) } : {}) } : (draft as Req) ?? withHome;
+    if (day && DAYS.includes(day)) Object.assign(start, { day, slot: slot && availableSlots(dayToDate(day)).includes(slot) ? slot : '' }, art === 'waren' ? { kind: 'waren', details: { pickupPlace: 'shop' } } : {});
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };

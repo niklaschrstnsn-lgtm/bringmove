@@ -9,6 +9,7 @@ import Constants from 'expo-constants';
 import { router, usePathname } from 'expo-router';
 import { api, get, post, loadToken, setToken, setUnauthorizedHandler, storage, type Me } from './api';
 import { ping } from './sound';
+import { applyEasy, EASY_KEY } from './theme';
 import { disableWebPush, refreshWebPush, useWebPushKey } from './webpush';
 
 export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 2_000, refetchOnWindowFocus: true } } });
@@ -111,6 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const t = await loadToken(); setTok(t);
       const d = await storage.get(DRAFT_KEY); if (d) try { setDraft(JSON.parse(d)); } catch {}
       const l = await storage.get(SAVED_KEY); if (l) try { const x = JSON.parse(l); if (Array.isArray(x)) setSaved(x); } catch {}
+      if (Platform.OS !== 'web') applyEasy(await storage.get(EASY_KEY) === '1');
       setReady(true);
     })();
     setUnauthorizedHandler(() => { void setToken(null); setTok(null); queryClient.clear(); router.replace('/'); });

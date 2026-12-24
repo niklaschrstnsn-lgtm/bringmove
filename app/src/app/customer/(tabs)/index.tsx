@@ -2,9 +2,11 @@
 import { Redirect } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { CustomerHome } from '@/components/CustomerHome';
+import { EasyHome } from '@/components/EasyHome';
+import { easy } from '@/lib/theme';
 
 export default function CustomerHomeTab() {
   const { token } = useSession();
   if (!token) return <Redirect href="/" />;
-  return <CustomerHome />;
+  return easy.on ? <EasyHome /> : <CustomerHome />;
 }
