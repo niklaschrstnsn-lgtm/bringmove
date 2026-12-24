@@ -35,6 +35,8 @@ const results = [];
 async function t(name, fn) {
   try { await fn(); results.push(['✓', name]); } catch (e) { results.push(['✗', name, e.message.split('\n')[0]]); }
 }
+/** Mehrere Seiten gleichzeitig prüfen (gleicher Umfang, schneller) */
+async function each(list, fn, n = 3) { const rest = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (rest.length) await fn(rest.shift()); })); }
 const browser = await chromium.launch();
 const problems = [];
 async function open(path, opts = {}) {
@@ -91,11 +93,11 @@ try {
   });
 
   await t('Keine horizontale Scrollbar (320–1920 px)', async () => {
-    for (const path of ['/', '/fahrer/', '/geschaeft-eintragen/', ...GUIDES, '/kontakt/', '/datenschutz/']) for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
+    await each(['/', '/fahrer/', '/geschaeft-eintragen/', ...GUIDES, '/kontakt/', '/datenschutz/'], async path => { for (const width of [320, 360, 390, 768, 1024, 1280, 1920]) {
       const { page, ctx } = await open(path, { viewport: { width, height: 900 } });
       assert.equal(await noOverflow(page), 0, `${path} @ ${width}px`);
       await ctx.close();
-    }
+    } });
   });
 
   await t('Mobile Navigation öffnet, schließt per Link und Escape', async () => {
@@ -454,14 +456,14 @@ try {
   });
 
   await t('Screenshots (Desktop, Tablet, Smartphone)', async () => {
-    for (const [path, name] of [['/', 'start'], ['/fahrer/', 'fahrer'], ['/kontakt/', 'kontakt'], ...GUIDES.map(p => [p, p.replaceAll('/', '')])]) for (const [vp, opts] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', { ...devices['iPad Mini'] }], ['mobil', { ...devices['iPhone 13'] }]]) {
+    await each([['/', 'start'], ['/fahrer/', 'fahrer'], ['/kontakt/', 'kontakt'], ...['/geschaeft-eintragen/', ...GUIDES].map(p => [p, p.replaceAll('/', '')])], async ([path, name]) => { for (const [vp, opts] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['tablet', { ...devices['iPad Mini'] }], ['mobil', { ...devices['iPhone 13'] }]]) {
       const { page, ctx } = await open(path, opts);
       await page.evaluate(() => document.querySelectorAll('.reveal').forEach(e => e.classList.add('is-in')));
       await page.waitForTimeout(1300);
       await page.screenshot({ path: join(SHOTS, `${name}-${vp}.png`), fullPage: vp !== 'desktop' || name !== 'start' ? true : false });
       if (name === 'start' && vp === 'desktop') await page.screenshot({ path: join(SHOTS, `${name}-${vp}-voll.png`), fullPage: true });
       await ctx.close();
-    }
+    } });
   });
 
   await t('Keine Konsolenfehler oder CSP-Verstöße', async () => {
