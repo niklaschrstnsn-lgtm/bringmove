@@ -1196,6 +1196,7 @@ input[type="password"][aria-invalid="true"] { border-color: var(--err); }
 
 /* ---------- Ratgeberseiten ---------- */
 .guide-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r); margin-top: 32px; }
+.guide-photo--hoch { aspect-ratio: 4 / 3; object-position: 50% 33%; } /* Hochformat: Köpfe bleiben im Bild */
 .guide .prose h3 { font-size: 1.08rem; color: var(--navy); margin: 22px 0 6px; }
 .guide .prose ol { list-style: decimal; padding-left: 1.3em; margin: 10px 0; display: grid; gap: 8px; }
 .guide .prose b { color: var(--navy); }

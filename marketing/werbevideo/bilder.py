@@ -45,7 +45,7 @@ def headline(d, lines, y, size, accent):
 
 def kunden():
     im = Image.new('RGB', (W, H), s.NAVY)
-    photo = cover(os.path.join(IMG, 'sessel-kofferraum-1400.webp'), W, 760, 0.4)
+    photo = cover(os.path.join(IMG, 'nachttisch-kombi-1024.webp'), W, 760, 0.4)
     im.paste(photo, (0, 0))
     grad = Image.new('L', (1, 760)); [grad.putpixel((0, y), int(255 * max(0, (y - 380) / 380) ** 1.4)) for y in range(760)]
     im.paste(Image.new('RGB', (W, 760), s.NAVY), (0, 0), grad.resize((W, 760)))
