@@ -124,7 +124,7 @@
       <div class="region-copy reveal">
         <p class="kicker">{{#waitlist}}Wo geht’s los?{{else}}Startgebiet{{/waitlist}}</p>
         <h2 id="region-title" class="h2">{{#waitlist}}Start in Darmstadt. Danach Stadt für Stadt.{{else}}Wir fangen bewusst klein an: in Darmstadt und Umgebung.{{/waitlist}}</h2>
-        <p class="sub">{{#waitlist}}Wir beginnen in Darmstadt und Umgebung. Auf die Warteliste kannst du dich in ganz Deutschland eintragen – als Kunde, Kurier oder Unternehmen. Wo die meisten zusammenkommen, geht es als Nächstes weiter.{{else}}Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.{{/waitlist}}</p>
+        <p class="sub">{{#waitlist}}Wir beginnen in Darmstadt und Umgebung. Auf die Warteliste kannst du dich in ganz Deutschland eintragen – als Kunde, Kurier, Unternehmen oder Geschäft. Wo die meisten zusammenkommen, geht es als Nächstes weiter.{{else}}Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.{{/waitlist}}</p>
         <form class="zipcheck" data-zipcheck novalidate>
           <label for="zip-check">{{#waitlist}}Wo wohnst du?{{else}}Liegt deine PLZ im Startgebiet?{{/waitlist}}</label>
           <div class="zipcheck-row">
@@ -165,7 +165,21 @@
     </div>
   </section>
 
-  <!-- ============ FAQ ============ -->
+{{#waitlist}}  <!-- ============ GESCHÄFTE ============ -->
+  <section class="section section--tight section--shops" id="geschaefte" aria-labelledby="geschaefte-title">
+    <div class="container">
+      <div class="shop-row reveal">
+        <div>
+          <p class="kicker">Für Geschäfte vor Ort</p>
+          <h2 id="geschaefte-title" class="h3">Du hast einen Laden in deiner Stadt?</h2>
+          <p>Geplant ist ein eigenes Laden-Profil mit Öffnungszeiten, Artikeln und Neuigkeiten. Eingekauft und bezahlt wird weiter bei dir im Laden.</p>
+        </div>
+        <a class="btn btn--dark btn--lg" href="/?rolle=geschaeft#app" data-track="cta_click" data-cta="home_shop_teaser">Geschäft vormerken <bm-icon name="arrowRight" size="20"></bm-icon></a>
+      </div>
+    </div>
+  </section>
+
+{{else}}{{/waitlist}}  <!-- ============ FAQ ============ -->
   <section class="section section--tint" id="faq" aria-labelledby="faq-title">
     <div class="container faq-wrap">
       <header class="section-head reveal">

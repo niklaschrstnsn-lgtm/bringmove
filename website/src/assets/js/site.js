@@ -261,7 +261,7 @@
     input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 5); });
   }
 
-  /* ---------- Warteliste (Kunde / Kurier / Unternehmen); alte Links mit anderer Rolle zählen als Kunde ---------- */
+  /* ---------- Warteliste (Kunde / Kurier / Unternehmen / Geschäft); alte Links mit anderer Rolle zählen als Kunde ---------- */
   const MSG = {
     role: 'Bitte wähle aus, wie du BringMove nutzen möchtest.',
     email: 'Bitte gib eine gültige E-Mail-Adresse ein.',
@@ -269,21 +269,22 @@
     firstName: 'Bitte gib deinen Vornamen ein.',
     firstNameCompany: 'Bitte gib den Vornamen der Ansprechperson ein.',
     companyName: 'Bitte gib den Namen deines Unternehmens ein.',
+    shopName: 'Bitte gib den Namen deines Geschäfts ein.',
     consent: 'Bitte bestätige, dass wir dich per E-Mail informieren dürfen.',
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const roleParam = { kunde: 'customer', fahrer: 'driver', firma: 'company', unternehmen: 'company', marktplatz: 'customer', market: 'customer' }[params.get('rolle')] || params.get('rolle');
+  const roleParam = { kunde: 'customer', fahrer: 'driver', firma: 'company', unternehmen: 'company', geschaeft: 'shop', laden: 'shop', marktplatz: 'customer', market: 'customer' }[params.get('rolle')] || params.get('rolle');
   for (const form of $$('[data-waitlist]')) {
     const btn = $('button[type="submit"]', form), status = $('[data-status]', form);
     const field = n => form.elements[n];
     const radios = $$('input[name="role"]', form);
     const role = () => radios.find(r => r.checked)?.value || '';
-    const start = ['customer', 'driver', 'company'].includes(roleParam) ? roleParam : form.dataset.defaultRole;
+    const start = ['customer', 'driver', 'company', 'shop'].includes(roleParam) ? roleParam : form.dataset.defaultRole;
     const def = radios.find(r => r.value === start); if (def) def.checked = true;
     const applyRole = () => {
       const r = role();
       $$('[data-for]', form).forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(r); });
-      $$('[data-label]', form).forEach(el => { el.hidden = el.dataset.label !== r; });
+      $$('[data-label]', form).forEach(el => { el.hidden = !el.dataset.label.split(' ').includes(r); });
       setErr('role', '');
     };
     const setErr = (name, msg) => {
@@ -294,10 +295,10 @@
     radios.forEach(r => r.addEventListener('change', applyRole));
     applyRole();
     const validate = () => {
-      const errs = {}, r = role();
+      const errs = {}, r = role(), firm = r === 'company' || r === 'shop';
       if (!r) errs.role = MSG.role;
-      if (r === 'company' && field('companyName').value.trim().length < 2) errs.companyName = MSG.companyName;
-      if ((r === 'driver' || r === 'company') && field('firstName').value.trim().length < 2) errs.firstName = r === 'company' ? MSG.firstNameCompany : MSG.firstName;
+      if (firm && field('companyName').value.trim().length < 2) errs.companyName = r === 'shop' ? MSG.shopName : MSG.companyName;
+      if ((r === 'driver' || firm) && field('firstName').value.trim().length < 2) errs.firstName = firm ? MSG.firstNameCompany : MSG.firstName;
       if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(field('email').value.trim())) errs.email = MSG.email;
       if (!/^\d{5}$/.test(field('zip').value.trim())) errs.zip = MSG.zip;
       if (!field('consent').checked) errs.consent = MSG.consent;
@@ -316,8 +317,8 @@
       const r = role();
       const body = {
         role: r, email: field('email').value.trim(), zip: field('zip').value.trim(), consent: true,
-        firstName: r !== 'driver' && r !== 'company' ? '' : field('firstName').value.trim(),
-        companyName: r === 'company' ? field('companyName').value.trim() : '',
+        firstName: r === 'customer' ? '' : field('firstName').value.trim(),
+        companyName: r === 'company' || r === 'shop' ? field('companyName').value.trim() : '',
         vehicleType: r === 'driver' ? field('vehicleType').value : '',
         website: field('website')?.value || '', page: location.pathname, utm,
       };
@@ -341,7 +342,7 @@
           : data.inArea
           ? `Die PLZ ${esc(body.zip)} liegt im Startgebiet${data.district ? ` (${esc(data.district)})` : ''}.`
           : `Die PLZ ${esc(body.zip)} liegt noch nicht im Startgebiet – wir melden uns trotzdem, sobald BringMove dorthin kommt.`;
-        const what = { driver: 'sobald die Kurier-Registrierung in der App startet', company: 'sobald sich Transportunternehmen in der App registrieren können', customer: 'sobald du die App nutzen kannst' }[r];
+        const what = { driver: 'sobald die Kurier-Registrierung in der App startet', company: 'sobald sich Transportunternehmen in der App registrieren können', shop: 'sobald sich Geschäfte aus deiner Region anmelden können', customer: 'sobald du die App nutzen kannst' }[r];
         const doi = `<p><b>Bitte bestätige noch deine Anmeldung:</b> Wir haben dir gerade eine E-Mail an <b>${esc(body.email)}</b> geschickt. Erst nach dem Klick auf den Link bist du auf der Liste. Schau auch im Spam-Ordner nach.</p>`;
         const done = document.createElement('div');
         done.className = 'form-done'; done.setAttribute('role', 'status'); done.tabIndex = -1;
@@ -404,7 +405,7 @@
     else if (kind === 'verify-email' || kind === 'waitlist-confirm') {
       post({}).then(({ ok, data }) => {
         if (!ok) return show('error', data.message);
-        if (kind === 'waitlist-confirm') { const r = { customer: 'customer', market: 'customer', company: 'company' }[data.role] || 'driver'; $(`[data-ok-${r}]`, tp).hidden = false; window.bmTrack('waitlist_confirmed', { role: r }); }
+        if (kind === 'waitlist-confirm') { const r = { customer: 'customer', market: 'customer', company: 'company', shop: 'shop' }[data.role] || 'driver'; $(`[data-ok-${r}]`, tp).hidden = false; window.bmTrack('waitlist_confirmed', { role: r }); }
         show('ok');
       }).catch(() => show('error', NET));
     } else {

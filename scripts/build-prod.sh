@@ -2,7 +2,7 @@
 # Produktions-Build für einen Server (z. B. Render): Backend, Web-App unter /app, Website.
 # Aufruf aus dem Repo-Wurzelordner: bash scripts/build-prod.sh
 # LAUNCH_MODE=waitlist: nur Website + Warteliste + Konsole (Vorstart), Freigabeprüfung nur für Impressum/Datenschutz.
-# Testphase: LAUNCH_MODE=waitlist + WEBAPP_DIR=../app/dist + BETA_CODE=… → Website bleibt Vorstart, App unter /app nur mit Einladungscode.
+# Testphase: LAUNCH_MODE=waitlist + WEBAPP_DIR=../app/dist + BETA_CODE=… → Website bleibt Vorstart, /app zeigt „startet bald“ und öffnet nur mit Zugangscode (backend/src/appgate.ts).
 # Offen für alle: LAUNCH_MODE=open + WEBAPP_DIR=../app/dist, ohne BETA_CODE → Website mit „App öffnen“, ohne AGB, Testzahlung wird benannt.
 # WEBSITE_DRAFT=true baut die Website ohne Freigabeprüfung (nur für einen nicht öffentlichen Testlauf).
 set -euo pipefail

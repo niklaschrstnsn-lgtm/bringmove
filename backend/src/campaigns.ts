@@ -50,7 +50,7 @@ export function campaignStats(days: number, t = now()) {
   const src = (k: string) => { let b = sources.get(k); if (!b) sources.set(k, b = empty()); return b; };
   const camp = (s: string, c: string | null) => { const k = s + '|' + (c ?? ''); let b = camps.get(k); if (!b) camps.set(k, b = { ...empty(), source: s, campaign: c }); return b; };
   for (const r of rows) for (const b of [total, src(r.source), camp(r.source, r.campaign)]) {
-    b.signups++; if (r.confirmed_at) b.confirmed++; if (r.role === 'customer') b.customers++; else if (r.role === 'company') b.companies++; else if (r.role === 'market') b.market++; else b.drivers++; if (r.in_area) b.inArea++;
+    b.signups++; if (r.confirmed_at) b.confirmed++; if (r.role === 'customer') b.customers++; else if (r.role === 'company' || r.role === 'shop') b.companies++; else if (r.role === 'market') b.market++; else b.drivers++; if (r.in_area) b.inArea++;
   }
   for (const s of spend) for (const b of [total, src(s.source), camp(s.source, s.campaign)]) b.spendCents += s.cents;
 

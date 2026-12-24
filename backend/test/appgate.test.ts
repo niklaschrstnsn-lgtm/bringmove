@@ -1,0 +1,70 @@
+/* Vorstart: App unter /app nur mit Zugangscode; Geschäfte auf der Warteliste */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const web = mkdtempSync(join(tmpdir(), 'bm-webapp-')), site = mkdtempSync(join(tmpdir(), 'bm-site-'));
+writeFileSync(join(web, 'index.html'), '<!doctype html><html><head><title>APP</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js"></script></body></html>');
+mkdirSync(join(web, '_expo/static/js/web'), { recursive: true }); writeFileSync(join(web, '_expo/static/js/web/entry-abc.js'), 'console.log(1)');
+mkdirSync(join(site, 'app-start')); writeFileSync(join(site, 'index.html'), 'START'); writeFileSync(join(site, '404.html'), 'FEHLT');
+writeFileSync(join(site, 'app-start/index.html'), '<h1>Die App startet bald.</h1><!--code--><details data-code><form><p role="alert"><!--note--></p></form></details><!--/code-->');
+Object.assign(process.env, { DB_PATH: ':memory:', UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'bm-up-')), WEBAPP_DIR: web, WEBSITE_DIR: site, LAUNCH_MODE: 'waitlist', BETA_CODE: 'Test-Code 1' });
+const { buildApp } = await import('../src/app.ts');
+const { config } = await import('../src/config.ts');
+const { one } = await import('../src/db.ts');
+const { clearAllHits } = await import('../src/ratelimit.ts');
+const app = await buildApp();
+const get = (url: string, cookie?: string) => app.inject({ url, headers: cookie ? { cookie } : {} });
+const isApp = (r: { body: string }) => /id="root"/.test(r.body);
+
+test('ohne Code kommt niemand in die App, auch nicht über Umwege', async () => {
+  for (const u of ['/app', '/app/', '/App/', '/app/login', '/app/register?role=driver', '/app/customer/order/o_1', '/%61pp/', '/app%2Flogin', '/app/?code=falsch', '/app/?x=1', '/app?code=']) {
+    const r = await get(u); assert.equal(isApp(r), false, u);
+  }
+  const r = await get('/app/login'); assert.equal(r.statusCode, 200); assert.match(r.body, /startet bald/); assert.equal(r.headers['cache-control'], 'no-store');
+  assert.equal((await get('/app/_expo/static/js/web/entry-abc.js')).statusCode, 404);
+  assert.equal((await get('/app/manifest.webmanifest')).statusCode, 200); // holt der Browser ohne Cookie
+  assert.equal((await get('/app/', 'bm_app=falsch')).body.includes('startet bald'), true);
+  // Website, Konsole und Server laufen normal weiter
+  assert.equal((await get('/')).body, 'START'); assert.equal((await get('/api/health')).statusCode, 200); assert.equal((await get('/console/')).statusCode, 200);
+});
+
+test('mit Code einmal hinein, danach per Cookie; neuer Code sperrt alte Zugänge', async () => {
+  const bad = await get('/app/?code=falsch'); assert.equal(bad.statusCode, 403); assert.match(bad.body, /stimmt nicht/); assert.match(bad.body, /data-code open/); assert.equal(bad.headers['set-cookie'], undefined);
+  const r = await get('/app/?code=' + encodeURIComponent(' test-code 1 '));
+  assert.equal(r.statusCode, 303); assert.equal(r.headers.location, '/app/');
+  const c = String(r.headers['set-cookie']); assert.match(c, /HttpOnly/); assert.match(c, /Path=\/app;/); assert.doesNotMatch(c, /test-code/i);
+  const cookie = c.split(';')[0];
+  assert.ok(isApp(await get('/app/', cookie))); assert.ok(isApp(await get('/app/customer/order/o_1', 'a=b; ' + cookie)));
+  assert.equal((await get('/app/_expo/static/js/web/entry-abc.js', cookie)).statusCode, 200);
+  config.betaCode = 'neu'; assert.equal(isApp(await get('/app/', cookie)), false);
+  config.betaCode = ''; const zu = await get('/app/?code='); assert.equal(isApp(zu), false); assert.doesNotMatch(zu.body, /data-code/);
+  config.betaCode = 'Test-Code 1';
+});
+
+test('Links aus E-Mails führen auf die Website, Raten wird gebremst, offen bleibt offen', async () => {
+  let r = await get('/app/email-confirm?token=a.b-c'); assert.equal(r.statusCode, 302); assert.equal(r.headers.location, '/e-mail-bestaetigen/?token=a.b-c');
+  r = await get('/app/reset?token=x%2By'); assert.equal(r.headers.location, '/passwort-zuruecksetzen/?token=x%2By');
+  clearAllHits(); for (let i = 0; i < 10; i++) assert.equal((await get('/app/?code=nr' + i)).statusCode, 403);
+  assert.equal((await get('/app/?code=Test-Code%201')).statusCode, 429); clearAllHits();
+  config.appClosed = false; assert.ok(isApp(await get('/app/'))); config.appClosed = true;
+});
+
+test('Geschäft auf der Warteliste: eigene Gruppe, eigene Mail, bestehende Tabelle unverändert', async () => {
+  const post = async (url: string, payload: any) => { const r = await app.inject({ method: 'POST', url, payload }); return { status: r.statusCode, body: r.json() }; };
+  const base = { role: 'shop', email: 'laden@example.org', zip: '64283', consent: true, firstName: 'Kim' };
+  assert.match((await post('/api/waitlist', base)).body.message, /Geschäfts/);
+  assert.equal((await post('/api/waitlist', { ...base, companyName: 'Blumen Beispiel' })).status, 200);
+  assert.equal((await post('/api/waitlist', { role: 'company', email: 'spedition@example.org', zip: '64283', consent: true, firstName: 'Ali', companyName: 'Umzug Beispiel' })).status, 200);
+  const mail = one("SELECT * FROM email_outbox WHERE to_email = 'laden@example.org'")!; assert.match(mail.subject, /Geschäfts/);
+  const token = decodeURIComponent(String(mail.body_text).match(/warteliste-bestaetigen\/\?token=([\w.%-]+)/)![1]);
+  assert.equal((await post('/api/waitlist/confirm', { token })).body.role, 'shop');
+  config.devOpenAdmin = true as never;
+  const list = async (role: string) => (await app.inject({ url: '/api/admin/waitlist?role=' + role, headers: { 'x-admin-key': config.adminKey } })).json();
+  const shops = await list('shop'); assert.deepEqual(shops.items.map((i: any) => [i.email, i.role, i.company_name]), [['laden@example.org', 'shop', 'Blumen Beispiel']]);
+  assert.deepEqual(shops.byRole.shop, { total: 1, confirmed: 1 }); assert.deepEqual((await list('company')).items.map((i: any) => i.email), ['spedition@example.org']);
+  // Start-Mail an Unternehmen geht nicht an Geschäfte
+  const dry = (await app.inject({ method: 'POST', url: '/api/admin/waitlist/notify', headers: { 'x-admin-key': config.adminKey }, payload: { role: 'company', dryRun: true } })).json(); assert.equal(dry.wouldSend, 0);
+});

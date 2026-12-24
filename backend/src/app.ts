@@ -29,6 +29,7 @@ import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, str
 import { hashPassword, verifyPassword, createSession, signToken, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
+import { registerAppGate } from './appgate.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
@@ -905,6 +906,7 @@ export async function buildApp(): Promise<FastifyInstance> {
    * WEBAPP_DIR=../app/dist: die App als Web-App unter /app/ (gleiche Domain wie die API, kein CORS).
    * Unbekannte Pfade unter /app/ liefern index.html (Expo Router übernimmt das Routing im Browser). */
   if (config.webAppDir && existsSync(resolve(config.webAppDir, 'index.html'))) {
+    registerAppGate(app, WEBSITE_HEADERS); // Vorstart: nur mit Zugangscode
     const webRoot = resolve(config.webAppDir);
     // Kennung aus dem Dateiinhalt: Ein neues Logo bekommt eine neue Adresse, damit Browser und Startbildschirm es übernehmen
     const icon = (name: string) => { const f = resolve(webRoot, name); return `/app/${name}` + (existsSync(f) ? '?v=' + createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10) : ''); };

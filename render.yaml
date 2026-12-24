@@ -20,11 +20,11 @@ services:
       - { key: DB_PATH, value: /var/data/bringmove.db }
       - { key: UPLOAD_DIR, value: /var/data/uploads }
       - { key: WEBSITE_DIR, value: ../website/dist }
-      # open = App für alle offen, ohne AGB, Testzahlung sichtbar (Entscheidung Eigentümer 22.12.2026; BETA_CODE dafür löschen).
-      # waitlist = Vorstart mit Warteliste. Sobald geprüfte AGB da sind (legalReady.agb): LAUNCH_MODE entfernen.
-      - { key: LAUNCH_MODE, value: open }
+      # waitlist = Vorstart mit Warteliste, /app nur mit Zugangscode BETA_CODE (Entscheidung Eigentümer 24.12.2026, appgate.ts).
+      # open = App für alle offen, ohne AGB, Testzahlung sichtbar (BETA_CODE dafür löschen). Sobald geprüfte AGB da sind (legalReady.agb): LAUNCH_MODE entfernen.
+      - { key: LAUNCH_MODE, value: waitlist }
       - { key: WEB_APP_URL, value: "" }
-      # Geschlossene Testphase (Website bleibt Vorstart): WEBAPP_DIR=../app/dist und BETA_CODE (Einladungscode) im Dashboard setzen
+      # WEBAPP_DIR=../app/dist und BETA_CODE (Zugangscode für /app und Registrierung) im Dashboard setzen; ohne BETA_CODE ist die App im Vorstart ganz zu
       - { key: BETA_CODE, sync: false }
       # Konten ohne Handynummer-Pflicht: E-Mail-Adressen mit Komma getrennt (nur im Dashboard eintragen, das Repo ist öffentlich)
       - { key: PHONE_EXEMPT_EMAILS, sync: false }

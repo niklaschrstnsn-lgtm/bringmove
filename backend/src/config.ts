@@ -105,6 +105,8 @@ export const config = {
   shopPlanPrices: (env.SHOP_PLAN_PRICES ?? '').trim(),
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),
+  /** Vorstart: App unter /app nur mit Zugangscode (BETA_CODE), sonst Seite „Die App startet bald“ (appgate.ts) */
+  appClosed: env.LAUNCH_MODE === 'waitlist',
   /** AGB veröffentlicht? Nicht im Vorstart (LAUNCH_MODE=waitlist) und nicht bei „offen ohne AGB“ (open) → keine AGB-Zustimmung.
    * Sobald geprüfte AGB auf der Website stehen: LAUNCH_MODE entfernen, dann stimmen alle Konten einmal zu (terms.ts). */
   termsLive: !['waitlist', 'open'].includes(env.LAUNCH_MODE ?? ''),

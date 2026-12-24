@@ -17,6 +17,7 @@ import type { FastifyInstance } from 'fastify';
 import { all, one } from './db.ts';
 import { fail, shortName } from './domain.ts';
 import { requireAuth } from './auth.ts';
+import { WAITLIST_ROLE } from './waitlist.ts';
 import { uploadUrl } from './orders.ts';
 import { carryPledgeOf } from './carry.ts';
 import { itemRows } from './items.ts';
@@ -138,7 +139,7 @@ export function exportUserData(uid: string) {
     auszahlungskonto: (() => { const p = one('SELECT holder, iban_masked, updated_at FROM payout_accounts WHERE user_id = ?', uid); return p ? { inhaber: p.holder, iban: p.iban_masked, geaendert: iso(p.updated_at) } : null; })(),
     auszahlungen: all('SELECT amount_cents, status, iban_masked, reference, created_at, paid_at FROM payouts WHERE user_id = ? ORDER BY created_at', uid)
       .map(p => ({ betrag: euro(p.amount_cents), status: p.status, iban: p.iban_masked, verwendungszweck: p.reference, beantragt: iso(p.created_at), bezahlt: iso(p.paid_at) })),
-    warteliste: all('SELECT role, zip, consent_version, consent_at, created_at, confirmed_at FROM waitlist WHERE email = ?', u.email)
+    warteliste: all(`SELECT ${WAITLIST_ROLE} AS role, zip, consent_version, consent_at, created_at, confirmed_at FROM waitlist WHERE email = ?`, u.email)
       .map(w => ({ rolle: w.role, plz: w.zip, einwilligung: w.consent_version, einwilligungAm: iso(w.consent_at), eingetragen: iso(w.created_at), bestaetigt: iso(w.confirmed_at) })),
     marktplatz: marketExport(uid),
     haendlerprofil: businessExport(uid),
