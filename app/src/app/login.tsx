@@ -68,7 +68,7 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
     }
   }
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff' }}>
+    <View style={{ flex: 1, backgroundColor: C.white }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         {/* Bildbereich wächst mit dem Bildschirm, das Formular sitzt unten – kein leerer weißer Rest */}
         <View style={{ flexGrow: 1 }}>
@@ -83,7 +83,7 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
             <T w="medium" size={16} color={C.navy} center>Melde dich an – wir öffnen automatisch deinen Bereich als Kunde, Kurier oder Geschäft.</T>
           </View>
         </View>
-        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
+        <View style={{ backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
           <SocialButtons onGoogle={withGoogle} onApple={withApple} onError={setErr} />
           <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
           <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />

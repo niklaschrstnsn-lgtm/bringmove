@@ -34,7 +34,7 @@ export default function ListingDetail() {
         <Button label={`Für ${money(l.price)} buchen`} disabled={!l.bookable} onPress={book} />
         <LinkBtn label={token ? 'Frage stellen' : 'Anmelden und Frage stellen'} onPress={contact} />
       </View> : undefined}>
-      {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: '#EEF1F6' }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
+      {l.vehiclePhoto && <View style={{ marginHorizontal: -20, marginTop: -14, height: 230, backgroundColor: C.soft }}><Image source={{ uri: l.vehiclePhoto }} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Foto vom Fahrzeug" /></View>}
       <T w="bold" size={22} color={C.navy}>{l.title}</T>
       <View style={{ gap: 2 }}><T w="bold" size={24} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{fees.direct ? `Vom Kurier festgelegt. Du zahlst direkt an ihn (${payMethodText(l.driver?.payMethods)}), ohne Gebühren.` : `Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
       {!l.bookable && <Info tone="grey">Dieses Angebot ist gerade nicht buchbar.</Info>}

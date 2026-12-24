@@ -132,7 +132,7 @@ export default function EarningsScreen() {
     <Screen header={<HeaderSub title="Meine Einnahmen" />} onRefresh={() => q.refetch()}>
       {/* Guthaben */}
       {viaPlatform && <FadeIn>
-        <View style={{ backgroundColor: C.blue, borderRadius: 12, padding: 20, gap: 6, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: C.fill, borderRadius: 12, padding: 20, gap: 6, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', right: -40, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.08)' }} />
           <View style={{ position: 'absolute', right: 30, bottom: -60, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.06)' }} />
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
@@ -141,7 +141,7 @@ export default function EarningsScreen() {
           {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
           {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
           {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
-          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: C.white, borderRadius: 12, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
           {!e.account ? <T size={13} color="#DCE6FF" center>Verbinde zuerst dein Bankkonto.</T>

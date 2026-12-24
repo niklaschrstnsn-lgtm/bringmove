@@ -95,7 +95,7 @@ export default function Onboarding() {
       {list[i] ? <><Image source={{ uri: list[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 14 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></> : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}<T w="medium">{l}</T></Pressable>)}</View>
   );
   const Steps = <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>{keys.map((_, k) => { const i = k + 1; return <View key={i} style={{ flexDirection: 'row', alignItems: 'center' }}>{i > 1 && <View style={{ width: total > 4 ? 22 : 32, height: 2, backgroundColor: C.stepLine }} />}
-    <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
+    <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.fill, borderColor: C.blue }]}>
       {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>; })}</View>;
   return (
     <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Kurier werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
@@ -170,10 +170,10 @@ export default function Onboarding() {
 function planFits(t: string, onlyCar: boolean) { return !!t && !(t === 'none' && !onlyCar); }
 function PlanCard({ icon, title, sub, text, on, disabled, onPress }: { icon: IconName; title: string; sub: string; text: string; on: boolean; disabled?: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} disabled={disabled} accessibilityState={{ selected: on, disabled }}
-    style={{ opacity: disabled ? 0.55 : 1, flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#EEF3FE' : '#fff', borderRadius: 14, padding: 16 }}>
-    <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#E8EFFD' }}><Icon name={icon} size={22} color={on ? '#fff' : C.blue} /></View>
+    style={{ opacity: disabled ? 0.55 : 1, flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : C.white, borderRadius: 14, padding: 16 }}>
+    <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.fill : C.soft }}><Icon name={icon} size={22} color={on ? '#fff' : C.blue} /></View>
     <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16.5} color={C.navy}>{title}</T><T w="semibold" size={13.5} color={C.blue}>{sub}</T><T size={14} color={C.ink}>{text}</T></View>
-    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : '#B8C3DC', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue }} />}</View>
+    <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? C.blue : '#B8C3DC', alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>{on && <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: C.fill }} />}</View>
   </Pressable>;
 }
 export function SelfieFrame({ local }: { local?: string }) {

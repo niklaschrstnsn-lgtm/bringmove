@@ -16,7 +16,7 @@ export function RatingTags({ about, stars, value, onChange }: { about: 'driver' 
       <T w="semibold" color={C.navy}>{stars >= 4 ? 'Was war gut? (freiwillig)' : 'Was war nicht gut? (freiwillig)'}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{list.map(t => { const on = value.includes(t);
         return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={t} onPress={() => onChange(on ? value.filter(x => x !== t) : [...value, t])}
-          style={{ borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="semibold" size={14} color={on ? '#fff' : C.navy}>{t}</T></Pressable>; })}</View>
+          style={{ borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.fill : C.white, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}><T w="semibold" size={14} color={on ? '#fff' : C.navy}>{t}</T></Pressable>; })}</View>
     </View>
   );
 }

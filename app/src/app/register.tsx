@@ -15,7 +15,7 @@ import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorT
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { useFees } from '@/lib/fees';
-import { C, F } from '@/lib/theme';
+import { C, F, DARK, SOLID } from '@/lib/theme';
 import { homePath, useSession } from '@/lib/session';
 import { ApiError, get, type Me } from '@/lib/api';
 import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
@@ -56,11 +56,11 @@ function RegField({ icon, label, hint, value, onChangeText, error, secure, keybo
   const [show, setShow] = useState(false);
   return (
     <View style={{ gap: 5, flex: 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: C.white, borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : C.line, shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
         <Icon name={icon} size={23} color={C.blue} />
         <View style={{ flex: 1 }}>
           {!!value && <T size={12} color={C.muted}>{label}</T>}
-          <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#66718F" value={value} onChangeText={onChangeText}
+          <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={DARK ? '#A9B4CC' : '#66718F'} value={value} onChangeText={onChangeText}
             onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} secureTextEntry={secure && !show} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false}
             style={[{ fontFamily: F.medium, fontSize: 16.5, color: C.ink, paddingVertical: 2 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
           {!!hint && <T size={12.5} color={C.muted}>{hint}</T>}
@@ -81,11 +81,11 @@ function Steps({ labels }: { labels: string[] }) {
       {labels.map((l, i) => (
         <View key={l} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
-            <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : '#D5DEEF' }} />
-            <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? C.blue : C.soft, borderWidth: i === 0 ? 3 : 0, borderColor: '#C9D8FA' }}>
+            <View style={{ flex: 1, height: 2, backgroundColor: i === 0 ? 'transparent' : C.stepLine }} />
+            <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: i === 0 ? C.fill : C.soft, borderWidth: i === 0 ? 3 : 0, borderColor: '#C9D8FA' }}>
               <Icon name={STEP_ICONS[i]} size={19} color={i === 0 ? '#fff' : C.navy} />
             </View>
-            <View style={{ flex: 1, height: 2, backgroundColor: i === labels.length - 1 ? 'transparent' : '#D5DEEF' }} />
+            <View style={{ flex: 1, height: 2, backgroundColor: i === labels.length - 1 ? 'transparent' : C.stepLine }} />
           </View>
           <T w={i === 0 ? 'bold' : 'medium'} size={12.5} color={i === 0 ? C.blue : C.muted} center>{l}</T>
         </View>
@@ -97,12 +97,12 @@ function Steps({ labels }: { labels: string[] }) {
 function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
   const opts: { k: Kind; label: string; icon: IconName }[] = [{ k: 'customer', label: 'Als Kunde', icon: 'user' }, { k: 'driver', label: 'Als Kurier', icon: 'car' }, { k: 'shop', label: 'Als Geschäft', icon: 'store' }];
   return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: '#fff', shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: SOLID, shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
       {opts.map(o => {
         const on = kind === o.k || (o.k === 'driver' && kind === 'company');
         return (
           <Pressable key={o.k} onPress={() => { if (!on) onPick(o.k); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
-            style={{ flex: 1, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.blue : 'transparent' }}>
+            style={{ flex: 1, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.fill : 'transparent' }}>
             <Icon name={o.icon} size={22} color={on ? '#fff' : C.navy} />
             <T w="semibold" size={14.5} numberOfLines={1} color={on ? '#fff' : C.navy}>{o.label}</T>
           </Pressable>
@@ -185,16 +185,16 @@ export default function Register() {
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
             style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
-            <Icon name="back" size={22} color={C.navy} />
+            <Icon name="back" size={22} color="#08123F" />
           </Pressable>
-          <View style={{ marginTop: 6 }}><Logo height={44} /></View>
-          <T w="extrabold" size={36} color={C.navy} style={{ marginTop: 10 }}>Registrieren</T>
-          <T w="semibold" size={16.5} color={C.navy}>{SUB[kind]}</T>
+          <View style={{ marginTop: 6 }}><Logo height={44} onLight /></View>
+          <T w="extrabold" size={36} color="#08123F" style={{ marginTop: 10 }}>Registrieren</T>
+          <T w="semibold" size={16.5} color="#08123F">{SUB[kind]}</T>
         </View>
       </View>
 
       {/* Weißes Feld über dem Bild */}
-      <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
+      <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.soft, paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
         <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>
         {/* Kurier: allein oder als Firma (Wunsch Eigentümer 24.12.2026, vorher unter „Weitere Kontoarten“) */}
         {pro && <View style={{ gap: 8 }}>
@@ -203,7 +203,7 @@ export default function Register() {
             {([['driver', 'Einzelperson', 'user', 'Ich liefere selbst'], ['company', 'Transportfirma', 'truck', 'Auch Spedition oder Umzug']] as const).map(([k, label, icon, sub]) => {
               const on = kind === k;
               return <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Als ${label}`}
-                style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : '#E4EAF6', backgroundColor: on ? C.soft : '#fff' }}>
+                style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : C.white }}>
                 <Icon name={icon} size={22} color={on ? C.blue : C.navy} /><T w="semibold" size={15.5} color={on ? C.blue : C.navy}>{label}</T><T size={13} color={C.muted}>{sub}</T>
               </Pressable>;
             })}
@@ -238,7 +238,7 @@ export default function Register() {
         </>}
 
         {/* Vorteile */}
-        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: C.soft }}>
           {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : shop ? <Icon name="store" size={44} color={C.blue} /> : <ShieldOk />}
           <View style={{ flex: 1, gap: 4 }}>
             <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
@@ -249,7 +249,7 @@ export default function Register() {
         {/* Kurier/Unternehmen: Prüfung */}
         {pro && (
           <Pressable onPress={() => setWhy(!why)} accessibilityRole="button" accessibilityState={{ expanded: why }} accessibilityLabel="Verifizierung erforderlich – mehr erfahren"
-            style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E4EAF6' }}>
+            style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: C.white, borderWidth: 1, borderColor: C.line }}>
             <ShieldOk size={38} />
             <View style={{ flex: 1, gap: 4 }}>
               <T w="bold" size={16} color={C.navy}>Verifizierung erforderlich</T>

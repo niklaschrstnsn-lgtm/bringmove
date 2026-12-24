@@ -1,4 +1,5 @@
 import { Redirect, Stack } from 'expo-router';
+import { C } from '@/lib/theme';
 import { Loading } from '@/components/ui';
 import { useSession } from '@/lib/session';
 
@@ -8,5 +9,5 @@ export default function ShopLayout() {
   if (!token) return <Redirect href="/login" />;
   if (!me) return <Loading />;
   if (!me.shopAccount) return <Redirect href="/" />;
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#fff' } }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.white } }} />;
 }

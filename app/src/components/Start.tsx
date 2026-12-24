@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui';
 import { FadeIn } from './anim';
-import { C, shadow } from '@/lib/theme';
+import { C, shadow, DARK } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
@@ -19,8 +19,10 @@ const HERO = require('@/assets/images/brand/hero-darmstadt.jpg');
 const CAR = require('@/assets/images/brand/promo-car.jpg');
 export const LOGO_RATIO = 1313 / 277;
 
-export function Logo({ height = 40 }: { height?: number }) {
-  return <Image source={LOGO} style={{ height, width: height * LOGO_RATIO }} resizeMode="contain" accessibilityLabel="BringMove" />;
+const LOGO_WHITE = require('@/assets/images/brand/logo-white.png');
+/** `onLight` = steht auf hellem Foto, bleibt also immer dunkel */
+export function Logo({ height = 40, onLight }: { height?: number; onLight?: boolean }) {
+  return <Image source={DARK && !onLight ? LOGO_WHITE : LOGO} style={{ height, width: height * LOGO_RATIO }} resizeMode="contain" accessibilityLabel="BringMove" />;
 }
 
 /* ---------- Header + Hero (gemeinsam auf dem Darmstadt-Bild) ---------- */
@@ -56,13 +58,13 @@ const STEPS: { label: string; icon: 'cart' | 'car' | 'done' | 'box' }[] = [
 export function Steps() {
   return (
     <View accessibilityLabel="So funktioniert BringMove: 1. Buchung erstellen, 2. Angebote erhalten, 3. Kurier wählen, 4. Lieferung erhalten" style={{ paddingHorizontal: 12, marginTop: -26 }}>
-      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 11, height: 2, backgroundColor: '#C9D7F5' }} />
-      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 50, height: 2, backgroundColor: '#DCE5F7' }} />
+      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 11, height: 2, backgroundColor: C.stepLine }} />
+      <View style={{ position: 'absolute', left: '17%', right: '17%', top: 50, height: 2, backgroundColor: C.soft }} />
       <View style={{ flexDirection: 'row' }}>
         {STEPS.map((s, i) => (
           <FadeIn key={s.label} delay={150 + i * 90} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}><T w="bold" size={12} color="#fff" style={{ lineHeight: 14 }}>{i + 1}</T></View>
-            <View style={{ height: 42, justifyContent: 'center', backgroundColor: '#F5F8FE', paddingHorizontal: 4 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.edge }}><T w="bold" size={12} color="#fff" style={{ lineHeight: 14 }}>{i + 1}</T></View>
+            <View style={{ height: 42, justifyContent: 'center', backgroundColor: C.soft, paddingHorizontal: 4 }}>
               {s.icon === 'done' ? <IconFill name="ok" size={40} color={C.blue} /> : <Icon name={s.icon} size={36} color={C.blue} strokeWidth={2.2} />}
             </View>
             <T size={14} color={C.navy} center style={{ lineHeight: 17 }}>{s.label}</T>
@@ -77,7 +79,7 @@ export function Steps() {
 export function BookButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Jetzt Lieferung buchen"
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.blue, borderRadius: 12, minHeight: 66, paddingHorizontal: 18, gap: 12,
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.fill, borderRadius: 12, minHeight: 66, paddingHorizontal: 18, gap: 12,
         shadowColor: C.blue, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }, pressed && { transform: [{ scale: 0.98 }], backgroundColor: C.blueDark }]}>
       <Icon name="box" size={28} color="#fff" strokeWidth={2.2} />
       <View style={{ width: 1.5, height: 32, backgroundColor: 'rgba(255,255,255,0.55)' }} />
@@ -93,7 +95,7 @@ export function RegisterCards() {
   const stack = width < 350;
   const card = (icon: 'user' | 'car', title: string, sub: string, role: 'customer' | 'driver', tint: boolean) => (
     <Pressable key={role} onPress={() => router.push({ pathname: '/register', params: { role } })} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ flex: 1, borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: tint ? '#CFDCFA' : C.line, backgroundColor: tint ? '#EEF3FF' : '#fff', ...shadow }, pressed && { transform: [{ scale: 0.98 }] }]}>
+      style={({ pressed }) => [{ flex: 1, borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: tint ? '#CFDCFA' : C.line, backgroundColor: tint ? C.soft : C.white, ...shadow }, pressed && { transform: [{ scale: 0.98 }] }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {icon === 'user' ? <IconFill name="user" size={34} color={C.navy} /> : <Icon name="car" size={36} color={C.navy} strokeWidth={2.2} />}
         <View style={{ flex: 1 }} /><Icon name="right" size={20} />
@@ -120,9 +122,9 @@ export function RegisterCards() {
 export function LoginBlock() {
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /><T size={15} color={C.muted}>Du hast bereits ein Konto?</T><View style={{ flex: 1, height: 1, backgroundColor: '#D5DCEA' }} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1, height: 1, backgroundColor: C.stepLine }} /><T size={15} color={C.muted}>Du hast bereits ein Konto?</T><View style={{ flex: 1, height: 1, backgroundColor: C.stepLine }} /></View>
       <Pressable onPress={() => router.push('/login')} accessibilityRole="button"
-        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.navy, borderRadius: 12, minHeight: 58, paddingHorizontal: 22, backgroundColor: '#fff' }, pressed && { backgroundColor: C.soft2 }]}>
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderColor: C.navy, borderRadius: 12, minHeight: 58, paddingHorizontal: 22, backgroundColor: C.white }, pressed && { backgroundColor: C.soft2 }]}>
         <Icon name="login" size={26} /><T w="bold" size={19} color={C.navy} center style={{ flex: 1 }}>Anmelden</T><Icon name="right" size={22} />
       </Pressable>
     </View>
@@ -132,7 +134,7 @@ export function LoginBlock() {
 /* ---------- Fahrerwerbung ---------- */
 export function DriverPromo({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 12, backgroundColor: '#D3E2FD', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ borderRadius: 12, backgroundColor: C.soft, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', minHeight: 128 }, pressed && { opacity: 0.92 }]}>
       <Image source={CAR} style={{ width: 132, height: 128 }} resizeMode="cover" />
       <View style={{ flex: 1, padding: 14, paddingLeft: 4, gap: 4 }}>
         <T w="bold" size={18} color={C.navy}>Als Kurier unterwegs?</T>

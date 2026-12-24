@@ -102,13 +102,13 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nim
   const [text, setText] = useState('');
   const go = () => { onBook(text.trim()); setText(''); };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: R.field, borderWidth: 1, borderColor: C.lineStrong, minHeight: 52, paddingLeft: 12, paddingRight: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.white, borderRadius: R.field, borderWidth: 1, borderColor: C.lineStrong, minHeight: 52, paddingLeft: 12, paddingRight: 4 }}>
       <Icon name="search" size={20} color={C.iconGrey} />
       <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={600} placeholder="Gegenstand oder Link einfügen" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
         style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 9, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
-        <Icon name="arrow" size={20} color="#fff" />
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 9, backgroundColor: pressed ? C.btnDark : C.btn, alignItems: 'center', justifyContent: 'center' })}>
+        <Icon name="arrow" size={20} color={C.onBtn} />
       </Pressable>
     </View>
   );
@@ -131,7 +131,7 @@ function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
     </Pressable>
     <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>{KINDS.map((k, i) => (
       <Pressable key={k.art} onPress={() => onOpen(k.art)} accessibilityRole="button" accessibilityLabel={k.label}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 48, paddingLeft: 18, paddingRight: 12, backgroundColor: pressed ? C.soft2 : '#fff', borderTopWidth: i ? 1 : 0, borderTopColor: C.line })}>
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 48, paddingLeft: 18, paddingRight: 12, backgroundColor: pressed ? C.soft2 : C.white, borderTopWidth: i ? 1 : 0, borderTopColor: C.line })}>
         <Glyph name={k.icon} size={28} /><T size={15.5} color={C.navy} style={{ flex: 1 }}>{k.label}</T><Icon name="right" size={20} color={C.navySoft} />
       </Pressable>))}</View>
   </View>;

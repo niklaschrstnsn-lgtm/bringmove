@@ -33,7 +33,7 @@ function Picture({ label, id, p, onChange, logo, h = 130 }: { label: string; id:
   const up = useUpload(p.addImg), url = p.img(id);
   return <View style={{ gap: 6 }}>
     <T w="medium" size={14} color={C.navySoft}>{label}</T>
-    <Pressable onPress={() => up.one(onChange, logo)} accessibilityRole="button" accessibilityLabel={`${label} ${url ? 'ändern' : 'hochladen'}`} style={{ height: h, width: logo ? h : '100%', borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: url ? '#fff' : C.soft2 }}>
+    <Pressable onPress={() => up.one(onChange, logo)} accessibilityRole="button" accessibilityLabel={`${label} ${url ? 'ändern' : 'hochladen'}`} style={{ height: h, width: logo ? h : '100%', borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: url ? C.white : C.soft2 }}>
       {url ? <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} resizeMode={logo ? 'contain' : 'cover'} /> : <><Icon name="upload" size={24} color={C.navySoft} /><T size={14} color={C.navySoft}>{up.busy ? 'Lädt …' : 'Hochladen'}</T></>}
     </Pressable>
     {url && <View style={{ flexDirection: 'row', gap: 18 }}><LinkBtn size={14} label={up.busy ? 'Lädt …' : 'Ändern'} onPress={() => up.one(onChange, logo)} /><LinkBtn size={14} color={C.muted} label="Entfernen" onPress={() => onChange(null)} /></View>}

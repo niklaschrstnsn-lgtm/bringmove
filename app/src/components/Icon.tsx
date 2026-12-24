@@ -1,6 +1,6 @@
 /* Icons im Lucide-Stil (gleiches Set wie im Prototyp), gerendert mit react-native-svg */
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { C } from '@/lib/theme';
+import { C, LOOK } from '@/lib/theme';
 
 const P: Record<string, string> = {
   wallet: '<path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
@@ -166,13 +166,24 @@ export type ArtName = keyof typeof ART;
 const camel = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/-(\w)/g, (_, c) => c.toUpperCase()), v]));
 
 /** Icon aus dem Satz des Eigentümers; was es dort nicht gibt, als Linie im selben Dunkelblau. Breite Icons ragen links und rechts etwas über `size` hinaus, damit alle gleich hoch wirken. */
+/** Design-Beispiele: Farben der Bildsymbole an Schwarz-Weiß und an dunkle Flächen anpassen */
+function recolor(a: { fill?: string; stroke?: string }) {
+  for (const k of ['fill', 'stroke'] as const) {
+    const v = a[k]; if (!v || !/^#[0-9a-f]{6}$|^#fff$/i.test(v)) continue;
+    const [r, g, b] = v.length === 4 ? [255, 255, 255] : [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16));
+    const light = (r * 3 + g * 6 + b) / 2550, warm = r > b + 60;
+    if (LOOK === 'weiss') a[k] = light > 0.72 ? (light > 0.98 ? '#fff' : '#E9E9E9') : '#000';
+    else if (light > 0.72) a[k] = light > 0.98 ? '#2A2E38' : '#3A3F4C';
+    else if (!warm) a[k] = '#FFFFFF';
+  }
+}
 export function Glyph({ name, size = 24, color }: { name: IconName | ArtName; size?: number; color?: string }) {
   if (name === 'pin') return <IconFill name="pin" size={size} color={color ?? C.iconBlue} />;
   if (!(name in ART)) return <Icon name={name} size={size} color={color ?? C.iconNavy} strokeWidth={1.9} />;
   const [viewBox, w, src] = ART[name as ArtName], c = color ?? C.iconNavy;
   return (
     <Svg width={size * w} height={size} viewBox={viewBox} fill="none" style={{ flexShrink: 0, marginHorizontal: (size - size * w) / 2 }}>
-      {parse(`art-${name}`, src).map((e, i) => { const a = camel(e.attrs) as any; if (a.fill === '@') a.fill = c; if (a.stroke === '@') a.stroke = c;
+      {parse(`art-${name}`, src).map((e, i) => { const a = camel(e.attrs) as any; if (LOOK !== 'blau' && LOOK !== 'glas') recolor(a); if (a.fill === '@') a.fill = c; if (a.stroke === '@') a.stroke = c;
         return e.tag === 'path' ? <Path key={i} {...a} /> : e.tag === 'circle' ? <Circle key={i} {...a} /> : <Rect key={i} {...a} />; })}
     </Svg>
   );

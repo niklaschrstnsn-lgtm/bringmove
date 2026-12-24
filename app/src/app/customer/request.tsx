@@ -287,8 +287,8 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   const Stepper = (
     <View style={{ flexDirection: 'row', marginTop: 4, marginBottom: 6 }}>
       {STEPS.map((l, k) => { const i = k + 1, on = i <= step; return <View key={l} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-        {i > 1 && <View style={{ position: 'absolute', top: 15, right: '50%', marginRight: 21, left: '-50%', marginLeft: 21, height: 1, backgroundColor: on ? C.blue : C.lineStrong }} />}
-        <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#F0F2F7' }}>
+        {i > 1 && <View style={{ position: 'absolute', top: 15, right: '50%', marginRight: 21, left: '-50%', marginLeft: 21, height: 1, backgroundColor: on ? C.fill : C.lineStrong }} />}
+        <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.fill : C.soft }}>
           {i < step ? <Icon name="check" size={14} color="#fff" strokeWidth={3} /> : <T w="semibold" size={13.5} color={on ? '#fff' : C.muted}>{i}</T>}
         </View><T w={i === step ? 'semibold' : 'regular'} size={12.5} color={i === step ? C.blue : C.muted} accessible={false}>{l}</T></View>; })}
     </View>

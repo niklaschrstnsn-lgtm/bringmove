@@ -43,7 +43,7 @@ function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }
     </View>
   );
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', zIndex: 40 }]} accessibilityViewIsModal>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: C.white, zIndex: 40 }]} accessibilityViewIsModal>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Logo height={34} />
         <View style={{ gap: 6 }}>

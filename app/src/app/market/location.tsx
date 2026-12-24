@@ -59,7 +59,7 @@ function MarketLocation() {
 
       {zipOk(zip) && info?.known ? <>
         <RadiusMap zip={zip} km={whole ? 1 : km} height={300} grow />
-        <View style={{ gap: 10, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+        <View style={{ gap: 10, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.white }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T w="bold" size={17} color={C.navy}>Umkreis wählen</T>
             <T w="bold" size={17} color={C.blue}>{whole ? 'nur dieser Ort' : `${km} km`}</T>
@@ -93,9 +93,9 @@ function RadiusSlider({ value, onChange }: { value: number; onChange: (v: number
         accessible accessibilityRole="adjustable" accessibilityLabel="Umkreis" accessibilityValue={{ text: `${value} km` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
         <View pointerEvents="none" style={{ height: 6, borderRadius: 3, backgroundColor: C.line }} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, width: pos(idx), height: 6, borderRadius: 3, backgroundColor: C.blue }} />
-        {STEPS.map((s, i) => <View key={s} pointerEvents="none" style={{ position: 'absolute', left: pos(i) - 2, width: 4, height: 4, borderRadius: 2, backgroundColor: i <= idx ? '#fff' : C.slate }} />)}
-        <View pointerEvents="none" style={{ position: 'absolute', left: pos(idx) - 14, width: 28, height: 28, borderRadius: 14, backgroundColor: C.blue, borderWidth: 4, borderColor: '#fff', shadowColor: C.navy, shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, width: pos(idx), height: 6, borderRadius: 3, backgroundColor: C.fill }} />
+        {STEPS.map((s, i) => <View key={s} pointerEvents="none" style={{ position: 'absolute', left: pos(i) - 2, width: 4, height: 4, borderRadius: 2, backgroundColor: i <= idx ? C.white : C.slate }} />)}
+        <View pointerEvents="none" style={{ position: 'absolute', left: pos(idx) - 14, width: 28, height: 28, borderRadius: 14, backgroundColor: C.fill, borderWidth: 4, borderColor: C.edge, shadowColor: C.navy, shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 }} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
         {STEPS.map(s => <Pressable key={s} onPress={() => onChange(s)} accessibilityRole="button" accessibilityLabel={`${s} km`} hitSlop={6}>

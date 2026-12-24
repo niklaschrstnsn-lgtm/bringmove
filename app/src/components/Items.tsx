@@ -64,7 +64,7 @@ export function ItemsChecklist({ list, checked, onToggle, stage }: { list: Order
   return <View style={{ gap: 8 }}>
     {list.map(i => { const on = checked.includes(i.id);
       return <Pressable key={i.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${itemLine(i)} ${stage === 'pickup' ? 'eingeladen' : 'übergeben'}`} onPress={() => onToggle(i.id)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#F2F6FF' : '#fff' }}>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : C.white }}>
         {on ? <IconFill name="ok" size={24} color={C.blue} /> : <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: C.line }} />}
         <T w="medium" size={15.5} color={C.navy} style={{ flex: 1 }}>{itemLine(i)}</T>
       </Pressable>; })}

@@ -29,7 +29,7 @@ const PHOTOS: Record<PlanId, number> = { free: require('@/assets/images/brand/ab
 function Pills<V extends string>({ options, value, onChange }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void }) {
   return <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: C.lineStrong, borderRadius: 999 }}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
-      style={{ flex: 1, minHeight: 44, margin: -1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.blue : 'transparent' }}>
+      style={{ flex: 1, minHeight: 44, margin: -1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.fill : 'transparent' }}>
       <T w="semibold" size={15} color={on ? '#fff' : C.muted} center>{o.label}</T></Pressable>; })}</View>;
 }
 const Line = ({ k, v, bold }: { k: string; v: string; bold?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={bold ? C.navy : C.navySoft} w={bold ? 'bold' : 'regular'}>{k}</T><T w={bold ? 'bold' : 'medium'} color={C.navy}>{v}</T></View>;

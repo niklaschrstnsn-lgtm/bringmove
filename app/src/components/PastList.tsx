@@ -28,7 +28,7 @@ export function PastCard({ o, again }: { o: Order; again?: boolean }) {
 const FILTERS = ['Alle', 'Abgeschlossen', 'Storniert', 'Problem/Klärung'];
 export function FilterChips({ value, onChange, extra }: { value: string; onChange: (v: string) => void; extra?: React.ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FILTERS.map(f => { const on = f === value;
-    return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={f} onPress={() => onChange(f)} style={{ borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={on ? '#fff' : C.navy}>{f}</T></Pressable>; })}{extra}</View>;
+    return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={f} onPress={() => onChange(f)} style={{ borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.fill : C.white, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={on ? '#fff' : C.navy}>{f}</T></Pressable>; })}{extra}</View>;
 }
 export function PastList() {
   const past = useOrders('past');

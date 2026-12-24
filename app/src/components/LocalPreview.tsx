@@ -21,7 +21,7 @@ export function LocalPreview({ html, url, device, part, onPart, height, scrollKe
   if (Platform.OS !== 'web') return <View style={{ gap: 10, padding: 20 }}><T color={C.muted}>Die Vorschau öffnet sich im Browser.</T><Button label="Vorschau öffnen" kind="outline" icon="eye" onPress={() => void Linking.openURL(url)} /></View>;
   const tap = (e: any) => { const f = frame.current?.getBoundingClientRect?.(), n = e.nativeEvent; if (!f) return;
     const hit = doc()?.elementFromPoint((n.pageX - f.left) / scale, (n.pageY - f.top) / scale)?.closest?.('[data-part]')?.dataset.part; if (hit) onPart?.(hit); };
-  const page = <View style={{ width: fw * scale, height: h * scale, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#fff' }}>
+  const page = <View style={{ width: fw * scale, height: h * scale, alignSelf: 'center', overflow: 'hidden', backgroundColor: C.white }}>
     {createElement('iframe', { ref: frame, title: 'Vorschau deiner Webseite', srcDoc: first, sandbox: 'allow-same-origin', tabIndex: -1, onLoad: () => setReady(true), style: { border: 0, width: fw, height: h, transform: `scale(${scale})`, transformOrigin: '0 0', display: 'block' } })}
     <Pressable onPress={onPart ? tap : undefined} accessible={false} testID="vorschau-flaeche" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, cursor: onPart ? 'pointer' : 'auto' } as any} />
   </View>;

@@ -35,7 +35,7 @@ export default function Requested() {
       <View style={{ paddingHorizontal: 10, paddingTop: 4 }}>{STEPS.map((s, i) => (
         <View key={s} style={{ flexDirection: 'row', gap: 14, minHeight: 42 }}>
           <View style={{ alignItems: 'center', width: 22 }}>
-            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: i ? C.lineStrong : C.blue, backgroundColor: i ? '#fff' : C.blue, alignItems: 'center', justifyContent: 'center' }}>{i ? <T w="semibold" size={12} color={C.muted} style={{ lineHeight: 15 }}>{i + 1}</T> : <Icon name="check" size={13} color="#fff" strokeWidth={3} />}</View>
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: i ? C.lineStrong : C.blue, backgroundColor: i ? C.white : C.fill, alignItems: 'center', justifyContent: 'center' }}>{i ? <T w="semibold" size={12} color={C.muted} style={{ lineHeight: 15 }}>{i + 1}</T> : <Icon name="check" size={13} color="#fff" strokeWidth={3} />}</View>
             {i < STEPS.length - 1 && <View style={{ flex: 1, width: 1.5, backgroundColor: C.lineStrong }} />}
           </View>
           <T w={i ? 'regular' : 'semibold'} size={15} color={i ? C.navySoft : C.navy} style={{ flex: 1 }}>{s}</T>

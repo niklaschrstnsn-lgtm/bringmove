@@ -1,4 +1,6 @@
 import { useCallback, useState } from 'react';
+import { DARK } from '@/lib/theme';
+import { LookBar } from '@/components/Look';
 import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -32,12 +34,12 @@ function Root() {
   const done = useCallback(() => setIntro(false), []);
   if (!ready || !fonts) return null; // natives Startbild bleibt sichtbar
   return <>
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#fff' }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: DARK ? '#000' : '#fff' }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
     {!intro && <LivePopups />}
     <ContactGate />
     <TermsGate />
     {intro && <Intro onDone={done} />}
-    <StatusBar style={intro ? 'light' : 'dark'} />
+    <StatusBar style={intro || DARK ? 'light' : 'dark'} />
   </>;
 }
 
@@ -46,7 +48,7 @@ export default function Layout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <View style={{ flex: 1, backgroundColor: '#fff' }}><Root /></View>
+          <View style={{ flex: 1, backgroundColor: DARK ? '#0A0F20' : '#fff' }}><LookBar /><View style={{ flex: 1 }}><Root /></View></View>
         </SessionProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

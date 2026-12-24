@@ -72,7 +72,7 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
               {a.slots.map(s => {
                 const on = has(w.n, s);
                 return <Pressable key={s} onPress={() => toggle(w.n, s)} accessibilityRole="button" accessibilityLabel={`${w.name} ${s}`} accessibilityState={{ selected: on }}
-                  style={{ borderRadius: 14, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
+                  style={{ borderRadius: 14, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.fill : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
                   <T size={13} w="medium" color={on ? '#fff' : C.ink}>{s.replace(/:00/g, '')}</T></Pressable>;
               })}
             </View>

@@ -27,8 +27,8 @@ function PhotoTile({ p, n, onPress }: { p: EditablePhoto; n: number; onPress: ()
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Foto ${n + 1} bearbeiten`} style={{ width: 96, height: 96, borderRadius: 12, overflow: 'hidden', backgroundColor: C.soft2 }}>
       <Image source={{ uri: p.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
-      {n === 0 && <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: C.blue, borderRadius: 6, paddingHorizontal: 5 }}><T w="semibold" size={11} color="#fff">Titelbild</T></View>}
-      <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#fff', borderRadius: 12, padding: 4 }}><Icon name="pencil" size={13} /></View>
+      {n === 0 && <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: C.fill, borderRadius: 6, paddingHorizontal: 5 }}><T w="semibold" size={11} color="#fff">Titelbild</T></View>}
+      <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: C.white, borderRadius: 12, padding: 4 }}><Icon name="pencil" size={13} /></View>
     </Pressable>
   );
 }

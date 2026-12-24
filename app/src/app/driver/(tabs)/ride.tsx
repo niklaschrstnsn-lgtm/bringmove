@@ -30,8 +30,8 @@ export default function Ride() {
   const flow = (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 44 }}>
-        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }}>{toDrop ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <Icon name="pin" size={16} color="#fff" />}</View>
-        <View style={{ flex: 1, height: 3, backgroundColor: toDrop ? C.blue : '#CFDAF3' }} /><Icon name="truck" size={30} color={C.blue} />
+        <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center' }}>{toDrop ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <Icon name="pin" size={16} color="#fff" />}</View>
+        <View style={{ flex: 1, height: 3, backgroundColor: toDrop ? C.fill : C.stepLine }} /><Icon name="truck" size={30} color={C.blue} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20 }}><T w="medium" color={C.navy}>Abholung</T><T w="medium" color={C.navy}>Lieferung</T></View>
     </View>

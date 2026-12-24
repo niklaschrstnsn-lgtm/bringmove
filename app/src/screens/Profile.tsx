@@ -97,7 +97,7 @@ export default function Profile() {
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Pressable onPress={() => setSheet('avatar')} accessibilityRole="button" accessibilityLabel={me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'} style={{ width: 92, height: 92 }}>
             <Avatar initials={me.initials} size={92} uri={me.avatarUrl} />
-            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.blue, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.fill, borderWidth: 3, borderColor: C.edge, alignItems: 'center', justifyContent: 'center' }}>
               {photoBusy ? <T size={11} w="bold" color="#fff">…</T> : <Icon name="camera" size={17} color="#fff" />}
             </View>
           </Pressable>
