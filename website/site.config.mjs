@@ -11,6 +11,9 @@ export default {
    *  Für lokale Tests: SITE_URL=http://localhost:8080 */
   siteUrl: (process.env.SITE_URL ?? 'https://bringmove.de').replace(/\/$/, ''),
 
+  /** Bestätigung für die Google Search Console („HTML-Tag“, nur der Wert aus content="…"). Leer = kein Eintrag. Kein Geheimnis. */
+  googleVerification: /^[\w-]{10,100}$/.test(process.env.GOOGLE_SITE_VERIFICATION ?? '') ? process.env.GOOGLE_SITE_VERIFICATION : '',
+
   /** Basis der API für das Wartelisten-Formular. '' = gleiche Domain (/api/...), empfohlen. */
   apiBase: process.env.API_BASE || '',
 

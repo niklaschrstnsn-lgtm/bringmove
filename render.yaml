@@ -26,6 +26,8 @@ services:
       - { key: WEB_APP_URL, value: "" }
       # WEBAPP_DIR=../app/dist und BETA_CODE (Zugangscode für /app und Registrierung) im Dashboard setzen; ohne BETA_CODE ist die App im Vorstart ganz zu
       - { key: BETA_CODE, sync: false }
+      # Optional: Wert aus dem HTML-Tag der Google Search Console (website/site.config.mjs), danach neu ausrollen
+      - { key: GOOGLE_SITE_VERIFICATION, sync: false }
       # Konten ohne Handynummer-Pflicht: E-Mail-Adressen mit Komma getrennt (nur im Dashboard eintragen, das Repo ist öffentlich)
       - { key: PHONE_EXEMPT_EMAILS, sync: false }
       # Läden und Abos live nur für diese Konten sichtbar (leer = Konten aus PHONE_EXEMPT_EMAILS; SHOPS=off = ganz aus)

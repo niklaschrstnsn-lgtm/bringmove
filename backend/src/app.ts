@@ -945,6 +945,11 @@ export async function buildApp(): Promise<FastifyInstance> {
    * Mit WEBSITE_DIR=../website/dist liefert die API auch die statische Website aus (eine Domain, kein CORS). */
   if (config.websiteDir) {
     const root = resolve(config.websiteDir);
+    // Jede Seite nur unter einer Adresse (Suchmaschinen): /fahrer/index.html → /fahrer/
+    app.addHook('onRequest', async (req, reply) => {
+      const m = /^(\/(?!\/|app\/|console\/|api\/)(?:[\w-]+\/)*)index\.html(\?.*)?$/.exec(req.url);
+      if (m && req.method === 'GET') return reply.redirect(m[1] + (m[2] ?? ''), 301);
+    });
     await app.register(staticFiles, { root, prefix: '/', index: 'index.html', redirect: true, wildcard: true, cacheControl: false,
       setHeaders: (res, path) => {
         res.header('cache-control', /\/assets\//.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
@@ -971,6 +976,7 @@ export const WEBAPP_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'camera=(self), geolocation=(self), microphone=(), interest-cohort=()',
+  'x-robots-tag': 'noindex', // die App ist ohne JavaScript leer; gefunden werden soll die Website
 };
 
 /** Sicherheits-Header für die Website-Seiten. Bei späterem Tracking müssen die Anbieter-Domains ergänzt werden. */

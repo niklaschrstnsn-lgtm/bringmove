@@ -1,0 +1,49 @@
+<!--{
+  "title": "Was kostet ein Möbeltransport? Richtwerte für Darmstadt",
+  "ogTitle": "Was kostet ein Möbeltransport? Richtwerte und Beispiele",
+  "description": "Was kostet es, Sofa, Waschmaschine oder Karton transportieren zu lassen? Richtwerte nach Größe, Zuschläge für Helfer, Treppen und Strecke und drei Beispiele.",
+  "breadcrumb": "Was kostet ein Möbeltransport?",
+  "updated": "2026-12-24",
+  "priority": 0.8
+}-->
+<body class="page-sub">
+{{> header}}
+<main id="main" class="subpage guide">
+  <article class="container narrow">
+    <p class="kicker">Kosten</p>
+    <h1 class="h1">Was kostet ein Möbeltransport?</h1>
+    <p class="lead">Bei BringMove legen die Kuriere ihren Preis selbst fest. Damit du ein Gefühl dafür bekommst, zeigt die App einen unverbindlichen Richtwert. Für ein großes Möbelstück in Darmstadt liegt er bei <strong>{{hintL}}</strong>, für einen Karton bei <strong>{{hintS}}</strong>.</p>
+    <div class="prose">
+      {{#testpay}}<p><b>Zurzeit ist die Bezahlung eine Testzahlung.</b> Beim Buchen wird kein echtes Geld abgebucht.</p>{{/testpay}}
+      <h2>Richtwerte nach Größe</h2>
+      <p>Für Strecken bis {{freeKm}} km Luftlinie, ohne Helfer und Treppen. Die Servicegebühr von {{serviceFee}} ist schon enthalten.</p>
+      {{hintTable}}
+      <h2>Was den Preis verändert</h2>
+      <p>So rechnet der Richtwert in der App weiter:</p>
+      {{extraTable}}
+      <p>Bei mehreren Gegenständen steigt der Richtwert ein Stück, aber deutlich weniger als bei einzelnen Fahrten. Ein Kurier darf immer mehr oder weniger verlangen. Du siehst den Gesamtpreis, bevor du buchst.</p>
+      <h2>Drei Beispiele</h2>
+      {{exampleTable}}
+      <h2>Selbst fahren oder liefern lassen?</h2>
+      <p>Wenn du einen Transporter mietest, vergleich nicht nur den Mietpreis. Dazu kommen Kilometer, Sprit, Kaution und Selbstbeteiligung, jemand, der mitträgt, und deine Zeit für Abholen und Zurückbringen. Bei einem einzelnen Möbelstück lohnt sich Liefern oft, bei einem ganzen Umzug meist der Mietwagen oder eine Umzugsfirma.</p>
+      <h2>So wird es günstiger</h2>
+      <ul>
+        <li>Zerlege Möbel vorher und stell sie, wenn möglich, ins Erdgeschoss.</li>
+        <li>Hilf selbst beim Tragen oder frag den Verkäufer.</li>
+        <li>Pack mehrere Dinge in eine Anfrage, statt sie einzeln liefern zu lassen.</li>
+        <li>Lade gute Fotos hoch und gib Maße an. Je weniger der Kurier raten muss, desto genauer ist sein Preis.</li>
+      </ul>
+    </div>
+    <section class="guide-faq" aria-labelledby="gf">
+      <h2 id="gf" class="h3">Häufige Fragen zu den Kosten</h2>
+      <div class="faq" data-faq>
+        <details class="faq-item"><summary>Kommen später noch Kosten dazu?</summary><div class="faq-a"><p>Du siehst den Gesamtpreis vor der Buchung: Preis des Kuriers plus {{serviceFee}} Servicegebühr. Trinkgeld ist freiwillig.</p></div></details>
+        <details class="faq-item"><summary>Kostet eine Anfrage etwas?</summary><div class="faq-a"><p>Nein. Die Anfrage ist kostenlos und unverbindlich. Erst wenn du ein Angebot buchst, zahlst du.</p></div></details>
+        <details class="faq-item"><summary>Kann ich kostenlos stornieren?</summary><div class="faq-a"><p>Ja, bis zur Abholung. Dann bekommst du den vollen Betrag zurück.</p></div></details>
+      </div>
+    </section>
+{{> guide-end}}
+  </article>
+</main>
+{{> footer}}
+</body>
