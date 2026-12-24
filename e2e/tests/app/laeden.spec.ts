@@ -92,9 +92,9 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
 
   // Laden (mit Plus) veröffentlicht eine Neuigkeit und antwortet; der Follower bekommt eine Mitteilung
   await asShop(page, shop.token); await tab(page, 'Artikel').click();
-  await btn(page, 'Neuigkeiten').click(); await expect(text(page, /gibt es mit Plus/)).toBeVisible();
+  await btn(page, /^Neuigkeiten/).click(); await expect(text(page, /gibt es mit Plus/)).toBeVisible();
   await grant(page, 'plus', shop.token); await asShop(page, shop.token); await tab(page, 'Artikel').click();
-  await btn(page, 'Neuigkeiten').click(); await fill(page, 'Was gibt es Neues?', 'Heute frische Tulpen.');
+  await btn(page, /^Neuigkeiten/).click(); await fill(page, 'Was gibt es Neues?', 'Heute frische Tulpen.');
   await btn(page, 'Veröffentlichen').click();
   await expect(text(page, 'Noch 3 von 4 in 30 Tagen.')).toBeVisible();
   await tab(page, 'Start').click(); await btn(page, 'Laden ansehen').click(); await btn(page, 'Bewertungen').click();
@@ -122,7 +122,8 @@ test('Abo: testweise buchen, Aktion, Werbeplatz, Mitarbeiter, Reservierung, Arti
     await R('PUT', '/shop/mine', { name: 'Blumen Test', category: 'flowers', about: '', hours: { mo: [['09:00', '18:00']] }, delivery: true });
     await R('POST', '/shop/articles', { name: 'Rosenstrauß', price: 24.9 });
   }, shop.token);
-  const more = async () => { await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); };
+  // Erst weiter, wenn „Mein Laden“ geladen ist: Die Startseite darunter hat gleichnamige Knöpfe (z. B. „Statistik“)
+  const more = async () => { await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); await expect(btn(page, 'Profil und Öffnungszeiten')).toBeVisible(); };
 
   // Tarife ansehen und Plus testweise buchen
   await more();
