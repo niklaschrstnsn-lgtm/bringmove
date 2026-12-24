@@ -3,7 +3,7 @@
  * Kopfbild mit Logo und „Registrieren“, Umschalter „Als Kunde“ / „Als Kurier“ / „Als Geschäft“, Felder als Karten,
  * Vorteile-Karte, bei Kurier/Unternehmen Schrittanzeige und Hinweis zur Prüfung,
  * „Jetzt registrieren“ bzw. „Weiter“, darunter Google/Apple und „Einloggen“.
- * Alles von vorher bleibt: Transportunternehmen (unter „Weitere Kontoarten“), Vor- und Nachname,
+ * Alles von vorher bleibt: Transportunternehmen (Auswahl unter „Als Kurier“), Vor- und Nachname,
  * Passwortregeln + Auge, Einladungscode (nur mit BETA_CODE), Zustimmung, Datenschutz-Link, „Es fehlt noch …“.
  */
 import { useState } from 'react';
@@ -99,9 +99,9 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: '#fff', shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
       {opts.map(o => {
-        const on = kind === o.k;
+        const on = kind === o.k || (o.k === 'driver' && kind === 'company');
         return (
-          <Pressable key={o.k} onPress={() => onPick(o.k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
+          <Pressable key={o.k} onPress={() => { if (!on) onPick(o.k); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
             style={{ flex: 1, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.blue : 'transparent' }}>
             <Icon name={o.icon} size={22} color={on ? '#fff' : C.navy} />
             <T w="semibold" size={14.5} numberOfLines={1} color={on ? '#fff' : C.navy}>{o.label}</T>
@@ -196,13 +196,19 @@ export default function Register() {
       {/* Weißes Feld über dem Bild */}
       <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
         <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-          <T size={13.5} color={C.muted}>Weitere Kontoarten:</T>
-          <Pressable onPress={() => setKind('company')} accessibilityRole="radio" accessibilityState={{ checked: company }} aria-checked={company} accessibilityLabel="Als Transportunternehmen"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: company ? C.blue : '#D5DEEF', backgroundColor: company ? C.soft : '#fff' }}>
-            <Icon name="truck" size={17} color={company ? C.blue : C.navy} /><T w="semibold" size={13.5} color={company ? C.blue : C.navy}>Transportunternehmen</T>
-          </Pressable>
-        </View>
+        {/* Kurier: allein oder als Firma (Wunsch Eigentümer 24.12.2026, vorher unter „Weitere Kontoarten“) */}
+        {pro && <View style={{ gap: 8 }}>
+          <T w="bold" size={17} color={C.navy}>Wie arbeitest du?</T>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
+            {([['driver', 'Einzelperson', 'user', 'Ich liefere selbst'], ['company', 'Transportfirma', 'truck', 'Auch Spedition oder Umzug']] as const).map(([k, label, icon, sub]) => {
+              const on = kind === k;
+              return <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Als ${label}`}
+                style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : '#E4EAF6', backgroundColor: on ? C.soft : '#fff' }}>
+                <Icon name={icon} size={22} color={on ? C.blue : C.navy} /><T w="semibold" size={15.5} color={on ? C.blue : C.navy}>{label}</T><T size={13} color={C.muted}>{sub}</T>
+              </Pressable>;
+            })}
+          </View>
+        </View>}
 
         {pro && <View style={{ paddingVertical: 4 }}><Steps labels={STEPS[pro]} /></View>}
 

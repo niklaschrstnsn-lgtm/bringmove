@@ -271,7 +271,7 @@ export const templates = {
     lines: [role === 'driver'
       ? 'Die BringMove-App ist verfügbar. Registriere dich als Kurier und übernimm nach der Prüfung deine ersten Aufträge in deiner Region.'
       : role === 'company'
-        ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App „Als Transportunternehmen“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
+        ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App unter „Als Kurier“ als „Transportfirma“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
         : role === 'shop'
           ? 'Geschäfte aus deiner Region können sich jetzt bei BringMove anmelden. Nach der Prüfung zeigst du dort Öffnungszeiten, Artikel und Neuigkeiten.'
         : role === 'market'

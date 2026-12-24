@@ -52,10 +52,12 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
 }
 
 export async function register(page: Page, kind: 'customer' | 'driver' | 'company' | 'shop', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
-  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier/Geschäft, Unternehmen unter „Weitere Kontoarten“)
+  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier/Geschäft, Transportfirma steht unter „Als Kurier“)
   await page.getByRole('button', { name: 'Konto erstellen', exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
-  if (kind !== 'customer') await page.getByRole('radio', { name: new RegExp(`^${{ driver: 'Als Kurier', company: 'Als Transportunternehmen', shop: 'Als Geschäft' }[kind]}`) }).filter({ visible: true }).last().click();
+  const radio = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last().click();
+  if (kind !== 'customer') await radio(kind === 'shop' ? 'Als Geschäft' : 'Als Kurier');
+  if (kind === 'company') await radio('Als Transportfirma');
   const submit = kind === 'customer' || kind === 'shop' ? 'Jetzt registrieren' : 'Weiter';
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
