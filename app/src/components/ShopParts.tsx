@@ -1,11 +1,14 @@
 /* Bausteine der Laden-Profile: Karte in der Liste, Kopf, Artikel, Platzhalter solange die Läden aus sind */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Avatar, Button, Empty, HeaderSub, Screen, Stars, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Soon } from '@/components/Soon';
 import { C, R } from '@/lib/theme';
+import { post } from '@/lib/api';
+import { useSession } from '@/lib/session';
 import { money, rating } from '@/lib/format';
 import type { ShopArticle, ShopCard } from '@/lib/shops';
 
@@ -25,19 +28,44 @@ export function RatingLine({ s, size = 14 }: { s: ShopCard; size?: number }) {
     : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Stars value={s.rating} size={size} /><T size={size} color={C.navySoft}>{rating(s.rating)} ({s.ratingCount})</T></View>;
 }
 
+/** Folgen direkt aus der Liste oder im Laden: stark abgerundet, aber keine ganze Pille (Wunsch Eigentümer 24.12.2026). Nicht im eigenen Laden und nicht mit Laden-Konto. */
+export function FollowButton({ s, wide }: { s: ShopCard; wide?: boolean }) {
+  const { token, me, showToast } = useSession(), qc = useQueryClient(), [busy, setBusy] = useState(false);
+  if (s.mine || me?.shopAccount) return null;
+  const on = s.following;
+  const toggle = async () => {
+    if (!token) return router.push('/login');
+    setBusy(true);
+    try {
+      await post(`/shops/${s.id}/follow`, { follow: !on });
+      await Promise.all([qc.invalidateQueries({ queryKey: ['shops'] }), qc.invalidateQueries({ queryKey: ['shop', s.id] })]);
+      if (!on) showToast({ title: `Du folgst ${s.name}`, text: 'Neuigkeiten bekommst du als Mitteilung.' });
+    } catch (e) { showToast({ title: 'Das hat nicht geklappt', text: e instanceof Error ? e.message : 'Bitte versuche es erneut.' }); }
+    setBusy(false);
+  };
+  const fg = on ? C.navy : '#fff';
+  return (
+    <Pressable onPress={() => void toggle()} disabled={busy} hitSlop={4} accessibilityRole="button" accessibilityLabel={wide ? (on ? 'Du folgst' : 'Folgen') : on ? `${s.name} nicht mehr folgen` : `${s.name} folgen`}
+      style={({ pressed }) => ({ minHeight: wide ? 50 : 40, flex: wide ? 1 : undefined, paddingHorizontal: 14, borderRadius: wide ? 20 : 16, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? C.lineStrong : C.blue, backgroundColor: on ? C.white : pressed ? C.blueDark : C.blue, opacity: busy ? 0.6 : 1 })}>
+      <Icon name={on ? 'check' : 'plus'} size={wide ? 20 : 17} color={fg} /><T w="semibold" size={wide ? 16 : 14.5} color={fg}>{on ? 'Du folgst' : 'Folgen'}</T>
+    </Pressable>
+  );
+}
+
 export function ShopRow({ s, first }: { s: ShopCard; first?: boolean }) {
   return (
-    <Pressable onPress={() => router.push(`/shops/${s.id}` as any)} accessibilityRole="button" accessibilityLabel={`Laden ${s.name}`}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: 14, paddingVertical: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line, opacity: pressed ? 0.7 : 1 })}>
-      <ShopLogo s={s} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <T w="bold" size={16} color={C.navy}>{s.name}</T>
-        <T size={14} color={C.muted}>{[s.categoryName, s.city, s.branchCount ? `${s.branchCount + 1} Standorte` : null, s.km != null ? `${String(s.km).replace('.', ',')} km` : null].filter(Boolean).join(' · ')}</T>
-        <RatingLine s={s} /><OpenLine s={s} />
-        {s.following && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="check" size={15} color={C.blue} /><T w="medium" size={13.5} color={C.blue}>Du folgst</T></View>}
-      </View>
-      <View style={{ justifyContent: 'center' }}><Icon name="right" size={20} color={C.navySoft} /></View>
-    </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>
+      <Pressable onPress={() => router.push(`/shops/${s.id}` as any)} accessibilityRole="button" accessibilityLabel={`Laden ${s.name}`}
+        style={({ pressed }) => ({ flex: 1, flexDirection: 'row', gap: 14, paddingVertical: 14, opacity: pressed ? 0.7 : 1 })}>
+        <ShopLogo s={s} />
+        <View style={{ flex: 1, gap: 3 }}>
+          <T w="bold" size={16} color={C.navy}>{s.name}</T>
+          <T size={14} color={C.muted}>{[s.categoryName, s.city, s.branchCount ? `${s.branchCount + 1} Standorte` : null, s.km != null ? `${String(s.km).replace('.', ',')} km` : null].filter(Boolean).join(' · ')}</T>
+          <RatingLine s={s} /><OpenLine s={s} />
+        </View>
+      </Pressable>
+      <FollowButton s={s} />
+    </View>
   );
 }
 

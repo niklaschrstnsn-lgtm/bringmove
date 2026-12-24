@@ -4,7 +4,7 @@ import { Image, Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
-import { ArticleGrid, Count, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
+import { ArticleGrid, Count, FollowButton, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
 import { Impressum } from '@/components/BusinessInfo';
 import { openSite, useSites } from '@/components/SiteList';
 import { StarPicker } from '@/components/RatingTags';
@@ -31,7 +31,6 @@ function ShopPage() {
   if (!q.data) return <Screen header={header}><Loading /></Screen>;
   const s = q.data, own = s.reviews.find(r => r.mine);
   const login = () => router.push('/login');
-  const follow = () => token ? void run(() => post(`/shops/${s.id}/follow`, { follow: !s.following })) : login();
   const openRate = () => { if (!token) return login(); setError(null); setStars(own?.stars ?? 0); setComment(own?.comment ?? ''); setRate(true); };
   const sendRate = async () => { if (await run(() => put(`/shops/${s.id}/review`, { stars, comment }), { title: 'Danke für deine Bewertung' })) setRate(false); };
   const dropRate = async () => { if (await run(() => del(`/shops/${s.id}/review`), { title: 'Bewertung gelöscht' })) setRate(false); };
@@ -60,7 +59,7 @@ function ShopPage() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 }}><OpenLine s={s} /><T size={14} color={C.muted}>{people(s.followers)}</T></View>
       {s.mine ? <Button label="Laden bearbeiten" kind="outline" icon="pencil" onPress={() => router.push((biz ? '/shop/profile' : '/shops/mine') as any)} />
         : <View style={{ flexDirection: 'row', gap: 10 }}>
-          {!biz && <Button label={s.following ? 'Du folgst' : 'Folgen'} kind={s.following ? 'outline' : 'primary'} icon={s.following ? 'check' : 'plus'} loading={busy} onPress={follow} style={{ flex: 1 }} />}
+          <FollowButton s={s} wide />
           <Button label="Route" kind="outline" icon="pin" onPress={() => openRoute(s)} style={{ flex: 1 }} />
         </View>}
       {site && <Button label="Webseite ansehen" kind="outline" icon="monitor" onPress={() => openSite(site.slug)} />}

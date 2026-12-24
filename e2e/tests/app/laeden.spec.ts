@@ -76,7 +76,12 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await expect(text(page, 'Keinen Laden gefunden')).toBeVisible();
   await approve(page, shop.id);
   await page.getByPlaceholder('Laden oder Artikel suchen').fill('rosen');
+  // Folgen geht direkt in der Liste, ohne den Laden zu öffnen, und steht danach auch im Laden
+  await btn(page, 'Blumen Test folgen').click();
+  await expect(btn(page, 'Blumen Test nicht mehr folgen')).toBeVisible();
   await btn(page, 'Laden Blumen Test').click();
+  await expect(btn(page, 'Du folgst')).toBeVisible();
+  await btn(page, 'Du folgst').click();
   await btn(page, 'Folgen').click();
   await expect(btn(page, 'Du folgst')).toBeVisible();
   await btn(page, 'Bewertungen').click(); await btn(page, 'Laden bewerten').click();
