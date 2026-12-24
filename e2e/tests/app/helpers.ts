@@ -51,12 +51,12 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
   await (await chooser).setFiles(PHOTO);
 }
 
-export async function register(page: Page, kind: 'customer' | 'driver' | 'company', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
-  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier, Unternehmen unter „Weitere Kontoarten“)
+export async function register(page: Page, kind: 'customer' | 'driver' | 'company' | 'shop', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
+  // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier/Geschäft, Unternehmen unter „Weitere Kontoarten“)
   await page.getByRole('button', { name: 'Konto erstellen', exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
-  if (kind !== 'customer') await page.getByRole('radio', { name: new RegExp(`^${kind === 'driver' ? 'Als Kurier' : 'Als Transportunternehmen'}`) }).filter({ visible: true }).last().click();
-  const submit = kind === 'customer' ? 'Jetzt registrieren' : 'Weiter';
+  if (kind !== 'customer') await page.getByRole('radio', { name: new RegExp(`^${{ driver: 'Als Kurier', company: 'Als Transportunternehmen', shop: 'Als Geschäft' }[kind]}`) }).filter({ visible: true }).last().click();
+  const submit = kind === 'customer' || kind === 'shop' ? 'Jetzt registrieren' : 'Weiter';
   if (kind === 'company') {
     await fill(page, 'Firmenname (wie im Register)', p.company ?? 'E2E Transporte GmbH');
     await page.getByRole('button', { name: /Rechtsform/ }).filter({ visible: true }).last().click();
@@ -64,7 +64,7 @@ export async function register(page: Page, kind: 'customer' | 'driver' | 'compan
   }
   await fill(page, 'Vorname', p.first);
   await fill(page, 'Nachname', p.last);
-  await fill(page, kind === 'company' ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse', p.email);
+  await fill(page, kind === 'company' || kind === 'shop' ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse', p.email);
   // Handynummer ist Pflicht (Eingangssperre); ohne Angabe bekommt jedes Konto eine eigene
   await fill(page, kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *', p.phone ?? `0152 ${10000000 + n++}`);
   await fill(page, 'Passwort', PASSWORD);

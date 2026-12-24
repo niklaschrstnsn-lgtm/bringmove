@@ -117,6 +117,10 @@ export type Me = {
   shops?: boolean;
   /** Eigene Webseite bauen (lib/local.ts) */
   local?: boolean;
+  /** Konto nur für ein Geschäft: eigener Bereich /shop (backend/src/shopaccount.ts) */
+  shopAccount?: boolean;
+  /** Hat einen Laden oder arbeitet in einem mit; hat eine eigene Webseite */
+  hasShop?: boolean; hasSite?: boolean;
   /** Eingangssperre: noch offene Bestätigungen (ContactGate); null = Konto darf in die App */
   contactOpen?: { email: boolean; phone: boolean } | null;
   /** Profilbild (alle Konten), sonst null */

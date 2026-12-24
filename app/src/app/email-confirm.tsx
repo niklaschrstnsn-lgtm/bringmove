@@ -5,7 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, HeaderSub, IconFill, Screen, Soft, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { ApiError, post } from '@/lib/api';
-import { queryClient, useSession } from '@/lib/session';
+import { homePath, queryClient, useSession } from '@/lib/session';
 
 export default function EmailConfirm() {
   const { token: raw } = useLocalSearchParams<{ token?: string }>();
@@ -17,7 +17,7 @@ export default function EmailConfirm() {
     queryFn: async () => { const r = await post<{ ok: true; email: string }>('/auth/email/verify', { token }); void queryClient.invalidateQueries({ queryKey: ['me'] }); return r; },
   });
   const err = !token ? 'Dem Link fehlt ein Teil. Bitte öffne ihn direkt aus der E-Mail.' : q.error ? (q.error instanceof ApiError ? q.error.message : 'Keine Verbindung. Bitte versuche es gleich noch einmal.') : null;
-  const home = !session ? '/login' : me?.role === 'driver' ? '/driver' : '/customer';
+  const home = !session ? '/login' : me ? homePath(me) : '/customer';
   // Aus der App heraus geöffnet (Demo-Knopf): zurück, wo man war. Aus der Mail: in die App bzw. zur Anmeldung
   const inApp = router.canGoBack();
   const next = !session ? 'Jetzt anmelden' : inApp ? 'Weiter' : 'Weiter zur App';

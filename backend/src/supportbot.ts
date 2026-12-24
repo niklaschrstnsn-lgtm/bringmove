@@ -8,6 +8,7 @@
 import type { FastifyInstance } from 'fastify';
 import { all, one, run, id, now, tx, type Row } from './db.ts';
 import { dayLabel, fail, money, str } from './domain.ts';
+import { isShopAccount } from './shopaccount.ts';
 import { requireAuth } from './auth.ts';
 import { postMessage } from './messaging.ts';
 import { throttle } from './ratelimit.ts';
@@ -25,21 +26,21 @@ export type BotReply = { topic: string; text: string[]; actions: BotAction[]; or
 type Priority = 'urgent' | 'high' | 'normal';
 
 /** Themen je Rolle, in der Reihenfolge der Knöpfe. `handover` = sofort an einen Mitarbeiter (mit Dringlichkeit). */
-const TOPICS: Record<string, { label: string; roles: ('customer' | 'driver')[]; handover?: Priority }> = {
+const TOPICS: Record<string, { label: string; roles: ('customer' | 'driver' | 'shop')[]; handover?: Priority }> = {
   where: { label: 'Wo ist mein Kurier?', roles: ['customer'] },
   cancel: { label: 'Auftrag stornieren', roles: ['customer'] },
   payment: { label: 'Bezahlung & Gebühren', roles: ['customer'] },
   ride: { label: 'Meine Lieferfahrt', roles: ['driver'] },
   payout: { label: 'Verdienst & Auszahlung', roles: ['driver'] },
   verification: { label: 'Prüfung meines Kontos', roles: ['driver'] },
-  account: { label: 'Anmeldung & Konto', roles: ['customer', 'driver'] },
+  account: { label: 'Anmeldung & Konto', roles: ['customer', 'driver', 'shop'] },
   damage: { label: 'Schaden oder Problem bei der Übergabe', roles: ['customer', 'driver'], handover: 'high' },
   payment_problem: { label: 'Problem mit einer Zahlung', roles: ['customer', 'driver'], handover: 'high' },
-  safety: { label: 'Betrug, Unfall oder Gefahr', roles: ['customer', 'driver'], handover: 'urgent' },
-  other: { label: 'Etwas anderes', roles: ['customer', 'driver'], handover: 'normal' },
+  safety: { label: 'Betrug, Unfall oder Gefahr', roles: ['customer', 'driver', 'shop'], handover: 'urgent' },
+  other: { label: 'Etwas anderes', roles: ['customer', 'driver', 'shop'], handover: 'normal' },
 };
 export const topicLabel = (t: string | null | undefined) => (t && TOPICS[t]?.label) || 'Allgemeines Anliegen';
-const roleOf = (role: string): 'customer' | 'driver' => (role === 'driver' ? 'driver' : 'customer');
+const roleOf = (role: string): 'customer' | 'driver' | 'shop' => (role === 'driver' || role === 'shop' ? role : 'customer');
 const topicsFor = (role: string) => Object.entries(TOPICS).filter(([, t]) => t.roles.includes(roleOf(role)));
 const topicButtons = (role: string, skip?: string): BotAction[] => topicsFor(role).filter(([k]) => k !== skip).map(([k, t]) => ({ label: t.label, kind: 'topic', topic: k }));
 const HUMAN: BotAction = { label: 'Mit einem Mitarbeiter sprechen', kind: 'human' };
@@ -63,7 +64,7 @@ export function topicFromText(text: string, role: string): string | null {
     if (!re.test(text)) continue;
     if (k === 'human') return 'human';
     if (TOPICS[k].roles.includes(roleOf(role))) return k;
-    if (k === 'ride' || k === 'where') return roleOf(role) === 'driver' ? 'ride' : 'where';
+    if (roleOf(role) !== 'shop' && (k === 'ride' || k === 'where')) return roleOf(role) === 'driver' ? 'ride' : 'where';
   }
   return null;
 }
@@ -224,10 +225,10 @@ export function registerSupportBotRoutes(app: FastifyInstance) {
     const a = requireAuth(req); const b = (req.body ?? {}) as Record<string, any>;
     throttle('assistant:' + a.userId, 120, 60 * 60_000, 'Bitte warte einen Moment und versuche es dann erneut.');
     const text = typeof b.text === 'string' ? b.text.trim().slice(0, 500) : '';
-    return botReply(a.userId, a.role, { topic: typeof b.topic === 'string' ? b.topic : text ? undefined : 'start', text, orderId: typeof b.orderId === 'string' ? b.orderId : undefined });
+    return botReply(a.userId, isShopAccount(a.userId) ? 'shop' : a.role, { topic: typeof b.topic === 'string' ? b.topic : text ? undefined : 'start', text, orderId: typeof b.orderId === 'string' ? b.orderId : undefined });
   });
   app.post('/api/support/handover', async req => {
     const a = requireAuth(req);
-    return handover(a.userId, a.role, (req.body ?? {}) as Record<string, any>);
+    return handover(a.userId, isShopAccount(a.userId) ? 'shop' : a.role, (req.body ?? {}) as Record<string, any>);
   });
 }

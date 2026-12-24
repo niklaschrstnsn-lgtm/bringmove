@@ -17,14 +17,15 @@ import { CheckLine } from '@/components/CheckLine';
 import { Soon } from '@/components/Soon';
 import { HintCard } from '@/components/HintCard';
 import { IdentityNotice } from '@/components/IdentityNotice';
+import { AccountEnd } from '@/components/AccountEnd';
 import { LimitBar } from '@/components/PrivateLimit';
 
 export default function Profile() {
   const { direct } = useFees();
-  const { token, me, logout, dropDraft, switchProfile } = useSession();
+  const { token, me, switchProfile } = useSession();
   const termsLive = useTermsLive();
-  const { run, busy, error } = useAction();
-  const [sheet, setSheet] = useState<'logout' | 'delete' | 'avatar' | null>(null);
+  const { run } = useAction();
+  const [sheet, setSheet] = useState<'avatar' | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
@@ -47,7 +48,7 @@ export default function Profile() {
           <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
         </> : <Row icon="tag" label="Marktplatz" right={<Soon long />} />}
         {shopsLive() && <Row icon="store" label="Läden aus der Region" onPress={() => router.push('/shops' as any)} />}
-        {shopsLive() && <Row icon="briefcase" label="Mein Laden" onPress={() => router.push('/shops/mine' as any)} />}
+        {shopsLive() && me.hasShop && <Row icon="briefcase" label="Mein Laden" onPress={() => router.push('/shops/mine' as any)} />}
       </List>
       {group('Einstellungen')}
       <List>
@@ -72,10 +73,7 @@ export default function Profile() {
       {group('Konto')}
       <List>
         {me && (me.profiles?.length ?? 0) > 1 && <Row icon={me.role === 'driver' ? 'user' : 'wheel'} label={me.role === 'driver' ? 'Auch als Kunde nutzen' : 'Zurück zum Kurierprofil'} onPress={() => { const to = me.role === 'driver' ? 'customer' : 'driver'; void run(() => switchProfile(to), { title: to === 'customer' ? 'Du nutzt jetzt dein Kundenprofil' : 'Du nutzt jetzt dein Kurierprofil', text: to === 'customer' ? 'Zurück geht es unter Profil → Konto.' : undefined }).then(ok => { if (ok) router.replace(to === 'customer' ? '/customer' : '/driver'); }); }} />}
-        <Row icon="logout" label="Abmelden" onPress={() => setSheet('logout')} />
-        {me?.role === 'admin'
-          ? <View style={{ padding: 16 }}><T size={13.5} color={C.muted}>Dieses Konto ist ein Zugang zur BringMove-Konsole und lässt sich nicht in der App löschen. Ein Inhaber kann es in der Konsole unter „Team“ deaktivieren.</T></View>
-          : <Row label={<T size={15.5} color={C.red}>Konto löschen</T>} onPress={() => setSheet('delete')} />}
+        <AccountEnd me={me} />
       </List>
     </>
   );
@@ -227,11 +225,6 @@ export default function Profile() {
         {me.avatarUrl ? <Button label="Profilbild entfernen" kind="link" disabled={photoBusy} onPress={removePhoto} /> : null}
         <Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} />
       </>}><T>Das Bild erscheint in deinem Profil in der App. Bitte lade nur ein Foto von dir hoch – keine Fotos anderer Personen.</T></Sheet>
-      <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Abmelden?" actions={<><Button label="Abmelden" onPress={async () => { setSheet(null); await logout(); router.replace('/'); }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}><T>Du kannst dich jederzeit wieder anmelden.</T></Sheet>
-      <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Konto endgültig löschen?" actions={<><Button label="Konto löschen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me'), { title: 'Dein Konto wurde gelöscht.' })) { setSheet(null); await dropDraft(); await logout(); router.replace('/'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
-        <T>Deine Daten werden gelöscht. Abgeschlossene Aufträge bleiben aus rechtlichen Gründen anonymisiert gespeichert.</T>
-        {error && <Info>{error}</Info>}
-      </Sheet>
     </Screen>
   );
 }

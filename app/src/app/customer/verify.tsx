@@ -23,6 +23,7 @@ export default function Verify() {
       if (me.emailVerified) router.dismissTo('/driver');
       return;
     }
+    if (me.shopAccount) { showToast({ title: 'Handynummer bestätigt', text: 'Jetzt kannst du deinen Laden einrichten.' }); router.dismissTo('/shop' as any); return; }
     if (draft) { try { await publishDraft(draft as Req); await saveDraft(null); await refreshAll(); showToast({ title: 'Handynummer bestätigt', text: 'Deine gespeicherte Anfrage wurde veröffentlicht.' }); } catch { showToast({ title: 'Handynummer bestätigt', text: 'Bitte veröffentliche deine Anfrage erneut.' }); } }
     else showToast({ title: 'Handynummer bestätigt', text: 'Du kannst jetzt Transporte anfragen.' });
     router.dismissTo('/customer');
@@ -30,7 +31,7 @@ export default function Verify() {
   }
   return (
     <Screen header={<HeaderSub title="Kontakt bestätigen" />}>
-      <T w="bold" size={22} color={C.navy}>Registrierung abschließen</T><T size={16}>{courier ? 'E-Mail und Handynummer müssen bestätigt sein, bevor du Angebote abgibst oder dir Geld auszahlen lässt.' : 'Damit nur echte Personen Transporte anfragen. Zum Buchen brauchst du auch die bestätigte E-Mail-Adresse.'}</T>
+      <T w="bold" size={22} color={C.navy}>Registrierung abschließen</T><T size={16}>{courier ? 'E-Mail und Handynummer müssen bestätigt sein, bevor du Angebote abgibst oder dir Geld auszahlen lässt.' : me.shopAccount ? 'Damit nur echte Geschäfte auf BringMove sind.' : 'Damit nur echte Personen Transporte anfragen. Zum Buchen brauchst du auch die bestätigte E-Mail-Adresse.'}</T>
       <Card padded>{item(me.emailVerified, me.emailVerified ? 'E-Mail bestätigt' : 'E-Mail noch nicht bestätigt', me.email)}{item(me.phoneVerified, me.phoneVerified ? 'Handynummer bestätigt' : 'Handynummer noch nicht bestätigt', me.phone ? me.phone.replace(/ /g, '\u00A0') : 'Noch nicht hinterlegt')}</Card>
       <EmailVerifyHint me={me} />
       {phoneOpen(me) ? <PhoneConfirm me={me} onDone={finish} />

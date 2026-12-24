@@ -18,6 +18,7 @@ import { fail, str, num, money, place, SIZES, berlinDate } from './domain.ts';
 import { driverModes, maxSizeFor, tripKmOf, MODES, MODE_LABEL, MODE_LIMITS, type Mode } from './modes.ts';
 import { withoutTrade } from './trade.ts';
 import { fitsSchedule, isAway, availabilityOf, availabilitySummary } from './availability.ts';
+import { assertPrivateAccount } from './shopaccount.ts';
 import { requireAuth, type Auth } from './auth.ts';
 import { notify } from './messaging.ts';
 
@@ -233,7 +234,7 @@ export function registerListingRoutes(app: FastifyInstance, driverPublic: (uid: 
 
   /* Kunde schreibt den Anbieter an (legt die Unterhaltung an, falls neu) */
   app.post('/api/listings/:lid/contact', async req => {
-    const a = requireAuth(req, 'customer');
+    const a = requireAuth(req, 'customer'); assertPrivateAccount(a.userId);
     const l = getListing(P(req).lid)!;
     if (l.driver_id === a.userId) fail(400, 'own_listing', 'Das ist dein eigenes Angebot.');
     if (!l.active) fail(409, 'listing_unavailable', 'Dieses Angebot ist gerade nicht aktiv.');

@@ -14,6 +14,7 @@ import { contactFindings } from './contact.ts';
 import { notify } from './messaging.ts';
 import { throttle, hitsFor, recordHit } from './ratelimit.ts';
 import { pickTops } from './market.ts';
+import { assertPrivateAccount, isShopAccount } from './shopaccount.ts';
 import { cancelOrder, invoiceOut } from './planorders.ts';
 import { limitsOf, planOf, plansOut, subscriptionOut, bookPlan, cancelPlan, PLANS, type PlanId } from './shopplans.ts';
 import { DAYS, articles, cardOut, clean, image, mineOut, openState, optAuth, ownShop, parseArticle, parseHours, publicShop, shownArticles, visible, type Hours } from './shops.ts';
@@ -229,7 +230,7 @@ export function registerShopExtraRoutes(app: FastifyInstance) {
     const u = me(req), s = publicShop(P(req).sid, u), b = B(req);
     if (isTeam(s, u)) fail(400, 'own_shop', 'Das ist dein eigener Laden.');
     if (!visible(s)) fail(404, 'not_found', 'Diesen Laden gibt es nicht (mehr).');
-    requireVerifiedContact(u, 'zu reservieren');
+    assertPrivateAccount(u); requireVerifiedContact(u, 'zu reservieren');
     const a = shownArticles(s.id).find(x => x.id === b.articleId) ?? fail(404, 'not_found', 'Diesen Artikel gibt es nicht (mehr).');
     if (!a!.available) fail(409, 'not_available', 'Dieser Artikel ist gerade nicht da.');
     const qty = Number(b.qty ?? 1); if (!Number.isInteger(qty) || qty < 1 || qty > 20) fail(400, 'validation', 'Bitte wähle 1 bis 20 Stück.');
@@ -346,6 +347,7 @@ export function registerShopExtraRoutes(app: FastifyInstance) {
     const u = me(req); throttle('shopjoin:' + u, 10, 3600_000);
     const c = str(B(req), 'code', { min: 6, max: 12 }).toUpperCase().replace(/[^A-Z0-9]/g, ''), inv = one('SELECT * FROM shop_invites WHERE code = ? AND created_at > ?', c, now() - 14 * DAY_MS) ?? fail(404, 'invite_invalid', 'Dieser Code ist ungültig oder abgelaufen.');
     if (ownShop(u)) fail(409, 'has_shop', 'Du hast selbst einen Laden. Bitte nutze dafür ein anderes Konto.');
+    if (isShopAccount(u)) fail(409, 'shop_account', 'Dieses Konto ist für einen eigenen Laden. Zum Mitarbeiten nimm bitte dein normales Konto.');
     if (one('SELECT 1 FROM shop_staff WHERE user_id = ?', u)) fail(409, 'already_member', 'Du arbeitest schon in einem Laden mit. Verlasse ihn zuerst.');
     if (one('SELECT COUNT(*) n FROM shop_staff WHERE shop_id = ?', inv!.shop_id)!.n >= limitsOf(inv!.shop_id).staff) fail(409, 'staff_limit', 'Der Laden hat gerade keinen freien Zugang.');
     tx(() => { run('INSERT INTO shop_staff (user_id, shop_id, created_at) VALUES (?,?,?)', u, inv!.shop_id, now()); run('DELETE FROM shop_invites WHERE code = ?', c); });

@@ -6,6 +6,7 @@ import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
 import { registerLocalRoutes, forgetLocal, localFor } from './local.ts';
+import { assertPhoneFree, assertPrivateAccount, changePhone, confirmPhone, phoneOf, assertShopSignup, forgetShopAccount, isShopAccount, markShopAccount, shopSignupOpen } from './shopaccount.ts';
 import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
 import { shopPlansTick } from './shopplans.ts';
 import { registerRecipientRoutes } from './recipients.ts';
@@ -110,7 +111,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -122,7 +123,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const d = role === 'driver' ? one('SELECT * FROM drivers WHERE user_id = ?', uid) : null;
     const out: Record<string, any> = {
       id: u!.id, role, profiles: u!.role === 'driver' ? ['driver', 'customer'] : [u!.role], email: u!.email, firstName: u!.first_name, lastName: u!.last_name, middleName: u!.middle_name,
-      initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(u!.phone), phoneVerified: !!u!.phone_verified,
+      initials: (u!.first_name[0] + u!.last_name[0]).toUpperCase(), phone: maskPhone(phoneOf(u!)), phoneVerified: !!u!.phone_verified,
       emailVerified: !!u!.email_verified,
       avatarUrl: u!.avatar_upload ? O.uploadUrl(one('SELECT file FROM uploads WHERE id = ?', u!.avatar_upload)?.file ?? null) : null,
       avatarId: u!.avatar_upload ?? null, // Upload-ID, damit das Profilbild auch im Festpreis-Angebot genutzt werden kann
@@ -136,6 +137,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       termsRequired: termsRequired(u!),
       shops: shopsFor(uid), // Läden und Abos sichtbar? (live nur für die Vorschau-Konten)
       local: localFor(uid), // eigene Webseite bauen (local.ts)
+      shopAccount: isShopAccount(uid), // Konto nur für ein Geschäft: eigener Bereich in der App (shopaccount.ts)
+      hasShop: !!one('SELECT 1 FROM shops WHERE owner_id = ? UNION SELECT 1 FROM shop_staff WHERE user_id = ?', uid, uid), hasSite: !!one('SELECT 1 FROM local_sites WHERE owner_id = ?', uid),
       identityRequest: identityRequestOut(uid), // Ausweis vom Team angefordert (watch.ts)
       contactOpen: contactOpen(u!), // Eingangssperre: was noch bestätigt werden muss (null = drin)
     };
@@ -161,17 +164,19 @@ export async function buildApp(): Promise<FastifyInstance> {
     return out;
   }
 
-  /* Registrierung: role = 'customer' | 'driver' | 'company' (Transportunternehmen = Fahrerkonto mit Firmendaten) */
+  /* Registrierung: role = 'customer' | 'driver' | 'company' (Transportunternehmen = Fahrerkonto mit Firmendaten) | 'shop' (Geschäft, shopaccount.ts) */
   /** Neues Konto anlegen (Registrierung mit Passwort oder über Google) */
   async function createAccount(b: Record<string, any>, opts: { email: string; passwordHash: string; firstName: string; lastName: string; googleSub?: string; appleSub?: string; device?: string }) {
-    const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : 'customer';
-    const role = kind === 'customer' ? 'customer' : 'driver';
+    const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : b.role === 'shop' ? 'shop' : 'customer';
+    const role = kind === 'customer' || kind === 'shop' ? 'customer' : 'driver';
     if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'Für die Registrierung brauchst du im Moment einen Einladungscode. Bitte gib einen gültigen Einladungscode ein.');
     if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
-    if (one('SELECT 1 FROM users WHERE email = ?', opts.email)) fail(409, 'email_taken', 'Zu dieser E-Mail gibt es bereits ein Konto.');
+    if (kind === 'shop') assertShopSignup(opts.email);
+    if (one('SELECT 1 FROM users WHERE email = ?', opts.email)) fail(409, 'email_taken', kind === 'shop' ? 'Zu dieser E-Mail gibt es bereits ein Konto. Nimm für dein Geschäft bitte eine andere E-Mail-Adresse.' : 'Zu dieser E-Mail gibt es bereits ein Konto.');
     if (!opts.firstName || !opts.lastName) fail(400, 'validation', 'Bitte gib Vor- und Nachnamen an.');
     const uid = id('u');
     if (!b.phone && !phoneExempt(opts.email)) {
+      if (kind === 'shop') fail(400, 'phone', 'Bitte gib eine Handynummer an. Es darf dieselbe sein wie in deinem privaten Konto.');
       if (kind !== 'customer') fail(400, 'phone', 'Bitte gib eine Handynummer an, damit Kunden dich bei der Übergabe erreichen.');
       if (config.contactGate) fail(400, 'phone', 'Bitte gib deine Handynummer an. Wir schicken dir einen Code per SMS.');
     }
@@ -183,7 +188,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (opts.appleSub) run('UPDATE users SET apple_sub = ?, email_verified = 1 WHERE id = ?', opts.appleSub, uid);
       if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
       if (kind === 'company') createCompany(uid, b);
-      postMessage(`support:${uid}`, null, kind === 'company' ? 'Willkommen bei BringMove! Bei Fragen zur Prüfung deines Unternehmens sind wir hier für dich da.' : 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
+      if (kind === 'shop') markShopAccount(uid);
+      postMessage(`support:${uid}`, null, kind === 'company' ? 'Willkommen bei BringMove! Bei Fragen zur Prüfung deines Unternehmens sind wir hier für dich da.' : kind === 'shop' ? 'Willkommen bei BringMove! Bei Fragen zu deinem Laden sind wir hier für dich da.' : 'Willkommen bei BringMove! Bei Fragen zu deinem Transport sind wir hier für dich da.');
     });
     if (!opts.googleSub && !opts.appleSub) await sendVerification(uid);
     const sess = createSession(uid, role, opts.device);
@@ -266,7 +272,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run('UPDATE users SET email = ? WHERE id = ?', e, a.userId);
       if (old.toLowerCase() !== e) await onEmailChanged(a.userId, old);
     }
-    if ('phone' in b) run('UPDATE users SET phone = ?, phone_verified = 0 WHERE id = ?', normPhone(str(b, 'phone')), a.userId);
+    if ('phone' in b) changePhone(normPhone(str(b, 'phone')), a.userId);
     if (b.settings) {
       const cur = JSON.parse(one('SELECT settings FROM users WHERE id = ?', a.userId)!.settings);
       for (const k of ['updates', 'reminders', 'emails']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
@@ -288,8 +294,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   /* Handynummer per SMS bestätigen */
   app.post('/api/me/phone/send-code', async req => {
     const a = requireAuth(req), b = B(req);
-    const phone = b.phone ? normPhone(String(b.phone)) : one('SELECT phone FROM users WHERE id = ?', a.userId)?.phone ?? fail(400, 'phone', 'Bitte gib deine Handynummer ein.');
-    if (one('SELECT 1 FROM users WHERE phone = ? AND phone_verified = 1 AND deleted_at IS NULL AND id != ?', phone, a.userId)) fail(409, 'phone_taken', 'Diese Handynummer ist schon mit einem anderen BringMove-Konto bestätigt. Pro Nummer ist nur ein Konto möglich.');
+    const phone = b.phone ? normPhone(String(b.phone)) : phoneOf(one('SELECT id, phone FROM users WHERE id = ?', a.userId)!) ?? fail(400, 'phone', 'Bitte gib deine Handynummer ein.');
+    assertPhoneFree(phone, a.userId);
     const last = one('SELECT expires_at FROM phone_codes WHERE user_id = ?', a.userId);
     if (last && last.expires_at - 9 * 60_000 > now()) fail(429, 'too_fast', 'Bitte warte eine Minute, bevor du einen neuen Code anforderst.');
     // Schutz vor SMS-Missbrauch (jede SMS kostet): nur erlaubte Länder, Limits pro Nummer, Konto, Gerät/IP und Tag
@@ -313,8 +319,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (c!.expires_at < now()) fail(400, 'expired', 'Der Code ist abgelaufen. Fordere einen neuen an.');
     if (c!.attempts >= 5) fail(423, 'locked', 'Zu viele Fehlversuche. Fordere einen neuen Code an.');
     if (hashCode(String(b.code ?? '').trim()) !== c!.code_hash) { run('UPDATE phone_codes SET attempts = attempts + 1 WHERE user_id = ?', a.userId); fail(400, 'wrong_code', 'Der Code stimmt nicht.'); }
-    if (one('SELECT 1 FROM users WHERE phone = ? AND phone_verified = 1 AND deleted_at IS NULL AND id != ?', c!.phone, a.userId)) fail(409, 'phone_taken', 'Diese Handynummer ist schon mit einem anderen BringMove-Konto bestätigt. Pro Nummer ist nur ein Konto möglich.');
-    tx(() => { run('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?', c!.phone, a.userId); run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); });
+    assertPhoneFree(c!.phone, a.userId);
+    tx(() => { confirmPhone(c!.phone, a.userId); run('DELETE FROM phone_codes WHERE user_id = ?', a.userId); });
     return me(a.userId, a.role);
   });
   /** Profil wechseln: nur Kurierkonten haben zwei (Kurier und Kunde). Gleiche Sitzung, gleiches Konto – Sperre, Nummer und Löschung gelten für beide */
@@ -400,7 +406,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -458,7 +464,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /** Preis-Richtwert im Buchungsassistenten – auch für Gäste, nichts wird gespeichert */
   app.post('/api/orders/estimate', async req => O.estimateFor(B(req), serviceCents()));
   app.post('/api/orders', async req => {
-    const a = requireAuth(req, 'customer'); const b = B(req); requireTerms(a.userId); assertIdentity(a.userId);
+    const a = requireAuth(req, 'customer'); assertPrivateAccount(a.userId); const b = B(req); requireTerms(a.userId); assertIdentity(a.userId);
     // Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen aus dem Kauf, nicht vom Käufer
     const pid = b.purchaseId ? String(b.purchaseId) : null;
     if (pid) { Object.assign(b, transportFor(pid, a.userId)); delete b.listingId; }

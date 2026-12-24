@@ -827,6 +827,12 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX shop_plan_orders_shop ON shop_plan_orders(shop_id, status)');
     },
   },
+  {
+    // Eigene Konten für Geschäfte (shopaccount.ts). Nur eine neue Tabelle, users bleibt wie es ist: Dort darf jede bestätigte Handynummer
+    // nur einmal stehen (users_phone_verified), die bestätigte Nummer eines Geschäfts steht deshalb hier
+    id: '2026-12-24-04-shop-accounts',
+    up: db => db.exec('CREATE TABLE shop_accounts (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, phone TEXT UNIQUE, created_at INTEGER NOT NULL)'),
+  },
 ];
 
 export function runMigrations(db: Db) {

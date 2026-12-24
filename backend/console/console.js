@@ -26,7 +26,7 @@
   const fmt = ts => ts ? new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
   const euro = c => c == null ? '–' : (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   const can = p => !!me && me.permissions.includes(p);
-  const ROLE = { customer: 'Kunde', driver: 'Fahrer', admin: 'Mitarbeiter' };
+  const ROLE = { customer: 'Kunde', driver: 'Fahrer', admin: 'Mitarbeiter' }, roleName = u => (u.shopAccount ? 'Geschäft' : ROLE[u.role]);
   const PRIO = { low: ['Niedrig', ''], normal: ['Normal', 'blue'], high: ['Hoch', 'orange'], urgent: ['Dringend', 'red'] };
   const STEP_COLOR = ['blue', 'orange', 'orange', 'green', ''];
   const pill = (text, color) => el('span', { class: `pill ${color || ''}` }, text);
@@ -496,10 +496,10 @@
       const list = await api('GET', '/staff/users?' + new URLSearchParams(f));
       const search = el('input', { type: 'search', placeholder: 'Name, E-Mail oder Konto-ID …', value: f.q, 'aria-label': 'Nutzer suchen', onchange: e => { views.users.f = { ...f, q: e.target.value }; render(); } });
       const tab = (val, label) => el('button', { class: f.role === val ? 'on' : null, onclick: () => { views.users.f = { ...f, role: val }; render(); } }, label);
-      return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
+      return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('shop', 'Geschäfte')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Identität', 'Registriert'].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(u => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + u.id; } },
-            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, ROLE[u.role], u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
+            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, roleName(u), u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
             el('td', {}, u.identity), el('td', { class: 'small' }, fmt(u.createdAt))))))) : empty('Keine Treffer.')];
     },
 
@@ -991,7 +991,7 @@
   async function userDetail(uid) {
     const u = await api('GET', '/staff/users/' + encodeURIComponent(uid));
     const d = u.driver;
-    return [el('a', { href: '#/users', class: 'small' }, '← Alle Nutzer'), el('h1', { style: 'margin-top:8px' }, u.company ? u.company.name : u.name, ' ', pill(u.company ? 'Unternehmen' : ROLE[u.role], 'blue'), u.deleted ? pill('gelöscht', 'red') : null),
+    return [el('a', { href: '#/users', class: 'small' }, '← Alle Nutzer'), el('h1', { style: 'margin-top:8px' }, u.company ? u.company.name : u.name, ' ', pill(u.company ? 'Unternehmen' : roleName(u), 'blue'), u.deleted ? pill('gelöscht', 'red') : null),
       el('div', { class: 'cols' },
         el('div', {}, can('documents.read') ? documentsCard(u.id) : null, el('div', { class: 'card' }, el('h2', {}, 'Aufträge'), u.orders.length ? orderTable(u.orders) : empty('Keine Aufträge.')),
           el('div', { class: 'card' }, el('h2', {}, 'Support-Fälle'), u.tickets.length ? u.tickets.map(t => el('div', { class: 'small', style: 'padding:4px 0' }, el('a', { href: '#/tickets/' + t.id }, t.id), ` · ${t.type} · ${t.status} · ${fmt(t.at)}`)) : el('p', { class: 'muted small' }, 'Keine.'))),

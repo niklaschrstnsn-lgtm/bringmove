@@ -3,6 +3,7 @@
  * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
  * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz/Dienstleistungen „Bald“).
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
+ * Geschäfte (Laden-Konto): Start · Artikel · Reservierungen · Nachrichten · Mein Laden (app/shop).
  * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -16,9 +17,9 @@ import { useSession } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 
 /** Props wie BottomTabBarProps im Expo Router (SDK 58): Tabs werden über navigateToTab(routeKey) gewechselt */
-type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigateToTab: (routeKey: string) => void; role: 'customer' | 'driver'; disabled?: string[]; midIdle?: boolean };
+type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigateToTab: (routeKey: string) => void; role: 'customer' | 'driver' | 'shop'; disabled?: string[]; midIdle?: boolean; /** Laden: offene Reservierungen */ desk?: number };
 
-export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: Props) {
+export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, desk }: Props) {
   const insets = useSafeAreaInsets();
   const { showToast, me } = useSession();
   const active = state.routes[state.index]?.name;
@@ -31,6 +32,12 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
     { name: 'new', label: 'Anfragen', icon: 'plusCircle' },
     { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
     { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
+  ] : role === 'shop' ? [
+    { name: 'index', label: 'Start', icon: 'home', fill: 'home' },
+    { name: 'items', label: 'Artikel', icon: 'tag' },
+    { name: 'desk', label: 'Reserviert', icon: 'inbox', badge: desk },
+    { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages },
+    { name: 'mine', label: 'Mein Laden', icon: 'store' },
   ] : [
     { name: 'index', label: 'Start', icon: 'home', fill: 'home' },
     { name: 'orders', label: 'Aufträge', icon: 'box' },
@@ -54,7 +61,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
         const color = off ? C.disabled : on ? C.iconBlue : C.iconGrey;
-        if (i === 2) {
+        if (i === 2 && role !== 'shop') {
           const idle = role === 'driver' && midIdle && !on;
           const c = off ? C.disabled : on ? C.iconBlue : idle ? C.greyText : C.iconGrey;
           return (
@@ -65,7 +72,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle }: P
           );
         }
         return (
-          <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : it.badge ? `${it.label}, ${it.badge} neu` : it.label} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
+          <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : `${it.name === 'desk' ? 'Reservierungen' : it.label}${it.badge ? `, ${it.badge} neu` : ''}`} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
             <View style={{ height: 28, justifyContent: 'center' }}>
               {on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}

@@ -34,7 +34,7 @@ function ThreadRow({ t }: { t: Thread }) {
 
 /** Liste der Unterhaltungen (auch im Postfach): laufende zuerst, abgeschlossene darunter */
 export function MessageList() {
-  const { token } = useSession();
+  const { token, me } = useSession();
   const q = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads'), enabled: !!token, refetchInterval: 5000 });
   const open = (q.data ?? []).filter(t => t.canWrite), past = (q.data ?? []).filter(t => !t.canWrite);
   return (
@@ -43,7 +43,7 @@ export function MessageList() {
       {open.map(t => <ThreadRow key={t.thread} t={t} />)}
       {!!past.length && <T accessibilityRole="header" w="semibold" size={14} color={C.muted} style={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: 4 }}>Frühere Chats</T>}
       {past.map(t => <ThreadRow key={t.thread} t={t} />)}
-      {q.data && !q.data.length && <Empty icon="msg" title="Noch keine Nachrichten" text="Hier landen deine Chats mit Kurieren, Käufern, Verkäufern und dem Support." />}
+      {q.data && !q.data.length && <Empty icon="msg" title="Noch keine Nachrichten" text={me?.shopAccount ? 'Hier landen deine Chats mit unserem Support.' : 'Hier landen deine Chats mit Kurieren, Käufern, Verkäufern und dem Support.'} />}
     </>
   );
 }

@@ -23,8 +23,8 @@ async function call(method: string, url: string, token?: string, payload?: any) 
   return { status: res.statusCode, body: res.json() };
 }
 let n = 0;
-async function user(first: string, confirmed = true) {
-  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `laden${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${4000000 + n}` });
+async function user(first: string, confirmed = true, role = 'customer') {
+  const r = await call('POST', '/auth/register', undefined, { role, email: `laden${++n}@test.de`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: first, lastName: 'Test', phone: `0151 ${4000000 + n}` });
   assert.equal(r.status, 200, JSON.stringify(r.body)); if (confirmed) { confirmContact(r.body.user.id); run('UPDATE users SET phone_verified = 1 WHERE id = ?', r.body.user.id); }
   return { token: r.body.token as string, id: r.body.user.id as string };
 }
@@ -32,7 +32,7 @@ const profile = { name: 'Testblumen', legalForm: 'Einzelunternehmen', street: 'M
 const HOURS = { mo: [['09:00', '13:00'], ['14:00', '18:00']], sa: [['10:00', '14:00']] };
 const base = { name: 'Blumen Test', category: 'flowers', about: 'Frische Sträuße.', hours: HOURS, delivery: true };
 async function shop() {
-  const o = await user('Berta');
+  const o = await user('Berta', true, 'shop');
   assert.equal((await call('PUT', '/shop/mine', o.token, base)).body.error, 'business_required');
   await call('PUT', '/market/business', o.token, profile);
   const r = await call('PUT', '/shop/mine', o.token, base); assert.equal(r.status, 200, JSON.stringify(r.body));

@@ -90,5 +90,5 @@ Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in i
 ## Offen
 - Datenschutzerklärung und Nutzungsbedingungen um Geschäftsseiten ergänzen (Prüfung durch einen Anwalt), Impressumspflichten besonderer Berufe klären.
 - Meldeweg für Inhalte: derzeit über die Kontaktseite, ein eigener Meldeknopf fehlt.
-- Anmeldung nur als Geschäft: derzeit braucht man ein normales Kundenkonto.
+- Erledigt: Geschäfte haben ein eigenes Konto (`backend/src/shopaccount.ts`), neue Webseiten gibt es nur damit.
 - Kleinere Bildfassungen für Handys, eigene Domain, mehrere Seiten je Konto, Übersetzungen.
