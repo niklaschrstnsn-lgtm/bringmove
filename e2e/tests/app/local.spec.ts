@@ -1,6 +1,6 @@
 /* Eigene Webseite für Geschäfte (app/local): Testseite, Editor mit Vorschau, Bilder, Abschnitte, Veröffentlichen nur mit Bestätigung */
 import { expect, test, type Page } from '@playwright/test';
-import { fill, open, PHOTO, register, watchErrors } from './helpers';
+import { fill, open, PASSWORD, PHOTO, register, registerForm, watchErrors } from './helpers';
 
 const SHOTS = process.env.LOCAL_SHOTS, shot = async (page: Page, name: string) => { if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
 const frame = (page: Page) => page.frameLocator('iframe[title="Vorschau deiner Webseite"]').last();
@@ -55,6 +55,17 @@ test('Eigene Seite von null: Vorlage, Vorschläge, Bild, fehlende Angaben, Prüf
   await btn(page, 'Impressum bearbeiten').click(); await fill(page, 'Firma oder Inhaber', 'Radwerk Test'); await page.getByRole('button', { name: /^Rechtsform/ }).filter({ visible: true }).last().click(); await page.getByText('Einzelunternehmen', { exact: true }).filter({ visible: true }).last().click(); await fill(page, 'Vertreten durch (Vor- und Nachname)', 'Erika Muster'); await saved(page);
   await btn(page, 'Veröffentlichen').click(); await page.getByText('Meine Angaben stimmen, und ich darf alle Texte und Bilder verwenden.').click(); await btn(page, 'Zur Prüfung senden').click();
   await expect(btn(page, 'Zur Prüfung senden')).toBeHidden(); await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Zurück').click(); await expect(page.getByText('Wird geprüft', { exact: true })).toBeVisible();
+});
+
+test('Geschäft kommt von der Website: registrieren im Browser führt direkt zur eigenen Seite, später anmelden auch', async ({ page }) => {
+  const errors = watchErrors(page), go = (to: string) => page.evaluate(p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, to);
+  await open(page, { contact: false }); await go('/local'); await btn(page, 'Als Geschäft registrieren').click();
+  await registerForm(page, 'shop', { first: 'Erika', last: 'Muster', email: 'browser@test.de' });
+  await expect(page.getByText('Was für ein Geschäft hast du?')).toBeVisible();
+  // Abmelden, wieder über die Website kommen und anmelden: gleich bei der eigenen Seite
+  await go('/shop'); await page.getByText('Mein Laden', { exact: true }).filter({ visible: true }).last().click(); await btn(page, 'Abmelden').click(); await btn(page, 'Abmelden').click(); await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();
+  await go('/local'); await btn(page, 'Anmelden').click(); await fill(page, 'E-Mail', 'browser@test.de'); await fill(page, 'Passwort', PASSWORD); await btn(page, 'Anmelden').click();
+  await expect(page.getByText('Was für ein Geschäft hast du?')).toBeVisible(); expect(errors).toEqual([]);
 });
 
 test('Kunden sehen die Seite in der App, Zahlen kommen in Echtzeit', async ({ page }) => {

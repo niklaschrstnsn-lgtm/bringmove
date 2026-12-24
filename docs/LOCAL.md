@@ -19,6 +19,8 @@ Jedes Geschäft (Blumenladen, Bäckerei, Fahrradladen, Handwerk, Dienstleistung 
 
 Neue Tabellen: `local_sites` (Entwurf, eingereichte und veröffentlichte Fassung getrennt) und `local_stats` (Zahlen je Tag). Bestehende Tabellen bleiben unverändert. Eine neue Branche ist ein Eintrag in `BRANCHES`, ein neues Thema ein Eintrag in `TOPICS`. Schlüssel nie umbenennen, sie stehen in gespeicherten Seiten.
 
+Geschäfte brauchen keine installierte App: Registrieren, Bearbeiten und Zahlen laufen im Browser, am Handy und am Computer.
+
 ## Regeln
 - **Nichts geht ohne ausdrückliche Bestätigung online** (`confirm: true`), und nur mit bestätigter E-Mail-Adresse und Handynummer.
 - Pflicht vor dem Veröffentlichen: Name, mindestens 80 Zeichen „Über uns“, Adresse, Telefon, E-Mail, Impressum, dazu Öffnungszeiten oder Leistungen.
@@ -91,7 +93,7 @@ Die Liste ordnet Suchbegriffe der passenden Seite zu. Sie enthält keine Suchzah
 Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in ihrer Übersicht Besucher, Aufrufe und Besuche über Google, soweit der Browser die Herkunft mitschickt.
 
 ## Einschalten
-Der Knopf auf `/geschaeft-eintragen/` führt erst direkt zu „Als Geschäft“, wenn die Website offen ist (`LAUNCH_MODE` nicht `waitlist`), `/api/meta` `shopSignup` meldet und kein Einladungscode nötig ist. Bis dahin bleibt die Warteliste.
+Der Knopf auf `/geschaeft-eintragen/` führt erst direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach sofort `/app/local`), wenn die Website offen ist (`LAUNCH_MODE` nicht `waitlist`), `/api/meta` `shopSignup` meldet und kein Einladungscode nötig ist. Bis dahin bleibt die Warteliste.
 
 `LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar. Solange die App im Vorstart zu ist, braucht man für den Editor den Zugangscode.
 

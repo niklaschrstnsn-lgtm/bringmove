@@ -233,7 +233,8 @@ try {
     const visit = async meta => { const page = await ctx.newPage(); await page.route('**/api/meta', r => r.fulfill({ json: meta })); await Promise.all([page.waitForResponse('**/api/meta'), page.goto(BASE + '/geschaeft-eintragen/')]); await page.waitForTimeout(200); return page; };
     const on = await visit({ shopSignup: true, beta: false });
     assert.equal(await on.locator('[data-waitlist]').isVisible(), false); assert.equal(await noOverflow(on), 0);
-    for (const a of await on.locator('[data-shop-cta]').all()) { assert.ok(await a.isVisible()); assert.match(await a.getAttribute('href'), /\/app\/register\?role=shop$/); }
+    for (const a of await on.locator('[data-shop-cta]').all()) { assert.ok(await a.isVisible()); assert.match(await a.getAttribute('href'), /\/app\/register\?role=shop&ziel=webseite$/); }
+    assert.match(await on.locator('[data-shop-login]').getAttribute('href'), /\/app\/local$/);
     await on.locator('#eintragen').screenshot({ path: join(SHOTS, 'geschaeft-registrierung-offen.png') });
     for (const meta of [{ shopSignup: true, beta: true }, { shopSignup: false, beta: false }]) { const off = await visit(meta); assert.ok(await off.locator('[data-waitlist]').isVisible()); assert.equal(await off.locator('.shop-intro [data-shop-cta]').getAttribute('href'), '#eintragen'); }
     await ctx.close();

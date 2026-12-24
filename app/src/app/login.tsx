@@ -24,13 +24,13 @@ function DemoReset() {
 }
 
 export default function Login() {
-  const params = useLocalSearchParams<{ role?: string; publish?: string }>();
-  return <LoginForm role={params.role} publish={params.publish} />;
+  const params = useLocalSearchParams<{ role?: string; publish?: string; ziel?: string }>();
+  return <LoginForm role={params.role ?? (params.ziel === 'webseite' ? 'shop' : undefined)} publish={params.publish} ziel={params.ziel} />;
 }
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
 /** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
-function LoginForm({ role, publish }: { role?: string; publish?: string }) {
+function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; ziel?: string }) {
   const insets = useSafeAreaInsets();
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
@@ -43,7 +43,7 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
     setBusy(true); setErr(null);
     try {
       const r = await google(credential);
-      if ('needsSignup' in r) { setPendingGoogle({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', google: '1' } }); return; }
+      if ('needsSignup' in r) { setPendingGoogle({ provider: 'google', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', ziel: ziel ?? '', google: '1' } }); return; }
       await afterLogin(r);
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Google fehlgeschlagen.'); } finally { setBusy(false); }
   }
@@ -51,13 +51,13 @@ function LoginForm({ role, publish }: { role?: string; publish?: string }) {
     setBusy(true); setErr(null);
     try {
       const r = await apple(credential, { firstName, lastName });
-      if ('needsSignup' in r) { setPendingGoogle({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', google: '1' } }); return; }
+      if ('needsSignup' in r) { setPendingGoogle({ provider: 'apple', credential, email: r.email, firstName: r.firstName, lastName: r.lastName }); router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '', ziel: ziel ?? '', google: '1' } }); return; }
       await afterLogin(r);
     } catch (e) { setErr(e instanceof ApiError ? e.message : 'Anmeldung mit Apple fehlgeschlagen.'); } finally { setBusy(false); }
   }
   async function afterLogin(me: Me) {
     {
-      if (me.role === 'driver' || me.shopAccount) { router.replace(homePath(me)); return; }
+      if (me.role === 'driver' || me.shopAccount) { router.replace(homePath(me, ziel)); return; }
       if (publish && draft) {
         if (me.contactOpen) { router.replace('/customer'); return; } // Eingangssperre; die Anfrage bleibt als Entwurf
         if (me.registration.done < me.registration.steps) { router.replace('/customer/verify'); return; }
