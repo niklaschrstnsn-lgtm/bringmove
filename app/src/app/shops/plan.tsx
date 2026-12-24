@@ -1,16 +1,17 @@
-/* Laden-Abo: Tarife vergleichen, buchen, wechseln, kündigen (Backend: shopplans.ts). Solange der Zahlungsanbieter im Testmodus ist, fließt kein Geld. */
+/* Laden-Abo (Aussehen nach den Bildern des Eigentümers, 24.12.2026: immer ein Tarif, oben umschalten): Tarife ansehen, buchen, wechseln, kündigen (Backend: shopplans.ts). Solange der Zahlungsanbieter im Testmodus ist, fließt kein Geld. */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, ErrorText, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Segmented, Sheet, T } from '@/components/ui';
+import { Button, Empty, ErrorText, HeaderSub, Icon, LinkBtn, Loading, Screen, Sheet, T } from '@/components/ui';
+import type { IconName } from '@/components/Icon';
 import { ShopsSoon } from '@/components/ShopParts';
 import { C } from '@/lib/theme';
 import { get, post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { dmy, money } from '@/lib/format';
-import { shopsLive, type Interval, type MyShop, type Plan, type PlanQuote, type Plans, type Subscription } from '@/lib/shops';
+import { shopsLive, type Interval, type MyShop, type Plan, type PlanId, type PlanQuote, type Plans, type Subscription } from '@/lib/shops';
 
 const per = (i: Interval) => i === 'year' ? 'im Jahr' : 'im Monat';
 function status(s: Subscription) {
@@ -20,13 +21,23 @@ function status(s: Subscription) {
   if (s.interval === 'grant') return `Kostenloser Test bis zum ${end}. Danach geht es mit Kostenlos weiter, es entstehen keine Kosten.`;
   return s.cancelled ? `Gekündigt. Läuft noch bis zum ${end}, danach mit Kostenlos.` : `Verlängert sich am ${end} um ${s.interval === 'year' ? 'ein Jahr' : 'einen Monat'}. Du kannst bis dahin kündigen.`;
 }
+/** Preis wie in der Vorlage: volle Euro ohne „,00“ */
+const euro = (n: number) => Number.isInteger(n) ? `${n.toLocaleString('de-DE')}\u00a0€` : money(n);
+const PHOTOS: Record<PlanId, number> = { free: require('@/assets/images/brand/abo-kostenlos.jpg'), plus: require('@/assets/images/brand/abo-plus.jpg'), business: require('@/assets/images/brand/abo-business.jpg') };
+/** Umschalter wie in der Vorlage: feiner Rand, Auswahl blau gefüllt */
+function Pills<V extends string>({ options, value, onChange }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void }) {
+  return <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: C.lineStrong, borderRadius: 999 }}>{options.map(o => { const on = o.value === value;
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
+      style={{ flex: 1, minHeight: 44, margin: -1, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, backgroundColor: on ? C.blue : 'transparent' }}>
+      <T w="semibold" size={15} color={on ? '#fff' : C.muted} center>{o.label}</T></Pressable>; })}</View>;
+}
 const Line = ({ k, v, bold }: { k: string; v: string; bold?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={bold ? C.navy : C.navySoft} w={bold ? 'bold' : 'regular'}>{k}</T><T w={bold ? 'bold' : 'medium'} color={C.navy}>{v}</T></View>;
 
 function PlanPage() {
   const { token } = useSession(), { run, busy, error, setError } = useAction();
   const plans = useQuery({ queryKey: ['shop-plans'], queryFn: () => get<Plans>('/shop/plans') });
   const mine = useQuery({ queryKey: ['shop-mine'], queryFn: () => get<MyShop>('/shop/mine'), enabled: !!token });
-  const [interval, setInt] = useState<Interval>('month'), [q, setQ] = useState<PlanQuote | null>(null), [stop, setStop] = useState(false);
+  const [interval, setInt] = useState<Interval>('month'), [q, setQ] = useState<PlanQuote | null>(null), [stop, setStop] = useState(false), [tab, setTab] = useState<PlanId | null>(null);
   const header = <HeaderSub title="Dein Abo" />;
   if (plans.isError || mine.isError) return <Screen header={header}><Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /></Screen>;
   if (!plans.data || (token && !mine.data)) return <Screen header={header}><Loading /></Screen>;
@@ -34,26 +45,36 @@ function PlanPage() {
   const choose = async (k: Plan) => { setError(null); const r = await run(() => post<PlanQuote>('/shop/plan', { plan: k.id, interval, quote: true })); if (r) setQ(r); };
   const book = async () => { if (q && await run(() => post('/shop/plan', { plan: q.plan, interval: q.interval, amount: q.amount, confirm: true }), { title: q.kind === 'keep' ? 'Dein Abo läuft weiter' : q.kind === 'later' ? 'Wechsel vorgemerkt' : `${name(q.plan)} ist aktiv` })) setQ(null); };
   const cancel = async () => { if (await run(() => post('/shop/plan/cancel', {}), { title: 'Abo gekündigt' })) setStop(false); };
-  const current = (k: Plan) => k.id === (sub?.plan ?? 'free') && (k.id === 'free' || (sub?.interval === interval && !sub.cancelled && !sub.next));
+  const running = sub?.plan ?? 'free', k = p.plans.find(z => z.id === (tab ?? (running === 'free' ? 'plus' : running)))!, paid = k.id !== 'free', mineNow = k.id === running && !!x; // ohne eigenen Tarif zuerst Plus zeigen
+  const on = mineNow && (!paid || (sub?.interval === interval && !sub.cancelled && !sub.next)), price = paid && interval === 'year' ? k.year : k.month;
+  const canStop = owner && !!sub?.interval && !sub.cancelled && (sub.interval !== 'grant' || !!sub.next), askStop = () => { setError(null); setStop(true); };
+  const big = (label: string, onPress: () => void, kind: 'primary' | 'outline' = 'primary') => <Button label={label} kind={kind} loading={busy && !q && !stop} onPress={onPress} style={{ borderRadius: 999, minHeight: 54 }} />;
+  const note = (t: string) => <T size={14} color={C.navySoft} center>{t}</T>;
+  const footer = !x ? <>{big(paid ? 'Zuerst Laden anlegen' : 'Kostenlos starten', () => router.push('/shops/mine' as any))}{note(paid ? 'Danach kannst du das Abo wählen' : 'Keine Kosten, kein Ablaufdatum')}</>
+    : on ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', minHeight: 44 }}><Icon name="checkCircle" size={20} color={C.blue} /><T w="semibold" color={C.blue}>Dein aktueller Tarif</T></View>
+    : !owner ? note('Das Abo kann nur die Inhaberin oder der Inhaber ändern.')
+    : !paid ? canStop && sub?.interval !== 'grant' ? <>{big('Zu Kostenlos wechseln', askStop, 'outline')}{note('Dein Abo läuft bis zum bezahlten Ende weiter')}</> : note(sub?.endsAt ? `Ab dem ${dmy(sub.endsAt)} geht es ${sub.next ? `mit ${sub.next.name}` : 'mit Kostenlos'} weiter.` : 'Keine Kosten, kein Ablaufdatum')
+    : !p.bookable ? note('Abos können noch nicht gebucht werden.')
+    : <>{big(mineNow && sub?.cancelled ? `${k.name} weiterlaufen lassen` : `${k.name} wählen`, () => void choose(k))}{note(interval === 'year' ? 'Kündbar zum Ende des bezahlten Jahres' : 'Monatlich kündbar zum Ende des bezahlten Zeitraums')}</>;
   return (
-    <Screen header={header} onRefresh={() => { void plans.refetch(); void mine.refetch(); }} refreshing={mine.isRefetching}>
-      {sub && <View style={{ gap: 4 }}><T w="bold" size={19} color={C.navy}>{sub.name}{sub.interval === 'grant' ? ' (Test)' : ''}</T><T color={C.muted}>{status(sub)}</T></View>}
-      {p.bookable ? p.test && <Info>Testmodus: Du kannst alles ausprobieren, es wird kein Geld abgebucht.</Info> : <Info>Abos können noch nicht gebucht werden. Mit Kostenlos kannst du sofort starten.</Info>}
-      <Segmented options={[{ value: 'month', label: 'Monatlich' }, { value: 'year', label: 'Jährlich' }]} value={interval} onChange={setInt} />
-      {p.plans.map((k, i) => { const price = interval === 'year' && k.id !== 'free' ? k.year : k.month, on = current(k);
-        return <View key={k.id} style={{ gap: 10, paddingTop: i ? 20 : 4, paddingBottom: 6, borderTopWidth: i ? 1 : 0, borderTopColor: C.lineStrong }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}><T w="bold" size={19} color={C.navy} accessibilityRole="header">{k.name}</T>
-            {price == null ? <T color={C.muted}>Preis noch offen</T> : <T><T w="bold" size={19} color={C.navy}>{money(price)}</T>{k.id === 'free' ? '' : ` ${per(interval)}`}</T>}</View>
-          {interval === 'year' && k.year != null && <T size={14} color={C.muted}>Das sind {money(Math.round(k.year / 12 * 100) / 100)} im Monat{k.saving ? `, ${money(k.saving)} weniger im Jahr` : ''}.</T>}
-          <T color={C.muted}>{k.text}</T>
-          {k.features.map(f => <View key={f} style={{ flexDirection: 'row', gap: 10 }}><Icon name="check" size={19} color={C.blue} /><T style={{ flex: 1 }}>{f}</T></View>)}
-          {on ? <T w="semibold" color={C.blue}>Dein aktueller Tarif</T> : k.id !== 'free' && p.bookable && owner && x ? <Button label={sub?.plan === k.id && sub.cancelled ? `${k.name} weiterlaufen lassen` : `${k.name} wählen`} kind={k.id === 'plus' ? 'primary' : 'outline'} loading={busy && !q} onPress={() => void choose(k)} /> : null}
-        </View>; })}
-      {!x && <Button label="Zuerst Laden anlegen" kind="outline" onPress={() => router.push('/shops/mine' as any)} />}
+    <Screen header={header} footer={footer} gap={16} onRefresh={() => { void plans.refetch(); void mine.refetch(); }} refreshing={mine.isRefetching}>
+      <Pills options={p.plans.map(z => ({ value: z.id, label: z.name }))} value={k.id} onChange={v => { setError(null); setTab(v); }} />
+      <View style={{ width: '100%', aspectRatio: 774 / 334, borderRadius: 12, overflow: 'hidden', backgroundColor: C.soft2 }} importantForAccessibility="no-hide-descendants" aria-hidden>
+        {p.plans.map(z => <Image key={z.id} source={PHOTOS[z.id]} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: z.id === k.id ? 1 : 0 }} />)}
+      </View>
+      <View style={{ gap: 2 }}><T w="bold" size={28} color={C.navy} accessibilityRole="header">{k.name}{mineNow && sub?.interval === 'grant' ? ' (Test)' : ''}</T><T size={17} color={C.muted}>{k.text}</T></View>
+      {mineNow && paid && sub && <T w="medium" color={C.blue}>{status(sub)}</T>}
+      {paid && <Pills options={[{ value: 'month', label: 'Monatlich' }, { value: 'year', label: 'Jährlich' }]} value={interval} onChange={setInt} />}
+      <View style={{ gap: 2 }}>
+        {price == null ? <T w="bold" size={20} color={C.navy}>Preis noch offen</T> : <T w="bold" size={30} color={C.navy}>{euro(price)}{paid && <T w="bold" size={19} color={C.navy}> {per(interval)}</T>}</T>}
+        {paid && k.year != null && k.month != null && <T color={C.muted}>{interval === 'month' ? `oder ${euro(k.year)} im Jahr` : `Das sind ${money(Math.round(k.year / 12 * 100) / 100)} im Monat${k.saving ? `, ${money(k.saving)} weniger im Jahr` : ''}.`}</T>}
+      </View>
+      <View>{k.features.map((f, i) => <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 48, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.lineStrong }}><Icon name={(k.icons?.[i] ?? 'check') as IconName} size={24} color={C.blue} strokeWidth={1.8} /><T size={16} color={C.navy} style={{ flex: 1 }}>{f}</T></View>)}</View>
       {!q && !stop && <ErrorText>{error}</ErrorText>}
-      <T size={13} color={C.muted}>Ein Abo ändert nichts an der Reihenfolge der Läden. Werbeplätze stehen getrennt und heißen „Anzeige“.</T>
-      {!!sub?.payments.length && <View style={{ gap: 8 }}><T w="bold" size={17} color={C.navy}>Zahlungen</T>{sub.payments.map(z => <View key={z.id} style={{ gap: 2, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line }}><Line k={z.label} v={money(z.amount)} /><T size={13.5} color={C.muted}>{dmy(z.from)} bis {dmy(z.to)}{z.credit ? `, ${money(z.credit)} angerechnet` : ''}{z.test ? ' · Testzahlung' : ''}</T></View>)}</View>}
-      {owner && sub?.interval && !sub.cancelled && (sub.interval !== 'grant' || sub.next) && <LinkBtn label={sub.interval === 'grant' ? 'Gebuchten Wechsel zurücknehmen' : 'Abo kündigen'} size={14.5} color={C.muted} onPress={() => { setError(null); setStop(true); }} />}
+      {p.bookable && p.test && <T size={14} color={C.muted}>Testmodus: Du kannst alles ausprobieren, es wird kein Geld abgebucht.</T>}
+      {paid && <T size={14} color={C.muted}>Ein Abo ändert nichts an der Reihenfolge der Läden. Werbeplätze stehen getrennt und heißen „Anzeige“.</T>}
+      {mineNow && !!sub?.payments.length && <View style={{ gap: 8 }}><T w="bold" size={17} color={C.navy}>Zahlungen</T>{sub.payments.map(z => <View key={z.id} style={{ gap: 2, paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line }}><Line k={z.label} v={money(z.amount)} /><T size={13.5} color={C.muted}>{dmy(z.from)} bis {dmy(z.to)}{z.credit ? `, ${money(z.credit)} angerechnet` : ''}{z.test ? ' · Testzahlung' : ''}</T></View>)}</View>}
+      {mineNow && paid && canStop && <LinkBtn label={sub?.interval === 'grant' ? 'Gebuchten Wechsel zurücknehmen' : 'Abo kündigen'} size={14.5} color={C.muted} onPress={askStop} />}
 
       <Sheet visible={!!q} onClose={() => setQ(null)} title={q ? `${name(q.plan)} ${q.kind === 'keep' ? 'behalten' : 'buchen'}` : ''} actions={<Button label={q?.kind === 'keep' ? 'Abo behalten' : p.test ? 'Testweise buchen' : 'Zahlungspflichtig buchen'} loading={busy} onPress={book} />}>
         {q && q.kind !== 'keep' && <View style={{ gap: 8 }}><Line k={`${name(q.plan)}, ${q.interval === 'year' ? 'ein Jahr' : 'ein Monat'}`} v={money(q.price)} />
