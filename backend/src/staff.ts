@@ -7,7 +7,7 @@ import { hitsFor, recordHit, clearHits, throttle } from './ratelimit.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { fail, str, isEmail, strongPassword, maskPhone, HttpError, MAX_CODE_ATTEMPTS, berlinDate } from './domain.ts';
+import { fail, str, isEmail, strongPassword, maskPhone, HttpError, MAX_CODE_ATTEMPTS, berlinDate, place } from './domain.ts';
 import { hashPassword, verifyPassword, createSession, requireAuth } from './auth.ts';
 import { notify, postMessage } from './messaging.ts';
 import { readFileSync } from 'node:fs';
@@ -437,6 +437,25 @@ export function registerStaffRoutes(app: FastifyInstance) {
       FROM users u LEFT JOIN drivers d ON d.user_id = u.id WHERE u.role != 'admin' ${role ? 'AND u.role = ?' : ''} AND (? = '' OR u.email LIKE ? OR u.first_name || ' ' || u.last_name LIKE ? OR u.id = ?)
       ORDER BY u.created_at DESC LIMIT 100`, ...(role ? [role] : []), q, l, l, q)
       .map(u => ({ id: u.id, role: u.role, name: `${u.first_name} ${u.last_name}`, email: u.email, identity: u.identity_status, phoneVerified: !!u.phone_verified, driverVerification: u.verification ?? null, createdAt: u.created_at, deleted: !!u.deleted_at, blocked: !!u.blocked_at }));
+  });
+  /* Kuriere auf einen Blick: online zuerst, dann zuletzt aktiv. Nur Stand und Kennzahlen – keine Position, kein Standort. */
+  app.get('/api/staff/couriers', async req => {
+    requireStaff(req, 'users.read'); const q = String(Q(req).q ?? '').trim().slice(0, 60), l = `%${q}%`, onlyOnline = Q(req).online === '1';
+    const ACTIVE_RIDE = `('confirmed','at_pickup','in_transit','at_dropoff')`;
+    return all(`SELECT u.id, u.email, u.first_name, u.last_name, u.blocked_at, u.created_at, d.online, d.verification, d.account_type, d.courier_status, d.modes, d.base_zip, d.radius_km,
+        (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) last_seen,
+        (SELECT name FROM companies c WHERE c.user_id = COALESCE(d.company_id, u.id)) company,
+        (SELECT COUNT(*) FROM orders o WHERE (o.driver_id = u.id OR o.assigned_driver_id = u.id) AND o.status IN ${ACTIVE_RIDE}) rides_now,
+        (SELECT COUNT(*) FROM orders o WHERE o.driver_id = u.id AND o.status = 'delivered') delivered,
+        (SELECT AVG(r.stars) FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = u.id AND r.from_role = 'customer') stars,
+        (SELECT COUNT(*) FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = u.id AND r.from_role = 'customer') ratings
+      FROM users u JOIN drivers d ON d.user_id = u.id
+      WHERE u.role = 'driver' AND u.deleted_at IS NULL ${onlyOnline ? 'AND d.online = 1' : ''} AND (? = '' OR u.email LIKE ? OR u.first_name || ' ' || u.last_name LIKE ? OR u.id = ?)
+      ORDER BY d.online DESC, last_seen DESC, u.created_at DESC LIMIT 200`, q, l, l, q)
+      .map(u => ({ id: u.id, name: `${u.first_name} ${u.last_name}`, email: u.email, online: !!u.online, blocked: !!u.blocked_at, verification: u.verification,
+        accountType: u.account_type, company: u.company ?? null, courierStatus: u.courier_status ?? null, modes: driverModes(u).map(m => MODE_LABEL[m] ?? m),
+        area: u.base_zip ? `${place(u.base_zip)?.name ?? u.base_zip} · ${u.radius_km} km` : null, lastSeen: u.last_seen ?? null, ridesNow: u.rides_now, delivered: u.delivered,
+        rating: u.ratings ? Math.round(u.stars * 10) / 10 : null, ratingCount: u.ratings, createdAt: u.created_at }));
   });
   app.get('/api/staff/users/:uid', async req => {
     const s = requireStaff(req, 'users.read'); const uid = P(req).uid;
