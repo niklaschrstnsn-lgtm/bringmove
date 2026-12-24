@@ -8,7 +8,7 @@ import { Icon } from '@/components/Icon';
 import { HoursEditor } from '@/components/HoursEditor';
 import { Left, Locked, priceText, ShopLogo, ShopsSoon } from '@/components/ShopParts';
 import { C, R } from '@/lib/theme';
-import { del, get, post, put } from '@/lib/api';
+import { del, get, isDemo, post, put } from '@/lib/api';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { dmy } from '@/lib/format';
@@ -140,7 +140,7 @@ function Mine() {
   const at = d.owner || tab !== 'profile' ? tab : 'items', open = d.extras?.openReservations ?? 0;
   if (!d.business) return <Screen header={header}>
     <Empty icon="store" title="Zeig deinen Laden" text="Mit Profil, Öffnungszeiten und Artikeln finden dich Leute aus deiner Nähe. Sie können dir folgen und dich bewerten." />
-    <T color={C.muted}>Zuerst brauchen wir die Angaben für dein Impressum. Unser Team prüft sie, danach ist dein Laden sichtbar.</T>
+    <T color={C.muted}>{isDemo() ? 'Zuerst brauchen wir die Angaben für dein Impressum. In der Demo sind sie sofort freigegeben, später prüft sie unser Team.' : 'Zuerst brauchen wir die Angaben für dein Impressum. Unser Team prüft sie, danach ist dein Laden sichtbar.'}</T>
     <Button label="Angaben zum Geschäft machen" onPress={toBusiness} />
     <LinkBtn label="Du arbeitest in einem Laden mit? Code eingeben" size={14.5} onPress={() => router.push('/shops/more/join' as any)} /></Screen>;
   return (

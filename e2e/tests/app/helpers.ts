@@ -17,8 +17,10 @@ export function watchErrors(page: Page) {
 }
 
 /** contact = false: wie die Demo für Tester (ohne Bestätigung von E-Mail und Handynummer); sonst mit den Regeln des Live-Betriebs */
-export async function open(page: Page, { contact = true } = {}) {
+/** contact: E-Mail/SMS-Prüfung an; autoBusiness: Angaben zum Geschäft sofort frei wie in der echten Demo (sonst wartet es wie im Live-Betrieb auf das Team) */
+export async function open(page: Page, { contact = true, autoBusiness = false } = {}) {
   if (contact) await page.addInitScript(() => localStorage.setItem('bringmove.preview.contact', '1'));
+  if (!autoBusiness) await page.addInitScript(() => localStorage.setItem('bringmove.preview.business', 'manual'));
   await page.goto('/');
   await expect(page.getByText('Du hast Fragen?').last()).toBeVisible({ timeout: 30_000 });
 }
