@@ -74,6 +74,14 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/simulierte Lieferfahrt/).filter({ visible: true })).toBeVisible();
+  // Karte: startet nah am Kurier (Straßen lesbar), ganze Strecke, Zoom, Verschieben und zurück zum Kurier
+  const level = async () => Number(/openstreetmap\.org\/(\d+)\//.exec(await page.locator('[style*="tile.openstreetmap.org"]').filter({ visible: true }).first().getAttribute('style') ?? '')?.[1]);
+  await expect(btn(page, 'Ganze Strecke')).toBeVisible(); expect(await level()).toBe(16);
+  await btn(page, 'Karte vergrößern').click(); await expect.poll(level).toBe(17); await expect(btn(page, 'Kurier zeigen')).toHaveCount(0);
+  await btn(page, 'Ganze Strecke').click(); await expect.poll(level).toBeLessThan(16); await btn(page, 'Kurier zeigen').click(); await expect.poll(level).toBe(16);
+  const map = (await page.getByLabel('Karte mit dem aktuellen Standort des Kuriers').filter({ visible: true }).boundingBox())!;
+  await page.mouse.move(map.x + 180, map.y + 200); await page.mouse.down(); await page.mouse.move(map.x + 90, map.y + 150, { steps: 4 }); await page.mouse.up();
+  await btn(page, 'Kurier zeigen').click(); await expect(btn(page, 'Kurier zeigen')).toHaveCount(0);
   await back(page); await logout(page);
   // Ankunft beendet das Teilen von selbst
   await login(page, fahrer);

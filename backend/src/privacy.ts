@@ -96,7 +96,7 @@ export function exportUserData(uid: string) {
       fahrzeug: { klasse: d.vehicle_type, modell: d.vehicle_model, eigenesFahrzeug: d.vehicle_custom, kennzeichen: d.vehicle_plate, ladeflaeche: d.vehicle_area },
       einsatzgebiet: { plz: d.base_zip, umkreisKm: d.radius_km, auchOffline: !!d.notify_offline },
       verfuegbarkeit: { festeZeiten: !!d.availability_limited, zeiten: d.availability ? JSON.parse(d.availability) : {}, abwesendVon: d.away_from, abwesendBis: d.away_until },
-      // Live-Standort: nur mit Freigabe je Auftrag. Einen Verlauf gibt es nicht, nur die letzte ungefähre Position einer laufenden Freigabe
+      // Live-Standort: nur mit Freigabe je Auftrag. Einen Verlauf gibt es nicht, nur die letzte Position einer laufenden Freigabe
       liveStandort: {
         aktuellePosition: all('SELECT lat, lng, located_at FROM location_shares WHERE user_id = ? AND ended_at IS NULL AND lat IS NOT NULL', uid).map(p => ({ lat: p.lat, lng: p.lng, am: iso(p.located_at) }))[0] ?? null,
         freigaben: sharingLog(uid).map(s => ({ auftrag: s.orderId, gegenstand: s.title, textfassung: s.version, wortlaut: s.text, von: iso(s.startedAt), bis: iso(s.endedAt), grund: s.endReason })),

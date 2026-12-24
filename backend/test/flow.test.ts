@@ -107,7 +107,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   assert.equal((await call('POST', `/orders/${oid}/location-sharing`, d, { share: true, version: consent.version })).status, 200);
   await call('POST', '/driver/location', d, { lat: 49.86512, lng: 8.65234, heading: 10 });
   r = await call('GET', `/orders/${oid}/track`, c);
-  assert.deepEqual(r.body.driverPosition, { lat: 49.865, lng: 8.652 }); assert.equal(r.body.sharing, true);
+  assert.deepEqual(r.body.driverPosition, { lat: 49.8651, lng: 8.6523 }); assert.equal(r.body.sharing, true);
   assert.ok(r.body.remainingMin >= 1); assert.equal(r.body.etaSource, 'estimate'); assert.equal(r.body.target, 'drop'); assert.ok(r.body.drop.lat);
   assert.equal((await call('GET', `/orders/${oid}/track`, d2)).status, 404);
 

@@ -1,4 +1,4 @@
-/* Live-Standort: nur mit Freigabe je Auftrag, nur „Unterwegs“, automatisches Ende, ungefähr statt genau, kein Verlauf */
+/* Live-Standort: nur mit Freigabe je Auftrag, nur „Unterwegs“, automatisches Ende, auf etwa 10 m gerundet, kein Verlauf */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -11,6 +11,8 @@ const { buildApp } = await import('../src/app.ts');
 const { one, all, run, now } = await import('../src/db.ts');
 const { cleanupSharing, SHARE_CONSENT } = await import('../src/location.ts');
 const { emitOrder } = await import('../src/orders.ts');
+const { streetAt } = await import('../src/tracking.ts');
+const { config } = await import('../src/config.ts');
 const { basePoint } = await import('../src/area.ts');
 const { insertDeliveredOrder } = await import('./fixtures.ts');
 const app = await buildApp();
@@ -61,20 +63,20 @@ test('Freigabe nur unterwegs, nur vom fahrenden Kurier, nur mit aktuellem Hinwei
   finish(oid);
 });
 
-test('Kunde sieht nur die ungefähre Position, ohne Straße, Tempo und Verlauf; Fremde und Firmenkonto sehen nichts', async () => {
+test('Kunde sieht die Position auf etwa 10 m gerundet, ohne Tempo und Verlauf; Fremde und Firmenkonto sehen nichts', async () => {
   const oid = ride(); await share(oid);
   await send(); await send();
   const v = await track(oid);
-  assert.deepEqual(v.driverPosition, { lat: 49.877, lng: 8.654 }); assert.equal(v.sharing, true); assert.ok(v.locationAt);
-  for (const k of ['street', 'speedKmh', 'trail']) assert.equal(v[k], undefined, k);
-  assert.deepEqual({ ...one('SELECT lat, lng FROM location_shares WHERE order_id = ?', oid)! }, { lat: 49.877, lng: 8.654 }, 'auch gespeichert nur gerundet');
+  assert.deepEqual(v.driverPosition, { lat: 49.8765, lng: 8.6543 }); assert.equal(v.sharing, true); assert.equal(v.precise, true); assert.equal(v.street, null, 'ohne Routendienst kein Straßenname, nie der vom Gerät geschickte'); assert.ok(v.locationAt);
+  for (const k of ['speedKmh', 'trail']) assert.equal(v[k], undefined, k);
+  assert.deepEqual({ ...one('SELECT lat, lng FROM location_shares WHERE order_id = ?', oid)! }, { lat: 49.8765, lng: 8.6543 }, 'auch gespeichert nur gerundet');
   assert.equal(one('SELECT COUNT(*) n FROM ride_track')!.n, 0);
   assert.equal((await call('GET', `/orders/${oid}`, kunde.t)).body.locationSharing, true);
   assert.equal((await call('GET', `/orders/${oid}/track`, fremd.t)).status, 404);
   // Teamfahrer: das Unternehmen ist Vertragspartner, darf ihn aber nicht orten
   run('UPDATE orders SET driver_id = ?, assigned_driver_id = ? WHERE id = ?', firma.id, kurier.id, oid);
   const f = await track(oid, firma.t);
-  assert.equal(f.driverPosition, null); assert.equal(f.locationAt, null); assert.equal(f.sharing, false); assert.equal(f.remainingKm, null);
+  assert.equal(f.driverPosition, null); assert.equal(f.street, null); assert.equal(f.precise, false); assert.equal(f.locationAt, null); assert.equal(f.sharing, false); assert.equal(f.remainingKm, null);
   assert.equal((await call('GET', `/orders/${oid}`, firma.t)).body.locationSharing, undefined);
   assert.ok((await track(oid)).driverPosition, 'Kunde sieht den Teamfahrer weiter');
   finish(oid);
@@ -115,10 +117,45 @@ test('Teilen endet automatisch und löscht die Position: Ankunft, Zustellung, St
   finish(oid);
 });
 
+test('Alte Einwilligung („ungefähr“) bleibt bei etwa 100 m, auch wenn die App genauer sendet', async () => {
+  const oid = ride();
+  assert.equal((await call('POST', `/orders/${oid}/location-sharing`, kurier.t, { share: true, version: '2026-12-22' })).body.error, 'consent', 'neu nur mit dem neuen Text');
+  await share(oid); assert.equal((await call('GET', '/me', kurier.t)).body.driver.locationSharing.precise, true);
+  run(`UPDATE location_shares SET text_version = '2026-12-22' WHERE order_id = ?`, oid); await send();
+  assert.equal((await call('GET', '/me', kurier.t)).body.driver.locationSharing.precise, false);
+  const v = await track(oid); assert.deepEqual(v.driverPosition, { lat: 49.877, lng: 8.654 }); assert.equal(v.precise, false);
+  const log = (await call('GET', '/driver/location-sharing', kurier.t)).body.log.find((l: any) => l.orderId === oid);
+  assert.match(log.text, /ungefähren Live-Standort/, 'Nachweis zeigt den Text, dem wirklich zugestimmt wurde');
+  finish(oid);
+});
+
+test('Straßenname kommt aus der Route, nur nah an der Strecke und nur mit neuer Einwilligung', async () => {
+  const line: [number, number][] = [[49.87, 8.65], [49.88, 8.65], [49.88, 8.67]], streets = [{ from: 0, to: 1, name: 'Rheinstraße' }, { from: 1, to: 2, name: 'Kasinostraße' }];
+  assert.equal(streetAt({ lat: 49.875, lng: 8.6502 }, line, streets), 'Rheinstraße');
+  assert.equal(streetAt({ lat: 49.8801, lng: 8.66 }, line, streets), 'Kasinostraße');
+  assert.equal(streetAt({ lat: 49.875, lng: 8.66 }, line, streets), null, 'abseits der Strecke lieber nichts');
+  assert.equal(streetAt({ lat: 49.875, lng: 8.65 }, [], []), null);
+  // Ganzer Weg mit nachgestelltem Routendienst
+  const real = globalThis.fetch, key = config.orsKey; (config as any).orsKey = 'test'; let calls = 0;
+  globalThis.fetch = (async (url: any, init: any) => {
+    if (String(url).includes('/geocode/')) return Response.json({ features: [] });
+    calls++; const [from, to] = JSON.parse(init.body).coordinates;
+    return Response.json({ features: [{ geometry: { coordinates: [from, to] }, properties: { summary: { duration: 600, distance: 5200 }, segments: [{ steps: [{ name: 'Dieburger Straße', way_points: [0, 1] }, { name: '-', way_points: [1, 1] }] }] } }] });
+  }) as typeof fetch;
+  try {
+    const oid = ride(); await share(oid); await send();
+    const v = await track(oid); assert.equal(v.street, 'Dieburger Straße'); assert.equal(v.remainingMin, 10); assert.equal(v.etaSource, 'route');
+    await track(oid); assert.equal(calls, 1, 'keine zusätzliche Abfrage für den Straßennamen');
+    run(`UPDATE location_shares SET text_version = '2026-12-22' WHERE order_id = ?`, oid);
+    assert.equal((await track(oid)).street, null);
+    finish(oid);
+  } finally { globalThis.fetch = real; (config as any).orsKey = key; }
+});
+
 test('Einwilligung ist nachweisbar und steht in der Datenauskunft; der Standort zählt nicht für das Einsatzgebiet', async () => {
   const x = (await call('GET', '/me/export', kurier.t)).body.fahrer.liveStandort;
   assert.equal(x.aktuellePosition, null); assert.ok(x.freigaben.length > 5);
-  assert.equal(x.freigaben[0].wortlaut, SHARE_CONSENT.text); assert.ok(x.freigaben[0].von && x.freigaben[0].bis && x.freigaben[0].grund);
+  assert.ok(x.freigaben.some((f: any) => f.wortlaut === SHARE_CONSENT.text)); assert.ok(x.freigaben[0].von && x.freigaben[0].bis && x.freigaben[0].grund);
   // Zeitangaben vorher entfernen: „…:49.8…Z“ sähe sonst aus wie der Breitengrad
   const TIME = /\d{4}-\d\d-\d\dT[\d:.]+Z/g; assert.ok(TIME.test(x.freigaben[0].von), 'Zeitformat');
   assert.equal(JSON.stringify(x).replace(TIME, '').includes('49.8'), false);
