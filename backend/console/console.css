@@ -26,6 +26,9 @@ button.ghost { background: transparent; color: var(--blue); padding: 6px 8px; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #7FA2F5; outline-offset: 2px; }
 input, select, textarea { width: 100%; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 11px; }
+/* Kästchen: normale Größe, links neben dem Text (auch wenn der Text umbricht) */
+input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--blue); }
+label.row { flex-wrap: nowrap; }
 textarea { min-height: 80px; resize: vertical; }
 label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
 
