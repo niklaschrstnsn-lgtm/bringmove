@@ -4,6 +4,7 @@
 import type { FastifyInstance } from 'fastify';
 import { all, one, now } from './db.ts';
 import { berlinDate, money, place } from './domain.ts';
+import { config } from './config.ts';
 import { requireStaff, permissionsOf } from './staff.ts';
 import { serviceAreas } from './serviceareas.ts';
 import { orderMoney, refundStats } from './refunds.ts';
@@ -27,11 +28,13 @@ function period(since: number) {
   }
   const marketFees = n(`SELECT COALESCE(SUM(fee_cents), 0) n FROM purchases WHERE paid_at >= ? AND status != 'cancelled'`, since);
   const promotions = n(`SELECT COALESCE(SUM(amount_cents), 0) n FROM item_promotions WHERE created_at >= ? AND status != 'refunded'`, since);
+  // Bezahlte Laden-Abos (ohne Testzahlungen)
+  const plans = n(`SELECT COALESCE(SUM(amount_cents), 0) n FROM shop_plan_payments WHERE created_at >= ? AND test = 0`, since);
   return {
     requests: n('SELECT COUNT(*) n FROM orders WHERE created_at >= ?', since),
     delivered: d.n as number, gmvCents: d.gmv as number,
     cancelled: n(`SELECT COUNT(*) n FROM orders WHERE status = 'cancelled' AND cancelled_at >= ?`, since),
-    earningsCents: (d.earn as number) + marketFees + promotions, marketFeeCents: marketFees, promotionCents: promotions,
+    earningsCents: (d.earn as number) + marketFees + promotions + plans, planCents: plans, marketFeeCents: marketFees, promotionCents: promotions,
     refundCents: Math.round(refundStats(since).amount * 100),
     newCustomers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND created_at >= ?`, since),
     newDrivers: n(`SELECT COUNT(*) n FROM users WHERE role = 'driver' AND created_at >= ?`, since),
@@ -75,6 +78,7 @@ export function cockpit(perms: string[], userId: string | null = null) {
     { label: 'Inserate in Prüfung', n: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), href: '#/market', perm: 'market.read' },
     { label: 'Offene Meldungen', n: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open'`), href: '#/market', perm: 'market.read' },
     { label: 'Streitfälle im Marktplatz', n: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), href: '#/market', perm: 'market.read' },
+    { label: 'Laden-Abos: Zahlung offen', n: n(`SELECT COUNT(*) n FROM shop_plan_orders WHERE status = 'open'`), href: '#/market', perm: 'market.business' },
     { label: 'Auszahlungen beantragt', n: n(`SELECT COUNT(*) n FROM payouts WHERE status = 'requested'`), href: '#/payouts', perm: 'payouts.manage' },
     // Hintergrundaufgaben, deren letzter Lauf gescheitert ist (z. B. Datensicherung, Fristen) – Details unter Statistik → Betrieb
     { label: 'Hintergrundaufgaben mit Fehler', n: n('SELECT COUNT(*) n FROM job_runs WHERE last_error IS NOT NULL'), href: '#/stats', perm: 'stats.read' },
@@ -99,6 +103,7 @@ export function cockpit(perms: string[], userId: string | null = null) {
       ridesToday: n(`SELECT COUNT(*) n FROM orders WHERE status IN ('confirmed','at_pickup','in_transit','at_dropoff') AND win_date = ?`, berlinDate(t)),
       activeItems: n(`SELECT COUNT(*) n FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ?`, t),
     },
+    direct: config.directPay,
     totals: {
       customers: n(`SELECT COUNT(*) n FROM users WHERE role = 'customer' AND deleted_at IS NULL`),
       drivers: n(`SELECT COUNT(*) n FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.verification = 'verified' AND u.deleted_at IS NULL`),

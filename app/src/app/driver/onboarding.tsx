@@ -12,7 +12,7 @@ import { post, api, type Company, type Me } from '@/lib/api';
 import { LEGAL_FORMS, NO_REGISTER } from '@/lib/company';
 import { ModePicker, type Mode } from '@/components/Modes';
 import { DocNotice } from '@/components/DocNotice';
-import { PAYMENT_MODEL } from '@/lib/fees';
+import { useFees } from '@/lib/fees';
 import { LICENSE_TEXT } from '@/components/Modes';
 import type { IconName } from '@/components/Icon';
 import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
@@ -32,6 +32,7 @@ function companyMissing(c: CompanyForm, upload: boolean) {
 
 function H({ t, s }: { t: string; s: string }) { return <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>{t}</T><T size={17}>{s}</T></View>; }
 export default function Onboarding() {
+  const { model } = useFees();
   const me = useMe();
   const resubmit = me.driver?.verification === 'rejected';
   const isCompany = me.accountType === 'company' && !!me.company;
@@ -122,7 +123,7 @@ export default function Onboarding() {
         </Pressable>
         <Check on={c.insuranceConfirmed} onPress={() => setc('insuranceConfirmed')(!c.insuranceConfirmed)} label="Für mein Unternehmen besteht eine Betriebshaftpflicht- und Güterschadenversicherung." />
         <DocNotice doc="trade" />
-        <Info>{`${PAYMENT_MODEL} Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.`}</Info></>}
+        <Info>{`${model} Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.`}</Info></>}
       {key === 'person' && <><H t={isCompany ? 'Ansprechpartner' : 'Persönliche Daten'} s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
         <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="TT.MM.JJJJ" />
         <Info>{isCompany ? 'Der Ansprechpartner fährt zunächst selbst und muss mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.' : 'Du musst mindestens 18 Jahre alt sein. Fährst du mit dem Auto, brauchst du außerdem einen gültigen Führerschein.'}</Info></>}
@@ -160,7 +161,7 @@ export default function Onboarding() {
         <Check on={duties} onPress={() => setDuties(!duties)} label="Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten – insbesondere eine ggf. erforderliche Gewerbeanmeldung, Versteuerung sowie passenden Versicherungsschutz – selbstständig erfülle." />
         <Check on={insurance} onPress={() => setInsurance(!insurance)} label="Mir ist bekannt, dass private Kfz- und Privathaftpflichtversicherungen gewerbliche Fahrten bzw. entgeltliche Lieferungen – mit dem Auto, dem Fahrrad oder zu Fuß – in der Regel nicht abdecken und ich selbst für ausreichenden Versicherungsschutz verantwortlich bin." />
         <Check on={independent} onPress={() => setIndependent(!independent)} label="Mir ist bekannt, dass ich nicht bei BringMove angestellt bin. Ich entscheide selbst, ob, wann und zu welchem Preis ich Aufträge übernehme. Eine Ablehnung hat keine Nachteile." />
-        <Info tone="grey">{`Den Vertrag über die Lieferung schließt du direkt mit dem Auftraggeber, BringMove vermittelt nur. ${PAYMENT_MODEL}`}</Info></>}
+        <Info tone="grey">{`Den Vertrag über die Lieferung schließt du direkt mit dem Auftraggeber, BringMove vermittelt nur. ${model}`}</Info></>}
       <ErrorText>{error}</ErrorText>
     </Screen>
   );

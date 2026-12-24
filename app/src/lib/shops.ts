@@ -27,9 +27,13 @@ export type ShopAd = { id: string; shop: ShopCard; article: { id: string; name: 
 export type PlanId = 'free' | 'plus' | 'business';
 export type Interval = 'month' | 'year';
 export type Plan = { id: PlanId; name: string; text: string; features: string[]; /** Icon je Leistung, gleiche Reihenfolge */ icons?: string[]; month: number | null; year: number | null; saving: number | null };
-export type Plans = { bookable: boolean; test: boolean; plans: Plan[] };
+/** transfer = Bezahlung per Überweisung, das Abo startet nach dem Geldeingang */
+export type Plans = { bookable: boolean; test: boolean; transfer?: boolean; plans: Plan[] };
+export type PlanOrder = { id: string; code: string; plan: PlanId; interval: Interval; label: string; amount: number; credit: number; at: number; dueAt: number; pay: { name: string; iban: string } };
+export type PlanInvoice = { number: string; at: number; paidAt: number; code: string; label: string; from: number; to: number; amount: number; credit: number; net: number; vat: number; vatRate: number; note: string | null; seller: { name: string; address: string; taxId: string }; buyer: { name: string; address: string } };
 export type PlanQuote = { plan: PlanId; interval: Interval; price: number; kind: 'now' | 'later' | 'keep'; credit: number; amount: number; startsAt: number; endsAt: number };
 export type Subscription = { plan: PlanId; name: string; interval: Interval | 'grant' | null; endsAt: number | null; cancelled: boolean; next: { plan: PlanId; name: string; interval: Interval } | null;
+  /** Per Überweisung: endet von selbst, extend = jetzt verlängerbar */ transfer?: boolean; extend?: boolean; order?: PlanOrder | null; invoices?: { id: string; number: string; label: string; at: number; amount: number }[];
   payments: { id: string; label: string; amount: number; credit: number; test: boolean; from: number; to: number; at: number }[] };
 export type Reservation = { id: string; code: string; status: 'open' | 'ready' | 'declined' | 'done' | 'cancelled' | 'expired'; label: string; article: string; price: number | null; qty: number; note: string | null; answer: string | null;
   holdUntil: number | null; at: number; shopId: string; shop: string; place: string; address: string | null; pickupNote: string | null; customer: string | null };

@@ -13,6 +13,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4300 + Math.floor(Math.random() * 500);
 const BASE = `http://localhost:${PORT}`;
 const WAITLIST = process.env.LAUNCH_MODE === 'waitlist'; // Vorstart: bundesweite Warteliste, keine AGB
+const DIRECT = process.env.PAYMENT_MODE !== 'platform'; // direkt untereinander bezahlen, ohne Gebühren
 const OPEN = process.env.LAUNCH_MODE === 'open'; // App für alle offen, ohne AGB, mit Testzahlung
 const SHOTS = join(ROOT, 'screenshots');
 mkdirSync(SHOTS, { recursive: true });
@@ -129,17 +130,19 @@ try {
     const { page, ctx } = await open('/', { ...devices['Pixel 7'] });
     assert.equal(await page.locator('[data-cta="hero_app"]').getAttribute('href'), '/app/');
     assert.match(await page.textContent('[data-cta="hero_app"]'), /Jetzt Lieferung buchen/);
-    assert.ok(await page.locator('.hero-test', { hasText: 'kein echtes Geld' }).isVisible());
+    if (DIRECT) { assert.equal(await page.locator('.hero-test').count(), 0); assert.doesNotMatch(await page.textContent('main'), /Servicegebühr|Testzahlung/); }
+    else assert.ok(await page.locator('.hero-test', { hasText: 'kein echtes Geld' }).isVisible());
     assert.equal(await page.locator('header', { hasText: 'Warteliste' }).count(), 0);
     assert.equal(await page.locator('a[href="/agb/"]').count(), 0);
     await page.goto(BASE + '/fahrer/');
     assert.equal(await page.locator('[data-cta="driver_hero"]').getAttribute('href'), '/app/register?role=driver');
-    assert.ok(await page.locator('.hero-test', { hasText: 'noch kein echtes Geld' }).isVisible());
+    if (DIRECT) assert.doesNotMatch(await page.textContent('main'), /Provision ab|Testzahlung/);
+    else assert.ok(await page.locator('.hero-test', { hasText: 'noch kein echtes Geld' }).isVisible());
     await page.screenshot({ path: join(SHOTS, 'offen-kurier.png') });
     await page.goto(BASE + '/datenschutz/'); await page.click('main a[href="/datenschutz/app/"]');
     assert.match(await page.textContent('h1'), /für die App/); assert.equal(await noOverflow(page), 0);
     const meta = await (await fetch(BASE + '/api/meta')).json();
-    assert.equal(meta.terms, false); assert.equal(meta.beta, false); assert.equal(meta.paymentTest, true);
+    assert.equal(meta.terms, false); assert.equal(meta.beta, false); assert.equal(meta.paymentTest, !DIRECT); assert.equal(meta.paymentMode, DIRECT ? 'direct' : 'platform');
     await ctx.close();
   });
 

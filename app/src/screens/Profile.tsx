@@ -1,3 +1,4 @@
+import { useFees } from '@/lib/fees';
 import { useState } from 'react';
 import { MODE_ICON, ModeLine } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
@@ -19,6 +20,7 @@ import { IdentityNotice } from '@/components/IdentityNotice';
 import { LimitBar } from '@/components/PrivateLimit';
 
 export default function Profile() {
+  const { direct } = useFees();
   const { token, me, logout, dropDraft, switchProfile } = useSession();
   const termsLive = useTermsLive();
   const { run, busy, error } = useAction();
@@ -196,7 +198,7 @@ export default function Profile() {
           <List>
             <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
             <Row icon="chart" label="Meine Einnahmen" onPress={() => router.push('/driver/earnings')} />
-            <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />
+            {!direct && <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />}
             {!me.company && <Row icon="tag" label="Kurier-Abo (freiwillig)" right={<Soon long />} onPress={showWithdrawal() ? () => router.push('/driver/subscription') : undefined} />}
           </List>
           {!me.company && <>

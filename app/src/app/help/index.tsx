@@ -9,6 +9,7 @@ import { C } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { get, type Case } from '@/lib/api';
 import { FaqItem } from '@/lib/faq';
+import { useFees } from '@/lib/fees';
 import { helpSearch } from '@/lib/help';
 import { openLegal, useTermsLive } from '@/lib/legal';
 
@@ -19,7 +20,7 @@ export default function Help() {
   const termsLive = useTermsLive();
   const [q, setQ] = useState('');
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: !!token });
-  const hits = helpSearch(q);
+  const { direct } = useFees(), hits = helpSearch(q, direct);
   return (
     <HelpScreen title={'Hilfe & Support'} sub="Wir sind für dich da!">
       <HelpSearch value={q} onChange={setQ} placeholder="Deine Frage suchen …" />

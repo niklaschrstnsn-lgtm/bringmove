@@ -1,4 +1,5 @@
 /* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
+import { useFees } from '@/lib/fees';
 import { marketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ function DraftRow({ d, onDelete }: { d: MarketDraft; onDelete: () => void }) {
 }
 
 function Mine() {
+  const { direct } = useFees();
   const [tab, setTab] = useState<Tab>('items');
   const items = useQuery({ queryKey: ['market-mine'], queryFn: () => get<MarketCard[]>('/market/my/items'), enabled: tab === 'items' });
   const buying = useQuery({ queryKey: ['market-purchases', 'buyer'], queryFn: () => get<Purchase[]>('/market/purchases?role=buyer'), enabled: tab === 'buying' });
@@ -69,7 +71,7 @@ function Mine() {
       footer={tab === 'items' ? <View style={{ gap: 2 }}><Button label="Artikel verkaufen" onPress={() => router.push('/market/sell')} /><LinkBtn label="Du suchst etwas? Gesuch aufgeben" size={14.5} onPress={() => router.push({ pathname: '/market/sell', params: { kind: 'wanted' } })} /></View> : undefined}>
       <Segmented options={[{ value: 'items' as const, label: 'Inserate' }, { value: 'buying' as const, label: 'Käufe' }, { value: 'selling' as const, label: 'Verkäufe' }, { value: 'favorites' as const, label: 'Gemerkt' }]} value={tab} onChange={setTab} />
       {tab === 'items' && <LinkBtn label="Gewerblich verkaufen? Händlerprofil" icon="doc" size={14} onPress={() => router.push('/market/business')} />}
-      {tab === 'selling' && <LinkBtn label="Verkaufserlöse & Auszahlungskonto" icon="card" size={14} onPress={() => router.push('/market/payouts')} />}
+      {tab === 'selling' && !direct && <LinkBtn label="Verkaufserlöse & Auszahlungskonto" icon="card" size={14} onPress={() => router.push('/market/payouts')} />}
       {tab === 'favorites' && <LinkBtn label="Meine Suchaufträge" icon="bell" size={14} onPress={() => router.push('/market/searches')} />}
       {tab === 'items' && (drafts.data?.length ?? 0) > 0 && <View style={{ gap: 8 }}>
         <T w="bold" size={16} color={C.navy}>Entwürfe ({drafts.data!.length})</T>

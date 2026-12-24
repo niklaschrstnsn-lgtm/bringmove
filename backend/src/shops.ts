@@ -18,7 +18,8 @@ import { notify } from './messaging.ts';
 import { throttle, hitsFor, recordHit } from './ratelimit.ts';
 import { uploadUrl } from './orders.ts';
 import { requireStaff, audit } from './staff.ts';
-import { grantPlan, limitsOf, planOf, subscriptionOut, PLANS } from './shopplans.ts';
+import { openOrders, ordersExport } from './planorders.ts';
+import { dropPlanOrder, payPlanOrder, grantPlan, limitsOf, planOf, subscriptionOut, PLANS } from './shopplans.ts';
 import { adsFor, branchesOut, count, extrasOut, isTeam, nearest, needShop, offersOut, rulesOf, shopOf } from './shopextras.ts';
 
 type Body = Record<string, any>;
@@ -238,7 +239,7 @@ export function registerShopRoutes(app: FastifyInstance) {
   });
   app.delete('/api/shop/mine', async req => {
     const a = requireAuth(req), s = ownShop(a.userId) ?? fail(404, 'not_found', 'Du hast keinen Laden.'), sub = subscriptionOut(s!.id);
-    if (sub.interval && sub.interval !== 'grant' && !sub.cancelled) fail(409, 'plan_active', 'Bitte kündige zuerst dein Abo.');
+    if (sub.interval && sub.interval !== 'grant' && !sub.cancelled && !sub.transfer) fail(409, 'plan_active', 'Bitte kündige zuerst dein Abo.');
     if (one(`SELECT 1 FROM shop_reservations WHERE shop_id = ? AND status IN ('open','ready')`, s!.id)) fail(409, 'open_reservations', 'Es gibt noch offene Reservierungen. Bitte schließe sie zuerst ab.');
     tx(() => forgetOwnShop(s!));
     return mineOut(a.userId);
@@ -305,6 +306,20 @@ export function registerShopRoutes(app: FastifyInstance) {
     audit(st, b.plan === 'free' ? 'Laden-Testzeitraum beendet' : 'Laden-Testzeitraum freigeschaltet', s!.id, b.plan === 'free' ? s!.name : `${s!.name}: ${b.plan}, ${b.days} Tage`);
     return { ok: true };
   });
+  /* Abo per Überweisung: Geldeingang bestätigen oder Bestellung schließen (planorders.ts) */
+  app.get('/api/staff/shop-orders', async req => { requireStaff(req, 'market.business'); return openOrders(); });
+  app.post('/api/staff/shop-orders/:oid/paid', async req => {
+    const st = requireStaff(req, 'market.business');
+    if (B(req).confirm !== true) fail(400, 'confirm', 'Bitte bestätige, dass das Geld auf dem Konto ist.');
+    const r = payPlanOrder(P(req).oid, st.userId ?? st.label);
+    audit(st, 'Laden-Abo: Zahlung bestätigt', P(req).oid, `${r.shop}, Rechnung ${r.invoice}`);
+    return r;
+  });
+  app.post('/api/staff/shop-orders/:oid/cancel', async req => {
+    const st = requireStaff(req, 'market.business'), o = dropPlanOrder(P(req).oid, st.userId ?? st.label);
+    audit(st, 'Laden-Abo: Bestellung geschlossen', P(req).oid, o.code);
+    return { ok: true };
+  });
   app.post('/api/staff/shops/reviews/:rid/visibility', async req => {
     const st = requireStaff(req, 'reviews.moderate'), r = one('SELECT * FROM shop_reviews WHERE id = ?', P(req).rid) ?? fail(404, 'not_found', 'Bewertung nicht gefunden.'), hide = B(req).hidden !== false;
     run('UPDATE shop_reviews SET hidden = ? WHERE id = ?', hide ? 1 : 0, r!.id);
@@ -329,7 +344,7 @@ export function shopExport(uid: string) {
   const s = ownShop(uid), when = (t: number) => new Date(t).toISOString(), nameOf = (sid: string) => one('SELECT name FROM shops WHERE id = ?', sid)?.name ?? null;
   return { meinLaden: s ? { name: s.name, kategorie: SHOP_CATEGORIES[s.category], beschreibung: s.description, webseite: s.website, oeffnungszeiten: JSON.parse(s.hours), artikel: articles(s.id).map(a => ({ name: a.title, beschreibung: a.description, preis: a.price_cents == null ? null : a.price_cents / 100 })),
     neuigkeiten: all('SELECT text, created_at FROM shop_posts WHERE shop_id = ?', s.id).map(p => ({ text: p.text, am: when(p.created_at) })),
-    abo: subscriptionOut(s.id), filialen: branchesOut(s.id), aktionen: offersOut(s.id) } : null,
+    abo: subscriptionOut(s.id), aboBestellungen: ordersExport(uid), filialen: branchesOut(s.id), aktionen: offersOut(s.id) } : null,
   mitarbeitIn: (() => { const m = one('SELECT shop_id, created_at FROM shop_staff WHERE user_id = ?', uid); return m ? { laden: nameOf(m.shop_id), seit: when(m.created_at) } : null; })(),
   reservierungen: all('SELECT * FROM shop_reservations WHERE user_id = ?', uid).map(r => ({ laden: nameOf(r.shop_id), artikel: r.article_name, anzahl: r.qty, nachricht: r.note, stand: r.status, am: when(r.created_at) })),
   gefolgt: all('SELECT shop_id, created_at FROM shop_follows WHERE user_id = ?', uid).map(f => ({ laden: nameOf(f.shop_id), seit: when(f.created_at) })),

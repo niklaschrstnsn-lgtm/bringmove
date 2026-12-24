@@ -67,7 +67,7 @@ export default function ItemScreen() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [handover, setHandover] = useState<'pickup' | 'bringmove'>('pickup');
   const [privateOk, setPrivateOk] = useState(false);
-  const [payMode, setPayMode] = useState<'platform' | 'private'>('platform');
+  const [payPick, setPayMode] = useState<'platform' | 'private'>('platform');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
@@ -82,6 +82,7 @@ export default function ItemScreen() {
   const contact = async () => { if (needLogin()) return; const r = await run(() => post<{ thread: string }>(`/market/items/${i.id}/contact`)); if (r) router.push(`/chat/${encodeURIComponent(r.thread)}`); };
   const toggleFav = () => { if (needLogin()) return; void run(() => i.favorite ? del(`/market/favorites/${i.id}`) : put(`/market/favorites/${i.id}`), { title: i.favorite ? 'Von der Merkliste entfernt' : 'Gemerkt' }).then(() => q.refetch()); };
   const buyPrice = i.myOffer?.status === 'accepted' ? i.myOffer.amount : i.price;
+  const canPlatform = meta.data?.payModes ? meta.data.payModes.includes('platform') : true, payMode = canPlatform ? payPick : 'private'; // zurzeit nur direkt beim Verkäufer (backend/src/directpay.ts)
   const platform = i.priceType !== 'free' && payMode === 'platform';
   const buyTotal = platform ? Math.round((buyPrice + marketFee(buyPrice)) * 100) / 100 : buyPrice;
   const buy = async () => { const p = await run(() => post<{ id: string }>(`/market/items/${i.id}/buy`, { handover, paymentMode: i.priceType === 'free' ? 'private' : payMode, acceptPrivate: privateOk }), { title: 'Kaufanfrage gesendet', text: 'Der Verkäufer wird benachrichtigt.' }); if (p) { setSheet(null); router.push(`/market/purchase/${p.id}`); } };
@@ -154,7 +155,7 @@ export default function ItemScreen() {
           <View style={{ flex: 1 }}><T w="semibold">{r.buyer} · {money(r.price)}</T><T size={13} color={C.muted}>{r.handover === 'bringmove' ? 'Lieferung mit BringMove' : 'Abholung'} · {PURCHASE_LABEL[r.status]}</T></View><Icon name="right" size={18} /></Pressable>)}
       </Card>}
       {i.mine && !!i.offers?.length && <Card padded style={{ gap: 2 }}><T w="bold" size={17} color={C.navy}>Preisvorschläge</T>{i.offers.map(f => <OfferRow key={f.id} f={f} onDecide={decide} busy={busy} />)}</Card>}
-      {i.mine && i.promotion && i.status === 'active' && <Card padded style={{ gap: 6 }}>
+      {i.mine && i.promotion && i.status === 'active' && (!!meta.data?.promotions.length || !!i.promotion.history.length) && <Card padded style={{ gap: 6 }}>
         <T w="bold" size={17} color={C.navy}>Mehr Leute erreichen</T>
         <T size={13} color={C.muted}>Testmodus: Es wird kein echtes Geld abgebucht.</T>
         {i.promotion.topUntil && <T size={13.5} color={C.green}>Top-Anzeige bis {dmy(i.promotion.topUntil)}</T>}
@@ -186,7 +187,7 @@ export default function ItemScreen() {
         <T w="bold" color={C.navy}>Übergabe</T>
         {i.pickup && <Radio label={`Ich hole ab (${i.district})`} on={handover === 'pickup'} onPress={() => setHandover('pickup')} />}
         {i.bringmove && <Radio label={`Lieferung mit BringMove (ca. ${money(i.transport.from)}–${money(i.transport.to)})`} on={handover === 'bringmove'} onPress={() => setHandover('bringmove')} />}
-        {i.priceType !== 'free' && <>
+        {i.priceType !== 'free' && canPlatform && <>
           <T w="bold" color={C.navy}>Bezahlung</T>
           <Radio label={`Über BringMove bezahlen (+ ${money(marketFee(buyPrice))} Servicegebühr)`} on={payMode === 'platform'} onPress={() => setPayMode('platform')} />
           <Radio label="Privat beim Verkäufer bezahlen (ohne Gebühr)" on={payMode === 'private'} onPress={() => setPayMode('private')} />

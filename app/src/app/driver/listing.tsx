@@ -114,7 +114,7 @@ function Editor({ l }: { l?: Listing }) {
       <Field icon="doc" label="Titel" value={f.title} onChangeText={set('title')} placeholder={kind.title} />
       <Field icon="doc" label="Beschreibung (optional)" value={f.description} onChangeText={set('description')} multiline placeholder="Was transportierst du, was ist inklusive, worauf sollen Kunden achten?" />
       <Field label="Festpreis" value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />
-      <T size={13} color={C.muted}>{`Du legst den Preis selbst fest.${price > 0 ? ` Du bekommst ${money(payoutFor(price, fees.commissionPercent).net)} nach ${fees.commissionPercent} % Provision.` : ''}`}</T>
+      <T size={13} color={C.muted}>{`Du legst den Preis selbst fest.${fees.direct ? ' Der Kunde zahlt ihn direkt an dich, ohne Abzug.' : price > 0 ? ` Du bekommst ${money(payoutFor(price, fees.commissionPercent).net)} nach ${fees.commissionPercent} % Provision.` : ''}`}</T>
       <T w="bold" size={16} color={C.navy}>Bis zu welcher Größe?</T>
       <ChoiceChips options={sizes.map(v => ({ value: v, label: SIZE_LABEL[v] }))} value={size} onChange={set('maxSize')} />
       {mode === 'car' && cap !== 'L' && <T size={13} color={C.muted}>{`Mehr passt nicht in dein Fahrzeug${d?.vehicle.name ? ` (${d.vehicle.name})` : ''}.`}</T>}

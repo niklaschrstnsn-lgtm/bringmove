@@ -45,7 +45,7 @@ export default function Ride() {
   );
   const chat = <Button label="Chat mit Kunde" kind="outline" onPress={() => router.push(`/chat/${encodeURIComponent(r.thread!)}`)} />;
   // Auszahlung nach Provision (Teamfahrer: rechnet das Unternehmen ab)
-  const payInfo = r.forCompany ? null : <PayoutBreakdown price={r.price ?? 0} />;
+  const payInfo = r.forCompany ? (r.directPay ? <PayoutBreakdown price={r.directPay.amount} payment={r.directPay} /> : null) : <PayoutBreakdown price={r.price ?? 0} payment={r.directPay ?? null} />;
   const delayInfo = r.delay ? ({ pending: `Neue Zeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung.`, accepted: `Neue Ankunftszeit ${r.delay.time} Uhr bestätigt.`, declined: 'Der Kunde hat die neue Zeit abgelehnt. Es gilt das vereinbarte Zeitfenster.' } as any)[r.delay.status] : null;
   return (
     <Screen header={header}>

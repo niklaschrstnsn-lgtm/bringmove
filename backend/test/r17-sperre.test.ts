@@ -61,7 +61,7 @@ function order(did: string, cents: number) {
   P.bookEarning(oid); return oid;
 }
 /** Testzahlung über die echten Funktionen (Anbieter „test“) */
-function testPaid(did: string, cents: number) { const o = order(did, cents); Pay.authorizeOrder(o, customer, cents + 200); Pay.captureOrder(o); return o; }
+function testPaid(did: string, cents: number) { const o = order(did, cents); Pay.authorizeOrder(o, customer, cents + 200, did); Pay.captureOrder(o); return o; }
 /** Echte, eingezogene Kundenzahlung (nur Testdaten) */
 function realPaid(did: string, cents: number) { const o = testPaid(did, cents); markPaymentReal(o); return o; }
 function rawPayout(uid: string, status: string, cents = 4500) {

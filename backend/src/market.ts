@@ -30,6 +30,7 @@ import { serviceCents } from './pricing.ts';
 import { requireStaff, audit } from './staff.ts';
 import { isApprovedBusiness, businessPublic } from './business.ts';
 import { throttle, hitsFor, recordHit } from './ratelimit.ts';
+import { assertPlatformPay } from './directpay.ts';
 import { payPurchase, releasePayout, refundPurchase, partialRefund, marketPaymentOut, feeFor } from './marketpay.ts';
 import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
@@ -286,6 +287,7 @@ export function promoteItem(uid: string, iid: string, kind: string, confirm: unk
   const pr = PROMOTIONS[kind] ?? fail(400, 'validation', 'Unbekanntes Werbepaket.');
   if (!isLive(i)) fail(409, 'not_active', 'Werbung gibt es nur für aktive, sichtbare Inserate.');
   if (confirm !== true) fail(400, 'confirm', 'Bitte bestätige den Kauf.');
+  assertPlatformPay('Werbung für Inserate gibt es zurzeit nicht.');
   const t = now();
   if (kind === 'bump' && i.bumped_at && i.bumped_at + BUMP_GAP > t) fail(429, 'too_soon', 'Hochschieben geht höchstens einmal am Tag.');
   const prov = provider();
@@ -805,7 +807,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
   registerMarketStaffRoutes(app);
   registerSavedSearchRoutes(app);
   app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, kinds: ITEM_KINDS, attributes: CATEGORY_ATTRS,
-    promotions: Object.entries(PROMOTIONS).map(([id, x]) => ({ id, label: x.label, price: x.cents / 100, days: x.days, text: x.text })), districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
+    payModes: config.directPay ? ['private'] : ['private', 'platform'], promotions: config.directPay ? [] : Object.entries(PROMOTIONS).map(([id, x]) => ({ id, label: x.label, price: x.cents / 100, days: x.days, text: x.text })), districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
 
   /* Suche (auch ohne Anmeldung) */
   app.get('/api/market/suggest', async req => suggest(Q(req).q));
@@ -1049,6 +1051,7 @@ export function registerMarketRoutes(app: FastifyInstance) {
     // Zahlung: privat (ohne Käuferschutz, gebührenfrei) oder über BringMove (Testmodus, 5 % Servicegebühr)
     const mode = String(b.paymentMode ?? 'private');
     if (mode !== 'private' && mode !== 'platform') fail(400, 'validation', 'Bitte wähle, wie du bezahlst.');
+    if (mode === 'platform') assertPlatformPay('Bezahlt wird zurzeit direkt beim Verkäufer.');
     if (mode === 'platform' && i.price_type === 'free') fail(400, 'validation', 'Verschenktes geht ohne Zahlung.');
     if (mode === 'private' && b.acceptPrivate !== true) fail(400, 'confirm_private', 'Bitte bestätige, dass du privat und ohne Käuferschutz von BringMove bezahlst.');
     if (one(`SELECT 1 FROM purchases WHERE item_id = ? AND buyer_id = ? AND status IN ('requested','accepted','paid','disputed')`, i.id, a.userId)) fail(409, 'exists', 'Du hast für diesen Artikel schon eine Kaufanfrage gesendet.');

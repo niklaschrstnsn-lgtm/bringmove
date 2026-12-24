@@ -7,7 +7,7 @@
  * WICHTIG: Die Schwelle „30 Vorgänge oder 2.000 €“ steht im Gesetz bei der Ausnahme für den Verkauf von WAREN. Transport ist eine
  * persönliche Dienstleistung; ob dafür überhaupt eine Schwelle gilt, muss die Steuerberatung klären. Deshalb werden ALLE Anbieter
  * erfasst und die Schwelle nur angezeigt – nie als „nicht meldepflichtig“ gewertet. Gemeldet wird hier nichts automatisch.
- * Im Live-Betrieb zählen nur echte Zahlungen, sonst (Demo, Tests) auch Testzahlungen. */
+ * Im Live-Betrieb zählen nur echte Zahlungen (über BringMove oder direkt an den Kurier), sonst (Demo, Tests) auch Testzahlungen. */
 import { all, one, run, now } from './db.ts';
 import { config } from './config.ts';
 import { berlinDate } from './domain.ts';
@@ -22,7 +22,8 @@ const yearOf = (ts: number) => Number(berlinDate(ts).slice(0, 4));
 function deliveries(uid: string) {
   return all(`SELECT o.*, (SELECT amount_cents FROM order_tips t WHERE t.order_id = o.id${config.blockTestPayouts ? ' AND t.test = 0' : ''}) tip
       FROM orders o WHERE o.driver_id = ? AND o.status = 'delivered' AND o.delivered_at IS NOT NULL AND o.price_cents IS NOT NULL`, uid)
-    .filter(o => !config.blockTestPayouts || paymentBasis(o.id).basis === 'echt')
+    // direkt bezahlte Aufträge zählen mit: Der vereinbarte Preis ist echt und BringMove bekannt
+    .filter(o => !config.blockTestPayouts || ['echt', 'direkt'].includes(paymentBasis(o.id).basis))
     .map(o => {
       const refunded = one('SELECT COALESCE(SUM(price_part_cents), 0) c FROM order_refunds WHERE order_id = ?', o.id)!.c as number;
       return { at: o.delivered_at as number, revenue: Math.max(0, o.price_cents - refunded), fee: orderMoney(o).feeNetCents ?? 0, tip: (o.tip ?? 0) as number };

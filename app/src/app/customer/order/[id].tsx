@@ -7,6 +7,7 @@ import { Linking, Share, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PriceBreakdown, ReportButton } from '@/components/Legal';
 import { TipCard } from '@/components/Tip';
+import { useFees } from '@/lib/fees';
 import { CancelSheet } from '@/components/CancelSheet';
 import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
@@ -18,6 +19,7 @@ import { ItemsList } from '@/components/Items';
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
 
 export default function OrderDetail() {
+  const fees = useFees();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
   const { showToast } = useSession();
@@ -54,8 +56,8 @@ export default function OrderDetail() {
       {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
         <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
-          {o.payment && <T size={13} color={o.payment.status === 'captured' ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
-      {d && o.price != null && o.status !== 'cancelled' && <PriceBreakdown total={o.price} partner={d.name} fee={o.serviceFee} />}
+          {o.payment && <T size={13} color={o.payment.status === 'captured' || o.payment.paid ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
+      {d && o.price != null && o.status !== 'cancelled' && <PriceBreakdown total={o.price} partner={d.name} fee={o.serviceFee} payment={o.payment} />}
       {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
         <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{d.rating ? <><Stars value={d.rating} size={14} /><T size={14}>{rating(d.rating)}</T></> : <T size={14} color={C.muted}>Neu bei BringMove</T>}</View><T size={13} color={C.muted}>{vehicleText(d, o.mode)}</T></View>
         {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}
@@ -85,7 +87,7 @@ export default function OrderDetail() {
       {o.status === 'in_transit' && <Button label="Lieferung verfolgen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
-      {o.status === 'delivered' && <TipCard o={o} test={o.payment?.test} />}
+      {o.status === 'delivered' && o.payment?.status !== 'direct' && !fees.direct && <TipCard o={o} test={o.payment?.test} />}
       {o.status === 'delivered' && !o.myRating && <Button label="Kurier bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />

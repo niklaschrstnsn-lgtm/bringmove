@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const env = process.env;
+/** Bezahlen direkt untereinander, keine Gebühren (directpay.ts). PAYMENT_MODE=platform stellt alles wieder auf Servicegebühr, Provision und Zahlung über BringMove */
+const directPay = env.PAYMENT_MODE !== 'platform';
 
 /** Entwicklung: dauerhaftes Geheimnis in data/.dev-secret, damit Anmeldungen einen Neustart überleben */
 function devSecret() {
@@ -104,9 +106,14 @@ export const config = {
   simulateDrive: env.DEMO_SIMULATE_DRIVE === 'true' && env.NODE_ENV !== 'production',
   /** Zahlungsanbieter für die Kundenzahlung: 'test' (Testmodus, kein Geld) oder 'stripe' (sobald eingerichtet) */
   paymentProvider: env.PAYMENT_PROVIDER ?? 'test',
+  /** true = Kunden zahlen direkt an Kurier bzw. Verkäufer, ohne Gebühren (Eigentümer 24.12.2026) */
+  directPay,
   /** Laden-Abos (shopplans.ts): Preise in Cent „Plus Monat,Plus Jahr,Business Monat,Business Jahr“. Leer = Preise offen, keine Buchung.
    *  Nur auf dem Server eintragen, nicht ins Repo schreiben – es ist öffentlich */
   shopPlanPrices: (env.SHOP_PLAN_PRICES ?? '').trim(),
+  /** Rechnungsangaben für die Laden-Abos per Überweisung (planorders.ts). Alle Angaben nur auf dem Server eintragen, nie ins Repo schreiben.
+   *  vat: 'klein' (§ 19 UStG, keine Umsatzsteuer) oder Prozentsatz, der im Preis enthalten ist, z. B. '19'. Fehlt etwas, gibt es keine Bestellung. */
+  invoice: { name: (env.INVOICE_NAME ?? '').trim(), address: (env.INVOICE_ADDRESS ?? '').trim(), iban: (env.INVOICE_IBAN ?? '').replace(/\s/g, '').toUpperCase(), taxId: (env.INVOICE_TAX_ID ?? '').trim(), vat: (env.INVOICE_VAT ?? '').trim() },
   /** Geschlossene Testphase: Registrierung nur mit diesem Einladungscode (leer = offen für alle) */
   betaCode: (env.BETA_CODE ?? '').trim(),
   /** Vorstart: App unter /app nur mit Zugangscode (BETA_CODE), sonst Seite „Die App startet bald“ (appgate.ts) */
@@ -123,9 +130,9 @@ export const config = {
   /** Bei Apple hinterlegte Rückkehr-Adresse (Return URL); Standard: <PUBLIC_URL>/app/login */
   appleRedirectUri: (env.APPLE_REDIRECT_URI ?? '').trim(),
   /** Vermittlungsprovision vom Lieferpreis in Prozent, trägt der Kurier; je Auftrag bei Bestätigung festgeschrieben (orders.fee_percent) */
-  platformFeePercent: Number(env.PLATFORM_FEE_PERCENT ?? 8),
+  platformFeePercent: directPay ? 0 : Number(env.PLATFORM_FEE_PERCENT ?? 8),
   /** Feste Servicegebühr je Buchung, zahlt der Auftraggeber zusätzlich zum Lieferpreis (pricing.ts) */
-  serviceFeeCents: Number(env.SERVICE_FEE_CENTS ?? 299),
+  serviceFeeCents: directPay ? 0 : Number(env.SERVICE_FEE_CENTS ?? 299),
   /** Unverbindlicher Richtwert für reine Fahrtkosten bei privaten Mitnahmen mit dem Auto (Cent je km) – kein Höchstpreis */
   costGuideCentsPerKm: Math.max(1, Math.round(Number(env.COST_GUIDE_CENTS_PER_KM ?? 35)) || 35),
   /** Identitätsprüfung (kyc.ts): 'manual' = Team prüft in der Konsole; externer Dienstleister ist vorbereitet, aber nicht angeschlossen */

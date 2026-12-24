@@ -24,6 +24,9 @@ const WAITLIST = process.env.LAUNCH_MODE === 'waitlist';
  * {{#testpay}}…{{/testpay}} erscheint nur in diesem Modus – Kunden und Kuriere dürfen nicht über die Bezahlung getäuscht werden. */
 const OPEN = process.env.LAUNCH_MODE === 'open';
 const NO_TERMS = WAITLIST || OPEN;
+/* Kunden zahlen direkt an den Kurier, ohne Gebühren (backend/src/directpay.ts, docs/DIREKT_BEZAHLEN.md). PAYMENT_MODE=platform zeigt wieder die Texte mit Servicegebühr und Provision.
+ * Im Text: {{#direct}}direkt bezahlen{{else}}Zahlung über BringMove{{/direct}} */
+const DIRECT = process.env.PAYMENT_MODE !== 'platform';
 const todos = [];
 
 /* ---------------- Fachliche Regeln aus dem Backend ---------------- */
@@ -37,9 +40,9 @@ export function readDomain() {
   const vehicles = JSON.parse(wl.match(/VEHICLE_TYPES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   const slots = JSON.parse(dom.match(/SLOTS = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   const cfg = readFileSync(join(ROOT, '../backend/src/config.ts'), 'utf8');
-  const feePercent = Number(cfg.match(/PLATFORM_FEE_PERCENT \?\? (\d+)/)[1]);
+  const feePercent = DIRECT ? 0 : Number(cfg.match(/PLATFORM_FEE_PERCENT \?\? (\d+)/)[1]);
   const minPayout = Number(cfg.match(/MIN_PAYOUT_EUR \?\? (\d+)/)[1]);
-  const serviceFee = Number(cfg.match(/SERVICE_FEE_CENTS \?\? (\d+)/)?.[1] ?? 0) / 100;
+  const serviceFee = DIRECT ? 0 : Number(cfg.match(/SERVICE_FEE_CENTS \?\? (\d+)/)?.[1] ?? 0) / 100;
   // Einsatzgebiet der Fahrer (Umkreis-Stufen in km) – optional, falls area.ts (noch) fehlt
   let radius = [];
   try { radius = JSON.parse(readFileSync(join(ROOT, '../backend/src/area.ts'), 'utf8').match(/RADIUS_OPTIONS = (\[[^\]]+\])/)[1]); } catch { /* ohne Einsatzgebiet */ }
@@ -232,7 +235,8 @@ function render(html, page) {
   for (let i = 0; i < 4; i++) html = html.replace(/\{\{> ([\w-]+)\}\}/g, (_, n) => partial(n));
   // Vorstart-Texte: {{#waitlist}}Text im Vorstart{{else}}Text ab App-Start{{/waitlist}}
   html = html.replace(/\{\{#waitlist\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/waitlist\}\}/g, (_, w, l) => WAITLIST ? w : l);
-  html = html.replace(/\{\{#testpay\}\}([\s\S]*?)\{\{\/testpay\}\}/g, (_, t) => OPEN ? t : '');
+  html = html.replace(/\{\{#direct\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/direct\}\}/g, (_, d, p) => DIRECT ? d : p);
+  html = html.replace(/\{\{#testpay\}\}([\s\S]*?)\{\{\/testpay\}\}/g, (_, t) => OPEN && !DIRECT ? t : '');
   html = html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in page ? page[k] : k in vars ? vars[k] : (() => { throw new Error(`Unbekannte Variable ${m} in ${page.path}`); })()));
   html = html.replace(/<bm-photo ([^>]*)><\/bm-photo>/g, (_, a) => photo(attrs(a)));
   html = html.replace(/<bm-icon ([^>]*)><\/bm-icon>/g, (_, a) => { const o = attrs(a); return icon(o.name, { size: +(o.size || 24), cls: o.class || '', label: o.label || '' }); });

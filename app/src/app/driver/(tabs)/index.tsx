@@ -71,7 +71,7 @@ export function Overview({ count }: { count: number }) {
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 36 }}>
         <T size={13} color={C.muted}>Abgeschlossene Lieferfahrten: {count}</T>
-        {e.data && <T w="semibold" size={13} color={C.blue}>{money(e.data.available)} verfügbar</T>}
+        {e.data && (!e.data.direct || e.data.platform) && <T w="semibold" size={13} color={C.blue}>{money(e.data.available)} verfügbar</T>}
       </View>
     </Card>
   );

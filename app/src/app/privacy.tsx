@@ -4,15 +4,17 @@ import { Card, HeaderSub, Info, List, Row, Screen, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
+import { useFees } from '@/lib/fees';
 import { get } from '@/lib/api';
 const S = [['Was Kuriere sehen', 'Vor der Bestätigung nur Stadtteil, Größe, Zeitfenster und Fotos. Die genaue Abholadresse nach deiner Bestätigung, die Lieferadresse erst nach bestätigter Abholung.'],
   ['Zahlung', 'Bezahlt wird über BringMove. Für Auszahlungen speichern wir die IBAN von Kurieren verschlüsselt. Für die gesetzliche Meldepflicht zählen wir je Kalenderjahr Aufträge und Umsätze.'],
-  ['Chat', 'Ein automatischer Filter hält Telefonnummern, E-Mail-Adressen, Links und Bankdaten zurück, solange nicht bezahlt ist.'],
+  ['Chat', 'Ein automatischer Filter hält Telefonnummern, E-Mail-Adressen, Links und Bankdaten zurück, solange nicht gebucht ist.'],
   ['Pflichtfotos', 'Fotos zeigen nur den Gegenstand – keine Personen, Hausnummern oder Kennzeichen. Sie dienen ausschließlich der Klärung von Schäden.'],
   ['Live-Standort', 'Kuriere können ihren Standort freiwillig für einen einzelnen Auftrag teilen, nur zwischen Abholung und Ankunft am Lieferort. Der Kunde sieht ihn auf etwa 100 Meter gerundet. Es gibt keinen Verlauf, die letzte Position wird danach gelöscht. Beenden geht jederzeit. Die Karte lädt Kartenbilder von OpenStreetMap.'],
   ['Prüfunterlagen', 'Ausweisfotos und Selfies sehen nur die Mitarbeitenden, die die Prüfung durchführen. Sie dienen ausschließlich der Identitätsprüfung. Die Ausweis-Rückseite löschen wir 30 Tage nach der Freigabe, den Rest mit deinem Konto. Nicht eingereichte Fotos verschwinden nach 24 Stunden.'],
   ['Speicherdauer', 'Gelesene Benachrichtigungen bleiben 90 Tage sichtbar.']];
 
+const DIRECT_PAY = 'Kunden bezahlen Kuriere direkt, BringMove bekommt keine Zahlungsdaten. Wir speichern Preis, gewählte Zahlungswege und ob der Kurier den Erhalt bestätigt hat. Für die gesetzliche Meldepflicht zählen wir je Kalenderjahr Aufträge und Umsätze.';
 /** Datenauskunft (DSGVO Art. 15/20): JSON vom Server holen und als Datei speichern bzw. teilen */
 async function downloadMyData() {
   const data = await get<Record<string, unknown>>('/me/export');
@@ -26,11 +28,11 @@ async function downloadMyData() {
 }
 
 export default function Privacy() {
-  const { token } = useSession(); const { run } = useAction(); const termsLive = useTermsLive();
+  const { token } = useSession(); const { run } = useAction(); const termsLive = useTermsLive(), { direct } = useFees();
   return <Screen header={<HeaderSub title="Datenschutz" />}>
     <T size={14.5} color={C.muted}>Das Wichtigste in Kürze. Verbindlich ist die vollständige Datenschutzerklärung.</T>
-    {!termsLive && <Info icon="alert">Die Bezahlung ist zurzeit eine Testzahlung. Den Zahlungsdienst ergänzen wir hier, bevor echte Zahlungen starten.</Info>}
-    <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{t}</T>)}</Card>
+    {!termsLive && !direct && <Info icon="alert">Die Bezahlung ist zurzeit eine Testzahlung. Den Zahlungsdienst ergänzen wir hier, bevor echte Zahlungen starten.</Info>}
+    <Card padded style={{ gap: 6 }}>{S.map(([h, t]) => <T key={h}><T w="bold" color={C.navy}>{h}{'\n'}</T>{direct && h === 'Zahlung' ? DIRECT_PAY : t}</T>)}</Card>
     <List>
       <Row label="Datenschutzerklärung (vollständig)" onPress={() => openLegal('datenschutz')} />
       {termsLive ? <Row label="AGB" onPress={() => openLegal('agb')} /> : <Row label="AGB" value="Entwurf – gelten noch nicht" />}

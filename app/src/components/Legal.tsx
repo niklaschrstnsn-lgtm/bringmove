@@ -1,6 +1,7 @@
 /*
  * Bausteine für den rechtssicheren Abschluss (Wunsch Eigentümer 21.12.2026, Texte vor dem Start anwaltlich prüfen –
  * docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md):
+ * - Solange sich beide direkt bezahlen (useFees().direct), zeigen beide Kästen nur den Lieferpreis und wie bezahlt wird
  * - PriceBreakdown: Lieferpreis + Servicegebühr = Gesamtpreis (eine Zahlung über BringMove)
  * - PayoutBreakdown: Kurier sieht Lieferpreis − 8 % Provision = Auszahlung
  * - WithdrawalCheck: Zustimmung zum vorzeitigen Beginn der Vermittlung (Widerrufsrecht), nicht vorausgewählt, Pflicht
@@ -13,8 +14,8 @@ import { Button, ChoiceChips, ErrorText, Field, Icon, LinkBtn, Radio, Sheet, T }
 import { C } from '@/lib/theme';
 import { money } from '@/lib/format';
 import { CONTRACT_SENTENCE } from './ContractNotice';
-import { payoutFor, useFees } from '@/lib/fees';
-import { get, post } from '@/lib/api';
+import { payMethodText, payoutFor, useFees, type PayMethod } from '@/lib/fees';
+import { get, post, type Payment } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 
 /** Solange der Server nur Testzahlungen kennt (/api/meta.paymentTest), muss das bei jedem Preis stehen – sonst liefert jemand ohne Geld */
@@ -33,9 +34,23 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
     <T size={strong ? 16 : 15} w={strong ? 'bold' : 'semibold'} color={C.navy}>{value}</T></View>;
 }
 
+/** Direkt bezahlen: Betrag, wer ihn bekommt, wann und womit */
+function DirectPrice({ total, partner, methods, atPickup, paid }: { total: number; partner: string; methods?: PayMethod[]; atPickup?: boolean; paid?: boolean }) {
+  return (
+    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
+      <Line label={paid ? 'Bezahlt' : 'Du zahlst'} value={money(total)} strong />
+      <T size={14} color={C.ink}>{paid ? `${partner} hat bestätigt, dass das Geld da ist.` : `Direkt an ${partner}, ${atPickup ? 'bei der Abholung' : 'bei der Übergabe'}. Möglich: ${payMethodText(methods)}.`}</T>
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      <T size={13} color={C.muted}>Für dich keine Gebühren. Das Geld läuft nicht über BringMove, deshalb können wir nichts zurückhalten oder erstatten. Zahle nie im Voraus.</T>
+    </View>
+  );
+}
+
 /** Eine Zahlung, klar aufgeschlüsselt. total = Lieferpreis + Servicegebühr */
-export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: number; partner?: string; /** Gebühr des gebuchten Auftrags (sonst aktuelle) */ fee?: number }) {
+export function PriceBreakdown({ total, partner = 'der Kurier', fee, payment, methods, atPickup }: { total: number; partner?: string; /** Gebühr des gebuchten Auftrags (sonst aktuelle) */ fee?: number;
+  /** Zahlung des gebuchten Auftrags; ohne Buchung gilt die aktuelle Einstellung */ payment?: Payment | null; methods?: PayMethod[]; atPickup?: boolean }) {
   const fees = useFees(), serviceFee = fee ?? fees.serviceFee;
+  if (payment ? payment.status === 'direct' : fees.direct) return <DirectPrice total={total} partner={partner === 'der Kurier' ? 'den Kurier' : partner} methods={payment?.methods ?? methods} atPickup={payment ? payment.due === 'pickup' : atPickup} paid={payment?.paid} />;
   const price = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
   return (
     <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
@@ -52,8 +67,14 @@ export function PriceBreakdown({ total, partner = 'der Kurier', fee }: { total: 
 }
 
 /** price = Lieferpreis, den der Kurier nennt */
-export function PayoutBreakdown({ price }: { price: number }) {
-  const { commissionPercent } = useFees();
+export function PayoutBreakdown({ price, payment }: { price: number; /** direkte Zahlung des gebuchten Auftrags; null = über BringMove gebucht */ payment?: Payment | null }) {
+  const { commissionPercent, direct } = useFees();
+  if (payment === undefined ? direct : payment) return (
+    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
+      <Line label="Du bekommst" value={money(price)} strong />
+      <T size={13.5} color={C.ink}>{payment?.paid ? 'Du hast bestätigt, dass du das Geld bekommen hast.' : `Direkt vom Auftraggeber, ${payment?.due === 'pickup' ? 'bei der Abholung' : 'bei der Übergabe'}${payment?.methodText ? ` (${payment.methodText})` : ''}. BringMove zieht nichts ab.`}</T>
+    </View>
+  );
   const { fee, net } = payoutFor(price, commissionPercent);
   return (
     <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>

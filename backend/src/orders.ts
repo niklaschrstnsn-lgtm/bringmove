@@ -14,6 +14,7 @@ import type { Auth } from './auth.ts';
 import { bookEarning } from './payouts.ts';
 import { orderMoney } from './refunds.ts';
 import { authorizeOrder, captureOrder, releaseOrder, paymentOut, paymentConfirmed } from './payments.ts';
+import { confirmDirect, methodsOf } from './directpay.ts';
 import { issueOut, pickupIssueOpen } from './issues.ts';
 import { companyName } from './company.ts';
 import { avatarUrlOf, bioOf } from './profile.ts';
@@ -60,7 +61,7 @@ export function driverPublic(uid: string) {
   const rated = employerOf(uid) ?? uid;
   const r = one(`SELECT AVG(r.stars) avg, COUNT(*) n FROM ratings r JOIN orders o ON o.id = r.order_id WHERE o.driver_id = ? AND r.from_role = 'customer'`, rated)!;
   const rides = one(`SELECT COUNT(*) n FROM orders WHERE driver_id = ? AND status = 'delivered'`, rated)!.n;
-  return { id: u.id, name: shortName(u.first_name, u.last_name), company: companyName(rated), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type ?? null, vehicleType: u.vehicle_type, modes: driverModes(u), cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides, avatarUrl: avatarUrlOf(uid), bio: bioOf(uid), memberSince: one('SELECT created_at FROM users WHERE id = ?', uid)!.created_at as number };
+  return { id: u.id, name: shortName(u.first_name, u.last_name), payMethods: methodsOf(rated), company: companyName(rated), initials: (u.first_name[0] + u.last_name[0]).toUpperCase(), vehicle: vehicleInfo(u).name ?? u.vehicle_type ?? null, vehicleType: u.vehicle_type, modes: driverModes(u), cargo: vehicleInfo(u).cargo, plate: u.vehicle_plate, rating: r.n ? Math.round(r.avg * 10) / 10 : null, ratingCount: r.n, rides, avatarUrl: avatarUrlOf(uid), bio: bioOf(uid), memberSince: one('SELECT created_at FROM users WHERE id = ?', uid)!.created_at as number };
 }
 
 /** Abgelaufene offene Anfragen (Zeitfenster vorbei) schließen */
@@ -182,6 +183,7 @@ export function orderView(o: Row, auth: Auth) {
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
       thread: `order:${o.id}`,
+      directPay: (p => (p?.status === 'direct' ? p : null))(paymentOut(o.id)),
       // Firmenkonto: wer fährt? Teamfahrer: für welches Unternehmen?
       assignedTo: isContract && o.assigned_driver_id ? { id: o.assigned_driver_id, name: userName(o.assigned_driver_id) } : null,
       forCompany: !isContract && o.assigned_driver_id === auth.userId ? companyName(o.driver_id) : null,
@@ -330,7 +332,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
 }
 
 /** Preis in Mitteilungen an Kunden: immer der Gesamtpreis inkl. Servicegebühr */
-const offerPrice = (cents: number) => `${money(customerCents(cents))} inkl. Servicegebühr`;
+const offerPrice = (cents: number) => `${money(customerCents(cents))}${serviceCents() ? ' inkl. Servicegebühr' : ''}`;
 /** Höchstbetrag nur als Schutz vor Tippfehlern – sonst sind Preise frei */
 export const PRICE_INPUT_MAX_EUR = 2000;
 /** Wunschpreis des Kunden (Lieferpreis ohne Servicegebühr): optional, frei wählbar, auf 0,50 € gerundet.
@@ -378,7 +380,7 @@ export function acceptOffer(auth: Auth, orderId: string, offerId: string, b: Rec
 
 /** Auftrag mit einem Angebot bestätigen: übrige Angebote ablehnen, Chat starten, Abholcode an den Verkäufer */
 function confirmWithOffer(o: Row, f: Row, eventText: string) {
-  authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents)); // Gesamtbetrag über die Plattform; scheitert die Zahlung, bleibt alles offen
+  authorizeOrder(o.id, o.customer_id, customerCents(f.price_cents), f.driver_id); // Gesamtbetrag über die Plattform (scheitert die Zahlung, bleibt alles offen) oder direkt an den Kurier
   const losers = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending' AND id != ?`, o.id, f.id);
   tx(() => {
     run(`UPDATE offers SET status = CASE WHEN id = ? THEN 'accepted' ELSE 'rejected' END, updated_at = ? WHERE order_id = ? AND status = 'pending'`, f.id, now(), o.id);
@@ -704,6 +706,7 @@ export function confirmPickup(auth: Auth, orderId: string, b: Record<string, any
     run(`UPDATE orders SET status = 'in_transit', pickup_at = ? WHERE id = ?`, now(), orderId);
     run(`UPDATE delays SET status = 'expired' WHERE order_id = ? AND status = 'pending'`, orderId);
     if (items) markChecked(orderId, 'pickup');
+    if (confirmDirect(orderId, 'pickup', b.paid)) event(orderId, 'Kurier hat das Geld erhalten');
     event(orderId, items ? `Abholung bestätigt – alle ${piecesIn(items)} Teile abgehakt` : 'Abholung bestätigt');
   });
   emitOrder(orderId, 'picked_up');
@@ -724,6 +727,7 @@ export function confirmDelivery(auth: Auth, orderId: string, b: Record<string, a
     attachPhotos(auth, orderId, b.photoIds, 'delivery');
     run(`UPDATE orders SET status = 'delivered', delivered_at = ? WHERE id = ?`, now(), orderId);
     if (items) markChecked(orderId, 'delivery');
+    if (confirmDirect(orderId, 'delivery', b.paid)) event(orderId, 'Kurier hat das Geld erhalten');
     event(orderId, items ? `Übergabe bestätigt – alle ${piecesIn(items)} Teile übergeben – Auftrag abgeschlossen` : 'Übergabe bestätigt – Auftrag abgeschlossen');
   });
   captureOrder(orderId); // Zahlung freigeben und aufteilen

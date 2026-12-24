@@ -9,6 +9,7 @@ import { fail, num, money } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { provider } from './payments.ts';
+import { assertPlatformPay } from './directpay.ts';
 import { throttle } from './ratelimit.ts';
 import { rideDriverId } from './team.ts';
 import { refreshProvider } from './psttg.ts';
@@ -25,6 +26,7 @@ export function giveTip(userId: string, orderId: string, b: Record<string, any>)
   if (!o || o.customer_id !== userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
   if (o!.status !== 'delivered') fail(409, 'state', 'Trinkgeld geht erst nach der Übergabe.');
   if (one('SELECT 1 FROM order_tips WHERE order_id = ?', orderId)) fail(409, 'tip_exists', 'Für diesen Auftrag hast du schon Trinkgeld gegeben.');
+  assertPlatformPay('Trinkgeld gibst du dem Kurier direkt bei der Übergabe.');
   throttle(`tip:${userId}`, 20, 86400_000);
   const cents = Math.round(num(b, 'amount', 1, TIP_MAX_EUR) * 2) * 50; // auf 0,50 € gerundet
   const p = provider();

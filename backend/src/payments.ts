@@ -8,17 +8,20 @@
  *   4. Klärung im Support  → freigegebene Zahlung kann ERSTATTET werden (Konsole, ab Administration; Status `refunded`)
  * Die Statusnamen in der Datenbank sind älter als diese Entscheidung und bleiben (Auszahlungsschutz hängt daran); angezeigt wird LABEL.
  *
+ * Das gilt mit PAYMENT_MODE=platform. Zurzeit bezahlen sich Kunde und Kurier direkt (directpay.ts), dann entsteht hier kein Zahlungsdatensatz.
+ *
  * Anbieter:
  *   - 'test' (Standard): Testmodus. Es fließt KEIN Geld. Kunde und Konsole sehen überall „Testzahlung“.
  *   - 'stripe': abgelehnt (Stripe hat das Konto nicht freigegeben), bleibt gesperrt.
  *   - 'mollie' (Mollie Connect for Marketplaces, geplant): noch nicht angeschlossen → 503. Vorgesehen („Delayed Routing“):
  *     authorize = Zahlung über den Gesamtbetrag anlegen, ungeteilt lassen · capture = nach dem PIN aufteilen: Lieferpreis − Provision
  *     an das verbundene Konto des Kuriers, Provision + Servicegebühr bleiben bei BringMove (paymentSplit) · release = volle Erstattung.
- *     Trinkgeld geht vollständig an den Kurier. Keine Barzahlung. Plan: docs/texte/RECHTSTEXTE_ENTWURF.md (Teil D).
+ *     Trinkgeld geht vollständig an den Kurier. Plan: docs/texte/RECHTSTEXTE_ENTWURF.md (Teil D).
  * Gespeichert wird immer der Kundenbetrag (Lieferpreis + Servicegebühr) in Cent. */
 import { config } from './config.ts';
 import { all, one, run, id, now, type Row } from './db.ts';
 import { fail } from './domain.ts';
+import { beginDirect, directOut, dropDirect, isDirect, listDirect } from './directpay.ts';
 
 export type PaymentStatus = 'authorized' | 'captured' | 'released' | 'refunded';
 
@@ -62,7 +65,8 @@ export function paymentConfirmed(orderId: string) { const p = latest(orderId); r
 const latest = (orderId: string) => one(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`, orderId);
 
 /** Bei Bestätigung eines Auftrags: Kunde bezahlt den Gesamtpreis (vor dem Bestätigen aufrufen – scheitert es, bleibt der Auftrag offen) */
-export function authorizeOrder(orderId: string, customerId: string, amount: number) {
+export function authorizeOrder(orderId: string, customerId: string, amount: number, driverId: string) {
+  if (config.directPay) return beginDirect(orderId, amount, driverId); // Kunde zahlt selbst an den Kurier
   if (amount <= 0) return; // nichts zu zahlen
   const o = { customer_id: customerId };
   const p = provider();
@@ -79,6 +83,7 @@ export function captureOrder(orderId: string) {
 }
 /** Storno vor der Abholung (Kunde oder Fahrer): voller Betrag zurück */
 export function releaseOrder(orderId: string) {
+  dropDirect(orderId);
   const pay = latest(orderId);
   if (!pay || pay.status !== 'authorized') return;
   provider().release(pay.provider_ref);
@@ -97,7 +102,7 @@ const LABEL: Record<PaymentStatus, string> = { authorized: 'Bezahlt, Freigabe na
 /** Für Kunde, Beleg und Konsole */
 export function paymentOut(orderId: string) {
   const p = latest(orderId);
-  if (!p) return null;
+  if (!p) return directOut(orderId);
   return { status: p.status as PaymentStatus, label: LABEL[p.status as PaymentStatus], amount: p.amount_cents / 100, test: !!p.test, provider: p.provider, at: p.updated_at };
 }
 /** Ist der Verdienst aus diesem Auftrag schon „echt“? Alte Aufträge ohne Zahlung zählen wie bisher. */
@@ -105,12 +110,13 @@ export const earningReleased = (orderId: string) => { const p = latest(orderId);
 
 /* ---------- Zahlungsgrundlage einer Fahrt (Auszahlungsschutz, Plan 2.1) ----------
  * Über ALLE Zahlungsdatensätze des Auftrags, feste Prüfreihenfolge – die erste zutreffende Stufe entscheidet. */
-export type PaymentBasis = 'echt' | 'test' | 'offen' | 'ohne' | 'unklar';
+export type PaymentBasis = 'echt' | 'test' | 'offen' | 'ohne' | 'direkt' | 'unklar';
 export const BASIS_LABEL: Record<PaymentBasis, string> = {
-  echt: 'echte Kundenzahlung', test: 'Testzahlung', offen: 'nicht freigegeben', ohne: 'ohne Zahlungsdatensatz', unklar: 'unklar – manuell prüfen',
+  echt: 'echte Kundenzahlung', test: 'Testzahlung', offen: 'nicht freigegeben', ohne: 'ohne Zahlungsdatensatz', direkt: 'direkt an den Kurier bezahlt', unklar: 'unklar – manuell prüfen',
 };
 export function paymentBasis(orderId: string): { basis: PaymentBasis; reason: string } {
   const ps = all(`SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC, rowid DESC`, orderId); // gleiche Reihenfolge wie latest()
+  if (!ps.length && isDirect(orderId)) return { basis: 'direkt', reason: BASIS_LABEL.direkt };                          // Geld lief nie über BringMove
   if (!ps.length) return { basis: 'ohne', reason: BASIS_LABEL.ohne };                                                  // Stufe 1
   if (ps.slice(1).some(p => p.status !== 'released')) return { basis: 'unklar', reason: 'unklar – mehrere Zahlungsdatensätze' }; // Stufe 2
   const p = ps[0];
@@ -121,7 +127,9 @@ export function paymentBasis(orderId: string): { basis: PaymentBasis; reason: st
 }
 
 export function listPayments(status?: string) {
-  return all(`SELECT p.*, o.title, u.first_name, u.last_name FROM payments p JOIN orders o ON o.id = p.order_id JOIN users u ON u.id = p.customer_id
+  const list = all(`SELECT p.*, o.title, u.first_name, u.last_name FROM payments p JOIN orders o ON o.id = p.order_id JOIN users u ON u.id = p.customer_id
     ${status ? 'WHERE p.status = ?' : ''} ORDER BY p.created_at DESC LIMIT 300`, ...(status ? [status] : []))
     .map((p: Row) => ({ orderId: p.order_id, title: p.title, customer: `${p.first_name} ${p.last_name}`, amount: p.amount_cents / 100, status: p.status, label: LABEL[p.status as PaymentStatus], test: !!p.test, provider: p.provider, at: p.created_at }));
+  if (status && status !== 'direct') return list;
+  return status === 'direct' ? listDirect() : [...list, ...listDirect()].sort((a, b) => b.at - a.at).slice(0, 300);
 }
