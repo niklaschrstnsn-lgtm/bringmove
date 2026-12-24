@@ -12,6 +12,7 @@ import { requireAuth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { requireStaff, audit } from './staff.ts';
 import { LEGAL_FORMS, companyRow } from './company.ts';
+import { config } from './config.ts';
 
 type Body = Record<string, any>;
 const NO_REGISTER = ['Einzelunternehmen', 'GbR'];
@@ -68,6 +69,14 @@ function staffOut(b: Row) {
     items: one('SELECT COUNT(*) n FROM items WHERE seller_id = ? AND deleted_at IS NULL', b.user_id)!.n, profile: businessPublic(b.user_id) };
 }
 
+/** Freigabe durch das Team – oder in der Demo sofort beim Speichern (config.autoApproveBusiness) */
+function approveBusiness(uid: string, by: string) {
+  run(`UPDATE business_sellers SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE user_id = ?`, now(), by, uid);
+  // bestehende aktive Inserate werden ab jetzt als gewerblich gekennzeichnet
+  run(`UPDATE items SET is_business = 1 WHERE seller_id = ? AND deleted_at IS NULL AND status IN ('active','review','reserved')`, uid);
+  notify(uid, { type: 'market', important: true, title: 'Händlerprofil freigegeben', body: 'Deine Inserate erscheinen jetzt als „Händler“ mit Impressum und Widerrufsbelehrung.', link: { screen: 'market/business' } });
+}
+
 export function registerBusinessRoutes(app: FastifyInstance) {
   app.get('/api/market/business', async req => businessOwn(requireAuth(req).userId));
   app.put('/api/market/business', async req => {
@@ -76,6 +85,7 @@ export function registerBusinessRoutes(app: FastifyInstance) {
     // Jede Änderung wird erneut geprüft (Pflichtangaben sind rechtlich relevant)
     if (old) run(`UPDATE business_sellers SET ${keys.map(k => `${k} = ?`).join(', ')}, status = 'pending', submitted_at = ?, reject_reason = NULL WHERE user_id = ?`, ...keys.map(k => f[k]), now(), a.userId);
     else run(`INSERT INTO business_sellers (user_id, ${keys.join(', ')}, status, submitted_at, created_at) VALUES (?, ${keys.map(() => '?').join(', ')}, 'pending', ?, ?)`, a.userId, ...keys.map(k => f[k]), now(), now());
+    if (config.autoApproveBusiness) approveBusiness(a.userId, 'automatisch (Demo)');
     return businessOwn(a.userId);
   });
 
@@ -90,10 +100,7 @@ export function registerBusinessRoutes(app: FastifyInstance) {
     const b = row(uid) ?? fail(404, 'not_found', 'Händlerprofil nicht gefunden.');
     if (b!.status !== 'pending') fail(409, 'state', 'Dieses Profil wurde schon entschieden.');
     if (action === 'approve') {
-      run(`UPDATE business_sellers SET status = 'approved', reviewed_at = ?, reviewed_by = ? WHERE user_id = ?`, now(), s.label, uid);
-      // bestehende aktive Inserate werden ab jetzt als gewerblich gekennzeichnet
-      run(`UPDATE items SET is_business = 1 WHERE seller_id = ? AND deleted_at IS NULL AND status IN ('active','review','reserved')`, uid);
-      notify(uid, { type: 'market', important: true, title: 'Händlerprofil freigegeben', body: 'Deine Inserate erscheinen jetzt als „Händler“ mit Impressum und Widerrufsbelehrung.', link: { screen: 'market/business' } });
+      approveBusiness(uid, s.label);
       audit(s, 'Händlerprofil freigegeben', uid, b!.company_name);
     } else if (action === 'reject') {
       const reason = str((req.body ?? {}) as Body, 'reason', { min: 5, max: 500 });

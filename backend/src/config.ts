@@ -33,6 +33,8 @@ export const config = {
   devOpenAdmin: env.NODE_ENV !== 'production' && (env.DEV_OPEN_ADMIN === 'true' || !!env.NODE_TEST_CONTEXT),
   autoApproveIdentity: env.AUTO_APPROVE_IDENTITY === 'true',
   autoApproveDrivers: env.AUTO_APPROVE_DRIVERS === 'true',
+  /** Angaben zum Geschäft (Händlerprofil) ohne Prüfung durch das Team freigeben – nur für die Browser-Demo, im Live-Betrieb nie */
+  autoApproveBusiness: env.AUTO_APPROVE_BUSINESS === 'true' && env.NODE_ENV !== 'production',
   /** E-Mail und Handynummer müssen bestätigt sein (terms.ts). Abschaltbar nur zum Ausprobieren in der Demo – im Live-Betrieb immer an */
   contactCheck: env.NODE_ENV === 'production' || env.CONTACT_CHECK !== 'off',
   /** Läden (shops.ts) für alle: nur in Demo, Entwicklung und Tests – im Live-Betrieb aus, bis der Eigentümer es freigibt */

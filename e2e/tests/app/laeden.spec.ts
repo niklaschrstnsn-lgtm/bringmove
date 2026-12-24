@@ -1,6 +1,6 @@
 /* Laden-Profile (vorerst aus): Laden anlegen, Artikel, sichtbar nach Freigabe, folgen, bewerten, antworten, liefern lassen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, login, watchErrors, btn, fill, withPhoto, PASSWORD } from './helpers';
+import { open, login, register, verifyCustomer, email, watchErrors, btn, fill, withPhoto, PASSWORD } from './helpers';
 
 const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
 async function accounts(page: Page) {
@@ -174,4 +174,39 @@ test('Live-Zustand, Läden aus: „Shops“ ist nicht antippbar, die Seite zeigt
   await login(page, kunde.email);
   await expect(page.getByLabel('Shops – bald verfügbar').filter({ visible: true }).last()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Läden in deiner Nähe' })).toHaveCount(0);
+});
+
+test('Demo: Angaben zum Geschäft sind sofort frei, der Laden ist ohne Konsole zu finden', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { autoBusiness: true });
+  const { kunde } = await accounts(page);
+  await register(page, 'customer', { first: 'Lena', last: 'Laden', email: email('demoladen') });
+  await verifyCustomer(page, '0151 77776666');
+  await btn(page, 'Läden in deiner Nähe').click();
+  await btn(page, /Mein Laden/).click();
+  await expect(text(page, /In der Demo sind sie sofort freigegeben/)).toBeVisible();
+  await btn(page, 'Angaben zum Geschäft machen').click();
+  await fill(page, 'Firma', 'Lenas Laden');
+  await btn(page, /Rechtsform/).click();
+  await page.getByText('Einzelunternehmen', { exact: true }).filter({ visible: true }).last().click();
+  await fill(page, 'Straße und Hausnummer', 'Marktplatz 1'); await fill(page, 'PLZ', '64283');
+  await fill(page, 'E-Mail für Kundenanfragen', 'demoladen@e2e.test'); await fill(page, 'Telefon', '06151 112233');
+  await fill(page, 'Vertretungsberechtigte Person', 'Lena Laden (Inhaberin)');
+  await page.getByRole('checkbox', { name: /Kleinunternehmer/ }).filter({ visible: true }).click();
+  await fill(page, 'Widerrufsbelehrung', 'Widerrufsrecht: Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen.');
+  await page.getByRole('checkbox', { name: /Ich verkaufe gewerblich/ }).filter({ visible: true }).click();
+  await btn(page, 'Zur Prüfung senden').click();
+  await expect(page.getByText('Freigegeben', { exact: true }).filter({ visible: true })).toBeVisible();
+
+  const own = await page.evaluate(() => localStorage.getItem('bringmove.token')) as string;
+  await as(page, own); await btn(page, /Mein Laden/).click();
+  await expect(text(page, /prüft noch deine Angaben/)).toHaveCount(0);
+  await btn(page, /^Kategorie/).click(); await btn(page, 'Blumen & Pflanzen').click();
+  await btn(page, 'Laden anlegen').click();
+  await expect(btn(page, 'Laden ansehen')).toBeVisible();
+
+  await as(page, kunde.token);
+  await btn(page, 'Laden Lenas Laden').click();
+  await expect(text(page, 'Lenas Laden')).toBeVisible();
+  expect(errors).toEqual([]);
 });

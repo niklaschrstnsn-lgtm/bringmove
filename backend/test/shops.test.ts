@@ -227,3 +227,19 @@ test('Vorhandene Läden aus der ersten Fassung überstehen die Migration', () =>
   assert.deepEqual(db.prepare('SELECT id, available, paused FROM shop_products ORDER BY id').all().map(x => Object.values(x as any)), [['p1', 1, 0], ['p2', 1, 1]]);
   assert.equal((db.prepare('SELECT COUNT(*) n FROM shop_follows').get() as any).n, 1); assert.equal((db.prepare('SELECT hidden FROM shop_reviews').get() as any).hidden, 0);
 });
+
+test('Demo: Angaben zum Geschäft werden sofort freigegeben, im Live-Betrieb nie', async () => {
+  config.autoApproveBusiness = true;
+  try {
+    const o = await shop();
+    const b = (await call('GET', '/market/business', o.token)).body;
+    assert.equal(b.status, 'approved');
+    assert.equal(one('SELECT reviewed_by FROM business_sellers WHERE user_id = ?', o.id)!.reviewed_by, 'automatisch (Demo)');
+    assert.equal((await call('GET', `/shops/${o.sid}`)).status, 200, 'Laden ohne Konsole sichtbar');
+  } finally { config.autoApproveBusiness = false; }
+  const o = await shop();
+  assert.equal((await call('GET', '/market/business', o.token)).body.status, 'pending', 'ohne Schalter prüft das Team');
+  const src = `const { config } = await import('./src/config.ts'); console.log(String(config.autoApproveBusiness));`;
+  const out = (env: string) => execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', src], { cwd: join(import.meta.dirname, '..'), env: { PATH: process.env.PATH, NODE_ENV: env, AUTO_APPROVE_BUSINESS: 'true', JWT_SECRET: 'x'.repeat(40), ADMIN_KEY: 'y'.repeat(40), PUBLIC_URL: 'https://example.org' } }).toString().trim().split('\n').at(-1);
+  assert.equal(out('production'), 'false', 'auch mit gesetzter Variable nie im Live-Betrieb'); assert.equal(out('development'), 'true');
+});
