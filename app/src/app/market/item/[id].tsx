@@ -228,7 +228,7 @@ export default function ItemScreen() {
         <T>Mit Werbung sehen mehr Leute in deiner Nähe {wanted ? 'dein Gesuch' : 'deinen Artikel'} – du kannst sie auch später noch im Inserat buchen.</T>
         {(meta.data?.promotions ?? []).map(p => { const on = promo === p.id;
           return <Pressable key={p.id} onPress={() => setPromo(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${p.label} für ${money(p.price)}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : '#fff' }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : '#fff' }}>
             <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : 'eye'} size={22} color={C.blue} />
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T w="bold" color={C.navy} style={{ flex: 1 }}>{p.label}</T><T w="bold" color={C.navy}>{money(p.price)}</T></View>

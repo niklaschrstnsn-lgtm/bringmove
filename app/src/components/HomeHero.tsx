@@ -21,7 +21,7 @@ const HEAD = {
 export const HOME_BG = '#fff';
 const DARK = '8,16,38'; // sehr dunkles Blau über dem Foto, damit weiße Schrift lesbar ist
 const HERO_H = 196;
-const LIP = 16; // so weit ragt die weiße Fläche über das Foto
+const LIP = 22; // so weit ragt die weiße Fläche über das Foto
 
 /** Kopf wie in den Vorlagen: Menü links, Logo mittig, Glocke rechts; darunter ein schmales Foto mit Text und die weiße Fläche (HomeSheet), die es leicht überlappt. */
 export function HomeHero({ greeting, title, sub, role }: { greeting?: string; title: string; sub: string; role: 'customer' | 'driver' }) {

@@ -28,7 +28,7 @@ export function PastCard({ o, again }: { o: Order; again?: boolean }) {
 const FILTERS = ['Alle', 'Abgeschlossen', 'Storniert', 'Problem/Klärung'];
 export function FilterChips({ value, onChange, extra }: { value: string; onChange: (v: string) => void; extra?: React.ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{FILTERS.map(f => { const on = f === value;
-    return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={f} onPress={() => onChange(f)} style={{ borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : '#fff', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={on ? '#fff' : C.navy}>{f}</T></Pressable>; })}{extra}</View>;
+    return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} key={f} onPress={() => onChange(f)} style={{ borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={on ? '#fff' : C.navy}>{f}</T></Pressable>; })}{extra}</View>;
 }
 export function PastList() {
   const past = useOrders('past');
@@ -40,7 +40,7 @@ export function PastList() {
   if (f === 'Problem/Klärung') list = list.filter(o => cases.data?.some(c => c.orderId === o.id));
   if (recent) list = list.filter(o => now - (o.times.delivered ?? o.createdAt) < 30 * 86400_000);
   return <>
-    <FilterChips value={f} onChange={setF} extra={<Pressable accessibilityRole="button" onPress={() => setRecent(!recent)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={C.navy}>{recent ? 'Letzte 30 Tage' : 'Zeitraum'}</T><Icon name="down" size={14} /></Pressable>} />
+    <FilterChips value={f} onChange={setF} extra={<Pressable accessibilityRole="button" onPress={() => setRecent(!recent)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={C.navy}>{recent ? 'Letzte 30 Tage' : 'Zeitraum'}</T><Icon name="down" size={14} /></Pressable>} />
     {list.length ? list.map(o => <PastCard key={o.id} o={o} again />) : <Empty title="Keine Aufträge" text={f === 'Alle' && !recent ? 'Hier erscheinen deine abgeschlossenen und stornierten Aufträge.' : 'Für diesen Filter gibt es keine Aufträge.'} />}
   </>;
 }

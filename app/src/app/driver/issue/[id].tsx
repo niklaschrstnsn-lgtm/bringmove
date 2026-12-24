@@ -34,8 +34,8 @@ export default function IssueScreen() {
       <View style={{ gap: 8 }}>{REASONS[stage].map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>
       <Field icon="doc" label={reason === 'other' ? 'Beschreibung (Pflicht)' : 'Beschreibung (optional)'} value={note} onChangeText={setNote} multiline placeholder="z. B. 15 Minuten gewartet, zweimal geklingelt" />
       <Pressable accessibilityRole="button" accessibilityLabel="Foto als Nachweis aufnehmen" onPress={async () => { const up = await run(() => pickAndUpload('camera')); if (up) setPhoto(up); }}
-        style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: photo ? C.green : C.line, borderRadius: 10, padding: 12 }}>
-        {photo ? <Image source={{ uri: photo.local }} style={{ width: 56, height: 56, borderRadius: 10 }} /> : <Icon name="camera" size={28} color={C.blue} />}
+        style={{ flexDirection: 'row', gap: 12, alignItems: 'center', borderWidth: 1, borderColor: photo ? C.green : C.line, borderRadius: 14, padding: 12 }}>
+        {photo ? <Image source={{ uri: photo.local }} style={{ width: 56, height: 56, borderRadius: 14 }} /> : <Icon name="camera" size={28} color={C.blue} />}
         <View style={{ flex: 1 }}><T w="semibold" color={C.navy}>{photo ? 'Foto hinzugefügt' : 'Foto als Nachweis (empfohlen)'}</T><T size={13} color={C.muted}>z. B. Klingelschild oder Hauseingang – keine Personen</T></View>
       </Pressable>
       <ErrorText>{error}</ErrorText>

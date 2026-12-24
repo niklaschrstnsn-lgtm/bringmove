@@ -13,7 +13,7 @@ const TEXT: Record<Doc, { why: string; gone: string }> = {
 export function DocNotice({ doc }: { doc: Doc }) {
   const rows: [string, string][] = [['Zweck', TEXT[doc].why], ['Speicherung', 'Geschützter Bereich, den nur das Prüfteam sieht. Kunden sehen das Foto nie.'],
     ['Löschung', `${TEXT[doc].gone} Reichst du nichts ein, nach 24 Stunden.`]];
-  return <View style={{ gap: 8, padding: 14, borderRadius: 10, backgroundColor: C.soft }}>
+  return <View style={{ gap: 8, padding: 14, borderRadius: 14, backgroundColor: C.soft }}>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="lock" size={18} color={C.blue} /><T w="bold" size={15} color={C.navy}>Was mit deinem Foto passiert</T></View>
     {rows.map(([k, v]) => <T key={k} size={13.5}><T w="semibold" size={13.5} color={C.navy}>{k}: </T>{v}</T>)}
   </View>;

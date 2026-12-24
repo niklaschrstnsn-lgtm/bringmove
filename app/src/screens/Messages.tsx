@@ -16,7 +16,7 @@ function ThreadRow({ t }: { t: Thread }) {
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/chat/${encodeURIComponent(t.thread)}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
       {isSupport(t) ? <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name="headset" size={24} color={C.blue} /></View>
-        : t.person ? <Avatar initials={t.person.initials} uri={t.person.avatarUrl} size={52} /> : <Thumb uri={t.image} size={52} radius={10} />}
+        : t.person ? <Avatar initials={t.person.initials} uri={t.person.avatarUrl} size={52} /> : <Thumb uri={t.image} size={52} radius={14} />}
       <View style={{ flex: 1, gap: 1 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
           <T w="semibold" size={16} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>
@@ -25,7 +25,7 @@ function ThreadRow({ t }: { t: Thread }) {
         {!!t.subtitle && <T size={13.5} color={C.muted} numberOfLines={1}>{t.subtitle}</T>}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <T size={14.5} color={t.unread ? C.ink : C.muted} w={t.unread ? 'semibold' : 'regular'} numberOfLines={1} style={{ flex: 1 }}>{last}</T>
-          {t.unread > 0 && <View accessibilityLabel={`${t.unread} ungelesen`} style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
+          {t.unread > 0 && <View accessibilityLabel={`${t.unread} ungelesen`} style={{ minWidth: 20, height: 20, borderRadius: 14, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
         </View>
       </View>
     </Pressable>

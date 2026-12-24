@@ -107,7 +107,7 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nim
       <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={600} placeholder="Gegenstand oder Link einfügen" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
         style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 6, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 9, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
         <Icon name="arrow" size={20} color="#fff" />
       </Pressable>
     </View>

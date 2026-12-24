@@ -45,8 +45,8 @@ export const F = {
   logo: 'Montserrat_700Bold', // nur Schriftzug BRINGMOVE (Logo)
 };
 
-// Ruhige Gestaltung (23.12.2026, Wunsch Eigentümer): kleine Rundungen, dünne Linien statt Schatten
-export const R = { card: 10, field: 8, pill: 8, chip: 6 };
+// Ruhige Gestaltung (23.12.2026), Ecken etwas runder, aber nicht rund (24.12.2026, Wunsch Eigentümer); dünne Linien statt Schatten
+export const R = { card: 14, field: 12, pill: 12, chip: 8 };
 
 export const shadow = {
   shadowColor: '#0B1F5B',

@@ -60,8 +60,8 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
       {limited && <>
         <T size={13} color={C.muted}>Schnell auswählen</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {PRESETS.map(p => <Pressable key={p.label} onPress={() => preset(p)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.blue}>+ {p.label}</T></Pressable>)}
-          <Pressable onPress={() => setDays({})} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.muted}>Leeren</T></Pressable>
+          {PRESETS.map(p => <Pressable key={p.label} onPress={() => preset(p)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.blue}>+ {p.label}</T></Pressable>)}
+          <Pressable onPress={() => setDays({})} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.muted}>Leeren</T></Pressable>
         </View>
         {a.weekdays.map(w => (
           <View key={w.n} style={{ gap: 6 }}>
@@ -72,7 +72,7 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
               {a.slots.map(s => {
                 const on = has(w.n, s);
                 return <Pressable key={s} onPress={() => toggle(w.n, s)} accessibilityRole="button" accessibilityLabel={`${w.name} ${s}`} accessibilityState={{ selected: on }}
-                  style={{ borderRadius: 10, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
+                  style={{ borderRadius: 14, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
                   <T size={13} w="medium" color={on ? '#fff' : C.ink}>{s.replace(/:00/g, '')}</T></Pressable>;
               })}
             </View>
