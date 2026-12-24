@@ -803,6 +803,18 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-24-01-waitlist-shops',
     up: db => { db.exec('CREATE TABLE IF NOT EXISTS waitlist_shops (waitlist_id TEXT PRIMARY KEY REFERENCES waitlist(id) ON DELETE CASCADE)'); },
   },
+  {
+    // BringMove Local (local.ts): Webseiten von Geschäften. draft = Entwurf, review = wartet auf Prüfung, live = öffentliche Fassung; name/branch/city stehen für Übersichten doppelt
+    id: '2026-12-24-02-local',
+    up: db => {
+      db.exec(`CREATE TABLE local_sites (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, slug TEXT UNIQUE, status TEXT NOT NULL CHECK (status IN ('draft','live','paused')),
+        draft TEXT NOT NULL, review TEXT, review_at INTEGER, live TEXT, checked TEXT, reject_reason TEXT, hidden_at INTEGER, hidden_reason TEXT, test INTEGER NOT NULL DEFAULT 0, preview_key TEXT NOT NULL UNIQUE,
+        name TEXT, branch TEXT, city TEXT, city_slug TEXT, confirmed_at INTEGER, published_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX local_sites_city ON local_sites(city_slug, branch)');
+      // Reine Zähler je Tag, ohne Bezug zu Personen
+      db.exec('CREATE TABLE local_stats (site_id TEXT NOT NULL REFERENCES local_sites(id) ON DELETE CASCADE, day TEXT NOT NULL, kind TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (site_id, day, kind, source))');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

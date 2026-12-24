@@ -42,6 +42,10 @@ export const config = {
   /** Diese Konten sehen Läden und Abos auch im Live-Betrieb (E-Mail-Adressen, mit Komma getrennt; E-Mail muss bestätigt sein). Ohne Eintrag:
    *  die Konten des Eigentümers aus PHONE_EXEMPT_EMAILS. SHOPS=off schaltet auch das ab. Nur auf Render eintragen, nie ins Repo schreiben */
   shopsPreviewEmails: env.SHOPS === 'off' ? [] : (env.SHOPS_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
+  /** BringMove Local (local.ts): kostenlose Webseiten für Geschäfte. Im Live-Betrieb aus, bis LOCAL=on gesetzt ist; LOCAL=off schaltet auch die Vorschau ab */
+  local: env.LOCAL === 'on' || (env.NODE_ENV !== 'production' && env.LOCAL !== 'off'),
+  /** Diese Konten können vorher schon bauen (dieselben wie bei den Läden), die Seiten sind dann nur über den Vorschau-Link zu sehen */
+  localPreviewEmails: env.LOCAL === 'off' ? [] : (env.SHOPS_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   /** Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App (terms.ts contactOpen, Eigentümer 22.12.2026).
    *  Im Live-Betrieb immer an; die älteren Backend-Tests schalten nur diese Eingangssperre ab (CONTACT_GATE=off) */
   contactGate: env.NODE_ENV === 'production' || (env.CONTACT_CHECK !== 'off' && env.CONTACT_GATE !== 'off'),

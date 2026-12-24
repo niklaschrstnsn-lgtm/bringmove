@@ -5,6 +5,19 @@
  */
 import initSqlJs from 'sql.js/dist/sql-asm.js';
 import { Buffer } from 'buffer';
+import sLogo from './beispiel/logo.png';
+import sEimer from './beispiel/eimer.jpg';
+import sBraut from './beispiel/brautstrauss.jpg';
+import sPapier from './beispiel/papier.jpg';
+import sSommer from './beispiel/sommer.jpg';
+import sRosen from './beispiel/rosen.jpg';
+import sTulpen from './beispiel/tulpen.jpg';
+import sSonne from './beispiel/sonnenblumen.jpg';
+import sPfingst from './beispiel/pfingstrosen.jpg';
+import sBm from './beispiel/bringmove.png';
+import fText from '../../website/src/assets/fonts/instrument.woff2';
+import fSerif from '../../website/src/assets/fonts/young-serif.woff2';
+import fSign from '../../website/src/assets/fonts/sofia-condensed.woff2';
 
 const g = globalThis as any;
 g.Buffer = g.Buffer ?? Buffer;
@@ -18,6 +31,21 @@ Object.assign(g.process.env, {
   AUTO_APPROVE_BUSINESS: g.localStorage?.getItem('bringmove.preview.business') === 'manual' ? 'false' : 'true',
   AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
+/** Bilder der Testseite (localsample.ts) stecken im Bundle, nicht im Browser-Speicher */
+const SAMPLES: Record<string, string> = {
+  'beispiel-logo.png': sLogo,
+  'beispiel-eimer.jpg': sEimer,
+  'beispiel-brautstrauss.jpg': sBraut,
+  'beispiel-papier.jpg': sPapier,
+  'beispiel-sommer.jpg': sSommer,
+  'beispiel-rosen.jpg': sRosen,
+  'beispiel-tulpen.jpg': sTulpen,
+  'beispiel-sonnenblumen.jpg': sSonne,
+  'beispiel-pfingstrosen.jpg': sPfingst,
+  'beispiel-bringmove.png': sBm,
+};
+/** Schriften der Geschäftsseiten: In der Demo gibt es die Dateien der Website nicht */
+const FONTS: Record<string, string> = { instrument: fText, 'young-serif': fSerif, 'sofia-condensed': fSign };
 const KEY = 'bringmove.demo.v2'; // v2: ohne Beispieldaten
 let app: any, resetDb: () => void;
 
@@ -59,7 +87,7 @@ function shrink(dataUrl: string): Promise<string> {
 function fixUrls(body: any) {
   if (body == null || typeof body !== 'object') return body;
   return JSON.parse(JSON.stringify(body).replace(/demo:\/uploads\/([A-Za-z0-9._-]+)/g, (_m: string, name: string) =>
-    g.__BM_FILES[name] ?? ''));
+    g.__BM_FILES[name] ?? SAMPLES[name] ?? '').replace(/\/assets\/fonts\/([a-z-]+)\.woff2/g, (m: string, name: string) => FONTS[name] ?? m));
 }
 
 async function request(method: string, url: string, headers: Record<string, string> = {}, body?: any) {
