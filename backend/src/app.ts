@@ -33,6 +33,7 @@ import { hashPassword, verifyPassword, createSession, signToken, requireAuth, re
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
 import { registerAppGate } from './appgate.ts';
+import { appBase, hostsOn, redirectFor, rewriteHost, setupHosts } from './hosts.ts';
 import { registerWaitlist, cleanupWaitlist } from './waitlist.ts';
 import { registerEmailRoutes, sendVerification, onEmailChanged, onPasswordChanged } from './email.ts';
 import * as P from './payouts.ts';
@@ -92,7 +93,10 @@ const bundleIn = (html: string) => /\/_expo\/static\/js\/web\/[^"']+\.js/.exec(h
 
 export async function buildApp(): Promise<FastifyInstance> {
   webAppFallback = null; webBundle = null; shopBundle = null; shopFallback = null;
-  const app = Fastify({ trustProxy: config.trustProxy, logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
+  setupHosts();
+  const app = Fastify({ rewriteUrl: req => rewriteHost(req), trustProxy: config.trustProxy, logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
+  // Alte Adressen (bringmove.de/app, /laden) und Seiten der Website auf den eigenen Adressen. 302: lässt sich jederzeit zurücknehmen
+  app.addHook('onRequest', async (req, reply) => { const to = req.method === 'GET' || req.method === 'HEAD' ? redirectFor(req, req.originalUrl) : null; if (to) return reply.header('cache-control', 'no-store').redirect(to); });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
   mkdirSync(config.uploadDir, { recursive: true });
@@ -114,7 +118,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -944,12 +948,12 @@ export async function buildApp(): Promise<FastifyInstance> {
    * Unbekannte Pfade unter /app/ liefern index.html (Expo Router übernimmt das Routing im Browser). */
   if (config.webAppDir && existsSync(resolve(config.webAppDir, 'index.html'))) {
     registerAppGate(app, WEBSITE_HEADERS); // Vorstart: nur mit Zugangscode
-    const webRoot = resolve(config.webAppDir);
+    const webRoot = resolve(config.webAppDir), own = hostsOn(), at = own ? '/' : '/app/'; // at = wo die App aus Sicht des Browsers liegt
     // Kennung aus dem Dateiinhalt: Ein neues Logo bekommt eine neue Adresse, damit Browser und Startbildschirm es übernehmen
-    const icon = (name: string) => { const f = resolve(webRoot, name); return `/app/${name}` + (existsSync(f) ? '?v=' + createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10) : ''); };
+    const icon = (name: string) => { const f = resolve(webRoot, name); return at + name + (existsSync(f) ? '?v=' + createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10) : ''); };
     const manifest = {
-      id: '/app/', name: 'BringMove', short_name: 'BringMove', description: 'Kuriere aus deiner Region holen ab und liefern.',
-      start_url: '/app/', scope: '/app/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#FFFFFF', lang: 'de',
+      id: at, name: 'BringMove', short_name: 'BringMove', description: 'Kuriere aus deiner Region holen ab und liefern.',
+      start_url: at, scope: at, display: 'standalone', background_color: '#FFFFFF', theme_color: '#FFFFFF', lang: 'de',
       icons: [{ src: icon('icon-192.png'), sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: icon('icon-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any' },
         { src: icon('icon-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
     };
@@ -957,14 +961,16 @@ export async function buildApp(): Promise<FastifyInstance> {
     // unter der App). theme-color weiß wie die Tab-Leiste; die Gäste-Startseite setzt sie dunkelblau (StartPage.tsx)
     const indexHtml = readFileSync(resolve(webRoot, 'index.html'), 'utf8')
       .replace(/(<meta name="viewport" content="[^"]*)"/, '$1, viewport-fit=cover"')
-      .replace('href="/app/favicon.ico"', () => `href="${icon('favicon.ico')}"`)
+      .replace(`href="${at}favicon.ico"`, () => `href="${icon('favicon.ico')}"`)
       .replace('</head>',
       '<style>@supports (height:100dvh){html,body{height:100dvh}}</style>' +
-      '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#FFFFFF"><meta name="apple-mobile-web-app-capable" content="yes">' +
+      '<link rel="manifest" href="' + at + 'manifest.webmanifest"><meta name="theme-color" content="#FFFFFF"><meta name="apple-mobile-web-app-capable" content="yes">' +
       '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="' + icon('apple-touch-icon.png') + '"></head>');
     webBundle = bundleIn(indexHtml);
+    // Fotos stehen mit der Adresse der Website in den Antworten (uploadUrl)
+    const csp = WEBAPP_HEADERS['content-security-policy'].replace(/(img-src|connect-src) 'self'/g, `$1 'self' ${config.publicUrl}`);
     // no-store: Browser dürfen die Startseite auch beim Zurückblättern nicht aus dem Speicher holen (sonst startet eine alte Version)
-    const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(indexHtml); };
+    const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); if (own) reply.header('content-security-policy', csp); return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(indexHtml); };
     app.get('/app', async (_req, reply) => reply.redirect('/app/'));
     // Groß-/Kleinschreibung: /App, /APP/… → /app/… (sonst 404)
     app.addHook('onRequest', async (req, reply) => {
@@ -980,15 +986,16 @@ export async function buildApp(): Promise<FastifyInstance> {
     /* Bereich für Geschäfte unter /laden/ (Eigentümer 25.12.2026): Wer BringMove als App installiert hat, dem öffnet der Browser jeden Link unter /app/ in
      * der App. Geschäfte arbeiten am PC im Browser, deshalb dieselbe App unter einer eigenen Adresse und ohne Manifest. Sie zeigt nur den Bereich für
      * Geschäfte (app/src/lib/door.ts). Ohne den zweiten Bau (scripts/build-prod.sh) geht es wie bisher unter /app/ weiter. */
-    const shopRoot = webRoot + '-laden', hasShop = existsSync(resolve(shopRoot, 'index.html'));
+    const shopRoot = own ? webRoot : webRoot + '-laden', hasShop = existsSync(resolve(shopRoot, 'index.html'));
     const shopHtml = hasShop ? readFileSync(resolve(shopRoot, 'index.html'), 'utf8').replace(/(<meta name="viewport" content="[^"]*)"/, '$1, viewport-fit=cover"')
-      .replace('href="/laden/favicon.ico"', () => `href="${icon('favicon.ico')}"`)
-      .replace('</head>', '<style>@supports (height:100dvh){html,body{height:100dvh}}</style><meta name="theme-color" content="#FFFFFF"></head>') : '';
+      .replace(/href="\/(laden\/)?favicon\.ico"/, () => `href="${icon('favicon.ico')}"`)
+      .replace('</head>', '<style>@supports (height:100dvh){html,body{height:100dvh}}</style><meta name="theme-color" content="#FFFFFF"><meta name="bm-laden" content="1"></head>') : '';
     if (hasShop) shopBundle = bundleIn(shopHtml);
     const shopPage = async (req: any, reply: any) => {
-      if (!config.local) return reply.header('cache-control', 'no-store').redirect('/geschaeft-eintragen/');
+      if (!config.local) return reply.header('cache-control', 'no-store').redirect((own ? config.publicUrl : '') + '/geschaeft-eintragen/');
       if (!hasShop) return reply.header('cache-control', 'no-store').redirect('/app' + req.url.slice('/laden'.length));
       for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v);
+      if (own) reply.header('content-security-policy', csp);
       return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(shopHtml);
     };
     app.get('/laden', async (req, reply) => reply.redirect('/laden/' + req.url.slice('/laden'.length)));

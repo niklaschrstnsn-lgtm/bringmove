@@ -12,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config } from './config.ts';
 import { hitsFor, recordHit } from './ratelimit.ts';
+import { hostArea, rootOf } from './hosts.ts';
 
 const COOKIE = 'bm_app', DAYS = 90, TRIES = 10, WINDOW = 15 * 60_000;
 const digest = (s: string) => createHash('sha256').update(s.trim().toLowerCase()).digest();
@@ -36,10 +37,15 @@ function closedPage(note?: keyof typeof NOTE) {
   return note ? html.replace('<!--note-->', NOTE[note]).replace('<details data-code>', '<details data-code open>') : html;
 }
 
+/** Auf app.bringmove.de: Links der Seite zur Website, Code-Feld und Anmeldung für Geschäfte bleiben hier (wer hier landet, will die App) */
+const onOwnHost = (html: string) => html.replace(/<a ([^>]*)href="\/(?!\/)/g, (_m, a) => `<a ${a}href="${config.publicUrl}/`)
+  .replace(`href="${config.publicUrl}/laden/login?`, 'href="/login?').replace('action="/app/"', 'action="/"');
+
 export function registerAppGate(app: FastifyInstance, headers: Record<string, string>) {
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
-    const secure = config.publicUrl.startsWith('https:') ? '; Secure' : '', door = cookieOf(req, DOOR_COOKIE);
-    const forget = () => { if (door) reply.header('set-cookie', `${DOOR_COOKIE}=; Path=/app; Max-Age=0; SameSite=Lax${secure}`); };
+    const secure = config.publicUrl.startsWith('https:') ? '; Secure' : '', door = cookieOf(req, DOOR_COOKIE), root = rootOf(req), own = hostArea(req) === 'app', site = own ? config.publicUrl : '';
+    const where = own ? '/' : '/app'; // Pfad der Cookies
+    const forget = () => { if (door) reply.header('set-cookie', `${DOOR_COOKIE}=; Path=${where}; Max-Age=0; SameSite=Lax${secure}`); };
     if (!config.appClosed) { if (req.url.startsWith('/app')) forget(); return; }
     // Pfad so prüfen, wie ihn der Server später liest (%61pp = app, //app), sonst ließe sich die Sperre umgehen
     const [rawPath, query = ''] = req.url.split('?', 2);
@@ -49,27 +55,27 @@ export function registerAppGate(app: FastifyInstance, headers: Record<string, st
     const q = new URLSearchParams(query);
     const page = (status: number, note?: keyof typeof NOTE) => {
       for (const [k, v] of Object.entries(headers)) reply.header(k, v);
-      return reply.status(status).header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send(closedPage(note));
+      return reply.status(status).header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send(own ? onOwnHost(closedPage(note)) : closedPage(note));
     };
     const code = q.get('code');
     if (code && config.betaCode && /^\/app\/?$/i.test(path)) {
       const key = 'app-code:' + req.ip;
       if (hitsFor(key, WINDOW) >= TRIES) return page(429, 'many');
       if (!same(digest(code), digest(config.betaCode))) { recordHit(key); return page(403, 'wrong'); }
-      return reply.header('set-cookie', `${COOKIE}=${pass()}; Path=/app; Max-Age=${DAYS * 86400}; HttpOnly; SameSite=Lax${secure}`)
-        .header('cache-control', 'no-store').redirect('/app/', 303);
+      return reply.header('set-cookie', `${COOKIE}=${pass()}; Path=${where}; Max-Age=${DAYS * 86400}; HttpOnly; SameSite=Lax${secure}`)
+        .header('cache-control', 'no-store').redirect(root, 303);
     }
     if (allowed(req)) return forget();
     // Symbole und Manifest holt der Browser ohne Cookie (Startbildschirm); sie verraten nichts
     if (/^\/app\/(manifest\.webmanifest|favicon\.ico|[\w-]+\.png)$/.test(path)) return;
     // Bestehende Konten: Links aus E-Mails funktionieren weiter, nur ohne die App
     const mail = /^\/app\/(email-confirm|reset)\/?$/i.exec(path)?.[1].toLowerCase();
-    if (mail && q.get('token')) return reply.redirect(`/${mail === 'reset' ? 'passwort-zuruecksetzen' : 'e-mail-bestaetigen'}/?token=${encodeURIComponent(q.get('token')!)}`);
+    if (mail && q.get('token')) return reply.redirect(`${site}/${mail === 'reset' ? 'passwort-zuruecksetzen' : 'e-mail-bestaetigen'}/?token=${encodeURIComponent(q.get('token')!)}`);
     if (shopDoor()) {
       if (FILE.test(path)) return;
-      if (/^\/app\/?$/i.test(path)) { if (door === '2') return reply.header('cache-control', 'no-store').redirect('/app/shop'); }
+      if (/^\/app\/?$/i.test(path)) { if (door === '2') return reply.header('cache-control', 'no-store').redirect(root + 'shop'); }
       else if (door || DOOR.test(path) || (/^\/app\/register\/?$/i.test(path) && q.get('role') === 'shop')) {
-        if (!door) reply.header('set-cookie', `${DOOR_COOKIE}=1; Path=/app; Max-Age=${DAYS * 86400}; SameSite=Lax${secure}`);
+        if (!door) reply.header('set-cookie', `${DOOR_COOKIE}=1; Path=${where}; Max-Age=${DAYS * 86400}; SameSite=Lax${secure}`);
         return;
       }
     }

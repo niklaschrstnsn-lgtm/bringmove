@@ -50,6 +50,7 @@ services:
       # „Mit Google anmelden“ (Web-App): OAuth-Client-ID aus der Google Cloud Console (leer = Knopf ausgeblendet)
       - { key: GOOGLE_CLIENT_ID, sync: false }
       - { key: PUBLIC_URL, value: https://bringmove.de }
+      # Eigene Adressen: APP_HOST=app.bringmove.de und SHOP_HOST=laden.bringmove.de im Dashboard setzen, erst wenn beide Domains dort „Verified“ sind (docs/ADRESSEN.md)
       - { key: WEBSITE_URL, value: https://bringmove.de }
       - { key: AUTO_APPROVE_IDENTITY, value: "false" }
       - { key: AUTO_APPROVE_DRIVERS, value: "false" }
