@@ -15,6 +15,7 @@ import { ASSEMBLY_LABEL, DISTRICTS, FLOORS, addDays, availableSlots, isoDate, mo
 import { useFees } from '@/lib/fees';
 import { pickAndUpload } from '@/lib/hooks';
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
+import { keepSpoken, spokenFor, type Data } from '@/lib/gespraech';
 import { ASK_ITEM, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
 import { refreshAll, useSession } from '@/lib/session';
 
@@ -53,12 +54,17 @@ function Line({ icon, label, value, onPress, action = 'Ändern' }: { icon: IconN
     <Icon name={icon} size={24} color={C.green} /><View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{label}</T><T raw size={15.5}>{value}</T></View><T w="semibold" size={15} color={C.blue}>{action}</T></Pressable>;
 }
 
+/** Angaben aus „Sprechen wie am Telefon“ (customer/sprechen.tsx) */
+const fromTalk = (d: Data): Partial<Req> => ({ title: d.title ?? '', itemOk: d.itemOk, size: d.size ?? '', assembly: d.assembly as Req['assembly'], helpers: d.helpers,
+  pickupStreet: d.pickup.street ?? '', pickupZip: d.pickup.zip ?? '', pickupFloor: d.pickup.floor, pickupElevator: d.pickup.lift, sellerName: d.person ?? '', sellerPhone: d.phone ?? '', noSellerPhone: !d.phone,
+  dropStreet: d.drop.street ?? '', dropZip: d.drop.zip ?? '', dropFloor: d.drop.floor, dropElevator: d.drop.lift, ...(d.day ? { day: dateToDay(d.day), slot: d.slot ?? '' } : {}) });
+
 export default function EasyRequest() {
-  const { me, showToast } = useSession(), fees = useFees(), p = useLocalSearchParams<{ art?: string; text?: string }>(), art = (p.art && p.art in ARTS ? p.art : 'wunsch') as keyof typeof ARTS, a = ARTS[art];
-  const home = me?.homeAddress, days = Array.from({ length: MAX_DAYS + 1 }, (_, i) => dateToDay(addDays(isoDate(), i))).filter(d => availableSlots(dayToDate(d)).length);
+  const { me, showToast } = useSession(), fees = useFees(), p = useLocalSearchParams<{ art?: string; text?: string; gesprochen?: string }>(), art = (p.art && p.art in ARTS ? p.art : 'wunsch') as keyof typeof ARTS, a = ARTS[art];
+  const [spoken] = useState(() => p.gesprochen ? spokenFor(me?.id) : null), home = me?.homeAddress, days = Array.from({ length: MAX_DAYS + 1 }, (_, i) => dateToDay(addDays(isoDate(), i))).filter(d => availableSlots(dayToDate(d)).length);
   const [r, setR] = useState<Req>(() => { const day = days.find(d => d !== 'Heute') ?? days[0], slots = availableSlots(dayToDate(day));
-    return { title: (p.text ?? '').slice(0, 80), category: '', size: '', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '', dropStreet: home?.street ?? '', dropZip: home?.zip ?? '', dropFloor: home?.floor, dropElevator: home?.elevator, notes: '', day, slot: slots.includes('10:00–12:00') ? '10:00–12:00' : slots[0] ?? '' }; });
-  const [page, setPage] = useState<Page>('was'), [check, setCheck] = useState(false), [showErr, setShowErr] = useState(false), [tick, setTick] = useState(0), [busy, setBusy] = useState(false), [offline, setOffline] = useState(false), [leave, setLeave] = useState(false);
+    return { title: (p.text ?? '').slice(0, 80), category: '', size: '', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '', dropStreet: home?.street ?? '', dropZip: home?.zip ?? '', dropFloor: home?.floor, dropElevator: home?.elevator, notes: '', day, slot: slots.includes('10:00–12:00') ? '10:00–12:00' : slots[0] ?? '', ...(spoken ? fromTalk(spoken) : {}) }; });
+  const [page, setPage] = useState<Page>(spoken ? 'pruefen' : 'was'), [check, setCheck] = useState(!!spoken), [showErr, setShowErr] = useState(false), [tick, setTick] = useState(0), [busy, setBusy] = useState(false), [offline, setOffline] = useState(false), [leave, setLeave] = useState(false);
   const pickupPlace = usePlace(r.pickupZip, 'order').data, dropPlace = usePlace(r.dropZip, 'order').data;
   const guess = textGuess(r.title), category = r.assembly && r.assembly !== 'none' ? 'Möbel' : guess?.category ?? 'Sonstiges', rule = itemRule(r.title), ask = rule?.kind === 'ask' ? ASK_ITEM[rule.group] : null;
   const body = { size: r.size, weight: 'unknown', category, helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator, pickupZip: r.pickupZip, dropZip: r.dropZip, assembly: r.assembly ?? 'none' };
@@ -92,7 +98,7 @@ export default function EasyRequest() {
     setBusy(true); setOffline(false);
     try {
       const o = await publishDraft({ ...r, title: r.title.trim(), category, ...(atHome ? { sellerName: r.sellerName || (me.lastName ?? ''), sellerPhone: '', noSellerPhone: true } : {}), helpers: big ? r.helpers : 0, assembly: furniture ? r.assembly : undefined, ...(art === 'abholung' && !atHome ? {} : { kind: 'einzeln' as const }) });
-      await refreshAll();
+      keepSpoken(me.id, null); await refreshAll();
       router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id } });
     } catch (x) {
       if (x instanceof ApiError && x.status === 0) setOffline(true); else showToast({ title: x instanceof ApiError ? x.message : 'Das hat leider nicht geklappt. Bitte versuchen Sie es noch einmal.' });
