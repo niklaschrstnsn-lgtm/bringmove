@@ -37,7 +37,7 @@ function GroupView() {
   return <Screen header={<HeaderSub title={g.name} />}
     onRefresh={() => q.refetch()} refreshing={q.isRefetching && !q.isPlaceholderData}
     footer={inside ? tab !== 'posts' ? undefined : <Button label="Beitrag schreiben" icon="pencil" onPress={() => router.push(`/groups/write/${id}` as any)} /> : g.state === 'pending' ? undefined : <Button label={ask ? 'Beitritt anfragen' : 'Gruppe beitreten'} onPress={() => setSheet('join')} />}>
-    <Image source={coverOf(g)} resizeMode="cover" style={{ height: 172, marginHorizontal: -20, marginTop: -4, backgroundColor: C.soft2 }} accessibilityElementsHidden importantForAccessibility="no" />
+    <View style={{ height: 184, marginHorizontal: -20, marginTop: -4, overflow: 'hidden', backgroundColor: C.soft2 }}><Image source={coverOf(g)} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityElementsHidden importantForAccessibility="no" /></View>
     <View style={{ gap: 2 }}><T w="bold" size={20} color={C.navy}>{g.name}</T><T size={14.5} color={C.muted}>{memberText(g.members)} · {ask ? 'Beitritt auf Anfrage' : 'Beitritt offen'}</T></View>
     {!inside && <><T size={16}>{g.about}</T>
       {g.state === 'pending' ? <><Info>Deine Anfrage ist gesendet. Du bekommst eine Mitteilung, sobald sie beantwortet ist.</Info><LinkBtn label="Anfrage zurückziehen" color={C.muted} size={15} onPress={() => void leave()} /></>

@@ -26,7 +26,7 @@ function Write() {
   const send = async () => { if (await run(() => post(`/groups/${id}/posts`, { kind, title: title.trim(), topic, text, photoIds: photos.map(p => p.id) }), { title: 'Dein Beitrag ist in der Gruppe' })) { if (router.canGoBack()) router.back(); else router.replace(`/groups/${id}` as any); } };
   const clear = () => setError(null);
   return <Screen header={<HeaderSub title="Neuer Beitrag" sub={q.data?.name} />} footer={<>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label="Beitrag veröffentlichen" disabled={missing.length > 0 || loading > 0} loading={busy} onPress={send} /></>}>
-    <ChoiceChips options={KINDS} value={kind} onChange={setKind} />
+    <ChoiceChips pairs options={KINDS} value={kind} onChange={setKind} />
     {!photos.length && !loading ? <Pressable onPress={() => void add()} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, minHeight: 84, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.soft }}>
       <Icon name="image" size={28} color={C.blue} /><View><T w="semibold" size={16} color={C.navy}>Fotos hinzufügen</T><T size={14} color={C.muted}>freiwillig, höchstens {MAX_PHOTOS}</T></View></Pressable>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

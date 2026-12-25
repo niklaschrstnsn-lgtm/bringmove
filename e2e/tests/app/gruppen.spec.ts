@@ -8,7 +8,7 @@ if (SHOTS) test.use({ deviceScaleFactor: 2 });
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
 const gone = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true })).toHaveCount(0);
 const toGroups = async (page: Page) => { await btn(page, 'Gruppen aus deinem Ort').click(); await expect(btn(page, 'Gruppe Bessungen')).toBeVisible(); };
-const tab = (page: Page, name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last();
+const tab = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).last();
 const home = async (page: Page) => { while (!(await page.getByText('Mehr bei BringMove').filter({ visible: true }).count())) { await back(page); await page.waitForTimeout(300); } };
 async function join(page: Page, group: string, send = 'Beitreten') {
   await btn(page, `Gruppe ${group}`).click(); await see(page, 'So läuft es in der Gruppe');
@@ -44,7 +44,7 @@ test('Gruppe: beitreten, schreiben, Anfrage annehmen, antworten, melden, lösche
 
   // Ben antwortet, meldet Annas Beitrag und verlässt die Gruppe
   await login(page, ben); await toGroups(page); await btn(page, 'Gruppe Bessungen').click(); await btn(page, 'Gefällt mir · 1').click(); await expect(btn(page, 'Gefällt mir · 2')).toBeVisible(); await btn(page, 'Beitrag von Anna B. öffnen').click();
-  await btn(page, 'Foto 1 von 1 vergrößern').click(); await btn(page, 'Foto schließen').click();
+  await see(page, 'Noch keine Antworten.'); await expect(page.getByRole('button', { name: 'Foto 1 von 1 vergrößern' }).filter({ visible: true })).toHaveCount(1); await btn(page, 'Foto 1 von 1 vergrößern').click(); await btn(page, 'Foto schließen').click();
   await fill(page, 'Deine Antwort', 'Ich habe Zeit und bringe Handschuhe mit.'); await btn(page, 'Antworten').click(); await expect(page.getByText('Ich habe Zeit und bringe Handschuhe mit.').filter({ visible: true }).first()).toBeVisible(); await shot(page, 'beitrag');
   await btn(page, 'Beitrag von Anna B. melden').click(); await expect(btn(page, 'Melden')).toBeDisabled(); await page.getByRole('radio', { name: 'Etwas anderes' }).filter({ visible: true }).click(); await shot(page, 'melden'); await btn(page, 'Melden').click(); await see(page, 'Meldung eingegangen');
   await back(page); await tab(page, 'Info').click(); await btn(page, 'Gruppe verlassen').click(); await btn(page, 'Verlassen').click(); await see(page, 'So läuft es in der Gruppe');
