@@ -270,7 +270,7 @@ try {
     for (const [width, name] of [[1280, 'quer'], [390, 'hoch']]) {
       const { page, ctx } = await open('/', { viewport: { width, height: 844 } }); const got = []; page.on('request', r => { if (r.url().includes('.mp4')) got.push(r.url()); });
       await page.locator('[data-film]').scrollIntoViewIfNeeded(); assert.equal(got.length, 0);
-      await page.locator('[data-film]').click(); const src = await page.locator('.film video').getAttribute('src');
+      await page.locator('[data-film]').click(); const src = await page.locator('.film video').getAttribute('src'); assert.equal(await page.locator('.film video').evaluate(v => v.muted), false);
       assert.ok(src.includes(`bringmove-${name}.mp4?v=`), src); const r = await fetch(BASE + src); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'video/mp4'); await ctx.close();
     }
   });

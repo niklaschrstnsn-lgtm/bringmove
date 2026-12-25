@@ -41,10 +41,10 @@
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     const box = document.createElement('div'), v = document.createElement('video');
-    box.className = 'film'; v.controls = true; v.playsInline = true; v.autoplay = true; v.muted = true;
+    box.className = 'film'; v.controls = true; v.playsInline = true; v.autoplay = true;
     v.setAttribute('aria-label', 'Vorstellungsvideo: BringMove in einer Minute');
     v.src = matchMedia('(max-width: 640px)').matches ? link.dataset.src : link.getAttribute('href');
-    box.append(v); link.replaceWith(box); v.focus();
+    box.append(v); link.replaceWith(box); v.focus(); v.play()?.catch(() => { /* Browser verlangt einen zweiten Tipp */ });
   });
 
   /* ---------- Einwilligung & Tracking ---------- */
