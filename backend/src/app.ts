@@ -56,6 +56,7 @@ import { registerCockpit } from './cockpit.ts';
 import { registerJarvis } from './jarvis.ts';
 import { registerCampaigns } from './campaigns.ts';
 import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
+import { purgeChats, purgeThread } from './chatpurge.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { messageFindings } from './contact.ts';
@@ -733,9 +734,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   function unreadMessages(uid: string) {
     return threadsOf(uid).reduce((s, t) => s + unreadIn(uid, t.thread), 0);
   }
-  /** Gelöschte Unterhaltung: nur die Ansicht dieses Kontos. Die Nachrichten bleiben für Gegenüber, Team und Klärungen erhalten; Neues danach erscheint wieder */
+  /** Gelöschte Unterhaltung: nur die Ansicht dieses Kontos, Neues danach erscheint wieder. Haben alle Beteiligten gelöscht, verschwinden die Nachrichten endgültig (chatpurge.ts) */
   const hiddenUntil = (uid: string, thread: string): number => one('SELECT hidden_at FROM thread_hides WHERE user_id = ? AND thread = ?', uid, thread)?.hidden_at ?? 0;
-  const hideThread = (uid: string, thread: string) => { run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', uid, thread, now()); readChatNotes(uid, thread); };
+  const hideThread = (uid: string, thread: string) => { run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', uid, thread, now()); readChatNotes(uid, thread); purgeThread(thread); };
   const unreadIn = (uid: string, thread: string) => {
     const r = one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', uid, thread);
     return one('SELECT COUNT(*) n FROM messages WHERE thread = ? AND (sender_id IS NULL OR sender_id != ?) AND system = 0 AND created_at > ?', thread, uid, Math.max(r?.last_read_at ?? 0, hiddenUntil(uid, thread)))!.n;
@@ -754,7 +755,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.delete('/api/threads/:thread', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    hideThread(a.userId, thread);
+    tx(() => hideThread(a.userId, thread));
     return { ok: true };
   });
   app.post('/api/threads/delete', async req => {
@@ -951,6 +952,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('watch.cleanup', 'Datenschutz: Umgehungsversuche und Storno-Zählung nach 90 Tagen löschen', 24 * 3600_000, () => cleanupWatch());
   registerJob('groups.cleanup', 'Gruppen: Beiträge ohne neue Antwort nach 90 Tagen löschen', 24 * 3600_000, () => cleanupGroups());
   registerJob('people.cleanup', 'Community: private Unterhaltungen ohne neue Nachricht nach 180 Tagen löschen', 24 * 3600_000, () => cleanupPeople());
+  registerJob('chats.purge', 'Datenschutz: Chats endgültig löschen, die alle Beteiligten gelöscht haben', 24 * 3600_000, () => purgeChats());
   registerJob('locations.cleanup', 'Datenschutz: Live-Standorte beenden und löschen, sobald der Auftrag nicht mehr unterwegs ist', 5 * 60_000, () => cleanupSharing());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));
