@@ -116,6 +116,23 @@ test('Eigener Eingang für Geschäfte: Kunden kommen nicht weiter, Geschäfte re
 
 test.describe('am Computer', () => {
   test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false });
+  test('Geschäfte bleiben am PC auf einer Website: Menü oben, keine App-Leiste, Kunden sehen davon nichts', async ({ page }) => {
+    const errors = watchErrors(page), go = (to: string) => page.evaluate(p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, to);
+    const menu = page.getByRole('tablist', { name: 'Menü für Geschäfte' }), low = page.getByRole('tablist', { name: 'Hauptnavigation' }).filter({ visible: true });
+    const title = (t: string) => expect(page.getByRole('heading', { name: t }).filter({ visible: true }).last()).toBeVisible();
+    await open(page, { contact: false }); await expect(menu).toHaveCount(0);
+    await go('/login?ziel=webseite'); await title('Schön, dass du wieder da bist!');
+    await btn(page, 'Geschäft registrieren').click(); await title('Dein Geschäft im Netz, kostenlos');
+    await fill(page, 'Vorname', 'Erika'); await fill(page, 'Nachname', 'Muster'); await fill(page, 'Geschäftliche E-Mail-Adresse', 'pc@test.de'); await fill(page, 'Telefonnummer *', '0151 11113333'); await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
+    await page.getByRole('checkbox').filter({ visible: true }).last().click(); await btn(page, 'Jetzt registrieren').click();
+    await expect(page.getByText('Was für ein Geschäft hast du?')).toBeVisible(); await expect(page).toHaveTitle('Meine Webseite | BringMove'); await expect(low).toHaveCount(0);
+    await menu.getByRole('tab', { name: /^Nachrichten/ }).click(); await expect(menu.getByRole('tab', { name: /^Nachrichten/ })).toHaveAttribute('aria-selected', 'true');
+    await menu.getByRole('tab', { name: 'Konto' }).click(); await expect(page.getByText('pc@test.de').filter({ visible: true }).first()).toBeVisible(); await expect(low).toHaveCount(0);
+    await menu.getByRole('tab', { name: 'Meine Webseite' }).click(); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Auch unterwegs bearbeiten')).toBeVisible();
+    for (const n of [/^Nachrichten/, 'Meine Webseite', 'Konto', 'Meine Webseite']) { await menu.getByRole('tab', { name: n }).click(); await expect(menu.getByRole('tab', { name: n })).toHaveAttribute('aria-selected', 'true'); }
+    await expect(page.getByText('Auch unterwegs bearbeiten')).toHaveCount(1); // Seiten stapeln sich nicht
+    await page.setViewportSize({ width: 390, height: 844 }); await expect(menu).toHaveCount(0); expect(errors).toEqual([]); // schmales Fenster: wieder die Ansicht fürs Handy
+  });
   test('Editor zeigt Bereiche und Seite nebeneinander, ein Klick auf die Seite öffnet den Bereich', async ({ page }) => {
     const errors = watchErrors(page); await start(page, 'local3@test.de'); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Beispielzahlen der Testseite, letzte 30 Tage')).toBeVisible(); await shot(page, 'computer-uebersicht');
     await btn(page, 'Bearbeiten').click(); await expect(frame(page).locator('h1')).toHaveText('Blumen, die Freude machen.'); await shot(page, 'computer-editor');

@@ -9,6 +9,7 @@ import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
+import { DESK_W, useDesk } from '@/lib/desk';
 import { PulseDot, useSheetMotion } from './anim';
 
 /* ---------- Text ---------- */
@@ -45,11 +46,12 @@ export function useErrorSpot(on: boolean, above: number) {
   }, [on, above, spots]);
   return view;
 }
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.page, bleed = false, errorTick = 0 }: {
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.page, bleed = false, errorTick = 0, wide = false }: {
+  /** Am Computer die ganze Breite nutzen (nur Bereich für Geschäfte, lib/desk.ts) */ wide?: boolean;
   /** Bei jeder Erhöhung springt die Seite zum ersten Feld mit Fehlermeldung */ errorTick?: number;
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), desk = useDesk(), max = wide && desk ? DESK_W : MAX_W;
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null), top = useRef<ViewRef>(null), spots = useRef<Set<ErrorSpot>>(new Set());
   useEffect(() => {
     if (!errorTick) return;
@@ -62,10 +64,10 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
     return () => clearTimeout(t);
   }, [errorTick]);
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
-  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
+  const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: max, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
+      <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: max, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
         <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}><View ref={top} style={{ position: 'absolute', top: 0 }} /><ErrorSpots.Provider value={spots}>{children}</ErrorSpots.Provider></ScrollView>
@@ -100,17 +102,19 @@ export function Bell(_: { count?: number }) {
     {n > 0 && <View style={{ position: 'absolute', top: 3, right: 0, minWidth: 19, height: 19, borderRadius: 10, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{n > 99 ? '99+' : n}</T></View>}
   </Pressable>;
 }
-export function HeaderSub({ title, sub, right, onBack }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void }) {
+export function HeaderSub({ title, sub, right, onBack, root }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void; /** Hauptseite: am Computer ohne Zurück, das Menü steht oben */ root?: boolean }) {
+  const desk = useDesk();
   return (
-    <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }]}>
-      <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>
-      <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy} center>{title}</T>{sub ? <T size={13} color={C.muted} center>{sub}</T> : null}</View>
+    <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }, desk && { paddingTop: 24, paddingBottom: 14 }]}>
+      {!(desk && root) && <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>}
+      <View style={{ flex: 1 }}><T w="bold" size={desk ? 26 : 17} color={C.navy} center={!desk}>{title}</T>{sub ? <T size={13} color={C.muted} center={!desk}>{sub}</T> : null}</View>
       <View style={{ minWidth: 36, alignItems: 'flex-end' }}>{right}</View>
     </View>
   );
 }
 export function HeaderTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
-  return <View style={[st.header, { paddingTop: 12 }]}><View style={{ flex: 1 }}><T w="bold" size={20} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>{right}</View>;
+  const desk = useDesk(); // am Computer steht die Glocke schon oben in der Leiste (DeskBar)
+  return <View style={[st.header, { paddingTop: desk ? 24 : 12 }]}><View style={{ flex: 1 }}><T w="bold" size={desk ? 26 : 20} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>{!desk && right}</View>;
 }
 
 /* ---------- Buttons ---------- */
@@ -361,15 +365,15 @@ export function CodeShow({ code }: { code: string }) {
 let openSheets = 0;
 export const sheetsOpen = () => openSheets > 0;
 export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), desk = useDesk();
   const { mounted, overlay, panel } = useSheetMotion(visible);
   useEffect(() => { if (!visible) return; openSheets++; return () => { openSheets--; }; }, [visible]);
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents={visible ? 'auto' : 'none'}>
+      <View style={[{ flex: 1, justifyContent: 'flex-end' }, desk && { justifyContent: 'center' }]} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View testID="sheet-overlay" style={[st.overlay, overlay]}><Pressable style={{ flex: 1 }} onPress={onClose} /></Animated.View>
-        <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, panel]}>
-          <View style={st.grab} /><T w="bold" size={18} color={C.navy}>{title}</T>
+        <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, desk && { width: 560, maxWidth: '100%', alignSelf: 'center', borderRadius: 16, paddingTop: 24 }, panel]}>
+          {!desk && <View style={st.grab} />}<T w="bold" size={18} color={C.navy}>{title}</T>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
           {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
         </Animated.View>

@@ -24,6 +24,8 @@ import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
 import { Logo } from '@/components/Start';
 import { leaveToSite, shopDoor } from '@/lib/door';
+import { useDesk } from '@/lib/desk';
+import { DeskExample, DeskSplit } from '@/components/DeskBar';
 
 type Kind = 'customer' | 'driver' | 'company' | 'shop';
 const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
@@ -134,7 +136,7 @@ export default function Register() {
   const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
-  const company = kind === 'company', shop = kind === 'shop';
+  const company = kind === 'company', shop = kind === 'shop', deskShop = useDesk() && shop;
   // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Jetzt registrieren“ / „Weiter“
   const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
@@ -189,6 +191,99 @@ export default function Register() {
   }
   const pro = kind === 'customer' || kind === 'shop' ? null : kind;
   const errOf = (k: string, msg: string) => (tried && missing.includes(k) ? msg : undefined);
+  const form = <>
+    {/* Kurier: allein oder als Firma (Wunsch Eigentümer 24.12.2026, vorher unter „Weitere Kontoarten“) */}
+    {pro && <View style={{ gap: 8 }}>
+      <T w="bold" size={17} color={C.navy}>Wie arbeitest du?</T>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
+        {([['driver', 'Einzelperson', 'user', 'Ich liefere selbst'], ['company', 'Transportfirma', 'truck', 'Auch Spedition oder Umzug']] as const).map(([k, label, icon, sub]) => {
+          const on = kind === k;
+          return <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Als ${label}`}
+            style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : '#E4EAF6', backgroundColor: on ? C.soft : '#fff' }}>
+            <Icon name={icon} size={22} color={on ? C.blue : C.navy} /><T w="semibold" size={15.5} color={on ? C.blue : C.navy}>{label}</T><T size={13} color={C.muted}>{sub}</T>
+          </Pressable>;
+        })}
+      </View>
+    </View>}
+
+    {pro && <View style={{ paddingVertical: 4 }}><Steps labels={STEPS[pro]} /></View>}
+
+    {gs && <Info>{`Du registrierst dich mit deinem ${gs.provider === 'apple' ? 'Apple' : 'Google'}-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info>}
+
+    {shop && <Info>{`Nimm für dein Geschäft eine andere E-Mail-Adresse als für dein privates Konto. Deine Handynummer darf dieselbe sein.${meta.data?.shopSignup === false ? ' Im Moment sind Konten für Geschäfte nur für freigeschaltete E-Mail-Adressen möglich.' : ''}`}</Info>}
+    {shop && <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>}
+    {company && <>
+      <T w="bold" size={17} color={C.navy}>Unternehmen</T>
+      <RegField icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" error={errOf('Firmenname', 'Bitte den Firmennamen angeben.')} />
+      <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
+      <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>
+    </>}
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <RegField half icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
+      <RegField half icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
+    </View>
+    {!gs && <RegField icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
+      error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
+    <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
+      hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
+      error={tried && phoneBad ? 'Bitte gib eine gültige Handynummer ein, z. B. 0151 23456789.' : (noPhone || (tried && kind !== 'customer')) && !f.phone.trim() ? 'Bitte gib deine Handynummer an.' : undefined} />
+    {!gs && <>
+      <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
+        error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />
+      <RegField icon="lock" label="Passwort bestätigen" value={f.password2} onChangeText={set('password2')} secure error={errOf('Passwort-Bestätigung', 'Die Passwörter stimmen nicht überein.')} />
+    </>}
+
+    {/* Vorteile (am Computer stehen sie links neben dem Formular) */}
+    {!deskShop && <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
+      {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : shop ? <Icon name="store" size={44} color={C.blue} /> : <ShieldOk />}
+      <View style={{ flex: 1, gap: 4 }}>
+        <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
+        {PERKS[kind].lines.map(l => (direct && l === 'Auszahlung über BringMove' ? 'Kunden zahlen direkt an euch, ohne Abzug' : l)).map(l => <View key={l} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="check" size={17} color={C.navy} strokeWidth={2.6} /><T size={14.5} color={C.ink} style={{ flex: 1 }}>{l}</T></View>)}
+      </View>
+    </View>}
+
+    {/* Kurier/Unternehmen: Prüfung */}
+    {pro && (
+      <Pressable onPress={() => setWhy(!why)} accessibilityRole="button" accessibilityState={{ expanded: why }} accessibilityLabel="Verifizierung erforderlich – mehr erfahren"
+        style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E4EAF6' }}>
+        <ShieldOk size={38} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <T w="bold" size={16} color={C.navy}>Verifizierung erforderlich</T>
+          <T size={14} color={C.muted}>{company ? 'Deine Firmendaten werden geprüft, bevor du Aufträge annehmen kannst.' : 'Deine Angaben werden geprüft, um als Kurier tätig zu sein.'}</T>
+          {why && <T size={14} color={C.ink} style={{ marginTop: 4 }}>{direct ? CHECK_TEXT[pro].replace(' Ausgezahlt wird auf ein Konto deines Unternehmens.', '') : CHECK_TEXT[pro]}</T>}
+        </View>
+        <IconFill name="info" size={22} color={C.blue} />
+      </Pressable>
+    )}
+
+    {kind === 'driver' && <Info tone="grey">Hinweis: Wenn du regelmäßig Lieferungen gegen Bezahlung übernimmst, brauchst du in Deutschland in der Regel ein Kleingewerbe (online meist in etwa 15 Minuten erledigt). Du handelst bei BringMove auf eigene Rechnung – Preis, Zeiten und Aufträge bestimmst du selbst.</Info>}
+    {pro && <Info tone="grey">{model}</Info>}
+
+    {beta && (codeOpen || betaCode
+      ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
+      : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
+    {kind === 'customer' && <Check on={big} onPress={() => setBig(!big)} label="Große, einfache Ansicht mit großer Schrift einschalten (jederzeit änderbar)" />}
+    <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich möchte ein Konto bei BringMove und habe die Datenschutzerklärung gelesen.'} />
+    {!termsLive && <T size={13} color={C.muted}>{direct ? '' : 'Zurzeit sind alle Zahlungen Testzahlungen: Es fließt kein echtes Geld. '}Unsere AGB folgen, dann bitten wir dich um deine Zustimmung.</T>}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
+      {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
+      <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
+    </View>
+
+    <ErrorText>{tried && missing.length ? `${phoneBad || emailBad || pwBad || nameTyped ? 'Bitte prüfe' : 'Es fehlt noch'}: ${missing.join(', ')}.` : err}</ErrorText>
+    <Button label={pro ? 'Weiter' : 'Jetzt registrieren'} arrow onPress={submit} loading={busy} />
+    {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
+    <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>
+      <T size={15} color={C.muted}>Du hast bereits ein Konto?</T>
+      <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(kind === 'customer' ? '/login?role=customer' : shop && params.ziel === 'webseite' ? '/login?ziel=webseite' as any : '/login?role=driver')} />
+    </View>
+  </>;
+  if (deskShop) return <Screen padded={false} gap={0} bg="#F6F8FD" wide errorTick={errorTick}>
+    <DeskSplit title="Dein Geschäft im Netz, kostenlos" text="Leg ein Konto an, wähl deine Branche und füll deine Seite direkt hier am Computer aus. Du siehst dabei immer, wie sie für Besucher aussieht."
+      points={['Öffnungszeiten, Fotos, Angebote und Route', 'Passendes Design für deine Branche', 'Online geht erst etwas, wenn du es bestätigst']} image={<DeskExample />}>
+      <T w="bold" size={22} color={C.navy}>Geschäft registrieren</T>{form}
+    </DeskSplit>
+  </Screen>;
   return (
     <Screen padded={false} gap={0} bg="#F6F8FD" errorTick={errorTick}>
       {/* Kopf: Bild mit Logo, „Registrieren“ und Untertitel */}
@@ -209,91 +304,7 @@ export default function Register() {
       {/* Weißes Feld über dem Bild */}
       <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
         {shopDoor ? <View style={{ height: 10 }} /> : <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>}
-        {/* Kurier: allein oder als Firma (Wunsch Eigentümer 24.12.2026, vorher unter „Weitere Kontoarten“) */}
-        {pro && <View style={{ gap: 8 }}>
-          <T w="bold" size={17} color={C.navy}>Wie arbeitest du?</T>
-          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 10 }}>
-            {([['driver', 'Einzelperson', 'user', 'Ich liefere selbst'], ['company', 'Transportfirma', 'truck', 'Auch Spedition oder Umzug']] as const).map(([k, label, icon, sub]) => {
-              const on = kind === k;
-              return <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Als ${label}`}
-                style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : '#E4EAF6', backgroundColor: on ? C.soft : '#fff' }}>
-                <Icon name={icon} size={22} color={on ? C.blue : C.navy} /><T w="semibold" size={15.5} color={on ? C.blue : C.navy}>{label}</T><T size={13} color={C.muted}>{sub}</T>
-              </Pressable>;
-            })}
-          </View>
-        </View>}
-
-        {pro && <View style={{ paddingVertical: 4 }}><Steps labels={STEPS[pro]} /></View>}
-
-        {gs && <Info>{`Du registrierst dich mit deinem ${gs.provider === 'apple' ? 'Apple' : 'Google'}-Konto ${gs.email}. Ein Passwort brauchst du nicht.`}</Info>}
-
-        {shop && <Info>{`Nimm für dein Geschäft eine andere E-Mail-Adresse als für dein privates Konto. Deine Handynummer darf dieselbe sein.${meta.data?.shopSignup === false ? ' Im Moment sind Konten für Geschäfte nur für freigeschaltete E-Mail-Adressen möglich.' : ''}`}</Info>}
-        {shop && <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>}
-        {company && <>
-          <T w="bold" size={17} color={C.navy}>Unternehmen</T>
-          <RegField icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" error={errOf('Firmenname', 'Bitte den Firmennamen angeben.')} />
-          <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
-          <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>
-        </>}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <RegField half icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
-          <RegField half icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
-        </View>
-        {!gs && <RegField icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
-          error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
-        <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
-          hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
-          error={tried && phoneBad ? 'Bitte gib eine gültige Handynummer ein, z. B. 0151 23456789.' : (noPhone || (tried && kind !== 'customer')) && !f.phone.trim() ? 'Bitte gib deine Handynummer an.' : undefined} />
-        {!gs && <>
-          <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
-            error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />
-          <RegField icon="lock" label="Passwort bestätigen" value={f.password2} onChangeText={set('password2')} secure error={errOf('Passwort-Bestätigung', 'Die Passwörter stimmen nicht überein.')} />
-        </>}
-
-        {/* Vorteile */}
-        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
-          {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : shop ? <Icon name="store" size={44} color={C.blue} /> : <ShieldOk />}
-          <View style={{ flex: 1, gap: 4 }}>
-            <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
-            {PERKS[kind].lines.map(l => (direct && l === 'Auszahlung über BringMove' ? 'Kunden zahlen direkt an euch, ohne Abzug' : l)).map(l => <View key={l} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name="check" size={17} color={C.navy} strokeWidth={2.6} /><T size={14.5} color={C.ink} style={{ flex: 1 }}>{l}</T></View>)}
-          </View>
-        </View>
-
-        {/* Kurier/Unternehmen: Prüfung */}
-        {pro && (
-          <Pressable onPress={() => setWhy(!why)} accessibilityRole="button" accessibilityState={{ expanded: why }} accessibilityLabel="Verifizierung erforderlich – mehr erfahren"
-            style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E4EAF6' }}>
-            <ShieldOk size={38} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <T w="bold" size={16} color={C.navy}>Verifizierung erforderlich</T>
-              <T size={14} color={C.muted}>{company ? 'Deine Firmendaten werden geprüft, bevor du Aufträge annehmen kannst.' : 'Deine Angaben werden geprüft, um als Kurier tätig zu sein.'}</T>
-              {why && <T size={14} color={C.ink} style={{ marginTop: 4 }}>{direct ? CHECK_TEXT[pro].replace(' Ausgezahlt wird auf ein Konto deines Unternehmens.', '') : CHECK_TEXT[pro]}</T>}
-            </View>
-            <IconFill name="info" size={22} color={C.blue} />
-          </Pressable>
-        )}
-
-        {kind === 'driver' && <Info tone="grey">Hinweis: Wenn du regelmäßig Lieferungen gegen Bezahlung übernimmst, brauchst du in Deutschland in der Regel ein Kleingewerbe (online meist in etwa 15 Minuten erledigt). Du handelst bei BringMove auf eigene Rechnung – Preis, Zeiten und Aufträge bestimmst du selbst.</Info>}
-        {pro && <Info tone="grey">{model}</Info>}
-
-        {beta && (codeOpen || betaCode
-          ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
-          : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
-        {kind === 'customer' && <Check on={big} onPress={() => setBig(!big)} label="Große, einfache Ansicht mit großer Schrift einschalten (jederzeit änderbar)" />}
-        <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich möchte ein Konto bei BringMove und habe die Datenschutzerklärung gelesen.'} />
-        {!termsLive && <T size={13} color={C.muted}>{direct ? '' : 'Zurzeit sind alle Zahlungen Testzahlungen: Es fließt kein echtes Geld. '}Unsere AGB folgen, dann bitten wir dich um deine Zustimmung.</T>}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>
-          {termsLive && <LinkBtn label="AGB lesen" size={14} onPress={() => openLegal('agb')} />}
-          <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
-        </View>
-
-        <ErrorText>{tried && missing.length ? `${phoneBad || emailBad || pwBad || nameTyped ? 'Bitte prüfe' : 'Es fehlt noch'}: ${missing.join(', ')}.` : err}</ErrorText>
-        <Button label={pro ? 'Weiter' : 'Jetzt registrieren'} arrow onPress={submit} loading={busy} />
-        {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>
-          <T size={15} color={C.muted}>Du hast bereits ein Konto?</T>
-          <LinkBtn label="Einloggen" size={15} onPress={() => router.replace(kind === 'customer' ? '/login?role=customer' : shop && params.ziel === 'webseite' ? '/login?ziel=webseite' as any : '/login?role=driver')} />
-        </View>
+        {form}
       </View>
     </Screen>
   );
