@@ -5,7 +5,7 @@
  * variant: 'request' = Anfrage veröffentlichen, 'offer' = Kurier gibt Angebot ab. Beim Buchen steht der Satz fest über dem Knopf (WithdrawalCheck).
  */
 import { View } from 'react-native';
-import { Icon, T } from './ui';
+import { Icon, T, say } from './ui';
 import { C } from '@/lib/theme';
 import { useFees } from '@/lib/fees';
 
@@ -36,7 +36,7 @@ export function ContractNotice({ variant }: { variant: 'request' | 'offer' }) {
   const { direct } = useFees(), base = CONTRACT_TEXT[variant];
   const t = variant === 'request' && direct ? { ...base, lines: [...base.lines.slice(0, -1), DIRECT_LINE] } : base;
   return (
-    <View accessibilityRole="summary" accessibilityLabel={`${t.title}. ${t.lines.join(' ')}`}
+    <View accessibilityRole="summary" accessibilityLabel={say(`${t.title}. ${t.lines.join(' ')}`)}
       style={{ flexDirection: 'row', gap: 10, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.lineStrong }}>
       <Icon name="doc" size={20} color={C.blue} />
       <View style={{ flex: 1, gap: 5 }}>

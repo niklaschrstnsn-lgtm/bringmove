@@ -21,13 +21,26 @@ const PETS = /(welpen?|hamstern?|kaninchen|meerschweinchen|wellensittiche?n?|pap
 const TOY_PET = new RegExp(`^${TOY}`);
 /** Tierkinder, tote Tiere und das Fahren von Tieren: „Hundewelpe“, „Tierkadaver“, „Hund-Transport“ */
 const YOUNG = /(hunde?|katzen?|tier)(welpe|welpen|baby|babys|junge|jungen|kadaver|transport|transporte|umzug|überführung|taxi)$/;
-const ASK_ANIMAL = /^(pferde?|ponys?|fohlen|esel|ziegen?|schafe?|kuh|kühe|kalb|kälber|schweine?|ferkel|hahn|hähne|enten?|gans|gänse|hasen?|vogel|vögel|schlangen?|schildkröten?|echsen?|geckos?|zierfische?|igel|bienen)$/;
+const ASK_ANIMAL = /^(pferde?|ponys?|fohlen|esel|ziegen?|schafe?|kuh|kühe|kalb|kälber|schweine?|ferkel|hahn|hähne|enten?|gans|gänse|hasen?|vogel|vögel|schlangen?|schildkröten?|echsen?|geckos?|zierfische?|igel|bienen|kater|mäuse|ratten?|spinnen?|vogelspinnen?|boas?|kobras?|leguane?|tauben?|küken|hennen?|dackel|pudel|labrador|labradore|mops|möpse|rottweiler|chihuahuas?|retriever|dobermann|terrier|dogge|doggen|husky|huskys)$/;
 
 const WEAPON = /waffe(?!l)|^pistolen?$|^(schreckschuss|gas|luft|signal|start|dienst|armee)pistolen?$|(gewehre?|gewehren|flinten?|revolver|armbrust|armbrüste|schlagringe?|handgranaten?|granaten?)$|^(kampf|spring|butterfly|faust|fall)messern?$|schreckschuss/;
+/* Nachtest 25.12.2026: einzelne Wörter, die vorher durchgingen. Immer das ganze Wort, damit „Biertisch“, „Zigarettenetui“ und „Colaglas“ erlaubt bleiben */
+const WEAPON_2 = /^(kalaschnikow|kalaschnikov|kalashnikov|kalaschnikows|glocks?|colts?|berettas?|uzis?|taser|elektroschocker|pfeffersprays?|schlagst(ock|öcke)|totschläger|maschinenpistolen?|panzerf(aust|äuste))$/;
+const FIRE_2 = /^(gewehr|pistolen|schuss|platz|leucht|signal|schrot|jagd)?patronen?$|^schwarzpulver$|^(molotow|molotov)|^(tnt|nitroglycerin|knallkörper|sprengkapseln?|polenböller)$/;
+const DANGER_2 = /^(autogas|lpg|acetylen|lachgas|chlorgas|lack|terpentin|aceton|petroläther)$|(lack|nitro|farb|kunstharz)?verdünn(er|ung)$|^(leichen?|leichnam|leichenteile?)$/;
+const DRUG_2 = /^(crystal|chrystal|meth|crystalmeth|methamphetamin|koks|weed|hasch|speed|lsd|mdma|xtc|extasy|extacy|crack|ketamin|opium|ghb|kiffe|zigaretten?|e?zigaretten|tabak|zigarren?|zigarillos?|snus)$/;
+const MEDICINE_2 = /^(viagra|cialis|tilidin|oxycodon|morphium|morphin|valium|ritalin|xanax|antibabypillen?|kortison|cortison|hustensaft|impfstoffe?|ozempic)$/;
+const FOOD_2 = /(hähnchen|hähnchens|hühnchen|lasagne|schnitzel|steaks?|bratwurst|bratwürste|kebab|kebap)$|^(pommes|mittagessen|abendessen|frühstück|mahlzeit|mahlzeiten|biere?|(flaschen|dosen|fass|weiß|alt)bier|schnaps|schnäpse|wein|weine|(rot|weiß|glüh)wein|sekt|champagner|wodka|vodka|whisky|whiskey|likör|gin|alkohol|spirituosen|süßigkeiten|tiefkühlkost|aufschnitt|nudelsalat|kartoffelsalat)$/;
+/** „Bier Kühlschrank“, „Wein Regal“, „Zigaretten Automat“: Gerät oder Möbel dazu, also nachfragen statt sperren */
+const THING = /(maschine|kocher|zapfanlage|automat|automaten|etui|gl(as|äser)|krug|krüge|kühler|kühlschrank|tisch|tische|bank|bänke|garnitur|ofen|topf|grill|spender|halter|ständer|fass|fässer|flaschen|kiste|kisten|kasten|kästen|lampe|messer|besteck|teller|schüssel|set|uhr|plakat|kartusche)$/;
+/** Dasselbe Wort, andere Bedeutung: „Mitsubishi Colt Felgen“, „Patronen für Drucker“, „Python Buch“, „Speed Bike“ */
+const OTHER: [RegExp, RegExp][] = [[/^colts?$/, /mitsubishi|felge|reifen/], [/^patronen?$/, /druck|tinte|toner|füller|filter|epson|canon|brother/], [/^python$/, /lego|playmobil|buch|bücher|kurs|programm|monty|dvd|film/],
+  [/^speed$/, /bike|rad|skates?|board|queen|dvd|film|ball/], [/^crystal$/, /kronleuchter|lampe|glas|vase|kristall/], [/^lack$/, /./], [/^crack$/, /schraub/], [/^taser$/, /nerf/]];
 const FIRE = /feuerwerk|munition|sprengstoff|dynamit|pyrotechnik|(böller|böllern|boeller)$|^silvesterraketen?$/;
 const DANGER = /benzin|gasflasche|gefahr|^(propan|butan|camping|flüssig|butangas|propangas)gas$|^(propan|butan)$|(propan|butan)gas$|gaskartuschen?$|^(kerosin|spiritus|brennspiritus|petroleum|heizöl|dieselkraftstoff|asbest)$|(salz|schwefel|batterie)säure$/;
 const DRUG = /kokain|heroin$|marihuana|haschisch|cannabis|amphetamin|ecstasy|rauschgift|^drogen$|betäubungsmittel/;
 const MEDICINE = /medikament|arzneimittel|antibiotik|^(tabletten?|pillen?|insulin|ibuprofen|paracetamol|aspirin|arznei|arzneien)$|(schmerz|schlaf|jod|abnehm|potenz)(tabletten?|pillen?)$/;
+const PYTHON = /^(tiger|königs|baum)?pythons?$/;
 const FOOD = /lebensmittel|(pizza|pizzas|pizzen|döner|sushi|hackfleisch)$|^(fleisch|wurst|würste|burger|hamburger)$/;
 /** Wort endet auf ein Möbelstück, Schild oder Zubehör: „Waffenschrank“, „Medikamentenschrank“, „Feuerwerksbild“ */
 const STUFF_OK = /(regale?|schrank|schränke|tresore?|waagen?|schild|schilder|bild|bilder|buch|bücher|poster|karton|kartons)$/;
@@ -38,7 +51,7 @@ const ASK_WEAPON = /^(messern?|messersets?|messersatz|messersammlung)$|^(taschen
 const TOOL_GUN = /^(kleber?|heißkleber?|heißluft|spritz|lackier|sprüh|farb|farbsprüh|massage|wasser|schaum|silikon|kartuschen|zapf|reinigungs|hochdruck|ausblas|druckluft|tacker|etikettier|spielzeug|nerf|reifenfüll|föhn|löt)pistolen?$/;
 /** „Spülmaschinentabletten“ sind keine Medikamente */
 const CLEAN_TAB = /^(spülmaschinen|spül|geschirrspül|geschirr|reinigungs|entkalkungs|entkalker|chlor|pool|wasch|toiletten)(tabletten?|pillen?)$/;
-const ASK_FOOD = /^(torten?|hochzeitstorte|kuchen|obst|gemüse|brot|brote|brötchen|milch|käse|eis|essen|speisen|fische?|getränke)$/;
+const ASK_FOOD = /^(kaffee|tee|cola|limo|limonade|saft|säfte|wasserkasten|bierkasten|bierkästen|nudeln|reis|joghurt|butter|eier|schokolade|kekse|honig|marmelade|mehl|zucker|salat|suppe|einkauf|einkäufe|torten?|hochzeitstorte|kuchen|obst|gemüse|brot|brote|brötchen|milch|käse|eis|essen|speisen|fische?|getränke)$/;
 /** Geräte mit Tank: „Benzinrasenmäher“ geht leer, der Kunde bestätigt das */
 const POWERED = /^benzin.*(mäher|säge|sägen|motor|generator|aggregat|trimmer|sense|schere|bläser|fräse)$/;
 const PRETEND = /^(spielzeug|attrappen?|deko|dekoration|nerf|modell|figur|figuren)$/;
@@ -67,22 +80,52 @@ function wordRule(w: string): ItemRule | null {
   if (MEDICINE.test(w)) return block('medicine');
   if (FOOD.test(w)) return block('food');
   if ((DOG_CAT.test(w) && !DOG_CAT_OK.test(w)) || ANIMAL.test(w) || YOUNG.test(w) || (PETS.test(w) && !TOY_PET.test(w))) return block('animal');
+  if (WEAPON_2.test(w)) return block('weapon');
+  if (FIRE_2.test(w)) return block('fire');
+  if (DANGER_2.test(w)) return block('danger');
+  if (DRUG_2.test(w)) return block('drug');
+  if (MEDICINE_2.test(w)) return block('medicine');
+  if (FOOD_2.test(w)) return block('food');
+  if (PYTHON.test(w)) return block('animal');
+  if (w === 'gras' || w === 'joints') return ask('drug');
   if (ASK_WEAPON.test(w) || /pistolen?$/.test(w)) return ask('weapon');
   if (/(tabletten?|pillen?)$/.test(w)) return ask('medicine');
   if (ASK_ANIMAL.test(w)) return ask('animal');
   if (ASK_FOOD.test(w)) return ask('food');
   return null;
 }
-/** Gegenstand prüfen: gesperrt geht vor unklar, unklar vor erlaubt (null) */
-export function itemRule(name: string): ItemRule | null {
-  const words = itemWords(name).replace(PICTURE, '$1$2').replace(FOR_ANIMAL, '$1').replace(GEAR_WORDS, '$1').replace(PIZZA_GEAR, '$1').split(' ');
+function rate(words: string[]): ItemRule | null {
   const pretend = words.some(w => PRETEND.test(w)); // „Pistole (Spielzeug)“: nachfragen statt sperren
   let found: ItemRule | null = null;
-  for (const w of words) {
-    const r = wordRule(w);
-    if (r?.kind === 'block' && !(pretend && (r.group === 'weapon' || r.group === 'animal'))) return r;
+  for (const [i, w] of words.entries()) {
+    const r = OTHER.some(([word, near]) => word.test(w) && words.some((x, k) => k !== i && near.test(x))) ? null : wordRule(w);
+    const softer = pretend && (r?.group === 'weapon' || r?.group === 'animal') || (r?.group === 'food' || r?.group === 'drug') && words.slice(i + 1).some(x => THING.test(x));
+    if (r?.kind === 'block' && !softer) return r;
     if (r) found ??= { kind: 'ask', group: r.group };
   }
+  return found;
+}
+/** Verkleidete Schreibweisen: „P1stole“, „P i s t o l e“, „Pi-stole“, „Schwarz Pulver“. Nur für Gesperrtes, nie für Rückfragen */
+const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's', '!': 'i', '€': 'e' };
+function disguised(name: string): string[] {
+  const s = name.normalize('NFC').toLowerCase(), out: string[] = [];
+  if (/(^|[^\p{L}\p{N}])ak[\s-]?(47|74)(?![\p{L}\p{N}])/u.test(s)) out.push('kalaschnikow');
+  for (const token of s.split(/\s+/)) if (/\p{L}/u.test(token) && /[013457@$!€]./.test(token)) {
+    for (const one of ['i', 'l']) out.push(itemWords([...token].map(c => c === '1' ? one : LEET[c] ?? c).join('')));
+  }
+  for (const run of s.match(/(?<![\p{L}\p{N}])(?:[\p{L}\p{N}@$!][\s._*|/–-]+){2,}[\p{L}\p{N}@$!](?![\p{L}\p{N}])/gu) ?? []) out.push([...run].filter(c => /[\p{L}\p{N}@$!]/u.test(c)).map(c => LEET[c] ?? c).join(''));
+  return out;
+}
+/** Getrennt geschrieben („Schwarz Pulver“, „Pi stole“): zwei Nachbarwörter zusammen. Nicht für Tiere und Essen: „Kratzbaum für Katzen“ */
+const pairs = (words: string[]) => words.flatMap((w, i) => i && w.length > 1 && words[i - 1].length > 1 ? [words[i - 1] + w] : []);
+/** Gegenstand prüfen: gesperrt geht vor unklar, unklar vor erlaubt (null) */
+export function itemRule(name: string): ItemRule | null {
+  const clean = (n: string) => itemWords(n).replace(PICTURE, '$1$2').replace(FOR_ANIMAL, '$1').replace(GEAR_WORDS, '$1').replace(PIZZA_GEAR, '$1').split(' ');
+  const words = clean(name), found = rate(words);
+  if (found?.kind === 'block') return found;
+  const pretend = words.filter(x => PRETEND.test(x));
+  for (const w of disguised(name)) { const r = rate([w, ...pretend]); if (r?.kind === 'block') return r; }
+  for (const w of pairs(words)) { const r = rate([w, ...pretend]); if (r?.kind === 'block' && r.group !== 'animal' && r.group !== 'food') return r; }
   return found;
 }
 export const forbiddenItem = (name: string) => itemRule(name)?.kind === 'block';

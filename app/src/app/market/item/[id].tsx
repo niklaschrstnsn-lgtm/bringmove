@@ -144,7 +144,7 @@ export default function ItemScreen() {
         <Row icon="pin" label="Standort" value={i.district} />
         <Row icon="truck" label="Übergabe" value={[i.pickup && 'Abholung', i.bringmove && 'Lieferung mit BringMove'].filter(Boolean).join('\n')} />
       </List>
-      {!!i.description && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Beschreibung</T><T size={16}>{i.description}</T></View>}
+      {!!i.description && <View style={{ gap: 4 }}><T w="bold" size={17} color={C.navy}>Beschreibung</T><T raw size={16}>{i.description}</T></View>}
       {i.bringmove && !i.mine && !wanted && <Info>Lieferung mit BringMove: ein geprüfter Kurier holt den Artikel ab und bringt ihn zu dir – ca. {money(i.transport.from)}–{money(i.transport.to)} je nach Kurier. Den Transport buchst du, sobald der Verkäufer zugesagt hat.</Info>}
       {!i.mine && <SellerCard i={i} />}
       {!i.mine && !wanted && <SellerTypeNote business={i.business} />}

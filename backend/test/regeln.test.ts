@@ -35,6 +35,24 @@ async function booked(title: string) {
   return o.id as string;
 }
 
+test('Nachtest 25.12.2026: gesperrte Wörter auch verkleidet, harmlose Gegenstände bleiben erlaubt', async () => {
+  const no = ['Kalaschnikow', 'Colt', 'Glock', 'Patronen', 'Schwarzpulver', 'Molotow', 'Autogas', 'Lackverdünner', 'Crystal Meth', 'Koks', 'Weed', 'Speed', 'LSD', 'MDMA', 'Viagra', 'Python', 'Hähnchen', 'Lasagne', 'Bier', 'Schnaps', 'Zigaretten', 'Leiche', 'P1stole', 'P i s t o l e',
+    'P.i.s.t.o.l.e', 'Pi stole', 'AK-47', 'Molotov Cocktail', 'Glock 17', 'Kasten Bier', 'Stange Zigaretten', 'Königspython', 'M.D.M.A'];
+  for (const t of no) assert.equal(itemRule(t)?.kind, 'block', t);
+  const yes = ['Messerblock', 'Vogelkäfig', 'Gasgrill', 'Biertisch', 'Bierzeltgarnitur', 'IKEA Lack Tisch', 'Druckerpatronen', 'Python Buch', 'Speed Bike', 'Weinregal', 'Kaffeemaschine', '3er Sofa', 'TV 55 Zoll', 'Waschmaschine 7kg', 'L Sofa', 'Kratzbaum für Katzen', 'Käfig für Hamster', 'Lego Python', 'Aschenbecher', 'Kugelgrill', 'Karton S M L', 'PS5', 'A4 Papier'];
+  for (const t of yes) assert.equal(itemRule(t), null, t);
+  // Der Server lehnt sie auch in einer Anfrage ab, nicht nur das Formular
+  for (const title of ['P1stole', 'P i s t o l e', 'Kasten Bier']) assert.equal((await call('POST', '/orders', k, { ...base, title, date: tomorrow, slot: '10:00–12:00' })).status, 400, title);
+});
+
+test('Abholcode-Meldung: einfache Ansicht mit „Sie“ und ohne Kleinanzeigen', async () => {
+  const last = () => one("SELECT title, body FROM notifications WHERE type = 'pickup_code' ORDER BY rowid DESC LIMIT 1")!;
+  await booked('Stehlampe'); assert.match(last().body, /Verkäufer/);
+  await call('PATCH', '/me', k, { settings: { easy: true } });
+  await booked('Sessel'); assert.match(last().body, /^Geben Sie Ihren Abholcode für „Sessel“ der Person, bei der abgeholt wird\./); assert.doesNotMatch(last().title + last().body, /Kleinanzeigen|Verkäufer/);
+  await call('PATCH', '/me', k, { settings: { easy: false } });
+});
+
 test('App und Backend benutzen genau dieselben Regeln', () => {
   const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.equal(read('../../app/src/lib/regeln.ts'), read('../src/regeln.ts'), 'app/src/lib/regeln.ts und backend/src/regeln.ts müssen gleich sein');

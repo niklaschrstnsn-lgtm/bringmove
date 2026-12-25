@@ -1,10 +1,11 @@
 /* BringMove UI-Bausteine */
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
 import { C, F, R, easy, onTheme, shadow } from '@/lib/theme';
+import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
@@ -14,10 +15,16 @@ import { PulseDot, useSheetMotion } from './anim';
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
 /** Schriftgröße: in der einfachen Ansicht größer, Kleingedrucktes am meisten */
 export const fs = (n: number) => !easy.on ? n : n <= 12 ? n + 1.5 : n < 22 ? Math.max(16, Math.round(n * 1.16 * 2) / 2) : n + 3;
-export function T({ w = 'regular', size: base = 15, color = C.ink, style, center, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean }) {
+/** Ansicht „Einfach & groß“: überall „Sie“ statt „du“ (lib/sie.ts). Auch für Vorlesetexte und Platzhalter */
+export const say = <V extends string | undefined>(text: V): V => (easy.on && text ? sie(text) as V : text);
+const isText = (c: ReactNode): boolean => typeof c === 'string' || typeof c === 'number' || (Array.isArray(c) && c.every(x => x == null || typeof x === 'boolean' || isText(x)));
+const plainText = (c: ReactNode): string => Array.isArray(c) ? c.map(plainText).join('') : typeof c === 'string' || typeof c === 'number' ? String(c) : '';
+const formal = (c: ReactNode): ReactNode => isText(c) ? sie(plainText(c)) : Children.map(c, x => typeof x === 'string' ? sie(x) : x);
+/** raw = von anderen Menschen geschrieben (Nachrichten, Bewertungen, „Über mich“ …): nie umformulieren */
+export function T({ w = 'regular', size: base = 15, color = C.ink, style, center, raw, children, accessibilityLabel, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean; raw?: boolean }) {
   // Bricolage (extrabold) hat hohe Großbuchstaben: etwas Luft oben, sonst schneidet eine enge Zeilenhöhe das „K“ an
   const size = fs(base);
-  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style, easy.on && { lineHeight: Math.round(size * 1.32) }]} />;
+  return <Text {...p} accessibilityLabel={raw ? accessibilityLabel : say(accessibilityLabel)} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style, easy.on && { lineHeight: Math.round(size * 1.32) }]}>{easy.on && !raw ? formal(children) : children}</Text>;
 }
 export const H1 = (p: { children: ReactNode; style?: any }) => <T w="bold" size={24} color={C.navy} style={[{ letterSpacing: -0.3, lineHeight: 30 }, p.style]}>{p.children}</T>;
 
@@ -123,16 +130,15 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   );
 }
 export function LinkBtn({ label, onPress, color = C.blue, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
-  return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 44 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={say(label)} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 44 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
 }
 
 /* ---------- Karten & Hinweise ---------- */
 export function Card({ children, style, onPress, padded, accessibilityLabel }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; padded?: boolean; accessibilityLabel?: string }) {
   const s = [st.card, padded && { padding: 16 }, style];
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={say(accessibilityLabel)} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
 }
 export const Soft = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
-const isText = (c: ReactNode): boolean => typeof c === 'string' || typeof c === 'number' || (Array.isArray(c) && c.every(x => x == null || typeof x === 'boolean' || isText(x)));
 export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
   return (
     <View style={[st.info, plain && { paddingVertical: 0 }]}>
@@ -192,7 +198,7 @@ export function NumSteps({ labels, done, small }: { labels: string[]; done: numb
 }
 export function StatusSteps({ labels, current }: { labels: string[]; current: number }) {
   return (
-    <View style={{ flexDirection: 'row' }}>
+    <View style={{ flexDirection: 'row', marginHorizontal: easy.on ? -8 : 0 }}>
       <View style={{ position: 'absolute', left: '12%', right: '12%', top: 17, height: 2, backgroundColor: '#CFDAF3' }} />
       {labels.map((l, i) => {
         const s = i < current ? 'done' : i === current ? 'cur' : 'todo';
@@ -202,7 +208,7 @@ export function StatusSteps({ labels, current }: { labels: string[]; current: nu
               s !== 'todo' && { backgroundColor: C.blue, borderColor: s === 'cur' ? '#BCD0FB' : C.blue }]}>
               {s === 'done' ? <Icon name="check" size={16} color="#fff" strokeWidth={3} /> : <T w="semibold" color={s === 'cur' ? '#fff' : C.muted}>{i + 1}</T>}
             </View>
-            <T size={13} w={s === 'cur' ? 'bold' : 'regular'} color={s === 'cur' ? C.navy : C.ink} center>{l}</T>
+            <T size={easy.on ? 12 : 13} w={s === 'cur' ? 'bold' : 'regular'} color={s === 'cur' ? C.navy : C.ink} center style={easy.on && { letterSpacing: -0.3 }}>{l}</T>
           </View>
         );
       })}
@@ -221,7 +227,7 @@ export function Row({ icon, label, value, onPress, right, top }: { icon?: IconNa
     {right}{onPress && !right && <Icon name="right" size={20} />}
   </>;
   const s = [st.listRow, top && { alignItems: 'flex-start' as const }];
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={typeof label === 'string' ? label : undefined} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable> : <View style={s}>{body}</View>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={typeof label === 'string' ? say(label) : undefined} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable> : <View style={s}>{body}</View>;
 }
 export const List = ({ children }: { children: ReactNode }) => {
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
@@ -233,7 +239,7 @@ export function Lines({ children }: { children: ReactNode }) {
   return <View style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
 }
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
-  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label}
+  return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={say(label)}
     style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
@@ -258,7 +264,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
         {icon && <View style={{ width: 24, alignItems: 'center' }}><Icon name={icon} size={20} color={C.navySoft} /></View>}
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
-          <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
+          <TextInput accessibilityLabel={say(label ?? placeholder)} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={say(placeholder)} placeholderTextColor="#9AA3BA"
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure && !show} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
             style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: fs(16), color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
@@ -289,10 +295,10 @@ export function Select<V extends string>({ label, icon, value, options, onChange
   );
 }
 export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
+  return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 /** Seitentitel im Formular: ruhig, mit kurzer Unterzeile */
 export function StepTitle({ t, s }: { t: string; s?: string }) {
@@ -303,7 +309,7 @@ export const Label = ({ children, icon, note }: { children: ReactNode; icon?: Ic
 /** Auswahl als Liste: eine Karte, Zeilen durch Linien getrennt, Punkt rechts */
 export function RadioList<V extends string>({ options, value, onChange }: { options: { value: V; label: string; hint?: string; icon?: IconName; badge?: string; a11y?: string }[]; value: V; onChange: (v: V) => void }) {
   return <View accessibilityRole="radiogroup" style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{options.map((o, i) => { const on = o.value === value;
-    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(o.a11y ?? o.label)}
       style={[st.row, { gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 56 }, i > 0 && { borderTopWidth: 1, borderTopColor: C.line }]}>
       {o.icon && <Glyph name={o.icon} size={28} />}
       <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><T w="semibold" size={15.5} color={C.navy}>{o.label}</T>{o.badge ? <View style={{ backgroundColor: '#D2F1DB', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}><T w="medium" size={12} color="#146C35">{o.badge}</T></View> : null}</View>{o.hint ? <T size={13.5} color={C.muted}>{o.hint}</T> : null}</View>
@@ -311,22 +317,22 @@ export function RadioList<V extends string>({ options, value, onChange }: { opti
 }
 /** Auswahl als Kacheln, zwei je Reihe; Gewähltes mit blauem Rand und Haken */
 export function TileChoice<V extends string>({ options, value, onChange, small }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void; small?: boolean }) {
-  const narrow = useWindowDimensions().width < 350; // sehr schmale Handys: Symbol über dem Text, damit „Mehrere Gegenstände“ in die Kachel passt
-  const stack = narrow && !small;
+  const width = useWindowDimensions().width, narrow = width < 350; // sehr schmale Handys: Symbol über dem Text, damit „Mehrere Gegenstände“ und „Kommode“ in die Kachel passen
+  const stack = narrow && (!small || easy.on);
   return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
-    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(o.a11y ?? o.label)}
       style={[st.row, stack && { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }, { gap: stack ? 4 : narrow ? 6 : 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: narrow ? 8 : easy.on ? 9 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
       <View style={{ width: small ? 24 : stack ? undefined : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={narrow || easy.on ? 13 : 14.5} color={C.navy} style={[!stack && { flex: 1 }, { lineHeight: 18 }]}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
-    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={o.label} style={[st.slot, on && { backgroundColor: C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, on && { backgroundColor: C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
       <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? C.blueDark : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
 export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
   return <View style={[st.seg, big && { backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
-    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.segBtn, big && { paddingVertical: 12 }, on && st.segOn]}>
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={say(o.label)} style={[st.segBtn, big && { paddingVertical: 12 }, on && st.segOn]}>
       {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />)}
       <T w="semibold" size={big ? 17 : 14} color={on ? (big && o.dot === C.greenBright ? C.green : C.navy) : C.muted} center>{o.label}</T></Pressable>; })}</View>;
 }

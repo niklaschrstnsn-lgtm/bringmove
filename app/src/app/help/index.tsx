@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Info, List, Row, SectionHeader, T } from '@/components/ui';
 import { HelpCard, HelpNote, HelpScreen, HelpSearch } from '@/components/Help';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { get, type Case } from '@/lib/api';
 import { FaqItem } from '@/lib/faq';
@@ -26,8 +26,8 @@ export default function Help() {
       <HelpSearch value={q} onChange={setQ} placeholder="Deine Frage suchen …" />
       {q.trim() ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />)
         : <T size={14} color={C.muted} center>Keine Treffer. Schreib uns gern über „Kontakt aufnehmen“.</T>) : <>
-        <HelpCard art="kunde" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
-        <HelpCard art="kurier" title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
+        {easy.on ? <HelpCard art="kunde" title="Hilfe zu Ihren Aufträgen" text="Anfragen, Angebote, Abholung und Bezahlung." onPress={() => router.push('/help/kunde')} /> : <HelpCard art="kunde" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />}
+        {!easy.on && <HelpCard art="kurier" title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />}
         <HelpCard art="fragen" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />
         <HelpCard art="kontakt" title="Kontakt aufnehmen" text="Sofort-Antwort im Support-Chat, Gespräch mit einem Mitarbeiter oder Nachricht mit Foto." onPress={() => router.push('/help/kontakt')} />
         <HelpCard art="sicherheit" title="Sicherheit & Vertrauen" text="Alles rund um Sicherheit, Prüfungen und Datenschutz." onPress={() => router.push('/help/thema/sicherheit')} />

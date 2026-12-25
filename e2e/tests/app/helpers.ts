@@ -51,13 +51,14 @@ export async function withPhoto(page: Page, click: () => Promise<unknown>) {
   await (await chooser).setFiles(PHOTO);
 }
 
-export async function register(page: Page, kind: 'customer' | 'driver' | 'company' | 'shop', p: { first: string; last: string; email: string; phone?: string; company?: string }) {
+export async function register(page: Page, kind: 'customer' | 'driver' | 'company' | 'shop', p: { first: string; last: string; email: string; phone?: string; company?: string }, { easy = false } = {}) {
   // Startseite: „Konto erstellen“, dann im Formular die Kontoart wählen (Umschalter Kunde/Kurier/Geschäft, Transportfirma steht unter „Als Kurier“)
   await page.getByRole('button', { name: 'Konto erstellen', exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
   const radio = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last().click();
   if (kind !== 'customer') await radio(kind === 'shop' ? 'Als Geschäft' : 'Als Kurier');
   if (kind === 'company') await radio('Als Transportfirma');
+  if (easy) await page.getByRole('checkbox', { name: /^Große, einfache Ansicht/ }).filter({ visible: true }).click();
   await registerForm(page, kind, p);
 }
 /** Das Formular selbst, wenn die Kontoart schon gewählt ist (z. B. Link von der Website) */
@@ -103,7 +104,7 @@ export async function verifyCustomer(page: Page, phone: string | null = null, { 
   if (mail) await confirmEmail(page);
   if (phone) await fill(page, 'Handynummer', phone);
   await btn(page, 'Code per SMS senden').click();
-  const hint = page.getByText(/Entwicklungsmodus: Dein Code ist \d{6}/);
+  const hint = page.getByText(/Entwicklungsmodus: (Dein|Ihr) Code ist \d{6}/);
   await expect(hint).toBeVisible();
   const code = (await hint.innerText()).match(/\d{6}/)![0];
   await page.getByLabel('6-stelliger Code').fill(code);

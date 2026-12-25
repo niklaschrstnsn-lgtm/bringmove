@@ -6,7 +6,7 @@
  * Geschäfte (Laden-Konto): Start · Artikel · Reservierungen · Nachrichten · Mein Laden (app/shop).
  * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { C, easy } from '@/lib/theme';
@@ -24,7 +24,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   const active = state.routes[state.index]?.name;
   const [pick, setPick] = useState(false);
   const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings') => { setPick(false); router.push(path); };
-  const market = marketLive();
+  const market = marketLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
   if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     ...(market ? [{ name: 'orders', label: 'Aufträge', icon: 'box' as const }, { name: 'market', label: 'Markt', icon: 'store' as const }]
@@ -67,7 +67,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
           return (
             <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 2 }} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: off }} aria-selected={on} accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
               <View style={{ height: 28, justifyContent: 'center' }}><Icon name={it.icon} size={25} color={c} strokeWidth={1.8} /></View>
-              <T w={on ? 'semibold' : 'medium'} size={12} color={c} numberOfLines={1}>{it.label}</T>
+              <T w={on ? 'semibold' : 'medium'} size={slim ? 11 : 12} color={c} numberOfLines={1}>{it.label}</T>
             </Pressable>
           );
         }
@@ -77,7 +77,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
               {on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
-            <T w={on ? 'semibold' : 'medium'} size={12} color={color} numberOfLines={1}>{it.label}</T>
+            <T w={on ? 'semibold' : 'medium'} size={slim ? 11 : 12} color={color} numberOfLines={1}>{it.label}</T>
           </Pressable>
         );
       })}
@@ -96,17 +96,18 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   );
 }
 
-/** Leiste der einfachen Ansicht (Vorlage des Eigentümers): vier Punkte, der aktive auf Mint. „Hilfe im Alltag“ und das Konto gehören zu Start. */
+/** Leiste der einfachen Ansicht (Vorlage des Eigentümers): vier Punkte mit großer Schrift, jeder so breit wie sein Wort, der aktive auf Mint. „Hilfe im Alltag“ und das Konto gehören zu Start. */
 function EasyBar({ state, navigateToTab, unread, bottom }: Pick<Props, 'state' | 'navigateToTab'> & { unread?: number; bottom: number }) {
   const at = state.routes[state.index]?.name, active = ['discover', 'messages', 'orders'].includes(at) ? at : 'index';
-  const items: { name: string; label: string; icon: IconName }[] = [{ name: 'index', label: 'Start', icon: 'home' }, { name: 'discover', label: 'Entdecken', icon: 'search' }, { name: 'messages', label: 'Nachrichten', icon: 'msg' }, { name: 'orders', label: 'Meine Aufträge', icon: 'user' }];
+  const items: { name: string; label: string; icon: IconName }[] = [{ name: 'index', label: 'Start', icon: 'home' }, { name: 'discover', label: 'Entdecken', icon: 'search' }, { name: 'messages', label: 'Nachrichten', icon: 'msg' }, { name: 'orders', label: 'Aufträge', icon: 'box' }];
+  const narrow = useWindowDimensions().width < 350;
   return <View style={{ paddingTop: 6, paddingHorizontal: 4, paddingBottom: Math.max(bottom, 8) + 2, backgroundColor: C.page, borderTopWidth: 1, borderTopColor: C.line }}><View accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={{ flexDirection: 'row', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
     {items.map(it => { const on = active === it.name, n = it.name === 'messages' ? unread : 0;
-      return <Pressable key={it.name} onPress={() => { const r = state.routes.find(x => x.name === it.name); if (r && at !== it.name) navigateToTab(r.key); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label + (n ? `, ${n} neu` : '')}
-        style={{ flexGrow: 1, flexBasis: 0, minWidth: it.name === 'orders' ? 104 : 0, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, backgroundColor: on ? C.soft : 'transparent' }}>
+      return <Pressable key={it.name} onPress={() => { const r = state.routes.find(x => x.name === it.name); if (r && at !== it.name) navigateToTab(r.key); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={(it.name === 'orders' ? 'Meine Aufträge' : it.label) + (n ? `, ${n} neu` : '')}
+        style={{ flexGrow: 1, flexBasis: 'auto', alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, backgroundColor: on ? C.soft : 'transparent' }}>
         <View>{it.name === 'index' ? <Glyph name="home" size={27} color={on ? C.green : C.navy} /> : <Icon name={it.icon} size={27} color={on ? C.green : C.navy} strokeWidth={2.1} />}
           {n ? <View style={{ position: 'absolute', top: -4, right: -12, minWidth: 21, height: 21, borderRadius: 11, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff">{n > 9 ? '9+' : n}</T></View> : null}</View>
-        <T w={on ? 'bold' : 'semibold'} size={11.5} color={C.navy} numberOfLines={1}>{it.label}</T></Pressable>; })}</View></View>;
+        <T w={on ? 'bold' : 'semibold'} size={narrow ? 12.5 : 14} color={C.navy} numberOfLines={1}>{it.label}</T></Pressable>; })}</View></View>;
 }
 
 function Choice({ icon, title, text, main, onPress }: { icon: IconName; title: string; text: string; main?: boolean; onPress: () => void }) {

@@ -129,6 +129,12 @@ test('Öffnungszeiten in deutscher Zeit, falsche Zeiten werden abgelehnt', async
   assert.equal(at('2026-01-05T18:00:00+01:00')!.label, 'Geschlossen, öffnet Samstag um 10:00 Uhr');
   assert.equal(at('2026-07-06T09:00:00+02:00')!.open, true, 'Sommerzeit');
   assert.equal(at('2026-01-04T20:00:00+01:00')!.label, 'Geschlossen, öffnet morgen um 09:00 Uhr');
+  // Feiertage (Nachtest 25.12.2026): nie „geöffnet“, auch wenn der Wochentag eingetragen ist
+  const all = Object.fromEntries(['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'].map(d => [d, [['09:00', '18:00']]])) as any, day = (iso: string) => openState(all, Date.parse(iso))!;
+  for (const [iso, name] of [['2026-12-25T12:00:00+01:00', '1. Weihnachtstag'], ['2026-12-26T12:00:00+01:00', '2. Weihnachtstag'], ['2026-01-01T12:00:00+01:00', 'Neujahr'], ['2026-04-03T12:00:00+02:00', 'Karfreitag'], ['2026-04-06T12:00:00+02:00', 'Ostermontag'], ['2026-05-14T12:00:00+02:00', 'Christi Himmelfahrt'], ['2026-05-25T12:00:00+02:00', 'Pfingstmontag'], ['2026-10-03T12:00:00+02:00', 'Tag der Deutschen Einheit']] as const) {
+    assert.equal(day(iso).open, false, iso); assert.ok(day(iso).label.includes(name), day(iso).label);
+  }
+  assert.equal(day('2026-12-24T12:00:00+01:00').open, true); assert.equal(day('2026-12-27T12:00:00+01:00').open, true); assert.equal(day('2026-04-07T12:00:00+02:00').open, true);
   assert.equal(openState({}), null);
   const o = await shop();
   for (const mo of [[['18:00', '09:00']], [['9', '10']], [['09:00', '13:00'], ['12:00', '18:00']]]) assert.equal((await call('PUT', '/shop/mine', o.token, { ...base, hours: { mo } })).body.error, 'hours');

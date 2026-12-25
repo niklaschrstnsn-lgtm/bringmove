@@ -283,7 +283,12 @@ test('Alle Geschäfte: suchen nach Wort, Ort, Postleitzahl, Branche und Öffnung
   const names = async (q: string) => [...(await page('/geschaefte?' + q)).body.matchAll(/<h2>(Such[^<]+)<\/h2>/g)].map(m => m[1]).sort();
   assert.deepEqual(await names('q=such'), ['Suchrad Eins', 'Suchrad Fern', 'Suchschuh']); assert.deepEqual(await names('q=such+wartung'), ['Suchrad Eins'], 'auch nach Leistungen'); assert.deepEqual(await names('q=such+fahrradl%C3%A4den'), ['Suchrad Eins', 'Suchrad Fern'], 'auch nach der Branche');
   assert.deepEqual(await names('q=such&ort=Darmstadt'), ['Suchrad Eins', 'Suchschuh']); assert.deepEqual(await names('q=such&ort=64293'), ['Suchrad Eins', 'Suchschuh'], 'Umkreis um die Postleitzahl'); assert.deepEqual(await names('q=such&ort=berlin'), ['Suchrad Fern']);
-  assert.deepEqual(await names('q=such&branche=fahrradlaeden&ort=darmstadt'), ['Suchrad Eins']); assert.deepEqual(await names('q=suchrad&offen=1'), ['Suchrad Eins']);
+  assert.deepEqual(await names('q=such&branche=fahrradlaeden&ort=darmstadt'), ['Suchrad Eins']);
+  const clock = Date.now; // feste Tage: an Feiertagen gilt kein Geschäft als geöffnet
+  try {
+    Date.now = () => Date.parse('2027-03-10T12:00:00+01:00'); assert.deepEqual(await names('q=suchrad&offen=1'), ['Suchrad Eins']);
+    Date.now = () => Date.parse('2027-01-01T12:00:00+01:00'); assert.deepEqual(await names('q=suchrad&offen=1'), []);
+  } finally { Date.now = clock; }
   const all1 = await page('/geschaefte'), some = await page('/geschaefte?q=such'); assert.match(some.body, /3 Geschäfte/); assert.match(some.headers['x-robots-tag'] as string, /noindex/); assert.match(all1.headers['content-security-policy'] as string, /form-action 'self'/);
   assert.match((await page('/geschaefte?q=gibtesnicht')).body, /Dazu haben wir noch kein Geschäft/); assert.match((await page('/geschaefte?ort=Quatschhausen')).body, /kennen wir nicht/); assert.equal((await page('/geschaefte?seite=99&q=such&q=x&branche=egal')).statusCode, 200);
   const evil = (await page('/geschaefte?q=' + encodeURIComponent('"><script>alert(1)</script>') + '&ort=' + encodeURIComponent('<img src=x>'))).body; assert.doesNotMatch(evil, /<script>alert|<img src=x/);

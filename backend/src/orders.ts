@@ -48,6 +48,8 @@ const userName = (uid: string) => { const u = one('SELECT first_name, last_name 
 /** Andere Module (Marktplatz) hören auf Statuswechsel eines Auftrags – ohne Kreis-Import */
 export type OrderEvent = 'picked_up' | 'delivered' | 'cancelled' | 'expired' | 'confirmed';
 export const orderListeners: ((o: Row, what: OrderEvent) => void)[] = [];
+/** Kunde nutzt die Ansicht „Einfach & groß“: Meldungen sagen „die Person, bei der abgeholt wird“ statt Verkäufer und Kleinanzeigen */
+const easyView = (uid: string) => JSON.parse(one('SELECT settings FROM users WHERE id = ?', uid)?.settings || '{}').easy === true;
 export function emitOrder(orderId: string, what: OrderEvent) { const o = one('SELECT * FROM orders WHERE id = ?', orderId); if (o) for (const l of orderListeners) { try { l(o, what); } catch (e) { console.error('orderListener:', (e as Error).message); } } }
 
 /** Datenschutz: Mit Zustellung oder Storno endet der Live-Standort, die Position wird gelöscht (location.ts) */
@@ -461,7 +463,8 @@ function confirmWithOffer(o: Row, f: Row, eventText: string) {
   losers.forEach(l => notify(l.driver_id, { type: 'offer_rejected', title: 'Angebot nicht ausgewählt', body: `${o.title}: Der Kunde hat sich für ein anderes Angebot entschieden.` }));
   if (o.seller_phone) void sendSms(o.seller_phone, `BringMove: Ihr Abholcode lautet ${o.pickup_code}. ${userName(f.driver_id)} holt „${o.title}“ ${dayLabel(o.win_date).toLowerCase()} zwischen ${o.win_slot} Uhr ab. Geben Sie den Code erst bei der Übergabe weiter.`);
   emitOrder(o.id, 'confirmed');
-  if (!o.seller_phone) notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: 'Abholcode an den Verkäufer weitergeben', body: `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Kurier bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
+  const plain = easyView(o.customer_id);
+  if (!o.seller_phone) notify(o.customer_id, { orderId: o.id, type: 'pickup_code', title: plain ? 'Abholcode weitergeben' : 'Abholcode an den Verkäufer weitergeben', body: plain ? `Geben Sie Ihren Abholcode für „${o.title}“ der Person, bei der abgeholt wird. Sie nennt ihn dem Kurier bei der Übergabe.` : `Schick dem Verkäufer deinen Abholcode für „${o.title}“ – z. B. im Kleinanzeigen-Chat. Er nennt ihn dem Kurier bei der Übergabe.`, link: { screen: 'customer/order', params: { id: o.id } }, important: true });
 }
 
 /* ---------- Direktbuchung über ein Fahrer-Angebot ---------- */
@@ -705,7 +708,7 @@ export function arrivePickup(auth: Auth, orderId: string, b: Record<string, any>
   const from = arriveFrom(o), early = from != null && now() < from;
   if (early && b.early !== true) fail(409, 'too_early', `Die Abholung ist erst ${dayLabel(o.win_date)}, ${o.win_slot} Uhr vereinbart. Ab ${EARLY_PICKUP_MIN} Minuten vorher kannst du bestätigen, dass du da bist.`);
   run(`UPDATE orders SET status = 'at_pickup', at_pickup_at = ? WHERE id = ?`, now(), orderId); event(orderId, early ? 'Kurier am Abholort (früher als vereinbart)' : 'Kurier am Abholort');
-  notify(o.customer_id, { type: 'at_pickup', title: `${userName(auth.userId)} ist am Abholort`, body: early ? `Früher als vereinbart (${dayLabel(o.win_date)}, ${o.win_slot} Uhr). Passt das nicht, sag im Chat Bescheid.` : 'Der Verkäufer bestätigt die Abholung mit seinem Code.', link: { screen: 'customer/order', params: { id: orderId } } });
+  notify(o.customer_id, { type: 'at_pickup', title: `${userName(auth.userId)} ist am Abholort`, body: early ? `Früher als vereinbart (${dayLabel(o.win_date)}, ${o.win_slot} Uhr). Passt das nicht, sag im Chat Bescheid.` : easyView(o.customer_id) ? 'Die Person vor Ort bestätigt die Abholung mit dem Abholcode.' : 'Der Verkäufer bestätigt die Abholung mit seinem Code.', link: { screen: 'customer/order', params: { id: orderId } } });
   return getOrder(orderId);
 }
 
@@ -754,7 +757,7 @@ export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew:
   // Ab hier ist alles gespeichert
   const driver = rideDriverId(o);
   if (field === 'pickup') notify(o.customer_id, renew
-    ? { orderId, type: 'code_unlocked', title: 'Neuer Abholcode', body: `Für „${o.title}“ gibt es einen neuen Abholcode. Du findest ihn im Auftrag – gib ihn an den Verkäufer weiter. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true }
+    ? { orderId, type: 'code_unlocked', title: 'Neuer Abholcode', body: `Für „${o.title}“ gibt es einen neuen Abholcode. ${easyView(o.customer_id) ? 'Sie finden ihn im Auftrag. Geben Sie ihn der Person, bei der abgeholt wird.' : 'Du findest ihn im Auftrag – gib ihn an den Verkäufer weiter.'} Der alte Code gilt nicht mehr.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true }
     : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Abholcode wieder eingegeben werden.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   else notify(o.customer_id, renew
     ? { orderId, type: 'code_unlocked', title: 'Neuer Übergabe-Code', body: `Für „${o.title}“ gibt es einen neuen Übergabe-Code. Zeige ihn dem Kurier erst, wenn du deinen Gegenstand geprüft hast. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true }

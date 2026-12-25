@@ -35,7 +35,7 @@ export default function CaseDetail() {
       </>}
       {c.step === 4 && <Info>Dieser Fall ist abgeschlossen. Danke für deine Geduld!</Info>}
       <SectionHeader title="Deine Meldung" />
-      <Card padded style={{ gap: 4 }}><T w="bold">{c.type}</T><T>{c.description}</T></Card>
+      <Card padded style={{ gap: 4 }}><T w="bold">{c.type}</T><T raw>{c.description}</T></Card>
       {c.answer && <Card padded style={{ gap: 4 }}><T w="bold">Deine Antwort</T><T>{c.answer}</T></Card>}
       <SectionHeader title="Verlauf" />
       <View style={{ gap: 14 }}>{c.history.map((h, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 4 }} /><View><T w="medium" size={16}>{dmy(h.at)}, {hm(h.at)}</T><T size={16}>{h.text}</T></View></View>)}</View>

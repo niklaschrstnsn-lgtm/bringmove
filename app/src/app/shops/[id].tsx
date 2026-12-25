@@ -64,17 +64,17 @@ function ShopPage() {
           <Button label="Route" kind="outline" icon="pin" onPress={() => openRoute(s)} style={{ flex: 1 }} />
         </View>}
       {site && <Button label="Webseite ansehen" kind="outline" icon="monitor" onPress={() => openSite(site.slug)} />}
-      {s.about ? <T>{s.about}</T> : null}
+      {s.about ? <T raw>{s.about}</T> : null}
       <Tabs options={[{ value: 'items', label: 'Artikel' }, { value: 'news', label: 'Neues' }, { value: 'reviews', label: 'Bewertungen' }, { value: 'info', label: 'Info' }]} value={tab} onChange={setTab} />
 
       {tab === 'items' && s.offers.length > 0 && <View style={{ gap: 10 }}><T w="bold" size={17} color={C.navy}>Aktionen</T>
-        {s.offers.map((o, i) => <View key={o.id} style={{ gap: 2, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T w="semibold" color={C.navy} style={{ flex: 1 }}>{o.title}</T><T size={14} color={C.muted}>bis {dayShort(o.lastDay)}</T></View>{o.text ? <T size={14.5}>{o.text}</T> : null}</View>)}</View>}
+        {s.offers.map((o, i) => <View key={o.id} style={{ gap: 2, paddingTop: i ? 10 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T w="semibold" color={C.navy} style={{ flex: 1 }}>{o.title}</T><T size={14} color={C.muted}>bis {dayShort(o.lastDay)}</T></View>{o.text ? <T raw size={14.5}>{o.text}</T> : null}</View>)}</View>}
       {tab === 'items' && (s.articles.length ? byGroup(s.articles).map(([g, list], _, all) => <View key={g ?? ''} style={{ gap: 10 }}>
         {(g || all.length > 1) && <T w="bold" size={17} color={C.navy}>{g ?? 'Weitere Artikel'}</T>}
         <ArticleGrid items={list} onOpen={openItem} /></View>) : <Empty icon="tag" title="Noch keine Artikel" text="Dieser Laden hat noch nichts eingestellt." />)}
 
       {tab === 'news' && (s.posts.length ? s.posts.map((p, i) => <View key={p.id} style={{ gap: 8, paddingTop: i ? 14 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
-        <T size={13} color={C.muted}>{dmy(p.at)}</T><T>{p.text}</T>
+        <T size={13} color={C.muted}>{dmy(p.at)}</T><T raw>{p.text}</T>
         {p.image && <Image source={{ uri: p.image }} style={{ width: '100%', height: 200, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
       </View>) : <Empty icon="bell" title="Noch nichts Neues" text="Folge dem Laden, dann bekommst du seine Neuigkeiten als Mitteilung." />)}
 
@@ -84,8 +84,8 @@ function ShopPage() {
         {s.reviews.map(r => <View key={r.id} style={{ gap: 6, paddingTop: 14, borderTopWidth: 1, borderTopColor: C.line }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="semibold" color={C.navy}>{r.mine ? 'Deine Bewertung' : r.name}</T><T size={13} color={C.muted}>{dmy(r.at)}</T></View>
           <Stars value={r.stars} size={15} />
-          {r.comment ? <T>{r.comment}</T> : null}
-          {r.reply && <View style={{ borderLeftWidth: 2, borderLeftColor: C.lineStrong, paddingLeft: 12, gap: 2 }}><T w="semibold" size={14} color={C.navy}>Antwort von {s.name}</T><T size={14.5}>{r.reply}</T></View>}
+          {r.comment ? <T raw>{r.comment}</T> : null}
+          {r.reply && <View style={{ borderLeftWidth: 2, borderLeftColor: C.lineStrong, paddingLeft: 12, gap: 2 }}><T w="semibold" size={14} color={C.navy}>Antwort von {s.name}</T><T raw size={14.5}>{r.reply}</T></View>}
           <View style={{ flexDirection: 'row', gap: 18 }}>
             {s.mine && <LinkBtn label={r.reply ? 'Antwort ändern' : 'Antworten'} size={14} onPress={() => { setError(null); setText(r.reply ?? ''); setReply(r); }} />}
             {!r.mine && <LinkBtn label="Melden" size={14} color={C.muted} onPress={() => openReport(r)} />}
@@ -109,7 +109,7 @@ function ShopPage() {
       <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{item?.available && !s.mine && !biz && <Button label="Reservieren" onPress={() => openReserve(item)} />}{item?.available && deliverable(item) && <Button label="Liefern lassen" kind="outline" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
         {item?.image && <Image source={{ uri: item.image }} style={{ width: '100%', height: 240, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
         {item && <T w="bold" size={19} color={C.navy}>{priceText(item)}</T>}
-        {item?.description ? <T>{item.description}</T> : null}
+        {item?.description ? <T raw>{item.description}</T> : null}
         {item && !item.available && <T color={C.muted}>Gerade nicht da. Frag am besten direkt im Laden nach.</T>}
         <T size={13.5} color={C.muted}>Gekauft und bezahlt wird direkt beim Laden.{item && deliverable(item) ? ' Für eine Lieferung: Kläre den Kauf zuerst mit dem Laden, dann holt ein Kurier den Artikel dort ab.' : ''}{item && canDeliver && !deliverable(item) ? ` Lieferung ab ${String(s.rules.deliveryFrom).replace('.', ',')} €.` : ''}</T>
       </Sheet>

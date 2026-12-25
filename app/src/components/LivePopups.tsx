@@ -68,7 +68,7 @@ function PopupSheet({ n, id, onDone }: Popup & { onDone: () => void }) {
   return (
     <Sheet visible={visible} onClose={() => setOpen(false)} title={arrived ? 'Dein Kurier ist da' : 'Neue Direktbuchung'}
       actions={<><Button label={arrived ? 'Code zeigen' : 'Ansehen'} onPress={go} /><Button label="Später" kind="link" onPress={() => setOpen(false)} /></>}>
-      <T>{n.body}</T>
+      <T raw={n.type === 'message'}>{n.body}</T>
     </Sheet>
   );
 }

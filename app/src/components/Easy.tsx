@@ -15,11 +15,11 @@ export const PHOTO = {
 const card = () => ({ backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' as const });
 
 /** Kopf der Unterseiten: Zurück links, Titel mittig, Haus rechts */
-export function EasyHead({ title, onBack }: { title: string; onBack?: () => void }) {
+export function EasyHead({ title, onBack, onHome }: { title: string; onBack?: () => void; onHome?: () => void }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: C.page }}>
     <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/customer'))} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={28} color={C.navy} /></Pressable>
     <T accessibilityRole="header" w="bold" size={20} color={C.navy} center style={{ flex: 1 }}>{title}</T>
-    <Pressable onPress={() => router.navigate('/customer')} accessibilityRole="button" accessibilityLabel="Zum Start" style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Glyph name="home" size={27} color={C.navy} /></Pressable>
+    <Pressable onPress={onHome ?? (() => router.navigate('/customer'))} accessibilityRole="button" accessibilityLabel="Zum Start" style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Glyph name="home" size={27} color={C.navy} /></Pressable>
   </View>;
 }
 export const Round = ({ icon, size = 54 }: { icon: IconName; size?: number }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={size * 0.54} color="#fff" strokeWidth={2.2} /></View>;
@@ -45,6 +45,8 @@ export function PhotoRow({ title, photo, onPress }: { title: string; photo: Imag
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [...box, pressed && { opacity: 0.8 }]}>{body}</Pressable>
     : <View accessibilityLabel={`${title} – kommt bald`} style={box}>{body}</View>;
 }
+/** Noch nicht verfügbar: klein und ohne Foto, damit das Verfügbare oben steht */
+export const SoonList = ({ titles }: { titles: string[] }) => <View style={{ gap: 4, marginTop: 6 }}><T accessibilityRole="header" w="bold" size={17} color={C.navy}>Kommt bald</T>{titles.map(t => <View key={t} accessibilityLabel={`${t} – kommt bald`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 34 }}><Icon name="clock" size={20} color={C.muted} /><T size={15.5} color={C.muted}>{t}</T></View>)}</View>;
 /** Grüner Knopf „Ansehen“ */
 export const ViewBtn = ({ label = 'Ansehen', a11y, onPress }: { label?: string; a11y?: string; onPress: () => void }) => <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? label}
   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 50, paddingHorizontal: 20, borderRadius: 25, backgroundColor: C.green, opacity: pressed ? 0.85 : 1 })}><T w="bold" size={16.5} color="#fff">{label}</T><Icon name="right" size={20} color="#fff" strokeWidth={2.6} /></Pressable>;

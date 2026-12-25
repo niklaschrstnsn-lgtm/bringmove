@@ -5,13 +5,13 @@ import { ContactCheck } from '@/components/ContactCheck';
 import { ContractNotice } from '@/components/ContractNotice';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText } from '@/components/ui';
 import { Glyph, type IconName } from '@/components/Icon';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
 import { QuickTiles, QUICK, autoTitle, FURNITURE_SIZE, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
-import { C, R } from '@/lib/theme';
+import { C, R, easy } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import type { Shop } from '@/lib/shops';
@@ -192,7 +192,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsent] = useState(false), { width } = useWindowDimensions();
   useEffect(() => { if (!token) void saveDraft(r); }, [r, token, saveDraft]); // Gäste: Entwurf lokal sichern
 
   const set = (k: keyof Req) => (v: any) => setR(x => ({ ...x, [k]: v }));
@@ -314,13 +314,14 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   }
   const back = () => { if (step > 1) { setStep(step - 1); setShowErr(false); setNetErr(null); } else router.back(); };
 
+  const slim = width < (easy.on ? 400 : 350); // schmale Handys: Schritt-Namen dürfen sich nicht überlappen
   const Stepper = (
     <View style={{ flexDirection: 'row', marginTop: 4, marginBottom: 6 }}>
       {STEPS.map((l, k) => { const i = k + 1, on = i <= step; return <View key={l} style={{ flex: 1, alignItems: 'center', gap: 5 }}>
         {i > 1 && <View style={{ position: 'absolute', top: 15, right: '50%', marginRight: 21, left: '-50%', marginLeft: 21, height: 1, backgroundColor: on ? C.blue : C.lineStrong }} />}
         <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#F0F2F7' }}>
           {i < step ? <Icon name="check" size={14} color="#fff" strokeWidth={3} /> : <T w="semibold" size={13.5} color={on ? '#fff' : C.muted}>{i}</T>}
-        </View><T w={i === step ? 'semibold' : 'regular'} size={12.5} color={i === step ? C.blue : C.muted} accessible={false}>{l}</T></View>; })}
+        </View><T w={i === step ? 'semibold' : 'regular'} size={width < 350 && easy.on ? 9.5 : slim ? 11 : 12.5} color={i === step ? C.blue : C.muted} accessible={false} numberOfLines={1}>{l}</T></View>; })}
     </View>
   );
 

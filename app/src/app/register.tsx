@@ -16,8 +16,8 @@ import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { useFees } from '@/lib/fees';
 import { C, F } from '@/lib/theme';
-import { homePath, useSession } from '@/lib/session';
-import { ApiError, get, type Me } from '@/lib/api';
+import { homePath, queryClient, useSession } from '@/lib/session';
+import { ApiError, get, patch, type Me } from '@/lib/api';
 import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { useQuery } from '@tanstack/react-query';
@@ -50,14 +50,14 @@ function ShieldOk({ size = 40 }: { size?: number }) {
 }
 
 /** Eingabefeld als Karte: Symbol links, Platzhalter = Bezeichnung (klein darüber, sobald etwas drinsteht), Hinweis darunter, Auge bei Passwörtern */
-function RegField({ icon, label, hint, value, onChangeText, error, secure, keyboardType, autoCapitalize = 'none' }: {
-  icon: IconName; label: string; hint?: string; value: string; onChangeText: (v: string) => void; error?: string; secure?: boolean; keyboardType?: KeyboardTypeOptions; autoCapitalize?: 'none' | 'words';
+function RegField({ icon, label, hint, value, onChangeText, error, secure, keyboardType, autoCapitalize = 'none', half }: {
+  /** zwei Felder nebeneinander (Vorname, Nachname). Sonst nie flex: 1, sonst schrumpft das Feld und der Fehlertext liegt unter dem nächsten (Nachtest 25.12.2026) */ half?: boolean; icon: IconName; label: string; hint?: string; value: string; onChangeText: (v: string) => void; error?: string; secure?: boolean; keyboardType?: KeyboardTypeOptions; autoCapitalize?: 'none' | 'words';
 }) {
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false);
   const spot = useErrorSpot(!!error, 90);
   return (
-    <View ref={spot} style={{ gap: 5, flex: 1 }}>
+    <View ref={spot} testID={`feld-${label}`} style={[{ gap: 5 }, half && { flex: 1 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
         <Icon name={icon} size={23} color={C.blue} />
         <View style={{ flex: 1 }}>
@@ -127,7 +127,7 @@ export default function Register() {
   const [gs, setGs] = useState<GoogleSignup | null>(() => params.google ? takePendingGoogle() : null);
   const [kind, setKind] = useState<Kind>(shopDoor ? 'shop' : params.role === 'driver' || params.role === 'company' || params.role === 'shop' ? params.role : 'customer');
   const [f, setF] = useState({ companyName: '', legalForm: '', firstName: gs?.firstName ?? '', lastName: gs?.lastName ?? '', email: '', phone: '', password: '', password2: '' });
-  const [terms, setTerms] = useState(false);
+  const [terms, setTerms] = useState(false), [big, setBig] = useState(false); // big = große, einfache Ansicht (nur Kunden), steht danach am Konto
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ beta?: boolean; contactGate?: boolean; shopSignup?: boolean; shopOpen?: boolean }>('/meta'), staleTime: 3600_000 });
   const gate = !!meta.data?.contactGate; // E-Mail und Handynummer müssen vor dem ersten Öffnen der App bestätigt sein
   const beta = !!meta.data?.beta && !(kind === 'shop' && meta.data.shopOpen); // Geschäfte brauchen keinen Einladungscode mehr, sobald ihr Eingang offen ist
@@ -156,6 +156,8 @@ export default function Register() {
       const { companyName, legalForm, email, password, password2: _repeat, ...person } = f;
       const data = { ...person, ...(company ? { companyName, legalForm } : {}), role: kind, acceptTerms: terms, ...(betaCode.trim() ? { betaCode: betaCode.trim() } : {}) };
       const me = gs ? await (gs.provider === 'apple' ? apple : google)(gs.credential, data) : await register({ ...data, email, password });
+      // Nur eine Einstellung: Klappt sie nicht, ist das Konto trotzdem angelegt und der Schalter bleibt im Menü und im Profil
+      if (big && kind === 'customer') await patch<Me>('/me', { settings: { easy: true } }).then(next => queryClient.setQueryData(['me'], next)).catch(() => showToast({ title: 'Die große Ansicht ist noch aus', text: 'Du kannst sie im Menü einschalten.' }));
       const ready = kind === 'customer' && 'contactCheck' in me && me.contactCheck === false; // Demo ohne Bestätigung
       const gated = 'contactOpen' in me && !!me.contactOpen; // Eingangssperre sagt selbst, wie es weitergeht
       if (!gated) showToast({ title: 'Konto erstellt', text: shop ? 'Jetzt kannst du dein Geschäft einrichten.' : ready ? 'Du kannst jetzt Transporte anfragen.' : kind === 'customer' ? 'Bestätige noch deine Handynummer.' : company ? 'Jetzt noch die Daten deines Unternehmens einreichen.' : 'Jetzt noch deine Unterlagen einreichen.' });
@@ -234,8 +236,8 @@ export default function Register() {
           <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>
         </>}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <RegField icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
-          <RegField icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
+          <RegField half icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
+          <RegField half icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
         </View>
         {!gs && <RegField icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
           error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
@@ -277,6 +279,7 @@ export default function Register() {
         {beta && (codeOpen || betaCode
           ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
           : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
+        {kind === 'customer' && <Check on={big} onPress={() => setBig(!big)} label="Große, einfache Ansicht mit großer Schrift einschalten (jederzeit änderbar)" />}
         <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich möchte ein Konto bei BringMove und habe die Datenschutzerklärung gelesen.'} />
         {!termsLive && <T size={13} color={C.muted}>{direct ? '' : 'Zurzeit sind alle Zahlungen Testzahlungen: Es fließt kein echtes Geld. '}Unsere AGB folgen, dann bitten wir dich um deine Zustimmung.</T>}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 }}>

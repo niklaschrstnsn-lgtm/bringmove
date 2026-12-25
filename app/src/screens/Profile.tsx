@@ -6,17 +6,18 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useSession, marketPath, queryClient } from '@/lib/session';
+import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
 import { pickAndUpload, useAction } from '@/lib/hooks';
-import { del, patch, post, type Me } from '@/lib/api';
+import { del, post } from '@/lib/api';
 import { wantsEasy } from '@/lib/easy';
 import { floorLabel, money } from '@/lib/format';
 import { ContactCheck } from '@/components/ContactCheck';
 import { HintCard } from '@/components/HintCard';
 import { IdentityNotice } from '@/components/IdentityNotice';
+import { EasySheet } from '@/components/EasySwitch';
 import { AccountEnd } from '@/components/AccountEnd';
 import { leftOf } from '@/components/PrivateLimit';
 
@@ -77,15 +78,6 @@ export default function Profile() {
       </List>
     </>
   );
-  const toEasy = me ? !wantsEasy(me) : false;
-  /** Erst nach der Rückfrage umstellen; gespeichert am Konto, gilt deshalb auf jedem Gerät */
-  async function switchLook() {
-    setSheet(null);
-    const next = await run(() => patch<Me>('/me', { settings: { easy: toEasy } }));
-    if (!next) return;
-    router.navigate('/customer');
-    queryClient.setQueryData(['me'], next);
-  }
   async function changePhoto(source: 'camera' | 'library') {
     setSheet(null); setPhotoBusy(true);
     try {
@@ -166,11 +158,7 @@ export default function Profile() {
         </List>
       </>}
       {menu}
-      <Sheet visible={sheet === 'easy'} onClose={() => setSheet(null)} title={toEasy ? 'Sind Sie sicher?' : 'Zurück zur normalen Ansicht?'} actions={<>
-        <Button label={toEasy ? 'Ja, einschalten' : 'Ja, umstellen'} onPress={switchLook} /><Button label="Nein, so lassen" kind="link" onPress={() => setSheet(null)} /></>}>
-        <T>{toEasy ? 'Die App zeigt dann große Schrift, große Knöpfe und einfache Seiten. Ihre Aufträge und Nachrichten bleiben unverändert.' : 'Schrift und Seiten sehen dann wieder aus wie vorher. Ihre Aufträge und Nachrichten bleiben unverändert.'}</T>
-        <T>{toEasy ? 'Das bleibt für Ihr Konto gespeichert. Sie können es hier jederzeit wieder ausschalten.' : 'Sie können die einfache Ansicht hier jederzeit wieder einschalten.'}</T>
-      </Sheet>
+      <EasySheet visible={sheet === 'easy'} onClose={() => setSheet(null)} />
       <Sheet visible={sheet === 'avatar'} onClose={() => setSheet(null)} title="Profilbild" actions={<>
         <Button label="Foto aufnehmen" disabled={photoBusy} onPress={() => changePhoto('camera')} />
         <Button label="Aus Mediathek wählen" kind="outline" disabled={photoBusy} onPress={() => changePhoto('library')} />
