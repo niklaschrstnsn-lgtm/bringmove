@@ -143,7 +143,6 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await page.getByRole('checkbox', { name: /vor Ablauf der Widerrufsfrist/ }).filter({ visible: true }).click();
     await w.tippe('Buchung abschließen: Preisbestandteile, Vertragshinweis, Widerrufs-Häkchen (Testzahlung)', 'Tippen auf „Zahlungspflichtig buchen“', B(page, 'Zahlungspflichtig buchen'));
     await sieht(page, 'Bestätigt');
-    await w.tippe('Gebucht', 'Tippen auf „Kommode“', TXT(page, 'Kommode'));
     abholcode = await code(page, 'Abholcode für den Verkäufer');
     await w.bild('Auftrag gebucht: Kurier, Zeitfenster, Abholcode für den Verkäufer, Chat');
   });
@@ -155,6 +154,7 @@ test('Klickwege: Kunde, Kurier, Verkäufer und Käufer', async ({ page }) => {
     await login(page, kurier);
     await w.tippe('Start des Kuriers mit gebuchter Fahrt', 'Tippen auf „Lieferfahrt“', B(page, 'Lieferfahrt'));
     await w.tippe('Lieferfahrt: Abholort, Navigation, Chat', 'Tippen auf „Ich bin am Abholort“', B(page, 'Ich bin am Abholort'));
+    await w.tippe('Rückfrage, weil der Termin erst später ist', 'Tippen auf „Ja, ich bin schon da“', B(page, 'Ja, ich bin schon da'));
     await expect(page.getByLabel('6-stelliger Code').last()).toBeVisible();
     await page.getByLabel('6-stelliger Code').last().fill(abholcode);
     await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());

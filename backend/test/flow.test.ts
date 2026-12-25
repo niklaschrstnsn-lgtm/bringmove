@@ -93,7 +93,7 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('POST', `/orders/${oid}/delay/respond`, c, { accept: true }); assert.equal(r.body.window.slot, 'ab 12:30');
 
   // Abholung: falscher Code, dann richtig
-  await call('POST', `/orders/${oid}/arrive-pickup`, d);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d, { early: true });
   const p1 = await upload(d), p2 = await upload(d);
   r = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: '111111', photoIds: [p1, p2] });
   assert.equal(r.body.error, 'wrong_code'); assert.match(r.body.message, /Noch 2 Versuche/);
@@ -185,7 +185,7 @@ test('Verkäufer ohne Name und Handynummer: keine SMS, Kunde gibt den Abholcode 
   // Fahrer sieht, dass der Code über den Kunden kommt
   assert.equal((await call('GET', `/orders/${oid}`, d)).body.pickup.codeVia, 'customer');
   // Abholung klappt mit dem Code, den der Kunde weitergegeben hat
-  await call('POST', `/orders/${oid}/arrive-pickup`, d);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d, { early: true });
   const p = await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: acc.body.pickupCode, photoIds: [await upload(d), await upload(d)] });
   assert.equal(p.body.status, 'in_transit');
 });

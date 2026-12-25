@@ -35,8 +35,8 @@ export default function Offers() {
   if (!o.data) return <Screen header={<HeaderSub title="Kurierangebote" />}><Loading /></Screen>;
   const order = o.data, list = offers.data ?? [];
   const accept = async () => {
-    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`, { withdrawalConsent: true }), { title: 'Auftrag bestätigt', text: 'Du findest alle Details unter „Auftrag ansehen“.' });
-    setPick(null); setConsent(false); if (r) router.dismissTo('/customer');
+    const r = await run(() => post(`/orders/${id}/offers/${pick!.id}/accept`, { withdrawalConsent: true }), { title: 'Auftrag bestätigt', text: 'Hier findest du alle Details und deinen nächsten Schritt.' });
+    setPick(null); setConsent(false); if (r) { router.dismissTo('/customer'); router.push(`/customer/order/${id}`); }
   };
   return (
     <Screen header={<HeaderSub title="Kurierangebote" />}>

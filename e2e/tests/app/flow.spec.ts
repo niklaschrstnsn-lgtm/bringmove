@@ -43,10 +43,9 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await expect(page.getByText(/ausschließlich direkt zwischen Auftraggeber und Kurier zustande/).filter({ visible: true }).last()).toBeVisible();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(page.getByText('Bestätigt').first()).toBeVisible();
+  await expect(page.getByText('Bestätigt').filter({ visible: true }).first()).toBeVisible();
 
   // Kunde: Abholcode für den Verkäufer (ohne Verkäufer-Handynummer zeigt die App den Code)
-  await page.getByText('Kommode', { exact: true }).last().click();
   await expect(page.getByText('1 Helfer zum Tragen', { exact: false }).first()).toBeVisible();
   const pickupCode = await readCode(page, 'Abholcode für den Verkäufer');
   await back(page);
@@ -56,6 +55,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Abholort').click();
+  await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen
   await handover(page, pickupCode, 'Abholung bestätigen');
   await expect(page.getByText(/Abholung bestätigt/).filter({ visible: true }).first()).toBeVisible();
   // Live-Standort: aus, bis der Kurier ihn für diesen Auftrag einschaltet; beenden geht jederzeit

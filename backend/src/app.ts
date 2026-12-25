@@ -27,7 +27,8 @@ import { licenseFrom, courierStatus, withoutTrade, saveTradeFromOnboarding, uplo
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, plateFrom, money } from './domain.ts';
+import { birthDateProblem, plateFormat, realDate } from './regeln.ts';
 import { hashPassword, verifyPassword, createSession, signToken, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
@@ -189,7 +190,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const phone = b.phone ? normPhone(String(b.phone)) : null;
     tx(() => {
       run('INSERT INTO users (id, role, email, password_hash, first_name, last_name, phone, birth_date, terms_accepted_at, terms_version, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-        uid, role, opts.email, opts.passwordHash, opts.firstName, opts.lastName, phone, str(b, 'birthDate', { optional: true, max: 10 }) || null, now(), termsStamp(), now());
+        uid, role, opts.email, opts.passwordHash, opts.firstName, opts.lastName, phone, realDate(str(b, 'birthDate', { optional: true, max: 10 }) || '') ? String(b.birthDate).trim() : null, now(), termsStamp(), now());
       if (opts.googleSub) run('UPDATE users SET google_sub = ?, email_verified = 1 WHERE id = ?', opts.googleSub, uid);
       if (opts.appleSub) run('UPDATE users SET apple_sub = ?, email_verified = 1 WHERE id = ?', opts.appleSub, uid);
       if (role === 'driver') run(`INSERT INTO drivers (user_id, verification, account_type) VALUES (?, 'incomplete', ?)`, uid, kind === 'company' ? 'company' : 'individual');
@@ -548,10 +549,9 @@ export async function buildApp(): Promise<FastifyInstance> {
       if (b.company) saveCompanyDetails(a.userId, b.company);
       if (!one('SELECT submitted_at FROM companies WHERE user_id = ?', a.userId)?.submitted_at) fail(400, 'company', 'Bitte gib zuerst die Daten deines Unternehmens an.');
     }
-    if (!/^\d\d\.\d\d\.\d{4}$/.test(str(b, 'birthDate'))) fail(400, 'validation', 'Geburtsdatum im Format TT.MM.JJJJ angeben.');
-    const [dd, mm, yy] = b.birthDate.split('.').map(Number);
-    if ((Date.now() - new Date(yy, mm - 1, dd).getTime()) / (365.25 * 86400_000) < 18) fail(400, 'too_young', 'Du musst mindestens 18 Jahre alt sein.');
-    for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', pid, a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
+    const birthDate = str(b, 'birthDate'), wrong = birthDateProblem(birthDate, berlinDate()); // gleiche Regel wie in der App (regeln.ts)
+    if (wrong) fail(400, wrong.code, wrong.text);
+    for (const pid of [...(b.idPhotoIds ?? []), b.selfiePhotoId]) one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', String(pid ?? ''), a.userId) ?? fail(400, 'photos', 'Bitte lade Ausweis (2 Fotos) und Selfie hoch.');
     if ((b.idPhotoIds ?? []).length < 2) fail(400, 'photos', 'Bitte fotografiere Vorder- und Rückseite deines Ausweises.');
     // Transportarten: Auto braucht die Bestätigung zum Führerschein (trade.ts), Fahrzeug und Kennzeichen; Fahrrad und zu Fuß nur Ausweis + Selfie
     const modes = b.modes == null ? ['car'] as Mode[] : modesFrom(b.modes);
@@ -559,13 +559,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     const license = car ? licenseFrom(a.userId, b) : null;
     if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b, modes);
     const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
-    const plate0 = car ? str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase() : null;
+    const plate0 = car ? plateFrom(b, 'vehiclePlate') : null;
     const status = kycProvider().start(a.userId).status;
     tx(() => {
       addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie');
       license?.save(d.account_type === 'individual' ? courierStatus(b.trade)! : 'commercial');
     });
-    run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), b.birthDate, a.userId);
+    run('UPDATE users SET first_name = ?, last_name = ?, birth_date = ? WHERE id = ?', str(b, 'firstName', { max: 60 }), str(b, 'lastName', { max: 60 }), birthDate, a.userId);
     run(`UPDATE drivers SET verification = ?, verified_at = ?, reject_reason = NULL, selfie_status = 'ok', last_selfie_at = ?, vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?, modes = ? WHERE user_id = ?`,
       status, status === 'verified' ? now() : null, now(), veh.type, veh.model, veh.custom, plate0, veh.area, modes.join(','), a.userId);
     return me(a.userId, a.role);
@@ -593,8 +593,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
     if (!driverModes(d).includes('car')) fail(409, 'no_car', 'Du bist ohne Auto unterwegs. Ein Auto fügst du unter „Transportarten“ hinzu.');
     const veh = vehicleFromBody(b, { model: 'model', custom: 'custom', type: 'type', area: 'area' });
-    const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
-    const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
+    const plate = plateFrom(b, 'plate'), oldPlate = plateFormat(d.vehicle_plate ?? '') ?? d.vehicle_plate; // andere Schreibweise ist keine Änderung
+    const recheck = veh.type !== d.vehicle_type || plate !== oldPlate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
     if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du Fahrzeugdaten nicht ändern.');
     O.assertRidesFit(a.userId, { vehicle_type: veh.type, vehicle_model: veh.model ?? null, vehicle_custom: veh.custom ?? null, vehicle_area: veh.area ?? null });
     run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
@@ -614,7 +614,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (addsCar) {
       if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du das nicht ändern.');
       const license = licenseFrom(a.userId, b);
-      const veh = vehicleFromBody(b); const plate = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
+      const veh = vehicleFromBody(b); const plate = plateFrom(b, 'vehiclePlate');
       tx(() => license.save(courierStatus(tradeOfDriver(a.userId)) ?? 'commercial'));
       run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${d.verification === 'verified' && !config.autoApproveDrivers ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`,
         veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
@@ -632,7 +632,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
     app.post(`/api/orders/:oid/${path}`, async req => { const a = requireAuth(req, 'driver'); return O.orderView(fn(a, (req.params as any).oid, B(req)), a); });
-  rideAction('arrive-pickup', (a, o) => O.arrivePickup(a, o));
+  rideAction('arrive-pickup', (a, o, b) => O.arrivePickup(a, o, b));
   rideAction('confirm-pickup', (a, o, b) => O.confirmPickup(a, o, b));
   rideAction('arrive-dropoff', (a, o) => O.arriveDropoff(a, o));
   rideAction('confirm-delivery', (a, o, b) => O.confirmDelivery(a, o, b));

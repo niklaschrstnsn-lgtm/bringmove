@@ -224,9 +224,9 @@ test('Auto entfernt oder gewechselt: Festpreis pausiert, unpassende Angebote ent
   const [sofaOffer] = await offers(sofa.id);
 
   // Nur Kennzeichen: nichts pausiert. Kleinwagen statt Transporter: Auto-Angebot pausiert, Sofa-Angebot weg, Rad bleibt
-  assert.equal((await call('PATCH', '/driver/vehicle', t, { type: 'Transporter', plate: 'DA-NEU 1' })).body.pausedListings, 0);
+  assert.equal((await call('PATCH', '/driver/vehicle', t, { type: 'Transporter', plate: 'DA-NE 1' })).body.pausedListings, 0);
   assert.equal((await call('POST', `/orders/${sofa.id}/offers/${sofaOffer.id}/accept`, c.token, { withdrawalConsent: true })).body.error, 'driver_check');
-  assert.equal((await call('PATCH', '/driver/vehicle', t, { type: 'Kleinwagen', plate: 'DA-NEU 1' })).body.pausedListings, 1);
+  assert.equal((await call('PATCH', '/driver/vehicle', t, { type: 'Kleinwagen', plate: 'DA-NE 1' })).body.pausedListings, 1);
   assert.deepEqual([(await view(car.id)).active, (await view(car.id)).pausedReason, (await view(bike.id)).active], [false, 'vehicle', true]);
   assert.equal((await offers(sofa.id)).length, 0); assert.equal((await offers(box.id)).length, 1);
   assert.ok((await call('GET', '/notifications', t)).body.some((n: any) => n.type === 'listing_paused'));

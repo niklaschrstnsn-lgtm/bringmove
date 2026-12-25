@@ -56,13 +56,13 @@ test('Direkt bezahlen: Kunde sieht nur den Lieferpreis, Kurier bestätigt das Ge
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
   await expect(text(page, 'Bestätigt')).toBeVisible();
-  await page.getByText('Kommode', { exact: true }).last().click();
   const pickup = await readCode(page, 'Abholcode für den Verkäufer');
   await back(page); await logout(page);
 
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Abholort').click();
+  await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen
   await handover(page, pickup, 'Abholung bestätigen');
   await btn(page, 'Ich bin am Lieferort').click();
   await expect(text(page, /Lass dir zuerst .* geben \(Bar oder PayPal\)/)).toBeVisible();

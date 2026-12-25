@@ -1,12 +1,21 @@
 /* Fahrzeug wählen: Marke → Modell aus dem Katalog, oder „Anderes Fahrzeug“ mit freiem Namen */
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { Field, Icon, Loading, Select, Soft, T } from './ui';
 import { C } from '@/lib/theme';
 import { get, type VehicleCatalog } from '@/lib/api';
+import { plateFormat, PLATE_TEXT } from '@/lib/regeln';
 
 export type VehicleValue = { model: string; custom: string; type: string; area: string };
 const OTHER = 'other';
+/** Kennzeichen-Feld: Der Hinweis kommt erst, wenn kurz nichts mehr getippt wird */
+export function PlateField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setSettled(value), 900); return () => clearTimeout(t); }, [value]);
+  const wrong = !!value.trim() && settled === value && !plateFormat(value);
+  return <Field icon="id" label="Kennzeichen" value={value} onChangeText={onChange} autoCapitalize="none" placeholder="z. B. DA-AB 123" error={wrong ? PLATE_TEXT : undefined} />;
+}
 const FITS: Record<string, string> = { S: 'Kleinteile und Kartons', M: 'bis Stuhl, Sessel, kleine Möbel', L: 'auch große Stücke wie eine Waschmaschine' };
 
 export function VehiclePicker({ value, onChange }: { value: VehicleValue; onChange: (v: VehicleValue) => void }) {

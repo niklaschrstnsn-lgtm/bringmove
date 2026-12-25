@@ -51,6 +51,11 @@ export function noteCancellation(o: Row, uid: string, role: 'customer' | 'driver
     `${list.length} Stornos in ${CANCEL_DAYS} Tagen${same > 1 ? `, davon ${same} mit derselben Person` : ''}:\n${list.map(c => `${c.order_id} · ${c.title}`).join('\n')}`);
 }
 
+/* ---------- Unklare Gegenstände ---------- */
+/** Die Bezeichnung einer Anfrage ist unklar („Messer“) und der Kunde hat nichts bestätigt (z. B. ältere App): Das Team sieht es sich an */
+export const unclearItem = (uid: string, orderId: string, names: string[]) =>
+  autoReport(uid, AUTO_REASONS.cancels, `Automatisch erkannt: Gegenstand bitte ansehen (${orderId})`, `Bezeichnung: ${names.join(', ')}\nDie Anfrage ist veröffentlicht. Ist der Gegenstand nicht erlaubt, bitte die Anfrage stornieren.`);
+
 /* ---------- Doppelte Kurierkonten ---------- */
 const personKey = (u: Row) => hashCode(`person:${`${u.first_name} ${u.last_name}`.trim().toLowerCase().replace(/\s+/g, ' ')}:${u.birth_date}`);
 const phoneKey = (phone: string) => hashCode('suspended:' + phone);

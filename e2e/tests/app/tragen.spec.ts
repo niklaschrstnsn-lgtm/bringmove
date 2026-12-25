@@ -50,8 +50,7 @@ test('Kurier sagt, ob er trägt, Kunde sieht es vor und nach der Buchung; Kurier
   await expect(seen('Trägt bis in die Wohnung').last()).toBeVisible();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(page.getByText('Bestätigt').first()).toBeVisible();
-  await page.getByText('Waschmaschine', { exact: true }).last().click();
+  await expect(page.getByText('Bestätigt').filter({ visible: true }).first()).toBeVisible();
   await expect(seen(/Vereinbart: Trägt bis in die Wohnung/).last()).toBeVisible();
   await seen(/Vereinbart: Trägt bis in die Wohnung/).last().scrollIntoViewIfNeeded();
   // BILD kunde-auftrag

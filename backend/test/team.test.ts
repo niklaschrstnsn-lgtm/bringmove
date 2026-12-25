@@ -110,7 +110,7 @@ test('Team: Unternehmen lädt Fahrer ein, nimmt pro Fahrer eine Fahrt im selben 
   assert.equal((await call('POST', `/orders/${a.id}/driver-cancel`, emp.token, { reason: 'Krank' })).status >= 400, true, 'Teamfahrer storniert nicht');
 
   // Teamfahrer holt ab
-  assert.equal((await call('POST', `/orders/${a.id}/arrive-pickup`, emp.token)).status, 200);
+  assert.equal((await call('POST', `/orders/${a.id}/arrive-pickup`, emp.token, { early: true })).status, 200);
   const code = co.pickupCode;
   const r = await call('POST', `/orders/${a.id}/confirm-pickup`, emp.token, { code, photoIds: [await upload(emp.token), await upload(emp.token)] });
   assert.equal(r.status, 200, JSON.stringify(r.body));

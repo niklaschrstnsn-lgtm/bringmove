@@ -39,7 +39,7 @@ async function setup(page: Page) {
     const offer = (await R('GET', `/orders/${o.id}/offers`, c.token))[0];
     const conf = await R('POST', `/orders/${o.id}/offers/${offer.id}/accept`, c.token, { withdrawalConsent: true });
     const db = (globalThis as any).__BM_DB;
-    await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, {});
+    await R('POST', `/orders/${o.id}/arrive-pickup`, d.token, { early: true });
     await R('POST', `/orders/${o.id}/confirm-pickup`, d.token, { code: conf.pickupCode, photoIds: [await up(d.token), await up(d.token)] });
     await R('POST', `/orders/${o.id}/arrive-dropoff`, d.token, {});
     const { deliveryCode } = await R('POST', `/orders/${o.id}/reveal-code`, c.token, {});

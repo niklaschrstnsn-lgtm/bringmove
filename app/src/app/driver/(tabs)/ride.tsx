@@ -14,6 +14,7 @@ import { hm, money, carryShort, carryLong, isoDate, nb } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
 import { DRIVER_REASONS } from '@/lib/reasons';
 import { withAgreed } from '@/components/CarryPledge';
+import { ArrivePickup } from '@/components/ArrivePickup';
 import { CustomerCard } from '@/components/CustomerCard';
 
 export default function Ride() {
@@ -56,7 +57,7 @@ export default function Ride() {
         {delayInfo && <Info tone={r.delay?.status === 'declined' ? 'grey' : 'blue'}>{delayInfo}</Info>}
         {r.issue && !r.issue.resolved && <Info icon="alert">{`Problem gemeldet: ${r.issue.label}. Der Kunde wählt einen neuen Termin${r.issue.stage === 'pickup' ? ' oder storniert' : ''} – du wirst benachrichtigt.`}</Info>}
         <Card>
-          <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}><IconFill name="pin" size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Abholung</T><T>{r.pickup.street},{'\n'}{r.pickup.zip} {r.pickup.district}</T>{(r.pickup.sellerName || r.pickup.sellerPhone) && <T size={13} color={C.muted}>Verkäufer: {[r.pickup.sellerName && `Klingel: ${r.pickup.sellerName}`, r.pickup.sellerPhone].filter(Boolean).join(' · ')}</T>}{r.pickup.codeVia === 'customer' && <T size={13} color={C.muted}>Den Abholcode hat der Verkäufer vom Kunden bekommen. Fragen klärst du mit dem Kunden im Chat.</T>}</View></View>
+          <View style={{ flexDirection: 'row', gap: 12, padding: 14 }}><IconFill name="pin" size={24} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Abholung</T><T>{r.pickup.street},{'\n'}{r.pickup.zip} {r.pickup.district}</T>{(r.pickup.sellerName || r.pickup.sellerPhone) && <T size={13} color={C.muted}>Verkäufer: {[r.pickup.sellerName && `Klingel: ${r.pickup.sellerName}`, r.pickup.sellerPhone].filter(Boolean).join(' · ')}</T>}{r.pickup.codeVia === 'customer' && <T size={13} color={C.muted}>Der Verkäufer bekommt den Abholcode vom Kunden. Fragen klärst du mit dem Kunden im Chat.</T>}</View></View>
           {(!!carryShort(r.carry) || r.carryAgreed) && <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><Info icon="alert">{withAgreed(carryLong(r.carry), r.carryAgreed)}</Info></View>}
           {r.assembly && <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><Info icon="alert">{`${r.assembly.label} – Werkzeug mitbringen.`}</Info></View>}
           {r.items && <View style={{ padding: 14, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}><T w="bold" size={16} color={C.navy}>{`Gegenstände (${r.items.pieces} Teile)`}</T>
@@ -64,7 +65,7 @@ export default function Ride() {
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
         {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Rückfrage beim Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}
-        {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><Button label="Ich bin am Abholort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-pickup`))) router.push(`/driver/pickup/${r.id}`); }} /></>
+        {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><ArrivePickup order={r} kind="outline" onDone={() => router.push(`/driver/pickup/${r.id}`)} /></>
           : <Button label="Abholung bestätigen" onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
         <CustomerCard orderId={r.id} />
         {payInfo}{chat}{actions}

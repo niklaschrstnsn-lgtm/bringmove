@@ -3,18 +3,18 @@ import { DetailRows } from '@/components/RequestDetails';
 import { LiveBadge } from '@/components/LiveShare';
 import { useState } from 'react';
 import { vehicleText } from '@/components/Modes';
-import { Linking, Share, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PriceBreakdown, ReportButton } from '@/components/Legal';
 import { TipCard } from '@/components/Tip';
 import { useFees } from '@/lib/fees';
 import { CancelSheet } from '@/components/CancelSheet';
-import { Avatar, Button, Card, Chip, CodeShow, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
+import { Avatar, Button, Card, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
-import { useSession } from '@/lib/session';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
+import { PickupCodeCard, PickupCodeTask, useCodeToSend } from '@/components/PickupCode';
 
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
 
@@ -22,21 +22,13 @@ export default function OrderDetail() {
   const fees = useFees();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
-  const { showToast } = useSession();
+  const codeToSend = useCodeToSend();
   const [cancel, setCancel] = useState(false);
   if (!q.data) return <Screen header={<HeaderSub title="Auftrag" />}><Loading /></Screen>;
   const o = q.data, d = o.driver;
   const ride = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'].includes(o.status);
   const chat = () => router.push(`/chat/${encodeURIComponent(o.thread!)}`);
-  // Verkäufer ohne Handynummer: Kunde schickt den Abholcode selbst (Teilen-Menü, im Browser notfalls Zwischenablage)
-  const shareCode = async () => {
-    const msg = `Hallo! ${d ? firstName(d.name) : 'Der Kurier'} von BringMove holt „${o.title}“ ab (${o.window.label}). Bitte nenne ihm bei der Übergabe diesen Abholcode: ${o.pickupCode}`;
-    try { await Share.share({ message: msg }); }
-    catch {
-      try { await (globalThis as any).navigator?.clipboard?.writeText(msg); showToast({ title: 'Nachricht kopiert', text: 'Füge sie im Chat mit dem Verkäufer ein.' }); }
-      catch { showToast({ title: 'Teilen nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` }); }
-    }
-  };
+  const sendCode = codeToSend(o); // Verkäufer ohne Handynummer: Kunde schickt den Abholcode selbst
   return (
     <Screen header={<HeaderSub title="Auftrag" />}>
       {o.delay?.status === 'pending' && d && <Task icon="clock" title={`${d.name} verspätet sich`} text={`Neue Ankunftszeit: ${o.delay.time} Uhr statt ${o.window.slot} Uhr`}><Button label="Antworten" onPress={() => router.push(`/customer/delay/${o.id}`)} style={{ marginTop: 8 }} /></Task>}
@@ -44,6 +36,7 @@ export default function OrderDetail() {
         text={`${o.issue.label}${o.issue.note ? ` – ${o.issue.note}` : ''}. ${o.issue.stage === 'pickup' ? 'Wähle einen neuen Termin oder storniere kostenlos.' : 'Wähle einen neuen Liefertermin.'}`}>
         <Button label="Neuen Termin wählen" onPress={() => router.push(`/customer/reschedule/${o.id}`)} style={{ marginTop: 8 }} />
         {o.issue.stage === 'pickup' && <LinkBtn label="Kostenlos stornieren" color={C.red} onPress={() => setCancel(true)} />}</Task>}
+      {sendCode && <PickupCodeTask o={o} />}
       {IDX[o.status] != null && <Card padded><StatusSteps labels={['Bestätigt', 'Abholung', 'Unterwegs', 'Zustellung']} current={IDX[o.status]} /></Card>}
       {o.status === 'open' && o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label="Direktbuchung · Warte auf Bestätigung" tone="blue" dot />
         <T>{o.direct.driver?.company ?? o.direct.driver?.name} bestätigt deine Buchung (Gesamtpreis <T w="bold">{money(o.direct.price)}</T>, „{o.direct.listingTitle}“). Du wirst benachrichtigt.</T>
@@ -77,9 +70,7 @@ export default function OrderDetail() {
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
         {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
       </List>
-      {o.pickupCode && d && <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode} />{o.pickup.codeVia === 'customer'
-        ? <><T size={13.5}>Schick diesen Code dem Verkäufer, z. B. im Kleinanzeigen-Chat. Er nennt ihn {firstName(d.name)} bei der Übergabe.</T><Button label="Code an Verkäufer schicken" kind="outline" onPress={shareCode} /></>
-        : <T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName || 'den Verkäufer'} gesendet. {firstName(d.name)} braucht ihn bei der Abholung.</T>}</Card>}
+      {o.pickupCode && d && !sendCode && <PickupCodeCard o={o} />}
       {ride && d && (o.status === 'at_dropoff'
         ? <Card padded style={{ gap: 8 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${o.id}`)} /></Card>
         : <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="lock" size={22} color={C.muted} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><T size={13} color={C.muted}>Wird freigegeben, sobald {firstName(d.name)} am Lieferort ist.</T></View></Card>)}

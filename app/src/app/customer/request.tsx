@@ -26,7 +26,10 @@ import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
 import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
-const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;
+import { ASK_ITEM, forbiddenItem, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
+
+/** Unklare Bezeichnung („Messer“): Frage, die der Kunde bestätigt. Transport aus Kauf: schon im Marktplatz geprüft */
+const askItem = (r: Req) => { if (r.purchaseId) return null; const asks = (r.multi ? (r.items ?? []).map(i => i.name) : [r.title]).map(itemRule).flatMap(i => i?.kind === 'ask' ? [ASK_ITEM[i.group]] : []); return [...new Set(asks)].join(' ') || null; };
 
 function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl: { pickup?: Place; drop?: Place }) {
   const e: Record<string, string> = {};
@@ -35,15 +38,16 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
     // Mehrere Gegenstände: jede Position braucht eine Bezeichnung (Fehler je Position: item0, item1 …)
     (r.items ?? []).forEach((it, i) => {
       if (it.name.trim().length < 3) e['item' + i] = 'Bitte gib eine Bezeichnung ein.';
-      else if (PROHIBITED.test(it.name)) e['item' + i] = 'Dieser Gegenstand darf nicht transportiert werden.';
+      else if (forbiddenItem(it.name)) e['item' + i] = FORBIDDEN_TEXT;
     });
     if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
   } else if (step === 1 && !r.purchaseId) {
     if (r.title.trim().length < 3) e.title = 'Bitte gib eine Bezeichnung ein.';
-    else if (PROHIBITED.test(r.title)) e.title = 'Dieser Gegenstand darf nicht transportiert werden.';
+    else if (forbiddenItem(r.title)) e.title = FORBIDDEN_TEXT;
     if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
     if (!r.size) e.size = 'Bitte wähle eine Größe.';
   }
+  if (step === 1 && askItem(r) && r.itemOk !== askItem(r) && !Object.keys(e).some(k => k === 'title' || k.startsWith('item'))) e.itemOk = 'Bitte bestätige das, damit wir den Gegenstand annehmen können.';
   if (step === 1) {
     const v = Number(r.value.replace(',', '.'));
     if (r.value.trim() && !(v >= 0)) e.value = 'Bitte prüfe den Warenwert.';
@@ -178,6 +182,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   const tooMuch = !!listing?.limits && !!estimate.data?.modes && !estimate.data.modes.includes(listing.mode);
   const [step, setStep] = useState(saved ? Math.min(saved.step, oldTime ? 3 : 4) : step0);
   const [showErr, setShowErr] = useState(false);
+  const [errorTick, setErrorTick] = useState(0); // jedes „Weiter“ mit Fehler springt zum ersten fehlerhaften Feld
   const [netErr, setNetErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -259,7 +264,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
 
   async function next() {
     const e = errorsFor(r, step, slotsOn, zipPlaces);
-    if (Object.keys(e).length) { setShowErr(true); return; }
+    if (Object.keys(e).length) { setShowErr(true); setErrorTick(n => n + 1); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
@@ -299,7 +304,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name} · {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, {SIZE_SHORT[listing.maxSize]}.</T>{listing.mode !== 'car' && <T w="semibold" size={14} color={C.navy}>{comesWith(listing)}</T>}</Soft>;
   return (
-    <Screen key={step} header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
+    <Screen key={step} errorTick={errorTick} header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
         <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
@@ -319,6 +324,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         </More>
         {r.multi ? <ItemsEditor items={r.items ?? []} onChange={setItems} maxSize={listing?.maxSize} errors={itemErrs} />
           : <Field label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Sofa, Schrank, Kühlschrank …" error={errs.title} />}
+        {!!askItem(r) && <View style={{ gap: 4 }}><Check on={r.itemOk === askItem(r)} onPress={() => setR(x => ({ ...x, itemOk: x.itemOk === askItem(x) ? undefined : askItem(x)! }))} label={askItem(r)!} /><ErrorText>{errs.itemOk}</ErrorText></View>}
         {!r.multi && kind !== 'moebel' && <QuickTiles maxSize={listing?.maxSize} title={r.title} onPick={pickQuick} />}
         {kind !== 'moebel' && <><Label>Kategorie</Label>
         <TileChoice small value={r.category} onChange={setCategory} options={CATEGORIES.map(c => ({ value: c, label: c, icon: CAT_ICON[c] ?? 'box', a11y: `Kategorie ${c}` }))} />

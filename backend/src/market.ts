@@ -37,6 +37,7 @@ import { payOut, payeeOf } from './sellerpay.ts';
 import { WEIGHTS } from './adlink.ts';
 import { provider } from './payments.ts';
 import { avatarUrlOf, bioOf, trustOf } from './profile.ts';
+import { itemRule, itemWords } from './regeln.ts';
 import { byTriage, reportLabel, triageOf, worstTriage } from './moderation.ts';
 
 export const MARKET_CATEGORIES = [
@@ -114,8 +115,11 @@ export const PAY_HOURS = 48;            // Plattformzahlung: so lange hat der K�
 const EXPIRY_NOTICE_DAYS = 3;           // Erinnerung vor Ablauf eines Inserats
 const DAY = 86400_000;
 
-/* Verbotene Artikel im Marktplatz (Startliste, Freigabe durch den Eigentümer: H-17). Keine Nicht-ASCII-Zeichen im Regex (Browser-Demo). */
-const MARKET_PROHIBITED = /(waffe|munition|schreckschuss|messer.?set.?kampf|drogen|cannabis|betäubungsmittel|medikament|rezeptpflichtig|feuerwerk|böller|pyrotechnik|zigarette|tabak|alkohol|schnaps|lebende?s? tier|welpe|kätzchen|gefälscht|fälschung|replika|ausweis|führerschein|gutschein.?code|account|konto zu verkaufen)/i;
+/* Verbotene Artikel im Marktplatz (Startliste, Freigabe durch den Eigentümer: H-17): die gemeinsame Regel aus regeln.ts
+ * (ganze Wörter, „Waffeleisen“ ist erlaubt) und dazu, was nur beim Verkaufen verboten ist. */
+const SALE_ALWAYS = /^(betäubungsmittel|rezeptpflichtige?[nrs]?|replikas?|gutscheincodes?)$|fälschung|gefälscht/;
+const SALE_WORDS = /^(e?zigaretten?|zigarren?|tabak|schnaps|schnäpse|alkohol|spirituosen|wodka|whisky|whiskey|(personal|studenten|schwerbehinderten|blanko)?ausweise?|(führer|blankoführer)scheine?|accounts?)$|(tabak|schnaps)$/;
+const SALE_PHRASE = /(^| )(konto zu verkaufen|gutschein code|lebende?s? tiere?)( |$)/;
 /* Kontaktdaten/Links im Text → Prüfung (Schutz vor Betrug außerhalb der Plattform) */
 const CONTACT_PATTERNS: [RegExp, string][] = [
   [/(\+|00)\d[\d\s/-]{7,}\d|\b0\d{2,4}[\s/-]?\d{3,}[\s/-]?\d{2,}\b/, 'Telefonnummer im Text'],
@@ -167,10 +171,15 @@ function requirePhone(uid: string, what: string) {
 }
 function event(pid: string, text: string) { run('INSERT INTO purchase_events (purchase_id, text, created_at) VALUES (?,?,?)', pid, text, now()); }
 
-/** Verbotene Artikel → abgelehnt; Kontaktdaten/Links → Prüfung durch das Team (Grund wird gespeichert) */
+/** Verbotene Artikel → abgelehnt; unklare Artikel, Kontaktdaten und Links → Prüfung durch das Team (Grund wird gespeichert) */
 export function riskCheck(title: string, description: string | null): string | null {
   const text = `${title}\n${description ?? ''}`;
-  if (MARKET_PROHIBITED.test(text)) fail(400, 'prohibited', 'Dieser Artikel darf auf BringMove nicht angeboten werden. Bitte sieh dir die erlaubten Artikel in der Hilfe an.');
+  const inTitle = itemRule(title), inText = itemRule(description ?? ''), words = itemWords(text), list = words.split(' ');
+  // In der Beschreibung zählen Tiere und Essen nicht: „Nichtraucherhaushalt, ein Hund“ ist kein Angebot
+  const textBlock = inText?.kind === 'block' && !['animal', 'food'].includes(inText.group);
+  if (inTitle?.kind === 'block' || textBlock || list.some(w => SALE_ALWAYS.test(w) || /^(welpen?|kätzchen)$/.test(w)) || SALE_PHRASE.test(words) || itemWords(title).split(' ').some(w => SALE_WORDS.test(w)))
+    fail(400, 'prohibited', 'Dieser Artikel darf auf BringMove nicht angeboten werden. Bitte sieh dir die erlaubten Artikel in der Hilfe an.');
+  if (inTitle || list.some(w => SALE_WORDS.test(w))) return 'Artikel bitte ansehen: könnte nicht erlaubt sein'; // unklar („Messer“, „Abholung mit Ausweis“)
   for (const [re, reason] of CONTACT_PATTERNS) if (re.test(text)) return reason;
   return null;
 }

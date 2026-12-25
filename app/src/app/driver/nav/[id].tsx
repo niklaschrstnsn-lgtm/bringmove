@@ -2,6 +2,7 @@ import { Linking, Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, HeaderSub, Loading, MapSvg, Screen, T } from '@/components/ui';
+import { ArrivePickup } from '@/components/ArrivePickup';
 import { LiveMap } from '@/components/LiveMap';
 import { LiveShareCard } from '@/components/LiveShare';
 import { C } from '@/lib/theme';
@@ -20,7 +21,7 @@ export default function Nav() {
   const m = o.mode === 'foot' ? 'walk' : o.mode === 'bike' || o.mode === 'cargobike' ? 'bike' : 'car';
   const web = `https://www.google.com/maps/dir/?api=1&destination=${dest}${m === 'walk' ? '&travelmode=walking' : m === 'bike' ? '&travelmode=bicycling' : ''}`;
   const open = () => Linking.openURL(Platform.OS === 'ios' ? `maps://?daddr=${dest}${m === 'walk' ? '&dirflg=w' : m === 'bike' ? '&dirflg=b' : ''}` : Platform.OS === 'android' ? `google.navigation:q=${dest}${m === 'walk' ? '&mode=w' : m === 'bike' ? '&mode=b' : ''}` : web).catch(() => Linking.openURL(web));
-  const arrive = async () => { if (await run(() => post(`/orders/${id}/${toDrop ? 'arrive-dropoff' : 'arrive-pickup'}`))) router.replace(`/driver/${toDrop ? 'drop' : 'pickup'}/${id}`); };
+  const arrive = async () => { if (await run(() => post(`/orders/${id}/arrive-dropoff`))) router.replace(`/driver/drop/${id}`); };
   return (
     <Screen header={<HeaderSub title="Navigation" />} padded={false} gap={0}>
       {t.data?.pickup ? <LiveMap pickup={t.data.pickup} drop={t.data.drop} driver={t.data.driverPosition} heading={t.data.heading} route={t.data.route} target={t.data.target} height={380} />
@@ -29,7 +30,7 @@ export default function Nav() {
         <T size={13} color={C.muted}>{toDrop ? 'Lieferung' : 'Abholung'}</T><T w="bold" size={18} color={C.navy}>{a.street}</T><T color={C.muted}>{a.zip} {a.district}</T>
         {t.data?.remainingMin != null && <T w="semibold" color={C.blue}>ca. {t.data.remainingMin} Min.{t.data.remainingKm != null ? ` · ${String(t.data.remainingKm).replace('.', ',')} km` : ''}{t.data.etaSource === 'estimate' ? ' (geschätzt)' : ''}</T>}
         <Button label="In Karten-App öffnen" kind="outline" onPress={open} />
-        <Button label={toDrop ? 'Ich bin am Lieferort' : 'Ich bin am Abholort'} loading={busy} onPress={arrive} />
+        {toDrop ? <Button label="Ich bin am Lieferort" loading={busy} onPress={arrive} /> : <ArrivePickup order={o} onDone={() => router.replace(`/driver/pickup/${id}`)} />}
       </Card></View>
       <View style={{ paddingHorizontal: 20, paddingTop: 14 }}><LiveShareCard o={o} /></View>
     </Screen>

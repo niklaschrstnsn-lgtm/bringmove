@@ -61,7 +61,7 @@ async function bookAndDeliver(c: { token: string }, d: { token: string }, price:
   assert.equal(r.status, 200, JSON.stringify(r.body));
   beforeDelivery?.();
   const { pickup_code } = one('SELECT pickup_code FROM orders WHERE id = ?', oid)!;
-  await call('POST', `/orders/${oid}/arrive-pickup`, d.token);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d.token, { early: true });
   r = await call('POST', `/orders/${oid}/confirm-pickup`, d.token, { code: pickup_code, photoIds: [await upload(d.token), await upload(d.token)] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   await call('POST', `/orders/${oid}/arrive-dropoff`, d.token);

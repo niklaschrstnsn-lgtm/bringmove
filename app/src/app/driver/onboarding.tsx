@@ -15,7 +15,9 @@ import { DocNotice } from '@/components/DocNotice';
 import { useFees } from '@/lib/fees';
 import { LICENSE_TEXT } from '@/components/Modes';
 import type { IconName } from '@/components/Icon';
-import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
+import { VehiclePicker, PlateField, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
+import { birthDateProblem, plateFormat } from '@/lib/regeln';
+import { isoDate } from '@/lib/format';
 
 type CompanyForm = { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string; taxNo: string; registerNo: string; registerCourt: string; fleetSize: string; heavyVehicles: boolean; licenseNo: string; insuranceConfirmed: boolean };
 const companyForm = (c: Company): CompanyForm => ({ name: c.name, legalForm: c.legalForm, street: c.street ?? '', zip: c.zip ?? '', city: c.city ?? '', vatId: c.vatId ?? '', taxNo: c.taxNo ?? '', registerNo: c.registerNo ?? '', registerCourt: c.registerCourt ?? '', fleetSize: c.fleetSize ? String(c.fleetSize) : '1', heavyVehicles: c.heavyVehicles, licenseNo: c.licenseNo ?? '', insuranceConfirmed: c.insuranceConfirmed });
@@ -62,25 +64,31 @@ export default function Onboarding() {
   const [duties, setDuties] = useState(false);
   const [independent, setIndependent] = useState(false);
   const { run, busy, error } = useAction();
+  const [birthTried, setBirthTried] = useState(false);
+  const [errorTick, setErrorTick] = useState(0); // Fehler oder Ablehnung: zur Meldung springen
   const { showToast } = useSession();
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   const setc = <K extends keyof CompanyForm>(k: K) => (v: CompanyForm[K]) => setC(x => x && ({ ...x, [k]: v }));
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'modes' ? modes.length > 0
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh) && license;
+    : key === 'person' ? !!(f.firstName && f.lastName && f.birthDate.trim()) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : !!plateFormat(f.vehiclePlate) && vehicleValid(veh) && license;
+  // Alter und Datum vor jedem Foto prüfen (gleiche Regel wie der Server): sofort, wenn das Datum vollständig ist, sonst bei „Weiter“
+  const birthWrong = birthDateProblem(f.birthDate, isoDate())?.text;
+  const birthError = birthWrong && (birthTried || f.birthDate.trim().length >= 10) ? birthWrong : undefined;
   const next = async () => {
+    if (key === 'person' && birthWrong) { setBirthTried(true); setErrorTick(n => n + 1); return; }
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
       const r = await run(() => api('PUT', '/company', { ...c, fleetSize: Number(c.fleetSize), tradeLicensePhotoId: trade.id }));
-      if (r) setStep(step + 1);
+      if (r) setStep(step + 1); else setErrorTick(n => n + 1);
       return;
     }
     if (step < total) { setStep(step + 1); return; }
     const r = await run(() => post<Me>('/driver/onboarding', { firstName: f.firstName, lastName: f.lastName, birthDate: f.birthDate, idPhotoIds: ids.map(x => x!.id), selfiePhotoId: selfie!.id,
       ...(isCompany ? {} : { modes }), ...(car ? { ...f, ...vehicleBody(veh, 'onboarding'), licenseConfirmed: true } : {}),
       ...(isPrivate ? { trade: tradeStatus, insuranceConfirmed: insurance, dutiesConfirmed: duties, independentConfirmed: independent, ...(tradeStatus === 'registered' ? { tradePhotoId: tradeDoc!.id } : {}) } : {}) }));
-    if (!r) return;
+    if (!r) { setErrorTick(n => n + 1); return; }
     // Eingereicht: Vorschaubilder nicht länger im Speicher der App halten
     setIds([null, null]); setSelfie(null); setTradeDoc(null); setTrade(null);
     // Sofort bestätigt (z. B. Demo) oder Prüfung durch das Team – die Meldung muss zum echten Stand passen
@@ -98,7 +106,7 @@ export default function Onboarding() {
     <View style={[{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.stepLine, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, i === step && { borderColor: C.blue }, i < step && { backgroundColor: C.blue, borderColor: C.blue }]}>
       {i < step ? <Icon name="check" size={18} color="#fff" strokeWidth={3} /> : <T w="semibold" color={i === step ? C.blue : C.navy}>{i}</T>}</View></View>; })}</View>;
   return (
-    <Screen header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Kurier werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
+    <Screen errorTick={errorTick} header={<HeaderSub title={resubmit ? 'Unterlagen einreichen' : isCompany ? 'Unternehmen prüfen lassen' : 'Kurier werden'} sub={`Schritt ${step} von ${total}`} onBack={() => step > 1 ? setStep(step - 1) : router.back()} />}
       footer={<>{missingCompany.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missingCompany.join(', ')}</T>}<Button label={step < total ? 'Weiter' : 'Zur Prüfung einreichen'} arrow={step < total} disabled={!valid} loading={busy} onPress={next} /></>}>
       {Steps}
       {resubmit && <Info tone="grey">{`Grund der Ablehnung: ${me.driver?.rejectReason}`}</Info>}
@@ -125,7 +133,7 @@ export default function Onboarding() {
         <DocNotice doc="trade" />
         <Info>{`${model} Im nächsten Schritt brauchen wir den Ausweis des Ansprechpartners.`}</Info></>}
       {key === 'person' && <><H t={isCompany ? 'Ansprechpartner' : 'Persönliche Daten'} s="Wie im Ausweis angegeben." /><Field icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} /><Field icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} />
-        <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="TT.MM.JJJJ" />
+        <Field icon="cal" label="Geburtsdatum (TT.MM.JJJJ)" value={f.birthDate} onChangeText={set('birthDate')} keyboardType="numbers-and-punctuation" placeholder="TT.MM.JJJJ" error={birthError} />
         <Info>{isCompany ? 'Der Ansprechpartner fährt zunächst selbst und muss mindestens 18 Jahre alt sein und einen gültigen Führerschein besitzen.' : 'Du musst mindestens 18 Jahre alt sein. Fährst du mit dem Auto, brauchst du außerdem einen gültigen Führerschein.'}</Info></>}
       {key === 'modes' && <><H t="Wie bist du unterwegs?" s="Wähle alles, womit du liefern willst. Benachrichtigt wirst du nur, wenn ein Auftrag dazu passt." />
         <ModePicker value={modes} onChange={setModes} />
@@ -138,7 +146,7 @@ export default function Onboarding() {
         <DocNotice doc="selfie" /></>}
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
-        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" />
+        <PlateField value={f.vehiclePlate} onChange={set('vehiclePlate')} />
         <Check on={license} onPress={() => setLicense(!license)} label={LICENSE_TEXT} /></>}
       {key === 'trade' && <><H t="Wie lieferst du?" s="Wähle, was auf dich zutrifft. Ändern kannst du das später im Profil." />
         <Info>Ab und zu etwas mit deinem Auto liefern: Das geht privat, bis 250 € im Kalenderjahr. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>

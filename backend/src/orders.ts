@@ -6,7 +6,7 @@ import { config } from './config.ts';
 import { isPrivateFile } from './files.ts';
 import {
   ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
-  fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, berlinDate, dayLabel,
+  fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, slotStart, berlinDate, dayLabel,
   money, code6, secureCode6, secureCode4, shortName, hm, km, etaMinutes,
 } from './domain.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
@@ -26,7 +26,8 @@ import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
-import { assertIdentity, noteCancellation } from './watch.ts';
+import { assertIdentity, noteCancellation, unclearItem } from './watch.ts';
+import { itemRule } from './regeln.ts';
 import { afterPrivateBooking, assertPrivateLimit, limitAllows } from './privatelimit.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
@@ -179,6 +180,7 @@ export function orderView(o: Row, auth: Auth) {
       details: detailsOut(o.id, { pickup: released, drop: released && afterPickup }),
       customer: { id: o.customer_id, name: userName(o.customer_id) },
       pickupAttemptsLeft: MAX_CODE_ATTEMPTS - o.pickup_attempts, deliveryAttemptsLeft: MAX_CODE_ATTEMPTS - o.delivery_attempts,
+      arriveFrom: o.status === 'confirmed' ? arriveFrom(o) : null, // ab dann geht „Ich bin am Abholort“ ohne Rückfrage
       deliveryCodeLength: String(o.delivery_code).length, // ältere Aufträge: 6 Stellen
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
@@ -308,6 +310,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const details = detailsFrom(b, category);
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
+  // Unklare Bezeichnung („Messer“): Die App fragt nach und schickt itemOk mit, sonst sieht sich das Team die Anfrage an
+  const unclear = (items ? items.map(i => i.name) : [title]).filter(n => itemRule(n)?.kind === 'ask');
   const oid = id('o');
   tx(() => {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
@@ -320,6 +324,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     if (ex) saveExpress(oid, ex);
     if (recipient) saveRecipient(oid, recipient);
     if (details) saveDetails(oid, details);
+    if (unclear.length && b.itemOk !== true) unclearItem(auth.userId, oid, unclear);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Preis von ${offerPrice(listing.price_cents)}`);
@@ -635,10 +640,17 @@ export function slotTaken(uid: string, date: string, slot: string, exceptOrder?:
   return n >= teamCapacity(uid);
 }
 
-export function arrivePickup(auth: Auth, orderId: string) {
+/** So viele Minuten vor Beginn des Zeitfensters geht „Ich bin am Abholort“ ohne Rückfrage (Vorschlag aus dem App-Test 25.12.2026) */
+export const EARLY_PICKUP_MIN = 60;
+/** Ab wann ohne Rückfrage; null = jederzeit (Sofort-Transport) */
+const arriveFrom = (o: Row): number | null => (expressOf(o.id) ? null : slotStart(o.win_date, o.win_slot) - EARLY_PICKUP_MIN * 60_000);
+/** early = der Kurier hat bestätigt, dass er früher als vereinbart wirklich vor Ort ist */
+export function arrivePickup(auth: Auth, orderId: string, b: Record<string, any> = {}) {
   const o = ownRide(auth, orderId, ['confirmed']);
-  run(`UPDATE orders SET status = 'at_pickup', at_pickup_at = ? WHERE id = ?`, now(), orderId); event(orderId, 'Kurier am Abholort');
-  notify(o.customer_id, { type: 'at_pickup', title: `${userName(auth.userId)} ist am Abholort`, body: 'Der Verkäufer bestätigt die Abholung mit seinem Code.', link: { screen: 'customer/order', params: { id: orderId } } });
+  const from = arriveFrom(o), early = from != null && now() < from;
+  if (early && b.early !== true) fail(409, 'too_early', `Die Abholung ist erst ${dayLabel(o.win_date)}, ${o.win_slot} Uhr vereinbart. Ab ${EARLY_PICKUP_MIN} Minuten vorher kannst du bestätigen, dass du da bist.`);
+  run(`UPDATE orders SET status = 'at_pickup', at_pickup_at = ? WHERE id = ?`, now(), orderId); event(orderId, early ? 'Kurier am Abholort (früher als vereinbart)' : 'Kurier am Abholort');
+  notify(o.customer_id, { type: 'at_pickup', title: `${userName(auth.userId)} ist am Abholort`, body: early ? `Früher als vereinbart (${dayLabel(o.win_date)}, ${o.win_slot} Uhr). Passt das nicht, sag im Chat Bescheid.` : 'Der Verkäufer bestätigt die Abholung mit seinem Code.', link: { screen: 'customer/order', params: { id: orderId } } });
   return getOrder(orderId);
 }
 

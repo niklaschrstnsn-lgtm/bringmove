@@ -83,8 +83,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await btn(page, 'Angebot wählen').click();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(page.getByText('Bestätigt').first()).toBeVisible();
-  await page.getByText('Sessel + 5 weitere', { exact: true }).last().click();
+  await expect(page.getByText('Bestätigt').filter({ visible: true }).first()).toBeVisible();
   const code = await readCode(page, 'Abholcode für den Verkäufer');
   await back(page);
   await logout(page);
@@ -93,7 +92,8 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await expect(page.getByText('Gegenstände (6 Teile)').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Ich bin am Abholort').click(); // öffnet direkt die Bestätigung
+  await btn(page, 'Ich bin am Abholort').click();
+  await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen // öffnet direkt die Bestätigung
   await expect(page.getByText('Alle 6 Teile eingeladen?').filter({ visible: true })).toBeVisible();
   await page.getByLabel('6-stelliger Code').last().fill(code);
   await withPhoto(page, () => page.getByRole('button', { name: /^Foto Gegenstand/ }).last().click());

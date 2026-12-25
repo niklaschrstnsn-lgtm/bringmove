@@ -42,7 +42,7 @@ async function deliveredRide(request: APIRequestContext, title = 'Kommode Eiche'
   await ok(request.post(`/api/orders/${o.id}/offer`, { headers: d, data: { price: 100 } }));
   const offer = (await ok(request.get(`/api/orders/${o.id}/offers`, { headers: c })))[0];
   const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: { withdrawalConsent: true } }));
-  await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: {} }));
+  await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: { early: true } }));
   await ok(request.post(`/api/orders/${o.id}/confirm-pickup`, { headers: d, data: { code: conf.pickupCode, photoIds: [await upload(request, d), await upload(request, d)] } }));
   await ok(request.post(`/api/orders/${o.id}/arrive-dropoff`, { headers: d, data: {} }));
   const { deliveryCode } = await ok(request.post(`/api/orders/${o.id}/reveal-code`, { headers: c, data: {} }));

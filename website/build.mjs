@@ -36,7 +36,6 @@ export function readDomain() {
   const districts = [...dom.matchAll(/'(\d{5})': \{ name: '([^']+)', lat: ([\d.]+), lng: ([\d.]+) \}/g)].map(m => ({ zip: m[1], name: m[2], lat: +m[3], lng: +m[4] }));
   const categories = JSON.parse(dom.match(/CATEGORIES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   const maxValue = Number(dom.match(/MAX_VALUE_CENTS = ([\d_]+)/)[1].replace(/_/g, '')) / 100;
-  const prohibited = dom.match(/PROHIBITED = \/\(([^)]+)\)/)[1].split('|');
   const vehicles = JSON.parse(wl.match(/VEHICLE_TYPES = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   const slots = JSON.parse(dom.match(/SLOTS = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
   const cfg = readFileSync(join(ROOT, '../backend/src/config.ts'), 'utf8');
@@ -55,7 +54,7 @@ export function readDomain() {
     helper: num(/helpers \* (\d+)/), floor: num(/stairs \* (\d+)/), assembly: num(/ASSEMBLY_HINT_EUR = (\d+)/),
   };
   if (districts.length < 3 || !categories.length || !vehicles.length) throw new Error('Regeln aus backend/src/domain.ts konnten nicht gelesen werden.');
-  return { districts, categories, maxValue, prohibited, vehicles, slots, feePercent, minPayout, radius, serviceFee, hint };
+  return { districts, categories, maxValue, vehicles, slots, feePercent, minPayout, radius, serviceFee, hint };
 }
 const D = readDomain();
 
