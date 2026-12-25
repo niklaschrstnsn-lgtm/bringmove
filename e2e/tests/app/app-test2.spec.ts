@@ -66,6 +66,8 @@ test('Ähnlichen Transport erneut anfragen übernimmt Möbelart und Größe', as
   await page.getByRole('tab', { name: /^Aufträge/ }).filter({ visible: true }).last().click();
   await btn(page, 'Vergangen').click();
   await seen(page, 'Ecksofa').last().click();
+  await page.waitForURL(/customer\/order\//); // denselben Knopf gibt es auch in der Liste
+  await page.waitForTimeout(600); // Seitenwechsel abwarten, sonst trifft der Klick die Liste, die gerade verschwindet
   await btn(page, 'Ähnlichen Transport erneut anfragen').click();
   await expect(seen(page, 'Schritt 1 von 4')).toBeVisible();
   const border = (name: string) => btn(page, name).evaluate(el => getComputedStyle(el).borderTopColor);
