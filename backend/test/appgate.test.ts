@@ -25,7 +25,7 @@ test('ohne Code kommt niemand in die App, auch nicht über Umwege', async () => 
   for (const u of ['/app', '/app/', '/App/', '/app/login', '/app/register?role=driver', '/app/customer/order/o_1', '/%61pp/', '/app%2Flogin', '/app/?code=falsch', '/app/?x=1', '/app?code=']) {
     const r = await get(u); assert.equal(isApp(r), false, u);
   }
-  const r = await get('/app/login'); assert.equal(r.statusCode, 200); assert.match(r.body, /startet bald/); assert.equal(r.headers['cache-control'], 'no-store');
+  const r = await get('/app/login'); assert.equal(r.headers['strict-transport-security'], undefined, 'ohne https kein HSTS'); assert.equal(r.statusCode, 200); assert.match(r.body, /startet bald/); assert.equal(r.headers['cache-control'], 'no-store');
   assert.equal((await get('/app/_expo/static/js/web/entry-abc.js')).statusCode, 404);
   assert.equal((await get('/app/manifest.webmanifest')).statusCode, 200); // holt der Browser ohne Cookie
   assert.equal((await get('/app/', 'bm_app=falsch')).body.includes('startet bald'), true);

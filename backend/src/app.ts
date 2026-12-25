@@ -95,6 +95,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   webAppFallback = null; webBundle = null; shopBundle = null; shopFallback = null;
   setupHosts();
   const app = Fastify({ rewriteUrl: req => rewriteHost(req), trustProxy: config.trustProxy, logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
+  // HSTS: Browser nutzen ein Jahr lang nur noch https. Bewusst ohne includeSubDomains/preload: andere Dienste unter bringmove.de (Mail, one.com) bleiben unberührt
+  if (config.publicUrl.startsWith('https://')) app.addHook('onRequest', async (_req, reply) => { reply.header('strict-transport-security', 'max-age=31536000'); });
   // Alte Adressen (bringmove.de/app, /laden) und Seiten der Website auf den eigenen Adressen. 302: lässt sich jederzeit zurücknehmen
   app.addHook('onRequest', async (req, reply) => { const to = req.method === 'GET' || req.method === 'HEAD' ? redirectFor(req, req.originalUrl) : null; if (to) return reply.header('cache-control', 'no-store').redirect(to); });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });

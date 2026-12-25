@@ -53,6 +53,10 @@ test('Alte Links leiten weiter, auch mit Code; fremde Ziele nie', async () => {
   assert.equal((await get(W, '/apple')).statusCode, 404);
 });
 
+test('HSTS auf allen Adressen: Seiten, Dateien, Schnittstelle, Weiterleitungen, Fehler', async () => {
+  for (const [h, u] of [[W, '/'], [W, '/impressum/'], [W, '/gibtesnicht'], [W, '/app'], [W, '/api/health'], [W, '/assets/css/site.css'], [A, '/'], [A, '/login'], [L, '/'], [L, '/_expo/static/js/web/entry-abc.js']]) assert.equal((await get(h, u)).headers['strict-transport-security'], 'max-age=31536000', h + u);
+});
+
 test('Links in E-Mails: Geschäfte nach laden.…, alle anderen in die App', async () => {
   const mail = async (role: string, email: string, phone: string, beta?: string) => { const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { role, email, phone, betaCode: beta, password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Kim', lastName: 'Test' } }); assert.equal(r.statusCode, 200, r.body); return one('SELECT body_text FROM email_outbox WHERE to_email = ? ORDER BY id DESC LIMIT 1', email)!.body_text as string; };
   assert.match(await mail('shop', 'l@test.de', '0151 6000021'), /https:\/\/laden\.seite\.test\/email-confirm\?token=/);
