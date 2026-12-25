@@ -44,5 +44,5 @@ for (const reduced of [false, true]) test(`Gruppe öffnen: ${reduced ? 'ohne Bew
 test('Grauer Knopf sagt, was fehlt', async ({ page }) => {
   await open(page, { contact: false }); await register(page, 'customer', { first: 'Kai', last: 'Kunde', email: email('bw2') });
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click(); await btn(page, 'Konto und Einstellungen').click(); await page.getByRole('button', { name: 'Passwort', exact: true }).filter({ visible: true }).last().click();
-  await expect(page.getByText('Gib zuerst dein altes Passwort ein.')).toBeVisible(); await expect(btn(page, 'Passwort speichern')).toBeDisabled(); if (process.env.KNOPF_SHOTS) await page.waitForTimeout(3500); await shot(page, 'grund');
+  await expect(page.getByText('Gib zuerst dein aktuelles Passwort ein.')).toBeVisible(); await expect(btn(page, 'Passwort speichern')).toBeDisabled(); if (process.env.KNOPF_SHOTS) await page.waitForTimeout(3500); await shot(page, 'grund');
 });
