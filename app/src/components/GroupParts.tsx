@@ -1,15 +1,16 @@
 /* Bausteine der Gruppen: Person über einem Beitrag, Melden, Löschen mit Grund */
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Avatar, Button, Empty, ErrorText, Field, HeaderSub, Radio, Screen, Sheet, T } from '@/components/ui';
+import { Avatar, Button, Chip, Empty, ErrorText, Field, HeaderSub, MAX_W, Radio, Screen, Sheet, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { C } from '@/lib/theme';
 import { ago } from '@/lib/format';
 import { post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
-import { useGroupsLive, type GroupPerson } from '@/lib/groups';
+import { kindLabel, likeText, replyText, topicLabel, useGroupsLive, type GroupPerson, type GroupPost } from '@/lib/groups';
 
 /** Vor jeder Gruppen-Seite: eingeschaltet und angemeldet? */
 export function GroupGate({ children }: { children: ReactNode }) {
@@ -24,6 +25,32 @@ export function PersonLine({ p, at, right }: { p: GroupPerson; at?: number; righ
     <Avatar initials={p.initials} uri={p.avatarUrl} size={36} />
     <View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy} raw>{p.name}</T>{(p.admin || at != null) && <T size={13} color={C.muted}>{[p.admin ? 'Admin' : '', at != null ? ago(at) : ''].filter(Boolean).join(' · ')}</T>}</View>
     {right}
+  </View>;
+}
+
+/** Fotos eines Beitrags: eins groß, mehrere zum Wischen. Antippen zeigt das Foto ganz */
+export function Photos({ list, height = 220 }: { list: string[]; height?: number }) {
+  const [open, setOpen] = useState<string | null>(null), { width, height: screen } = useWindowDimensions(), insets = useSafeAreaInsets(), full = Math.min(width, MAX_W) - 40;
+  if (!list.length) return null;
+  const pic = (uri: string, i: number, w: number) => <Pressable key={uri} onPress={() => setOpen(uri)} accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} von ${list.length} vergrößern`}><Image source={{ uri }} resizeMode="cover" style={{ width: w, height, borderRadius: 10, backgroundColor: C.soft2 }} /></Pressable>;
+  return <>
+    {list.length === 1 ? pic(list[0]!, 0, full) : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>{list.map((u, i) => pic(u, i, full * 0.82))}</ScrollView>}
+    <Modal visible={!!open} transparent animationType="fade" onRequestClose={() => setOpen(null)}><View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
+      {open && <Image source={{ uri: open }} resizeMode="contain" style={{ width: '100%', height: screen * 0.8 }} accessibilityLabel="Foto" />}
+      <Pressable onPress={() => setOpen(null)} accessibilityRole="button" accessibilityLabel="Foto schließen" style={{ position: 'absolute', top: insets.top + 12, right: 14, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={24} color="#fff" /></Pressable>
+    </View></Modal>
+  </>;
+}
+/** Art als Etikett, Thema daneben */
+export const KindLine = ({ p }: { p: GroupPost }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Chip label={kindLabel(p.kind)} tone={p.kind === 'gift' ? 'green' : p.kind === 'help' ? 'orange' : 'blue'} />{!!p.topic && <T size={14} color={C.muted}>{topicLabel(p.topic)}</T>}</View>;
+/** Unter jedem Beitrag: Antworten und „Gefällt mir“. Der Zähler springt sofort um, der Server bestätigt */
+export function PostActions({ p, onReplies }: { p: GroupPost; onReplies?: () => void }) {
+  const { run, busy } = useAction(), [mine, setMine] = useState<{ likes: number; liked: boolean } | null>(null), now = mine ?? p;
+  const like = async () => { const on = !now.liked; setMine({ liked: on, likes: Math.max(0, now.likes + (on ? 1 : -1)) }); await run(() => post(`/group-posts/${p.id}/like`, { on })); setMine(null); };
+  const item = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 7, minHeight: 44 };
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+    {onReplies ? <Pressable onPress={onReplies} accessibilityRole="button" style={item}><Icon name="chat" size={19} color={C.navySoft} /><T w="medium" size={14.5} color={C.navySoft}>{replyText(p.replies)}</T></Pressable> : <View />}
+    <Pressable onPress={() => void like()} disabled={busy} accessibilityRole="button" accessibilityState={{ selected: now.liked }} accessibilityLabel={likeText(now.likes)} style={item}><Icon name="heart" size={19} color={now.liked ? C.red : C.navySoft} /><T w="medium" size={14.5} color={now.liked ? C.red : C.navySoft}>{likeText(now.likes)}</T></Pressable>
   </View>;
 }
 

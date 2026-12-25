@@ -1,7 +1,7 @@
-/* Gruppen (groups.ts): Beitritt, nur für Mitglieder, Kontaktfilter, Admin-Rechte, Melden, Konsole, Löschen, Auskunft, Aufräumen, Schalter */
+/* Gruppen (groups.ts): Beitritt, Fotos, „Gefällt mir“, Titelbild, nur für Mitglieder, Kontaktfilter, Admin-Rechte, Melden, Konsole, Löschen, Auskunft, Aufräumen, Schalter */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +12,7 @@ process.env.CONTACT_GATE = 'off';
 const { buildApp } = await import('../src/app.ts');
 const { config } = await import('../src/config.ts');
 const { all, one, run } = await import('../src/db.ts');
+const { filePath } = await import('../src/files.ts');
 const { cleanupGroups } = await import('../src/groups.ts');
 const { clearAllHits } = await import('../src/ratelimit.ts');
 
@@ -32,11 +33,18 @@ const notes = (uid: string) => all('SELECT title, body, data FROM notifications 
 const joined = async (u: { t: string }, g = 'bessungen') => { const r = await call('POST', `/groups/${g}/join`, u.t, { adult: true }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.state; };
 const write = (u: { t: string }, text: string, g = 'bessungen', kind = 'moving') => call('POST', `/groups/${g}/posts`, u.t, { kind, text });
 
-test('Liste: fünf Orte und drei Hochschulen, Beitritt nur ab 18', async () => {
+async function photo(u: { t: string }) {
+  const body = Buffer.concat([Buffer.from('--xx\r\nContent-Disposition: form-data; name="file"; filename="t.jpg"\r\nContent-Type: image/jpeg\r\n\r\n'), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, ++n]), Buffer.from('\r\n--xx--\r\n')]);
+  const r = await app.inject({ method: 'POST', url: '/api/uploads', payload: body, headers: { authorization: `Bearer ${u.t}`, 'content-type': 'multipart/form-data; boundary=xx' } }); assert.equal(r.statusCode, 200, r.body);
+  return r.json().id as string;
+}
+const fileOf = (uid: string) => one('SELECT file FROM uploads WHERE id = ?', uid)?.file as string | undefined;
+
+test('Liste: sechs Gruppen für Orte und drei Hochschulen, Beitritt nur ab 18', async () => {
   assert.equal((await call('GET', '/groups')).status, 401);
   const a = await user('Anna'), list = (await call('GET', '/groups', a.t)).body;
-  assert.equal(list.confirmed, false); assert.deepEqual([list.groups.filter((g: any) => g.kind === 'place').length, list.groups.filter((g: any) => g.kind === 'campus').length], [5, 3]);
-  assert.equal(list.groups[0].name, 'Darmstadt');
+  assert.equal(list.confirmed, false); assert.deepEqual([list.groups.filter((g: any) => g.kind === 'place').length, list.groups.filter((g: any) => g.kind === 'campus').length], [6, 3]);
+  assert.equal(list.groups[0].name, 'Darmstadt'); assert.equal(list.groups.find((g: any) => g.id === 'verschenken-darmstadt').cover, 'verschenken'); assert.ok(list.groups.every((g: any) => g.cover && g.coverUrl === null));
   assert.equal((await call('POST', '/groups/bessungen/join', a.t, {})).body.error, 'adult');
   const kid = await user('Kim'); run('UPDATE users SET birth_date = ? WHERE id = ?', `01.01.${new Date().getFullYear() - 16}`, kid.id);
   assert.equal((await call('POST', '/groups/bessungen/join', kid.t, { adult: true })).body.error, 'too_young');
@@ -63,6 +71,50 @@ test('Beiträge sehen nur Mitglieder, keine Kontaktdaten, Antworten geben Besche
   // Fremdes löschen geht nicht, eigenes schon (samt Antworten)
   assert.equal((await call('POST', `/group-posts/${pid}/delete`, b.t, { reason: 'gefällt mir nicht' })).status, 403);
   assert.equal((await call('POST', `/group-posts/${pid}/delete`, a.t, {})).status, 200); assert.equal(one('SELECT COUNT(*) n FROM community_replies WHERE post_id = ?', pid)!.n, 0);
+});
+
+test('Beitrag mit Art, Titel, Thema und Fotos; Löschen nimmt die Dateien mit', async () => {
+  const a = await user('Paula'), b = await user('Quirin'), g = 'verschenken-darmstadt'; await joined(a, g); await joined(b, g);
+  const post = (u: { t: string }, x: any) => call('POST', `/groups/${g}/posts`, u.t, { kind: 'gift', title: 'Schreibtisch', topic: 'furniture', text: 'Zerlegt, passt in ein Auto.', ...x });
+  const p1 = await photo(a), p2 = await photo(a), theirs = await photo(b);
+  assert.equal((await post(a, { title: 'Ruf an 0151 23456789' })).body.error, 'contact_blocked'); assert.equal((await post(a, { topic: 'quatsch' })).status, 400);
+  assert.equal((await post(a, { photoIds: [theirs] })).body.error, 'photos'); assert.equal((await post(a, { photoIds: Array(6).fill(p1) })).body.error, 'photos'); assert.equal((await post(a, { photoIds: 'x' })).body.error, 'photos');
+  const file = fileOf(p1)!; run('UPDATE uploads SET file = ? WHERE id = ?', 'private/' + file, p1); assert.equal((await post(a, { photoIds: [p1] })).body.error, 'photos', 'Prüfunterlagen nie in eine Gruppe'); run('UPDATE uploads SET file = ? WHERE id = ?', file, p1);
+  const pid = (await post(a, { photoIds: [p1, p2, p1] })).body.id, seen = (await call('GET', `/group-posts/${pid}`, b.t)).body;
+  assert.deepEqual([seen.kind, seen.title, seen.topic, seen.photos.length], ['gift', 'Schreibtisch', 'furniture', 2]);
+  for (const [k, hit] of [['gift', true], ['offer', false]] as const) assert.equal((await call('GET', `/groups/${g}?kind=${k}`, b.t)).body.posts.some((p: any) => p.id === pid), hit, k);
+  // Fahrten der neuen App findet auch, wer noch die alte Auswahl hat
+  const ride = (await post(a, { kind: 'offer', topic: 'ride', title: '' })).body.id; assert.ok((await call('GET', `/groups/${g}?kind=ride`, b.t)).body.posts.some((p: any) => p.id === ride));
+  assert.match(JSON.stringify((await call('GET', '/me/export', a.t)).body), /Schreibtisch/);
+  await call('POST', `/group-posts/${pid}/report`, b.t, { reason: 'rules' }); const rep = (await call('GET', '/staff/groups', 'team')).body.reports.find((r: any) => r.id === pid); assert.equal(rep.title, 'Schreibtisch'); assert.equal(rep.photos.length, 2); assert.match(rep.reports[0].details, /Schreibtisch/);
+  await call('POST', `/staff/group-reports/grouppost/${pid}/close`, 'team', { status: 'dismissed' });
+  // Ein Foto, das auch als Profilbild dient, bleibt liegen
+  run('UPDATE users SET avatar_upload = ? WHERE id = ?', p2, a.id); const other = fileOf(p2)!; assert.ok(existsSync(filePath(file)));
+  assert.equal((await call('POST', `/group-posts/${pid}/delete`, a.t, {})).status, 200);
+  assert.equal(fileOf(p1), undefined); assert.ok(!existsSync(filePath(file))); assert.equal(fileOf(p2), other); assert.ok(existsSync(filePath(other)));
+  for (const t of ['community_images', 'community_likes', 'community_post_info']) assert.equal(one(`SELECT COUNT(*) n FROM ${t} WHERE post_id = ?`, pid)!.n, 0, t);
+});
+
+test('„Gefällt mir“: einmal je Person, nur Mitglieder, ohne Mitteilung', async () => {
+  const a = await user('Rosa'), b = await user('Sven'), out = await user('Tina'); await joined(a); await joined(b);
+  const pid = (await write(a, 'Habe noch Umzugskartons', 'bessungen', 'gift')).body.id, before = notes(a.id).length, like = (u: { t: string }, on?: boolean) => call('POST', `/group-posts/${pid}/like`, u.t, { on });
+  assert.equal((await like(out)).status, 404); assert.deepEqual((await like(b, true)).body, { likes: 1, liked: true }); assert.equal((await like(b, true)).body.likes, 1); assert.equal((await like(a, true)).body.likes, 2);
+  const seen = (await call('GET', `/group-posts/${pid}`, b.t)).body; assert.deepEqual([seen.likes, seen.liked], [2, true]); assert.equal(notes(a.id).length, before);
+  run('UPDATE users SET blocked_at = 1 WHERE id = ?', b.id); assert.equal((await call('GET', `/group-posts/${pid}`, a.t)).body.likes, 1); run('UPDATE users SET blocked_at = NULL WHERE id = ?', b.id);
+  assert.deepEqual((await like(b, false)).body, { likes: 1, liked: false });
+  await like(b, true); assert.equal((await call('DELETE', '/me', b.t, { password: 'Sicher!Passwort1' })).status, 200); assert.equal((await call('GET', `/group-posts/${pid}`, a.t)).body.likes, 1);
+});
+
+test('Titelbild: Admins wählen, das Team kann es entfernen', async () => {
+  const boss = await user('Uwe'), m = await user('Vera'), g = 'eberstadt'; await joined(boss, g); await joined(m, g); await call('POST', `/staff/groups/${g}/members/${boss.id}`, 'team', { action: 'admin' });
+  const cover = (u: { t: string }, b: any) => call('POST', `/groups/${g}/cover`, u.t, b), of = async () => (await call('GET', `/groups/${g}`, m.t)).body;
+  assert.equal((await cover(m, { preset: 'cafe' })).status, 403); assert.equal((await cover(boss, { preset: 'quatsch' })).status, 400); assert.equal((await cover(boss, { photoId: await photo(m) })).status, 400);
+  assert.equal((await cover(boss, { preset: 'cafe' })).status, 200); assert.equal((await of()).cover, 'cafe');
+  const p1 = await photo(boss), p2 = await photo(boss); await cover(boss, { photoId: p1 }); assert.match((await of()).coverUrl, /uploads/); await cover(boss, { photoId: p2 }); assert.equal(fileOf(p1), undefined, 'altes Titelbild wird gelöscht');
+  assert.ok((await call('GET', '/staff/groups', 'team')).body.groups.find((x: any) => x.id === g).ownCover); assert.equal((await call('POST', `/staff/groups/${g}`, 'team', { dropCover: true })).status, 200);
+  const now = await of(); assert.deepEqual([now.cover, now.coverUrl], ['cafe', null]); assert.equal(fileOf(p2), undefined);
+  // Konto gelöscht: das eigene Titelbild geht mit
+  const p3 = await photo(boss); await cover(boss, { photoId: p3 }); assert.equal((await call('DELETE', '/me', boss.t, { password: 'Sicher!Passwort1' })).status, 200); assert.equal((await of()).coverUrl, null); assert.equal(fileOf(p3), undefined);
 });
 
 test('Auf Anfrage: Admin entscheidet, entfernt und ernennt, aber keine anderen Admins', async () => {

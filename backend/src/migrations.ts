@@ -865,6 +865,21 @@ export const MIGRATIONS: Migration[] = [
       campus('tu-darmstadt', 'TU Darmstadt', 10); campus('hochschule-darmstadt', 'Hochschule Darmstadt', 11); campus('evangelische-hochschule-darmstadt', 'Evangelische Hochschule Darmstadt', 12);
     },
   },
+  {
+    // Gruppen, Schritt 1 nach der Vorlage: Titelbild, Titel und Thema, Fotos, „Gefällt mir“, dazu „Zu verschenken“. Nur neue Tabellen
+    id: '2026-12-25-03-group-extras',
+    up: db => {
+      db.exec('CREATE TABLE community_covers (group_id TEXT PRIMARY KEY REFERENCES communities(id) ON DELETE CASCADE, preset TEXT, upload_id TEXT REFERENCES uploads(id) ON DELETE SET NULL)');
+      db.exec(`CREATE TABLE community_post_info (post_id TEXT PRIMARY KEY REFERENCES community_posts(id) ON DELETE CASCADE, title TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '')`);
+      db.exec('CREATE TABLE community_images (post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id), position INTEGER NOT NULL, PRIMARY KEY (post_id, upload_id))');
+      db.exec('CREATE INDEX community_images_upload ON community_images(upload_id)');
+      db.exec('CREATE TABLE community_likes (post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))');
+      db.exec('CREATE INDEX community_likes_user ON community_likes(user_id)');
+      db.prepare(`INSERT OR IGNORE INTO communities (id, kind, name, about, join_mode, sort, created_at) VALUES ('verschenken-darmstadt','place','Zu verschenken Darmstadt','Dinge kostenlos weitergeben statt wegwerfen. Abholen oder über BringMove bringen lassen.','open',1,?)`).run(Date.now());
+      const cover = db.prepare('INSERT INTO community_covers (group_id, preset) SELECT id, ? FROM communities WHERE id = ?');
+      for (const [g, p] of [['darmstadt', 'schloss'], ['verschenken-darmstadt', 'verschenken'], ['tu-darmstadt', 'buecher'], ['hochschule-darmstadt', 'schreibtisch'], ['evangelische-hochschule-darmstadt', 'cafe'], ['bessungen', 'strasse'], ['eberstadt', 'laeden'], ['arheilgen', 'fahrrad'], ['kranichstein', 'unterwegs']]) cover.run(p, g);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
