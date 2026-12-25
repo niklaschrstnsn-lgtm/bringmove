@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WEIGHTS } from '@/lib/format';
 import { usePlace } from '@/lib/places';
 import { ZipField } from '@/components/ZipField';
-import { useMarketMeta, marketLive } from '@/lib/market';
+import { useMarketMeta, useMarketLive } from '@/lib/market';
 
 type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L' | '';
   pickup: boolean; bringmove: boolean; quantity: string; trade: boolean; weight: string; attrs: Record<string, string> };
@@ -200,7 +200,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       {!wanted && <ChoiceChips options={[{ value: 'fixed' as const, label: 'Festpreis' }, { value: 'negotiable' as const, label: 'Verhandelbar (VB)' }, { value: 'free' as const, label: 'Zu verschenken' }]} value={f.priceType} onChange={set('priceType')} />}
       {f.priceType !== 'free' && <Field label={wanted ? 'Budget bis (optional)' : 'Preis'} value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />}
       <Check label={wanted ? 'Tausch möglich – ich biete auch etwas zum Tausch' : 'Tausch möglich'} on={f.trade} onPress={() => set('trade')(!f.trade)} />
-      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos – du erhältst den vollen Preis. Käufer zahlen bar bei der Übergabe oder über BringMove.</T>}
+      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos – du erhältst den vollen Preis. {meta.data?.payModes?.includes('platform') ? 'Käufer zahlen bar bei der Übergabe oder über BringMove.' : 'Käufer bezahlen dich direkt, zum Beispiel bar bei der Übergabe.'}</T>}
 
       <T w="bold" size={16} color={C.navy}>{wanted ? 'Wo bist du?' : 'Wo steht der Artikel?'}</T>
       <ZipField label="PLZ" icon="pin" value={f.zip} onChange={set('zip')} source="market" />
@@ -222,4 +222,4 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function SellGate() { return marketLive() ? <Sell /> : <MarketSoon />; }
+export default function SellGate() { return useMarketLive() ? <Sell /> : <MarketSoon />; }

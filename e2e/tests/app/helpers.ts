@@ -26,9 +26,10 @@ export async function open(page: Page, { contact = true, autoBusiness = false, p
   await page.goto('/');
   await expect(page.getByText('Du hast Fragen?').last()).toBeVisible({ timeout: 30_000 });
 }
-/** Marktplatz ist vorerst aus (nur „Bald verfügbar“, Wunsch Eigentümer 21.12.2026). Die Demo zeigt ihn für die
- *  Marktplatz-Klicktests, wenn der Gerätespeicher bringmove.preview.market = 1 ist – vor open() aufrufen. */
-export async function marketPreview(page: Page) {
+/** Der Marktplatz ist in der Demo aus, bis der Gerätespeicher bringmove.preview.market = 1 ist – vor open() aufrufen.
+ *  Die älteren Tests laufen ohne Community (Leiste mit „Markt“); marktschalter.spec.ts prüft beides zusammen wie live. */
+export async function marketPreview(page: Page, { groups = false } = {}) {
+  if (!groups) await page.addInitScript(() => localStorage.setItem('bringmove.preview.groups', '0'));
   await page.addInitScript(() => localStorage.setItem('bringmove.preview.market', '1'));
 }
 export const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).last();

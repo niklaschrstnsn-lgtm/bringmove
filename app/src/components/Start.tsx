@@ -8,7 +8,7 @@ import { Bell, Button, Card, Chip, Icon, IconFill, Sheet, T, Thumb } from './ui'
 import { FadeIn } from './anim';
 import { C, shadow } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import type { Order } from '@/lib/api';
 import { useNow } from '@/lib/hooks';
@@ -193,7 +193,7 @@ export const etaText = (eta: number | null) => (eta ? `Ankunft ca. ${hm(eta)} Uh
 /* ---------- Menü ---------- */
 export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: () => void; onBook: () => void }) {
   const now = useNow(60_000);
-  const { token, me, logout } = useSession();
+  const { token, me, logout } = useSession(), market = useMarketLive();
   const go = (fn: () => void) => () => { onClose(); setTimeout(fn, 50); };
   const item = (icon: Parameters<typeof Icon>[0]['name'], label: string, fn: () => void, color: string = C.navy) => (
     <Pressable key={label} onPress={go(fn)} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 }, pressed && { opacity: 0.6 }]}>
@@ -201,7 +201,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     </Pressable>
   );
   const guest = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(marketLive() ? [item('tag', 'Marktplatz', () => router.push('/market'))] : []), ...(shopsLive() ? [item('store', 'Läden in deiner Nähe', () => router.push('/shops' as any))] : []), item('login', 'Anmelden', () => router.push('/login')),
+    item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(market ? [item('tag', 'Marktplatz', () => router.push('/market'))] : []), ...(shopsLive() ? [item('store', 'Läden in deiner Nähe', () => router.push('/shops' as any))] : []), item('login', 'Anmelden', () => router.push('/login')),
     item('user', 'Als Kunde registrieren', () => router.push({ pathname: '/register', params: { role: 'customer' } })),
     item('car', 'Als Kurier registrieren', () => router.push({ pathname: '/register', params: { role: 'driver' } })),
     item('store', 'Als Geschäft registrieren', () => router.push({ pathname: '/register', params: { role: 'shop' } })),
@@ -209,7 +209,7 @@ export function MenuSheet({ open, onClose, onBook }: { open: boolean; onClose: (
     item('headset', 'Hilfe', () => router.push('/help')), item('shield', 'Datenschutz & meine Daten', () => router.push('/privacy')),
   ];
   const user = [
-    item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(marketLive() ? [item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any))] : []), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
+    item('box', 'Lieferung buchen', onBook), item('truck', 'Kurier-Angebote durchstöbern', () => router.push('/listings')), ...(market ? [item('tag', 'Marktplatz', () => router.navigate(marketPath(me) as any))] : []), item('doc', 'Meine Aufträge', () => router.push('/customer/orders')),
     item('msg', 'Nachrichten', () => router.push({ pathname: '/inbox', params: { tab: 'messages' } })), item('bell', 'Benachrichtigungen', () => router.push({ pathname: '/inbox', params: { tab: 'notifications' } })),
     item('user', 'Profil', () => router.push('/customer/profile')), item('headset', 'Hilfe', () => router.push('/help')),
     item('logout', 'Abmelden', async () => { await logout(); router.replace('/'); }, C.red),

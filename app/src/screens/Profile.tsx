@@ -8,7 +8,7 @@ import { Avatar, Bell, Button, Card, Empty, HeaderSub, HeaderTitle, Icon, IconFi
 import { AvatarEdit } from '@/components/AvatarEdit';
 import { C, easy } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
 import { useGroupsLive } from '@/lib/groups';
@@ -26,7 +26,7 @@ import { leftOf } from '@/components/PrivateLimit';
 /** page = eigene Seite „Einstellungen“ der Kunden, wenn die Leiste „Mein Profil“ nach der Vorlage zeigt (screens/MyProfile.tsx) */
 export default function Profile({ page }: { page?: boolean }) {
   const { direct } = useFees();
-  const { token, me, switchProfile } = useSession();
+  const { token, me, switchProfile } = useSession(), market = useMarketLive();
   const termsLive = useTermsLive();
   const { run } = useAction();
   const [sheet, setSheet] = useState<'easy' | null>(null), groupsLive = useGroupsLive();
@@ -44,11 +44,11 @@ export default function Profile({ page }: { page?: boolean }) {
   const group = (title: string) => <T w="bold" size={13} color={C.muted} style={{ letterSpacing: 0.6, marginTop: 6, marginBottom: -6 }}>{title.toUpperCase()}</T>;
   const menu = (
     <>
-      {group(marketLive() ? (me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz') : me?.role === 'customer' ? 'Postfach & Aufträge' : 'Postfach')}
+      {group(market ? (me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz') : me?.role === 'customer' ? 'Postfach & Aufträge' : 'Postfach')}
       <List>
         <Row icon="mail" label="Postfach" right={(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0) ? <T w="bold" size={14} color={C.blue}>{(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0)} neu</T> : undefined} onPress={() => router.push('/inbox')} />
         {me?.role === 'customer' && <Row icon="doc" label="Meine Aufträge & Belege" onPress={() => router.navigate('/customer/orders' as any)} />}
-        {marketLive() ? <>
+        {market ? <>
           <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
           <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
         </> : null}

@@ -25,7 +25,7 @@ const live = async () => (await call('GET', '/meta')).body.groups;
 test('nur der Inhaber sieht und bedient die Schalter', async () => {
   for (const h of [admin, {} as Record<string, string>]) { assert.ok([401, 403].includes((await call('GET', '/staff/switches', h)).status)); assert.ok([401, 403].includes((await call('POST', '/staff/switches/groups', h, { on: false })).status)); }
   assert.equal(await live(), true); assert.equal(one('SELECT COUNT(*) n FROM feature_switches')!.n, 0);
-  assert.deepEqual((await call('GET', '/staff/switches', boss)).body.map((s: any) => [s.key, s.on, s.changedAt]), [['groups', true, null], ['local', true, null]]);
+  assert.deepEqual((await call('GET', '/staff/switches', boss)).body.map((s: any) => [s.key, s.on, s.changedAt]), [['groups', true, null], ['local', true, null], ['market', true, null]]);
 });
 
 test('ausschalten und einschalten wirkt sofort, steht im Protokoll und behält die Daten', async () => {
@@ -40,6 +40,18 @@ test('ausschalten und einschalten wirkt sofort, steht im Protokoll und behält d
   const page = async () => (await app.inject({ url: '/geschaefte' })).statusCode;
   assert.equal(await page(), 200); await call('POST', '/staff/switches/local', boss, { on: false }); assert.equal(await page(), 404);
   await call('POST', '/staff/switches/local', boss, { on: true }); assert.equal(await page(), 200);
+});
+
+test('Marktplatz aus: auch am Server zu, laufende Käufe und das Händlerprofil nicht', async () => {
+  const get = async (u: string) => (await call('GET', u)).status, item = { title: 'Regal' };
+  assert.equal((await call('GET', '/meta')).body.market, true); assert.equal(await get('/market/items'), 200);
+  assert.equal((await call('POST', '/staff/switches/market', boss, { on: false })).status, 200);
+  assert.equal((await call('GET', '/meta')).body.market, false);
+  for (const u of ['/market/items', '/market/items?q=sofa', '/market/items/x', '/market/suggest?q=so', '/market/sellers/x', '/market/my/items', '/market/favorites', '/market/drafts', '/market/searches']) assert.equal(await get(u), 404, u);
+  assert.equal((await call('POST', '/market/items', {}, item)).body.error, 'market_off');
+  for (const u of ['/market/purchases', '/market/business']) assert.equal(await get(u), 401, u); // offen, braucht nur eine Anmeldung
+  assert.equal(await get('/market/meta'), 200);
+  await call('POST', '/staff/switches/market', boss, { on: true }); assert.equal(await get('/market/items'), 200);
 });
 
 test('falsche Angaben und feste Sperre auf dem Server', async () => {

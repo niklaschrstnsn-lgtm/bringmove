@@ -8,7 +8,7 @@ import { C, CLASSIC, CLASSIC_R, F, R, easy, onTheme, shadow } from '@/lib/theme'
 import { useLook } from '@/lib/look';
 import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { DESK_W, useDesk } from '@/lib/desk';
 import { PulseDot, useSheetMotion } from './anim';
@@ -95,10 +95,10 @@ export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
     </View>
   );
 }
-/** Glocke oben rechts: nur Benachrichtigungen, weil „Nachrichten“ unten in der Leiste steht. Nur bei Kurieren mit marketLive() (dann Markt statt Nachrichten) Umschlag mit allem Ungelesenen. `count` wird nicht mehr gebraucht. */
+/** Glocke oben rechts: nur Benachrichtigungen, weil „Nachrichten“ unten in der Leiste steht. Nur bei Kurieren mit useMarketLive() (dann Markt statt Nachrichten) Umschlag mit allem Ungelesenen. `count` wird nicht mehr gebraucht. */
 export function Bell(_: { count?: number }) {
-  const { me } = useSession();
-  const customer = me?.role === 'customer' || !marketLive();
+  const { me } = useSession(), market = useMarketLive();
+  const customer = me?.role === 'customer' || !market;
   const n = (customer ? 0 : me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0);
   return <Pressable onPress={() => router.push(customer ? '/inbox?tab=notifications' : '/inbox')} accessibilityRole="button" accessibilityLabel={(customer ? 'Benachrichtigungen öffnen' : 'Postfach') + (n ? `, ${n} neu` : '')} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
     <Icon name={customer ? 'bell' : 'mail'} size={26} />
