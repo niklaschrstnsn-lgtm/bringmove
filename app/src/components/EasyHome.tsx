@@ -33,7 +33,7 @@ export function EasyHome() {
     {!!running.length && <RunningOrders orders={running} />}
     <View style={{ padding: 14, gap: 14, borderRadius: R.card, backgroundColor: C.soft }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Robot size={70} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>BringMove-Assistent</T><T size={15}>Wie kann ich Ihnen helfen?</T></View></View>
-      <View style={{ flexDirection: 'row', gap: 12 }}><Pill icon="mic" label="Sprache" to="/customer/assistent?weg=sprache" /><Pill icon="keyboard" label="Tastatur" to="/customer/assistent" /></View>
+      <View style={{ flexDirection: 'row', gap: 12 }}><Pill icon="mic" label="Sprache" to="/customer/sprechen" /><Pill icon="keyboard" label="Tastatur" to="/customer/assistent" /></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1, height: 1, backgroundColor: C.stepLine }} /><T size={14.5} color={C.navy}>Sie entscheiden</T><View style={{ flex: 1, height: 1, backgroundColor: C.stepLine }} /></View>
     </View>
     <EasyCard icon="cart" title={'Hilfe im\nAlltag'} photo={PHOTO.alltag} onPress={() => router.navigate('/customer/alltag')} />
