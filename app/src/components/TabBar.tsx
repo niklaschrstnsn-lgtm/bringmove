@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { Soon } from './Soon';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { MAX_W, Sheet, T } from './ui';
@@ -26,6 +26,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   const [pick, setPick] = useState(false);
   const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings') => { setPick(false); router.push(path); };
   const market = marketLive();
+  if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     ...(market ? [{ name: 'orders', label: 'Aufträge', icon: 'box' as const }, { name: 'market', label: 'Markt', icon: 'store' as const }]
       : [{ name: 'index', label: 'Start', icon: 'home' as const, fill: 'home' as const }, { name: 'orders', label: 'Aufträge', icon: 'box' as const }]),
@@ -96,6 +97,19 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
     </Sheet>
     </>
   );
+}
+
+/** Leiste der einfachen Ansicht (Vorlage des Eigentümers): vier Punkte, der aktive auf Mint. „Hilfe im Alltag“ und das Konto gehören zu Start. */
+function EasyBar({ state, navigateToTab, unread, bottom }: Pick<Props, 'state' | 'navigateToTab'> & { unread?: number; bottom: number }) {
+  const at = state.routes[state.index]?.name, active = ['discover', 'messages', 'orders'].includes(at) ? at : 'index';
+  const items: { name: string; label: string; icon: IconName }[] = [{ name: 'index', label: 'Start', icon: 'home' }, { name: 'discover', label: 'Entdecken', icon: 'search' }, { name: 'messages', label: 'Nachrichten', icon: 'msg' }, { name: 'orders', label: 'Meine Aufträge', icon: 'user' }];
+  return <View style={{ paddingTop: 6, paddingHorizontal: 4, paddingBottom: Math.max(bottom, 8) + 2, backgroundColor: C.page, borderTopWidth: 1, borderTopColor: C.line }}><View style={{ flexDirection: 'row', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
+    {items.map(it => { const on = active === it.name, n = it.name === 'messages' ? unread : 0;
+      return <Pressable key={it.name} onPress={() => { const r = state.routes.find(x => x.name === it.name); if (r && at !== it.name) navigateToTab(r.key); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label + (n ? `, ${n} neu` : '')}
+        style={{ flexGrow: 1, flexBasis: 0, minWidth: it.name === 'orders' ? 104 : 0, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, backgroundColor: on ? C.soft : 'transparent' }}>
+        <View>{it.name === 'index' ? <Glyph name="home" size={27} color={on ? C.green : C.navy} /> : <Icon name={it.icon} size={27} color={on ? C.green : C.navy} strokeWidth={2.1} />}
+          {n ? <View style={{ position: 'absolute', top: -4, right: -12, minWidth: 21, height: 21, borderRadius: 11, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff">{n > 9 ? '9+' : n}</T></View> : null}</View>
+        <T w={on ? 'bold' : 'semibold'} size={11.5} color={C.navy} numberOfLines={1}>{it.label}</T></Pressable>; })}</View></View>;
 }
 
 function Choice({ icon, title, text, main, soon, onPress }: { icon: IconName; title: string; text: string; main?: boolean; soon?: boolean; onPress?: () => void }) {

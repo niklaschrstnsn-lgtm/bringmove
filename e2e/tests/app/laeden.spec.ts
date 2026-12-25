@@ -77,7 +77,7 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   await approve(page, shop.id);
   await page.getByPlaceholder('Laden oder Artikel suchen').fill('rosen');
   await btn(page, 'Laden Blumen Test').click();
-  await btn(page, 'Folgen').click();
+  await page.getByRole('button', { name: 'Folgen', exact: true }).filter({ visible: true }).click(); // genau dieser Knopf, nicht „Blumen Test folgen“ in der Liste darunter
   await expect(btn(page, 'Du folgst')).toBeVisible();
   await btn(page, 'Bewertungen').click(); await btn(page, 'Laden bewerten').click();
   await btn(page, '4 Sterne').click(); await fill(page, 'Was möchtest du sagen? (freiwillig)', 'Schöner Strauß.');

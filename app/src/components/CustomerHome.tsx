@@ -62,7 +62,7 @@ export function ListingsPreview() {
 }
 
 /** Die eine Aufgabe, die der Kunde gerade erledigen sollte (falls vorhanden) */
-function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
+export function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
   const issue = active.find(o => o.issue && !o.issue.resolved);
   if (issue) return (
     <Task icon="alert" title={issue.issue!.stage === 'pickup' ? 'Abholung war nicht möglich' : 'Übergabe war nicht möglich'} text={`${issue.title}: ${issue.issue!.label}. Wähle einen neuen Termin.`}>

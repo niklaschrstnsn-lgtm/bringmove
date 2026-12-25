@@ -72,6 +72,8 @@ Beispieldaten, simulierte Fahrer/Verkäufer/Shops, Mock-Antworten, Prototyp-Rout
 
 ## 8. Senioren-Ansicht „Einfach & groß“ (Wunsch Eigentümer, 17.12.2026)
 
+> **Stand 24.12.2026:** Die Ansicht „Einfach & groß“ ist ohne KI in der App gebaut (siehe `DECISIONS.md`). Der Assistent darin folgt festen Regeln. Die KI-Teile dieses Plans warten weiter auf das Codewort.
+
 **Ziel:** Ältere Menschen können BringMove sehr leicht bedienen. Kein Schnickschnack, aber eine echte Erleichterung: etwas abholen und bringen lassen, ohne Fachbegriffe und ohne viele Entscheidungen.
 
 **Vorlagen:**

@@ -11,7 +11,7 @@ import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
 import { leaveToSite, shopDoor } from '@/lib/door';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { publishDraft, type Req } from '@/lib/draft';
 
 export function Logo() {
@@ -80,8 +80,8 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
           </View>
           <View style={{ alignItems: 'center', paddingHorizontal: 24, gap: 8, paddingBottom: 140 }}>
             <BrandLogo height={50} />
-            <T w="extrabold" size={27} color={C.navy} center style={{ letterSpacing: -0.5, lineHeight: 32, marginTop: 10 }}>Schön, dass du{'\n'}wieder da bist!</T>
-            <T w="medium" size={16} color={C.navy} center>{shopDoor ? 'Melde dich als Geschäft an.' : 'Melde dich an – wir öffnen automatisch deinen Bereich als Kunde, Kurier oder Geschäft.'}</T>
+            <T w="extrabold" size={27} color={C.navy} center style={{ letterSpacing: -0.5, lineHeight: 32, marginTop: 10 }}>{easy.on ? 'Schön, dass Sie\nwieder da sind!' : 'Schön, dass du\nwieder da bist!'}</T>
+            <T w="medium" size={16} color={C.navy} center>{easy.on ? 'Bitte melden Sie sich an.' : shopDoor ? 'Melde dich als Geschäft an.' : 'Melde dich an – wir öffnen automatisch deinen Bereich als Kunde, Kurier oder Geschäft.'}</T>
           </View>
         </View>
         <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
