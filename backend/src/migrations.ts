@@ -903,6 +903,16 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-25-05-feature-switches',
     up(db) { db.exec('CREATE TABLE feature_switches (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT NOT NULL)'); },
   },
+  {
+    // Anzeigen von Geschäften (bizads.ts). Bewusst ohne Verweis auf das Konto: Rechnungen müssen auch nach einer Löschung aufbewahrt werden
+    id: '2026-12-25-06-business-ads',
+    up(db) {
+      db.exec(`CREATE TABLE business_ads (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, owner_id TEXT NOT NULL, place TEXT NOT NULL, size TEXT NOT NULL DEFAULT 'medium', title TEXT NOT NULL, text TEXT NOT NULL, image_id TEXT, amount_cents INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('review','accepted','running','ended','rejected','cancelled')), created_at INTEGER NOT NULL, due_at INTEGER, starts_at INTEGER, ends_at INTEGER, reason TEXT,
+        seen INTEGER NOT NULL DEFAULT 0, taps INTEGER NOT NULL DEFAULT 0, invoice_no TEXT UNIQUE, invoice TEXT, hidden INTEGER NOT NULL DEFAULT 0)`);
+      db.exec('CREATE INDEX business_ads_place ON business_ads(place, status)'); db.exec('CREATE INDEX business_ads_owner ON business_ads(owner_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -14,6 +14,7 @@ import { useDesk } from '@/lib/desk';
 import { useSession } from '@/lib/session';
 import { isoToDmy } from '@/lib/format';
 import { hoursLines } from '@/lib/shops';
+import { useAdsLive } from '@/lib/ads';
 import { NeedShopAccount } from '@/components/NeedShopAccount';
 import { localLive, useSitesLive, setLocal, SOURCE, STATUS, TAPS, type LocalMine, type LocalSite, type LocalStats, type Part } from '@/lib/local';
 
@@ -76,6 +77,7 @@ function Numbers({ s }: { s: LocalSite }) {
   </View>;
 }
 function Dashboard({ d }: { d: LocalMine }) {
+  const ads = useAdsLive();
   const desk = useDesk();
   const s = d.site!, x = s.draft, st = STATUS[s.status], { run, busy, error } = useAction(), { showToast } = useSession(), [ask, setAsk] = useState(false), [kill, setKill] = useState(false);
   const pause = async (on: boolean) => { const r = await run(() => post<LocalMine>('/local/mine/pause', { paused: !on }), { title: on ? 'Deine Seite ist wieder online' : 'Deine Seite macht Pause' }); if (r) setLocal(r); };
@@ -93,7 +95,7 @@ function Dashboard({ d }: { d: LocalMine }) {
     <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Button label="Bearbeiten" icon="pencil" onPress={() => edit()} /></View><View style={{ flex: 1 }}><Button label="Ansehen" kind="outline" icon="eye" onPress={look} /></View></View>
   </>, todo = <>
     {s.changed && s.status !== 'hidden' && <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14 }}>{s.missing.length ? <><T w="bold" size={17} color={C.navy}>Das fehlt noch zum Veröffentlichen</T><MissingList site={s} onPart={edit} /></> : <><T>{s.publishedAt ? 'Du hast etwas geändert, das noch nicht online ist.' : 'Alles ausgefüllt. Schau dir die Seite noch einmal an und veröffentliche sie dann.'}</T><Button label={s.publishedAt ? 'Änderungen veröffentlichen' : 'Veröffentlichen'} kind="outline" onPress={() => setAsk(true)} /></>}</View>}
-  </>, numbers = s.publishedAt && <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 16 }}><Numbers s={s} /></View>, more = <>
+  </>, numbers = s.publishedAt && <>{ads && !desk && <List><Row icon="megaphone" label="Werbung in der App" onPress={() => router.push('/local/ads' as any)} /></List>}<View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 16 }}><Numbers s={s} /></View></>, more = <>
     <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, gap: 4 }}><T w="bold" size={17} color={C.navy}>Deine wichtigsten Angaben</T><List>
       <Row icon="pin" label="Adresse" value={[x.contact.street, x.contact.city].filter(Boolean).join(', ') || 'Fehlt noch'} onPress={() => edit('contact')} /><Row icon="phone" label="Telefon" value={x.contact.phone || 'Fehlt noch'} onPress={() => edit('contact')} />
       <Row icon="clock" label="Öffnungszeiten" value={lines.length ? `${lines[0].days}, ${lines[0].time}` : 'Fehlen noch'} onPress={() => edit('hours')} /><Row icon="megaphone" label="Angebote und Neuigkeiten" value={String(x.offers.length)} onPress={() => edit('offers')} />

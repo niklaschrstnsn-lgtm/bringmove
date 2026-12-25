@@ -23,6 +23,7 @@ import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
+import { AdSlot } from '@/components/AdSlot';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
@@ -210,6 +211,7 @@ export function CustomerHome() {
         <SavedDrafts />
 
         <RequestList onOpen={art => open(art ? { art } : undefined)} />
+        <AdSlot place="home" />
         <TrustCard title="Deine Daten sind sicher" />
         <ListingsPreview />
         <Tiles />

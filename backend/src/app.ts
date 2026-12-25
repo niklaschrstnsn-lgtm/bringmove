@@ -5,6 +5,7 @@ import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
+import { adsTick, forgetAds, registerAdRoutes } from './bizads.ts';
 import { registerLocalRoutes, forgetLocal, forgetLocalFollows, localCount, localFor } from './local.ts';
 import { assertPhoneFree, assertPrivateAccount, changePhone, confirmPhone, phoneOf, assertShopSignup, forgetShopAccount, isShopAccount, markShopAccount, shopSignupOpen } from './shopaccount.ts';
 import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
@@ -123,7 +124,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, ads: config.ads, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -425,7 +426,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetAds(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -915,6 +916,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerTipRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
+  registerAdRoutes(app);
   registerBusinessRoutes(app);
   registerShopRoutes(app); registerShopExtraRoutes(app);
   registerLocalRoutes(app);
@@ -937,6 +939,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
+  registerJob('ads.tick', 'Anzeigen von Geschäften: Zahlungsfrist und Ende', 10 * 60_000, () => adsTick());
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());

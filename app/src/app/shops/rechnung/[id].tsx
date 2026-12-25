@@ -1,4 +1,4 @@
-/* Rechnung zu einem per Überweisung bezahlten Laden-Abo (Backend: planorders.ts). Alle Angaben kommen vom Server und ändern sich nach der Zahlung nicht mehr. */
+/* Rechnung zu einem per Überweisung bezahlten Laden-Abo (Backend: planorders.ts) oder einer Anzeige (art=anzeige, bizads.ts). Alle Angaben kommen vom Server und ändern sich nach der Zahlung nicht mehr. */
 import { Platform, Share, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -17,8 +17,8 @@ const asText = (r: PlanInvoice) => [`Rechnung ${r.number}`, `Datum: ${dmy(r.at)}
   ...rows(r).map(([k, v]) => `${k}: ${v}`), `Rechnungsbetrag: ${money(r.amount)}`, ...(r.note ? [r.note] : []), `Bezahlt am ${dmy(r.paidAt)} per Überweisung (${r.code}).`].join('\n');
 
 export default function InvoiceScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const q = useQuery({ queryKey: ['plan-invoice', id], queryFn: () => get<PlanInvoice>(`/shop/invoices/${id}`) });
+  const { id, art } = useLocalSearchParams<{ id: string; art?: string }>();
+  const q = useQuery({ queryKey: ['plan-invoice', id], queryFn: () => get<PlanInvoice>(art === 'anzeige' ? `/biz-ads/invoices/${id}` : `/shop/invoices/${id}`) });
   const header = <HeaderSub title="Rechnung" sub={q.data?.number} />;
   if (q.error) return <Screen header={header}><Info tone="grey">{(q.error as Error).message}</Info></Screen>;
   if (!q.data) return <Screen header={header}><Loading /></Screen>;

@@ -50,6 +50,11 @@ export const config = {
   groups: env.GROUPS === 'on' || (env.NODE_ENV !== 'production' && env.GROUPS !== 'off'),
   /** Marktplatz (market.ts). Im Live-Betrieb aus, bis der Inhaber ihn in der Konsole einschaltet (switches.ts) oder MARKET=on gesetzt ist */
   market: env.MARKET === 'on' || (env.NODE_ENV !== 'production' && env.MARKET !== 'off'),
+  /** Anzeigen von Geschäften (bizads.ts). Im Live-Betrieb aus, bis der Inhaber sie in der Konsole einschaltet oder ADS=on gesetzt ist */
+  ads: env.ADS === 'on' || (env.NODE_ENV !== 'production' && env.ADS !== 'off'),
+  /** Preise der Anzeigen für 7 Tage in Cent, auf dem Server änderbar: erst Startseite klein, mittel, groß, dann Community klein, mittel, groß.
+   *  Mittel (19,90 € und 14,90 €) hat der Eigentümer am 25.12.2026 festgelegt, klein und groß sind Vorschläge */
+  adPrices: (env.AD_PRICES || '990,1990,3490,790,1490,2490').trim(),
   /** Nur Demo (dort gibt es keine Konsole): Wer als Erstes beitritt, ist Admin der Gruppe */
   groupsFirstAdmin: env.GROUPS_FIRST_ADMIN === 'true' && env.NODE_ENV !== 'production',
   /** Diese Konten können vorher schon bauen (dieselben wie bei den Läden), die Seiten sind dann nur über den Vorschau-Link zu sehen */
