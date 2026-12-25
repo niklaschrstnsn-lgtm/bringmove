@@ -8,7 +8,7 @@ import { del, get, post } from './api';
 export type WebPushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on';
 
 const w = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as any) : null);
-const scope = () => { const p = w()?.location?.pathname ?? '/'; return p.startsWith('/app/') || p === '/app' ? '/app/' : '/'; };
+const scope = () => { const p = w()?.location?.pathname ?? '/'; return /^\/(app|laden)(?=\/|$)/.exec(p)?.[0].concat('/') ?? '/'; };
 const isIos = () => { const n = w()?.navigator; return !!n && (/iPad|iPhone|iPod/.test(n.userAgent) || (n.platform === 'MacIntel' && n.maxTouchPoints > 1)); };
 const standalone = () => !!(w()?.matchMedia?.('(display-mode: standalone)').matches || w()?.navigator?.standalone);
 const supported = () => { const x = w(); return !!x && 'serviceWorker' in x.navigator && 'PushManager' in x && 'Notification' in x; };

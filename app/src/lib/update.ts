@@ -7,6 +7,7 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { API_URL } from './api';
+import { shopSite } from './door';
 
 const KEY = 'bringmove.reloadedFor';
 
@@ -27,7 +28,7 @@ export async function checkForUpdate() {
   try {
     const r = await fetch(`${API_URL}/api/meta`, { cache: 'no-store' });
     if (!r.ok) return false;
-    latest = ((await r.json()) as { webBundle?: string | null }).webBundle ?? null;
+    latest = ((await r.json()) as { webBundle?: string | null; shopBundle?: string | null })[shopSite ? 'shopBundle' : 'webBundle'] ?? null;
   } catch { return false; }
   if (!latest || latest === mine) return false;
   // Höchstens einmal pro neuer Version neu laden (kein Endlos-Neuladen, falls etwas schiefgeht)

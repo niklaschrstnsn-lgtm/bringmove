@@ -19,7 +19,7 @@ test('Registrieren: sagt, was fehlt; E-Mail l√§sst sich in der Demo direkt best√
   await btn(page, 'Konto erstellen').click();
   await expect(page.getByText('Werde Teil unserer Community').filter({ visible: true }).first()).toBeVisible();
   await btn(page, 'Jetzt registrieren').click();
-  await expect(page.getByText('Es fehlt noch: Vorname, Nachname, E-Mail, Passwort, Zustimmung zu AGB und Datenschutz.')).toBeVisible();
+  await expect(page.getByText('Es fehlt noch: Vorname, Nachname, E-Mail, Telefonnummer, Passwort, Zustimmung zu AGB und Datenschutz.')).toBeVisible();
   await expect(page.getByText('Bitte Vornamen angeben.')).toBeVisible();
   await back(page);
   await register(page, 'customer', { first: 'Mona', last: 'Montage', email: email('kunde') });

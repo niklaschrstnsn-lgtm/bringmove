@@ -5,6 +5,7 @@
  * 3. Kurz stehen lassen, dann blendet das Intro aus.
  * Ein einziger Fortschrittswert (0 … DURATION ms) steuert alles – läuft gleich auf Web, iOS und Android.
  */
+import { deskStart } from '@/lib/desk';
 import { useEffect, useState } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -29,6 +30,7 @@ const spring = (p: number) => (p >= 1 ? 1 : 1 - Math.exp(-6 * p) * Math.cos(9 * 
 const SEEN = 'bringmove.intro';
 export function introNeeded() {
   if (Platform.OS !== 'web') return true;
+  if (deskStart()) return false;
   try { if (localStorage.getItem(SEEN)) return false; localStorage.setItem(SEEN, '1'); return true; } catch { return false; }
 }
 

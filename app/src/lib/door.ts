@@ -3,8 +3,10 @@
 import { Platform } from 'react-native';
 
 const web = Platform.OS === 'web' && typeof document !== 'undefined';
+/** Eigene Adresse für Geschäfte (bringmove.de/laden, backend/src/app.ts): bleibt im Browser, auch wenn BringMove als App installiert ist */
+export const shopSite = web && /^\/laden(\/|$)/.test(location.pathname);
 /** true = nur der Bereich für Geschäfte ist offen */
-export const shopDoor = web && /(?:^|;\s*)bm_laden=\d/.test(document.cookie);
+export const shopDoor = shopSite || (web && /(?:^|;\s*)bm_laden=\d/.test(document.cookie));
 /** Auf diesem Gerät ist ein Geschäft angemeldet: bringmove.de/app führt künftig direkt dorthin statt auf „Die App startet bald“ */
 export const rememberShop = () => { if (shopDoor) document.cookie = `bm_laden=2; Path=/app; Max-Age=${90 * 86400}; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; };
 /** Zurück zur Website: die Startseite der App ist noch zu */

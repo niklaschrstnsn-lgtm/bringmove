@@ -16,6 +16,7 @@ import type { FastifyInstance } from 'fastify';
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { throttle as rlThrottle, clearAllHits } from './ratelimit.ts';
 import { config } from './config.ts';
+import { isShopAccount } from './shopaccount.ts';
 import { one, run, all, id, now } from './db.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { fail, str, isEmail, strongPassword } from './domain.ts';
@@ -183,20 +184,23 @@ export function deviceLabel(ua: unknown) {
   return browser && os ? `${browser} auf ${os}` : browser || os || 'Unbekanntes Gerät';
 }
 
+/** Geschäfte haben am PC ihre eigene Adresse (/laden, app.ts), alle anderen die App */
+const baseOf = (uid: string) => (config.local && isShopAccount(uid) ? 'laden' : 'app');
+
 export const templates = {
-  verifyEmail: (name: string, token: string): Mail => ({
+  verifyEmail: (name: string, token: string, base = 'app'): Mail => ({
     subject: 'Bitte bestätige deine E-Mail-Adresse',
     name, heading: 'Fast geschafft!', kicker: 'Konto', tone: 'blue', icon: '✉',
     lines: ['Bitte bestätige kurz, dass diese E-Mail-Adresse zu deinem BringMove-Konto gehört.'],
     // Mit Web-App führt der Link direkt in die App (Bestätigung + weiter ins Profil), sonst auf die Website-Seite
-    button: { label: 'E-Mail-Adresse bestätigen', url: config.webAppDir ? `${config.publicUrl}/app/email-confirm?token=${encodeURIComponent(token)}` : link('/e-mail-bestaetigen/', token) },
+    button: { label: 'E-Mail-Adresse bestätigen', url: config.webAppDir ? `${config.publicUrl}/${base}/email-confirm?token=${encodeURIComponent(token)}` : link('/e-mail-bestaetigen/', token) },
     after: ['Der Link ist 48 Stunden gültig. Wenn du kein Konto bei BringMove angelegt hast, kannst du diese E-Mail ignorieren.'],
   }),
-  passwordReset: (name: string, token: string): Mail => ({
+  passwordReset: (name: string, token: string, base = 'app'): Mail => ({
     subject: 'Dein Link zum Zurücksetzen des Passworts',
     name, heading: 'Leg dein neues Passwort fest', kicker: 'Passwort zurücksetzen', tone: 'blue', icon: '🔑',
     lines: ['Du hast angefragt, dein Passwort für BringMove zurückzusetzen. Über den Button legst du ein neues fest.'],
-    button: { label: 'Neues Passwort festlegen', url: config.webAppDir ? `${config.publicUrl}/app/reset?token=${encodeURIComponent(token)}` : link('/passwort-zuruecksetzen/', token) },
+    button: { label: 'Neues Passwort festlegen', url: config.webAppDir ? `${config.publicUrl}/${base}/reset?token=${encodeURIComponent(token)}` : link('/passwort-zuruecksetzen/', token) },
     after: ['Der Link ist 60 Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail – dein Passwort bleibt unverändert.'],
   }),
   passwordChanged: (name: string): Mail => ({
@@ -267,12 +271,12 @@ export const templates = {
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
   launch: (role: 'driver' | 'customer' | 'company' | 'market' | 'shop', name: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Die Kurier-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : 'BringMove ist da',
+    subject: role === 'driver' ? 'Die Kurier-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : role === 'shop' ? 'Du kannst dein Geschäft jetzt bei BringMove eintragen' : 'BringMove ist da',
     name, heading: 'Es geht los!', kicker: 'BringMove ist da', tone: 'green', icon: '★', help: false,
     steps: role === 'customer'
       ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von Kurieren aus deiner Region vergleichen und eines annehmen.']
       : role === 'shop'
-        ? ['App öffnen und kostenlos registrieren.', 'Angaben zum Geschäft und Impressum einreichen.', 'Nach der Prüfung Öffnungszeiten und Artikel zeigen.']
+        ? ['Als Geschäft kostenlos registrieren, direkt im Browser.', 'Branche wählen, Texte, Fotos und Impressum eintragen.', 'Nach unserer Prüfung ist deine Seite online.']
       : role === 'market'
         ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Kurier gleich mitbuchen.']
       : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis und Live-Selfie einreichen, mit Auto auch das Fahrzeug angeben.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
@@ -281,11 +285,11 @@ export const templates = {
       : role === 'company'
         ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App unter „Als Kurier“ als „Transportfirma“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
         : role === 'shop'
-          ? 'Geschäfte aus deiner Region können sich jetzt bei BringMove anmelden. Nach der Prüfung zeigst du dort Öffnungszeiten, Artikel und Neuigkeiten.'
+          ? 'Geschäfte aus deiner Region können sich jetzt bei BringMove anmelden und kostenlos eine eigene Seite anlegen, mit Öffnungszeiten, Fotos und Angeboten.'
         : role === 'market'
           ? 'Der BringMove-Marktplatz ist verfügbar. Kauf und verkauf gebrauchte Möbel und Geräte in deiner Region – die Lieferung buchst du gleich mit.'
           : 'Die BringMove-App ist verfügbar. Registriere dich und lass dir deinen nächsten Einkauf von einem Kurier aus der Region bringen.'],
-    button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'customer' || role === 'market' || role === 'shop' ? '#app' : 'fahrer/#anmelden'}` },
+    button: { label: role === 'shop' ? 'Geschäft eintragen' : 'Zur App', url: `${config.websiteUrl}/${role === 'shop' ? 'geschaeft-eintragen/#eintragen' : role === 'customer' || role === 'market' ? '#app' : 'fahrer/#anmelden'}` },
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
 };
@@ -384,6 +388,7 @@ export function notifyEmail(userId: string, n: { type: string; title: string; bo
   const s = JSON.parse(u.settings || '{}');
   if (!n.important && (s.updates === false || s.emails === false)) return;
   const mail = eventMail(n.type, n.title, n.body, n.orderId, userId, n.link, u.first_name);
+  if (mail?.button) mail.button.url = mail.button.url.replace(`${config.publicUrl}/app/`, `${config.publicUrl}/${baseOf(userId)}/`);
   if (mail) void sendSafe(u.email, 'event', mail);
 }
 
@@ -421,7 +426,7 @@ export function sendDigests() {
       preheader: wanted[wanted.length - 1].title,
       lines: ['Das ist passiert, seit du zuletzt in der App warst:'],
       details: shown.map(n => [n.title, n.body] as [string, string]),
-      button: { label: 'BringMove öffnen', url: `${config.publicUrl}/app/notifications` },
+      button: { label: 'BringMove öffnen', url: `${config.publicUrl}/${baseOf(uid)}/notifications` },
       after: [...(more > 0 ? [`… und ${more} weitere in der App.`] : []), 'Du bekommst diese Zusammenfassung, weil auf deinem Gerät keine Push-Mitteilungen aktiv sind. Abbestellen: Profil → Benachrichtigungen → „Zusammenfassung per E-Mail“.'],
     });
     done(list); sent++;
@@ -468,7 +473,7 @@ export function sendVerification(userId: string) {
   if (!u || u.email_verified) return;
   const token = createToken('verify_email', { userId: u.id, ref: u.email });
   lastVerifyToken.set(u.id, token);
-  return sendSafe(u.email, 'verifyEmail', templates.verifyEmail(u.first_name, token));
+  return sendSafe(u.email, 'verifyEmail', templates.verifyEmail(u.first_name, token, baseOf(u.id)));
 }
 /** Nur Entwicklung ohne Mail-Anbieter (wie der SMS-Code): Bestätigungslink direkt in der App anbieten */
 const lastVerifyToken = new Map<string, string>();
@@ -496,7 +501,7 @@ export function registerEmailRoutes(app: FastifyInstance) {
     throttle('forgot:' + email, 3, 15 * 60_000);
     const u = one('SELECT id, email, first_name FROM users WHERE email = ? AND deleted_at IS NULL', email);
     // nicht abwarten: gleiche Antwortzeit, ob es das Konto gibt oder nicht
-    if (u) void sendSafe(u.email, 'passwordReset', templates.passwordReset(u.first_name, createToken('password_reset', { userId: u.id })));
+    if (u) void sendSafe(u.email, 'passwordReset', templates.passwordReset(u.first_name, createToken('password_reset', { userId: u.id }), baseOf(u.id)));
     // gleiche Antwort, ob es das Konto gibt oder nicht
     return { ok: true };
   });
