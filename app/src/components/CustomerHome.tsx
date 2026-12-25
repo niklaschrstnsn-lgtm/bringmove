@@ -150,13 +150,15 @@ function Tiles() {
   const { me } = useSession();
   const market = marketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
   if (!market && !shops && !groups) return null;
+  const bar = groups && !market; // „Aufträge“ steht dann nicht in der Leiste (TabBar)
   return (
     <View style={{ gap: 8 }}>
       <T w="bold" size={17} color={C.navy}>Mehr bei BringMove</T>
       <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>
+        {bar && <Tile first icon="box" label="Meine Aufträge" onPress={() => router.navigate('/customer/orders' as any)} />}
         {market && <Tile first icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
-        {shops && <Tile first={!market} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
-        {groups && <Tile first={!market && !shops} icon="users" label="Gruppen aus deinem Ort" onPress={() => router.push('/groups' as any)} />}
+        {shops && <Tile first={!market && !bar} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
+        {groups && <Tile first={!market && !shops && !bar} icon="team" label="Gruppen aus deinem Ort" onPress={() => router.navigate((bar ? '/customer/community' : '/groups') as any)} />}
       </View>
     </View>
   );

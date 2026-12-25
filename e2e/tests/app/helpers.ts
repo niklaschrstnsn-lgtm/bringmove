@@ -181,8 +181,21 @@ export async function goOnline(page: Page) {
   await expect(sw).toBeChecked();
 }
 
+/** Kunden: „Meine Aufträge“ über das runde Plus (in der Leiste steht dort „Community“, app/src/components/TabBar.tsx) */
+export async function orders(page: Page) {
+  await page.getByRole('tab', { name: /^Anfragen:/ }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: 'Meine Aufträge', exact: true }).filter({ visible: true }).last().click();
+}
+/** Persönliche Daten, Sicherheit, Konto: bei Kunden hinter dem Zahnrad in „Mein Profil“, sonst direkt im Profil */
+export async function account(page: Page) {
+  // Erneutes Tippen auf den aktiven Reiter führt zur Startseite, deshalb nur, wenn er es noch nicht ist
+  if (!(await page.getByRole('tab', { name: 'Profil', selected: true }).filter({ visible: true }).count())) await tap(page, 'Profil');
+  const gear = page.getByRole('button', { name: 'Konto und Einstellungen' }).filter({ visible: true }).last();
+  await expect(gear.or(page.getByText('Abmelden', { exact: true }).filter({ visible: true }).last()).first()).toBeVisible();
+  if (await gear.count()) await gear.click();
+}
 export async function logout(page: Page) {
-  await tap(page, 'Profil');
+  await account(page);
   await tap(page, 'Abmelden');
   await btn(page, 'Abmelden').click();
   await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();

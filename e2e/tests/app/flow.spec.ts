@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline, orders } from './helpers';
 
 test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
   const errors = watchErrors(page);
@@ -125,7 +125,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
 
   // Kunde: Übergabe bestätigt → bewerten → Beleg mit Lieferpreis und Servicegebühr getrennt
   await login(page, kunde);
-  await page.getByText('Aufträge', { exact: true }).last().click();
+  await orders(page);
   await page.getByRole('button', { name: 'Vergangen' }).filter({ visible: true }).last().click();
   await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   await expect(page.getByText(/Zugestellt|Übergabe bestätigt/).filter({ visible: true }).first()).toBeVisible();
@@ -138,7 +138,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
     await page.getByRole('button', { name: '5 Sterne' }).last().click();
     await page.getByRole('button', { name: 'Pünktlich', exact: true }).last().click();
     await btn(page, 'Bewertung abgeben').click();
-    await page.getByText('Aufträge', { exact: true }).last().click();
+    await orders(page);
     await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   }
   // Trinkgeld geht zu 100 % an den Kurier

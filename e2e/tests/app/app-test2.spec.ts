@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, goOnline, login, logout, email, watchErrors, btn, fill, tap, back, home, createRequest, fillRequest, publish, consentWithdrawal } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, goOnline, login, logout, email, watchErrors, btn, fill, tap, back, home, createRequest, fillRequest, publish, consentWithdrawal, orders } from './helpers';
 
 // App-Test vom 25.12.2026, Teil 2: Design und Bedienung
 const seen = (page: Page, text: string | RegExp) => page.getByText(text, { exact: typeof text === 'string' }).filter({ visible: true });
@@ -63,7 +63,7 @@ test('Ähnlichen Transport erneut anfragen übernimmt Möbelart und Größe', as
   await btn(page, /^Zurückziehen$/).click();
   await expect(seen(page, 'Anfrage zurückgezogen').first()).toBeVisible();
   await expect(seen(page, 'Was möchtest du transportieren?').first()).toBeVisible(); // erst wieder auf der Startseite, dann weiter
-  await page.getByRole('tab', { name: /^Aufträge/ }).filter({ visible: true }).last().click();
+  await orders(page);
   await btn(page, 'Vergangen').click();
   await seen(page, 'Ecksofa').last().click();
   await page.waitForURL(/customer\/order\//); // denselben Knopf gibt es auch in der Liste

@@ -11,6 +11,7 @@ test('Kunde: Profilbild und Über mich speichern', async ({ page }) => {
   await withPhoto(page, () => btn(page, 'Aus Mediathek wählen').click());
   await expect(btn(page, 'Profilbild ändern')).toBeVisible();
 
+  await btn(page, 'Konto und Einstellungen').click(); // „Über mich“ steht hinter dem Zahnrad
   await btn(page, 'Über mich hinzufügen').click();
   await fill(page, 'Über mich', 'Meine Nummer ist 0151 12345678');
   await btn(page, 'Speichern').click();

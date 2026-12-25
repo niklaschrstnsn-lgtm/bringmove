@@ -96,7 +96,7 @@ const INFO: Record<string, (role: 'customer' | 'driver' | 'shop') => { text: str
   area: () => ({ text: ['BringMove startet in Darmstadt und Umgebung. Danach kommen weitere Städte dazu.'] }),
   notify: () => ({ text: ['Mitteilungen und Ton stellst du unter „Benachrichtigungen“ ein. Dort siehst du auch, ob dieses Gerät Mitteilungen erlaubt.'], actions: [open('Benachrichtigungen öffnen', '/settings')] }),
   tech: () => ({ text: ['Schließ BringMove einmal ganz und öffne es neu. Prüfe auch, ob du Internet hast.', 'Bleibt das Problem, schreib „Mitarbeiter“. Dann kümmert sich jemand aus unserem Team darum.'] }),
-  delete: r => ({ text: ['Dein Konto löschst du im Profil ganz unten mit „Konto löschen“. Du wirst vorher noch einmal gefragt.'], actions: [open('Profil öffnen', r === 'driver' ? '/driver/profile' : r === 'shop' ? '/shop/mine' : '/customer/profile')] }),
+  delete: r => ({ text: ['Dein Konto löschst du im Profil oder dort unter „Einstellungen“, ganz unten mit „Konto löschen“. Du wirst vorher noch einmal gefragt.'], actions: [open('Profil öffnen', r === 'driver' ? '/driver/profile' : r === 'shop' ? '/shop/mine' : '/customer/profile')] }),
   late: () => ({ text: ['Öffne deine Lieferfahrt und tippe auf „Verspätung melden“. Der Kunde sieht die neue Zeit sofort.'], actions: [open('Lieferfahrt öffnen', '/driver/ride')] }),
   absent: () => ({ text: ['Schick im Auftrags-Chat „Niemand öffnet.“ und warte kurz.', 'Meldet sich niemand, melde das Problem in deiner Lieferfahrt. Oder schreib hier „Mitarbeiter“.'], actions: [open('Lieferfahrt öffnen', '/driver/ride')] }),
   unpaid: () => ({ text: config.directPay

@@ -1,6 +1,6 @@
 /* Durchlauf der übrigen Bildschirme: Profil, Datenschutz/Datenauskunft, Benachrichtigungen, Hilfe, Support-Chat, Stornieren, Fahrer-Unterseiten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, tap, back, createRequest, inbox, home, publish } from './helpers';
+import { open, register, verifyCustomer, onboardDriver, email, watchErrors, btn, tap, back, createRequest, inbox, home, publish, orders, account } from './helpers';
 
 const heading = (page: Page, text: string) => expect(page.getByText(text, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 const tab = (page: Page, name: string) => page.getByText(name, { exact: true }).filter({ visible: true }).last().click();
@@ -18,7 +18,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   await back(page);
 
-  await tab(page, 'Profil');
+  await account(page);
   await tap(page, 'Datenschutz & meine Daten');
   await heading(page, 'Meine Daten');
   const download = page.waitForEvent('download');
@@ -56,7 +56,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   // Postfach oben rechts: Benachrichtigungen
   await inbox(page, 'Benachrichtigungen');
   await heading(page, 'Keine Benachrichtigungen');
-  await back(page);
+  await back(page); await back(page); // aus den Einstellungen zurück zu „Mein Profil“
   // Support-Chat über „Nachrichten“ in der Leiste: keine Schnellantworten für Lieferungen („Bitte klingeln“)
   await page.getByRole('tab', { name: /^Nachrichten/ }).filter({ visible: true }).last().click();
   await tap(page, 'BringMove Support');
@@ -77,7 +77,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await expect(page.getByText('Anfrage zurückziehen?').filter({ visible: true })).toBeVisible();
   await btn(page, /^Zurückziehen$/).click(); // ohne Grund, die Angabe ist freiwillig
   await expect(page.getByText('Anfrage zurückgezogen').filter({ visible: true }).first()).toBeVisible();
-  await tab(page, 'Aufträge');
+  await orders(page);
   await btn(page, 'Vergangen').click();
   await expect(page.getByText('Storniert', { exact: true }).filter({ visible: true }).last()).toBeVisible();
   expect(errors).toEqual([]);

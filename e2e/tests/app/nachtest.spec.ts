@@ -159,7 +159,7 @@ for (const easy of [true, false]) test(`320 px ${easy ? 'einfache' : 'normale'} 
   await verifyCustomer(page);
   await page.waitForTimeout(1000);
   const row = async (names: string[], what: string) => { let last = -1; for (const n of names) { const l = await lines(page, n); expect(l, `${what}: ${n}`).not.toBeNull(); expect(l!.rows, `${n} bricht um`).toBe(1); expect(l!.cut, `${n} abgeschnitten`).toBe(false); expect(l!.left, `${n} überlappt`).toBeGreaterThan(last); expect(l!.right).toBeLessThanOrEqual(320); last = l!.right; } };
-  await row(easy ? ['Start', 'Entdecken', 'Nachrichten', 'Aufträge'] : ['Start', 'Aufträge', 'Anfragen', 'Nachrichten', 'Profil'], 'Leiste');
+  await row(easy ? ['Start', 'Entdecken', 'Nachrichten', 'Aufträge'] : ['Start', 'Community', 'Nachrichten', 'Profil'], 'Leiste');
   await shot(page, `41-start-320-${easy}`);
   await page.evaluate(() => { history.pushState(null, '', '/customer/request?art=moebel'); dispatchEvent(new PopStateEvent('popstate')); });
   await expect(seen(page, 'Schritt 1 von 4').last()).toBeVisible();

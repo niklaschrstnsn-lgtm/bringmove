@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View, KeyboardAvoidingView, Platform } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,8 @@ import { refreshAll, useSession } from '@/lib/session';
 import { ApiError, get, post, type Message, type Replies, type Thread } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { ping } from '@/lib/sound';
+import { pickPhotos, preparePhoto } from '@/lib/photos';
+import { PersonBubble, PersonHead, RoundButton, Smileys } from '@/components/PersonChat';
 import { dayKey, dayTitle, hm } from '@/lib/format';
 
 /** Gründe zum Melden eines Gesprächspartners (Schlüssel wie REPORT_REASONS im Backend) */
@@ -33,11 +35,14 @@ export default function Chat() {
   const threads = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads') });
   const t = threads.data?.find(x => x.thread === key);
   // Auftrag und Festpreis-Angebot: nur fertige Nachrichten vom Server (backend/src/chatreplies.ts), sonst freier Text
-  const rq = useQuery({ queryKey: ['replies', key], queryFn: () => get<Replies>(`/threads/${encodeURIComponent(key)}/replies`), refetchInterval: key.startsWith('support:') ? 6000 : false });
+  const rq = useQuery({ queryKey: ['replies', key], queryFn: () => get<Replies>(`/threads/${encodeURIComponent(key)}/replies`), refetchInterval: key.startsWith('support:') ? 6000 : key.startsWith('person:') ? 10_000 : false });
+  const isPerson = key.startsWith('person:'), person = rq.data?.person; // privater Chat aus der Community (components/PersonChat.tsx)
   const fixed = rq.data?.replies ?? null, transport = /^(order|listing):/.test(key), isOrder = key.startsWith('order:');
   const [text, setText] = useState(draft ?? '');
   // Kontaktfilter (backend/src/contact.ts): Telefonnummern, E-Mails, Links und Umgehungsversuche werden nicht zugestellt
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [smileys, setSmileys] = useState(false), [photo, setPhoto] = useState<{ id: string; uri: string } | null>(null), [loadingPhoto, setLoadingPhoto] = useState(false);
+  const addPhoto = async () => { setBlocked(null); try { const [p] = await pickPhotos(1); if (!p) return; setLoadingPhoto(true); setPhoto(await preparePhoto(p)); } catch { setBlocked('Das Foto konnte nicht hochgeladen werden. Bitte versuche es erneut.'); } finally { setLoadingPhoto(false); } };
   const scroll = useRef<any>(null);
   useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length, rq.data?.assistant?.links.length]);
   // Neue Nachricht im offenen Chat: kurzer Ton
@@ -52,10 +57,10 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const send = async (quickReply?: string) => {
     const body = quickReply ?? text;
-    if (!body.trim() || lock.current) return;
+    if ((!body.trim() && !photo) || lock.current) return;
     lock.current = true; setSending(true); setBlocked(null);
     // Ein angefangener Text bleibt stehen, wenn man zwischendurch eine Schnellantwort schickt
-    try { await post(`/threads/${encodeURIComponent(key)}/messages`, { body }); setText(now => now === body ? '' : now); refreshAll(); }
+    try { await post(`/threads/${encodeURIComponent(key)}/messages`, photo ? { body, photoId: photo.id } : { body }); setPhoto(null); setSmileys(false); setText(now => now === body ? '' : now); refreshAll(); }
     catch (e) { setText(now => now || body); setBlocked(e instanceof ApiError ? e.message : 'Nachricht konnte nicht gesendet werden. Bitte versuche es erneut.'); }
     finally { lock.current = false; setSending(false); }
   };
@@ -65,7 +70,7 @@ export default function Chat() {
   const quick = aboutItem
     ? (itemBuyer ? ['Ist das noch aktuell?', 'Wann passt es dir?', 'Danke!'] : ['Ja, ist noch aktuell.', 'Wann passt es dir?', 'Danke!']) // passt für Angebote und Gesuche
     : [];
-  const canWrite = t?.canWrite ?? true;
+  const canWrite = person ? person.canWrite : t?.canWrite ?? true;
   const about = t?.subtitle ? aboutPath(key, me?.role === 'driver') : null;
   const [report, setReport] = useState(false);
   const [reason, setReason] = useState('');
@@ -77,11 +82,11 @@ export default function Chat() {
   const sendReport = async () => { if (await run(() => post(`/threads/${encodeURIComponent(key)}/report`, { reason, details }), { title: 'Danke – wir prüfen den Chat' })) { setReport(false); setReason(''); setDetails(''); setReported(true); } };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: insets.top }}><HeaderSub title={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')}
+      <View style={{ paddingTop: insets.top }}>{person ? <PersonHead p={person} onReport={() => { setError(null); setReport(true); }} onChanged={() => void rq.refetch()} /> : <><HeaderSub title={t?.title ?? (aboutListing ? 'Frage zum Angebot' : 'Chat')}
         right={canReport ? <Pressable onPress={() => { setError(null); setReport(true); }} accessibilityRole="button" accessibilityLabel="Gesprächspartner melden" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="flag" size={21} color={C.muted} /></Pressable> : undefined} />
         {t && about && <Pressable accessibilityRole="button" accessibilityLabel={`${t.subtitle} ansehen`} onPress={() => router.push(about as any)} style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line }}>
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
-            {t.image && <Thumb uri={t.image} size={36} radius={8} />}<T w="medium" size={14.5} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.subtitle}</T><Icon name="right" size={18} color={C.muted} /></View></Pressable>}
+            {t.image && <Thumb uri={t.image} size={36} radius={8} />}<T w="medium" size={14.5} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.subtitle}</T><Icon name="right" size={18} color={C.muted} /></View></Pressable>}</>}
       </View>
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
         <LoadState q={msgs} what="Chat" />
@@ -89,6 +94,7 @@ export default function Chat() {
           {(!i || dayKey(all[i - 1].at) !== dayKey(m.at)) && <T w="medium" size={12.5} color={C.muted} center style={{ marginTop: i ? 10 : 0 }}>{dayTitle(m.at)}</T>}
           {m.system && !m.bot
           ? <T size={12.5} color={C.muted} center style={{ paddingHorizontal: 24, paddingVertical: 4 }}>{m.body}</T>
+          : isPerson ? <PersonBubble m={m} />
           : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
               {m.bot && <T w="bold" size={12.5} color={C.blue}>BringMove-Assistent</T>}
               <T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
@@ -99,7 +105,7 @@ export default function Chat() {
       </ScrollView>
       <ToastView footer />
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
-        {!canWrite ? <T size={13} color={C.muted} center>Dieser Chat ist abgeschlossen.</T>
+        {!canWrite ? <T size={isPerson ? 14 : 13} color={C.muted} center>{!isPerson ? 'Dieser Chat ist abgeschlossen.' : person?.blocked ? `Du hast ${person.name} blockiert. Über die drei Punkte oben kannst du das ändern.` : 'Du kannst dieser Person gerade nicht schreiben.'}</T>
         : rq.data?.locked ? <T size={13.5} color={C.muted} center>Dieser Chat ist für dich gesperrt, weil mehrmals Kontaktdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an.</T>
         : transport ? <>
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 8, padding: 10 }}><Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
@@ -112,11 +118,16 @@ export default function Chat() {
           {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 8, padding: 10 }}>
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+          {photo && <View style={{ alignSelf: 'flex-start', marginLeft: 44 }}><Image source={{ uri: photo.uri }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 12 }} accessibilityLabel="Ausgewähltes Foto" /><Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Foto entfernen" hitSlop={10} style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(4,11,46,.72)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} color="#fff" /></Pressable></View>}
+          {isPerson && smileys && <Smileys onPick={s => setText(x => x + s)} />}
+          <View style={{ flexDirection: 'row', gap: isPerson ? 6 : 8, alignItems: 'flex-end', ...(isPerson ? { width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const } : {}) }}>
+            {isPerson && <RoundButton icon="clip" label="Foto anhängen" busy={loadingPhoto} onPress={() => void addPhoto()} />}
+            <View style={isPerson ? { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, borderWidth: 1, borderColor: '#D9DFEC', backgroundColor: '#fff', paddingRight: 4 } : { flex: 1 }}>
             <TextInput ref={input} multiline rows={1} submitBehavior="submit" value={text} onChangeText={setText} placeholder="Nachricht schreiben …" accessibilityLabel="Nachricht schreiben" placeholderTextColor="#9AA3BA" onSubmitEditing={() => send()}
               onKeyPress={e => { const k = e.nativeEvent as any; if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey && !k.isComposing) { e.preventDefault(); void send(); } }} returnKeyType="send"
-              style={[{ flex: 1, borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 11, minHeight: 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
-            <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>
+              style={[{ flex: isPerson ? 1 : undefined, borderWidth: isPerson ? 0 : 1.5, borderColor: C.field, borderRadius: isPerson ? 24 : 8, paddingHorizontal: 14, paddingTop: isPerson ? 13 : 11, paddingBottom: 11, minHeight: isPerson ? 48 : 46, maxHeight: INPUT_MAX, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+            {isPerson && <RoundButton icon="smile" label={smileys ? 'Smileys schließen' : 'Smiley einfügen'} onPress={() => setSmileys(!smileys)} />}</View>
+            {isPerson ? <RoundButton blue icon="send" label="Senden" busy={sending} onPress={() => void send()} /> : <Pressable onPress={() => send()} disabled={sending} style={{ width: 46, height: 46, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden">{sending ? <ActivityIndicator color="#fff" /> : <Icon name="send" size={20} color="#fff" />}</Pressable>}
           </View>
         </>}
       </View>

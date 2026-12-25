@@ -1,6 +1,6 @@
 /* Fenster: „Dein Kurier ist da“, „Neue Direktbuchung“, „Änderungen verwerfen?“, „Angebot zurückziehen?“, „Lieferadresse entfernen?“ */
 import { expect, test, type Page } from '@playwright/test';
-import { back, btn, createRequest, email, fill, logout, onboardDriver, open, publish, register, tap, verifyCustomer, watchErrors, goOnline } from './helpers';
+import { back, btn, createRequest, email, fill, logout, onboardDriver, open, publish, register, tap, verifyCustomer, watchErrors, goOnline, account } from './helpers';
 
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
 const gone = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true })).toHaveCount(0);
@@ -24,7 +24,7 @@ test('Kunde: „Dein Kurier ist da“ einmal je Auftrag, nicht beim Ausfüllen; 
   await createRequest(page, 'Grauer Sessel'); await publish(page);
 
   // Lieferadresse: erst nachfragen, dann entfernen
-  await tap(page, 'Profil');
+  await account(page);
   await tap(page, 'Lieferadresse hinterlegen');
   await fill(page, 'Straße und Hausnummer', 'Teststraße 4'); await fill(page, 'PLZ', '64283');
   await btn(page, 'Speichern').click();
@@ -37,7 +37,7 @@ test('Kunde: „Dein Kurier ist da“ einmal je Auftrag, nicht beim Ausfüllen; 
   await btn(page, 'Entfernen').click();
   await see(page, 'Lieferadresse hinterlegen');
   await gone(page, 'Teststraße 4');
-  await tap(page, 'Start');
+  await back(page); await tap(page, 'Start');
 
   // Beim Ausfüllen einer Anfrage kommt es nicht dazwischen
   await page.getByRole('tab', { name: /^Anfragen:/ }).filter({ visible: true }).last().click(); await btn(page, 'Transport anfragen').click();

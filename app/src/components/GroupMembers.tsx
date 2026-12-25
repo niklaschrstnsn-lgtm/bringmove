@@ -6,6 +6,8 @@ import { Button, Empty, Loading, Sheet, T, Toggle } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { ReportButton } from '@/components/Legal';
 import { PersonLine } from '@/components/GroupParts';
+import { CButton } from '@/components/Community';
+import { BlockSheet, useWriteTo } from '@/components/PersonActions';
 import { C } from '@/lib/theme';
 import { get, post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
@@ -13,8 +15,9 @@ import { useSession } from '@/lib/session';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 import { COVERS, memberText, type GroupPerson } from '@/lib/groups';
 
-type Person = GroupPerson & { me: boolean };
+type Person = GroupPerson & { me: boolean; blocked?: boolean };
 export function GroupMembers({ id }: { id: string }) {
+  const write = useWriteTo(), [block, setBlock] = useState<Person | null>(null);
   const { run, busy } = useAction(), { showToast } = useSession(), [who, setWho] = useState<Person | null>(null), [open, setOpen] = useState(false), [cover, setCover] = useState(false), [loading, setLoading] = useState(false);
   const q = useQuery({ queryKey: ['group-members', id], queryFn: () => get<{ name: string; admin: boolean; join: 'open' | 'request'; members: Person[]; waiting: Person[] }>(`/groups/${id}/members`), retry: false }), d = q.data;
   const act = async (p: Person, action: string, title: string) => { if (await run(() => post(`/groups/${id}/members/${p.id}`, { action }), { title })) setOpen(false); };
@@ -35,9 +38,12 @@ export function GroupMembers({ id }: { id: string }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(COVERS).map(([k, c]) => <Pressable key={k} disabled={busy} onPress={() => void take({ preset: k })} accessibilityRole="button" accessibilityLabel={`Bild ${c.label} nehmen`}><Image source={c.image} resizeMode="cover" style={{ width: 98, height: 58, borderRadius: 8 }} /></Pressable>)}</View>
     </Sheet>
     <Sheet visible={open} onClose={() => setOpen(false)} title={who?.name ?? ''} actions={<Button label="Schließen" kind="link" onPress={() => setOpen(false)} />}>
+      {who && !who.me && !who.blocked && <CButton icon="pencilFill" label="Nachricht schreiben" loading={write.busy} onPress={() => { setOpen(false); void write.go(who.id); }} />}
       {who && (who.me ? <Button kind="outline" label="Nicht mehr Admin sein" loading={busy} onPress={() => void act(who, 'member', 'Du bist kein Admin mehr')} /> : <>
         {d.admin && !who.admin && <><Button kind="outline" label="Zum Admin machen" loading={busy} onPress={() => void act(who, 'admin', `${who.name} ist jetzt Admin`)} /><Button kind="outline" label="Aus der Gruppe entfernen" loading={busy} onPress={() => void act(who, 'remove', `${who.name} wurde entfernt`)} /></>}
+        {who.blocked ? <T size={14} color={C.muted}>Du kannst dieser Person nicht schreiben.</T> : <Button kind="outline" icon="block" label="Blockieren" onPress={() => { setOpen(false); setBlock(who); }} />}
         <ReportButton userId={who.id} /></>)}
     </Sheet>
+    {write.sheet}{block && <BlockSheet id={block.id} name={block.name} visible onClose={() => setBlock(null)} />}
   </View>;
 }

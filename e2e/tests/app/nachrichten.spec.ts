@@ -1,6 +1,6 @@
 /* Nachrichten und Benachrichtigungen: Ton bei Neuem, Zähler nicht doppelt, Tagesüberschrift, kein doppeltes Senden, Ton abschaltbar */
 import { expect, test, type Page } from '@playwright/test';
-import { back, btn, email, open, register, verifyCustomer, watchErrors } from './helpers';
+import { back, btn, email, open, register, verifyCustomer, watchErrors, account } from './helpers';
 
 /** Zählt die Töne, statt sie abzuspielen */
 const fakeAudio = (page: Page) => page.addInitScript(() => {
@@ -62,7 +62,7 @@ test('Neue Nachricht: Ton, ein Zähler, Chat mit Tagen, kein doppeltes Senden, T
   await back(page);
 
   // Ton ausschalten → bleibt still, Einschalten spielt ihn vor
-  await page.getByText('Profil', { exact: true }).filter({ visible: true }).last().click();
+  await account(page);
   await btn(page, 'Benachrichtigungen einstellen').click();
   const sound = page.getByRole('switch', { name: 'Ton in der App' }).filter({ visible: true });
   await sound.click();

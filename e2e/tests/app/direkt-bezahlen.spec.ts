@@ -1,7 +1,7 @@
 /* Direkt bezahlen (backend/src/directpay.ts, docs/DIREKT_BEZAHLEN.md): Kunde zahlt den Kurier selbst, keine Gebühren.
  * Die Abo-Bestellung per Überweisung prüft laeden.spec.ts. DIREKT_SHOTS=<Ordner> speichert Bilder. */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline, orders } from './helpers';
 
 const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).first();
 const shot = async (page: Page, name: string) => { if (process.env.DIREKT_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.DIREKT_SHOTS}/${name}.png` }); } };
@@ -91,7 +91,7 @@ test('Direkt bezahlen: Kunde sieht nur den Lieferpreis, Kurier bestätigt das Ge
   await logout(page);
 
   await login(page, kunde);
-  await page.getByText('Aufträge', { exact: true }).last().click();
+  await orders(page);
   await page.getByRole('button', { name: 'Vergangen' }).filter({ visible: true }).last().click();
   await page.getByText('Kommode', { exact: true }).filter({ visible: true }).first().click();
   await expect(text(page, /hat bestätigt, dass das Geld da ist/)).toBeVisible();
