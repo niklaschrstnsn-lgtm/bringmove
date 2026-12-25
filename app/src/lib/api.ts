@@ -152,6 +152,7 @@ export type Order = {
   window: { date: string; slot: string; originalSlot: string | null; label: string };
   pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };
   drop: { district: string; zip: string; street?: string };
+  /** Nur direkt nach dem Veröffentlichen: so viele Kuriere wurden benachrichtigt */ notified?: number;
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
   /** Tragen gewünscht? Und was steht im gebuchten Angebot? */

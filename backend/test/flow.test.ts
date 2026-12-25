@@ -66,6 +66,9 @@ test('kompletter Auftragsablauf mit Codes, Fotos und Bewertung', async () => {
   r = await call('POST', '/orders', c, { ...base, photoIds: [await upload(c)] });
   assert.equal(r.status, 200, JSON.stringify(r.body)); const oid = r.body.id;
   assert.equal(r.body.status, 'open');
+  // Suchanimation: genau so viele Kuriere, wie wirklich eine Meldung bekommen haben, und nur in dieser einen Antwort
+  assert.equal(r.body.notified, one(`SELECT COUNT(DISTINCT user_id) n FROM notifications WHERE type = 'new_request' AND data LIKE ?`, `%${oid}%`)!.n); assert.ok(r.body.notified >= 1);
+  assert.equal((await call('GET', `/orders/${oid}`, c)).body.notified, undefined);
 
   // Fahrer sieht nur Stadtteil
   r = await call('GET', '/driver/market', d);

@@ -11,6 +11,8 @@ import { ago, dmy, money, short, carryShort, sizeName, twoLines } from '@/lib/fo
 import { JobFacts } from '@/components/JobFacts';
 import { OfferRow } from './index';
 import { MarketLocked, OtherJobs, marketOpen, useOtherJobs } from '@/components/MarketState';
+import { FadeIn } from '@/components/anim';
+import { SearchStrip } from '@/components/Searching';
 import { useNow } from '@/lib/hooks';
 
 const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
@@ -69,7 +71,8 @@ export default function DriverOrders() {
         {market.isError && !market.data && <Empty icon="box" title="Aufträge konnten nicht geladen werden" text="Prüfe deine Internetverbindung. Wir versuchen es gleich noch einmal." />}
         {marketOpen(me) && !me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
         {!!market.data?.length && !!others.data?.length && <T w="bold" size={17} color={C.navy}>Passt zu dir</T>}
-        {(market.data ?? []).map(card)}
+        {marketOpen(me) && !market.isError && <SearchStrip key={String(everywhere)} count={market.data?.length} />}
+        {(market.data ?? []).map((o, i) => <FadeIn key={o.id} delay={Math.min(i, 5) * 80}>{card(o)}</FadeIn>)}
         {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
         {!!market.data && <OtherJobs jobs={others.data ?? []} card={card} />}
       </>}
