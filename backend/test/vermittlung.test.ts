@@ -93,12 +93,17 @@ test('Preise sind frei: Wunschpreis und Angebot ohne Mindest- oder Höchstpreis,
   assert.equal((await call('GET', `/orders/${o2}`, g.token)).body.priceHint.costGuide, null, 'Fahrtkosten-Richtwert nur bei privater Mitnahme');
 });
 
-test('Kurierstatus: privat nur mit Auto, Rad/zu Fuß gewerblich; Status und Zeitpunkte gespeichert', async () => {
-  assert.equal((await courier('none', ['bike'], 400) as any).error, 'mode_trade');
+test('Kurierstatus: privat mit jeder Transportart; Status und Zeitpunkte gespeichert', async () => {
   assert.equal((await courier('neighbor', ['foot'], 400) as any).error, 'trade');
   const p = await courier('none', ['car']), g = await courier('later', ['foot', 'bike']);
-  assert.equal((await call('PATCH', '/driver/modes', p.token, { modes: ['bike'] })).body.error, 'mode_trade');
   const row = (id: string) => one('SELECT courier_status, duties_confirmed_at, insurance_confirmed_at FROM drivers WHERE user_id = ?', id)!;
+  // Privat auch mit Rad und zu Fuß (Eigentümer 25.12.2026); der Fahrtkosten-Richtwert gilt nur fürs Auto
+  const r = await courier('none', ['bike', 'foot']), kunde = await customer(), oid = (await call('POST', '/orders', kunde.token, base())).body.id;
+  assert.equal(row(r.id).courier_status, 'private_cost_sharing');
+  assert.equal((await call('GET', `/orders/${oid}`, r.token)).body.priceHint.costGuide, null);
+  assert.ok((await call('GET', `/orders/${oid}`, p.token)).body.priceHint.costGuide > 0);
+  assert.equal((await call('GET', '/me', r.token)).body.driver.privateLimit.maxAmount, 250, 'gleiche Jahresgrenze');
+  const w = await call('PATCH', '/driver/modes', p.token, { modes: ['bike'] }); assert.equal(w.status, 200, JSON.stringify(w.body));
   assert.equal(row(p.id).courier_status, 'private_cost_sharing'); assert.equal(row(g.id).courier_status, 'commercial');
   assert.ok(row(g.id).duties_confirmed_at > 0 && row(g.id).insurance_confirmed_at > 0);
   assert.equal((await call('POST', '/driver/listings', p.token, {})).body.error, 'trade_required');

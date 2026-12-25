@@ -240,7 +240,7 @@ export const carryOut = (o: Row) => ({ helpers: o.helpers ?? 0, pickupFloor: o.p
 /** Unverbindlicher Richtwert für die Angebotsseite des Kuriers – kein Mindest- oder Höchstpreis (keine Preisvorgaben durch BringMove).
  *  Private Mitnahme mit dem Auto: zusätzlich der Richtwert für die reinen Fahrtkosten (costGuide). */
 function priceHintForDriver(o: Row, uid: string, lo: number, hi: number) {
-  const km = tripKm(o), guide = withoutTrade(uid) ? costGuideCents(km) : null;
+  const km = tripKm(o), guide = withoutTrade(uid) && driverModes(driverRow(uid)).includes('car') ? costGuideCents(km) : null;
   return { min: lo, max: hi, km, costGuide: guide == null ? null : guide / 100, perKm: guide == null ? null : config.costGuideCentsPerKm / 100 };
 }
 /** Entfernung Abholung → Lieferung (Stadtteil-Mittelpunkte, Luftlinie in km) */

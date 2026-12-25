@@ -1,6 +1,6 @@
 /* Status der privaten Kuriere (Eigentümer 21.12.2026). Zwei Möglichkeiten bei der Anmeldung:
- *  - private_cost_sharing „Privat / Gelegentliche Mitnahme“: nur mit Auto, auf eigenen Wegen gegen reine Fahrtkostenbeteiligung.
- *  - commercial „Gewerblich / Kleingewerbe“: regelmäßige Lieferungen mit Gewinnabsicht, immer bei Rad, Lastenrad und zu Fuß.
+ *  - private_cost_sharing „Privat / Gelegentliche Mitnahme“: gelegentlich, mit jeder Transportart (seit 25.12.2026 auch Rad, Lastenrad, zu Fuß), Grenze in privatelimit.ts.
+ *  - commercial „Gewerblich / Kleingewerbe“: regelmäßige Lieferungen mit Gewinnabsicht.
  *    Der Gewerbenachweis wird hochgeladen ('registered') oder nachgereicht ('later' – bis dahin keine Freigabe durch das Team).
  * Gespeichert in drivers.trade_status (none/registered/later); drivers.courier_status ist daraus berechnet (Migration -08).
  * Pflicht für alle: Eigenverantwortung, Versicherungshinweis, keine Anstellung – jede Bestätigung einzeln in courier_confirmations.
@@ -49,10 +49,9 @@ export function licenseFrom(uid: string, b: Record<string, any>): { save: (statu
 }
 
 /** Pflichtangaben aus der Fahrer-Anmeldung prüfen und speichern (nur private Fahrer) */
-export function saveTradeFromOnboarding(uid: string, b: Record<string, any>, modes: string[] = ['car']) {
+export function saveTradeFromOnboarding(uid: string, b: Record<string, any>) {
   const status = b.trade as TradeStatus;
   if (!['registered', 'later', 'none'].includes(status)) fail(400, 'trade', 'Bitte wähle, wie du bei BringMove unterwegs bist.');
-  checkTradeModes(status, modes);
   if (b.dutiesConfirmed !== true) fail(400, 'duties', 'Bitte bestätige, dass du auf eigene Rechnung handelst und deine gesetzlichen Pflichten selbst erfüllst.');
   if (b.insuranceConfirmed !== true) fail(400, 'insurance', 'Bitte bestätige den Hinweis zum Versicherungsschutz.');
   if (b.independentConfirmed !== true) fail(400, 'independent', 'Bitte bestätige, dass du nicht bei BringMove angestellt bist.');
@@ -65,11 +64,6 @@ export function saveTradeFromOnboarding(uid: string, b: Record<string, any>, mod
   recordConfirmations(uid, ['duties', 'insurance', 'independent'], courierStatus(status)!, t);
 }
 
-/** Privat (Fahrtkostenbeteiligung) geht nur mit dem Auto – zu Fuß und mit dem Rad fallen keine nennenswerten Fahrtkosten an */
-export function checkTradeModes(status: TradeStatus | null | undefined, modes: string[]) {
-  if (status === 'none' && modes.some(m => m !== 'car')) fail(400, 'mode_trade', 'Privat ohne Gewerbe geht nur mit dem Auto. Zu Fuß oder mit dem Rad wähle „Gewerblich / Kleingewerbe“.');
-}
-
 /** Gewerbeanmeldung nachreichen */
 export function uploadTrade(uid: string, photoId: unknown) {
   one('SELECT 1 FROM uploads WHERE id = ? AND user_id = ?', String(photoId ?? ''), uid) ?? fail(400, 'trade_photo', 'Bitte lade deine Gewerbeanmeldung hoch.');
@@ -77,7 +71,7 @@ export function uploadTrade(uid: string, photoId: unknown) {
   run(`UPDATE drivers SET trade_status = 'registered' WHERE user_id = ?`, uid);
 }
 
-/** Privater Kurier (gelegentliche Mitnahme gegen Fahrtkostenbeteiligung) */
+/** Privater Kurier (gelegentlich, ohne Gewerbe) */
 export function withoutTrade(uid: string): boolean {
   return one(`SELECT 1 FROM drivers WHERE user_id = ? AND account_type = 'individual' AND trade_status = 'none'`, uid) != null;
 }
