@@ -1,5 +1,5 @@
 /* Ergebnisse des App-Tests vom 25.12.2026, Teil 1: nächster Schritt nach der Buchung, Abholcode als Aufgabe,
- * Ankunft lange vor dem Termin, Sprung zum fehlerhaften Feld, verbotene Gegenstände, Kennzeichen */
+ * Ankunft lange vor dem Termin, Sprung zum fehlerhaften Feld, verbotene und unklare Gegenstände, Kennzeichen, Alter des Kuriers, unbekannte Adressen */
 import { test, expect, type Page } from '@playwright/test';
 import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, createRequest, consentWithdrawal, publish, goOnline } from './helpers';
 
@@ -88,7 +88,16 @@ test('Anfrage: Waffeleisen geht, Waffe nicht; „Weiter“ springt in jedem Schr
   await jumps(/Bezeichnung|mindestens/);
   await fill(page, 'Bezeichnung', 'Schusswaffe');
   await jumps('Dieser Gegenstand darf nicht transportiert werden.');
+  // Unklar: Die App fragt nach. Ein anderer Gegenstand braucht eine neue Bestätigung
+  await fill(page, 'Bezeichnung', 'Messer');
+  await jumps(/Bitte bestätige das/);
+  await page.screenshot({ path: 'test-results/t1-messer.png' });
+  await page.getByRole('checkbox', { name: /Das ist keine Waffe/ }).filter({ visible: true }).click();
+  await expect(seen(page, /Bitte bestätige das/)).toHaveCount(0);
+  await fill(page, 'Bezeichnung', 'Pferd');
+  await expect(page.getByRole('checkbox', { name: /kein lebendes Tier/ }).filter({ visible: true })).not.toBeChecked();
   await fill(page, 'Bezeichnung', 'Waffeleisen');
+  await expect(page.getByRole('checkbox', { name: /Ich bestätige/ }).filter({ visible: true })).toHaveCount(0);
   await next();
   await step(2);
   await fill(page, 'Straße und Hausnummer', 'Heidelberger Straße 12');
@@ -111,6 +120,8 @@ test('Kennzeichen: „DA.U“ wird erklärt und nicht gespeichert, E und Saison 
   await onboardDriver(page);
   await tap(page, 'Profil');
   await btn(page, /^Bearbeiten$/).click();
+  await fill(page, 'Kennzeichen', '????');
+  await expect(btn(page, 'Speichern')).toBeDisabled();
   await fill(page, 'Kennzeichen', 'DA.U');
   await expect(seen(page, /Schreib es wie im Fahrzeugschein/)).toBeVisible();
   await expect(btn(page, 'Speichern')).toBeDisabled();
@@ -120,4 +131,40 @@ test('Kennzeichen: „DA.U“ wird erklärt und nicht gespeichert, E und Saison 
     await expect(btn(page, 'Speichern')).toBeEnabled();
     await expect(seen(page, /Schreib es wie im Fahrzeugschein/)).toHaveCount(0);
   }
+});
+
+test('Kurier: Alter und Datum werden vor jedem Foto geprüft', async ({ page }) => {
+  await open(page);
+  await register(page, 'driver', { first: 'Tim', last: 'Test', email: email('alter') });
+  await verifyCustomer(page);
+  await btn(page, /^Weiter/).click();
+  for (const [date, text] of [['01.01.2015', 'Du musst mindestens 18 Jahre alt sein.'], ['31.02.1990', /Dieses Datum gibt es nicht/], ['01.01.1800', /Bitte prüfe das Jahr/], ['01.01.2030', /liegt in der Zukunft/]] as const) {
+    await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', date);
+    await expect(seen(page, text)).toBeInViewport();
+    await btn(page, /^Weiter/).click();
+    await expect(seen(page, /Schritt 2 von/)).toBeVisible();
+  }
+  await page.screenshot({ path: 'test-results/t1-alter.png' });
+  await fill(page, 'Geburtsdatum (TT.MM.JJJJ)', '01.01.1990');
+  await btn(page, /^Weiter/).click();
+  await expect(seen(page, /Schritt 3 von/)).toBeVisible();
+});
+
+test('Unbekannte Adresse: deutsche Seite mit Knopf zur Startseite, keine Übersicht aller Seiten', async ({ page }) => {
+  for (const path of ['gibt-es-nicht', '_sitemap', 'customer/gibt/es/nicht']) {
+    // Die Demo startet immer bei „/“ – hier beginnt sie mit der unbekannten Adresse, wie live unter /app/…
+    await page.route(u => u.pathname === '/', async route => {
+      const r = await route.fetch(), html = await r.text();
+      expect(html).toContain("replaceState(null,'','/')");
+      await route.fulfill({ response: r, body: html.replace("replaceState(null,'','/')", `replaceState(null,'','/${path}')`) });
+    });
+    await page.goto('/');
+    await expect(seen(page, 'Diese Seite gibt es nicht')).toBeVisible();
+    await expect(page.getByText(/Unmatched Route|Sitemap|expo/i)).toHaveCount(0);
+    await page.unrouteAll();
+  }
+  await page.waitForTimeout(2500); // Startlogo ist weg
+  await page.screenshot({ path: 'test-results/t1-404.png' });
+  await btn(page, 'Zur Startseite').click();
+  await expect(seen(page, 'Diese Seite gibt es nicht')).toHaveCount(0);
 });

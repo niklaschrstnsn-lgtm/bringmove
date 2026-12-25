@@ -26,7 +26,8 @@ import { vehicleInfo } from './vehicles.ts';
 import { adUrl, adSite, weightFrom } from './adlink.ts';
 import { customerCents, orderCustomerCents, serviceCents, costGuideCents } from './pricing.ts';
 import { withoutTrade } from './trade.ts';
-import { assertIdentity, noteCancellation } from './watch.ts';
+import { assertIdentity, noteCancellation, unclearItem } from './watch.ts';
+import { itemRule } from './regeln.ts';
 import { afterPrivateBooking, assertPrivateLimit, limitAllows } from './privatelimit.ts';
 import { tipOf } from './tips.ts';
 import { activeShare, endSharingFor, sharedPosition } from './location.ts';
@@ -309,6 +310,8 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const details = detailsFrom(b, category);
   const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
   const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
+  // Unklare Bezeichnung („Messer“): Die App fragt nach und schickt itemOk mit, sonst sieht sich das Team die Anfrage an
+  const unclear = (items ? items.map(i => i.name) : [title]).filter(n => itemRule(n)?.kind === 'ask');
   const oid = id('o');
   tx(() => {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
@@ -321,6 +324,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
     if (ex) saveExpress(oid, ex);
     if (recipient) saveRecipient(oid, recipient);
     if (details) saveDetails(oid, details);
+    if (unclear.length && b.itemOk !== true) unclearItem(auth.userId, oid, unclear);
     if (listing) {
       run('UPDATE orders SET listing_id = ?, direct_driver_id = ?, withdrawal_consent_at = ? WHERE id = ?', listing.id, listing.driver_id, now(), oid);
       event(oid, `Direkt gebucht: „${listing.title}“ zum Preis von ${offerPrice(listing.price_cents)}`);

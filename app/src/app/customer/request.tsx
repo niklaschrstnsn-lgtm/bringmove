@@ -26,7 +26,10 @@ import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
 import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
-import { forbiddenItem, FORBIDDEN_TEXT } from '@/lib/regeln';
+import { ASK_ITEM, forbiddenItem, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
+
+/** Unklare Bezeichnung („Messer“): Frage, die der Kunde bestätigt. Transport aus Kauf: schon im Marktplatz geprüft */
+const askItem = (r: Req) => { if (r.purchaseId) return null; const asks = (r.multi ? (r.items ?? []).map(i => i.name) : [r.title]).map(itemRule).flatMap(i => i?.kind === 'ask' ? [ASK_ITEM[i.group]] : []); return [...new Set(asks)].join(' ') || null; };
 
 function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl: { pickup?: Place; drop?: Place }) {
   const e: Record<string, string> = {};
@@ -44,6 +47,7 @@ function errorsFor(r: Req, step: number, slotsOn: (day: string) => string[], pl:
     if (!r.category) e.category = 'Bitte wähle eine Kategorie.';
     if (!r.size) e.size = 'Bitte wähle eine Größe.';
   }
+  if (step === 1 && askItem(r) && r.itemOk !== askItem(r) && !Object.keys(e).some(k => k === 'title' || k.startsWith('item'))) e.itemOk = 'Bitte bestätige das, damit wir den Gegenstand annehmen können.';
   if (step === 1) {
     const v = Number(r.value.replace(',', '.'));
     if (r.value.trim() && !(v >= 0)) e.value = 'Bitte prüfe den Warenwert.';
@@ -320,6 +324,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         </More>
         {r.multi ? <ItemsEditor items={r.items ?? []} onChange={setItems} maxSize={listing?.maxSize} errors={itemErrs} />
           : <Field label="Bezeichnung" value={r.title} onChangeText={set('title')} placeholder="z. B. Sofa, Schrank, Kühlschrank …" error={errs.title} />}
+        {!!askItem(r) && <View style={{ gap: 4 }}><Check on={r.itemOk === askItem(r)} onPress={() => setR(x => ({ ...x, itemOk: x.itemOk === askItem(x) ? undefined : askItem(x)! }))} label={askItem(r)!} /><ErrorText>{errs.itemOk}</ErrorText></View>}
         {!r.multi && kind !== 'moebel' && <QuickTiles maxSize={listing?.maxSize} title={r.title} onPick={pickQuick} />}
         {kind !== 'moebel' && <><Label>Kategorie</Label>
         <TileChoice small value={r.category} onChange={setCategory} options={CATEGORIES.map(c => ({ value: c, label: c, icon: CAT_ICON[c] ?? 'box', a11y: `Kategorie ${c}` }))} />

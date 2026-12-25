@@ -10,8 +10,9 @@ process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
 const { buildApp } = await import('../src/app.ts');
 const { createTestAccounts, TEST_ACCOUNTS, TEST_PASSWORD } = await import('./fixtures.ts');
 const { run, one, now } = await import('../src/db.ts');
-const { forbiddenItem, plateFormat } = await import('../src/regeln.ts');
+const { birthDateProblem, forbiddenItem, itemRule, plateFormat } = await import('../src/regeln.ts');
 const { slotStart, slotEnd, berlinDate, addDays } = await import('../src/domain.ts');
+const { riskCheck } = await import('../src/market.ts');
 const { EARLY_PICKUP_MIN } = await import('../src/orders.ts');
 const app = await buildApp();
 createTestAccounts();
@@ -48,6 +49,44 @@ test('Echte Verbote bleiben gesperrt', () => {
   for (const x of ['Hund', 'hunde', 'Mein Hund', 'Katze', '2 Katzen', 'Schäferhund', 'Hauskatze', 'Hund mit Hundebett', 'Hund und Katze', 'Haustier', 'Tiere', 'Lebendes Tier', 'Hundewelpen', 'Hund-Transport', 'Hundetransport', 'Katzentransporte', 'Tiertransport',
     'Waffe', 'Waffen', 'Schusswaffe', 'Waffenteile', 'Munition', 'Munitionskiste', 'Feuerwerk', 'Feuerwerkskörper', 'Benzin', 'Benzinkanister', 'Gasflasche', 'Gasflaschen 11 kg', 'Gefahrgut', 'Gefahrstoffe', 'Lebensmittel', 'Tiefkühl-Lebensmittel', 'Medikamente', 'MEDIKAMENT', 'Sofa und Munition'])
     assert.equal(forbiddenItem(x), true, `${x} bleibt gesperrt`);
+});
+test('App-Test-Beispiele: Pistole bis Pizza sind gesperrt, „Messer“ wird nachgefragt', () => {
+  for (const x of ['Pistole', 'Gewehr', 'Luftgewehr', 'Schreckschusspistole', 'Revolver', 'Kampfmesser', 'Böller', 'Chinaböller', 'Propangas', 'Propangasflasche', 'Campinggas', 'Gaskartuschen', 'Welpe', 'Welpen', 'Hamster', 'Goldhamster', '2 Kaninchen', 'Kokain', 'Heroin', 'Tabletten', 'Kopfschmerztabletten', 'Pizza', 'Tiefkühlpizza', 'Sofa und Pistole'])
+    assert.equal(itemRule(x)?.kind, 'block', `${x} ist gesperrt`);
+  for (const x of ['Messer', 'Messerset', 'Taschenmesser', 'Schwert', 'Softair', 'Spielzeug Pistole', 'Leuchtpistole', 'Pferd', 'Zierfische', 'Torte', 'Vitamintabletten', 'Benzinrasenmäher'])
+    assert.equal(itemRule(x)?.kind, 'ask', `${x} wird nachgefragt`);
+  for (const x of ['Waffeleisen', 'Hundebett', 'Katzenbaum', 'Sortierregal', 'Stofftier', 'Heißklebepistole', 'Massagepistole', 'Spielzeug-Pistole', 'Messerblock', 'Küchenmesser', 'Entfernungsmesser', 'Rasenmähermesser', 'Hamsterkäfig', 'Hamster Käfig', 'Käfig für Hamster', 'Welpenbett', 'Weidenkätzchen', 'Schaukelpferd', 'Pizzaofen', 'Pizza Ofen', 'Pizzakartons', 'Spülmaschinentabletten', 'Tablettenbox', 'Gasgrill', 'Bollerwagen', 'Kuchenform', 'Eisschrank', 'Essentisch', 'Esstisch', 'Drogerieschrank', 'Tierbild', 'Gewehrschrank', 'Bett', 'Kühlschrank', 'Umzugskartons', 'Fahrrad', 'Kristallglas'])
+    assert.equal(itemRule(x), null, `${x} ist erlaubt`);
+});
+test('Unklarer Gegenstand: mit Bestätigung geht die Anfrage durch, ohne sieht das Team sie an', async () => {
+  const reports = () => one("SELECT COUNT(*) n FROM reports WHERE details LIKE 'Automatisch erkannt: Gegenstand%'")!.n as number;
+  const send = (extra = {}) => call('POST', '/orders', k, { ...base, title: 'Messer', date: tomorrow, slot: '10:00–12:00', ...extra });
+  assert.equal((await send({ itemOk: true })).status, 200); assert.equal(reports(), 0);
+  assert.equal((await send()).status, 200, 'ältere App wird nicht ausgesperrt'); assert.equal(reports(), 1);
+  assert.equal((await send({ title: 'Pistole', itemOk: true })).body.error, 'prohibited', 'Gesperrtes lässt sich nicht bestätigen');
+});
+test('Marktplatz: gleiche Regel, ganze Wörter; Unklares geht ans Team', () => {
+  const r = (t: string, d = '') => { try { return riskCheck(t, d); } catch (e: any) { return e.code ?? e.error ?? 'fail'; } };
+  const hard = r('Schreckschusspistole');
+  assert.ok(hard && !String(hard).startsWith('Artikel'), String(hard));
+  for (const [t, d] of [['Pistole', ''], ['Kokain', ''], ['Hamster', ''], ['Pizza', ''], ['Tabak', ''], ['Personalausweis', ''], ['Uhr', 'Replika, top'], ['Tasche', 'gefälscht'], ['Kiste', 'mit Munition'], ['Korb', 'Welpen abzugeben'], ['Käfig', 'mit lebendem Tier? nein, lebende Tiere']])
+    assert.equal(r(t, d), hard, `${t} ${d} gesperrt`);
+  for (const [t, d] of [['Messer', ''], ['Regal', 'Abholung nur mit Ausweis'], ['Kühlschrank', 'war für Alkohol gedacht']]) assert.match(String(r(t, d)), /^Artikel bitte ansehen/, t);
+  for (const [t, d] of [['Waffeleisen', ''], ['Hundebett', 'Nichtraucherhaushalt, ein Hund'], ['Tabakdose', ''], ['Schnapsgläser', ''], ['Weidenkätzchen', ''], ['Medikamentenschrank', ''], ['Sofa', 'alkoholfreier Haushalt, Pizza hatte nie eine Chance']]) assert.equal(r(t, d), null, t);
+});
+
+test('Geburtsdatum: echtes Kalenderdatum, 18 bis 100 Jahre', () => {
+  const p = (d: string) => birthDateProblem(d, '2026-12-25')?.code ?? null;
+  for (const d of ['12.03.1994', '29.02.2004', '25.12.2008', '26.12.1925']) assert.equal(p(d), null, d);
+  for (const d of ['31.02.1990', '99.99.9999', '01.01.1800', '01.01.2030', '29.02.2001', '24.12.1925', '1.1.1990', '', '00.01.1990']) assert.equal(p(d), 'validation', d);
+  for (const d of ['01.01.2015', '26.12.2008']) assert.equal(p(d), 'too_young', d);
+});
+test('Geburtsdatum: der Server lehnt ab, bevor er die Fotos ansieht', async () => {
+  const d = (await call('POST', '/auth/register', undefined, { role: 'driver', firstName: 'Neu', lastName: 'Kurier', email: 'neu-geburt@test.de', password: 'Test-1234567', phone: '0151 23456789', acceptTerms: true }));
+  const token = d.body.token as string; assert.ok(token, JSON.stringify(d.body));
+  run('UPDATE users SET email_verified = 1, phone_verified = 1 WHERE email = ?', 'neu-geburt@test.de');
+  for (const [birthDate, code] of [['31.02.1990', 'validation'], ['01.01.1800', 'validation'], ['01.01.2030', 'validation'], ['01.01.2015', 'too_young'], ['12.03.1994', 'photos']])
+    assert.equal((await call('POST', '/driver/onboarding', token, { firstName: 'Neu', lastName: 'Kurier', birthDate })).body.error, code, birthDate);
 });
 test('Die Regel gilt auch beim Anlegen einer Anfrage, für Titel und einzelne Gegenstände', async () => {
   assert.equal((await call('POST', '/orders', k, { ...base, title: 'Waffeleisen', date: tomorrow, slot: '10:00–12:00' })).status, 200);
