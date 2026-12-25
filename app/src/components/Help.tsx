@@ -6,10 +6,11 @@ import { useState, type ReactNode } from 'react';
 import { Image, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Fade, WHITE } from './Fade';
-import { Button, Icon, Screen, T } from '@/components/ui';
-import type { IconName } from '@/components/Icon';
+import { Button, Icon, Screen, T, say } from '@/components/ui';
+import { IconFill, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Start';
-import { C, F } from '@/lib/theme';
+import { EasyHead, Round } from '@/components/Easy';
+import { C, F, R, easy } from '@/lib/theme';
 import { FaqItem } from '@/lib/faq';
 import { useFees } from '@/lib/fees';
 import { helpTopics } from '@/lib/help';
@@ -22,6 +23,7 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Ganze Hilfe-Seite: Kopf mit Bild + weißes Feld darüber. */
 export function HelpScreen({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer?: ReactNode }) {
+  if (easy.on) return <Screen gap={16} header={<EasyHead title={title} onBack={back} />} footer={footer}><T size={16} color={C.navy}>{sub}</T>{children}</Screen>;
   return (
     <Screen padded={false} gap={0} bg={HELP_BG} footer={footer}>
       <View style={{ height: 270, overflow: 'hidden' }}>
@@ -51,7 +53,7 @@ export function HelpSearch({ value, onChange, placeholder }: { value: string; on
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 16, minHeight: 54, borderWidth: 1, borderColor: '#E4EAF6' }, SHADOW]}>
       <Icon name="search" size={21} color={C.muted} />
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={C.muted} accessibilityLabel={placeholder}
+      <TextInput value={value} onChangeText={onChange} placeholder={say(placeholder)} placeholderTextColor={C.muted} accessibilityLabel={say(placeholder)}
         style={[{ flex: 1, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 12 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       {!!value && <Pressable onPress={() => onChange('')} accessibilityRole="button" accessibilityLabel="Suche leeren" hitSlop={8}><Icon name="x" size={18} color={C.muted} /></Pressable>}
     </View>
@@ -64,9 +66,12 @@ const HELP_ART = {
   kontakt: require('@/assets/images/brand/hilfe-kontakt.png'), sicherheit: require('@/assets/images/brand/hilfe-sicherheit.png'), info: require('@/assets/images/brand/hilfe-info.png'),
 };
 type HelpArt = keyof typeof HELP_ART;
+const EASY_ART: Record<HelpArt, IconName> = { kunde: 'user', kurier: 'truck', fragen: 'help', kontakt: 'headset', sicherheit: 'shield', info: 'info' };
 
 /** Große Karte im Hub: Symbol, Titel, Text, Pfeil. */
 export function HelpCard({ art, title, text, onPress }: { art: HelpArt; title: string; text: string; onPress: () => void }) {
+  if (easy.on) return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 84, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line, borderRadius: R.card, opacity: pressed ? 0.8 : 1 })}>
+    <Round icon={EASY_ART[art]} size={48} /><View style={{ flex: 1, gap: 2 }}><T w="bold" size={18} color={C.navy}>{title}</T><T size={15}>{text}</T></View><Icon name="right" size={24} color={C.navy} /></Pressable>;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 10, padding: 16, opacity: pressed ? 0.85 : 1 }, SHADOW]}>
@@ -84,7 +89,7 @@ export function HelpList({ rows }: { rows: { icon: IconName; title: string; text
       {rows.map((r, i) => (
         <Pressable key={r.title} onPress={r.onPress} accessibilityRole="button" accessibilityLabel={r.title}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: '#EDF1F8', backgroundColor: pressed ? '#F6F8FD' : '#fff' })}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8EFFD' }}><Icon name={r.icon} size={22} color={C.blue} /></View>
+          <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: easy.on ? C.soft : '#E8EFFD' }}><Icon name={r.icon} size={22} color={easy.on ? C.green : C.blue} /></View>
           <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{r.title}</T><T size={13.5} color={C.muted}>{r.text}</T></View>
           <Icon name="right" size={19} color={C.blue} />
         </Pressable>
@@ -96,9 +101,9 @@ export function HelpList({ rows }: { rows: { icon: IconName; title: string; text
 /** Hinweiskarte mit Symbol (z. B. „Unser Versprechen“, „Deine Angaben“). */
 export function HelpNote({ icon, art, title, text, children }: { icon?: IconName; art?: HelpArt; title: string; text: string; children?: ReactNode }) {
   return (
-    <View style={{ backgroundColor: '#EEF3FE', borderRadius: 10, padding: 16, gap: 12 }}>
+    <View style={{ backgroundColor: easy.on ? C.soft : '#EEF3FE', borderRadius: easy.on ? R.card : 10, padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        {art ? <Image source={HELP_ART[art]} resizeMode="contain" accessible={false} style={{ width: 42, height: 42, marginHorizontal: 3 }} />
+        {easy.on ? <IconFill name="info" size={28} color={C.green} /> : art ? <Image source={HELP_ART[art]} resizeMode="contain" accessible={false} style={{ width: 42, height: 42, marginHorizontal: 3 }} />
           : icon && <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}><Icon name={icon} size={24} color={C.blue} /></View>}
         <View style={{ flex: 1, gap: 2 }}><T w="bold" size={16} color={C.navy}>{title}</T><T size={14} color={C.ink}>{text}</T></View>
       </View>

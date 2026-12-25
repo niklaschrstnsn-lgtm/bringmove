@@ -69,7 +69,7 @@ export default function OrderDetail() {
           <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -4 }}><ItemsList items={o.items} stage={o.status === 'delivered' ? 'delivery' : ['in_transit', 'at_dropoff'].includes(o.status) ? 'pickup' : undefined} /></View></View>}
         {!!o.weight && <Row icon="box" label="Gewicht" value={weightLabel(o.weight)} />}
         {!!o.ad && <Row icon="send" label="Anzeige" value={o.ad.site ?? 'Link'} onPress={() => { void Linking.openURL(o.ad!.url); }} />}
-        {!!o.notes && <Row icon="doc" label="Hinweise" value={o.notes} />}
+        {!!o.notes && <Row icon="doc" label="Hinweise" value={<T raw w="medium" size={15} style={{ textAlign: 'right', flexShrink: 1, maxWidth: '55%' }}>{o.notes}</T>} />}
       </List>
       {o.pickupCode && d && !sendCode && <PickupCodeCard o={o} />}
       {ride && d && (o.status === 'at_dropoff'

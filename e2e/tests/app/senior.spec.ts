@@ -37,7 +37,7 @@ test('Seniorenmodus: Rückfrage, gespeichert nach Neuladen und Neuanmeldung, wie
   await shot(page, '09-konto');
   await btn(page, 'Abmelden').click();
   if (await btn(page, 'Abmelden').isVisible().catch(() => false)) await btn(page, 'Abmelden').click();
-  await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();
+  await expect(page.getByText('Sie haben Fragen?').last()).toBeVisible();
   await login(page, mail);
   await see(page, 'Guten Tag!');
   // ausschalten
@@ -62,38 +62,38 @@ test('Seniorenmodus: Hilfe im Alltag, Geschäfte, Assistent und Anfrage führen 
   await shot(page, '02-alltag');
   await expect(page.getByRole('button', { name: 'Gartenhilfe' })).toHaveCount(0);
   await btn(page, 'Abholung').click();
-  // Ihre Anfrage
-  await see(page, 'Kosten vor Bestätigung');
-  await btn(page, 'Anfrage prüfen').click();
+  // Ihre Anfrage: eine Frage pro Seite, ohne Eingabe geht es nicht weiter, nur ein Zurück
+  await see(page, 'Was soll abgeholt werden?'); await see(page, 'Frage 1 von 7');
+  await expect(page.getByRole('button', { name: 'Zurück', exact: true }).filter({ visible: true })).toHaveCount(1);
+  await btn(page, 'Weiter').click();
   await see(page, 'Bitte schreiben Sie kurz, worum es geht.');
-  await page.getByPlaceholder('Zum Beispiel: Paket, Lampe').filter({ visible: true }).last().fill('Stehlampe');
-  await page.getByRole('button', { name: /^Uhrzeit:/ }).filter({ visible: true }).last().click();
-  await shot(page, '05-uhrzeit');
-  await btn(page, '14:00 – 16:00 Uhr').click();
+  const thing = page.getByPlaceholder('Zum Beispiel: Paket, Lampe').filter({ visible: true }).last();
+  await thing.fill('P i s t o l e'); await btn(page, 'Weiter').click();
+  await see(page, 'Was soll abgeholt werden?'); await see(page, /nicht/);
+  await thing.fill('Stehlampe');
   await shot(page, '04-anfrage');
-  await btn(page, 'Anfrage prüfen').click();
-  await expect(page.getByRole('textbox').filter({ visible: true }).first()).toBeVisible();
-  await expect.poll(() => page.locator('input:visible').evaluateAll(els => els.some(e => (e as HTMLInputElement).value === 'Stehlampe'))).toBe(true);
-  await shot(page, '06-assistent-schritt');
+  await btn(page, 'Weiter').click();
+  await see(page, /^Wie groß ist es\?$/);
   await page.goto('/');
   await see(page, 'Guten Tag!');
   // Geschäfte
   await tab(page, 'Entdecken').click();
   await see(page, 'Geschäfte in Ihrer Nähe');
   await shot(page, '03-geschaefte');
-  await btn(page, 'Alle Geschäfte ansehen').click();
-  await page.waitForTimeout(600); await shot(page, '07-liste');
+  // Leere Gruppen gibt es nicht; ohne Geschäfte steht nur ein Hinweis da
+  await expect(page.getByRole('button', { name: 'Blumen ansehen' }).filter({ visible: true })).toHaveCount(0);
   // Assistent mit festen Regeln
   await tab(page, 'Start').click();
   await btn(page, 'Assistent: Tastatur').click();
   await fill(page, 'Ihr Wunsch', 'Ich brauche jemanden für Rasen mähen');
   await btn(page, 'Weiter').click();
-  await see(page, /gibt es noch nicht/);
+  await see(page, /^Das können wir noch nicht\./);
   await fill(page, 'Ihr Wunsch', 'Bitte einen Sessel bei meiner Schwester abholen');
   await btn(page, 'Weiter').click();
   await shot(page, '08-assistent');
   await btn(page, 'Ja, Anfrage beginnen').click();
-  await see(page, 'Kosten vor Bestätigung');
+  await see(page, /^Was soll /);
+  await expect.poll(() => page.locator('input:visible').evaluateAll(els => els.some(e => /Sessel/.test((e as HTMLInputElement).value)))).toBe(true);
   for (const [name, path] of [['10-auftraege', '/customer/orders'], ['11-nachrichten', '/customer/messages'], ['12-hilfe', '/help']] as const) { if (!process.env.SENIOR_BILDER) break;
     await page.evaluate(p => { history.pushState(null, '', p); dispatchEvent(new PopStateEvent('popstate')); }, path); await shot(page, name); }
   expect(errors).toEqual([]);

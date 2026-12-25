@@ -1,6 +1,6 @@
 /* „BringMove-Assistent“ (Ansicht „Einfach & groß“): sagen oder schreiben, was man braucht; feste Regeln zeigen den passenden Weg (lib/wegweiser.ts) */
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Button, Field, Icon, Screen, T } from '@/components/ui';
 import { EasyHead, Robot } from '@/components/Easy';
@@ -38,7 +38,7 @@ export default function Assistant() {
     {!!problem && <T size={15.5} color={C.red} accessibilityLiveRegion="polite">{problem}</T>}
     <Field label="Ihr Wunsch" value={text} onChangeText={v => { setText(v); setWay(null); }} multiline placeholder="Zum Beispiel: Bitte einen Sessel bei meiner Schwester abholen" />
     {!way && <Button label="Weiter" arrow onPress={() => answer(text)} />}
-    {way && <View accessibilityLiveRegion="polite" style={{ gap: 14, padding: 16, borderRadius: R.card, borderWidth: 1, borderColor: C.stepLine, backgroundColor: '#fff' }}><T size={17} color={C.navy}>{way.say}</T>
-      {way.button && <Button label={way.button} onPress={() => router.push(way.to as any)} />}</View>}
+    {way && <View accessibilityLiveRegion="polite" accessibilityRole={way.alarm ? 'alert' : undefined} style={{ gap: 14, padding: 16, borderRadius: R.card, borderWidth: way.alarm ? 2 : 1, borderColor: way.alarm ? C.red : C.stepLine, backgroundColor: '#fff' }}><T w={way.alarm ? 'bold' : 'regular'} size={17} color={C.navy}>{way.say}</T>
+      {way.buttons.map((b, i) => <Button key={b.to} icon={b.to.startsWith('tel:') ? 'phone' : undefined} kind={way.alarm && !i ? 'danger' : i ? 'outline' : 'primary'} label={b.label} onPress={() => { if (b.to.startsWith('tel:')) void Linking.openURL(b.to); else router.push(b.to as any); }} />)}</View>}
   </Screen>;
 }

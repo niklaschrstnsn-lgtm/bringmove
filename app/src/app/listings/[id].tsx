@@ -39,7 +39,7 @@ export default function ListingDetail() {
       <View style={{ gap: 2 }}><T w="bold" size={24} color={C.navy}>{money(l.price)}</T><T color={C.muted}>{fees.direct ? `Vom Kurier festgelegt. Du zahlst direkt an ihn (${payMethodText(l.driver?.payMethods)}), ohne Gebühren.` : `Gesamtpreis: ${money(Math.max(0, l.price - fees.serviceFee))} Lieferpreis (vom Kurier festgelegt) + ${money(fees.serviceFee)} Servicegebühr`}</T></View>
       {!l.bookable && <Info tone="grey">Dieses Angebot ist gerade nicht buchbar.</Info>}
       <Card padded><ProviderRow l={l} /></Card>
-      {!!l.description && <T size={16}>{l.description}</T>}
+      {!!l.description && <T raw size={16}>{l.description}</T>}
       <List>
         <Row icon="expand" label="Größe" value={SIZE_SHORT[l.maxSize]} />
         <Row icon="users" label="Tragehilfe" value={helpersLabel(l.helpers)} />

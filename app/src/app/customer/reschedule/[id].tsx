@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ChoiceChips, ErrorText, HeaderSub, Info, Loading, Screen, T } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { post } from '@/lib/api';
 import { SLOTS, availableSlots } from '@/lib/format';
@@ -26,7 +26,7 @@ export default function Reschedule() {
       <DayPicker value={day} free={d => !!availableSlots(dayToDate(d)).length} onChange={d => { setDay(d); setSlot(''); }} />
       <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={slot} onChange={setSlot} disabled={s => !slots.includes(s)} />
       <ErrorText>{error}</ErrorText>
-      <T size={13} color={C.muted}>{pickup ? 'Kläre den Termin am besten vorher kurz mit dem Verkäufer.' : 'Der Kurier bringt den Gegenstand im neuen Zeitfenster vorbei.'}</T>
+      <T size={13} color={C.muted}>{pickup ? easy.on ? 'Sprechen Sie den Termin am besten vorher kurz mit der Person ab, bei der abgeholt wird.' : 'Kläre den Termin am besten vorher kurz mit dem Verkäufer.' : 'Der Kurier bringt den Gegenstand im neuen Zeitfenster vorbei.'}</T>
     </Screen>
   );
 }

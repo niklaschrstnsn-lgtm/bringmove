@@ -16,6 +16,7 @@ import { LiveShareCard } from '@/components/LiveShare';
 import { get, post, type Earnings, type Listing, type Order } from '@/lib/api';
 import { CountUp, FadeIn } from '@/components/anim';
 import { IdentityNotice } from '@/components/IdentityNotice';
+import { PlateNotice } from '@/components/PlateNotice';
 import { LimitNotice } from '@/components/PrivateLimit';
 import { ContactCheck } from '@/components/ContactCheck';
 import { JobFacts } from '@/components/JobFacts';
@@ -174,7 +175,7 @@ export default function DriverHome() {
   const { run } = useAction();
   const header = <HeaderMain role="driver" />;
   const pushPrompt = <>
-    {me && <LimitNotice me={me} />}{me && <IdentityNotice me={me} />}
+    {me && <PlateNotice me={me} />}{me && <LimitNotice me={me} />}{me && <IdentityNotice me={me} />}
     {me && !me.employer && <ContactCheck me={me} what="Angebote abzugeben und Geld zu bekommen" />}
     <PushCard variant="prompt" text="Erfahre sofort von neuen Aufträgen in deiner Nähe – auch wenn BringMove geschlossen ist." />
   </>;

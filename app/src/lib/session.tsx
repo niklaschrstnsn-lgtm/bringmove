@@ -177,7 +177,8 @@ export const POPUP_TYPES = ['at_dropoff', 'direct_booking'];
 const POPUP_QUIET = /^\/(address|security|email-confirm|case|withdrawal|privacy|customer\/(code|offers|delay)|driver\/(job|nav|delay|area|availability|location|modes|team|join|welcome)|market\/(purchase|business|payouts|searches|location|item))(\/|$)/;
 export const popupQuiet = (path: string) => QUIET.test(path) || POPUP_QUIET.test(path);
 
-/** Neues (Benachrichtigung oder Chat-Nachricht) mit Ton melden und als Toast anzeigen (für Web/ohne Push) – Toast nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
+/** Der Abholcode steht auf allen Kundenseiten schon als Aufgabe (components/PickupCode.tsx), dort kein Toast mit demselben Text (Nachtest 25.12.2026).
+ *  Neues (Benachrichtigung oder Chat-Nachricht) mit Ton melden und als Toast anzeigen (für Web/ohne Push) – Toast nicht auf Seiten aus QUIET und nicht, wenn man die Seite dazu schon offen hat */
 export function useNotificationToasts() {
   const { me, showToast } = useSession();
   const path = usePathname();
@@ -188,7 +189,7 @@ export function useNotificationToasts() {
     const fresh = !!s && (me.unreadNotifications > s.notes || me.unreadMessages > s.msgs);
     if (fresh) void ping();
     if (fresh && !QUIET.test(path)) {
-      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && seen.current?.id === me.id && targetOf(n.link) !== path && !(POPUP_TYPES.includes(n.type) && !popupQuiet(path))) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
+      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && seen.current?.id === me.id && targetOf(n.link) !== path && !(POPUP_TYPES.includes(n.type) && !popupQuiet(path)) && !(n.type === 'pickup_code' && path.startsWith('/customer'))) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
     }
     seen.current = { id: me.id, notes: me.unreadNotifications, msgs: me.unreadMessages };
   }, [me, path, showToast]);

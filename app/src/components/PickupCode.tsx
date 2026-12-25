@@ -5,7 +5,7 @@ import { Share } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, CodeShow, LinkBtn, T, Task } from './ui';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { storage, type Order } from '@/lib/api';
 import { queryClient, useSession } from '@/lib/session';
 import { firstName } from '@/lib/format';
@@ -29,20 +29,29 @@ export function useCodeToSend() {
 function useShareCode(o: Order) {
   const { showToast } = useSession();
   return async () => {
-    const msg = `Hallo! ${o.driver ? firstName(o.driver.name) : 'Der Kurier'} von BringMove holt „${o.title}“ ab (${o.window.label}). Bitte nenne ihm bei der Übergabe diesen Abholcode: ${o.pickupCode}`;
+    const msg = easy.on ? `Guten Tag! ${o.driver ? firstName(o.driver.name) : 'Ein Kurier'} von BringMove holt „${o.title}“ ab (${o.window.label}). Bitte nennen Sie bei der Übergabe diesen Abholcode: ${o.pickupCode}` : `Hallo! ${o.driver ? firstName(o.driver.name) : 'Der Kurier'} von BringMove holt „${o.title}“ ab (${o.window.label}). Bitte nenne ihm bei der Übergabe diesen Abholcode: ${o.pickupCode}`;
     // Teilen-Menü, im Browser notfalls Zwischenablage
     try { const r = await Share.share({ message: msg }); if (r?.action !== Share.dismissedAction) await remember(o); } // im Browser kommt keine Rückgabe
     catch (e) {
       if ((e as Error)?.name === 'AbortError') return; // Teilen-Menü wieder geschlossen
-      try { await (globalThis as any).navigator?.clipboard?.writeText(msg); showToast({ title: 'Nachricht kopiert', text: 'Füge sie im Chat mit dem Verkäufer ein.' }); }
+      try { await (globalThis as any).navigator?.clipboard?.writeText(msg); showToast({ title: 'Nachricht kopiert', text: easy.on ? 'Sie können sie jetzt in eine Nachricht einfügen.' : 'Füge sie im Chat mit dem Verkäufer ein.' }); }
       catch { showToast({ title: 'Teilen nicht möglich', text: `Dein Abholcode: ${o.pickupCode}` }); }
     }
   };
 }
 
+/** Ansicht „Einfach & groß“: „die Person, bei der abgeholt wird“ statt „Verkäufer“; zu Hause nennt der Kunde den Code selbst */
+function useEasyWords(o: Order) {
+  const home = useSession().me?.homeAddress, own = !!home && o.pickup.street?.trim() === home.street.trim() && o.pickup.zip === home.zip, who = o.driver ? firstName(o.driver.name) : 'dem Kurier';
+  if (!easy.on) return null;
+  return own ? { own, title: 'Ihr Abholcode', text: `Nennen Sie ${who} diesen Code, wenn die Sachen bei Ihnen abgeholt werden.` }
+    : { own, title: 'Abholcode weitergeben', text: `Geben Sie diesen Code der Person, bei der abgeholt wird. Sie nennt ihn ${who} bei der Übergabe.` };
+}
+
 /** Oben im Auftrag */
 export function PickupCodeTask({ o }: { o: Order }) {
-  const share = useShareCode(o);
+  const share = useShareCode(o), own = useEasyWords(o);
+  if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
   return (
     <Task icon="send" title="Abholcode an den Verkäufer schicken" text={`Schick ihm den Code zum Beispiel im Kleinanzeigen-Chat. Er nennt ihn ${firstName(o.driver!.name)} bei der Übergabe.`}>
       <T w="semibold" size={14} color={C.navySoft} center style={{ marginTop: 6 }}>Abholcode für den Verkäufer</T>
@@ -54,6 +63,8 @@ export function PickupCodeTask({ o }: { o: Order }) {
 }
 /** Auf der Startseite */
 export function PickupCodeReminder({ o }: { o: Order }) {
+  const own = useEasyWords(o);
+  if (own) return <Task icon="lock" title={own.title} text={own.text}><Button label="Code ansehen" onPress={() => router.push(`/customer/order/${o.id}`)} style={{ marginTop: 8 }} /></Task>;
   return (
     <Task icon="send" title="Abholcode an den Verkäufer schicken" text={`Ohne den Code kann ${firstName(o.driver!.name)} „${o.title}“ nicht abholen.`}>
       <Button label="Code ansehen und schicken" onPress={() => router.push(`/customer/order/${o.id}`)} style={{ marginTop: 8 }} />
@@ -62,7 +73,9 @@ export function PickupCodeReminder({ o }: { o: Order }) {
 }
 /** Weiter unten im Auftrag: per SMS verschickt oder vom Kunden schon weitergegeben */
 export function PickupCodeCard({ o }: { o: Order }) {
-  const share = useShareCode(o), driver = firstName(o.driver!.name);
+  const share = useShareCode(o), driver = firstName(o.driver!.name), own = useEasyWords(o);
+  if (own) return <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode</T><CodeShow code={o.pickupCode!} />{o.pickup.codeVia === 'customer' ? <><T size={13.5}>{own.text}</T>{!own.own && <Button label="Code noch einmal verschicken" kind="outline" onPress={share} />}</>
+    : <T size={13.5}>{`Per SMS an ${o.pickup.sellerName || 'die Person vor Ort'} gesendet. ${driver} braucht ihn bei der Abholung.`}</T>}</Card>;
   return (
     <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode!} />{o.pickup.codeVia === 'customer'
       ? <><T size={13.5}>Der Verkäufer braucht diesen Code. Er nennt ihn {driver} bei der Übergabe.</T><Button label="Code noch einmal schicken" kind="outline" onPress={share} /></>

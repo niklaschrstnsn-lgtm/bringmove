@@ -67,16 +67,28 @@ export function parseHours(v: unknown): Hours {
   }
   return out;
 }
-/** Jetzt geöffnet? Rechnet in deutscher Zeit; ohne Angaben null */
+/** Bundesweiter Feiertag an diesem Tag (JJJJ-MM-TT)? Feiertage einzelner Länder (z. B. Fronleichnam) sind nicht dabei, weil wir das Bundesland eines Geschäfts nicht speichern. */
+export function holiday(iso: string): string | null {
+  const fixed: Record<string, string> = { '01-01': 'Neujahr', '05-01': 'Tag der Arbeit', '10-03': 'Tag der Deutschen Einheit', '12-25': '1. Weihnachtstag', '12-26': '2. Weihnachtstag' };
+  if (fixed[iso.slice(5)]) return fixed[iso.slice(5)];
+  const y = Number(iso.slice(0, 4)), a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  const off = Math.round((Date.parse(iso + 'T00:00:00Z') - Date.UTC(y, Math.floor(n / 31) - 1, (n % 31) + 1)) / 86400_000); // Tage seit Ostersonntag
+  return ({ '-2': 'Karfreitag', '1': 'Ostermontag', '39': 'Christi Himmelfahrt', '50': 'Pfingstmontag' } as Record<string, string>)[off] ?? null;
+}
+/** Jetzt geöffnet? Rechnet in deutscher Zeit; ohne Angaben null. An Feiertagen gelten die Wochenzeiten nicht: Wir sagen dann nie „geöffnet“. */
 export function openState(h: Hours, ts = now()): { open: boolean; label: string } | null {
   if (!DAYS.some(d => h[d]?.length)) return null;
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ts).map(x => [x.type, x.value]));
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ts).map(x => [x.type, x.value]));
   const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday), t = Number(p.hour) * 60 + Number(p.minute);
+  const today = `${p.year}-${p.month}-${p.day}`, off = (i: number) => holiday(new Date(Date.parse(today + 'T12:00:00Z') + i * 86400_000).toISOString().slice(0, 10));
+  if (off(0)) return { open: false, label: `Heute ist Feiertag (${off(0)}). Bitte vorher nachfragen` };
   const current = h[DAYS[day]]?.find(r => t >= mins(r[0]) && t < mins(r[1]));
   if (current) return { open: true, label: `Geöffnet bis ${current[1]} Uhr` };
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
+    if (off(i)) continue;
     const r = h[DAYS[(day + i) % 7]]?.find(x => i > 0 || mins(x[0]) > t);
-    if (r) return { open: false, label: `Geschlossen, öffnet ${i === 0 ? 'heute' : i === 1 ? 'morgen' : DAY_NAME[DAYS[(day + i) % 7]]} um ${r[0]} Uhr` };
+    if (r) return { open: false, label: `Geschlossen, öffnet ${i === 0 ? 'heute' : i === 1 ? 'morgen' : i > 6 ? `am ${new Date(Date.parse(today + 'T12:00:00Z') + i * 86400_000).toISOString().slice(5, 10).split('-').reverse().join('.')}.` : DAY_NAME[DAYS[(day + i) % 7]]} um ${r[0]} Uhr` };
   }
   return { open: false, label: 'Geschlossen' };
 }

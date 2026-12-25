@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, ErrorText, Icon, T } from '@/components/ui';
+import { Button, ErrorText, Icon, T, say } from '@/components/ui';
 import { HelpNote, HelpScreen } from '@/components/Help';
 import { C, F } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -107,7 +107,7 @@ export default function SupportAssistant() {
         <Button label="Doch nicht" kind="link" onPress={() => { setHo(null); void ask({ topic: 'start' }); }} />
       </View> : <>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <TextInput value={text} onChangeText={t => setText(t.slice(0, 500))} placeholder="Oder kurz schreiben, worum es geht …" accessibilityLabel="Dein Anliegen" placeholderTextColor="#9AA3BA" onSubmitEditing={send} returnKeyType="send"
+          <TextInput value={text} onChangeText={t => setText(t.slice(0, 500))} placeholder="Oder kurz schreiben, worum es geht …" accessibilityLabel={say('Dein Anliegen')} placeholderTextColor="#9AA3BA" onSubmitEditing={send} returnKeyType="send"
             style={[{ flex: 1, backgroundColor: '#fff', borderWidth: 1.5, borderColor: '#C9D5EE', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, fontFamily: F.regular, fontSize: 16, color: C.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
           <Pressable onPress={send} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel="Senden"><Icon name="send" size={20} color="#fff" /></Pressable>
         </View>

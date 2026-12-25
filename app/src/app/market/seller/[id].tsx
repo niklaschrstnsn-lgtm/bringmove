@@ -38,7 +38,7 @@ export default function SellerScreen() {
         <TrustBadges s={s} center />
       </View>
       <Card padded style={{ gap: 10 }}>
-        {s.bio ? <View style={{ gap: 2 }}><T w="bold" color={C.navy}>Über mich</T><T>{s.bio}</T></View> : null}
+        {s.bio ? <View style={{ gap: 2 }}><T w="bold" color={C.navy}>Über mich</T><T raw>{s.bio}</T></View> : null}
         <TrustFacts s={s} />
       </Card>
       {q.data.businessInfo && <Impressum b={q.data.businessInfo} />}
@@ -47,7 +47,7 @@ export default function SellerScreen() {
       {reviews.length > 0 && <T w="bold" size={18} color={C.navy}>Bewertungen</T>}
       {reviews.map((r, n) => <Card key={n} padded style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Stars value={r.stars} size={14} /><T size={13} color={C.muted}>{r.name} ({r.as}) · {dmy(r.at)}</T></View>
-        {r.comment ? <T>{r.comment}</T> : null}
+        {r.comment ? <T raw>{r.comment}</T> : null}
       </Card>)}
       {token && me?.id !== s.id && <LinkBtn label="Verkäufer melden" icon="flag" color={C.muted} size={14} onPress={() => { setError(null); setReporting(true); }} />}
       <Sheet visible={reporting} onClose={() => setReporting(false)} title="Verkäufer melden"
