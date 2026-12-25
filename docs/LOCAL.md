@@ -109,7 +109,7 @@ Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in i
 `LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar.
 
 ## Offen
-- Datenschutzerklärung und Nutzungsbedingungen um Geschäftsseiten ergänzen (Prüfung durch einen Anwalt), Impressumspflichten besonderer Berufe klären.
+- Datenschutzerklärung der App nennt Geschäftsseiten seit 25.12.2026 (nicht anwaltlich geprüft); Nutzungsbedingungen fehlen noch (Prüfung durch einen Anwalt), Impressumspflichten besonderer Berufe klären.
 - Meldeweg für Inhalte: derzeit über die Kontaktseite, ein eigener Meldeknopf fehlt.
 - Erledigt: Geschäfte haben ein eigenes Konto (`backend/src/shopaccount.ts`), neue Webseiten gibt es nur damit.
 - Kleinere Bildfassungen für Handys, eigene Domain, mehrere Seiten je Konto, Übersetzungen.
