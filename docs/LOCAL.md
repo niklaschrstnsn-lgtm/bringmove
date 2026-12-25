@@ -102,6 +102,8 @@ Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in i
 - Neue Kunden- und Kurierkonten brauchen weiter den Einladungscode; ohne `BETA_CODE` gibt es im Vorstart keine.
 - `/api/meta` `shopOpen` = Geschäfte kommen ohne Code hinein. Dann führt `/geschaeft-eintragen/` direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach `/app/local`), sonst bleibt die Warteliste.
 
+**Alle Geschäfte (`/geschaefte`):** Suche nach Name, Branche, Leistung oder Produkt, dazu Ort oder Postleitzahl (Umkreis 50 km, nächstes zuerst), Branche und „jetzt geöffnet“. Ohne Konto und ohne Skript, alles steht in der Adresse (`q`, `ort`, `branche`, `offen`, `seite`). Gefilterte Listen sind für Google gesperrt, dafür gibt es die festen Seiten je Ort, Branche und Thema. Ohne eigenes Bild zeigt die Karte das Symbolbild der Branche mit Hinweis. Die Startseite verlinkt die Übersicht erst, wenn dort mindestens ein Geschäft steht (`/api/meta` `localSites`).
+
 **Folgen:** Kunden folgen einem Geschäft direkt in der Liste oder auf seiner Seite (`local_follows`, `POST /api/local/sites/:slug/follow`). Veröffentlicht es ein neues Angebot, bekommen sie eine Mitteilung, höchstens eine am Tag. Auf der öffentlichen Seite steht der Knopf erst, wenn die App für Kunden offen ist. Das Geschäft sieht nur die Anzahl, keine Namen.
 
 `LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar.

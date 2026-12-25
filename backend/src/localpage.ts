@@ -106,9 +106,9 @@ const W = '#FFFFFF';
 const SHARE = `document.querySelectorAll('[data-share]').forEach(function(b){b.hidden=false;b.addEventListener('click',function(){var d={title:document.title,url:b.dataset.share};if(navigator.share){navigator.share(d).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(d.url).then(function(){b.lastElementChild.textContent='Link kopiert'})}})});var z=document.querySelector('main').dataset.tipp;if(z&&navigator.sendBeacon)document.querySelectorAll('[data-tipp]').forEach(function(a){if(a!==document.querySelector('main'))a.addEventListener('click',function(){navigator.sendBeacon(z+a.dataset.tipp)})});`;
 const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
 
-type Head = { title: string; description: string; url: string; image: string | null; index: boolean; palette: Palette; font: FontId; ld: unknown[]; script?: boolean; /** eigener dunkler Fuß des Geschäfts */ foot?: string };
+type Head = { title: string; description: string; url: string; image: string | null; index: boolean; palette: Palette; font: FontId; ld: unknown[]; script?: boolean; /** Übersichten: Suchfeld und Karten */ find?: boolean; /** eigener dunkler Fuß des Geschäfts */ foot?: string };
 function shell(h: Head, body: string, c: Pick<Ctx, 'site' | 'logo'>, legal: string) {
-  const style = css(h.palette, h.font);
+  const style = css(h.palette, h.font) + (h.find ? FIND : '');
   const html = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(h.title)}</title><meta name="description" content="${esc(h.description)}">
@@ -120,13 +120,13 @@ function shell(h: Head, body: string, c: Pick<Ctx, 'site' | 'logo'>, legal: stri
 ${h.foot ?? ''}<footer class="foot"><div class="w"><a href="${esc(c.site)}/"><img src="${esc(c.logo)}" alt="BringMove, lokale Geschäfte" width="114" height="24"></a><nav aria-label="Rechtliches">${legal}${h.foot ? '' : `<a href="${esc(c.site)}/datenschutz/">Datenschutz</a>`}<a href="${esc(c.site)}/kontakt/">Seite melden</a></nav></div></footer>
 ${h.script ? `<script>${SHARE}</script>` : ''}</body></html>`;
   const headers = {
-    'content-security-policy': `default-src 'none'; img-src 'self' data:; style-src ${hash(style)}; script-src ${h.script ? hash(SHARE) : "'none'"}; font-src 'self'; connect-src ${h.script ? "'self'" : "'none'"}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+    'content-security-policy': `default-src 'none'; img-src 'self' data:; style-src ${hash(style)}; script-src ${h.script ? hash(SHARE) : "'none'"}; font-src 'self'; connect-src ${h.script ? "'self'" : "'none'"}; frame-ancestors 'none'; base-uri 'none'; form-action ${h.find ? "'self'" : "'none'"}`,
     'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY',
     'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()', ...(h.index ? {} : { 'x-robots-tag': 'noindex' }),
   };
   return { html, headers };
 }
-const bar = (c: Pick<Ctx, 'site' | 'logo'>) => `<header class="bar"><div class="w"><a class="bm" href="${esc(c.site)}/"><img src="${esc(c.logo)}" alt="BringMove, zur Startseite" width="124" height="26"></a></div></header>`;
+const bar = (c: Pick<Ctx, 'site' | 'logo'>, right = '') => `<header class="bar"><div class="w"><a class="bm" href="${esc(c.site)}/"><img src="${esc(c.logo)}" alt="BringMove, zur Startseite" width="124" height="26"></a>${right}</div></header>`;
 /** Überschrift in der Ladenschrift */
 const h2 = (t: string) => `<h2>${esc(t)}</h2>`;
 
@@ -212,15 +212,33 @@ export function renderSite(raw: Doc, c: Ctx, today: string) {
 }
 
 /* ---------- Übersichten ---------- */
-export type Card = { name: string; url: string; branch: string; place: string; tagline: string; image: string | null; logo: string | null; open: { open: boolean; label: string } | null };
-export type Overview = { title: string; h1: string; description: string; lead: string; url: string; index: boolean; crumbs: { name: string; url: string }[]; cards: Card[]; more: { title: string; links: { name: string; url: string }[] }[] };
+const FIND = `
+.bar .bm{margin-left:-10px;margin-right:auto}.bar .add{font-size:16px;font-weight:600;padding:10px 0}.shops .sym{position:relative}
+.over h1{font-size:clamp(30px,3.4vw,42px)}.over .lead{margin-top:10px}.over section{padding-top:36px}
+.find{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:26px;max-width:900px}.find label{display:grid;gap:6px;font-size:15px;font-weight:600}
+.find input[type=search],.find input[type=text]{width:100%;min-height:52px;padding:10px 14px;border:1px solid #767d89;border-radius:10px;background:#fff;color:var(--ink);font:400 17px/1.3 ${TEXT};-webkit-appearance:none;appearance:none}.find input:focus-visible{outline:3px solid var(--main);outline-offset:1px}
+.find .check{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-weight:400;font-size:16px;min-height:44px;cursor:pointer}.find .check input{width:22px;height:22px;accent-color:var(--main);margin:0}
+.kinds{display:flex;gap:8px;overflow-x:auto;margin:14px calc(var(--gap)*-1) 0;padding:4px var(--gap) 10px;scrollbar-width:thin}.kinds a{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:22px;font-size:16px;text-decoration:none}.kinds a:hover{border-color:var(--main)}.kinds a[aria-current]{background:var(--main);border-color:var(--main);color:#fff}.kinds svg{width:19px;height:19px}
+.hits{margin-top:22px;color:var(--muted)}.hits a{color:var(--ink)}.shops{margin-top:22px}.shops li{position:relative}.shops .st{display:flex;align-items:flex-start;gap:8px}.shops .st::before{content:"";flex:none;width:9px;height:9px;margin-top:8px;border-radius:50%;background:#9aa1ac}.shops .st.on{color:#0b6b3a}.shops .st.on::before{background:#12924f}
+.shops .fol{position:absolute;right:12px;top:12px;display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border-radius:20px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;box-shadow:0 1px 4px rgb(0 0 0/.25)}
+.none-yet{margin-top:26px;padding:26px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.none-yet p{margin-top:6px;color:var(--muted)}.pages{display:flex;gap:24px;align-items:center;margin-top:36px}.join{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px}.join p{color:var(--muted);margin-top:4px}
+@media (max-width:640px){.find{grid-template-columns:minmax(0,1fr) auto}.find label:first-child{grid-column:1/-1}.shops{gap:32px}.join .btn{width:100%}}`;
+export type Card = { slug?: string; km?: number | null; /** „Folgen“ führt in die App */ follow?: string | null; /** Symbolbild der Branche, solange es kein eigenes Bild gibt */ stock?: string | null; name: string; url: string; branch: string; place: string; tagline: string; image: string | null; logo: string | null; open: { open: boolean; label: string } | null };
+export type Overview = { title: string; h1: string; description: string; lead: string; url: string; index: boolean; crumbs: { name: string; url: string }[]; cards: Card[]; more: { title: string; links: { name: string; url: string }[] }[];
+  /** Suche oben: Eingaben, Branchen zum Antippen, Ergebniszeile, Blättern */ search: { q: string; place: string; branch: string; open: boolean; kinds: { name: string; url: string; icon: IconId | null; on: boolean }[]; hits: string; reset: boolean; empty: { title: string; text: string } | null; prev: string | null; next: string | null; page: string } };
 export function renderOverview(o: Overview, c: Pick<Ctx, 'site' | 'logo'>) {
-  const cards = o.cards.map(x => `<li><a href="${esc(x.url)}">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : x.logo ? `<img class="asis" src="${esc(x.logo)}" alt="" loading="lazy" decoding="async">` : '<div class="none"></div>'}${h2(x.name)}<p>${esc([x.branch, x.place].filter(Boolean).join(' · '))}</p>${x.open ? `<p>${esc(x.open.label)}</p>` : ''}${x.tagline ? `<p>${esc(x.tagline)}</p>` : ''}</a></li>`).join('');
+  const f = o.search, all = `${c.site}/geschaefte`;
+  const cards = o.cards.map(x => `<li><a href="${esc(x.url)}">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : x.logo ? `<img class="asis" src="${esc(x.logo)}" alt="" loading="lazy" decoding="async">` : x.stock ? `<div class="sym"><img src="${esc(x.stock)}" alt="" loading="lazy" decoding="async"><span class="sign">Symbolbild</span></div>` : '<div class="none"></div>'}${h2(x.name)}<p>${esc([x.branch, x.place, x.km != null && x.km >= 1 ? `${Math.round(x.km)} km` : ''].filter(Boolean).join(' · '))}</p>${x.open ? `<p class="st${x.open.open ? ' on' : ''}">${esc(x.open.label)}</p>` : ''}${x.tagline ? `<p>${esc(x.tagline)}</p>` : ''}</a>${x.follow ? `<a class="fol" href="${esc(x.follow)}" rel="nofollow" aria-label="${esc(x.name)} folgen">Folgen</a>` : ''}</li>`).join('');
   const data = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [...o.crumbs, { name: o.h1, url: o.url }].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.url })) },
     { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: o.cards.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: x.url, name: x.name })) }];
-  return shell({ title: o.title, description: o.description, url: o.url, image: o.cards.find(x => x.image)?.image ?? null, index: o.index, palette: 'blau', font: 'klar', ld: o.index ? data : [] },
-    `${bar(c)}<main class="w over" id="inhalt">${o.crumbs.length ? `<nav class="crumb" aria-label="Pfad">${o.crumbs.map(x => `<a href="${esc(x.url)}">${esc(x.name)}</a> › `).join('')}${esc(o.h1)}</nav>` : ''}<section><h1>${esc(o.h1)}</h1><p class="lead">${esc(o.lead)}</p><ul class="shops">${cards}</ul></section>
-${o.more.filter(m => m.links.length).map(m => `<div class="more">${h2(m.title)}<ul>${m.links.map(l => `<li><a href="${esc(l.url)}">${esc(l.name)}</a></li>`).join('')}</ul></div>`).join('')}</main>`, c, '');
+  const form = `<form class="find" method="get" action="/geschaefte" role="search"><label>Was suchst du?<input type="search" name="q" value="${esc(f.q)}" maxlength="60" placeholder="Name, Branche oder Produkt" enterkeyhint="search"></label><label>Ort oder Postleitzahl<input type="text" name="ort" value="${esc(f.place)}" maxlength="60" placeholder="z. B. Darmstadt" autocomplete="address-level2" enterkeyhint="search"></label>${f.branch ? `<input type="hidden" name="branche" value="${esc(f.branch)}">` : ''}<button class="btn" type="submit">Suchen</button><label class="check"><input type="checkbox" name="offen" value="1"${f.open ? ' checked' : ''}>Nur Geschäfte, die jetzt geöffnet haben</label></form>`;
+  const kinds = f.kinds.length > 1 ? `<nav class="kinds" aria-label="Branche">${f.kinds.map(k => `<a href="${esc(k.url)}"${k.on ? ' aria-current="true"' : ''}>${k.icon ? icon(k.icon) : ''}${esc(k.name)}</a>`).join('')}</nav>` : '';
+  const pages = f.prev || f.next ? `<nav class="pages" aria-label="Seiten">${f.prev ? `<a href="${esc(f.prev)}" rel="prev">Zurück</a>` : ''}<span>${esc(f.page)}</span>${f.next ? `<a href="${esc(f.next)}" rel="next">Weiter</a>` : ''}</nav>` : '';
+  const list = o.cards.length ? `<ul class="shops">${cards}</ul>${pages}` : f.empty ? `<div class="none-yet">${h2(f.empty.title)}<p>${esc(f.empty.text)}</p></div>` : '';
+  const join = `<div class="more join"><div>${h2('Du hast ein Geschäft?')}<p>Stell es hier kostenlos mit einer eigenen Seite vor.</p></div><a class="btn" href="${esc(c.site)}/geschaeft-eintragen/">Geschäft eintragen</a></div>`;
+  return shell({ find: true, title: o.title, description: o.description, url: o.url, image: o.cards.find(x => x.image)?.image ?? null, index: o.index, palette: 'blau', font: 'klar', ld: o.index ? data : [] },
+    `${bar(c, `<a class="add" href="${esc(c.site)}/geschaeft-eintragen/">Geschäft eintragen</a>`)}<main class="w over" id="inhalt">${o.crumbs.length ? `<nav class="crumb" aria-label="Pfad">${o.crumbs.map(x => `<a href="${esc(x.url)}">${esc(x.name)}</a> › `).join('')}${esc(o.h1)}</nav>` : ''}<section><h1>${esc(o.h1)}</h1><p class="lead">${esc(o.lead)}</p>${form}${kinds}${f.hits ? `<p class="hits">${esc(f.hits)}${f.reset ? ` <a href="${esc(all)}">Alle anzeigen</a>` : ''}</p>` : ''}${list}</section>
+${o.more.filter(m => m.links.length).map(m => `<div class="more">${h2(m.title)}<ul>${m.links.map(l => `<li><a href="${esc(l.url)}">${esc(l.name)}</a></li>`).join('')}</ul></div>`).join('')}${join}</main>`, c, '');
 }
 /** Schlichte Hinweisseite (pausiert, gibt es nicht) */
 export const renderNote = (title: string, text: string, c: Pick<Ctx, 'site' | 'logo'>, url: string) => shell({ title: `${title} | BringMove`, description: text, url, image: null, index: false, palette: 'blau', font: 'klar', ld: [] },
