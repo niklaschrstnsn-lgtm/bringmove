@@ -152,6 +152,7 @@ export type Order = {
   window: { date: string; slot: string; originalSlot: string | null; label: string };
   pickup: { district: string; zip: string; street?: string; sellerName?: string | null; sellerPhone?: string | null; codeVia?: 'sms' | 'customer' };
   drop: { district: string; zip: string; street?: string };
+  /** Nur direkt nach dem Veröffentlichen: so viele Kuriere wurden benachrichtigt */ notified?: number;
   notes: string; offerCount: number; totalOffers: number; price: number | null;
   carry?: Carry;
   /** Tragen gewünscht? Und was steht im gebuchten Angebot? */
@@ -286,7 +287,7 @@ export type MarketCard = {
   kind: 'offer' | 'wanted'; quantity: number; trade: boolean; highlighted: boolean; top: boolean; weight: string | null;
 };
 export type MarketAttrDef = { key: string; label: string; type: 'text' | 'number' | 'select'; options?: string[]; unit?: string };
-export type MarketPromotion = { highlightUntil: number | null; topUntil: number | null; bumpedAt: number | null; nextBumpAt: number | null; canPromote: boolean;
+export type MarketPromotion = { highlightUntil: number | null; topUntil: number | null; galleryUntil: number | null; bumpedAt: number | null; nextBumpAt: number | null; canPromote: boolean;
   history: { id: string; kind: string; label: string; amount: number; refunded: number; test: boolean; at: number; until: number | null }[] };
 /** Kaufbeleg im Marktplatz (keine Rechnung im steuerlichen Sinn) */
 export type PurchaseReceipt = { number: string; role: 'buyer' | 'seller'; at: number; status: PurchaseStatus; itemId: string; itemTitle: string;
@@ -341,7 +342,7 @@ export type MarketQuery = Partial<Record<'q' | 'kind' | 'cat' | 'cond' | 'min' |
 export type SavedSearch = { id: string; name: string; query: MarketQuery; summary: string; notify: boolean; createdAt: number; newCount: number };
 export type MarketMeta = { categories: { id: string; name: string }[]; conditions: Record<string, string>; reportReasons: Record<string, string>; districts: { zip: string; name: string }[]; itemDays: number; offerHours: number;
   /** Erlaubte Zahlungsarten beim Kauf */ payModes?: ('private' | 'platform')[];
-  kinds: Record<string, string>; attributes: Record<string, MarketAttrDef[]>; promotions: { id: 'bump' | 'highlight' | 'top'; label: string; price: number; days: number; text: string }[] };
+  kinds: Record<string, string>; attributes: Record<string, MarketAttrDef[]>; promotions: { id: 'bump' | 'highlight' | 'top' | 'gallery'; label: string; price: number; days: number; text: string }[] };
 
 /** Team eines Transportunternehmens */
 export type TeamMember = { id: string; name: string; plate: string | null; status: 'ready' | 'selfie' | 'documents' | 'pending' | 'rejected' | 'suspended'; ridesDone: number; ridesPlanned: number };

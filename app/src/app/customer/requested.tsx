@@ -1,26 +1,27 @@
-/* Erfolgsseite nach dem Veröffentlichen (Vorlage des Eigentümers, 23.12.2026). Zeigt nur, was wirklich passiert:
+/* Erfolgsseite nach dem Veröffentlichen (Vorlage des Eigentümers, 23.12.2026). Davor läuft gut 3 Sekunden die Suchanimation (Searching.tsx). Zeigt nur, was wirklich passiert:
  * Die Nummer ist dieselbe wie später auf dem Beleg (backend/src/receipts.ts), erledigt ist nur der erste Schritt. */
-import { View, Pressable } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Icon, Screen, T } from '@/components/ui';
+import { Button, CopyBtn, Icon, Screen, T } from '@/components/ui';
+import { reachText, SearchIntro } from '@/components/Searching';
 import { PushCard } from '@/components/PushCard';
 import { C, R } from '@/lib/theme';
 import { get, type Order } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-const STEPS = ['Kuriere in deiner Nähe werden informiert', 'Du bekommst Angebote', 'Du vergleichst und buchst'];
+const STEPS = ['Du bekommst Angebote', 'Du vergleichst und buchst'];
 
 export default function Requested() {
-  const { id = '' } = useLocalSearchParams<{ id?: string }>();
+  const { id = '', n } = useLocalSearchParams<{ id?: string; n?: string }>();
+  const notified = n && /^\d+$/.test(n) ? Number(n) : null, [searching, setSearching] = useState(true);
   const { showToast } = useSession();
   const o = useQuery({ queryKey: ['order', id], queryFn: () => get<Order>(`/orders/${id}`), enabled: !!id });
   const number = o.data ? `BM-${new Date(o.data.createdAt).getFullYear()}-${id.replace(/^o_/, '').slice(0, 8).toUpperCase()}` : '…';
-  const copy = async () => {
-    try { await (globalThis as any).navigator.clipboard.writeText(number); showToast({ title: 'Auftragsnummer kopiert' }); }
-    catch { showToast({ title: 'Kopieren nicht möglich', text: `Deine Auftragsnummer: ${number}` }); }
-  };
+  if (searching) return <Screen><SearchIntro n={notified} onDone={() => setSearching(false)} /></Screen>;
+  const steps = [reachText(notified), ...STEPS];
   return (
     <Screen footer={<Button label="Zur Übersicht" onPress={() => router.dismissTo('/customer')} />}>
       <View style={{ alignItems: 'center', gap: 14, paddingTop: 36 }}>
@@ -30,13 +31,13 @@ export default function Requested() {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, paddingLeft: 14, paddingVertical: 8 }}>
         <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>Auftragsnummer</T><T w="bold" size={18} color={C.navy}>{number}</T></View>
-        <Pressable onPress={copy} disabled={!o.data} accessibilityRole="button" accessibilityLabel="Auftragsnummer kopieren" style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="copy" size={22} color={C.blue} /></Pressable>
+        <CopyBtn text={number} what="Auftragsnummer" disabled={!o.data} onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Deine Auftragsnummer: ${number}` })} />
       </View>
-      <View style={{ paddingHorizontal: 10, paddingTop: 4 }}>{STEPS.map((s, i) => (
+      <View style={{ paddingHorizontal: 10, paddingTop: 4 }}>{steps.map((s, i) => (
         <View key={s} style={{ flexDirection: 'row', gap: 14, minHeight: 42 }}>
           <View style={{ alignItems: 'center', width: 22 }}>
             <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: i ? C.lineStrong : C.blue, backgroundColor: i ? '#fff' : C.blue, alignItems: 'center', justifyContent: 'center' }}>{i ? <T w="semibold" size={12} color={C.muted} style={{ lineHeight: 15 }}>{i + 1}</T> : <Icon name="check" size={13} color="#fff" strokeWidth={3} />}</View>
-            {i < STEPS.length - 1 && <View style={{ flex: 1, width: 1.5, backgroundColor: C.lineStrong }} />}
+            {i < steps.length - 1 && <View style={{ flex: 1, width: 1.5, backgroundColor: C.lineStrong }} />}
           </View>
           <T w={i ? 'regular' : 'semibold'} size={15} color={i ? C.navySoft : C.navy} style={{ flex: 1 }}>{s}</T>
         </View>))}</View>

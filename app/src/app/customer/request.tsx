@@ -15,7 +15,7 @@ import { C, R, easy } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import type { Shop } from '@/lib/shops';
-import { pickAndUpload } from '@/lib/hooks';
+import { pickAndUpload, tick } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
 import { VehicleNeedPicker, effectiveNeed, NEED_LABEL } from '@/components/VehicleNeed';
@@ -189,7 +189,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const [showErr, setShowErr] = useState(false);
   const [errorTick, setErrorTick] = useState(0); // jedes „Weiter“ mit Fehler springt zum ersten fehlerhaften Feld
   const [netErr, setNetErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [done, setDone] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
   const [consent, setConsent] = useState(false), { width } = useWindowDimensions();
@@ -298,6 +298,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
       const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : {});
       if (saved) await dropDraft(saved.id); else await saveDraft(null);
       await refreshAll();
+      setDone(true); await tick(); // Haken im Knopf, dann weiter
       if (purchase) {
         showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
         router.back();
@@ -305,12 +306,12 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         showToast({ title: 'Buchung gesendet', text: `${listing.driver?.company ?? listing.driver?.name ?? 'Der Kurier'} bestätigt sie in Kürze.` });
         router.dismissTo('/customer'); router.push(`/customer/order/${o.id}`);
       } else {
-        router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id } });
+        router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id, n: String(o.notified ?? '') } });
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) setNetErr(e.message);
       else { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; showToast({ title: msg }); }
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setDone(false); }
   }
   const back = () => { if (step > 1) { setStep(step - 1); setShowErr(false); setNetErr(null); } else router.back(); };
 
@@ -331,7 +332,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   return (
     <Screen key={step} errorTick={errorTick} header={<HeaderSub title={edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
+        <Button label={label} onPress={next} loading={busy} done={done} arrow={step < 4 && !netErr} why={listing && !tooMuch ? 'Setze zuerst den Haken oben.' : null} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}
@@ -368,9 +369,9 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         {!purchase && <>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T w="bold" size={16} color={C.navy}>Fotos (optional, aber hilfreich)</T><Pressable accessibilityRole="button" accessibilityLabel="Tipps zu Fotos" onPress={() => setPhotoInfo(true)} hitSlop={8}><IconFill name="info" size={20} /></Pressable></View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 8, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
+          {r.photos.map((p, i) => <View key={i} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, overflow: 'hidden' }}><Image source={{ uri: p.local ?? p.url }} style={{ width: '100%', height: '100%' }} />
             <Pressable accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} entfernen`} onPress={() => set('photos')(r.photos.filter((_, k) => k !== i))} style={{ position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(11,31,91,.75)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={14} color="#fff" /></Pressable></View>)}
-          {r.photos.length < 3 && <Pressable accessibilityRole="button" onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          {r.photos.length < 3 && <Pressable accessibilityRole="button" onPress={addPhoto} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
             <Icon name="camera" size={24} color={C.blue} /><T size={13.5} center>Fotos{'\n'}hinzufügen</T></Pressable>}
           {Array.from({ length: Math.max(0, 2 - r.photos.length) }).map((_, i) => <View key={'s' + i} style={{ flex: 1 }} />)}
         </View>
@@ -409,7 +410,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         <StepTitle t="Lieferung & Zeit" s="Wohin soll der Gegenstand gebracht werden – und wann?" />
         {home && (r.dropStreet === home.street && r.dropZip === home.zip
           ? <T size={13} color={C.muted}>Deine hinterlegte Lieferadresse – für diesen Auftrag änderbar.</T>
-          : <Pressable onPress={() => setR(x => ({ ...x, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator }))} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}>
+          : <Pressable onPress={() => setR(x => ({ ...x, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator }))} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.soft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 13 }}>
               <Icon name="pin" size={16} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Meine Lieferadresse einsetzen</T></Pressable>)}
         <Field icon="flag" label="Straße und Hausnummer" value={r.dropStreet} onChangeText={set('dropStreet')} placeholder="Straße und Hausnummer" error={errs.dropStreet} />
         <Field label="PLZ" value={r.dropZip} onChangeText={set('dropZip')} keyboardType="number-pad" placeholder="PLZ" error={errs.dropZip} />

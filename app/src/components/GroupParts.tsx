@@ -12,7 +12,9 @@ import { ago } from '@/lib/format';
 import { post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
+import { buzz, Pop } from '@/components/anim';
 import { KIND_TAG, kindLabel, likeText, replyText, topicLabel, useGroupsLive, type FeedPost, type GroupPerson, type GroupPost } from '@/lib/groups';
+import { openFrom } from '@/components/Grow';
 
 /** Vor jeder Gruppen-Seite: eingeschaltet und angemeldet? */
 export function GroupGate({ children }: { children: ReactNode }) {
@@ -56,7 +58,7 @@ export function PostCard({ p, full, group, onDeleted }: { p: GroupPost & Partial
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Avatar initials={p.author.initials} uri={p.author.avatarUrl} size={46} />
       <View style={{ flex: 1 }}><T raw size={16} w="semibold" color={C.navy}>{p.author.name}{p.author.admin ? <T size={13} color={C.muted}>{'  Admin'}</T> : null}</T><T size={13.5} color={C.muted}>{[ago(p.at), p.place.replace('Darmstadt-', ''), topicLabel(p.topic)].filter(Boolean).join(' · ')}</T></View>
       <KindTag kind={p.kind} /><MoreButton path={`/group-posts/${p.id}`} what="Beitrag" id={p.author.id} name={p.author.name} mine={p.mine} canDelete={p.canDelete} onDeleted={onDeleted} /></View>
-    {full ? <View style={{ gap: 6 }}>{body}</View> : <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Beitrag von ${p.author.name} öffnen`} style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>{body}</Pressable>}
+    {full ? <View style={{ gap: 6 }}>{body}</View> : <Pressable onPress={e => openFrom(e, `/groups/post/${p.id}`)} accessibilityRole="button" accessibilityLabel={`Beitrag von ${p.author.name} öffnen`} style={({ pressed }) => ({ gap: 4, opacity: pressed ? 0.7 : 1 })}>{body}</Pressable>}
     <Photos list={p.photos} height={full ? 270 : 220} />
     {group && p.group && <Pressable onPress={() => router.push(`/groups/${p.group!.id}` as any)} accessibilityRole="button" accessibilityLabel={`Zur Gruppe ${p.group.name}`} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' }}><Glyph name="teamFill" size={13} color={CO.blue} /><T w="medium" size={14} color={CO.blue}>{p.group.name}</T></Pressable>}
     <PostActions p={p} member={member} onReplies={full ? undefined : open} />
@@ -66,11 +68,11 @@ export function PostCard({ p, full, group, onDeleted }: { p: GroupPost & Partial
 /** Unter jedem Beitrag: Antworten und „Gefällt mir“. Der Zähler springt sofort um, der Server bestätigt */
 export function PostActions({ p, member = true, onReplies }: { p: GroupPost; /** „Gefällt mir“ geht nur in der eigenen Gruppe */ member?: boolean; onReplies?: () => void }) {
   const { run, busy } = useAction(), [mine, setMine] = useState<{ likes: number; liked: boolean } | null>(null), now = mine ?? p;
-  const like = async () => { const on = !now.liked; setMine({ liked: on, likes: Math.max(0, now.likes + (on ? 1 : -1)) }); await run(() => post(`/group-posts/${p.id}/like`, { on })); setMine(null); };
+  const like = async () => { const on = !now.liked; if (on) buzz('light'); setMine({ liked: on, likes: Math.max(0, now.likes + (on ? 1 : -1)) }); await run(() => post(`/group-posts/${p.id}/like`, { on })); setMine(null); };
   const item = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 7, minHeight: 44 };
   return <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
     {onReplies ? <Pressable onPress={onReplies} accessibilityRole="button" style={item}><Icon name="msg" size={21} color={C.navySoft} /><T w="medium" size={14.5} color={C.navySoft}>{replyText(p.replies)}</T></Pressable> : <View style={item}><Icon name="msg" size={21} color={C.navySoft} /><T w="medium" size={14.5} color={C.navySoft}>{replyText(p.replies)}</T></View>}
-    <Pressable onPress={() => void like()} disabled={busy || !member} accessibilityRole="button" accessibilityState={{ selected: now.liked, disabled: !member }} accessibilityLabel={likeText(now.likes)} style={item}><Icon name="heart" size={19} color={now.liked ? C.red : C.navySoft} /><T w="medium" size={14.5} color={now.liked ? C.red : C.navySoft}>{likeText(now.likes)}</T></Pressable>
+    <Pressable onPress={() => void like()} disabled={busy || !member} accessibilityRole="button" accessibilityState={{ selected: now.liked, disabled: !member }} accessibilityLabel={likeText(now.likes)} style={item}><Pop on={now.liked}>{now.liked ? <Glyph name="heartFill" size={19} color={C.red} /> : <Icon name="heart" size={19} color={C.navySoft} />}</Pop><T w="medium" size={14.5} color={now.liked ? C.red : C.navySoft}>{likeText(now.likes)}</T></Pressable>
   </View>;
 }
 
@@ -89,12 +91,12 @@ export function MoreButton({ path, what, id, name, mine, canDelete, onDeleted }:
     <Sheet visible={open === 'menu'} onClose={() => show('')} title={`${what} von ${name}`} actions={<Button label="Abbrechen" kind="link" onPress={() => show('')} />}>
       {canDelete && <Button label={`${what} löschen`} kind="outline" icon="trash" onPress={() => show('delete')} />}<Button label="Dem Team melden" kind="outline" icon="flag" onPress={() => show('report')} /><Button label={`${name} blockieren`} kind="outline" icon="block" onPress={() => show('block')} />
     </Sheet>
-    <Sheet visible={open === 'report'} onClose={() => show('')} title={`${what} melden`} actions={<><Button label="Melden" kind="danger" disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => show('')} /></>}>
+    <Sheet visible={open === 'report'} onClose={() => show('')} title={`${what} melden`} actions={<><Button label="Melden" kind="danger" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => show('')} /></>}>
       <T size={14} color={C.muted}>Unser Team prüft jede Meldung. {name} erfährt nicht, wer gemeldet hat.</T>
       <View>{REASONS.map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>
       <Field label="Was ist passiert? (optional)" value={details} onChangeText={setDetails} multiline /><ErrorText>{error}</ErrorText>
     </Sheet>
-    <Sheet visible={open === 'delete'} onClose={() => show('')} title={mine ? mineText : `${what} von ${name} löschen?`} actions={<><Button label="Löschen" kind="danger" disabled={!mine && details.trim().length < 5} loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => show('')} /></>}>
+    <Sheet visible={open === 'delete'} onClose={() => show('')} title={mine ? mineText : `${what} von ${name} löschen?`} actions={<><Button label="Löschen" kind="danger" why="Schreib kurz, warum du löschst." disabled={!mine && details.trim().length < 5} loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => show('')} /></>}>
       <T size={14} color={C.muted}>{what === 'Beitrag' ? 'Die Antworten darunter werden mit gelöscht. ' : ''}Das lässt sich nicht rückgängig machen.</T>
       {!mine && <Field label={`Grund (${name} sieht ihn)`} value={details} onChangeText={setDetails} multiline />}<ErrorText>{error}</ErrorText>
     </Sheet>

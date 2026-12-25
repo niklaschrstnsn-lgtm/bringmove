@@ -4,11 +4,11 @@ import { MODE_ICON, MODE_LABEL } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, HeaderSub, Icon, IconFill, List, Row, Screen, T, Toggle } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, HeaderSub, HeaderTitle, Icon, IconFill, List, Row, Screen, T, Toggle } from '@/components/ui';
 import { AvatarEdit } from '@/components/AvatarEdit';
-import { C } from '@/lib/theme';
+import { C, easy } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
 import { useGroupsLive } from '@/lib/groups';
@@ -26,11 +26,11 @@ import { leftOf } from '@/components/PrivateLimit';
 /** page = eigene Seite „Einstellungen“ der Kunden, wenn die Leiste „Mein Profil“ nach der Vorlage zeigt (screens/MyProfile.tsx) */
 export default function Profile({ page }: { page?: boolean }) {
   const { direct } = useFees();
-  const { token, me, switchProfile } = useSession();
+  const { token, me, switchProfile } = useSession(), market = useMarketLive();
   const termsLive = useTermsLive();
   const { run } = useAction();
   const [sheet, setSheet] = useState<'easy' | null>(null), groupsLive = useGroupsLive();
-  const header = page ? <HeaderSub title="Einstellungen" /> : (
+  const header = page ? <HeaderSub title="Einstellungen" /> : !easy.on ? <HeaderTitle title="Profil" right={me ? <Bell /> : undefined} /> : (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name={me?.role === 'driver' ? 'wheel' : 'user'} size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
       {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell /><Avatar initials={me.initials ?? me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
@@ -44,11 +44,11 @@ export default function Profile({ page }: { page?: boolean }) {
   const group = (title: string) => <T w="bold" size={13} color={C.muted} style={{ letterSpacing: 0.6, marginTop: 6, marginBottom: -6 }}>{title.toUpperCase()}</T>;
   const menu = (
     <>
-      {group(marketLive() ? (me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz') : me?.role === 'customer' ? 'Postfach & Aufträge' : 'Postfach')}
+      {group(market ? (me?.role === 'customer' ? 'Postfach, Aufträge & Marktplatz' : 'Postfach & Marktplatz') : me?.role === 'customer' ? 'Postfach & Aufträge' : 'Postfach')}
       <List>
         <Row icon="mail" label="Postfach" right={(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0) ? <T w="bold" size={14} color={C.blue}>{(me?.unreadMessages ?? 0) + (me?.unreadNotifications ?? 0)} neu</T> : undefined} onPress={() => router.push('/inbox')} />
         {me?.role === 'customer' && <Row icon="doc" label="Meine Aufträge & Belege" onPress={() => router.navigate('/customer/orders' as any)} />}
-        {marketLive() ? <>
+        {market ? <>
           <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
           <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
         </> : null}
@@ -110,7 +110,7 @@ export default function Profile({ page }: { page?: boolean }) {
               <T size={13} color={C.muted}>{floorLabel(me.homeAddress.floor)}{me.homeAddress.floor > 0 ? (me.homeAddress.elevator ? ' · mit Aufzug' : ' · ohne Aufzug') : ''}</T></View></View>}
               right={<T w="semibold" size={14} color={C.blue}>Ändern</T>} />
           </Card>
-          : <Pressable accessibilityRole="button" onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
+          : <Pressable accessibilityRole="button" onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 16, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
         <T size={13} color={C.muted}>Wird bei neuen Anfragen automatisch als Ziel eingetragen. Die Abholadresse gibst du bei jedem Auftrag neu an.</T>
       </> : <>
         {/* Kurier: kurze Liste, Einzelheiten auf eigenen Seiten (App-Test 25.12.2026, vorher über 20 Abschnitte untereinander) */}

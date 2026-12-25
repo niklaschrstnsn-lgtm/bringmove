@@ -22,7 +22,7 @@ function ibanOk(raw: string) {
 const TONE: Record<PayoutState, 'blue' | 'green' | 'orange' | 'grey'> = { held: 'blue', waiting: 'orange', paid: 'green', refunded: 'grey' };
 
 function Tile({ n, label }: { n: number; label: string }) {
-  return <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 12, gap: 2 }}>
+  return <View style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 12, gap: 2 }}>
     <T w="extrabold" size={17} color={C.navy}>{money(n)}</T><T size={12.5} color={C.muted}>{label}</T></View>;
 }
 

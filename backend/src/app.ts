@@ -5,6 +5,9 @@ import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
+import { teamNews } from './teamnews.ts';
+import { cleanupNearby, registerNearbyRoutes } from './nearby.ts';
+import { adsTick, forgetAds, registerAdRoutes } from './bizads.ts';
 import { registerLocalRoutes, forgetLocal, forgetLocalFollows, localCount, localFor } from './local.ts';
 import { assertPhoneFree, assertPrivateAccount, changePhone, confirmPhone, phoneOf, assertShopSignup, forgetShopAccount, isShopAccount, markShopAccount, shopSignupOpen } from './shopaccount.ts';
 import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
@@ -51,10 +54,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stripMetadata } from './images.ts';
 import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
+import { loadSwitches, registerSwitchRoutes } from './switches.ts';
 import { registerCockpit } from './cockpit.ts';
 import { registerJarvis } from './jarvis.ts';
 import { registerCampaigns } from './campaigns.ts';
 import { registerSellerPayoutRoutes, openSellerMoney, onPayeeAccountDeleted } from './sellerpay.ts';
+import { purgeChats, purgeThread } from './chatpurge.ts';
 import { registerJob, pokeJobs, jobStatus, runDueJobs } from './jobs.ts';
 import { sendDigests } from './email.ts';
 import { messageFindings } from './contact.ts';
@@ -121,7 +126,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, market: config.market, ads: config.ads, nearby: config.nearby, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || `${appBase()}/login` } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -423,7 +428,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetAds(a.userId); run('DELETE FROM nearby_hidden WHERE user_id = ?', a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -488,7 +493,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (b.listingId) requireVerifiedContact(a.userId, 'zu buchen');
     const o = O.createOrder(a, b);
     if (pid) linkTransport(pid, o.id, slotEnd(o.win_date, o.win_slot));
-    return O.orderView(O.getOrder(o.id)!, a);
+    return { ...O.orderView(O.getOrder(o.id)!, a), ...(o.notified === undefined ? {} : { notified: o.notified }) };
   });
   app.get('/api/orders', async req => {
     const a = requireAuth(req, 'customer'); O.expireOrders();
@@ -701,6 +706,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.delete('/api/notifications', async req => { run('DELETE FROM notifications WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.delete('/api/notifications/:nid', async req => { run('DELETE FROM notifications WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
+  /** Mehrere auf einmal löschen (Auswahl im Postfach) */
+  const picked = (v: unknown): string[] => { if (!Array.isArray(v) || !v.length || v.length > 500 || v.some(x => typeof x !== 'string')) fail(400, 'invalid', 'Bitte wähle aus, was gelöscht werden soll.'); return [...new Set(v as string[])]; };
+  app.post('/api/notifications/delete', async req => {
+    const a = requireAuth(req), ids = picked((req.body as any)?.ids);
+    tx(() => ids.forEach(id => run('DELETE FROM notifications WHERE id = ? AND user_id = ?', id, a.userId)));
+    return { ok: true };
+  });
   app.post('/api/notifications/read-all', async req => { run('UPDATE notifications SET read = 1 WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.post('/api/notifications/:nid/read', async req => { run('UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
 
@@ -725,8 +737,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   function unreadMessages(uid: string) {
     return threadsOf(uid).reduce((s, t) => s + unreadIn(uid, t.thread), 0);
   }
-  /** Gelöschte Unterhaltung: nur die Ansicht dieses Kontos. Die Nachrichten bleiben für Gegenüber, Team und Klärungen erhalten; Neues danach erscheint wieder */
+  /** Gelöschte Unterhaltung: nur die Ansicht dieses Kontos, Neues danach erscheint wieder. Haben alle Beteiligten gelöscht, verschwinden die Nachrichten endgültig (chatpurge.ts) */
   const hiddenUntil = (uid: string, thread: string): number => one('SELECT hidden_at FROM thread_hides WHERE user_id = ? AND thread = ?', uid, thread)?.hidden_at ?? 0;
+  const hideThread = (uid: string, thread: string) => { run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', uid, thread, now()); readChatNotes(uid, thread); purgeThread(thread); };
   const unreadIn = (uid: string, thread: string) => {
     const r = one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', uid, thread);
     return one('SELECT COUNT(*) n FROM messages WHERE thread = ? AND (sender_id IS NULL OR sender_id != ?) AND system = 0 AND created_at > ?', thread, uid, Math.max(r?.last_read_at ?? 0, hiddenUntil(uid, thread)))!.n;
@@ -745,8 +758,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.delete('/api/threads/:thread', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', a.userId, thread, now());
-    readChatNotes(a.userId, thread);
+    tx(() => hideThread(a.userId, thread));
+    return { ok: true };
+  });
+  app.post('/api/threads/delete', async req => {
+    const a = requireAuth(req), threads = picked((req.body as any)?.threads);
+    threads.forEach(t => canAccess(a.userId, t)); // erst alle prüfen, dann alle ausblenden
+    tx(() => threads.forEach(t => hideThread(a.userId, t)));
     return { ok: true };
   });
   /** Auftrag und Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Marktplatz: Filter (contact.ts) – vor bestätigter Zahlung keine
@@ -900,6 +918,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerTipRoutes(app);
   registerListingRoutes(app, O.driverPublic);
   registerMarketRoutes(app);
+  registerAdRoutes(app);
+  registerNearbyRoutes(app);
   registerBusinessRoutes(app);
   registerShopRoutes(app); registerShopExtraRoutes(app);
   registerLocalRoutes(app);
@@ -914,6 +934,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerPrivacyRoutes(app);
   registerSnippetRoutes(app);
   registerServiceAreaRoutes(app);
+  loadSwitches(); registerSwitchRoutes(app);
   registerCockpit(app);
   registerJarvis(app);
   registerCampaigns(app);
@@ -921,6 +942,9 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   /* ================= Hintergrundaufgaben (jobs.ts) ================= */
   registerJob('orders.expire', 'Abgelaufene Anfragen schließen', 60_000, () => O.expireOrders());
+  registerJob('nearby.cleanup', 'In deiner Nähe: alte Ausblendungen löschen', 24 * 3600_000, () => cleanupNearby());
+  registerJob('team.news', 'E-Mail an das Team: Neues zu prüfen', 10 * 60_000, () => { teamNews(); });
+  registerJob('ads.tick', 'Anzeigen von Geschäften: Zahlungsfrist und Ende', 10 * 60_000, () => adsTick());
   registerJob('market.tick', 'Marktplatz-Fristen (Reservierung, Abschluss, Erinnerungen)', 5 * 60_000, () => marketTick(true));
   registerJob('market.promotions', 'Werbung: Erinnerung einen Tag vor Ablauf', 15 * 60_000, () => remindPromotions());
   registerJob('market.searches', 'Suchaufträge prüfen und benachrichtigen', 5 * 60_000, () => checkSavedSearches());
@@ -936,6 +960,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('watch.cleanup', 'Datenschutz: Umgehungsversuche und Storno-Zählung nach 90 Tagen löschen', 24 * 3600_000, () => cleanupWatch());
   registerJob('groups.cleanup', 'Gruppen: Beiträge ohne neue Antwort nach 90 Tagen löschen', 24 * 3600_000, () => cleanupGroups());
   registerJob('people.cleanup', 'Community: private Unterhaltungen ohne neue Nachricht nach 180 Tagen löschen', 24 * 3600_000, () => cleanupPeople());
+  registerJob('chats.purge', 'Datenschutz: Chats endgültig löschen, die alle Beteiligten gelöscht haben', 24 * 3600_000, () => purgeChats());
   registerJob('locations.cleanup', 'Datenschutz: Live-Standorte beenden und löschen, sobald der Auftrag nicht mehr unterwegs ist', 5 * 60_000, () => cleanupSharing());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));

@@ -15,7 +15,8 @@ import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorT
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { useFees } from '@/lib/fees';
-import { C, F } from '@/lib/theme';
+import { CLASSIC as C, F } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 import { homePath, queryClient, useSession } from '@/lib/session';
 import { ApiError, get, patch, type Me } from '@/lib/api';
 import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
@@ -120,7 +121,7 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
 const phoneOk = (s: string) => { const d = s.replace(/[^\d+]/g, ''); return /^\+\d{9,15}$/.test(d.startsWith('+') ? d : d.startsWith('00') ? '+' + d.slice(2) : d.startsWith('0') ? '+49' + d.slice(1) : '+49' + d); };
 const nameBad = (s: string) => !/\p{L}/u.test(s) || /\d/.test(s);
 
-export default function Register() {
+function RegisterPage() {
   const { model, direct } = useFees();
   const params = useLocalSearchParams<{ role?: string; google?: string; ziel?: string }>();
   const { register, google, apple, showToast } = useSession();
@@ -312,3 +313,6 @@ export default function Register() {
     </Screen>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export default function Register() { return <Classic><RegisterPage /></Classic>; }

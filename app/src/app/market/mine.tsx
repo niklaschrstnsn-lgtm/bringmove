@@ -1,6 +1,6 @@
 /* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
 import { useFees } from '@/lib/fees';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
@@ -20,7 +20,7 @@ function PurchaseRow({ p }: { p: Purchase }) {
   const tone = ['requested', 'accepted', 'paid', 'disputed'].includes(p.status) ? 'orange' : p.status === 'completed' ? 'green' : 'grey';
   return (
     <Pressable onPress={() => router.push(`/market/purchase/${p.id}`)} accessibilityRole="button" accessibilityLabel={`${p.item.title}, ${PURCHASE_LABEL[p.status]}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 10 }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16 }}>
       <View style={{ flex: 1, gap: 3 }}>
         <T w="bold" size={16} color={C.navy} numberOfLines={1}>{p.item.title}</T>
         <T size={13.5} color={C.muted}>{p.role === 'seller' ? `an ${p.other?.name ?? '–'}` : `von ${p.other?.name ?? '–'}`} · {money(p.price)} · {dmy(p.createdAt)}</T>
@@ -34,10 +34,10 @@ function PurchaseRow({ p }: { p: Purchase }) {
 function DraftRow({ d, onDelete }: { d: MarketDraft; onDelete: () => void }) {
   const name = d.title || (d.kind === 'wanted' ? 'Gesuch ohne Titel' : 'Inserat ohne Titel');
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: C.line, borderRadius: 10, borderStyle: 'dashed' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderWidth: 1, borderColor: C.line, borderRadius: 16, borderStyle: 'dashed' }}>
       <Pressable onPress={() => router.push({ pathname: '/market/sell', params: { draft: d.id } })} accessibilityRole="button" accessibilityLabel={`Entwurf ${name} weiter bearbeiten`}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 52, height: 52, borderRadius: 8, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 52, height: 52, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
           {d.image ? <Image source={{ uri: d.image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="tag" size={22} color={C.muted} />}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
@@ -91,4 +91,4 @@ function Mine() {
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function MineGate() { return marketLive() ? <Mine /> : <MarketSoon />; }
+export default function MineGate() { return useMarketLive() ? <Mine /> : <MarketSoon />; }

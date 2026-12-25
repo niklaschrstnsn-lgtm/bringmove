@@ -78,6 +78,8 @@ export function cockpit(perms: string[], userId: string | null = null) {
     { label: 'Inserate in Prüfung', n: n(`SELECT COUNT(*) n FROM items WHERE status = 'review' AND deleted_at IS NULL`), href: '#/market/review', perm: 'market.read' },
     { label: 'Händler in Prüfung', n: n(`SELECT COUNT(*) n FROM business_sellers WHERE status = 'pending'`), href: '#/market/business', perm: 'market.read' },
     { label: 'Webseiten von Geschäften in Prüfung', n: n('SELECT COUNT(*) n FROM local_sites WHERE review IS NOT NULL'), href: '#/market/sites', perm: 'market.read' },
+    { label: 'Anzeigen von Geschäften zu prüfen', n: n(`SELECT COUNT(*) n FROM business_ads WHERE status = 'review'`), href: '#/market/ads', perm: 'market.read' },
+    { label: 'Anzeigen: Zahlung offen', n: n(`SELECT COUNT(*) n FROM business_ads WHERE status = 'accepted'`), href: '#/market/ads', perm: 'market.business' },
     { label: 'Offene Meldungen', n: n(`SELECT COUNT(*) n FROM reports WHERE status = 'open'`), href: '#/market', perm: 'market.read' },
     { label: 'Streitfälle im Marktplatz', n: n(`SELECT COUNT(*) n FROM purchases WHERE status = 'disputed'`), href: '#/market/disputes', perm: 'market.read' },
     { label: 'Laden-Abos: Zahlung offen', n: n(`SELECT COUNT(*) n FROM shop_plan_orders WHERE status = 'open'`), href: '#/market/shops', perm: 'market.business' },

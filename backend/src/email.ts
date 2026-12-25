@@ -248,6 +248,13 @@ export const templates = {
     button: { label: 'Support-Chat öffnen', url: consoleUrl('#/chats') },
     after: ['Diese Mail kommt höchstens alle 15 Minuten, auch wenn mehrere Leute warten.'],
   }),
+  teamNews: (name: string, items: string[], urgent: boolean): Mail => ({
+    subject: urgent ? 'Dringend: Neue Meldung in der Konsole' : `Zu prüfen: ${items.join(', ')}`,
+    name, heading: urgent ? 'Bitte schau bald in die Konsole' : 'Es gibt etwas zu prüfen', kicker: 'Konsole', tone: urgent ? 'red' : 'blue', icon: '!', help: false,
+    lines: [`Neu in der Konsole: ${items.join(', ')}.`, ...(urgent ? ['Darunter ist eine Meldung, die nach Betrug oder Gefahr klingt.'] : [])],
+    button: { label: 'Cockpit öffnen', url: consoleUrl('#/cockpit') },
+    after: ['Diese Mail kommt höchstens einmal in der Stunde, bei dringenden Meldungen sofort.'],
+  }),
   emailChangedNotice: (name: string, newEmail: string): Mail => ({
     subject: 'Deine E-Mail-Adresse wurde geändert',
     name, heading: 'Deine E-Mail-Adresse wurde geändert', kicker: 'Sicherheit', tone: 'orange', icon: '!',
@@ -350,9 +357,9 @@ export function appUrl(link?: { screen: string; params?: Record<string, string> 
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride',
     'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile', driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie', chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: '/market', 'market/search': `/market?search=${p.id}`, shop: `/shops/${p.id}`,
-    'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations', 'groups/group': `/groups/${p.id}`, 'groups/post': `/groups/post/${p.id}`,
+    local: '/local', 'local/ads': '/local/ads', 'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations', 'groups/group': `/groups/${p.id}`, 'groups/post': `/groups/post/${p.id}`,
   };
-  return `${appBase()}${(link && map[link.screen]) || fallback}`;
+  return `${link && /^local(\/ads)?$/.test(link.screen) && config.local ? shopBase() : appBase()}${(link && map[link.screen]) || fallback}`; // Webseite und Anzeigen: Bereich für Geschäfte
 }
 /** Ziel ohne mitgeschickten Link: passend zum Ereignis */
 const DEFAULT_TARGET: Record<string, string> = {

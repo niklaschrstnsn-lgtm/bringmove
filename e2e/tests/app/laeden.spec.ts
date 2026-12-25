@@ -106,7 +106,7 @@ test('Laden anlegen, Artikel zeigen, folgen, bewerten, antworten und liefern las
   // Laden löschen: erst nach der Rückfrage, danach beginnt es von vorn
   await asShop(page, shop.token); await tab(page, 'Mein Laden').click(); await btn(page, 'Profil und Öffnungszeiten').click();
   await btn(page, 'Laden löschen').click(); await btn(page, 'Behalten').click();
-  await btn(page, 'Laden löschen').click(); await btn(page, 'Endgültig löschen').click();
+  await btn(page, 'Laden löschen').click(); await btn(page, 'Endgültig löschen').click(); await btn(page, 'Ohne Halten bestätigen').click();
   await expect(btn(page, 'Laden anlegen')).toBeVisible();
   expect(errors).toEqual([]);
 });

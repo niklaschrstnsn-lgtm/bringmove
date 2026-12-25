@@ -18,7 +18,7 @@ export default function Vehicle() {
   const { showToast } = useSession();
   return (
     <Screen header={<HeaderSub title="Fahrzeug bearbeiten" />}
-      footer={<Button label="Speichern" loading={busy} disabled={!vehicleValid(veh) || !plateFormat(plate)} onPress={async () => { const r = await run(() => patch<{ pausedListings?: number }>('/driver/vehicle', { ...vehicleBody(veh, 'patch'), plate })); if (r?.pausedListings) showToast({ title: 'Festpreis-Angebot pausiert', text: 'Nimm ein Foto vom neuen Fahrzeug auf, dann kannst du es wieder aktivieren.' }); if (r) router.back(); }} />}>
+      footer={<Button label="Speichern" loading={busy} why={!vehicleValid(veh) ? 'Wähle zuerst dein Fahrzeug.' : 'Gib ein gültiges Kennzeichen ein.'} disabled={!vehicleValid(veh) || !plateFormat(plate)} onPress={async () => { const r = await run(() => patch<{ pausedListings?: number }>('/driver/vehicle', { ...vehicleBody(veh, 'patch'), plate })); if (r?.pausedListings) showToast({ title: 'Festpreis-Angebot pausiert', text: 'Nimm ein Foto vom neuen Fahrzeug auf, dann kannst du es wieder aktivieren.' }); if (r) router.back(); }} />}>
       <VehiclePicker value={veh} onChange={setVeh} />
       <PlateField value={plate} onChange={setPlate} />
       <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus. Währenddessen kannst du nicht online gehen. Bei einem anderen Fahrzeug braucht dein Festpreis-Angebot ein neues Foto.</Info>

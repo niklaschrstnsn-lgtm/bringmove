@@ -40,17 +40,20 @@ const FITS_TEXT: Record<Mode, string> = { car: 'passt zu deinem Auto', cargobike
 const fitsText = (d: Row, mode: Mode) => mode === 'car' && !vehicleInfo(d).fits ? '' : ` · ${FITS_TEXT[mode]}`;
 
 /** Fahrer im Umkreis über eine neue oder wieder freie Anfrage informieren */
-export function notifyNearby(o: Row, kind: 'new' | 'reopened' | 'changed', exceptDriver?: string | string[] | null) {
+/** Meldet die Anfrage allen passenden Kurieren und gibt zurück, wie viele das waren */
+export function notifyNearby(o: Row, kind: 'new' | 'reopened' | 'changed', exceptDriver?: string | string[] | null): number {
+  let sent = 0;
   const drivers = all(`SELECT * FROM drivers WHERE verification = 'verified' AND selfie_status = 'ok' AND (online = 1 OR notify_offline = 1)`);
   // Sofort-Transport (express.ts): nur solange die Angebotsfrist läuft
   const express = expressOf(o.id);
-  if (express && now() >= express.offer_deadline_at) return;
+  if (express && now() >= express.offer_deadline_at) return 0;
   for (const d of drivers) {
     if ([exceptDriver].flat().includes(d.user_id) || d.user_id === o.customer_id || !inRadius(d, o) || !fitsSchedule(d, o.win_date, o.win_slot)) continue;
     const [mode] = fittingModes(d, o, tripKmOf(o));
     if (!mode) continue; // passt nicht zu Transportart/Fahrzeug
     if (limitReached(d.user_id)) continue; // privat und Jahresgrenze erreicht: kann gerade nichts annehmen
     const dist = distanceKm(d, o);
+    sent++;
     notify(d.user_id, {
       type: 'new_request',
       title: express ? `Sofort-Transport in deiner Nähe – Angebote bis ${hm(express.offer_deadline_at)} Uhr` : kind === 'new' ? 'Neue Transportanfrage in deiner Nähe' : kind === 'changed' ? 'Geänderte Anfrage in deiner Nähe' : 'Auftrag in deiner Nähe wieder frei',
@@ -59,6 +62,7 @@ export function notifyNearby(o: Row, kind: 'new' | 'reopened' | 'changed', excep
       ...(o.image ? { image: `${config.publicUrl}/uploads/${o.image}` } : {}),
     });
   }
+  return sent;
 }
 
 /** PATCH /api/driver/area */

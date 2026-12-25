@@ -83,6 +83,13 @@ function openPost(pid: string, uid: string, look = false) {
   if (!p || !(look || isIn(p.group_id, uid))) fail(404, 'not_found', 'Diesen Beitrag gibt es nicht mehr.');
   return { p: p!, g: group(p!.group_id) };
 }
+/** Fremde Beiträge für „In deiner Nähe“ (nearby.ts), mit denselben Regeln wie im Bereich Community: eigene Gruppen und „in meiner Nähe“ */
+export function feedPosts(uid: string, since: number) {
+  const gone = blockedWith(uid);
+  return all(`SELECT p.*, c.name group_name, EXISTS (SELECT 1 FROM community_members m WHERE m.group_id = p.group_id AND m.user_id = ? AND m.status = 'active') member FROM community_posts p JOIN users u ON u.id = p.author_id JOIN communities c ON c.id = p.group_id LEFT JOIN community_post_place l ON l.post_id = p.id
+    WHERE c.hidden_at IS NULL AND ${LIVE} AND p.created_at > ? AND p.author_id != ? AND (l.near = 1 OR member) ORDER BY p.created_at DESC LIMIT 300`, uid, since, uid).filter(p => !gone.has(p.author_id))
+    .map(p => ({ id: p.id as string, author: p.author_id as string, at: p.created_at as number, text: p.body as string, title: infoOf(p.id).title, place: placeOf(p.id).place, group: p.group_name as string, member: !!p.member, photo: photosOf(p.id).map(x => uploadUrl(x.file)).find(Boolean) ?? null, label: POST_KINDS[p.kind] ?? 'Beitrag' }));
+}
 /** Sind beide in derselben (sichtbaren) Gruppe? */
 export const shareGroup = (a: string, b: string) => !!one(`SELECT 1 FROM community_members x JOIN community_members y ON y.group_id = x.group_id JOIN communities c ON c.id = x.group_id WHERE x.user_id = ? AND y.user_id = ? AND x.status = 'active' AND y.status = 'active' AND c.hidden_at IS NULL`, a, b);
 function openReply(rid: string, uid: string) {
@@ -144,7 +151,7 @@ function photoIds(b: Body, uid: string) {
 }
 /** Foto samt Datei löschen, außer es wird noch anderswo gebraucht (Tabellen mit Fremdschlüssel lehnen das Löschen selbst ab) */
 export function dropPhoto(uploadId: string) {
-  const elsewhere = [['users', 'avatar_upload'], ['shops', 'logo_id'], ['shops', 'cover_id'], ['shop_products', 'image_id'], ['shop_posts', 'image_id'], ['community_covers', 'upload_id'], ['community_images', 'upload_id']] as const;
+  const elsewhere = [['users', 'avatar_upload'], ['shops', 'logo_id'], ['shops', 'cover_id'], ['shop_products', 'image_id'], ['shop_posts', 'image_id'], ['business_ads', 'image_id'], ['community_covers', 'upload_id'], ['community_images', 'upload_id']] as const;
   if (elsewhere.some(([t, c]) => one(`SELECT 1 FROM ${t} WHERE ${c} = ?`, uploadId))) return;
   const file = one('SELECT file FROM uploads WHERE id = ?', uploadId)?.file as string | undefined;
   try { run('DELETE FROM uploads WHERE id = ?', uploadId); } catch { return; }

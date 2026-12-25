@@ -14,7 +14,8 @@ import { T, ToastView, MAX_W } from './ui';
 import { Logo } from './Start';
 import { Fade, WHITE } from './Fade';
 import { StartVideo } from './StartVideo';
-import { C } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 import { useSession } from '@/lib/session';
 
 const BG = require('@/assets/images/brand/start-bg.jpg');
@@ -26,7 +27,7 @@ const NAVY = '10,30,92'; // C.navy
  */
 const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
 
-export function StartPage() {
+function StartPagePage() {
   const { draft } = useSession();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
@@ -98,3 +99,6 @@ export function StartPage() {
     </View>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export function StartPage() { return <Classic><StartPagePage /></Classic>; }

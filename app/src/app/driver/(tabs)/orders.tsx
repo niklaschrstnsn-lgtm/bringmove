@@ -11,6 +11,8 @@ import { ago, dmy, money, short, carryShort, sizeName, twoLines } from '@/lib/fo
 import { JobFacts } from '@/components/JobFacts';
 import { OfferRow } from './index';
 import { MarketLocked, OtherJobs, marketOpen, useOtherJobs } from '@/components/MarketState';
+import { FadeIn } from '@/components/anim';
+import { SearchStrip } from '@/components/Searching';
 import { useNow } from '@/lib/hooks';
 
 const SORTS: Record<string, string> = { new: 'Neueste zuerst', distance: 'Nächste zuerst', time: 'Frühestes Zeitfenster', price: 'Geringster Warenwert' };
@@ -54,14 +56,14 @@ export default function DriverOrders() {
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: area?.baseZip ? 'In der Nähe' : 'Offen' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Lieferfahrten' }]} />
       {seg === 'near' && <>
-        <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
         {/* Zwei klare Möglichkeiten statt eines Knopfs, der heimlich umschaltet. Ohne PLZ und feste Zeiten gibt es nichts zu wählen. */}
         {(!!area?.baseZip || !!me?.driver?.availability?.limited) && <Segmented value={everywhere ? 'all' : 'near'} onChange={v => setEverywhere(v === 'all')} options={[{ value: 'near', label: area?.baseZip ? `Umkreis ${area.radiusKm} km` : 'Zu meinen Zeiten' }, { value: 'all', label: 'Alle Aufträge' }]} />}
         {!area?.baseZip && <T size={13} color={C.muted}>Mit deiner PLZ zeigen wir dir nur Aufträge in deiner Nähe und wie weit sie entfernt sind.</T>}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Icon name="pin" size={15} /><T w="medium" color={C.navy}>Einsatzgebiet</T></Pressable>
-          <Pressable onPress={() => router.push('/driver/availability')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Pressable onPress={() => router.push('/driver/availability')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Icon name="cal" size={15} /><T w="medium" color={C.navy}>Meine Zeiten</T></Pressable>
         </View>
         {me?.driver?.availability?.limited && !everywhere && <T size={13} color={C.muted}>{`Nur Anfragen zu deinen Zeiten: ${me.driver.availability.summary}`}</T>}
@@ -69,7 +71,8 @@ export default function DriverOrders() {
         {market.isError && !market.data && <Empty icon="box" title="Aufträge konnten nicht geladen werden" text="Prüfe deine Internetverbindung. Wir versuchen es gleich noch einmal." />}
         {marketOpen(me) && !me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
         {!!market.data?.length && !!others.data?.length && <T w="bold" size={17} color={C.navy}>Passt zu dir</T>}
-        {(market.data ?? []).map(card)}
+        {marketOpen(me) && !market.isError && <SearchStrip key={String(everywhere)} count={market.data?.length} />}
+        {(market.data ?? []).map((o, i) => <FadeIn key={o.id} delay={Math.min(i, 5) * 80}>{card(o)}</FadeIn>)}
         {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
         {!!market.data && <OtherJobs jobs={others.data ?? []} card={card} />}
       </>}
