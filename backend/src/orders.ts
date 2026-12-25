@@ -42,7 +42,7 @@ import { itemsFrom, isMulti, itemsTitle, largestSize, piecesIn, itemsHintEur, sa
 
 /** Öffentlicher Link eines Uploads – private Dateien (Prüfunterlagen, files.ts) bekommen nie einen Link */
 export const uploadUrl = (file?: string | null) => file && !isPrivateFile(file) ? `${config.publicUrl}/uploads/${file}` : null;
-const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
+export const event = (orderId: string, text: string) => run('INSERT INTO order_events (order_id,text,created_at) VALUES (?,?,?)', orderId, text, now());
 const userName = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : 'Unbekannt'; };
 
 /** Andere Module (Marktplatz) hören auf Statuswechsel eines Auftrags – ohne Kreis-Import */
@@ -104,6 +104,9 @@ function earningView(o: Row) {
 /** Wer gibt den Abholcode an den Verkäufer? Per SMS nur der erste Code; nach einem neuen Code durch den Support gibt ihn der Kunde weiter */
 const codeVia = (o: Row): 'sms' | 'customer' => (o.seller_phone && !o.pickup_code_renewed_at ? 'sms' : 'customer');
 
+/** Der Kunde hat dem Kurier den gültigen Abholcode im Chat geschickt (nach einem neuen Code vom Support zählt die alte Nachricht nicht mehr) */
+const codeInChat = (o: Row) => ['confirmed', 'at_pickup'].includes(o.status) && !!one(`SELECT 1 FROM messages WHERE thread = ? AND sender_id = ? AND body LIKE ?`, `order:${o.id}`, o.customer_id, `%${o.pickup_code}%`);
+
 export function orderView(o: Row, auth: Auth) {
   const isOwner = o.customer_id === auth.userId;
   const isDriver = canDrive(o, auth.userId);
@@ -160,6 +163,7 @@ export function orderView(o: Row, auth: Auth) {
       driver: o.driver_id ? driverPublic(rideDriverId(o)!) : null,
       // Codes nur für den Kunden selbst – nie für Mitarbeiterkonten (auch nicht Inhaber/Administration)
       pickupCode: isOwner && ['confirmed', 'at_pickup'].includes(o.status) ? o.pickup_code : null,
+      pickupCodeSent: isOwner && codeInChat(o),
       deliveryCode: isOwner && o.code_revealed && ['at_dropoff', 'delivered'].includes(o.status) ? o.delivery_code : null,
       codeRevealed: !!o.code_revealed,
       myRating: ratings.find(r => r.from_role === 'customer') ?? null,
@@ -189,6 +193,8 @@ export function orderView(o: Row, auth: Auth) {
       myOffer: offerOut(offers.find(f => f.driver_id === auth.userId)),
       myRating: ratings.find(r => r.from_role === 'driver') ?? null,
       thread: `order:${o.id}`,
+      // Hat der Kunde den Abholcode in den Chat geschrieben? Dann kann der Kurier ihn übernehmen
+      sharedPickupCode: released && codeInChat(o) ? o.pickup_code : null,
       directPay: (p => (p?.status === 'direct' ? p : null))(paymentOut(o.id)),
       // Firmenkonto: wer fährt? Teamfahrer: für welches Unternehmen?
       assignedTo: isContract && o.assigned_driver_id ? { id: o.assigned_driver_id, name: userName(o.assigned_driver_id) } : null,

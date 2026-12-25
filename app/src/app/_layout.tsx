@@ -17,6 +17,7 @@ import { SessionProvider, queryClient, useSession, useNotificationToasts } from 
 import { Intro, introNeeded } from '@/components/Intro';
 import { AppFrame } from '@/components/AppFrame';
 import { GrowHost } from '@/components/Grow';
+import { CameraHost } from '@/components/CameraHost';
 import { DeskBar } from '@/components/DeskBar';
 import { ContactGate } from '@/components/ContactGate';
 import { LivePopups } from '@/components/LivePopups';
@@ -48,6 +49,7 @@ function Root() {
     <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
       <GrowHost />
+      <CameraHost />
       {!intro && <LivePopups />}
       <ContactGate />
       <TermsGate />

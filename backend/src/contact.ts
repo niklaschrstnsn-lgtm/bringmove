@@ -4,8 +4,7 @@
  *  - Danach (Auftrags-Chat, angenommener Kauf): Kontaktdaten sind erlaubt, Bankdaten und Umgehungsversuche weiter nicht.
  *  - Support-Chat: kein Filter.
  * Der Filter ist ein Schutz, keine Garantie – wer gezielt verschleiert, wird über „Melden“ gefunden.
- *  - Seit 23.12.2026 schreiben Kunde und Kurier im Auftrags-Chat nur noch über Knöpfe (chatreplies.ts); der Filter wirkt im Marktplatz-Chat.
- *    Versuche werden dort gezählt (watch.ts).
+ *  - Der Filter wirkt im Marktplatz-Chat und im Auftrags-Chat (freier Text seit 25.12.2026). Versuche werden gezählt (watch.ts).
  * Die App prüft nicht selbst, sie zeigt nur die Fehlermeldung von hier. Keine Nicht-ASCII-Zeichen in Regex (Demo). */
 import { fail } from './domain.ts';
 import { config } from './config.ts';

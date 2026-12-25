@@ -145,7 +145,7 @@ test('Filmaufnahmen', async ({ page }) => {
       await page.evaluate(() => { (globalThis as any).__fahrt = null; });
     }
     if (will('code') || will('foto')) {
-      await api(page, 'POST', `/orders/${nacht.id}/arrive-pickup`, tarek); await go(page, `/driver/pickup/${nacht.id}`); await expect(seen(page, 'Code des Verkäufers eingeben').first()).toBeVisible(); await page.waitForTimeout(6000);
+      await api(page, 'POST', `/orders/${nacht.id}/arrive-pickup`, tarek); await go(page, `/driver/pickup/${nacht.id}`); await expect(seen(page, 'Abholcode eingeben').first()).toBeVisible(); await page.waitForTimeout(6000);
       const c = new Rolle(page, 'code'); await c.halt(.3); await c.tipp(page.getByLabel('6-stelliger Code').filter({ visible: true }).last(), async () => { await page.getByLabel('6-stelliger Code').filter({ visible: true }).last().focus(); await tasten(page, true); });
       for (const z of gebucht.pickupCode as string) await ziffer(c, z); await c.halt(.3); await tasten(page, false); await c.halt(1);
       await btn(page, 'Abholung bestätigen').scrollIntoViewIfNeeded();

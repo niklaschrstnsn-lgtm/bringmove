@@ -26,7 +26,7 @@ const PLATFORM_TOPICS: Record<string, HelpTopic> = {
       ['Worauf sollte ich achten?', 'Jedes Angebot zeigt den Lieferpreis, die Bewertungen und abgeschlossenen Lieferfahrten des Kuriers, womit er kommt (zu Fuß, Fahrrad, Lastenrad oder Auto) und wie viele Helfer dabei sind. Hast du Hilfe beim Tragen gewünscht, steht dort auch, ob und wie weit der Kurier trägt.'],
       ['Kostet das Tragen extra?', 'Nein, es gibt keinen Zuschlag. Der Kurier rechnet das Tragen in seinen Lieferpreis ein und sagt im Angebot, ob er bis in die Wohnung, bis zur Haustür oder gar nicht trägt. Was im gebuchten Angebot steht, ist vereinbart.'],
       ['Mit wem schließe ich den Vertrag?', 'Der Vertrag über die Lieferung kommt ausschließlich direkt zwischen dir und dem Kurier zustande. BringMove vermittelt lediglich den Kontakt.'],
-      ['Kann ich dem Kurier vorher schreiben?', 'Ja, mit fertigen Nachrichten zum Antippen, zum Beispiel „Bin zu Hause.“ oder „Bitte klingeln.“. Bei Kurier-Angeboten kannst du so vorab Fragen stellen. Alles Wichtige für die Lieferung steht schon im Auftrag. Bei Problemen hilft unser Support.'],
+      ['Kann ich dem Kurier vorher schreiben?', 'Ja. Nach der Buchung schreibst du ihm frei im Chat oder tippst fertige Nachrichten an, zum Beispiel „Bin zu Hause.“ oder „Bitte klingeln.“. Vor der Buchung stellst du bei Kurier-Angeboten fertige Fragen. Bankdaten und Absprachen an BringMove vorbei werden nicht zugestellt. Bei Problemen hilft unser Support.'],
     ],
   },
   zahlung: {

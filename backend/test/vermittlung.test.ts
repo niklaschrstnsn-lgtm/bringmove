@@ -157,10 +157,10 @@ test('Adresse und Kontakt erst nach bestätigter Zahlung', async () => {
   run(`UPDATE payments SET status = 'released' WHERE order_id = ?`, oid);
   v = (await call('GET', `/orders/${oid}`, d.token)).body;
   assert.equal(v.pickup.street, undefined); assert.equal(v.pickup.sellerPhone, undefined); assert.equal(v.pickup.district, 'Darmstadt-Mitte');
-  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c.token, { body: 'Meine Nummer: 0151 2345678' })).body.error, 'buttons_only');
+  assert.equal((await call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c.token, { body: 'Meine Nummer: 0151 2345678' })).body.error, 'contact_blocked', 'Kontakt erst nach der Zahlung');
   run(`UPDATE payments SET status = 'authorized' WHERE order_id = ?`, oid);
   const say = (body: string) => call('POST', `/threads/${encodeURIComponent('order:' + oid)}/messages`, c.token, { body });
-  assert.equal((await say('Klingel defekt, ruf kurz an: 0151 2345678')).body.error, 'buttons_only', 'auch nach der Zahlung nur fertige Nachrichten');
+  assert.equal((await say('Klingel defekt, ruf kurz an: 0151 2345678')).status, 200, 'nach der Zahlung erlaubt');
   assert.equal((await say('Bitte klingeln.')).status, 200);
 });
 
