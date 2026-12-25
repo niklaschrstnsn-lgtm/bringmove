@@ -107,7 +107,7 @@ test('Eigener Eingang für Geschäfte: Kunden kommen nicht weiter, Geschäfte re
   await expect(page.getByRole('radio', { name: 'Als Kunde' })).toHaveCount(0); await expect(page.getByText('Du hast einen Einladungscode?')).toHaveCount(0); await shot(page, 'eingang-registrieren');
   await go('/register?role=driver'); await expect(page.getByText('Zeig dein Geschäft in deiner Region')).toBeVisible();
   await registerForm(page, 'shop', { first: 'Erika', last: 'Muster', email: 'eingang@test.de' }); await expect(btn(page, 'Eigene Webseite (freiwillig)')).toBeVisible();
-  await expect.poll(async () => (await page.context().cookies()).filter(c => c.name === 'bm_laden').map(c => `${c.value} ${c.path}`)).toContain('2 /app');
+  await expect.poll(async () => (await page.context().cookies()).filter(c => c.name === 'bm_laden').map(c => `${c.value} ${c.path}`)).toContain('2 /');
   await page.getByText('Mein Laden', { exact: true }).filter({ visible: true }).last().click(); await btn(page, 'Abmelden').click(); await btn(page, 'Abmelden').click();
   await expect(page.getByText('Melde dich als Geschäft an.')).toBeVisible(); await shot(page, 'eingang-anmelden');
   await go('/market'); await expect(page.getByText('Melde dich als Geschäft an.')).toBeVisible();

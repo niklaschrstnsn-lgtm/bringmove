@@ -17,6 +17,7 @@ import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { throttle as rlThrottle, clearAllHits } from './ratelimit.ts';
 import { config } from './config.ts';
 import { isShopAccount } from './shopaccount.ts';
+import { appBase, shopBase } from './hosts.ts';
 import { one, run, all, id, now } from './db.ts';
 import { orderCustomerCents } from './pricing.ts';
 import { fail, str, isEmail, strongPassword } from './domain.ts';
@@ -185,22 +186,22 @@ export function deviceLabel(ua: unknown) {
 }
 
 /** Geschäfte haben am PC ihre eigene Adresse (/laden, app.ts), alle anderen die App */
-const baseOf = (uid: string) => (config.local && isShopAccount(uid) ? 'laden' : 'app');
+const baseOf = (uid: string) => (config.local && isShopAccount(uid) ? shopBase() : appBase());
 
 export const templates = {
-  verifyEmail: (name: string, token: string, base = 'app'): Mail => ({
+  verifyEmail: (name: string, token: string, base = appBase()): Mail => ({
     subject: 'Bitte bestätige deine E-Mail-Adresse',
     name, heading: 'Fast geschafft!', kicker: 'Konto', tone: 'blue', icon: '✉',
     lines: ['Bitte bestätige kurz, dass diese E-Mail-Adresse zu deinem BringMove-Konto gehört.'],
     // Mit Web-App führt der Link direkt in die App (Bestätigung + weiter ins Profil), sonst auf die Website-Seite
-    button: { label: 'E-Mail-Adresse bestätigen', url: config.webAppDir ? `${config.publicUrl}/${base}/email-confirm?token=${encodeURIComponent(token)}` : link('/e-mail-bestaetigen/', token) },
+    button: { label: 'E-Mail-Adresse bestätigen', url: config.webAppDir ? `${base}/email-confirm?token=${encodeURIComponent(token)}` : link('/e-mail-bestaetigen/', token) },
     after: ['Der Link ist 48 Stunden gültig. Wenn du kein Konto bei BringMove angelegt hast, kannst du diese E-Mail ignorieren.'],
   }),
-  passwordReset: (name: string, token: string, base = 'app'): Mail => ({
+  passwordReset: (name: string, token: string, base = appBase()): Mail => ({
     subject: 'Dein Link zum Zurücksetzen des Passworts',
     name, heading: 'Leg dein neues Passwort fest', kicker: 'Passwort zurücksetzen', tone: 'blue', icon: '🔑',
     lines: ['Du hast angefragt, dein Passwort für BringMove zurückzusetzen. Über den Button legst du ein neues fest.'],
-    button: { label: 'Neues Passwort festlegen', url: config.webAppDir ? `${config.publicUrl}/${base}/reset?token=${encodeURIComponent(token)}` : link('/passwort-zuruecksetzen/', token) },
+    button: { label: 'Neues Passwort festlegen', url: config.webAppDir ? `${base}/reset?token=${encodeURIComponent(token)}` : link('/passwort-zuruecksetzen/', token) },
     after: ['Der Link ist 60 Minuten gültig und funktioniert nur einmal. Wenn du das nicht warst, ignoriere diese E-Mail – dein Passwort bleibt unverändert.'],
   }),
   passwordChanged: (name: string): Mail => ({
@@ -209,7 +210,7 @@ export const templates = {
     lines: ['Das Passwort für dein BringMove-Konto wurde gerade geändert. Aus Sicherheitsgründen wurdest du auf deinen anderen Geräten abgemeldet.'],
     details: [['Wann', new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }).format(now()) + ' Uhr']],
     note: { tone: 'warn', text: 'Warst du das nicht? Dann setze dein Passwort sofort über „Passwort vergessen“ zurück und melde dich beim Support.' },
-    button: { label: 'Passwort zurücksetzen', url: `${config.publicUrl}/app/forgot` },
+    button: { label: 'Passwort zurücksetzen', url: `${appBase()}/forgot` },
   }),
   /* ----- Support-Konsole (staff.ts) ----- */
   staffPasswordReset: (name: string, token: string): Mail => ({
@@ -351,7 +352,7 @@ export function appUrl(link?: { screen: string; params?: Record<string, string> 
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: '/market', 'market/search': `/market?search=${p.id}`, shop: `/shops/${p.id}`,
     'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations', 'groups/group': `/groups/${p.id}`, 'groups/post': `/groups/post/${p.id}`,
   };
-  return `${config.publicUrl}/app${(link && map[link.screen]) || fallback}`;
+  return `${appBase()}${(link && map[link.screen]) || fallback}`;
 }
 /** Ziel ohne mitgeschickten Link: passend zum Ereignis */
 const DEFAULT_TARGET: Record<string, string> = {
@@ -388,7 +389,7 @@ export function notifyEmail(userId: string, n: { type: string; title: string; bo
   const s = JSON.parse(u.settings || '{}');
   if (!n.important && (s.updates === false || s.emails === false)) return;
   const mail = eventMail(n.type, n.title, n.body, n.orderId, userId, n.link, u.first_name);
-  if (mail?.button) mail.button.url = mail.button.url.replace(`${config.publicUrl}/app/`, `${config.publicUrl}/${baseOf(userId)}/`);
+  if (mail?.button) mail.button.url = mail.button.url.replace(`${appBase()}/`, `${baseOf(userId)}/`);
   if (mail) void sendSafe(u.email, 'event', mail);
 }
 
@@ -426,7 +427,7 @@ export function sendDigests() {
       preheader: wanted[wanted.length - 1].title,
       lines: ['Das ist passiert, seit du zuletzt in der App warst:'],
       details: shown.map(n => [n.title, n.body] as [string, string]),
-      button: { label: 'BringMove öffnen', url: `${config.publicUrl}/${baseOf(uid)}/notifications` },
+      button: { label: 'BringMove öffnen', url: `${baseOf(uid)}/notifications` },
       after: [...(more > 0 ? [`… und ${more} weitere in der App.`] : []), 'Du bekommst diese Zusammenfassung, weil auf deinem Gerät keine Push-Mitteilungen aktiv sind. Abbestellen: Profil → Benachrichtigungen → „Zusammenfassung per E-Mail“.'],
     });
     done(list); sent++;

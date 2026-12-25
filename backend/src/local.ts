@@ -13,6 +13,7 @@ import { copyFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { all, id, now, one, run, tx, type Row } from './db.ts';
 import { config } from './config.ts';
+import { appBase, hostsOn } from './hosts.ts';
 import { addDays, berlinDate, fail, isEmail, km, str } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { requireVerifiedContact } from './terms.ts';
@@ -239,7 +240,7 @@ function goLive(s: Row, json: string) {
 
 /* ---------- Übersichten ---------- */
 const LISTED = `live IS NOT NULL AND status = 'live' AND hidden_at IS NULL AND test = 0`;
-const appPath = (s: Row) => config.webAppDir && !config.appClosed && s.slug ? `/app/site/${s.slug}` : null; // im Vorstart kommen Kunden noch nicht in die App
+const appPath = (s: Row) => config.webAppDir && !config.appClosed && s.slug ? `${hostsOn() ? appBase() : '/app'}/site/${s.slug}` : null; // im Vorstart kommen Kunden noch nicht in die App
 const cardOf = (s: Row): Card => { const d = JSON.parse(s.live) as Doc; return { follow: appPath(s), stock: d.cover || d.logo || !BRANCHES[d.branch] ? null : stock(d.branch), name: d.name, url: siteUrl(s.slug), branch: d.branch === 'other' ? '' : BRANCHES[d.branch].name, place: `${d.contact.street}, ${d.contact.city}`, tagline: d.tagline, image: image(d.cover), logo: image(d.logo), open: openState(d.hours, now()) }; };
 const inCity = (city: string, branch?: string) => all(`SELECT * FROM local_sites WHERE ${LISTED} AND city_slug = ?${branch ? ' AND branch = ?' : ''} ORDER BY name LIMIT 500`, ...[city, ...(branch ? [branch] : [])]).filter(visible);
 const hasTopic = (s: Row, t: (typeof TOPICS)[number]) => { const d = JSON.parse(s.live) as Doc, on = (x: SectionId) => d.sections.some(y => y.id === x && y.on); return (on('services') && d.services.some(x => t.match.test(x.name))) || (on('highlights') && d.highlights.some(x => t.match.test(x.name))); };
