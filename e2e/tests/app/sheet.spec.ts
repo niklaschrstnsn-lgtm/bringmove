@@ -5,7 +5,7 @@ test('Fenster von unten: Die Abdunklung liegt in jedem Moment über dem ganzen B
   await open(page);
   await register(page, 'customer', { first: 'Sofie', last: 'Schnell', email: email('kunde') });
   await verifyCustomer(page);
-  await btn(page, 'Einzelnen Gegenstand').click();
+  await btn(page, 'Einzelner Gegenstand').click();
   // Jeden Bildaufbau während des Öffnens mitschreiben: Lage der Abdunklung und des weißen Fensters
   await page.evaluate(() => {
     const w = window as any; w.frames_ = [];
@@ -33,7 +33,7 @@ test('Fenster von unten öffnet und schließt auch dann, wenn die Uhr des Gerät
   await open(page);
   await register(page, 'customer', { first: 'Sofie', last: 'Schnell', email: email('kunde') });
   await verifyCustomer(page);
-  await btn(page, 'Einzelnen Gegenstand').click();
+  await btn(page, 'Einzelner Gegenstand').click();
   await btn(page, /^Größe/).click();
   const klein = page.getByText('Klein (z. B. Karton)').filter({ visible: true });
   await expect(klein.last()).toBeInViewport();

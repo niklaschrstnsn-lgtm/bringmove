@@ -7,7 +7,7 @@
  * Rechtliche Texte (Hinweis Privatverkauf, Pflichtangaben) sind Platzhalter [RECHT] – siehe LEGAL_CHECKLIST. */
 import type { FastifyInstance } from 'fastify';
 import { one, all, run, now, type Row } from './db.ts';
-import { fail, str, isEmail, normPhone } from './domain.ts';
+import { fail, str, isEmail, normPhone, zipCityProblem } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { notify } from './messaging.ts';
 import { requireStaff, audit } from './staff.ts';
@@ -49,6 +49,7 @@ function parse(b: Body) {
   const phone = normPhone(str(b, 'phone', { max: 40 })); if (phone.replace(/\D/g, '').length < 8) fail(400, 'validation', 'Bitte gib eine Telefonnummer an.');
   const street = str(b, 'street', { max: 120 }); if (street.length < 5 || !/\d/.test(street)) fail(400, 'validation', 'Anschrift: Bitte Straße und Hausnummer angeben.');
   const zip = str(b, 'zip', { max: 5 }); if (!/^\d{5}$/.test(zip)) fail(400, 'validation', 'Bitte gib eine gültige PLZ an.');
+  const wrong = zipCityProblem(zip, str(b, 'city', { min: 2, max: 80 })); if (wrong) fail(400, 'zip_city', wrong);
   const registerNo = str(b, 'registerNo', { optional: true, max: 40 }), registerCourt = str(b, 'registerCourt', { optional: true, max: 80 });
   if (!NO_REGISTER.includes(legalForm) && (!registerNo || !registerCourt)) fail(400, 'validation', 'Bitte gib Registergericht und Registernummer an.');
   const vatId = str(b, 'vatId', { optional: true, max: 20 }).toUpperCase().replace(/\s/g, ''), small = !!b.smallBusiness;

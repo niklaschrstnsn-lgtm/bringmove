@@ -60,7 +60,7 @@ test('Auto gewechselt: Festpreis pausiert bis zum neuen Foto, Fahrrad-Angebot oh
   await page.screenshot({ path: test.info().outputPath('formular-auto.png') });
   await btn(page, 'Veröffentlichen').click();
   await tap(page, 'Profil');
-  await page.getByRole('button', { name: /Bearbeiten/ }).filter({ visible: true }).last().click();
+  await btn(page, /^Fahrzeug/).click();
   await fill(page, 'Marke und Modell', 'Neuer Testwagen');
   await btn(page, 'Speichern').click();
   await expect(page.getByText('Festpreis-Angebot pausiert').filter({ visible: true }).first()).toBeVisible();

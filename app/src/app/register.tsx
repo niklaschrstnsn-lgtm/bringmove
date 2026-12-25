@@ -11,7 +11,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Image, Platform, Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Fade, WHITE } from '@/components/Fade';
-import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
+import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText, useErrorSpot } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { useFees } from '@/lib/fees';
@@ -55,8 +55,9 @@ function RegField({ icon, label, hint, value, onChangeText, error, secure, keybo
 }) {
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false);
+  const spot = useErrorSpot(!!error, 90);
   return (
-    <View style={{ gap: 5, flex: 1 }}>
+    <View ref={spot} style={{ gap: 5, flex: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
         <Icon name={icon} size={23} color={C.blue} />
         <View style={{ flex: 1 }}>
@@ -113,6 +114,10 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
   );
 }
 
+/** Gleiche Regeln wie im Backend (domain.ts normPhone, nameProblem): alle Fehler auf einmal zeigen, nicht erst nach und nach vom Server */
+const phoneOk = (s: string) => { const d = s.replace(/[^\d+]/g, ''); return /^\+\d{9,15}$/.test(d.startsWith('+') ? d : d.startsWith('00') ? '+' + d.slice(2) : d.startsWith('0') ? '+49' + d.slice(1) : '+49' + d); };
+const nameBad = (s: string) => !/\p{L}/u.test(s) || /\d/.test(s);
+
 export default function Register() {
   const { model, direct } = useFees();
   const params = useLocalSearchParams<{ role?: string; google?: string; ziel?: string }>();
@@ -133,15 +138,19 @@ export default function Register() {
   // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Jetzt registrieren“ / „Weiter“
   const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
+  const nameTyped = [f.firstName, f.lastName].some(s => !!s.trim() && nameBad(s));
+  const phoneBad = !!f.phone.trim() && !phoneOk(f.phone);
   const missing = [
-    company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', !f.firstName.trim() && 'Vorname', !f.lastName.trim() && 'Nachname',
+    company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', nameBad(f.firstName) && 'Vorname', nameBad(f.lastName) && 'Nachname', phoneBad && 'gültige Telefonnummer',
     !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zum Datenschutz-Hinweis'), beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
   const [tried, setTried] = useState(false);
+  const [errorTick, setErrorTick] = useState(0);
   const [why, setWhy] = useState(false);
   const [noPhone, setNoPhone] = useState(false); // Pflicht prüft der Server (einzelne Konten sind ausgenommen)
   async function submit() {
-    if (missing.length) { setTried(true); if (missing.includes('Einladungscode')) setCodeOpen(true); return; }
+    if (missing.length) { setTried(true); setErrorTick(n => n + 1); // zum ersten fehlerhaften Feld springen
+      if (missing.includes('Einladungscode')) setCodeOpen(true); return; }
     setBusy(true); setErr(null);
     try {
       const { companyName, legalForm, email, password, password2: _repeat, ...person } = f;
@@ -179,7 +188,7 @@ export default function Register() {
   const pro = kind === 'customer' || kind === 'shop' ? null : kind;
   const errOf = (k: string, msg: string) => (tried && missing.includes(k) ? msg : undefined);
   return (
-    <Screen padded={false} gap={0} bg="#F6F8FD">
+    <Screen padded={false} gap={0} bg="#F6F8FD" errorTick={errorTick}>
       {/* Kopf: Bild mit Logo, „Registrieren“ und Untertitel */}
       <View style={{ height: 300, overflow: 'hidden' }}>
         <Image source={pro ? HEAD_KURIER : HEAD_KUNDE} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel={pro ? 'Kurier mit Rucksack in der Stadt' : 'Stadt im Abendlicht'} />
@@ -225,14 +234,14 @@ export default function Register() {
           <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>
         </>}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <RegField icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', 'Bitte Vornamen angeben.')} />
-          <RegField icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', 'Bitte Nachnamen angeben.')} />
+          <RegField icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
+          <RegField icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
         </View>
         {!gs && <RegField icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
           error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
         <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
           hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
-          error={noPhone && !f.phone.trim() ? 'Bitte gib deine Handynummer an.' : undefined} />
+          error={tried && phoneBad ? 'Bitte gib eine gültige Handynummer ein, z. B. 0151 23456789.' : (noPhone || (tried && kind !== 'customer')) && !f.phone.trim() ? 'Bitte gib deine Handynummer an.' : undefined} />
         {!gs && <>
           <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
             error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />
@@ -275,7 +284,7 @@ export default function Register() {
           <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
         </View>
 
-        <ErrorText>{tried && missing.length ? `Es fehlt noch: ${missing.join(', ')}.` : err}</ErrorText>
+        <ErrorText>{tried && missing.length ? `${phoneBad || emailBad || pwBad || nameTyped ? 'Bitte prüfe' : 'Es fehlt noch'}: ${missing.join(', ')}.` : err}</ErrorText>
         <Button label={pro ? 'Weiter' : 'Jetzt registrieren'} arrow onPress={submit} loading={busy} />
         {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>

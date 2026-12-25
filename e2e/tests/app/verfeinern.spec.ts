@@ -8,7 +8,7 @@ test('Kunde macht genaue Angaben, sieht sie in der Übersicht und im Auftrag; de
   await open(page);
   await register(page, 'customer', { first: 'Fina', last: 'Genau', email: email('kunde') });
   await verifyCustomer(page);
-  await btn(page, 'Möbel transportieren').click();
+  await page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
   // Art des Möbelstücks füllt die leere Bezeichnung
   await btn(page, 'Kommode').click();

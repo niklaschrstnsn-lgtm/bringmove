@@ -521,7 +521,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
   });
   app.post('/api/staff/drivers/:uid/:action', async req => {
     const s = requireStaff(req, 'drivers.verify'); const { uid, action } = P(req); const b = B(req);
-    one('SELECT 1 FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Fahrer nicht gefunden.');
+    one('SELECT 1 FROM drivers WHERE user_id = ?', uid) ?? fail(404, 'not_found', 'Kurier nicht gefunden.');
     let detail: string | null = null;
     if (action === 'verify') assertTradeReady(uid);
     if (action === 'verify') { run(`UPDATE drivers SET verification = 'verified', verified_at = ?, reject_reason = NULL, case_id = NULL WHERE user_id = ?`, now(), uid); notify(uid, { type: 'verified', title: 'Prüfung erfolgreich', body: 'Willkommen bei BringMove! Du kannst jetzt online gehen.', important: true }); }
@@ -666,14 +666,14 @@ export function registerStaffRoutes(app: FastifyInstance) {
       tickets: all('SELECT id, type, step FROM cases WHERE order_id = ?', o!.id).map(c => ({ id: c.id, type: c.type, status: CASE_STEPS[c.step] })) };
   });
 
-  /* Code-Sperre aufheben (3 Fehlversuche bei Abhol- oder Übergabecode). Recht orders.manage, nur persönliche Mitarbeiterkonten.
+  /* Code-Sperre aufheben (3 Fehlversuche bei Abhol- oder Übergabe-Code). Recht orders.manage, nur persönliche Mitarbeiterkonten.
    * Jeder Versuch – erfolgreich oder abgelehnt – steht im Audit-Protokoll (Mitarbeiter, Zeit, Auftrag, Aktion, Ergebnis), nie der Code. */
   app.post('/api/staff/orders/:oid/unlock-code', async req => {
     const s = requireStaff(req); // Anmeldung; das Recht prüfen wir hier selbst, damit auch Ablehnungen protokolliert werden
     const oid = P(req).oid, b = B(req);
     const field = b.field === 'pickup' || b.field === 'delivery' ? b.field as 'pickup' | 'delivery' : null;
     const renew = b.newCode === true;
-    const what = `Code: ${field === 'pickup' ? 'Abholcode' : field === 'delivery' ? 'Übergabecode' : 'ungültig'}; Art: ${renew ? 'neuer Code' : 'Fehlversuche zurückgesetzt'}`;
+    const what = `Code: ${field === 'pickup' ? 'Abholcode' : field === 'delivery' ? 'Übergabe-Code' : 'ungültig'}; Art: ${renew ? 'neuer Code' : 'Fehlversuche zurückgesetzt'}`;
     const reject = (status: number, code: string, message: string): never => { audit(s, 'order.code_unlock', oid, `${what}; Ergebnis: abgelehnt (${code})`); return fail(status, code, message); };
     if (!s.userId) reject(403, 'personal_account_required', 'Das geht nur mit einem persönlichen Mitarbeiterkonto, nicht mit dem Admin-Schlüssel.');
     if (!permissionsOf(s.role).includes('orders.manage')) reject(403, 'forbidden', 'Dafür fehlt deiner Rolle die Berechtigung.');

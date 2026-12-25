@@ -1,6 +1,6 @@
 /* Kundenzahlung – austauschbarer Zahlungsanbieter.
  *
- * Ablauf (Entscheidung Eigentümer 22.12.2026: beim Buchen einziehen, nach dem Übergabe-PIN freigeben – keine reine Vormerkung,
+ * Ablauf (Entscheidung Eigentümer 22.12.2026: beim Buchen einziehen, nach dem Übergabe-Code freigeben – keine reine Vormerkung,
  * weil z. B. Visa/Amex-Vormerkungen nach 7 Tagen verfallen und bis zu 14 Tage im Voraus gebucht wird):
  *   1. Angebot angenommen  → Kunde BEZAHLT den Gesamtpreis, der Zahlungsdienst hält ihn zurück (Status `authorized`)
  *   2. Übergabe bestätigt  → Betrag wird FREIGEGEBEN und aufgeteilt (Status `captured`); erst dann zählt der Kurierverdienst als verfügbar
@@ -49,7 +49,7 @@ const mollieProvider: Provider = { ...stripeProvider, name: 'mollie' }; // vorbe
 // Unbekannte oder nicht angeschlossene Anbieter fallen NIE stillschweigend auf Testgeld zurück
 export const provider = (): Provider => (config.paymentProvider === 'stripe' ? stripeProvider : config.paymentProvider === 'mollie' ? mollieProvider : testProvider);
 
-/** Aufteilung eines Auftrags (vorbereitet für Mollie Connect, Split nach der Übergabe-PIN):
+/** Aufteilung eines Auftrags (vorbereitet für Mollie Connect, Split nach der Übergabe-Code):
  *  Kunde zahlt Lieferpreis + Pauschale; Kurier erhält Lieferpreis − Provision (+ Trinkgeld 100 %);
  *  BringMove behält Provision + Pauschale. Beträge in Cent, Provision mit dem festgeschriebenen Satz des Auftrags. */
 export function paymentSplit(o: { price_cents: number | null; service_cents?: number | null; fee_percent?: number | null }, tipCents = 0) {
@@ -74,7 +74,7 @@ export function authorizeOrder(orderId: string, customerId: string, amount: numb
   run(`INSERT INTO payments (id, order_id, customer_id, amount_cents, status, provider, provider_ref, test, created_at, updated_at)
        VALUES (?,?,?,?, 'authorized', ?, ?, ?, ?, ?)`, id('pay'), orderId, o.customer_id, amount, p.name, ref, p.test ? 1 : 0, now(), now());
 }
-/** Nach dem Übergabe-PIN: freigeben und aufteilen */
+/** Nach dem Übergabe-Code: freigeben und aufteilen */
 export function captureOrder(orderId: string) {
   const pay = latest(orderId);
   if (!pay || pay.status !== 'authorized') return;

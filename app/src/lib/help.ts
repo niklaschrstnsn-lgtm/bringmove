@@ -98,7 +98,7 @@ const DIRECT_TOPICS: Record<string, HelpTopic> = {
     title: 'Bezahlen', icon: 'card', text: 'Was es kostet und wie du bezahlst.',
     items: [
       ['Was kostet ein Transport?', 'Nur den Lieferpreis, den der Kurier selbst festlegt. BringMove ist für dich kostenlos, es gibt keine Servicegebühr.'],
-      ['Wann und wie bezahle ich?', 'Du zahlst direkt an den Kurier, wenn er dir den Gegenstand übergibt. Womit er sich bezahlen lässt, zum Beispiel bar, steht beim Angebot und im Auftrag. Gib ihm danach deinen Übergabe-PIN.'],
+      ['Wann und wie bezahle ich?', 'Du zahlst direkt an den Kurier, wenn er dir den Gegenstand übergibt. Womit er sich bezahlen lässt, zum Beispiel bar, steht beim Angebot und im Auftrag. Gib ihm danach deinen Übergabe-Code.'],
       ['Soll ich im Voraus bezahlen?', 'Nein. Verlangt jemand Geld vor der Übergabe, zahle nicht und melde es uns.'],
       ['Was, wenn beim Bezahlen etwas schiefgeht?', 'BringMove nimmt kein Geld an. Wir können deshalb nichts zurückhalten oder erstatten. Melde das Problem im Auftrag, dann hilft dir unser Team bei der Klärung.'],
       ['Kann ich Trinkgeld geben?', 'Ja, direkt an den Kurier. Es ist freiwillig.'],

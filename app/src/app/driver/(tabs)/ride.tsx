@@ -66,7 +66,7 @@ export default function Ride() {
         </Card>
         {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Rückfrage beim Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}
         {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><ArrivePickup order={r} kind="outline" onDone={() => router.push(`/driver/pickup/${r.id}`)} /></>
-          : <Button label="Abholung bestätigen" onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
+          : <Button label="Abholung bestätigen" kind={r.issue && !r.issue.resolved ? 'outline' : 'primary'} onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
         <CustomerCard orderId={r.id} />
         {payInfo}{chat}{actions}
         {r.customer?.id && <ReportButton userId={r.customer.id} orderId={r.id} reportOrder />}

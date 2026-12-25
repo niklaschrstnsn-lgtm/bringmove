@@ -18,6 +18,7 @@ import { CountUp, FadeIn } from '@/components/anim';
 import { IdentityNotice } from '@/components/IdentityNotice';
 import { LimitNotice } from '@/components/PrivateLimit';
 import { ContactCheck } from '@/components/ContactCheck';
+import { JobFacts } from '@/components/JobFacts';
 import { TradeUploadCard } from '@/components/TradeInfo';
 import { PushCard } from '@/components/PushCard';
 import { ago, dmy, money, carryShort, isoDate, sizeName } from '@/lib/format';
@@ -33,6 +34,7 @@ export function JobCard({ o }: { o: Order }) {
         <T w="bold" size={17} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>Größe {sizeName(o.size)} • {ago(o.createdAt)} eingestellt</T>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="pin" size={15} /><T size={13.5} style={{ flex: 1 }}>{o.pickup.district} →{'\n'}{o.drop.district}</T></View>
         <View style={{ flexDirection: 'row', gap: 6 }}><Icon name="clock" size={15} /><T size={13.5}>{o.window.label.replace(' Uhr', '')}</T></View>
+        <JobFacts o={o} />
         {!!carryShort(o.carry) && <T w="semibold" size={13} color={C.orange}>{carryShort(o.carry)}</T>}
         {o.assembly && <T w="semibold" size={13} color={C.orange}>{o.assembly.label}</T>}
         {o.items && <T w="semibold" size={13} color={C.navy}>{`${o.items.pieces} Teile`}</T>}
@@ -52,7 +54,7 @@ function PlannedRide({ o }: { o: Order }) {
     <View style={{ flex: 1, gap: 2 }}><Chip label="Bestätigt" /><T w="bold" size={16} color={C.navy}>{o.title}</T><T size={13.5}>{o.window.label}</T><T size={13} color={C.muted}>{o.pickup.district} → {o.drop.district}</T>{o.assignedTo && <T w="semibold" size={13} color={C.blue}>{`Fährt: ${o.assignedTo.name}`}</T>}</View><Icon name="right" size={20} /></Card>;
 }
 export function OfferRow({ f }: { f: any }) {
-  const chip = { pending: <Chip label="Angebot abgegeben" dot />, rejected: <Chip label="Nicht ausgewählt" tone="grey" />, expired: <Chip label="Abgelaufen" tone="grey" />, withdrawn: <Chip label="Zurückgezogen" tone="grey" />, accepted: <Chip label="Angenommen" /> }[f.status as string];
+  const chip = { pending: <Chip label="Angebot abgegeben" dot />, rejected: <Chip label="Nicht ausgewählt" tone="grey" />, expired: <Chip label="Abgelaufen" tone="grey" />, withdrawn: <Chip label="Zurückgezogen" tone="grey" />, accepted: <Chip label="Angenommen" />, outdated: <Chip label="Anfrage geändert" tone="orange" /> }[f.status as string];
   return <Card onPress={() => router.push(`/driver/job/${f.order.id}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 10 }}><Thumb uri={f.order.image} size={72} />
     <View style={{ flex: 1 }}><T w="bold" size={15} color={C.navy}>{f.order.title}</T><T w="bold" size={16} color={C.navy}>{money(f.price)}</T></View>{chip}</Card>;
 }
@@ -231,7 +233,7 @@ export default function DriverHome() {
     return (
       <Home>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
-        {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-PIN geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
+        {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-Code geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
         {r.delay?.status === 'pending' && <Info>{`Neue Ankunftszeit ${r.delay.time} Uhr gesendet – wartet auf Bestätigung des Kunden.`}</Info>}
         <LiveShareCard o={r} onlyActive />

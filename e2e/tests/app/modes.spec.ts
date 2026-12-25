@@ -33,11 +33,11 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
 
   // Profil: Transportarten ändern (Zu Fuß dazu, ohne neue Prüfung)
   await tap(page, 'Profil');
-  await page.getByRole('button', { name: 'Transportarten bearbeiten' }).filter({ visible: true }).click();
+  await btn(page, /^Transportarten/).click();
   await btn(page, 'Zu Fuß').click();
   await btn(page, 'Speichern').click();
   await expect(page.getByText('Transportarten gespeichert').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('Zu Fuß', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/Zu Fuß/).filter({ visible: true }).first()).toBeVisible();
   await logout(page);
 
   await login(page, kunde);

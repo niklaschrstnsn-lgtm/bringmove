@@ -1,16 +1,15 @@
 /*
  * Übersicht für angemeldete Kunden – hier landet man beim Öffnen der App (Punkt „Start“).
  * Vorlage des Eigentümers (23.12.2026): Kopfzeile mit Menü, Logo und Glocke, schmales Darmstadt-Foto, weiße Fläche mit
- * nächster Aufgabe, laufenden Aufträgen und der Liste „Transport anfragen“ (öffnet immer dieselbe Anfrage), dann Suchfeld, Sicherheit, Kurier-Angebote,
- * „Bald“-Bereiche und Start-Region als ruhige Listen.
+ * nächster Aufgabe, laufenden Aufträgen, Suchfeld und den vier Arten aus dem Formular (öffnen dieselbe Anfrage), dann Sicherheit,
+ * Kurier-Angebote, nutzbare Bereiche und Start-Region als ruhige Listen (App-Test 25.12.2026).
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
 import { Glyph, type IconName } from './Icon';
-import { Soon } from './Soon';
 import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
 import { PickupCodeReminder, useCodeToSend } from './PickupCode';
@@ -120,19 +119,18 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nim
 
 /** Einstieg in die Transportanfrage: jede Zeile öffnet dieselbe Anfrage, passend vorausgewählt (?art=…, siehe request.tsx) */
 const KINDS: { art: string; label: string; icon: IconName }[] = [
-  { art: 'einzeln', label: 'Einzelnen Gegenstand', icon: 'box' },
-  { art: 'moebel', label: 'Möbel transportieren', icon: 'sofa' },
+  { art: 'einzeln', label: 'Einzelner Gegenstand', icon: 'box' },
+  { art: 'moebel', label: 'Möbel', icon: 'sofa' },
   { art: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes' },
-  { art: 'waren', label: 'Waren abholen lassen', icon: 'store' },
-  { art: 'privat', label: 'Zwischen Privatpersonen', icon: 'users' },
-  { art: 'sonstiges', label: 'Sonstiger Transport', icon: 'more' },
+  { art: 'waren', label: 'Waren abholen', icon: 'store' },
 ];
-function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
+function RequestList({ onOpen, search }: { onOpen: (art?: string) => void; search: ReactNode }) {
   return <View style={{ gap: 12 }}>
     <Pressable onPress={() => onOpen()} accessibilityRole="button" accessibilityLabel="Transport anfragen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}>
       <Glyph name="truck" size={46} />
       <View style={{ flex: 1 }}><T w="bold" size={20} color={C.navy}>Transport anfragen</T><T size={14.5} color={C.navySoft}>Was möchtest du transportieren?</T></View>
     </Pressable>
+    {search}
     <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>{KINDS.map((k, i) => (
       <Pressable key={k.art} onPress={() => onOpen(k.art)} accessibilityRole="button" accessibilityLabel={k.label}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 48, paddingLeft: 18, paddingRight: 12, backgroundColor: pressed ? C.soft2 : '#fff', borderTopWidth: i ? 1 : 0, borderTopColor: C.line })}>
@@ -141,26 +139,23 @@ function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
   </View>;
 }
 
-/** Weitere Bereiche: „Bald“ ist nicht antippbar – der Marktplatz ist mit marketLive() nutzbar */
-function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; onPress?: () => void; first?: boolean }) {
-  const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, minHeight: 48, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line };
-  const body = <><Icon name={icon} size={20} color={onPress ? C.blue : C.greyText} /><T w="medium" size={15} color={onPress ? C.navy : C.greyText} style={{ flex: 1 }}>{label}</T>{onPress ? <Icon name="right" size={18} color={C.navySoft} /> : <Soon />}</>;
-  if (!onPress) return <View accessibilityLabel={`${label} – bald verfügbar`} style={box}>{body}</View>;
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [box, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable>;
+/** Weitere Bereiche: nur, was man schon nutzen kann (App-Test 25.12.2026: kein „Bald“ mehr vor dem Start) */
+function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; onPress: () => void; first?: boolean }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
+    <Icon name={icon} size={20} color={C.blue} /><T w="medium" size={15} color={C.navy} style={{ flex: 1 }}>{label}</T><Icon name="right" size={18} color={C.navySoft} /></Pressable>;
 }
 
 function Tiles() {
   const { me } = useSession();
+  const market = marketLive(), shops = shopsLive() || sitesLive();
+  if (!market && !shops) return null;
   return (
     <View style={{ gap: 8 }}>
       <T w="bold" size={17} color={C.navy}>Mehr bei BringMove</T>
       <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>
-        <Tile first icon="store" label="Marktplatz" onPress={marketLive() ? () => router.navigate(marketPath(me) as any) : undefined} />
-        <Tile icon="tag" label={shopsLive() || sitesLive() ? 'Läden in deiner Nähe' : 'Shops'} onPress={shopsLive() || sitesLive() ? () => router.push('/shops' as any) : undefined} />
-        <Tile icon="wrench" label="Montage" />
-        <Tile icon="star" label="Services" />
+        {market && <Tile first icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
+        {shops && <Tile first={!market} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
       </View>
-      <T size={13} color={C.muted}>Ab- und Aufbau von Möbeln kannst du heute schon beim Transport dazubuchen.</T>
     </View>
   );
 }
@@ -211,8 +206,7 @@ export function CustomerHome() {
         {!!running.length && <RunningOrders orders={running} />}
         <SavedDrafts />
 
-        <RequestList onOpen={art => open(art ? { art } : undefined)} />
-        <RequestSearch onBook={book} />
+        <RequestList onOpen={art => open(art ? { art } : undefined)} search={<RequestSearch onBook={book} />} />
         <TrustCard title="Deine Daten sind sicher" />
         <ListingsPreview />
         <Tiles />

@@ -7,7 +7,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomInt } from 'node:crypto';
 import { all, one, run, id, now, tx, type Row } from './db.ts';
-import { fail, str, street, place, km, shortName, berlinDate, addDays } from './domain.ts';
+import { fail, str, street, place, km, shortName, berlinDate, addDays, zipCityProblem } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { requireVerifiedContact } from './terms.ts';
 import { contactFindings } from './contact.ts';
@@ -82,6 +82,7 @@ export function nearest(s: Row, from: { lat: number; lng: number }, mainZip?: st
 }
 function parseBranch(b: Body) {
   const zip = str(b, 'zip', { max: 5 }); if (!/^\d{5}$/.test(zip) || !place(zip)) fail(400, 'validation', 'Bitte prüfe die Postleitzahl.');
+  const wrong = zipCityProblem(zip, str(b, 'city', { min: 2, max: 60 })); if (wrong) fail(400, 'zip_city', wrong);
   return { name: clean(str(b, 'name', { min: 2, max: 60 }), 'dem Namen'), street: street(b, 'street', 'Adresse'), zip, city: str(b, 'city', { min: 2, max: 60 }), hours: JSON.stringify(parseHours(b.hours)) };
 }
 

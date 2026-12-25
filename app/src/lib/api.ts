@@ -170,6 +170,8 @@ export type Order = {
   myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null; carryTo?: CarryPledge | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
   /** Kurier: ab dann geht „Ich bin am Abholort“ ohne Rückfrage; null = jederzeit */
   arriveFrom?: number | null;
+  /** Auftraggeber: Anfrage lässt sich noch ändern; Upload-Nummern der eigenen Fotos (Reihenfolge wie photos) */
+  canEdit?: boolean; photoIds?: string[];
   /** Gesamtpreis = Lieferpreis + Servicegebühr */
   deliveryPrice?: number; serviceFee?: number; tip?: { amount: number; at: number; test: boolean } | null;
   /** Unverbindlicher Richtwert; costGuide = reine Fahrtkosten bei privater Mitnahme */

@@ -29,8 +29,8 @@ export default function Nav() {
       <View style={{ paddingHorizontal: 20, marginTop: -40 }}><Card padded style={{ gap: 8 }}>
         <T size={13} color={C.muted}>{toDrop ? 'Lieferung' : 'Abholung'}</T><T w="bold" size={18} color={C.navy}>{a.street}</T><T color={C.muted}>{a.zip} {a.district}</T>
         {t.data?.remainingMin != null && <T w="semibold" color={C.blue}>ca. {t.data.remainingMin} Min.{t.data.remainingKm != null ? ` · ${String(t.data.remainingKm).replace('.', ',')} km` : ''}{t.data.etaSource === 'estimate' ? ' (geschätzt)' : ''}</T>}
-        <Button label="In Karten-App öffnen" kind="outline" onPress={open} />
-        {toDrop ? <Button label="Ich bin am Lieferort" loading={busy} onPress={arrive} /> : <ArrivePickup order={o} onDone={() => router.replace(`/driver/pickup/${id}`)} />}
+        <Button label="In Karten-App öffnen" onPress={open} />
+        {toDrop ? <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={arrive} /> : <ArrivePickup order={o} kind="outline" onDone={() => router.replace(`/driver/pickup/${id}`)} />}
       </Card></View>
       <View style={{ paddingHorizontal: 20, paddingTop: 14 }}><LiveShareCard o={o} /></View>
     </Screen>

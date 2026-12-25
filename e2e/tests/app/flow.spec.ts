@@ -88,7 +88,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Lieferort').click();
   await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true })).toHaveCount(0);
-  await expect(page.getByText('Übergabe-PIN des Kunden eingeben')).toBeVisible();
+  await expect(page.getByText('Übergabe-Code des Kunden eingeben')).toBeVisible();
   await back(page);
   await logout(page);
 

@@ -13,7 +13,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await register(page, 'company', { first: 'Uwe', last: 'Unternehmer', email: firma, phone: '0151 33334444', company: 'Team Transporte GmbH' });
   await onboardCompany(page);
   await profile(page);
-  await btn(page, 'Team verwalten').click();
+  await btn(page, /^Team/).click();
   await expect(page.getByText('Dein Team').filter({ visible: true })).toBeVisible();
   await fill(page, 'Name des Kuriers', 'Mia Muster');
   await btn(page, 'Einladungscode erstellen').click();
@@ -27,7 +27,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await register(page, 'driver', { first: 'Mia', last: 'Muster', email: mia, phone: '0151 55556666' });
   await onboardDriver(page);
   await profile(page);
-  await btn(page, 'Einladungscode eingeben').click();
+  await btn(page, /^Für ein Unternehmen fahren/).click();
   await fill(page, 'Einladungscode', code);
   await btn(page, 'Team beitreten').click();
   await expect(page.getByText('Du fährst für Team Transporte GmbH').filter({ visible: true }).first()).toBeVisible();
@@ -67,7 +67,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await login(page, firma);
   await profile(page);
   await expect(page.getByText('1 Kurier im Team').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Team verwalten').click();
+  await btn(page, /^Team/).click();
   await expect(page.getByText('Einsatzbereit', { exact: true }).filter({ visible: true })).toBeVisible();
   await btn(page, /Kurier für „Teamschrank“/).click();
   await btn(page, 'Mia Muster').click();

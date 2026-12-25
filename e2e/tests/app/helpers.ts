@@ -290,7 +290,7 @@ export async function home(page: Page) {
 export async function sell(page: Page, label: 'Artikel verkaufen' | 'Gesuch aufgeben' = 'Artikel verkaufen') {
   const direct = page.getByRole('button', { name: label === 'Gesuch aufgeben' ? /Gesuch aufgeben$/ : label, exact: label !== 'Gesuch aufgeben' }).filter({ visible: true });
   if (await direct.count()) { await direct.last().click(); return; }
-  await btn(page, /^Anfragen:/).click();
+  await page.getByRole('tab', { name: /^Anfragen:/ }).filter({ visible: true }).last().click();
   await page.getByRole('button', { name: label, exact: true }).filter({ visible: true }).last().click();
 }
 

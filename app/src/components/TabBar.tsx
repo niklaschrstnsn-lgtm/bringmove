@@ -1,7 +1,7 @@
 /* Tab-Leiste.
  * Kunden: Start · Aufträge · „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
  * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
- * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz/Dienstleistungen „Bald“).
+ * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz nur, wenn er läuft).
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
  * Geschäfte (Laden-Konto): Start · Artikel · Reservierungen · Nachrichten · Mein Laden (app/shop).
  * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
@@ -10,7 +10,6 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { C, easy } from '@/lib/theme';
-import { Soon } from './Soon';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { MAX_W, Sheet, T } from './ui';
 import { useSession } from '@/lib/session';
@@ -58,7 +57,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
     <>
     <View style={{ paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
     {/* am Computer so breit wie der Inhalt (MAX_W), nicht über den ganzen Bildschirm verteilt */}
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
+    <View accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
         const color = off ? C.disabled : on ? C.iconBlue : C.iconGrey;
@@ -66,7 +65,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
           const idle = role === 'driver' && midIdle && !on;
           const c = off ? C.disabled : on ? C.iconBlue : idle ? C.greyText : C.iconGrey;
           return (
-            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 2 }} accessibilityRole="button" accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
+            <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 2 }} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: off }} aria-selected={on} accessibilityLabel={role === 'customer' ? (market ? 'Anfragen: Transport oder Verkauf' : 'Anfragen: Transport und mehr') : it.label.replace('\n', ' ')}>
               <View style={{ height: 28, justifyContent: 'center' }}><Icon name={it.icon} size={25} color={c} strokeWidth={1.8} /></View>
               <T w={on ? 'semibold' : 'medium'} size={12} color={c} numberOfLines={1}>{it.label}</T>
             </Pressable>
@@ -92,8 +91,6 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
         <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
       </>}
       <Choice icon="car" title="Kurier-Angebote durchstöbern" text="Preise von Kurieren direkt buchen oder anschreiben." onPress={() => choose('/listings')} />
-      {!market && <Choice icon="tag" title="Marktplatz" text="Gebrauchtes kaufen und verkaufen – auf Wunsch mit Lieferung." soon />}
-      <Choice icon="wrench" title="Dienstleistung buchen" text="Montage, Reinigung, Alltagshilfe." soon />
     </Sheet>
     </>
   );
@@ -103,7 +100,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
 function EasyBar({ state, navigateToTab, unread, bottom }: Pick<Props, 'state' | 'navigateToTab'> & { unread?: number; bottom: number }) {
   const at = state.routes[state.index]?.name, active = ['discover', 'messages', 'orders'].includes(at) ? at : 'index';
   const items: { name: string; label: string; icon: IconName }[] = [{ name: 'index', label: 'Start', icon: 'home' }, { name: 'discover', label: 'Entdecken', icon: 'search' }, { name: 'messages', label: 'Nachrichten', icon: 'msg' }, { name: 'orders', label: 'Meine Aufträge', icon: 'user' }];
-  return <View style={{ paddingTop: 6, paddingHorizontal: 4, paddingBottom: Math.max(bottom, 8) + 2, backgroundColor: C.page, borderTopWidth: 1, borderTopColor: C.line }}><View style={{ flexDirection: 'row', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
+  return <View style={{ paddingTop: 6, paddingHorizontal: 4, paddingBottom: Math.max(bottom, 8) + 2, backgroundColor: C.page, borderTopWidth: 1, borderTopColor: C.line }}><View accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={{ flexDirection: 'row', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
     {items.map(it => { const on = active === it.name, n = it.name === 'messages' ? unread : 0;
       return <Pressable key={it.name} onPress={() => { const r = state.routes.find(x => x.name === it.name); if (r && at !== it.name) navigateToTab(r.key); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={it.label + (n ? `, ${n} neu` : '')}
         style={{ flexGrow: 1, flexBasis: 0, minWidth: it.name === 'orders' ? 104 : 0, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, backgroundColor: on ? C.soft : 'transparent' }}>
@@ -112,15 +109,8 @@ function EasyBar({ state, navigateToTab, unread, bottom }: Pick<Props, 'state' |
         <T w={on ? 'bold' : 'semibold'} size={11.5} color={C.navy} numberOfLines={1}>{it.label}</T></Pressable>; })}</View></View>;
 }
 
-function Choice({ icon, title, text, main, soon, onPress }: { icon: IconName; title: string; text: string; main?: boolean; soon?: boolean; onPress?: () => void }) {
+function Choice({ icon, title, text, main, onPress }: { icon: IconName; title: string; text: string; main?: boolean; onPress: () => void }) {
   const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line };
-  if (soon) return (
-    <View accessibilityLabel={`${title} – bald verfügbar`} style={row}>
-      <Icon name={icon} size={22} color={C.greyText} />
-      <View style={{ flex: 1 }}><T w="semibold" size={15.5} color={C.greyText}>{title}</T><T size={13.5} color={C.greyText}>{text}</T></View>
-      <Soon />
-    </View>
-  );
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [row, pressed && { opacity: 0.7 }]}>
       <Glyph name={icon} size={main ? 30 : 24} />

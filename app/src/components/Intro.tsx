@@ -6,7 +6,7 @@
  * Ein einziger Fortschrittswert (0 … DURATION ms) steuert alles – läuft gleich auf Web, iOS und Android.
  */
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { LOGO, LOGO_RATIO } from './Start';
 import { useReducedMotion } from './anim';
@@ -23,6 +23,14 @@ const phase = (t: number, [a, b]: readonly [number, number]) => clamp((t - a) / 
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
 /** Feder: überschießt kurz und pendelt sich ein */
 const spring = (p: number) => (p >= 1 ? 1 : 1 - Math.exp(-6 * p) * Math.cos(9 * p));
+
+/** Im Browser nur beim ersten Start auf diesem Gerät: Bei jedem Neuladen verdeckte das Logo sonst 2 bis 3 Sekunden lang die fertige Seite
+ *  (App-Test 25.12.2026). In den Apps bleibt es beim Start, dort wird nicht neu geladen. */
+const SEEN = 'bringmove.intro';
+export function introNeeded() {
+  if (Platform.OS !== 'web') return true;
+  try { if (localStorage.getItem(SEEN)) return false; localStorage.setItem(SEEN, '1'); return true; } catch { return false; }
+}
 
 export function Intro({ onDone }: { onDone: () => void }) {
   const reduced = useReducedMotion();

@@ -1,6 +1,6 @@
 /* BringMove UI-Bausteine */
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
+import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
@@ -28,7 +28,7 @@ type ViewRef = ComponentRef<typeof View>;
 type ErrorSpot = { view: RefObject<ViewRef | null>; above: number };
 const ErrorSpots = createContext<RefObject<Set<ErrorSpot>> | null>(null);
 /** above = so viel Platz bleibt über der Stelle sichtbar (Beschriftung oder die Auswahl, zu der die Meldung gehört) */
-function useErrorSpot(on: boolean, above: number) {
+export function useErrorSpot(on: boolean, above: number) {
   const spots = useContext(ErrorSpots), view = useRef<ViewRef>(null);
   useEffect(() => {
     if (!on || !spots) return;
@@ -311,10 +311,12 @@ export function RadioList<V extends string>({ options, value, onChange }: { opti
 }
 /** Auswahl als Kacheln, zwei je Reihe; Gewähltes mit blauem Rand und Haken */
 export function TileChoice<V extends string>({ options, value, onChange, small }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void; small?: boolean }) {
+  const narrow = useWindowDimensions().width < 350; // sehr schmale Handys: Symbol über dem Text, damit „Mehrere Gegenstände“ in die Kachel passt
+  const stack = narrow && !small;
   return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
-      style={[st.row, { gap: 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: easy.on ? 9 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
-      <View style={{ width: small ? 24 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={easy.on ? 13 : 14.5} color={C.navy} style={{ flex: 1, lineHeight: 18 }}>{o.label}</T>
+      style={[st.row, stack && { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }, { gap: stack ? 4 : narrow ? 6 : 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: narrow ? 8 : easy.on ? 9 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
+      <View style={{ width: small ? 24 : stack ? undefined : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={narrow || easy.on ? 13 : 14.5} color={C.navy} style={[!stack && { flex: 1 }, { lineHeight: 18 }]}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {

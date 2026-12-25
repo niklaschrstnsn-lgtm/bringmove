@@ -12,6 +12,8 @@ export type Details = {
   pickupAccess?: string; dropAccess?: string; dropContactName?: string; dropContactPhone?: string;
 };
 export const FURNITURE = ['Sofa', 'Schrank', 'Bett', 'Tisch', 'Stuhl', 'Kommode', 'Regal', 'Küche', 'Sonstige Möbel'];
+/** Größe, die zum Möbelstück passt (Vorschlag; „Sonstige Möbel“ wählt der Kunde selbst) */
+export const FURNITURE_SIZE: Record<string, 'M' | 'L'> = { Sofa: 'L', Schrank: 'L', Bett: 'L', Küche: 'L', Tisch: 'M', Stuhl: 'M', Kommode: 'M', Regal: 'M' };
 export const PICKUP_PLACES: Record<string, string> = { flat: 'Aus der Wohnung', curb: 'Vor dem Gebäude', shop: 'Aus einem Geschäft', storage: 'Aus einem Lager' };
 export const DROP_PLACES: Record<string, string> = { door: 'Bis zur Haustür', flat: 'In die Wohnung', other: 'Anderer Übergabeort' };
 

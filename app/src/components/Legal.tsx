@@ -82,7 +82,7 @@ export function PayoutBreakdown({ price, payment }: { price: number; /** direkte
       <Line label={`Provision BringMove (${commissionPercent} %)`} value={`− ${money(fee)}`} />
       <View style={{ height: 1, backgroundColor: C.line }} />
       <Line label="Du bekommst" value={money(net)} strong />
-      <T size={12.5} color={C.muted}>Der Auftraggeber zahlt beim Buchen über BringMove. Freigabe nach dem Übergabe-PIN. Trinkgeld bekommst du ohne Abzug.</T>
+      <T size={12.5} color={C.muted}>Der Auftraggeber zahlt beim Buchen über BringMove. Freigabe nach dem Übergabe-Code. Trinkgeld bekommst du ohne Abzug.</T>
       <TestPay courier />
     </View>
   );

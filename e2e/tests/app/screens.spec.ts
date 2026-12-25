@@ -12,7 +12,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await verifyCustomer(page);
 
   // Plus in der Leiste: Auswahl Transport oder Verkauf
-  await btn(page, /^Anfragen:/).click();
+  await page.getByRole('tab', { name: /^Anfragen:/ }).filter({ visible: true }).last().click();
   await expect(page.getByText('Was möchtest du machen?').filter({ visible: true })).toBeVisible();
   await btn(page, 'Transport anfragen').click();
   await expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
@@ -88,7 +88,7 @@ test('Fahrer: Einnahmen, Fahrzeug, Einsatzgebiet', async ({ page }) => {
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('fahrer'), phone: '0151 11112222' });
   await onboardDriver(page);
   await tab(page, 'Profil');
-  for (const [row, expectText] of [['Meine Einnahmen', /8 % Provision vom Lieferpreis gehen an BringMove/], ['Bearbeiten', /Kennzeichen/], ['Kein fester Standort', /Umkreis/], ['Live-Standort & Datenschutz', /wird gerade nicht geteilt/]] as const) {
+  for (const [row, expectText] of [['Meine Einnahmen', /8 % Provision vom Lieferpreis gehen an BringMove/], ['Fahrzeug', /Kennzeichen/], ['Einsatzgebiet', /Umkreis/], ['Live-Standort & Datenschutz', /wird gerade nicht geteilt/]] as const) {
     await tap(page, row);
     await expect(page.getByText(expectText).filter({ visible: true }).first()).toBeVisible();
     await back(page);

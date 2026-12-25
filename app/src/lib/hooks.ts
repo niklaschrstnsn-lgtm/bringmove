@@ -3,12 +3,24 @@ import { useQuery } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { get, uploadPhoto, ApiError, type Order, type Offer } from './api';
 import { renderPhoto, NO_EDIT } from './photos';
-import { refreshAll, useSession } from './session';
+import { queryClient, refreshAll, useSession } from './session';
 
 export const useOrders = (scope: 'active' | 'past' | 'all' = 'all', enabled = true) =>
   useQuery({ queryKey: ['orders', scope], queryFn: () => get<Order[]>(`/orders${scope === 'all' ? '' : `?scope=${scope}`}`), enabled, refetchInterval: 5000 });
 export const useOrder = (id?: string) => useQuery({ queryKey: ['order', id], queryFn: () => get<Order>(`/orders/${id}`), enabled: !!id, refetchInterval: 4000 });
 export const useOffers = (id?: string) => useQuery({ queryKey: ['offers', id], queryFn: () => get<Offer[]>(`/orders/${id}/offers`), enabled: !!id, refetchInterval: 5000 });
+
+/** Antwortet der Server mit dem Auftrag, zeigen die Seiten ihn sofort – ohne ihn noch einmal zu laden */
+function showNow(r: unknown) {
+  const o = r as Order | null | undefined;
+  if (!o || typeof o !== 'object' || !o.id || !o.status || !o.pickup || !o.window) return;
+  queryClient.setQueryData(['order', o.id], o);
+  queryClient.setQueryData(['ride'], (x: { ride: Order | null } | undefined) => (x?.ride?.id === o.id && o.status !== 'delivered' ? { ...x, ride: o } : x));
+}
+/** So lange darf das Neuladen einen Knopf höchstens aufhalten (App-Test 25.12.2026: „Abholung bestätigen“ lud mehrere Sekunden,
+ *  weil auf jede geöffnete Abfrage gewartet wurde). Danach läuft es im Hintergrund weiter. */
+const REFRESH_WAIT = 500;
+const refreshBriefly = () => Promise.race([refreshAll(), new Promise(done => setTimeout(done, REFRESH_WAIT))]);
 
 /** Führt eine API-Aktion aus, zeigt Fehler als Toast und lädt danach alle Daten neu */
 export function useAction() {
@@ -17,7 +29,7 @@ export function useAction() {
   const [error, setError] = useState<string | null>(null);
   async function run<T>(fn: () => Promise<T>, success?: { title: string; text?: string }): Promise<T | undefined> {
     setBusy(true); setError(null);
-    try { const r = await fn(); await refreshAll(); if (success) showToast(success); return r; }
+    try { const r = await fn(); showNow(r); await refreshBriefly(); if (success) showToast(success); return r; }
     catch (e) { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; setError(msg); if (!(e instanceof ApiError) || e.status !== 400) showToast({ title: msg }); return undefined; }
     finally { setBusy(false); }
   }

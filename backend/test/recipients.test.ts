@@ -77,7 +77,7 @@ test('Geschäfte → Kunden: nur freigegebene Händler, Empfänger prüfen, E-Ma
   assert.deepEqual(r.body.recipient, { name: 'Paula Empfänger', email: 'paula@example.de', notifiedAt: null });
   assert.deepEqual(mails('paula@example.de'), [], 'vor der Buchung keine E-Mail');
 
-  // Kurier bietet an, Geschäft bucht → Empfänger bekommt E-Mail mit Liefercode und Link
+  // Kurier bietet an, Geschäft bucht → Empfänger bekommt E-Mail mit Übergabe-Code und Link
   const d = await verifiedDriver('laden@fahrer.de', 'Lars');
   await call('POST', '/driver/online', d.token, { online: true });
   const before = (await call('GET', `/orders/${oid}`, d.token)).body;

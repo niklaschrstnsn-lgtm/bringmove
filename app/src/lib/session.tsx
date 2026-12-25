@@ -1,4 +1,5 @@
 /* Anmeldung, aktueller Nutzer, Toasts, Gast-Entwurf, Push-Registrierung */
+import { deviceName } from './device';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { QueryClient, useQuery } from '@tanstack/react-query';
@@ -122,7 +123,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const webPushKey = useWebPushKey();
   useEffect(() => { if (token) void refreshWebPush(webPushKey); }, [token, webPushKey]);
 
-  const device = `${Device.modelName ?? (Platform.OS === 'web' ? 'Browser' : Platform.OS)} · ${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Web'}`;
+  const [device] = useState(deviceName);
   const finish = async (res: { token: string; user: Me }) => { await setToken(res.token); queryClient.clear(); queryClient.setQueryData(['me'], res.user); setTok(res.token); return res.user; };
   const login = useCallback((email: string, password: string) => api<{ token: string; user: Me }>('POST', '/auth/login', { email, password, device }).then(finish), [device]);
   const register = useCallback((data: Record<string, any>) => api<{ token: string; user: Me }>('POST', '/auth/register', { ...data, device }).then(finish), [device]);
@@ -130,7 +131,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const apple = useCallback((credential: string, data: Record<string, any> = {}) => api<any>('POST', '/auth/apple', { ...data, credential, device }).then(r => r.token ? finish(r) : r), [device]);
   const switchProfile = useCallback((to: 'customer' | 'driver') => post<{ token: string; user: Me }>('/me/profile', { profile: to }).then(finish), []);
   useEffect(() => { changeProfile = switchProfile; return () => { changeProfile = null; }; }, [switchProfile]);
-  const logout = useCallback(async () => { await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); queryClient.clear(); }, []);
+  const logout = useCallback(async () => { await disableWebPush().catch(() => {}); try { await post('/auth/logout'); } catch {} await setToken(null); setTok(null); setToast(null); queryClient.clear(); }, []); // Hinweis des alten Kontos nicht beim nächsten zeigen
   const showToast = useCallback((t: Exclude<Toast, null>) => { setToast(t); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -187,7 +188,7 @@ export function useNotificationToasts() {
     const fresh = !!s && (me.unreadNotifications > s.notes || me.unreadMessages > s.msgs);
     if (fresh) void ping();
     if (fresh && !QUIET.test(path)) {
-      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && targetOf(n.link) !== path && !(POPUP_TYPES.includes(n.type) && !popupQuiet(path))) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
+      get<any[]>('/notifications').then(list => { const n = list.find(x => !x.read); if (n && seen.current?.id === me.id && targetOf(n.link) !== path && !(POPUP_TYPES.includes(n.type) && !popupQuiet(path))) showToast({ title: n.title, text: n.body, link: () => { post(`/notifications/${n.id}/read`); linkTo(n.link); } }); }).catch(() => {});
     }
     seen.current = { id: me.id, notes: me.unreadNotifications, msgs: me.unreadMessages };
   }, [me, path, showToast]);

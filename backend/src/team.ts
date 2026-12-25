@@ -90,7 +90,7 @@ export function revokeInvite(companyId: string, c: string) {
 export function joinCompany(uid: string, b: Record<string, any>) {
   const c = str(b, 'code', { min: 6, max: 12 }).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const inv = one('SELECT * FROM company_invites WHERE code = ? AND used_at IS NULL AND revoked_at IS NULL', c) ?? fail(404, 'invite_invalid', 'Dieser Einladungscode ist ungültig oder wurde schon benutzt.');
-  const d = one('SELECT account_type, company_id FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Nur Fahrerkonten können einem Unternehmen beitreten.');
+  const d = one('SELECT account_type, company_id FROM drivers WHERE user_id = ?', uid) ?? fail(403, 'forbidden', 'Nur Kurierkonten können einem Unternehmen beitreten.');
   if (d!.account_type === 'company') fail(409, 'is_company', 'Ein Unternehmenskonto kann keinem anderen Unternehmen beitreten.');
   if (d!.account_type === 'employee') fail(409, 'already_member', 'Du fährst schon für ein Unternehmen.');
   if (one(`SELECT 1 FROM orders WHERE driver_id = ? AND status IN ${RIDE}`, uid)) fail(409, 'active_ride', 'Schließe zuerst deine laufenden Lieferfahrten ab.');
