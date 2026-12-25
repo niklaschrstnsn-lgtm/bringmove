@@ -6,8 +6,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, Field, LinkBtn, Loading, Screen, Segmented, T, Toggle } from '@/components/ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { ItemGrid } from '@/components/ItemCard';
+import { Gallery } from '@/components/Gallery';
 import { C } from '@/lib/theme';
-import { useSession } from '@/lib/session';
+import { queryClient, useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { get, post, storage, type MarketCard, type MarketQuery, type SavedSearch } from '@/lib/api';
 import { setMarketPlace, useMarketMeta, useMarketPlace } from '@/lib/market';
@@ -142,7 +143,7 @@ export default function Market({ tab }: { tab?: boolean }) {
           <Pressable onPress={() => router.push('/market/searches')} accessibilityRole="button" accessibilityLabel="Meine Suchaufträge" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={24} /></Pressable>
           <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
         </> : undefined} />}
-      onRefresh={() => list.refetch()} refreshing={list.isRefetching}
+      onRefresh={() => { void queryClient.invalidateQueries({ queryKey: ['market-gallery'] }); return list.refetch(); }} refreshing={list.isRefetching}
       footer={ownSell ? <Button label="Artikel verkaufen" onPress={() => sell()} /> : undefined}>
       {focused && !text && recent.length > 0 && <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={15} color={C.navy}>Zuletzt gesucht</T><LinkBtn label="Löschen" size={14} color={C.muted} onPress={clearRecent} /></View>
@@ -176,6 +177,7 @@ export default function Market({ tab }: { tab?: boolean }) {
         {meta.data?.categories.map(c => <CatTile key={c.id} label={CAT_SHORT[c.id] ?? c.name} icon={CAT_ICON[c.id] ?? 'box'} on={cat === c.id} onPress={() => setCat(cat === c.id ? '' : c.id)} />)}
         <View style={{ width: 14 }} />
       </ScrollView>
+      {!filtered && !more && <Gallery />}
       {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
         <T w="bold" size={15} color={C.navy}>Sortieren</T>
         <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />

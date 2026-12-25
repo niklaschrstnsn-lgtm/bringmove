@@ -17,7 +17,7 @@ import { useMarketMeta } from '@/lib/market';
 import { Impressum, SellerTypeNote } from '@/components/BusinessInfo';
 
 type SheetKind = 'buy' | 'offer' | 'report' | 'sold' | 'delete' | 'promote' | null;
-type PromoKind = 'bump' | 'highlight' | 'top';
+type PromoKind = 'bump' | 'highlight' | 'top' | 'gallery';
 
 function Gallery({ images, title }: { images: string[]; title: string }) {
   const { width } = useWindowDimensions(); const w = Math.min(width, MAX_W);
@@ -91,7 +91,7 @@ export default function ItemScreen() {
   const decide = (f: MarketOffer, a: 'accept' | 'decline') => { void run(() => post(`/market/offers/${f.id}/${a}`), { title: a === 'accept' ? 'Preisvorschlag angenommen' : 'Preisvorschlag abgelehnt' }).then(() => q.refetch()); };
   const markSold = async () => { if (await run(() => post(`/market/items/${i.id}/sold`), { title: 'Als verkauft markiert' })) { setSheet(null); void q.refetch(); } };
   const remove = async () => { if (await run(() => del(`/market/items/${i.id}`), { title: 'Inserat gelöscht' })) { setSheet(null); router.back(); } };
-  const promote = async () => { const r = await run(() => post<{ until: number | null }>(`/market/items/${i.id}/promote`, { kind: promo, confirm: true }), { title: promo === 'bump' ? 'Anzeige hochgeschoben' : promo === 'top' ? 'Top-Anzeige gebucht' : 'Anzeige hervorgehoben', text: 'Testzahlung – es wurde kein echtes Geld abgebucht.' }); if (r) { setSheet(null); closeBoost(); void q.refetch(); } };
+  const promote = async () => { const r = await run(() => post<{ until: number | null }>(`/market/items/${i.id}/promote`, { kind: promo, confirm: true }), { title: promo === 'bump' ? 'Anzeige hochgeschoben' : promo === 'top' ? 'Top-Anzeige gebucht' : promo === 'gallery' ? 'Galerie gebucht' : 'Anzeige hervorgehoben', text: 'Testzahlung – es wurde kein echtes Geld abgebucht.' }); if (r) { setSheet(null); closeBoost(); void q.refetch(); } };
   const closeBoost = () => { setBoost(false); router.setParams({ boost: undefined }); };
   const pkg = meta.data?.promotions.find(p => p.id === promo);
   const wanted = i.kind === 'wanted';
@@ -158,13 +158,14 @@ export default function ItemScreen() {
       {i.mine && i.promotion && i.status === 'active' && (!!meta.data?.promotions.length || !!i.promotion.history.length) && <Card padded style={{ gap: 6 }}>
         <T w="bold" size={17} color={C.navy}>Mehr Leute erreichen</T>
         <T size={13} color={C.muted}>Testmodus: Es wird kein echtes Geld abgebucht.</T>
+        {i.promotion.galleryUntil && <T size={13.5} color={C.green}>In der Galerie bis {dmy(i.promotion.galleryUntil)}</T>}
         {i.promotion.topUntil && <T size={13.5} color={C.green}>Top-Anzeige bis {dmy(i.promotion.topUntil)}</T>}
         {i.promotion.highlightUntil && <T size={13.5} color={C.green}>Hervorgehoben bis {dmy(i.promotion.highlightUntil)}</T>}
         {(meta.data?.promotions ?? []).map(p => {
           const blocked = p.id === 'bump' && !!i.promotion?.nextBumpAt;
           return <Pressable key={p.id} onPress={() => { setPromo(p.id); open('promote'); }} disabled={blocked} accessibilityRole="button" accessibilityLabel={`${p.label} für ${money(p.price)}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: blocked ? 0.5 : 1 }}>
-            <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : 'eye'} size={20} color={C.blue} />
+            <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : p.id === 'gallery' ? 'image' : 'eye'} size={20} color={C.blue} />
             <View style={{ flex: 1 }}><T w="semibold">{p.label} · {money(p.price)}</T><T size={13} color={C.muted}>{blocked ? 'Wieder möglich ab morgen.' : p.text}</T></View>
             <Icon name="right" size={18} />
           </Pressable>;
@@ -229,7 +230,7 @@ export default function ItemScreen() {
         {(meta.data?.promotions ?? []).map(p => { const on = promo === p.id;
           return <Pressable key={p.id} onPress={() => setPromo(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${p.label} für ${money(p.price)}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : '#fff' }}>
-            <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : 'eye'} size={22} color={C.blue} />
+            <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : p.id === 'gallery' ? 'image' : 'eye'} size={22} color={C.blue} />
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T w="bold" color={C.navy} style={{ flex: 1 }}>{p.label}</T><T w="bold" color={C.navy}>{money(p.price)}</T></View>
               <T size={13} color={C.muted}>{p.text}</T>

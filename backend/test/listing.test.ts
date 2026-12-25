@@ -23,7 +23,7 @@ const item = (i: number, over: Record<string, any> = {}) => ({ title: 'Sofa, gra
 test('Angaben je Kategorie, Anzahl, Tausch, Gewicht: prüfen, anzeigen, durchsuchen', async () => {
   const meta = (await call('GET', '/market/meta')).body;
   assert.ok(meta.attributes.moebel.some((a: any) => a.key === 'width'));
-  assert.deepEqual(meta.promotions.map((p: any) => [p.id, p.price]), [['bump', 1.99], ['highlight', 2.99], ['top', 4.99]]);
+  assert.deepEqual(meta.promotions.map((p: any) => [p.id, p.price]), [['bump', 1.99], ['highlight', 2.99], ['top', 4.99], ['gallery', 7.99]]);
   assert.equal((await call('POST', '/market/items', k, item(0, { attrs: { width: 5000 } }))).status, 400, 'Maß zu groß');
   assert.equal((await call('POST', '/market/items', k, item(0, { quantity: 0 }))).status, 400);
   assert.equal((await call('POST', '/market/items', k, item(0, { weight: 'tonnen' }))).status, 400);
@@ -147,4 +147,13 @@ test('Werbung: höchstens 3 Top-Anzeigen oben (wechselnd), Beleg, Erinnerung, an
   assert.equal(one('SELECT status FROM item_promotions WHERE item_id = ?', ids[2])!.status, 'captured');
   const pr = (await call('GET', '/staff/market/promotions', st)).body;
   assert.ok(pr.items.some((x: any) => x.refunded > 0));
+});
+
+test('Galerie: nur gebuchte Inserate mit Foto, wechselnde Reihenfolge, Ende', async () => {
+  const { GALLERY_MAX, pickTops } = await import('../src/market.ts');
+  const list = async () => (await call('GET', '/market/gallery')).body.items as any[]; assert.deepEqual(await list(), []);
+  const a = one(`SELECT id, seller_id FROM items WHERE status = 'active' AND deleted_at IS NULL AND expires_at > ? LIMIT 1`, now())!; run('UPDATE items SET gallery_until = ? WHERE id = ?', now() + 1000_000, a.id);
+  const g = await list(); assert.deepEqual(g.map(i => i.id), one('SELECT 1 FROM item_images WHERE item_id = ?', a.id) ? [a.id] : []);
+  run('UPDATE items SET gallery_until = ? WHERE id = ?', now() - 1, a.id); assert.deepEqual(await list(), []);
+  const many = Array.from({ length: 14 }, (_, i) => ({ id: 'x' + i })), h = 3600_000; assert.equal(pickTops(many, 0, GALLERY_MAX).length, 10); assert.equal(new Set([0, 1].flatMap(k => pickTops(many, k * h, GALLERY_MAX).map(x => x.id))).size, 14); // nach zwei Stunden war jeder dran
 });
