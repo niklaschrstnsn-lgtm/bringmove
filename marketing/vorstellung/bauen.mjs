@@ -1,9 +1,11 @@
 /* Baut das Vorstellungsvideo aus film.html: jedes Einzelbild kommt aus dem Browser, ffmpeg macht daraus MP4 mit der Sprecherstimme (stimme.mp3).
  * Neue Stimme: Text steht in SPRECHERTEXT.md; danach die Zeiten in film.html anpassen.
  * Vorher App-Bilder aufnehmen: cd e2e && npx playwright test -c werbung.config.ts
- * Start: node marketing/vorstellung/bauen.mjs quer|hoch [--probe]   → marketing/werbevideo/export/ (nicht im Repo) */
+ * Hintergrundmusik: MUSIK=Datei.mp3 (nicht im Repo, gehört dem Eigentümer). Sie wird leiser, solange gesprochen wird.
+ * Start: node marketing/vorstellung/bauen.mjs quer|hoch [--probe]   → marketing/werbevideo/export/ (nicht im Repo)
+ * Nur den Ton der fertigen Website-Videos neu mischen, Bild unverändert: MUSIK=… node marketing/vorstellung/bauen.mjs quer|hoch --ton */
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +13,16 @@ const { chromium } = createRequire(new URL('../../e2e/', import.meta.url))('@pla
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)), IMG = ROOT + 'website/src/assets/img/', PHOTOS = process.env.FOTOS || IMG + 'photos/';
 const form = process.argv[2] === 'hoch' ? 'hoch' : 'quer', probe = process.argv.includes('--probe'), FPS = 30, PARTS = 4;
 const [width, height] = form === 'hoch' ? [1080, 1920] : [1920, 1080];
+// Ton: Stimme ab 0,5 s, darunter leise die Musik (weicher Anfang und Schluss)
+const STIMME = ROOT + 'marketing/vorstellung/stimme.mp3', MUSIK = process.env.MUSIK, tonIn = ['-i', STIMME, ...(MUSIK ? ['-i', MUSIK] : [])];
+const ton = dauer => { const voice = '[1:a]adelay=500:all=1,loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=channel_layouts=stereo,apad';
+  return !MUSIK ? `${voice}[t]` : `${voice},asplit[v][k];[2:a]aresample=48000,aformat=channel_layouts=stereo,volume=-8dB,afade=t=in:d=0.6,afade=t=out:st=${(dauer - 2).toFixed(2)}:d=2,apad[m];`
+    + '[m][k]sidechaincompress=threshold=0.02:ratio=3:attack=60:release=450[l];[v][l]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.84:level=false[t]'; };
+if (process.argv.includes('--ton')) {
+  const file = ROOT + `website/src/assets/video/bringmove-${form}.mp4`, neu = file.replace('.mp4', '.neu.mp4'), dauer = +execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=duration', '-of', 'csv=p=0', file]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, ...tonIn, '-filter_complex', ton(dauer), '-map', '0:v', '-map', '[t]', '-t', String(dauer), '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-movflags', '+faststart', neu]);
+  renameSync(neu, file); console.log(form, 'Ton neu', MUSIK ? 'mit Musik' : 'ohne Musik'); process.exit(0);
+}
 const OUT = ROOT + 'marketing/werbevideo/export/', TMP = `${OUT}bilder-${form}/`; rmSync(TMP, { recursive: true, force: true }); mkdirSync(TMP, { recursive: true }); mkdirSync(OUT + 'web/', { recursive: true });
 const CLIPS = TMP + 'clips/', DIRS = { '/f/': ROOT + 'website/src/assets/fonts/', '/i/': IMG, '/p/': PHOTOS, '/s/': ROOT + 'marketing/screenshots/', '/e/': ROOT + 'marketing/vorstellung/ebenen/', '/c/': CLIPS };
 // Filmszenen in Einzelbilder zerlegen
@@ -25,11 +37,11 @@ if (probe) { // ein Bild je Szene zum Ansehen
 } else {
   await first.close();
   await Promise.all(Array.from({ length: PARTS }, async (_, w) => { const p = await open(); for (let i = Math.ceil(n * w / PARTS); i < Math.ceil(n * (w + 1) / PARTS); i++) { await p.evaluate(t => seek(t), i / FPS); await p.screenshot({ path: `${TMP}${String(i).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 92 }); } }));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', TMP + '%05d.jpg', '-i', ROOT + 'marketing/vorstellung/stimme.mp3',
-    '-filter_complex', '[1:a]adelay=500:all=1,loudnorm=I=-16:TP=-1.5:LRA=9,apad[t]', '-map', '0:v', '-map', '[t]', '-t', String(dauer), '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-c:v', 'libx264', '-crf', '26', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${OUT}bringmove-${form}.mp4`]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', TMP + '%05d.jpg', ...tonIn,
+    '-filter_complex', ton(dauer), '-map', '0:v', '-map', '[t]', '-t', String(dauer), '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-c:v', 'libx264', '-crf', '26', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${OUT}bringmove-${form}.mp4`]);
   // kleinere Fassung für die Website
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${OUT}bringmove-${form}.mp4`, '-vf', form === 'hoch' ? 'scale=720:1280:flags=lanczos' : 'scale=1280:720:flags=lanczos',
-    '-c:v', 'libx264', '-crf', '28', '-preset', 'slower', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', `${OUT}web/bringmove-${form}.mp4`]);
+    '-c:v', 'libx264', '-crf', '28', '-preset', 'slower', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', `${OUT}web/bringmove-${form}.mp4`]);
   rmSync(TMP, { recursive: true });
 }
 console.log(form, dauer.toFixed(1) + ' s', n + ' Bilder'); await br.close(); srv.close();
