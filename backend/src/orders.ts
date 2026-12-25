@@ -348,7 +348,7 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   });
   if (listing) notifyDirectBooking(listing, oid, title, slot);
   // sonst: Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
-  else notifyNearby(getOrder(oid), 'new');
+  else { const notified = notifyNearby(getOrder(oid), 'new'); return { ...getOrder(oid), notified }; } // Zahl für die Suchanimation nach dem Veröffentlichen
   return getOrder(oid);
 }
 

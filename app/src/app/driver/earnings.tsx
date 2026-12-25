@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Check, Chip, ErrorText, Field, HeaderSub, Icon, IconFill, Info, Loading, Screen, SectionHeader, Sheet, Soft, T, Thumb } from '@/components/ui';
 import { CountUp, FadeIn, GrowBar } from '@/components/anim';
-import { C, F } from '@/lib/theme';
+import { C, F, R } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { api, get, post, type Claim, type ClaimStatus, type Earnings, type Payout } from '@/lib/api';
 import { dmy, isoToDmy, money } from '@/lib/format';
@@ -72,7 +72,7 @@ function PayMethodsCard({ value }: { value: PayMethod[] }) {
     {(Object.keys(PAY_METHODS) as PayMethod[]).map(k => <Check key={k} label={PAY_METHODS[k]} on={on.includes(k)} onPress={() => setPick(on.includes(k) ? on.filter(x => x !== k) : [...on, k])} />)}
     {(on.includes('paypal') || on.includes('transfer')) && <T size={13} color={C.muted}>Zeig dem Kunden deine Zahlungsdaten erst bei der Übergabe und warte, bis das Geld da ist.</T>}
     <ErrorText>{error}</ErrorText>
-    {changed && <Button label="Speichern" disabled={!on.length} loading={busy} onPress={async () => { if (await run(() => api('PUT', '/driver/pay-methods', { methods: on }), { title: 'Gespeichert' })) setPick(null); }} />}
+    {changed && <Button label="Speichern" why="Wähle mindestens eine Zahlungsart." disabled={!on.length} loading={busy} onPress={async () => { if (await run(() => api('PUT', '/driver/pay-methods', { methods: on }), { title: 'Gespeichert' })) setPick(null); }} />}
   </Card>;
 }
 
@@ -132,7 +132,7 @@ export default function EarningsScreen() {
     <Screen header={<HeaderSub title="Meine Einnahmen" />} onRefresh={() => q.refetch()}>
       {/* Guthaben */}
       {viaPlatform && <FadeIn>
-        <View style={{ backgroundColor: C.blue, borderRadius: 8, padding: 20, gap: 6, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: C.blue, borderRadius: R.card, padding: 20, gap: 6, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', right: -40, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.08)' }} />
           <View style={{ position: 'absolute', right: 30, bottom: -60, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.06)' }} />
           <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
@@ -141,7 +141,7 @@ export default function EarningsScreen() {
           {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
           {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
           {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
-          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 8, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 13, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
             <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
           {!e.account ? <T size={13} color="#DCE6FF" center>Verbinde zuerst dein Bankkonto.</T>
@@ -169,7 +169,7 @@ export default function EarningsScreen() {
       {/* Konto */}
       {viaPlatform && <FadeIn delay={80}>
         <Card onPress={() => router.push('/driver/payout-account')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
-          <View style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={24} color={C.blue} /></View>
+          <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="card" size={24} color={C.blue} /></View>
           <View style={{ flex: 1 }}>{e.account ? <><T w="bold" color={C.navy}>{e.account.iban}</T><T size={13} color={C.muted}>{e.account.holder}</T></> : <><T w="bold" color={C.navy}>Bankkonto verbinden</T><T size={13} color={C.muted}>Für Auszahlungen per SEPA-Überweisung</T></>}</View>
           {e.account ? <T w="semibold" size={14} color={C.blue}>Ändern</T> : <Icon name="right" size={20} />}
         </Card>
@@ -236,7 +236,7 @@ export default function EarningsScreen() {
       {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
       <Info>{!viaPlatform ? `Gesamt verdient: ${money(e.totalEarned)}. Das Geld bekommst du direkt vom Kunden, BringMove zahlt nichts aus.` : `Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Lieferfahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
 
-      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
+      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} why="Schreib mindestens 10 Zeichen." disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
         <T>{disputeKind === 'objection' ? 'Schreib, warum du mit der Entscheidung nicht einverstanden bist (mind. 10 Zeichen). Der Fall wird dann erneut geprüft.' : 'Schreib, was passiert ist (mind. 10 Zeichen). Unser Team entscheidet erst danach.'}</T>
         <Field label={disputeKind === 'objection' ? 'Dein Widerspruch' : 'Deine Stellungnahme'} value={text} onChangeText={setText} multiline />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

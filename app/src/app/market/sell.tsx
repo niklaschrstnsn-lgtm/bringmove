@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WEIGHTS } from '@/lib/format';
 import { usePlace } from '@/lib/places';
 import { ZipField } from '@/components/ZipField';
-import { useMarketMeta, marketLive } from '@/lib/market';
+import { useMarketMeta, useMarketLive } from '@/lib/market';
 
 type Form = { kind: 'offer' | 'wanted'; title: string; description: string; category: string; condition: string; priceType: MarketPriceType; price: string; zip: string; size: 'S' | 'M' | 'L' | '';
   pickup: boolean; bringmove: boolean; quantity: string; trade: boolean; weight: string; attrs: Record<string, string> };
@@ -25,7 +25,7 @@ const TITLE_MAX = 70;
 
 function PhotoTile({ p, n, onPress }: { p: EditablePhoto; n: number; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Foto ${n + 1} bearbeiten`} style={{ width: 96, height: 96, borderRadius: 8, overflow: 'hidden', backgroundColor: C.soft2 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Foto ${n + 1} bearbeiten`} style={{ width: 96, height: 96, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2 }}>
       <Image source={{ uri: p.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
       {n === 0 && <View style={{ position: 'absolute', left: 6, bottom: 6, backgroundColor: C.blue, borderRadius: 6, paddingHorizontal: 5 }}><T w="semibold" size={11} color="#fff">Titelbild</T></View>}
       <View style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#fff', borderRadius: 8, padding: 4 }}><Icon name="pencil" size={13} /></View>
@@ -57,7 +57,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
   const [draftId, setDraftId] = useState(draft?.id);
   const [savingDraft, setSavingDraft] = useState(false);
   const meta = useMarketMeta();
-  const { run, busy, error } = useAction();
+  const { run, done, busy, error } = useAction();
   const home = me?.homeAddress?.zip;
   const [f, setF] = useState<Form>(() => item
     ? { kind: item.kind, title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType,
@@ -128,7 +128,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       quantity: qty, trade: f.trade, weight: f.weight || null, attrs };
     if (!item || photosChanged) body.imageIds = photos.map(p => p.id).filter(Boolean);
     if (!item && draftId) body.draftId = draftId;
-    const r = await run(() => item ? patch<MarketItem>(`/market/items/${item.id}`, body) : post<MarketItem>('/market/items', body));
+    const r = await run(() => item ? patch<MarketItem>(`/market/items/${item.id}`, body) : post<MarketItem>('/market/items', body), { tick: true });
     if (!r) return;
     if (!item && draftId) void qc.invalidateQueries({ queryKey: ['market-drafts'] });
     showToast(r.status === 'review'
@@ -157,7 +157,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
 
   return (
     <Screen header={<HeaderSub title={item ? 'Inserat bearbeiten' : wanted ? 'Gesuch aufgeben' : 'Artikel verkaufen'} />}
-      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} onPress={save} />
+      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} done={done} onPress={save} />
         {!item && <Button kind="outline" label="Als Entwurf speichern" disabled={uploading > 0 || busy} loading={savingDraft} onPress={saveDraft} />}</View>}>
       <Segmented options={[{ value: 'offer' as const, label: 'Ich biete' }, { value: 'wanted' as const, label: 'Ich suche' }]} value={f.kind} onChange={v => setF(x => ({ ...x, kind: v, priceType: v === 'wanted' && x.priceType === 'free' ? 'negotiable' : x.priceType }))} />
       {wanted && <T size={13} color={C.muted}>Ein Gesuch zeigt anderen, was du suchst. Wer den Artikel hat, schreibt dir eine Nachricht. Foto und Budget sind freiwillig.</T>}
@@ -165,13 +165,13 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       <T w="bold" size={17} color={C.navy}>Fotos ({photos.length}/{MAX_PHOTOS}){wanted ? ' – optional' : ''}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {photos.map((p, n) => <PhotoTile key={(p.id ?? p.uri) + n} p={p} n={n} onPress={() => setEditing(n)} />)}
-        {uploading > 0 && <View style={{ width: 96, height: 96, borderRadius: 8, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Loading /></View>}
+        {uploading > 0 && <View style={{ width: 96, height: 96, borderRadius: 13, backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}><Loading /></View>}
         {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('library')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen"
-          style={{ width: 96, height: 96, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          style={{ width: 96, height: 96, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
           <Icon name="plus" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue} center>Fotos{'\n'}auswählen</T>
         </Pressable>}
         {photos.length + uploading < MAX_PHOTOS && <Pressable onPress={() => addPhotos('camera')} disabled={uploading > 0} accessibilityRole="button" accessibilityLabel="Foto aufnehmen"
-          style={{ width: 96, height: 96, borderRadius: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          style={{ width: 96, height: 96, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
           <Icon name="camera" size={24} color={C.blue} /><T w="semibold" size={12.5} color={C.blue}>Kamera</T>
         </Pressable>}
       </View>
@@ -200,7 +200,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       {!wanted && <ChoiceChips options={[{ value: 'fixed' as const, label: 'Festpreis' }, { value: 'negotiable' as const, label: 'Verhandelbar (VB)' }, { value: 'free' as const, label: 'Zu verschenken' }]} value={f.priceType} onChange={set('priceType')} />}
       {f.priceType !== 'free' && <Field label={wanted ? 'Budget bis (optional)' : 'Preis'} value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" suffix="€" />}
       <Check label={wanted ? 'Tausch möglich – ich biete auch etwas zum Tausch' : 'Tausch möglich'} on={f.trade} onPress={() => set('trade')(!f.trade)} />
-      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos – du erhältst den vollen Preis. Käufer zahlen bar bei der Übergabe oder über BringMove.</T>}
+      {!wanted && <T size={13} color={C.muted}>Verkaufen ist kostenlos – du erhältst den vollen Preis. {meta.data?.payModes?.includes('platform') ? 'Käufer zahlen bar bei der Übergabe oder über BringMove.' : 'Käufer bezahlen dich direkt, zum Beispiel bar bei der Übergabe.'}</T>}
 
       <T w="bold" size={16} color={C.navy}>{wanted ? 'Wo bist du?' : 'Wo steht der Artikel?'}</T>
       <ZipField label="PLZ" icon="pin" value={f.zip} onChange={set('zip')} source="market" />
@@ -222,4 +222,4 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function SellGate() { return marketLive() ? <Sell /> : <MarketSoon />; }
+export default function SellGate() { return useMarketLive() ? <Sell /> : <MarketSoon />; }

@@ -1,4 +1,4 @@
-/* Platzhalter, solange der Marktplatz aus ist (marketLive() in lib/market.ts): nur „Bald verfügbar“ */
+/* Platzhalter, solange der Marktplatz aus ist (useMarketLive() in lib/market.ts): nur „Bald verfügbar“ */
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { Button, Empty, HeaderSub, Screen } from './ui';

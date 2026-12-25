@@ -80,7 +80,7 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
           </G>}
         </Svg>}
       </View>
-      <View style={{ position: 'absolute', right: 10, top: 28, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', right: 10, top: 28, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
         <MapBtn label="Karte vergrößern" text="+" off={z >= MAX} onPress={() => zoom(1)} />
         <View style={{ height: 1, backgroundColor: C.line }} />
         <MapBtn label="Karte verkleinern" text="−" off={z <= MIN} onPress={() => zoom(-1)} />
@@ -99,5 +99,5 @@ const MapBtn = ({ label, text, off, onPress }: { label: string; text: string; of
   <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
     <T w="bold" size={22} color={off ? C.line : C.navy}>{text}</T></Pressable>);
 const MapPill = ({ label, onPress }: { label: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: C.line }}>
+  <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
     <T w="semibold" size={14} color={C.navy}>{label}</T></Pressable>);

@@ -1,12 +1,12 @@
 /* Tab-Leiste.
- * Kunden: Start · Aufträge · „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
- * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
+ * Kunden: Start · Aufträge · „Anfragen“ · Nachrichten · Profil (ohne Community, mit Marktplatz:
+ * Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
  * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz nur, wenn er läuft).
- * Mit Gruppen (useCommunityBar, Vorlage des Eigentümers 25.12.2026): Start · Community · rundes Plus · Nachrichten · Profil. Die Aufträge stehen
- * dann auf der Startseite, im Plus, im Menü und im Profil.
+ * Mit Gruppen (useCommunityBar, Vorlage des Eigentümers 25.12.2026): Start · Community · rundes Plus · Nachrichten · Profil. Aufträge und Marktplatz
+ * stehen dann auf der Startseite, im Plus, im Menü und im Profil.
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
  * Geschäfte (Laden-Konto): Start · Artikel · Reservierungen · Nachrichten · Mein Laden (app/shop).
- * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
+ * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit useMarketLive() statt Nachrichten: Markt). */
 import { useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { MAX_W, Sheet, T } from './ui';
 import { useDesk } from '@/lib/desk';
 import { useSession } from '@/lib/session';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { useCommunityBar } from '@/lib/groups';
 import { CO } from './Community';
 
@@ -30,7 +30,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   const active = !community ? at : at === 'gruppen' ? 'community' : ['community', 'messages', 'profile'].includes(at) ? at : 'index';
   const [pick, setPick] = useState(false);
   const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings' | '/groups/write/neu' | '/customer/orders') => { setPick(false); if (path === '/customer/orders') router.navigate(path); else router.push(path as any); };
-  const market = marketLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
+  const market = useMarketLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
   const deskOn = useDesk();
   if (deskOn && role === 'shop') return null; // am Computer steht das Menü oben (DeskBar)
   if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;

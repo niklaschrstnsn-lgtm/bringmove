@@ -44,7 +44,7 @@ function Editor({ data, onDone }: { data: BusinessOwn; onDone: () => void }) {
     <Field label="AGB (optional)" value={f.terms} onChangeText={set('terms')} multiline />
     <Check on={f.confirm} onPress={() => set('confirm')(!f.confirm)} label="Ich verkaufe gewerblich und meine Angaben sind richtig und vollständig." />
     <ErrorText>{error}</ErrorText>
-    <Button label="Zur Prüfung senden" loading={busy} disabled={!f.confirm} onPress={save} />
+    <Button label="Zur Prüfung senden" loading={busy} why="Setze zuerst den Haken." disabled={!f.confirm} onPress={save} />
   </>;
 }
 

@@ -99,7 +99,7 @@ export default function EasyRequest() {
     try {
       const o = await publishDraft({ ...r, title: r.title.trim(), category, ...(atHome ? { sellerName: r.sellerName || (me.lastName ?? ''), sellerPhone: '', noSellerPhone: true } : {}), helpers: big ? r.helpers : 0, assembly: furniture ? r.assembly : undefined, ...(art === 'abholung' && !atHome ? {} : { kind: 'einzeln' as const }) });
       keepSpoken(me.id, null); await refreshAll();
-      router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id } });
+      router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id, n: String(o.notified ?? '') } });
     } catch (x) {
       if (x instanceof ApiError && x.status === 0) setOffline(true); else showToast({ title: x instanceof ApiError ? x.message : 'Das hat leider nicht geklappt. Bitte versuchen Sie es noch einmal.' });
     } finally { setBusy(false); }
@@ -158,7 +158,7 @@ export default function EasyRequest() {
         <Line icon="cal" label="Wann" value={`${longDay(dayToDate(r.day))}\n${r.slot.replace('–', ' – ')} Uhr`} onPress={() => edit('wann')} />
         <Line icon="msg" label="Hinweis für den Kurier" value={r.notes.trim() || 'Keiner'} action={r.notes.trim() ? 'Ändern' : 'Hinzufügen'} onPress={() => edit('hinweis')} />
       </View>
-      {!!r.photos.length && <View style={{ flexDirection: 'row', gap: 10 }}>{r.photos.map((f, i) => <View key={f.id ?? i} style={{ width: 96, gap: 4 }}><Image source={{ uri: f.local ?? f.url }} style={{ width: 96, height: 84, borderRadius: 8 }} accessibilityLabel={`Foto ${i + 1}`} /><LinkBtn label="Löschen" size={14} onPress={() => set({ photos: r.photos.filter((_, k) => k !== i) })} /></View>)}</View>}
+      {!!r.photos.length && <View style={{ flexDirection: 'row', gap: 10 }}>{r.photos.map((f, i) => <View key={f.id ?? i} style={{ width: 96, gap: 4 }}><Image source={{ uri: f.local ?? f.url }} style={{ width: 96, height: 84, borderRadius: 13 }} accessibilityLabel={`Foto ${i + 1}`} /><LinkBtn label="Löschen" size={14} onPress={() => set({ photos: r.photos.filter((_, k) => k !== i) })} /></View>)}</View>}
       {r.photos.length < 3 && <Button kind="outline" icon="camera" label={r.photos.length ? 'Noch ein Foto hinzufügen' : 'Foto hinzufügen (freiwillig)'} onPress={() => void addPhoto()} />}
       <MintNote title={estimate.data ? `Richtwert: etwa ${money(estimate.data.min / 100)} bis ${money(estimate.data.max / 100)}` : 'Kosten vor Bestätigung'} text={`${estimate.data ? (fees.direct ? 'Nur zur Orientierung, ohne Gebühren. ' : 'Nur zur Orientierung, mit Servicegebühr. ') : ''}Die Kuriere nennen Ihnen ihren Preis. Sie sehen ihn, bevor Sie verbindlich zusagen.`} />
       <Info>Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach Ihrer Bestätigung freigegeben.</Info>

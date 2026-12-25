@@ -22,6 +22,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const [checked, setChecked] = useState<string[]>([]);
   const allChecked = !o.items || o.items.list.every(i => checked.includes(i.id));
   const ok = code.length === len && photos.every(Boolean) && !locked && allChecked;
+  const why = locked ? null : !allChecked ? 'Hake zuerst alle Teile ab.' : code.length !== len ? `Gib den ${len}-stelligen Code ein.` : !photos.every(Boolean) ? 'Mach noch beide Fotos.' : null;
   const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
   // Direkte Zahlung, die bei diesem Schritt fällig ist
   const due = o.directPay?.due === kind && !o.directPay.paid ? o.directPay : null, [ask, setAsk] = useState(false);
@@ -32,8 +33,8 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
     if (r) router.replace(isPick ? '/driver/ride' : `/driver/complete/${o.id}`); else setCode('');
   };
   const tile = (i: number, label: string) => (
-    <Pressable onPress={() => take(i)} accessibilityRole="button" accessibilityLabel={`Foto ${label.replace('\n', ' ')}`} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' }}>
-      {photos[i] ? <><Image source={{ uri: photos[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 10 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></>
+    <Pressable onPress={() => take(i)} accessibilityRole="button" accessibilityLabel={`Foto ${label.replace('\n', ' ')}`} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' }}>
+      {photos[i] ? <><Image source={{ uri: photos[i]!.local }} style={{ width: '100%', height: 110, borderRadius: 16 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></>
         : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}
       <T w="medium" center>{label}</T>
     </Pressable>
@@ -53,7 +54,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
       <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>{tile(0, 'Gegenstand\ngesamt')}{tile(1, 'Zustand / Details')}</View>
       <Info>Bitte nur den Gegenstand fotografieren – keine Personen, Hausnummern oder Kennzeichen.</Info>
-      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} disabled={!ok} loading={busy} onPress={() => (due ? setAsk(true) : void submit())} />
+      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} why={why} disabled={!ok} loading={busy} onPress={() => (due ? setAsk(true) : void submit())} />
       <LinkBtn label={isPick ? 'Abholung nicht möglich?' : 'Übergabe nicht möglich?'} color={C.red} onPress={() => router.push(`/driver/issue/${o.id}`)} />
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
       <Sheet visible={ask} onClose={() => setAsk(false)} title={`Hast du ${money(due?.amount ?? 0)} bekommen?`} actions={<>

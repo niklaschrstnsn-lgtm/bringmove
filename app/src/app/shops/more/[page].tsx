@@ -67,7 +67,7 @@ function Offers({ d }: P) {
     <Field label="Beschreibung (freiwillig)" value={text} onChangeText={setText} multiline />
     <T>Wie lange?</T><ChoiceChips options={[3, 7, 14, 30].map(value => ({ value, label: `${value} Tage` }))} value={days} onChange={setDays} />
     <T size={13} color={C.muted}>Wirbst du mit einem alten, höheren Preis, musst du den niedrigsten Preis der letzten 30 Tage nennen.</T>
-    <ErrorText>{error}</ErrorText><Button label="Aktion zeigen" loading={busy} disabled={title.trim().length < 3 || list.length >= d.limits.offers} onPress={add} />
+    <ErrorText>{error}</ErrorText><Button label="Aktion zeigen" loading={busy} why={list.length >= d.limits.offers ? 'Mehr Aktionen gleichzeitig gehen in deinem Tarif nicht.' : 'Gib der Aktion einen Titel.'} disabled={title.trim().length < 3 || list.length >= d.limits.offers} onPress={add} />
   </>;
 }
 
@@ -79,7 +79,7 @@ function Ads({ d }: P) {
     <T color={C.muted}>Dein Laden steht {a.days} Tage oben in der Ladenliste, sichtbar als „Anzeige“ markiert. Gibt es mehr als drei Anzeigen, wechseln sie sich stündlich ab.</T>
     <T w="semibold" color={C.navy}>{a.until ? `Deine Anzeige läuft bis zum ${dmy(a.until)}.` : `Noch ${a.left} von ${d.limits.ads} Werbeplätzen in 30 Tagen.`}</T>
     {!a.until && a.left > 0 && <><Select label="Artikel dazu zeigen (freiwillig)" value={item} onChange={setItem} options={[{ value: '', label: 'Nur den Laden' }, ...d.shop!.articles.filter(x => !x.paused).map(x => ({ value: x.id, label: x.name }))]} />
-      <ErrorText>{error}</ErrorText><Button label="Werbeplatz jetzt einsetzen" loading={busy} disabled={!d.visible} onPress={() => void run(() => post('/shop/ads', { articleId: item || undefined }), { title: 'Deine Anzeige läuft' })} />
+      <ErrorText>{error}</ErrorText><Button label="Werbeplatz jetzt einsetzen" loading={busy} why="Dein Laden ist gerade nicht sichtbar." disabled={!d.visible} onPress={() => void run(() => post('/shop/ads', { articleId: item || undefined }), { title: 'Deine Anzeige läuft' })} />
       {!d.visible && <T size={13.5} color={C.muted}>Geht, sobald dein Laden sichtbar ist.</T>}</>}
   </>;
 }
@@ -104,7 +104,7 @@ function Import({ d }: P) {
     <ErrorText>{error}</ErrorText>
     {r && <View style={{ gap: 6 }}><T w="semibold" color={C.navy}>{r.added} neue Artikel, {r.updated} werden aktualisiert.</T>{r.errors.slice(0, 20).map(e => <T key={e.line} size={14} color={C.red}>Zeile {e.line}{e.name ? ` (${e.name})` : ''}: {e.error}</T>)}
       {r.errors.length > 0 && <T size={13.5} color={C.muted}>{r.errors.length === 1 ? 'Diese Zeile wird' : `Diese ${r.errors.length} Zeilen werden`} übersprungen.</T>}</View>}
-    {r && r.added + r.updated > 0 ? <Button label="Übernehmen" loading={busy} onPress={apply} /> : <Button label="Liste prüfen" loading={busy} disabled={!text.trim()} onPress={check} />}
+    {r && r.added + r.updated > 0 ? <Button label="Übernehmen" loading={busy} onPress={apply} /> : <Button label="Liste prüfen" loading={busy} why="Füge zuerst deine Liste ein." disabled={!text.trim()} onPress={check} />}
   </>;
 }
 
@@ -117,14 +117,14 @@ function Staff({ d }: P) {
     {x.staff.map((s, i) => <Entry key={s.id} i={i} title={s.name} sub={s.active ? null : 'Ruht mit deinem aktuellen Tarif'}><Left><LinkBtn label="Zugang entfernen" size={14} color={C.muted} onPress={() => void run(() => del(`/shop/staff/${s.id}`), { title: 'Zugang entfernt' })} /></Left></Entry>)}
     {x.invites.map((s, i) => <Entry key={s.code} i={i + x.staff.length} title={`${s.name}: ${s.code}`} sub="Offene Einladung, gilt 14 Tage"><Left><LinkBtn label="Zurückziehen" size={14} color={C.muted} onPress={() => void run(() => del(`/shop/invites/${s.code}`), { title: 'Einladung zurückgezogen' })} /></Left></Entry>)}
     {x.staff.length + x.invites.length < d.limits.staff ? <><Head>Jemanden einladen</Head><Field label="Name" value={name} onChangeText={setName} /><ErrorText>{error}</ErrorText>
-      <Button label="Code erstellen" loading={busy} disabled={name.trim().length < 2} onPress={async () => { if (await run(() => post('/shop/invites', { name }), { title: 'Code erstellt' })) setName(''); }} />
+      <Button label="Code erstellen" loading={busy} why="Gib zuerst den Namen ein." disabled={name.trim().length < 2} onPress={async () => { if (await run(() => post('/shop/invites', { name }), { title: 'Code erstellt' })) setName(''); }} />
       <T size={13.5} color={C.muted}>Die Person meldet sich mit ihrem normalen Konto an, öffnet „Läden aus der Region“, tippt unten auf „Du hast ein Geschäft?“ und gibt den Code ein.</T></> : d.limits.staff > 0 && <T size={13.5} color={C.muted}>Alle {d.limits.staff} Zugänge sind vergeben.</T>}
   </>;
 }
 function Join() {
   const { run, busy, error } = useAction(), [code, setCode] = useState('');
   return <><T color={C.muted}>Den Code bekommst du vom Inhaber des Ladens.</T><Field label="Code" value={code} onChangeText={setCode} autoCapitalize="none" /><ErrorText>{error}</ErrorText>
-    <Button label="Beitreten" loading={busy} disabled={code.trim().length < 6} onPress={async () => { if (await run(() => post('/shop/join', { code }), { title: 'Du gehörst jetzt zum Laden' })) router.replace('/shops/mine' as any); }} /></>;
+    <Button label="Beitreten" loading={busy} why="Gib den ganzen Code ein." disabled={code.trim().length < 6} onPress={async () => { if (await run(() => post('/shop/join', { code }), { title: 'Du gehörst jetzt zum Laden' })) router.replace('/shops/mine' as any); }} /></>;
 }
 
 /* ---------- Filialen ---------- */
@@ -138,7 +138,7 @@ function Branches({ d }: P) {
     <T color={C.muted}>Alle Standorte zeigen dasselbe Sortiment. Kunden sehen Adresse und Öffnungszeiten je Filiale und wählen beim Reservieren, wo sie abholen.</T>
     {list.map((b, i) => <Entry key={b.id} i={i} title={b.name} sub={`${b.street}, ${b.zip} ${b.city}`}><Left><LinkBtn label={`${b.name} bearbeiten`} size={14} onPress={() => open(b)} /></Left></Entry>)}
     {list.length < d.limits.branches && <Button label="Filiale hinzufügen" icon="plus" onPress={() => open('new')} />}
-    <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'Neue Filiale' : 'Filiale bearbeiten'} actions={<><Button label="Filiale speichern" loading={busy} disabled={f.name.trim().length < 2 || f.zip.length !== 5} onPress={save} />
+    <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'Neue Filiale' : 'Filiale bearbeiten'} actions={<><Button label="Filiale speichern" loading={busy} why="Gib Name und Postleitzahl ein." disabled={f.name.trim().length < 2 || f.zip.length !== 5} onPress={save} />
       {edit && edit !== 'new' && <Button label="Filiale löschen" kind="link" onPress={async () => { if (await run(() => del(`/shop/branches/${edit.id}`), { title: 'Filiale gelöscht' })) setEdit(null); }} />}</>}>
       <Field label="Name der Filiale" value={f.name} onChangeText={name => setF({ ...f, name })} placeholder="z. B. Filiale Bessungen" /><Field label="Straße und Hausnummer" value={f.street} onChangeText={street => setF({ ...f, street })} />
       <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Field label="PLZ" value={f.zip} onChangeText={zip => setF({ ...f, zip: zip.replace(/\D/g, '').slice(0, 5) })} keyboardType="number-pad" /></View><View style={{ flex: 2 }}><Field label="Ort" value={f.city} onChangeText={city => setF({ ...f, city })} /></View></View>

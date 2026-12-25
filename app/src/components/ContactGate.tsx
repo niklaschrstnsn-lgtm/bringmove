@@ -15,9 +15,10 @@ import { api, type Me } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useDesk } from '@/lib/desk';
 import { refreshAll, useSession } from '@/lib/session';
-import { C } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 
-export function ContactGate() {
+function ContactGatePage() {
   const { me, showToast } = useSession();
   const path = usePathname();
   const was = useRef<string | null>(null); // Konto, das gerade noch gesperrt war
@@ -73,7 +74,10 @@ function ChangeEmail() {
     <View style={{ gap: 10 }}>
       <Field icon="mail" label="Neue E-Mail-Adresse" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <ErrorText>{error}</ErrorText>
-      <Button label="Ändern und Link senden" kind="outline" loading={busy} disabled={!email.trim()} onPress={async () => { if (await run(() => api('PATCH', '/me', { email: email.trim() }))) { setOn(false); setEmail(''); } }} />
+      <Button label="Ändern und Link senden" kind="outline" loading={busy} why="Gib deine neue E-Mail-Adresse ein." disabled={!email.trim()} onPress={async () => { if (await run(() => api('PATCH', '/me', { email: email.trim() }))) { setOn(false); setEmail(''); } }} />
     </View>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export function ContactGate() { return <Classic><ContactGatePage /></Classic>; }

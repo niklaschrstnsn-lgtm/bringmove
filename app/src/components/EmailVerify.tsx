@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { LinkBtn, Icon, Soft, T } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { useLook } from '@/lib/look';
 import { useAction } from '@/lib/hooks';
 import { post, type Me } from '@/lib/api';
 
 export function EmailVerifyHint({ me }: { me: Me }) {
+  const { C } = useLook();
   const { run, busy, error } = useAction();
   const [sent, setSent] = useState(false);
   const [devToken, setDevToken] = useState<string | null>(null);

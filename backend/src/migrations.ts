@@ -898,6 +898,39 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX message_images_upload ON message_images(upload_id)');
     },
   },
+  {
+    // Ein-/Aus-Schalter der Konsole (switches.ts). Keine Zeile = Wert vom Server
+    id: '2026-12-25-05-feature-switches',
+    up(db) { db.exec('CREATE TABLE feature_switches (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT NOT NULL)'); },
+  },
+  {
+    // Anzeigen von Geschäften (bizads.ts). Bewusst ohne Verweis auf das Konto: Rechnungen müssen auch nach einer Löschung aufbewahrt werden
+    id: '2026-12-25-06-business-ads',
+    up(db) {
+      db.exec(`CREATE TABLE business_ads (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, owner_id TEXT NOT NULL, place TEXT NOT NULL, size TEXT NOT NULL DEFAULT 'medium', title TEXT NOT NULL, text TEXT NOT NULL, image_id TEXT, amount_cents INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('review','accepted','running','ended','rejected','cancelled')), created_at INTEGER NOT NULL, due_at INTEGER, starts_at INTEGER, ends_at INTEGER, reason TEXT,
+        seen INTEGER NOT NULL DEFAULT 0, taps INTEGER NOT NULL DEFAULT 0, invoice_no TEXT UNIQUE, invoice TEXT, hidden INTEGER NOT NULL DEFAULT 0)`);
+      db.exec('CREATE INDEX business_ads_place ON business_ads(place, status)'); db.exec('CREATE INDEX business_ads_owner ON business_ads(owner_id)');
+    },
+  },
+  {
+    // „Weniger davon“ in der Liste „In deiner Nähe“ (nearby.ts)
+    id: '2026-12-25-07-nearby',
+    up(db) { db.exec('CREATE TABLE nearby_hidden (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, key))'); },
+  },
+  {
+    // Was dem Team schon per E-Mail gemeldet wurde (teamnews.ts). Bestehende offene Fälle gelten als bekannt, damit es beim Update keine Sammel-Mail gibt
+    id: '2026-12-25-08-team-news',
+    up(db) {
+      db.exec('CREATE TABLE team_news (ref TEXT PRIMARY KEY, created_at INTEGER NOT NULL)');
+      db.exec(`INSERT INTO team_news (ref, created_at) SELECT 'r:' || id, 0 FROM reports WHERE status = 'open' UNION ALL SELECT 'i:' || id, 0 FROM items WHERE status = 'review'`);
+    },
+  },
+  {
+    // Marktplatz: Paket „Galerie“, große Bilder zum Wischen ganz oben (market.ts)
+    id: '2026-12-25-09-market-gallery',
+    up: db => { addCols(db, 'items', ['gallery_until INTEGER']); },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -16,7 +16,7 @@ export function useWriteTo() {
     catch (e) { if (e instanceof ApiError && e.code === 'adult' && !ok) setAsk({ id, postId }); else { setAsk(null); showToast({ title: e instanceof ApiError ? e.message : 'Der Chat konnte nicht geöffnet werden.' }); } }
     finally { setBusy(false); }
   };
-  const sheet = <Sheet visible={!!ask} onClose={() => setAsk(null)} title="Nachricht schreiben" actions={<><Button label="Weiter" disabled={!adult} loading={busy} onPress={() => { if (ask) void go(ask.id, ask.postId, true); }} /><Button label="Abbrechen" kind="link" onPress={() => setAsk(null)} /></>}>
+  const sheet = <Sheet visible={!!ask} onClose={() => setAsk(null)} title="Nachricht schreiben" actions={<><Button label="Weiter" why="Bestätige zuerst dein Alter." disabled={!adult} loading={busy} onPress={() => { if (ask) void go(ask.id, ask.postId, true); }} /><Button label="Abbrechen" kind="link" onPress={() => setAsk(null)} /></>}>
     <T size={15}>Private Nachrichten gibt es erst ab 18 Jahren. Bleib freundlich, und schick kein Geld im Voraus an Leute, die du nicht kennst.</T><Check label="Ich bin mindestens 18 Jahre alt." on={adult} onPress={() => setAdult(!adult)} /></Sheet>;
   return { go, busy, sheet };
 }

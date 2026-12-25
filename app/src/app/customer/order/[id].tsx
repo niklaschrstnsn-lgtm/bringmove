@@ -14,6 +14,7 @@ import { C } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel, twoLines } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
+import { OfferFaces, WaitBar } from '@/components/Searching';
 import { PickupCodeCard, PickupCodeTask, useCodeToSend } from '@/components/PickupCode';
 
 const IDX: Record<string, number> = { confirmed: 1, at_pickup: 1, in_transit: 2, at_dropoff: 3, delivered: 4 };
@@ -43,6 +44,7 @@ export default function OrderDetail() {
         <T size={13} color={C.muted}>Kann der Kurier nicht, wird deine Anfrage automatisch für alle Kuriere in der Nähe sichtbar.</T>
         <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
       {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
+        {o.offerCount ? <OfferFaces id={o.id} /> : <WaitBar label="Warten auf Angebote" />}
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
         {o.canEdit && <Button label="Anfrage bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
         <LinkBtn label="Anfrage zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}

@@ -13,7 +13,8 @@ import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
 import { leaveToSite, shopDoor } from '@/lib/door';
 import { useDesk } from '@/lib/desk';
 import { DeskExample, DeskSplit } from '@/components/DeskBar';
-import { C, easy } from '@/lib/theme';
+import { CLASSIC as C, easy } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 import { publishDraft, type Req } from '@/lib/draft';
 
 export function Logo() {
@@ -26,7 +27,7 @@ function DemoReset() {
   return <LinkBtn label="Alle Demo-Daten in diesem Browser löschen" size={13} color={C.muted} onPress={async () => { await demoApi()?.reset(); showToast({ title: 'Daten gelöscht', text: 'Die App startet wieder leer.' }); }} />;
 }
 
-export default function Login() {
+function LoginPage() {
   const params = useLocalSearchParams<{ role?: string; publish?: string; ziel?: string }>();
   return <LoginForm role={params.role ?? (shopDoor || params.ziel === 'webseite' ? 'shop' : undefined)} publish={params.publish} ziel={params.ziel} />;
 }
@@ -111,3 +112,6 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
     </View>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export default function Login() { return <Classic><LoginPage /></Classic>; }

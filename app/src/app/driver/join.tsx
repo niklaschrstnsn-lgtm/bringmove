@@ -17,7 +17,7 @@ export default function JoinCompany() {
     if (r) { showToast({ title: `Willkommen bei ${r.company}`, text: 'Dein Unternehmen teilt dir jetzt Lieferfahrten zu.' }); router.back(); }
   };
   return (
-    <Screen header={<HeaderSub title="Einladungscode" />} footer={<Button label="Team beitreten" loading={busy} disabled={code.trim().length < 6} onPress={join} />}>
+    <Screen header={<HeaderSub title="Einladungscode" />} footer={<Button label="Team beitreten" loading={busy} why="Gib den ganzen Einladungscode ein." disabled={code.trim().length < 6} onPress={join} />}>
       <View style={{ gap: 4 }}>
         <T w="bold" size={22} color={C.navy}>Für ein Unternehmen fahren</T>
         <T size={16}>Hat dir ein Transportunternehmen einen Code geschickt? Gib ihn hier ein.</T>

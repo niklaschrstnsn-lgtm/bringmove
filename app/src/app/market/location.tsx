@@ -11,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { RadiusMap } from '@/components/RadiusMap';
 import { C } from '@/lib/theme';
 import { get } from '@/lib/api';
-import { setMarketPlace, useMarketPlace, marketLive } from '@/lib/market';
+import { setMarketPlace, useMarketPlace, useMarketLive } from '@/lib/market';
 import { usePlace, zipOk } from '@/lib/places';
 
 const STEPS = [1, 2, 5, 10, 15, 25, 50, 100];
@@ -40,17 +40,17 @@ function MarketLocation() {
   return (
     <Screen header={<HeaderSub title="Standort & Umkreis" />}
       footer={<View style={{ gap: 2 }}>
-        <Button label="Anwenden" onPress={apply} disabled={!!zip && !info?.known} />
+        <Button label="Anwenden" onPress={apply} why="Diese Postleitzahl kennen wir nicht." disabled={!!zip && !info?.known} />
         <LinkBtn label="Überall suchen" size={14.5} color={C.muted} onPress={everywhere} />
       </View>}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 52, borderRadius: 8, backgroundColor: C.soft }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 52, borderRadius: 13, backgroundColor: C.soft }}>
         <Icon name="pin" size={20} color={C.blue} />
         <TextInput value={typing ? text : label} onChangeText={onText} onFocus={() => setText('')} placeholder="PLZ oder Ort eingeben" placeholderTextColor={C.muted}
           accessibilityLabel="PLZ oder Ort" style={{ flex: 1, fontSize: 16, color: C.navy, paddingVertical: 12, outlineStyle: 'none' } as object} />
         {(typing || zip) && <Pressable onPress={() => { setText(''); setZip(''); }} accessibilityRole="button" accessibilityLabel="Ort löschen" hitSlop={8}><Icon name="x" size={20} color={C.muted} /></Pressable>}
       </View>
 
-      {typing && !/^\d+$/.test(text) && (towns.data?.length ?? 0) > 0 && <View style={{ borderRadius: 8, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
+      {typing && !/^\d+$/.test(text) && (towns.data?.length ?? 0) > 0 && <View style={{ borderRadius: 13, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
         {towns.data!.slice(0, 6).map(t => <Pressable key={t.name + t.zip} onPress={() => pick(t.zip)} accessibilityRole="button" accessibilityLabel={`${t.name}, ${t.state}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 48, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Icon name="pin" size={17} color={C.muted} /><T size={15} color={C.navy} style={{ flex: 1 }}>{t.name}</T><T size={13} color={C.muted}>{t.state}</T>
@@ -59,7 +59,7 @@ function MarketLocation() {
 
       {zipOk(zip) && info?.known ? <>
         <RadiusMap zip={zip} km={whole ? 1 : km} height={300} grow />
-        <View style={{ gap: 10, padding: 16, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
+        <View style={{ gap: 10, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <T w="bold" size={17} color={C.navy}>Umkreis wählen</T>
             <T w="bold" size={17} color={C.blue}>{whole ? 'nur dieser Ort' : `${km} km`}</T>
@@ -107,4 +107,4 @@ function RadiusSlider({ value, onChange }: { value: number; onChange: (v: number
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function MarketLocationGate() { return marketLive() ? <MarketLocation /> : <MarketSoon />; }
+export default function MarketLocationGate() { return useMarketLive() ? <MarketLocation /> : <MarketSoon />; }

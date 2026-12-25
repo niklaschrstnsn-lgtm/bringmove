@@ -27,7 +27,7 @@ export default function AvailabilityScreen() {
 const dateLabel = (d: string) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d + 'T12:00:00'));
 
 function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
-  const { run, busy, error } = useAction();
+  const { run, done, busy, error } = useAction();
   const [limited, setLimited] = useState(a.limited);
   const [days, setDays] = useState<Record<string, string[]>>(a.days);
   const today = isoDate();
@@ -49,19 +49,19 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
   const count = Object.values(days).reduce((n, s) => n + s.length, 0);
   const save = async () => {
     const body = { limited, days, awayFrom: away ? from : null, awayUntil: away ? until : null };
-    const res = await run(() => patch<AvailabilityInfo>('/driver/availability', body), { title: 'Verfügbarkeit gespeichert', text: limited ? 'Du bekommst Anfragen nur zu deinen Zeiten.' : 'Du bekommst Anfragen zu allen Zeiten.' });
+    const res = await run(() => patch<AvailabilityInfo>('/driver/availability', body), { title: 'Verfügbarkeit gespeichert', text: limited ? 'Du bekommst Anfragen nur zu deinen Zeiten.' : 'Du bekommst Anfragen zu allen Zeiten.', tick: true });
     if (res) router.back();
   };
   return (
-    <Screen header={<HeaderSub title="Verfügbarkeit" />} footer={<>{limited && !count && <T size={13.5} color={C.muted} center>Wähle mindestens ein Zeitfenster.</T>}<Button label="Speichern" loading={busy} onPress={save} disabled={limited && !count} /></>}>
+    <Screen header={<HeaderSub title="Verfügbarkeit" />} footer={<>{limited && !count && <T size={13.5} color={C.muted} center>Wähle mindestens ein Zeitfenster.</T>}<Button label="Speichern" loading={busy} done={done} onPress={save} disabled={limited && !count} /></>}>
       <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>Wann fährst du?</T><T size={16}>Du bekommst nur Anfragen, deren Abholzeit zu deinen Zeiten passt. Unter „Alle Aufträge“ siehst du trotzdem alles.</T></View>
       <Radio label="Immer verfügbar" on={!limited} onPress={() => setLimited(false)} />
       <Radio label="Nur zu festen Zeiten" on={limited} onPress={() => setLimited(true)} />
       {limited && <>
         <T size={13} color={C.muted}>Schnell auswählen</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {PRESETS.map(p => <Pressable key={p.label} onPress={() => preset(p)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.blue}>+ {p.label}</T></Pressable>)}
-          <Pressable onPress={() => setDays({})} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.muted}>Leeren</T></Pressable>
+          {PRESETS.map(p => <Pressable key={p.label} onPress={() => preset(p)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.blue}>+ {p.label}</T></Pressable>)}
+          <Pressable onPress={() => setDays({})} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}><T w="medium" color={C.muted}>Leeren</T></Pressable>
         </View>
         {a.weekdays.map(w => (
           <View key={w.n} style={{ gap: 6 }}>
@@ -72,7 +72,7 @@ function AvailabilityForm({ a }: { a: AvailabilityInfo }) {
               {a.slots.map(s => {
                 const on = has(w.n, s);
                 return <Pressable key={s} onPress={() => toggle(w.n, s)} accessibilityRole="button" accessibilityLabel={`${w.name} ${s}`} accessibilityState={{ selected: on }}
-                  style={{ borderRadius: 10, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
+                  style={{ borderRadius: 16, borderWidth: 1, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.blue : C.white, paddingHorizontal: 10, minHeight: 40, justifyContent: 'center' }}>
                   <T size={13} w="medium" color={on ? '#fff' : C.ink}>{s.replace(/:00/g, '')}</T></Pressable>;
               })}
             </View>

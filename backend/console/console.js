@@ -263,7 +263,7 @@
     ['Betrieb', [['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/market', 'Marktplatz', 'market.read', 'bag']]],
     ['Geld', [['#/payments', 'Zahlungen', 'payouts.manage', 'card'], ['#/payouts', 'Auszahlungen', 'payouts.manage', 'out'], ['#/claims', 'Rückforderungen', 'payouts.manage', 'back']]],
     ['Auswertung', [['#/reviews', 'Bewertungen', 'tickets.read', 'star'], ['#/waitlist', 'Warteliste', 'contact.read', 'list'], ['#/stats', 'Statistik', 'stats.read', 'bars'], ['#/campaigns', 'Werbung', 'stats.read', 'horn'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read', 'pin']]],
-    ['Verwaltung', [['#/team', 'Team', 'tickets.read', 'people'], ['#/audit', 'Audit-Protokoll', 'audit.read', 'log']]],
+    ['Verwaltung', [['#/switches', 'Schalter', 'system.manage', 'toggle'], ['#/team', 'Team', 'tickets.read', 'people'], ['#/audit', 'Audit-Protokoll', 'audit.read', 'log']]],
   ];
   /** Leiste unten auf dem Handy: die ersten vier, die der Zugang sehen darf, dazu „Mehr“ */
   const TABS = [['#/cockpit', 'Cockpit', 'stats.read', 'gauge'], ['#/', 'Übersicht', null, 'home'], ['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/chats', 'Chat', 'chats.read', 'chat'], ['#/tickets', 'Tickets', 'tickets.read', 'ticket']];
@@ -275,6 +275,7 @@
     check: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.5-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M17.5 14.500c2 .6 3.500 2.200 3.500 4.500', truck: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.700 1.700 0 1 0 0-3.400A1.700 1.700 0 0 0 7 19zM17 19a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400z',
     box: 'M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10', bag: 'M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1', card: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18M7 15h3', out: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5', back: 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 9h-2',
     star: 'M12 4l2.500 5.200 5.500.7-4 3.900 1 5.600-5-2.700-5 2.700 1-5.600-4-3.900 5.500-.7z', list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01', bars: 'M6 20v-7M12 20V5M18 20v-10', horn: 'M4 10v4h3l9 4V6l-9 4zM19 10v4M8 14l1 5h2', pin: 'M12 21c4-4.500 6-7.700 6-11a6 6 0 0 0-12 0c0 3.300 2 6.500 6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    toggle: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7zM16 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     log: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c0-3.500 3-6 7-6s7 2.500 7 6', more: 'M4 7h16M4 12h16M4 17h16', left: 'M15 5l-7 7 7 7', reload: 'M20 12a8 8 0 1 1-2.500-5.800M20 4v4.500h-4.500',
   };
   const icon = name => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'ic'); p.setAttribute('d', ICONS[name]); g.append(p); return g; };
@@ -407,13 +408,29 @@
         el('div', { class: 'card' }, el('h2', {}, 'Schnellzugriff'),
           el('div', { class: 'quick' },
             [['#/verify', 'Prüfungen', 'drivers.read'], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/market', 'Marktplatz', 'market.read'],
-              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read']]
+              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/switches', 'Schalter', 'system.manage']]
               .filter(([, , p]) => can(p)).map(([href, label]) => el('a', { class: 'btn-link', href }, label)),
             sys ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', '/staff/jobs/run', {}), 'Alle Aufgaben ausgeführt') }, 'Hintergrundaufgaben ausführen') : null)),
         el('div', { class: 'card' }, el('h2', {}, 'Was gerade passiert'),
           c.feed.length ? c.feed.map(e => el('a', { class: 'feed', href: e.href }, el('span', { class: 'ico', 'aria-hidden': 'true' }, e.icon), el('span', { class: 'txt' }, e.text), el('span', { class: 'muted small' }, ago(e.at))))
             : el('p', { class: 'muted' }, 'Noch nichts passiert.')),
         el('p', { class: 'muted small' }, 'Tipp: Im Handy-Browser „Zum Startbildschirm hinzufügen“ – dann öffnet sich das Cockpit wie eine App.')];
+    },
+
+    /** Bereiche ein- und ausschalten, nur Inhaber (switches.ts) */
+    async switches() {
+      if (!can('system.manage')) return [el('h1', {}, 'Schalter'), el('div', { class: 'card' }, 'Bereiche schaltet nur der Inhaber ein und aus.')];
+      const items = await api('GET', '/staff/switches');
+      return [el('h1', {}, 'Schalter'), el('p', { class: 'muted' }, 'Hier schaltest du ganze Bereiche ein oder aus. Es wirkt sofort und löscht nichts.'),
+        items.map(s => el('div', { class: 'card' },
+          el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0 0 4px' }, s.label), s.on ? pill('eingeschaltet', 'green') : pill('ausgeschaltet', 'orange')),
+            s.locked ? null : el('button', { class: s.on ? 'danger' : null, onclick: () => {
+              if (!confirm(`„${s.label}“ ${s.on ? 'ausschalten' : 'einschalten'}?\n\n${s.on ? s.offText : s.onText}`)) return;
+              act(() => api('POST', `/staff/switches/${s.key}`, { on: !s.on }), `${s.label}: ${s.on ? 'ausgeschaltet' : 'eingeschaltet'}`);
+            }, 'aria-label': `${s.label} ${s.on ? 'ausschalten' : 'einschalten'}` }, s.on ? 'Ausschalten' : 'Einschalten')),
+          el('p', {}, s.text),
+          el('p', { class: 'muted small' }, s.locked ? 'Auf dem Server fest ausgeschaltet, hier nicht änderbar.' : s.changedAt ? `Zuletzt geändert: ${fmt(s.changedAt)}, ${s.changedBy}` : `Noch nie hier geändert. Es gilt der Wert vom Server: ${s.server ? 'ein' : 'aus'}.`))),
+        el('p', { class: 'muted small' }, 'Wer die App gerade offen hat, sieht die Änderung nach dem Neuladen, spätestens nach einer Stunde.')];
     },
 
     /** Servicegebiete in ganz Deutschland: neue Orte freischalten, Nachfrage außerhalb sehen (serviceareas.ts) */
@@ -614,6 +631,7 @@
       if (st === 'business') return marketBusinesses();
       if (st === 'shops') return marketShops();
       if (st === 'sites') return marketSites();
+      if (st === 'ads') return marketAds();
       if (st === 'groups') return marketGroups();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
@@ -1167,12 +1185,12 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
-  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'groups', 'promotions'];
+  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'ads', 'groups', 'promotions'];
   /** Reiter der Marktplatz-Ansicht (Inserate, Käufe/Streitfälle, gemeldete Nutzer) */
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { if (location.hash === '#/market/' + val) render(); else location.hash = '#/market/' + val; } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('groups', 'Gruppen'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('ads', 'Anzeigen'), tab('groups', 'Gruppen'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1275,6 +1293,29 @@
       el('p', { class: 'muted small' }, 'Kostenlose Webseiten von Geschäften. Prüfe vor der Freigabe, ob es das Geschäft gibt und Name, Adresse und Impressum zusammenpassen. Texte und Bilder können Geschäfte danach ohne neue Prüfung ändern.'),
       waiting.length ? [el('h2', {}, `Wartet auf Prüfung (${waiting.length})`), waiting.map(card)] : null, rest.length ? [el('h2', {}, 'Veröffentlicht'), rest.map(card)] : null, list.length ? null : empty('Noch keine Webseiten eingereicht.')];
   }
+  /* Bezahlte Anzeigen von Geschäften (backend/src/bizads.ts): prüfen, Geldeingang bestätigen, beenden */
+  async function marketAds() {
+    const d = await api('GET', '/staff/biz-ads'), ok = can('market.business');
+    const STATE = { review: ['prüfen', 'orange'], accepted: ['Zahlung offen', 'orange'], running: ['läuft', 'green'], ended: ['beendet', ''], rejected: ['abgelehnt', ''], cancelled: ['geschlossen', ''] };
+    const why = (text, go) => { const r = prompt(text); if (r && r.trim().length >= 5) act(() => go(r.trim()), 'Gespeichert'); else if (r) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.'); };
+    const send = (x, action, body) => api('POST', `/staff/biz-ads/${x.id}/${action}`, body || {}), sum = x => euro(Math.round(x.amount * 100));
+    const card = x => el('div', { class: 'card' },
+      el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.title), el('div', { class: 'muted small' }, `${x.shop} · ${x.placeName}, ${x.sizeName.toLowerCase()} · ${sum(x)} · bestellt ${fmt(x.at)}`)), pill(...STATE[x.status])),
+      el('div', { class: 'row', style: 'align-items:flex-start;margin-top:10px' }, x.image ? el('img', { src: x.image, alt: 'Bild der Anzeige', style: 'width:110px;height:80px;object-fit:cover;border-radius:8px' }) : null, el('p', { style: 'margin:0;flex:1;min-width:180px' }, x.text)),
+      x.status === 'accepted' ? el('p', { class: 'small' }, `Verwendungszweck ${x.code}, zahlbar bis ${fmt(x.dueAt)}`) : null,
+      x.startsAt ? el('p', { class: 'small muted' }, `Laufzeit ${fmt(x.startsAt)} bis ${fmt(x.endsAt)} · gesehen: ${x.seen} · angetippt: ${x.taps}${x.invoice ? ` · Rechnung ${x.invoice}` : ''}`) : null,
+      x.reason ? el('p', { class: 'small muted' }, 'Grund: ' + x.reason) : null,
+      el('div', { class: 'row', style: 'margin-top:12px' }, x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener' }, 'Seite des Geschäfts') : null,
+        ok && x.status === 'review' ? [el('button', { onclick: () => act(() => send(x, 'accept'), 'Freigegeben, das Geschäft bekommt jetzt die Bankverbindung') }, 'Anzeige freigeben'),
+          el('button', { class: 'secondary', onclick: () => why('Was soll das Geschäft ändern? (mind. 5 Zeichen, wird angezeigt)', reason => send(x, 'reject', { reason })) }, 'Ablehnen')] : null,
+        ok && x.status === 'accepted' ? el('button', { onclick: () => { if (confirm(`Sind ${sum(x)} mit dem Verwendungszweck ${x.code} auf dem Konto? Danach läuft die Anzeige 7 Tage, und die Rechnung wird erstellt.`)) act(() => send(x, 'paid'), 'Anzeige läuft, Rechnung ist erstellt'); } }, 'Geld ist da') : null,
+        ok && ['accepted', 'running'].includes(x.status) ? el('button', { class: 'danger', onclick: () => why('Grund (sieht das Geschäft, mind. 5 Zeichen). Schon bezahltes Geld überweist du selbst zurück.', reason => send(x, 'stop', { reason })) }, 'Beenden') : null));
+    const now = d.ads.filter(x => ['review', 'accepted', 'running'].includes(x.status)), old = d.ads.filter(x => !now.includes(x));
+    return [el('h1', {}, 'Marktplatz'), marketTabs('ads'),
+      el('p', { class: 'muted small' }, `Preise für 7 Tage: ${d.places.map(p => `${p.name} ${p.sizes.map(s => `${s.name.toLowerCase()} ${s.price == null ? 'offen' : euro(Math.round(s.price * 100))}`).join(', ')}`).join(' · ')}. ${d.live ? 'Geschäfte können bestellen.' : 'Noch ausgeschaltet, der Inhaber schaltet Werbung unter „Schalter“ ein.'}`),
+      d.ready ? null : el('div', { class: 'card' }, 'Bestellen geht erst, wenn Bankverbindung und Rechnungsangaben auf Render eingetragen sind (INVOICE_NAME, INVOICE_ADDRESS, INVOICE_IBAN, INVOICE_TAX_ID, INVOICE_VAT).'),
+      now.map(card), old.length ? [el('h2', {}, 'Frühere Anzeigen'), old.map(card)] : null, d.ads.length ? null : empty('Noch keine Anzeigen bestellt.')];
+  }
   /* Gruppen für Orte und Hochschulen (backend/src/groups.ts): Meldungen, Anfragen, Admins ernennen, Gruppen anlegen */
   async function marketGroups() {
     const d = await api('GET', '/staff/groups'), mod = can('market.moderate'), boss = can('market.business'), open = marketGroups.open;
@@ -1286,7 +1327,7 @@
       const about = ask('Kurze Beschreibung (mind. 10 Zeichen):', kind === 'place' ? `Für alle aus ${name}: zusammen transportieren, beim Umzug helfen, Fahrten teilen.` : 'Für Studierende und Beschäftigte. Keine offizielle Gruppe der Hochschule.', 10); if (about) act(() => api('POST', '/staff/groups', { name, about, kind }), 'Gruppe angelegt'); };
     const who = p => can('users.read') ? el('a', { href: '#/users/' + p.id }, p.name) : p.name;
     return [el('h1', {}, 'Marktplatz'), marketTabs('groups'),
-      el('p', { class: 'muted small' }, d.live ? 'Gruppen sind in der App sichtbar.' : 'Gruppen sind in der App noch ausgeschaltet (GROUPS=on auf Render schaltet sie ein). Du kannst sie hier schon vorbereiten.'),
+      el('p', { class: 'muted small' }, d.live ? 'Gruppen sind in der App sichtbar.' : 'Gruppen sind in der App noch ausgeschaltet (der Inhaber schaltet sie unter „Schalter“ ein). Du kannst sie hier schon vorbereiten.'),
       d.reports.length ? el('h2', {}, `Gemeldet (${d.reports.length})`) : null,
       d.reports.map(x => el('div', { class: 'card' }, el('div', { class: 'row between' }, el('div', {}, el('strong', {}, `${x.type === 'grouppost' ? 'Beitrag' : 'Antwort'}${x.group ? ` in „${x.group}“` : ''}`), x.author ? el('div', { class: 'muted small' }, 'Von: ', who(x.author)) : null), el('div', {}, pill(...TRIAGE[x.triage]), ' ', pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange'))),
         x.title ? el('strong', {}, x.title) : null, x.text ? el('p', { style: 'white-space:pre-wrap' }, x.text) : el('p', { class: 'muted small' }, 'Der Inhalt ist schon gelöscht. Der Text steht in der Meldung.'),

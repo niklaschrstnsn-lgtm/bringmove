@@ -88,19 +88,23 @@ export const PROMOTIONS: Record<string, { label: string; cents: number; days: nu
   bump: { label: 'Hochschieben', cents: 199, days: 0, text: 'Deine Anzeige springt wieder ganz nach oben, als wäre sie neu.' },
   highlight: { label: 'Hervorheben', cents: 299, days: 7, text: '7 Tage farbig hervorgehoben in Liste und Suche.' },
   top: { label: 'Top-Anzeige', cents: 499, days: 7, text: '7 Tage oben in der Liste und in der Suche, als „Anzeige“ gekennzeichnet. Oben stehen bis zu 3 Top-Anzeigen, bei mehr wird stündlich gewechselt.' },
+  gallery: { label: 'Galerie', cents: 799, days: 7, text: '7 Tage mit großem Bild in der Reihe zum Wischen, ganz oben im Marktplatz. Als „Anzeige“ gekennzeichnet, stündlich steht eine andere vorn.' },
 };
 const BUMP_GAP = 86400_000; // Hochschieben höchstens einmal am Tag
+export const GALLERY_MAX = 10; // so viele Bilder stehen in der Galerie; bei mehr rückt das Fenster stündlich weiter
+/** Spalte in items je Paket mit Laufzeit */
+const UNTIL: Record<string, string> = { top: 'top_until', highlight: 'highlight_until', gallery: 'gallery_until' };
 export const TOP_SLOTS = 3;  // so viele Top-Anzeigen stehen gleichzeitig oben; bei mehr wird stündlich gewechselt
 const HOUR = 3600_000;
 /** Bis zu TOP_SLOTS Top-Anzeigen auswählen – stündlich neu gemischt, damit jede mal oben steht */
-export function pickTops<T extends { id: string }>(rows: T[], at = now()): T[] {
+export function pickTops<T extends { id: string }>(rows: T[], at = now(), slots = TOP_SLOTS): T[] {
   const bucket = Math.floor(at / HOUR);
   const h = (str: string) => { let x = 2166136261; for (let k = 0; k < str.length; k++) { x ^= str.charCodeAt(k); x = Math.imul(x, 16777619); } return x >>> 0; };
   // Feste Reihenfolge, das Fenster rückt stündlich weiter: jede Top-Anzeige kommt sicher nach oben
   const sorted = [...rows].sort((a, b) => h(a.id) - h(b.id) || (a.id < b.id ? -1 : 1));
-  if (sorted.length <= TOP_SLOTS) return sorted;
-  const start = (bucket * TOP_SLOTS) % sorted.length;
-  return Array.from({ length: TOP_SLOTS }, (_, k) => sorted[(start + k) % sorted.length]);
+  if (sorted.length <= slots) return sorted;
+  const start = (bucket * slots) % sorted.length;
+  return Array.from({ length: slots }, (_, k) => sorted[(start + k) % sorted.length]);
 }
 export const ITEM_DAYS = 60;
 export const OFFER_HOURS = 48;
@@ -283,7 +287,7 @@ export function itemCard(i: Row, viewer?: string | null, from?: string | null) {
 export function promotionOut(i: Row) {
   const t = now();
   return {
-    highlightUntil: (i.highlight_until ?? 0) > t ? i.highlight_until : null, topUntil: (i.top_until ?? 0) > t ? i.top_until : null,
+    highlightUntil: (i.highlight_until ?? 0) > t ? i.highlight_until : null, topUntil: (i.top_until ?? 0) > t ? i.top_until : null, galleryUntil: (i.gallery_until ?? 0) > t ? i.gallery_until : null,
     bumpedAt: i.bumped_at ?? null, nextBumpAt: i.bumped_at && i.bumped_at + BUMP_GAP > t ? i.bumped_at + BUMP_GAP : null,
     canPromote: isLive(i),
     history: all('SELECT id, kind, amount_cents, refunded_cents, test, created_at, ends_at FROM item_promotions WHERE item_id = ? ORDER BY created_at DESC LIMIT 20', i.id)
@@ -300,10 +304,11 @@ export function promoteItem(uid: string, iid: string, kind: string, confirm: unk
   assertPlatformPay('Werbung für Inserate gibt es zurzeit nicht.');
   const t = now();
   if (kind === 'bump' && i.bumped_at && i.bumped_at + BUMP_GAP > t) fail(429, 'too_soon', 'Hochschieben geht höchstens einmal am Tag.');
+  if (kind === 'gallery' && !images(iid).length) fail(409, 'photo', 'Für die Galerie braucht dein Inserat ein Foto.');
   const prov = provider();
   const { ref } = prov.authorize(iid, pr!.cents);
   prov.capture(ref);
-  const col = kind === 'top' ? 'top_until' : 'highlight_until';
+  const col = UNTIL[kind];
   const ends = kind === 'bump' ? null : Math.max(t, i[col] ?? 0) + pr!.days * DAY;
   tx(() => {
     run(`INSERT INTO item_promotions (id, item_id, user_id, kind, amount_cents, status, provider, provider_ref, test, created_at, ends_at) VALUES (?,?,?,?,?, 'captured', ?,?,?,?,?)`,
@@ -326,18 +331,18 @@ export function refundPromotions(iid: string) {
     run(`UPDATE item_promotions SET status = ?, refunded_cents = ?, refunded_at = ? WHERE id = ?`, cents >= r.amount_cents ? 'refunded' : 'partly_refunded', cents, t, r.id);
     total += cents;
   }
-  run('UPDATE items SET top_until = NULL, highlight_until = NULL WHERE id = ? AND (top_until > ? OR highlight_until > ?)', iid, t, t);
+  run('UPDATE items SET top_until = NULL, highlight_until = NULL, gallery_until = NULL WHERE id = ? AND (top_until > ? OR highlight_until > ? OR gallery_until > ?)', iid, t, t, t);
   return total;
 }
 /** Erinnerung einen Tag vor Ablauf von Top-Anzeige / Hervorheben (nur der zuletzt gekaufte Zeitraum, nur aktive Inserate) */
 export function remindPromotions() {
   const t = now();
-  for (const r of all(`SELECT p.*, i.title, i.top_until, i.highlight_until, i.status, i.expires_at, i.seller_id FROM item_promotions p JOIN items i ON i.id = p.item_id
-      WHERE p.kind IN ('top','highlight') AND p.status = 'captured' AND p.reminded_at IS NULL AND p.ends_at > ? AND p.ends_at <= ? AND i.deleted_at IS NULL`, t, t + DAY)) {
+  for (const r of all(`SELECT p.*, i.title, i.top_until, i.highlight_until, i.gallery_until, i.status, i.expires_at, i.seller_id FROM item_promotions p JOIN items i ON i.id = p.item_id
+      WHERE p.kind IN ('top','highlight','gallery') AND p.status = 'captured' AND p.reminded_at IS NULL AND p.ends_at > ? AND p.ends_at <= ? AND i.deleted_at IS NULL`, t, t + DAY)) {
     run('UPDATE item_promotions SET reminded_at = ? WHERE id = ?', t, r.id);
-    if (r.ends_at !== (r.kind === 'top' ? r.top_until : r.highlight_until) || r.status !== 'active' || r.expires_at <= t) continue;
+    if (r.ends_at !== r[UNTIL[r.kind]] || r.status !== 'active' || r.expires_at <= t) continue;
     notify(r.user_id, { type: 'market', link: { screen: 'market/item', params: { id: r.item_id } }, title: `${PROMOTIONS[r.kind].label} läuft morgen ab`,
-      body: `Für „${r.title}“ endet ${r.kind === 'top' ? 'die Top-Anzeige' : 'das Hervorheben'} morgen. Du kannst sie im Inserat um ${PROMOTIONS[r.kind].days} Tage verlängern.` });
+      body: `Für „${r.title}“ endet ${r.kind === 'top' ? 'die Top-Anzeige' : r.kind === 'gallery' ? 'der Platz in der Galerie' : 'das Hervorheben'} morgen. Du kannst sie im Inserat um ${PROMOTIONS[r.kind].days} Tage verlängern.` });
   }
 }
 /** Beleg für einen Werbekauf (kein steuerlicher Rechnungsbeleg) */
@@ -814,12 +819,20 @@ export function assertItemMessage(uid: string, it: { other: string; item: Row })
 export function registerMarketRoutes(app: FastifyInstance) {
   // Suchtext für ältere Inserate nachtragen (einmalig, danach bei jeder Änderung)
   for (const i of all('SELECT id, title, description, category FROM items WHERE search_text IS NULL')) run('UPDATE items SET search_text = ? WHERE id = ?', searchText(i.title, i.description, i.category), i.id);
+  // Ausgeschaltet (Konsole → Schalter): Stöbern, Einstellen und Anschreiben sind auch am Server zu. Laufende Käufe, Belege und das Händlerprofil der Geschäfte bleiben erreichbar
+  app.addHook('onRequest', async req => { if (!config.market && /^\/api\/market\/(items|suggest|sellers|favorites|my|drafts|searches|reports|offers)([/?]|$)/.test(req.url)) fail(404, 'market_off', 'Der Marktplatz ist gerade nicht geöffnet.'); });
   registerMarketStaffRoutes(app);
   registerSavedSearchRoutes(app);
   app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, kinds: ITEM_KINDS, attributes: CATEGORY_ATTRS,
     payModes: config.directPay ? ['private'] : ['private', 'platform'], promotions: config.directPay ? [] : Object.entries(PROMOTIONS).map(([id, x]) => ({ id, label: x.label, price: x.cents / 100, days: x.days, text: x.text })), districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), itemDays: ITEM_DAYS, offerHours: OFFER_HOURS }));
 
   /* Suche (auch ohne Anmeldung) */
+  /** Galerie ganz oben im Marktplatz: gebuchte Plätze, stündlich steht eine andere vorn */
+  app.get('/api/market/gallery', async req => {
+    const a = optAuth(req), { where, p } = searchWhere({}), rows = all(`SELECT i.* FROM items i JOIN users u ON u.id = i.seller_id WHERE ${where.join(' AND ')} AND i.gallery_until > ?`, ...p, now()) as (Row & { id: string })[];
+    const shown = pickTops(rows, now(), GALLERY_MAX), turn = shown.length ? Math.floor(now() / HOUR) % shown.length : 0;
+    return { items: [...shown.slice(turn), ...shown.slice(0, turn)].map(i => itemCard(i, a?.userId, Q(req).zip)).filter(c => c.image) };
+  });
   app.get('/api/market/suggest', async req => suggest(Q(req).q));
   app.get('/api/market/items', async req => {
     const a = optAuth(req), q = Q(req);

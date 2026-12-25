@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Field, HeaderSub, Icon, Info, Screen, Soft, T, ErrorText } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 import { ApiError, post } from '@/lib/api';
 
-export default function Forgot() {
+function ForgotPage() {
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(params.email ?? '');
   const [sent, setSent] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
@@ -32,3 +33,6 @@ export default function Forgot() {
     </Screen>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export default function Forgot() { return <Classic><ForgotPage /></Classic>; }

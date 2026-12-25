@@ -43,20 +43,24 @@ export function createOrder(s: Row, q: Quote) {
 }
 export function cancelOrder(sid: string, by: string) { const o = openOrder(sid) ?? fail(404, 'not_found', 'Es gibt keine offene Bestellung.'); close(o!.id, by); }
 
+export const payTo = () => ({ name: config.invoice.name, iban: ibanText(config.invoice.iban) });
+/** Rechnung mit der nächsten freien Nummer, immer in einer Transaktion mit der Zahlung aufrufen. Abos und Anzeigen (bizads.ts) teilen sich
+ *  einen Nummernkreis je Kalenderjahr, damit die Nummern lückenlos bleiben. Beträge in Cent hinein, in Euro heraus */
+export function writeInvoice(x: { code: string; label: string; amount: number; credit: number; from: number; to: number; buyer: { name: string; address: string } }) {
+  const t = now(), year = berlinDate(t).slice(0, 4), c = config.invoice, rate = vatRate();
+  const last = one(`SELECT MAX(CAST(substr(invoice_no, 9) AS INTEGER)) n FROM (SELECT invoice_no FROM shop_plan_orders UNION ALL SELECT invoice_no FROM business_ads) WHERE invoice_no LIKE ?`, `RE-${year}-%`)?.n ?? 0;
+  const net = rate ? Math.round(x.amount * 100 / (100 + rate)) : x.amount;
+  return {
+    number: `RE-${year}-${String(last + 1).padStart(4, '0')}`, at: t, paidAt: t, code: x.code, label: x.label, from: x.from, to: x.to, amount: x.amount / 100, credit: x.credit / 100, net: net / 100, vat: (x.amount - net) / 100, vatRate: rate,
+    note: rate ? null : 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.', seller: { name: c.name, address: c.address, taxId: c.taxId }, buyer: x.buyer,
+  };
+}
+
 /** Zahlung ist da: Bestellung schließen und Rechnung schreiben (in der Transaktion von payPlanOrder, shopplans.ts) */
 export function settleOrder(o: Row, by: string, from: number, to: number) {
-  const t = now(), year = berlinDate(t).slice(0, 4), c = config.invoice, rate = vatRate();
-  // Nummern je Kalenderjahr fortlaufend; UNIQUE in der Tabelle verhindert doppelte
-  const last = one(`SELECT MAX(CAST(substr(invoice_no, 9) AS INTEGER)) n FROM shop_plan_orders WHERE invoice_no LIKE ?`, `RE-${year}-%`)?.n ?? 0;
-  const no = `RE-${year}-${String(last + 1).padStart(4, '0')}`;
-  const shop = one('SELECT name, street, zip, city FROM shops WHERE id = ?', o.shop_id), biz = one('SELECT * FROM business_sellers WHERE user_id = ?', o.user_id);
-  const net = rate ? Math.round(o.amount_cents * 100 / (100 + rate)) : o.amount_cents;
-  const invoice = {
-    number: no, at: t, paidAt: t, code: o.code, label: label(o), from, to, amount: o.amount_cents / 100, credit: o.credit_cents / 100, net: net / 100, vat: (o.amount_cents - net) / 100, vatRate: rate,
-    note: rate ? null : 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',
-    seller: { name: c.name, address: c.address, taxId: c.taxId },
-    buyer: { name: (biz?.name ?? shop?.name ?? '') as string, address: [biz?.street ?? shop?.street, [biz?.zip ?? shop?.zip, biz?.city ?? shop?.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') },
-  };
+  const t = now(), shop = one('SELECT name, street, zip, city FROM shops WHERE id = ?', o.shop_id), biz = one('SELECT * FROM business_sellers WHERE user_id = ?', o.user_id);
+  const invoice = writeInvoice({ code: o.code, label: label(o), amount: o.amount_cents, credit: o.credit_cents, from, to,
+    buyer: { name: (biz?.name ?? shop?.name ?? '') as string, address: [biz?.street ?? shop?.street, [biz?.zip ?? shop?.zip, biz?.city ?? shop?.city].filter(Boolean).join(' ')].filter(Boolean).join(', ') } }), no = invoice.number;
   const done = run(`UPDATE shop_plan_orders SET status = 'paid', closed_at = ?, closed_by = ?, invoice_no = ?, invoice = ? WHERE id = ? AND status = 'open'`, t, by, no, JSON.stringify(invoice), o.id);
   if (Number(done.changes) !== 1) fail(409, 'state', 'Diese Bestellung ist nicht mehr offen. Bitte neu laden.');
   return no;

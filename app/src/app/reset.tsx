@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ErrorText, Field, HeaderSub, IconFill, Info, Screen, Soft, T } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 import { ApiError, post } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-export default function Reset() {
+function ResetPage() {
   const { token: raw } = useLocalSearchParams<{ token?: string }>();
   const token = typeof raw === 'string' ? raw : '';
   const { login, showToast } = useSession();
@@ -51,3 +52,6 @@ export default function Reset() {
     </Screen>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export default function Reset() { return <Classic><ResetPage /></Classic>; }

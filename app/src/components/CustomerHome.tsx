@@ -4,7 +4,7 @@
  * nächster Aufgabe, laufenden Aufträgen, Suchfeld und den vier Arten aus dem Formular (öffnen dieselbe Anfrage), dann Sicherheit,
  * Kurier-Angebote, nutzbare Bereiche und Start-Region als ruhige Listen (App-Test 25.12.2026).
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -14,15 +14,17 @@ import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
 import { PickupCodeReminder, useCodeToSend } from './PickupCode';
 import { RunningOrders } from './Start';
-import { HOME_BG, HomeHero, HomeSheet, TrustCard } from './HomeHero';
+import { HOME_BG, HomeHero, HomeSheet, TrustCard, homeCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
 import { splitAd } from '@/lib/adfill';
 import { useGroupsLive } from '@/lib/groups';
-import { C, F, R } from '@/lib/theme';
+import { C, F } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
+import { NearbySection } from '@/components/Nearby';
+import { AdSlot } from '@/components/AdSlot';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
@@ -106,57 +108,55 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nim
   const [text, setText] = useState('');
   const go = () => { onBook(text.trim()); setText(''); };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: R.field, borderWidth: 1, borderColor: C.lineStrong, minHeight: 52, paddingLeft: 12, paddingRight: 4 }}>
-      <Icon name="search" size={20} color={C.iconGrey} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, ...homeCard, borderRadius: 28, minHeight: 56, paddingLeft: 18, paddingRight: 6 }}>
+      <Icon name="search" size={22} color={C.blue} />
       <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={600} placeholder="Gegenstand oder Link einfügen" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
         style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 6, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
         <Icon name="arrow" size={20} color="#fff" />
       </Pressable>
     </View>
   );
 }
 
-/** Einstieg in die Transportanfrage: jede Zeile öffnet dieselbe Anfrage, passend vorausgewählt (?art=…, siehe request.tsx) */
+/** Einstieg in die Transportanfrage: jede Kachel öffnet dieselbe Anfrage, passend vorausgewählt (?art=…, siehe request.tsx) */
 const KINDS: { art: string; label: string; icon: IconName }[] = [
   { art: 'einzeln', label: 'Einzelner Gegenstand', icon: 'box' },
   { art: 'moebel', label: 'Möbel', icon: 'sofa' },
   { art: 'mehrere', label: 'Mehrere Gegenstände', icon: 'boxes' },
   { art: 'waren', label: 'Waren abholen', icon: 'store' },
 ];
-function RequestList({ onOpen, search }: { onOpen: (art?: string) => void; search: ReactNode }) {
+function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
   return <View style={{ gap: 12 }}>
-    <Pressable onPress={() => onOpen()} accessibilityRole="button" accessibilityLabel="Transport anfragen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 12, opacity: pressed ? 0.7 : 1 })}>
-      <Glyph name="truck" size={46} />
-      <View style={{ flex: 1 }}><T w="bold" size={20} color={C.navy}>Transport anfragen</T><T size={14.5} color={C.navySoft}>Was möchtest du transportieren?</T></View>
+    <Pressable onPress={() => onOpen()} accessibilityRole="button" accessibilityLabel="Transport anfragen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
+      <View style={{ flex: 1 }}><T w="semibold" size={20} color={C.navy}>Transport anfragen</T><T size={14.5} color={C.muted}>Was möchtest du transportieren?</T></View><Icon name="right" size={22} color={C.blue} />
     </Pressable>
-    {search}
-    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>{KINDS.map((k, i) => (
+    {[KINDS.slice(0, 2), KINDS.slice(2)].map((row, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{row.map(k => (
       <Pressable key={k.art} onPress={() => onOpen(k.art)} accessibilityRole="button" accessibilityLabel={k.label}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 48, paddingLeft: 18, paddingRight: 12, backgroundColor: pressed ? C.soft2 : '#fff', borderTopWidth: i ? 1 : 0, borderTopColor: C.line })}>
-        <Glyph name={k.icon} size={28} /><T size={15.5} color={C.navy} style={{ flex: 1 }}>{k.label}</T><Icon name="right" size={20} color={C.navySoft} />
-      </Pressable>))}</View>
+        style={({ pressed }) => ({ ...homeCard, flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : '#fff' })}>
+        <Glyph name={k.icon} size={36} color={C.blue} /><T w="medium" size={15.5} color={C.navy} center style={{ lineHeight: 19 }}>{k.label}</T>
+      </Pressable>))}</View>)}
   </View>;
 }
 
 /** Weitere Bereiche: nur, was man schon nutzen kann (App-Test 25.12.2026: kein „Bald“ mehr vor dem Start) */
 function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; onPress: () => void; first?: boolean }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58, paddingHorizontal: 16, borderTopWidth: first ? 0 : 1, borderTopColor: C.line }, pressed && { backgroundColor: C.soft2 }]}>
     <Icon name={icon} size={20} color={C.blue} /><T w="medium" size={15} color={C.navy} style={{ flex: 1 }}>{label}</T><Icon name="right" size={18} color={C.navySoft} /></Pressable>;
 }
 
 function Tiles() {
   const { me } = useSession();
-  const market = marketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
+  const market = useMarketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
   if (!market && !shops && !groups) return null;
-  const bar = groups && !market; // „Aufträge“ steht dann nicht in der Leiste (TabBar)
+  const bar = groups; // „Aufträge“ steht dann nicht in der Leiste (TabBar)
   return (
     <View style={{ gap: 8 }}>
-      <T w="bold" size={17} color={C.navy}>Mehr bei BringMove</T>
-      <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>
+      <T w="semibold" size={20} color={C.navy}>Mehr bei BringMove</T>
+      <View style={{ ...homeCard, overflow: 'hidden' }}>
         {bar && <Tile first icon="box" label="Meine Aufträge" onPress={() => router.navigate('/customer/orders' as any)} />}
-        {market && <Tile first icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
+        {market && <Tile first={!bar} icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
         {shops && <Tile first={!market && !bar} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
         {groups && <Tile first={!market && !shops && !bar} icon="team" label="Gruppen aus deinem Ort" onPress={() => router.navigate((bar ? '/customer/community' : '/groups') as any)} />}
       </View>
@@ -196,6 +196,7 @@ export function CustomerHome() {
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
       <HomeHero greeting={`Hallo ${me.firstName}!`} title={'Transport einfach.\nSicher. Schnell.'} sub="In Darmstadt und Umgebung" role="customer" />
       <HomeSheet>
+        <RequestSearch onBook={book} />
         <DraftCard />
 
         {me.registration.done < me.registration.steps && (
@@ -210,7 +211,9 @@ export function CustomerHome() {
         {!!running.length && <RunningOrders orders={running} />}
         <SavedDrafts />
 
-        <RequestList onOpen={art => open(art ? { art } : undefined)} search={<RequestSearch onBook={book} />} />
+        <RequestList onOpen={art => open(art ? { art } : undefined)} />
+        <AdSlot place="home" />
+        <NearbySection />
         <TrustCard title="Deine Daten sind sicher" />
         <ListingsPreview />
         <Tiles />

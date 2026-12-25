@@ -55,7 +55,7 @@ function GroupView() {
       {(!!kind || g.posts.length > 5) && <Pills options={[{ value: '' as PostKind | '', label: 'Alle' }, ...KINDS]} value={kind} onChange={setKind} />}
       {g.posts.length ? g.posts.map((p, i) => <View key={p.id} style={{ paddingTop: i ? 16 : 6, borderTopWidth: i ? 8 : 0, borderTopColor: '#F1F4FA', marginHorizontal: -20, paddingHorizontal: 20 }}><PostCard p={p} /></View>) : <Empty icon="msg" title={kind ? 'Dazu gibt es noch nichts' : 'Noch keine Beiträge'} text="Schreib den ersten Beitrag." />}
     </>)}
-    <Sheet visible={sheet === 'join'} onClose={() => setSheet('')} title={ask ? 'Beitritt anfragen' : `Gruppe ${g.name} beitreten`} actions={<><Button label={ask ? 'Anfrage senden' : 'Beitreten'} disabled={!adult && !g.confirmed} loading={busy} onPress={join} /><Button label="Abbrechen" kind="link" onPress={() => setSheet('')} /></>}>
+    <Sheet visible={sheet === 'join'} onClose={() => setSheet('')} title={ask ? 'Beitritt anfragen' : `Gruppe ${g.name} beitreten`} actions={<><Button label={ask ? 'Anfrage senden' : 'Beitreten'} why="Bestätige zuerst dein Alter." disabled={!adult && !g.confirmed} loading={busy} onPress={join} /><Button label="Abbrechen" kind="link" onPress={() => setSheet('')} /></>}>
       <T size={15}>{ask ? 'Ein Admin der Gruppe oder unser Team beantwortet deine Anfrage.' : 'Du kannst die Gruppe jederzeit wieder verlassen.'}</T><Rules />
       {!g.confirmed && <Check label="Ich bin mindestens 18 Jahre alt und halte mich an die Regeln." on={adult} onPress={() => setAdult(!adult)} />}<ErrorText>{error}</ErrorText>
     </Sheet>

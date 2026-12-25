@@ -8,6 +8,7 @@ import { Glyph, Icon, type ArtName } from '@/components/Icon';
 import { Logo } from '@/components/Start';
 import { Fade } from '@/components/Fade';
 import { CO, PlacePicker, card } from '@/components/Community';
+import { AdSlot } from '@/components/AdSlot';
 import { GroupGate } from '@/components/GroupParts';
 import { GroupCard } from '@/components/GroupRow';
 import { C } from '@/lib/theme';
@@ -33,6 +34,7 @@ function Community() {
       {[TILES.slice(0, 2), TILES.slice(2)].map((row, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{row.map(t => <Pressable key={t.to} onPress={() => router.navigate(t.to as any)} accessibilityRole="button" accessibilityLabel={t.label.replace('\n', ' ')}
         style={({ pressed }) => [card, { flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : '#fff' }]}>
         <Glyph name={t.icon} size={34} color={CO.blue} /><T w="medium" size={15.5} color={C.navy} center style={{ lineHeight: 19 }}>{t.label}</T></Pressable>)}</View>)}
+      <AdSlot place="community" />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}><T accessibilityRole="header" w="semibold" size={20} color={C.navy}>Beliebte Gruppen</T>
         <Pressable onPress={() => router.navigate('/customer/gruppen?zeig=alle' as any)} accessibilityRole="button" accessibilityLabel="Alle Gruppen ansehen" hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><T w="medium" size={15} color={CO.blue}>Alle ansehen</T><Icon name="right" size={19} color={CO.blue} /></Pressable></View>
       {!list.data ? <Loading /> : <View style={{ gap: 10 }}>{popular(list.data.groups, place).slice(0, 4).map(g => <GroupCard key={g.id} g={g} />)}</View>}
