@@ -13,6 +13,7 @@ const { run, one, all, id, now } = await import('../src/db.ts');
 const { berlinDate } = await import('../src/domain.ts');
 const { createTestAccounts, testAccountId, TEST_PASSWORD } = await import('./fixtures.ts');
 const { topicFromText } = await import('../src/supportbot.ts');
+const { clearHits } = await import('../src/ratelimit.ts');
 
 const app = await buildApp();
 type R = { status: number; body: any };
@@ -132,4 +133,74 @@ test('Assistent antwortet mit echten Daten, übergibt an einen Mitarbeiter, Kons
   for (let i = 0; i < 4; i++) assert.equal((await call('POST', '/support/handover', kunde, { topic: 'other' })).status, 200);
   assert.equal((await call('POST', '/support/handover', kunde, { topic: 'other' })).status, 429);
   assert.equal(all(`SELECT 1 FROM support_handovers WHERE user_id = ? AND answered_at IS NULL`, kundeId).length, 1); // nur die neueste ist offen
+});
+
+test('Freitext: typische Sätze je Rolle; angetippter Vorschlag wird genau erkannt', () => {
+  const cases: [string, string, string | null][] = [
+    ['customer', 'Hallo', 'start'], ['customer', 'Hi, ich brauche Hilfe', 'start'], ['customer', 'danke', 'thanks'],
+    ['customer', 'Wo bleibt mein Kurier?', 'where'], ['customer', 'Der Kurier ist nicht erschienen', 'where'],
+    ['customer', 'Ich bekomme keine Angebote', 'offers'], ['customer', 'Kann ich den Termin verschieben?', 'change'], ['customer', 'Ich habe die falsche Straße eingegeben', 'change'],
+    ['customer', 'Ich möchte den Auftrag löschen', 'cancel'], ['customer', 'Ich will mein Konto löschen', 'delete'], ['customer', 'Muss ich bar zahlen?', 'payment'],
+    ['customer', 'Der Fahrer will mehr Geld', 'payment_problem'], ['customer', 'Bin ich versichert?', 'insured'], ['customer', 'Darf ich Tiere transportieren?', 'items'],
+    ['customer', 'Ich finde meinen Code nicht', 'code'], ['customer', 'Die App hängt', 'tech'], ['customer', 'Kurier war unfreundlich', 'rude'],
+    ['customer', 'Kann ich meine Telefonnummer ändern?', 'account'], ['customer', 'Bitte rufen Sie mich an', 'human'], ['customer', 'Das hilft mir nicht', 'human'],
+    ['driver', 'Kunde hat nicht bezahlt', 'unpaid'], ['driver', 'Mein Auto ist kaputt', 'cantdo'], ['customer', 'Meine Lampe ist kaputt', 'damage'],
+    ['driver', 'Ich stehe im Stau', 'late'], ['driver', 'Kunde macht nicht auf', 'absent'], ['driver', 'Ich sehe keine Aufträge', 'nojobs'], ['driver', 'Wie viel darf ich privat verdienen?', 'private'],
+    ['shop', 'Wie ändere ich meine Öffnungszeiten?', 'shop_hours'], ['shop', 'Was kostet das Abo?', 'shop_plan'],
+    ['customer', 'Bezahlung & Gebühren', 'payment'], ['driver', 'Prüfung meines Kontos', 'verification'], ['customer', 'Quatschwort', null],
+  ];
+  for (const [role, text, want] of cases) assert.equal(topicFromText(text, role), want, `${role}: ${text}`);
+});
+
+test('Support-Chat: Assistent antwortet sofort, übergibt bei Bedarf und schweigt, solange ein Mensch dran ist', async () => {
+  const email = 'chatkunde@test.de';
+  const reg = await call('POST', '/auth/register', undefined, { role: 'customer', email, password: TEST_PASSWORD, firstName: 'Cleo', lastName: 'Chat', phone: '+49151' + String(now()).slice(-8), acceptTerms: true });
+  assert.equal(reg.status, 200, JSON.stringify(reg.body));
+  const tok = reg.body.token, uid = reg.body.user.id, th = `/threads/${encodeURIComponent('support:' + uid)}`;
+  const say = async (body: string) => { assert.equal((await call('POST', th + '/messages', tok, { body })).status, 200); return (await call('GET', th + '/messages', tok)).body; };
+  const help = async () => (await call('GET', th + '/replies', tok)).body.assistant;
+  const team = await login('team@test.de', true);
+  const inConsole = async () => (await call('GET', '/staff/chats', team)).body.find((c: any) => c.userId === uid);
+  const mails = () => all(`SELECT to_email, body_text FROM email_outbox WHERE template = 'staffHandover'`);
+
+  // Vor der ersten Nachricht: Themen zum Antippen; die Begrüßung zählt nicht als Antwort eines Mitarbeiters
+  let h = await help();
+  assert.equal(h.state, 'bot'); assert.equal(h.quick[0], 'Mit einem Mitarbeiter sprechen'); assert.ok(h.quick.includes('Wo ist mein Kurier?')); assert.deepEqual(h.links, []);
+
+  let m = await say('Ich bekomme keine Angebote');
+  assert.equal(m.at(-1).bot, true); assert.equal(m.at(-1).system, true); assert.equal(m.at(-1).mine, false); assert.match(m.at(-1).body, /sehen deine Anfrage/); assert.match(m.at(-1).body, /Mit einem Mitarbeiter sprechen/);
+  h = await help(); assert.deepEqual(h.links, [{ label: 'Meine Aufträge', to: '/customer/orders' }]);
+  let c = await inConsole(); assert.equal(c.waiting, false); assert.equal(c.byBot, true); assert.equal(c.handover, null); // Team muss nichts tun
+
+  // Mehrere Aufträge: Stand von jedem, ohne Rückfrage
+  const drv = testAccountId(1); order(uid, drv, 'confirmed', 'Sessel'); order(uid, drv, 'in_transit', 'Lampe');
+  m = await say('Wo bleibt mein Kurier?'); assert.match(m.at(-1).body, /Sessel/); assert.match(m.at(-1).body, /Lampe/);
+
+  // Zweimal nicht verstanden → Übergabe von selbst
+  m = await say('Quatschwort'); assert.match(m.at(-1).body, /noch nicht verstanden/); assert.equal((await help()).state, 'bot');
+  run(`DELETE FROM rate_hits`); const before = mails().length;
+  m = await say('Quatschwort zwei'); assert.equal(m.at(-1).bot, false); assert.match(m.at(-1).body, /Ein Mitarbeiter antwortet dir hier im Chat/);
+  assert.equal((await help()).state, 'waiting'); c = await inConsole(); assert.equal(c.waiting, true); assert.equal(c.handover.priority, 'normal');
+  // Mail ans Team: nur Thema, kein Name und keine Nachricht
+  await new Promise(r => setTimeout(r, 30));
+  const sent = mails().slice(before); assert.ok(sent.some(x => x.to_email === 'team@test.de')); for (const x of sent) assert.doesNotMatch(String(x.body_text), /Cleo|Quatschwort/);
+
+  // Solange das Team dran ist, schweigt der Assistent
+  let n = m.length; m = await say('Was kostet das?'); assert.equal(m.length, n + 1);
+  // … außer bei Gefahr: aus der wartenden Anfrage wird sofort eine dringende
+  m = await say('Der Kurier bedroht mich'); assert.match(m.at(-1).body, /110/); assert.equal((await inConsole()).handover.priority, 'urgent');
+  n = m.length; m = await say('Er bedroht mich immer noch'); assert.equal(m.length, n + 1);
+  assert.equal((await call('POST', '/staff/chats/' + uid, team, { body: 'Hallo Cleo, ich helfe dir.' })).status, 200);
+  assert.equal((await help()).state, 'human'); n = (await call('GET', th + '/messages', tok)).body.length;
+  m = await say('Danke, was kostet das?'); assert.equal(m.length, n + 1); assert.equal((await inConsole()).waiting, true);
+  // Einen Tag später antwortet wieder der Assistent
+  run('UPDATE messages SET created_at = created_at - ? WHERE thread = ?', 25 * 3600_000, 'support:' + uid);
+  m = await say('Was kostet das?'); assert.equal(m.at(-1).bot, true);
+
+  // Wunsch nach einem Menschen und Gefahr: sofort Übergabe, Gefahr dringend. Höchstens eine Mail je Viertelstunde und Dringlichkeit
+  clearHits('handovermail:urgent'); const count = mails().length;
+  await say('Mit einem Mitarbeiter sprechen'); assert.equal((await help()).state, 'waiting'); await new Promise(r => setTimeout(r, 30)); assert.equal(mails().length, count);
+  run('UPDATE support_handovers SET answered_at = ? WHERE user_id = ?', now(), uid);
+  m = await say('Der Kurier hat mich bedroht'); assert.match(m.map((x: any) => x.body).join(' '), /110/); assert.equal((await inConsole()).handover.priority, 'urgent');
+  await new Promise(r => setTimeout(r, 30)); assert.ok(mails().length > count);
 });

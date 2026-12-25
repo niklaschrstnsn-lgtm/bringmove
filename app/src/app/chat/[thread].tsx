@@ -33,13 +33,13 @@ export default function Chat() {
   const threads = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads') });
   const t = threads.data?.find(x => x.thread === key);
   // Auftrag und Festpreis-Angebot: nur fertige Nachrichten vom Server (backend/src/chatreplies.ts), sonst freier Text
-  const rq = useQuery({ queryKey: ['replies', key], queryFn: () => get<Replies>(`/threads/${encodeURIComponent(key)}/replies`) });
+  const rq = useQuery({ queryKey: ['replies', key], queryFn: () => get<Replies>(`/threads/${encodeURIComponent(key)}/replies`), refetchInterval: key.startsWith('support:') ? 6000 : false });
   const fixed = rq.data?.replies ?? null, transport = /^(order|listing):/.test(key), isOrder = key.startsWith('order:');
   const [text, setText] = useState(draft ?? '');
   // Kontaktfilter (backend/src/contact.ts): Telefonnummern, E-Mails, Links und Umgehungsversuche werden nicht zugestellt
   const [blocked, setBlocked] = useState<string | null>(null);
   const scroll = useRef<any>(null);
-  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length]);
+  useEffect(() => { setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); }, [msgs.data?.length, rq.data?.assistant?.links.length]);
   // Neue Nachricht im offenen Chat: kurzer Ton
   const incoming = msgs.data?.filter(m => !m.mine && !m.system).length;
   const heard = useRef<number | undefined>(undefined);
@@ -73,6 +73,7 @@ export default function Chat() {
   const [reported, setReported] = useState(false);
   const { run, busy, error, setError } = useAction();
   const canReport = !isSupport;
+  const helper = isSupport ? rq.data?.assistant : undefined; // Support-Assistent: antwortet, bis ein Mitarbeiter übernimmt
   const sendReport = async () => { if (await run(() => post(`/threads/${encodeURIComponent(key)}/report`, { reason, details }), { title: 'Danke – wir prüfen den Chat' })) { setReport(false); setReason(''); setDetails(''); setReported(true); } };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -86,11 +87,13 @@ export default function Chat() {
         <LoadState q={msgs} what="Chat" />
         {(msgs.data ?? []).map((m, i, all) => <Fragment key={m.id}>
           {(!i || dayKey(all[i - 1].at) !== dayKey(m.at)) && <T w="medium" size={12.5} color={C.muted} center style={{ marginTop: i ? 10 : 0 }}>{dayTitle(m.at)}</T>}
-          {m.system
+          {m.system && !m.bot
           ? <T size={12.5} color={C.muted} center style={{ paddingHorizontal: 24, paddingVertical: 4 }}>{m.body}</T>
           : <View style={{ maxWidth: '80%', alignSelf: m.mine ? 'flex-end' : 'flex-start', backgroundColor: m.mine ? C.blue : '#F0F2F7', borderRadius: 12, borderBottomRightRadius: m.mine ? 4 : 12, borderBottomLeftRadius: m.mine ? 12 : 4, paddingHorizontal: 13, paddingVertical: 9 }}>
-              <T raw color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
+              {m.bot && <T w="bold" size={12.5} color={C.blue}>BringMove-Assistent</T>}
+              <T raw={m.mine || !m.bot && !(isSupport && m.body.startsWith('Willkommen bei BringMove!'))} color={m.mine ? '#fff' : C.ink}>{m.body}</T><T size={11} color={m.mine ? '#CDDAFC' : C.muted} style={{ textAlign: 'right' }}>{hm(m.at)}</T></View>}
         </Fragment>)}
+        {!!helper?.links.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{helper.links.map(l => <Button key={l.to + l.label} small kind="outline" label={l.label} onPress={() => router.push(l.to as any)} />)}</View>}
         {msgs.data && !msgs.data.length && <T size={13} color={C.muted} center>{transport ? 'Wähle unten eine Nachricht aus.' : 'Schreib die erste Nachricht.'}</T>}
         {reported && <View accessibilityRole="alert" style={{ alignSelf: 'center', backgroundColor: C.soft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}><T size={13} color={C.navy} center>Gemeldet – danke! Unser Team prüft den Chat. Antworte nicht auf Bitten um Vorkasse oder fremde Bezahllinks.</T></View>}
       </ScrollView>
@@ -104,6 +107,8 @@ export default function Chat() {
             {isOrder && <Pressable onPress={() => router.push('/help')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 11 }}><Icon name="headset" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Ich brauche Hilfe</T></Pressable>}</View>
           {rq.isError && <T size={13} color={C.muted} center>Die Nachrichten konnten nicht geladen werden. Bitte öffne den Chat noch einmal.</T>}
         </> : <>
+          {!!helper?.quick.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{helper.quick.map((q, i) => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: i ? C.field : C.blue, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, opacity: sending ? 0.6 : 1 }}><T w="semibold" size={13.5} color={i ? C.navy : C.blue}>{q}</T></Pressable>)}</ScrollView>}
+          {helper?.state === 'waiting' && <T size={13} color={C.muted} center>Unser Team hat deine Nachricht. Du kannst noch etwas dazuschreiben.</T>}
           {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 8, padding: 10 }}>
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}

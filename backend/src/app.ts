@@ -61,7 +61,7 @@ import { assertReply, repliesFor } from './chatreplies.ts';
 import { assertChatOpen, assertIdentity, blockedAttempt, chatLocked, cleanupWatch, finishIdentity, forgetWatch, identityRequestOut, rememberSuspended } from './watch.ts';
 import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
 import { openHint, registerHintRoutes } from './hints.ts';
-import { registerSupportBotRoutes, answerHandover } from './supportbot.ts';
+import { registerSupportBotRoutes, answerHandover, answerInChat, chatHelp, supportRole } from './supportbot.ts';
 import { registerSubscriptionRoutes } from './subscription.ts';
 import { kycProvider, driverChecks } from './kyc.ts';
 import { customerCents, serviceCents } from './pricing.ts';
@@ -727,7 +727,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     readChatNotes(a.userId, thread);
-    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
+    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at, rowid', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, bot: m.system === 2, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
   });
   /** Auftrag und Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Marktplatz: Filter (contact.ts) – vor bestätigter Zahlung keine
    *  Kontaktdaten, nie Absprachen an der Plattform vorbei; Versuche werden gezählt (watch.ts). Support-Chat: frei. */
@@ -748,7 +748,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   /** Womit wird hier geschrieben? replies = Knöpfe (null = freier Text), locked = Chat für dieses Konto gesperrt */
   app.get('/api/threads/:thread/replies', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    return { replies: repliesFor(thread, replyRole(a.userId, thread)), locked: chatLocked(a.userId, thread) };
+    return { replies: repliesFor(thread, replyRole(a.userId, thread)), locked: chatLocked(a.userId, thread), ...(thread.startsWith('support:') ? { assistant: chatHelp(a.userId, supportRole(a)) } : {}) };
   });
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
@@ -775,6 +775,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       for (const other of others) notify(other, { type: 'message', title: userNameSafe(a.userId), body: body.slice(0, 120), link: { screen: 'chat', params: { thread } } });
     }
     postMessage(thread, a.userId, body);
+    if (thread.startsWith('support:')) answerInChat(a.userId, supportRole(a), body);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     return { ok: true };
   });

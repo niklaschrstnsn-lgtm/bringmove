@@ -42,7 +42,7 @@ test('Support-Konsole: Rollen, Tickets, Notizen, Chat, Prüfungen, Audit', async
   // Kunde meldet ein Problem und schreibt dem Support
   r = await call('POST', '/cases', kunde, { type: 'Frage zur Buchung', description: 'Wie ändere ich mein Zeitfenster?' });
   const cid = r.body.id;
-  await call('POST', '/threads/' + encodeURIComponent(`support:${kundeId}`) + '/messages', kunde, { body: 'Hallo, ich brauche Hilfe.' });
+  await call('POST', '/threads/' + encodeURIComponent(`support:${kundeId}`) + '/messages', kunde, { body: 'Kann ich mit einem Mitarbeiter sprechen?' });
 
   r = await call('GET', '/staff/overview', sam);
   assert.equal(r.body.tickets.new, 1); assert.equal(r.body.chats.unanswered, 1); assert.equal(r.body.payouts, null);

@@ -182,10 +182,10 @@ test('Registrierung zeigt alle Fehler auf einmal; schmales Handy; Hilfe mit eine
   // J. ein Weg zum Support
   await profile(page);
   await tap(page, 'Hilfe & Support');
-  await expect(page.getByRole('button', { name: /^Support-Assistent|^Chat mit/ }).filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Support-Assistent|^Support-Chat/ }).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Kontakt aufnehmen').click();
   await expect(btn(page, /^Support-Assistent/)).toBeVisible();
-  await expect(btn(page, /^Chat mit einem Mitarbeiter/)).toBeVisible();
+  await expect(btn(page, /^Support-Chat/)).toBeVisible();
   await shot(page, 'kontakt-320');
   expect(errors).toEqual([]);
 });

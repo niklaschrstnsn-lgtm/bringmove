@@ -87,6 +87,24 @@ test('Einfache Ansicht: Anfrage mit einer Frage pro Seite, Angebot, Buchung und 
   expect(errors).toEqual([]);
 });
 
+test('Einfache Ansicht: Support-Chat mit „Sie“, Begrüßung und Antworten des Assistenten', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await register(page, 'customer', { first: 'Hilde', last: 'Senior', email: email('hilde') }, { easy: true });
+  await verifyCustomer(page);
+  await expect(seen(page, 'Guten Tag!').last()).toBeVisible();
+  await page.evaluate(() => { history.pushState(null, '', '/help/kontakt'); dispatchEvent(new PopStateEvent('popstate')); });
+  await btn(page, /^Support-Chat/).click();
+  await expect(seen(page, /^Willkommen bei BringMove!/).last()).toBeVisible();
+  const box = page.getByPlaceholder('Nachricht schreiben …').filter({ visible: true });
+  for (const said of ['Ich bekomme keine Angebote', 'Wie bezahle ich?', 'Ich möchte stornieren']) { await box.fill(said); await page.keyboard.press('Enter'); await expect(seen(page, said).last()).toBeVisible(); await formal(page, said); }
+  await expect(seen(page, 'BringMove-Assistent')).toHaveCount(3);
+  await shot(page, '31-support');
+  await btn(page, 'Mit einem Mitarbeiter sprechen').click();
+  await expect(seen(page, /Ein Mitarbeiter antwortet Ihnen hier im Chat/).last()).toBeVisible(); await formal(page, 'Übergabe');
+  expect(errors).toEqual([]);
+});
+
 test('Nach der Buchung in der normalen Ansicht: Abholcode steht als Aufgabe da, keine Meldung darüber', async ({ page }) => {
   const errors = watchErrors(page), mail = email('meldung');
   await open(page);
