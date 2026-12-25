@@ -1,4 +1,5 @@
 /* Marktplatz: eine Kaufanfrage (private Zahlung) – für Käufer und Verkäufer */
+import { withAccount } from '@/components/NeedAccount';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,7 +20,7 @@ function StarPick({ value, onChange }: { value: number; onChange: (n: number) =>
     <T size={34} color={n <= value ? C.star : C.starOff}>★</T></Pressable>)}</View>;
 }
 
-export default function PurchaseScreen() {
+function PurchaseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useSession();
   const { run, busy, error, setError } = useAction();
@@ -174,3 +175,5 @@ export default function PurchaseScreen() {
     </Screen>
   );
 }
+
+export default withAccount('Kaufanfrage', 'Kaufanfragen sehen nur Käufer und Verkäufer.', PurchaseScreen);

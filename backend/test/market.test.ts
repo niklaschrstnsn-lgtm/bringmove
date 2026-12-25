@@ -509,3 +509,20 @@ test('Entwürfe: speichern, ändern, nur eigene, Grenze, beim Veröffentlichen g
   onAccountDeleted(other.id);
   assert.equal(one('SELECT COUNT(*) n FROM item_drafts WHERE user_id = ?', other.id)!.n, 0);
 });
+
+test('Gast: ansehen und suchen ohne Konto, Handeln verlangt eine Anmeldung, keine Kontaktdaten sichtbar', async () => {
+  const u = await newUser(true), it = (await call('POST', '/market/items', u.token, item({ title: 'Gastlampe', imageIds: [], kind: 'wanted' }))).body;
+  const acc = one('SELECT email, phone, last_name FROM users WHERE id = ?', u.id)!;
+  for (const url of ['/market/meta', '/market/gallery', '/market/suggest?q=gastlampe', '/market/items?q=gastlampe', `/market/items/${it.id}`, `/market/sellers/${u.id}`]) {
+    const r = await call('GET', url); assert.equal(r.status, 200, url);
+    const text = JSON.stringify(r.body);
+    for (const secret of [acc.email, acc.phone, String(acc.phone).replace(/\D/g, '').slice(-7)]) assert.ok(secret && !text.replace(/ /g, '').includes(String(secret).replace(/ /g, '')), `${url} verrät ${secret}`);
+  }
+  assert.equal((await call('GET', '/market/items?q=gastlampe')).body.total, 1);
+  assert.equal((await call('GET', `/market/items/${it.id}`)).body.seller.name, `${it.seller.name}`, 'nur Vorname und Anfangsbuchstabe');
+  const i = `/market/items/${it.id}`;
+  for (const [m, url] of [['GET', '/market/my/items'], ['GET', '/market/drafts'], ['POST', '/market/drafts'], ['GET', '/market/favorites'], ['PUT', `/market/favorites/${it.id}`], ['DELETE', `/market/favorites/${it.id}`],
+    ['GET', '/market/searches'], ['POST', '/market/searches'], ['POST', '/market/items'], ['PATCH', i], ['DELETE', i], ['POST', `${i}/contact`], ['POST', `${i}/offers`], ['POST', `${i}/buy`], ['POST', `${i}/sold`], ['POST', `${i}/renew`], ['POST', `${i}/promote`],
+    ['GET', '/market/purchases'], ['GET', '/market/business'], ['PUT', '/market/business'], ['GET', '/market/payouts']] as const)
+    assert.equal((await call(m, url, undefined, m === 'GET' ? undefined : {})).status, 401, `${m} ${url}`);
+});

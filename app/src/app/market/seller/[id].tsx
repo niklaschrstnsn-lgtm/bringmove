@@ -19,7 +19,7 @@ type Profile = { seller: MarketSeller; businessInfo: BusinessInfo | null; items:
 export default function SellerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQuery({ queryKey: ['market-seller', id], queryFn: () => get<Profile>(`/market/sellers/${id}`) });
-  const { token, me } = useSession();
+  const { me } = useSession();
   const meta = useMarketMeta();
   const { run, busy, error, setError } = useAction();
   const [reporting, setReporting] = useState(false);
@@ -49,7 +49,7 @@ export default function SellerScreen() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Stars value={r.stars} size={14} /><T size={13} color={C.muted}>{r.name} ({r.as}) · {dmy(r.at)}</T></View>
         {r.comment ? <T raw>{r.comment}</T> : null}
       </Card>)}
-      {token && me?.id !== s.id && <LinkBtn label="Verkäufer melden" icon="flag" color={C.muted} size={14} onPress={() => { setError(null); setReporting(true); }} />}
+      {me?.id !== s.id && <LinkBtn label="Verkäufer melden" icon="flag" color={C.muted} size={14} onPress={() => { setError(null); setReporting(true); }} />}
       <Sheet visible={reporting} onClose={() => setReporting(false)} title="Verkäufer melden"
         actions={<><Button label="Meldung senden" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => setReporting(false)} /></>}>
         {Object.entries(meta.data?.reportReasons ?? {}).filter(([k]) => k !== 'duplicate' && k !== 'contact').map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}

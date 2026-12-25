@@ -13,6 +13,7 @@ import { useAction } from '@/lib/hooks';
 import { get, post, storage, type MarketCard, type MarketQuery, type SavedSearch } from '@/lib/api';
 import { setMarketPlace, useMarketMeta, useMarketPlace } from '@/lib/market';
 import { zipOk } from '@/lib/places';
+import { askAccount } from '@/components/NeedAccount';
 
 type Sort = 'new' | 'price_asc' | 'price_desc' | 'near';
 
@@ -121,9 +122,10 @@ export default function Market({ tab }: { tab?: boolean }) {
   const list = useQuery({ queryKey: ['market', params], queryFn: () => get<{ total: number; items: MarketCard[] }>(`/market/items?${params}`) });
   const filtered = Object.keys(query).length > 0;
   const extra = [delivery, free, kind, sellerType, min || max, cond.length, zip].filter(Boolean).length;
-  const sell = (k?: 'wanted') => router.push(token ? (k ? { pathname: '/market/sell', params: { kind: k } } : '/market/sell') : '/login');
+  const sell = (k?: 'wanted') => token ? router.push(k ? { pathname: '/market/sell', params: { kind: k } } : '/market/sell')
+    : askAccount({ text: k ? 'Um ein Gesuch aufzugeben, brauchen wir dein Konto.' : 'Um etwas zu verkaufen oder zu verschenken, brauchen wir dein Konto.', weiter: k ? '/market/sell?kind=wanted' : '/market/sell' });
   const save = () => {
-    if (!token) { router.push('/login'); return; }
+    if (!token) { askAccount({ text: 'Mit einem Konto speichern wir deine Suche und melden uns bei neuen Treffern.', weiter: '/market' }); return; }
     void run(() => post<SavedSearch>('/market/searches', { query }), { title: 'Suchauftrag gespeichert', text: 'Wir melden uns, sobald neue passende Inserate erscheinen.' });
   };
   const reset = () => { setText(''); setQ(''); setCat(''); setDelivery(false); setFree(false); setSellerType(''); setKind(''); setMin(''); setMax(''); setCond([]); setZip(''); setRadius(''); setSort('new'); };
@@ -131,7 +133,8 @@ export default function Market({ tab }: { tab?: boolean }) {
   return (
     <Screen header={<SearchHeader tab={tab} text={text} onText={setText} onSubmit={() => submit()} onClear={() => { setText(''); setQ(''); }}
         onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setFocused(true); }} onBlur={() => { blurTimer.current = setTimeout(() => setFocused(false), 200); }}
-        right={token ? <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable> : undefined} />}
+        right={token ? <Pressable onPress={() => router.push('/market/mine')} accessibilityRole="button" accessibilityLabel="Mein Marktplatz" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="tag" size={24} /></Pressable>
+          : <Pressable onPress={() => router.push({ pathname: '/login', params: { weiter: '/market' } })} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' }}><T w="semibold" size={15} color={C.blue}>Anmelden</T></Pressable>} />}
       onRefresh={() => { void queryClient.invalidateQueries({ queryKey: ['market-gallery'] }); return list.refetch(); }} refreshing={list.isRefetching}
       footer={ownSell ? <Button label="Artikel verkaufen" onPress={() => sell()} /> : undefined}>
       {focused && !text && recent.length > 0 && <View style={{ gap: 8 }}>
