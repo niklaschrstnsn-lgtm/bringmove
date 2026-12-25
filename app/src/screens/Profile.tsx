@@ -4,14 +4,16 @@ import { MODE_ICON, MODE_LABEL } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, HeaderSub, Icon, IconFill, List, Row, Screen, T, Toggle } from '@/components/ui';
+import { AvatarEdit } from '@/components/AvatarEdit';
 import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
-import { pickAndUpload, useAction } from '@/lib/hooks';
-import { del, post } from '@/lib/api';
+import { useGroupsLive } from '@/lib/groups';
+import { useAction } from '@/lib/hooks';
+import { patch } from '@/lib/api';
 import { wantsEasy } from '@/lib/easy';
 import { floorLabel, money } from '@/lib/format';
 import { ContactCheck } from '@/components/ContactCheck';
@@ -21,14 +23,14 @@ import { EasySheet } from '@/components/EasySwitch';
 import { AccountEnd } from '@/components/AccountEnd';
 import { leftOf } from '@/components/PrivateLimit';
 
-export default function Profile() {
+/** page = eigene Seite „Einstellungen“ der Kunden, wenn die Leiste „Mein Profil“ nach der Vorlage zeigt (screens/MyProfile.tsx) */
+export default function Profile({ page }: { page?: boolean }) {
   const { direct } = useFees();
   const { token, me, switchProfile } = useSession();
   const termsLive = useTermsLive();
   const { run } = useAction();
-  const [sheet, setSheet] = useState<'avatar' | 'easy' | null>(null);
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const header = (
+  const [sheet, setSheet] = useState<'easy' | null>(null), groupsLive = useGroupsLive();
+  const header = page ? <HeaderSub title="Einstellungen" /> : (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Icon name={me?.role === 'driver' ? 'wheel' : 'user'} size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Profil</T></View>
       {me && <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}><Bell /><Avatar initials={me.initials ?? me.firstName[0]} size={38} color={C.navySoft} uri={me.avatarUrl} /></View>}
@@ -59,6 +61,10 @@ export default function Profile() {
         <Row icon="lock" label="Passwort" onPress={() => router.push('/password')} />
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
         {me?.role === 'driver' && <Row icon="pin" label="Live-Standort & Datenschutz" value={d?.locationSharing ? 'Aktiv' : 'Aus'} onPress={() => router.push('/driver/location')} />}
+        {groupsLive && <>
+          <Row icon="user" label={two('Online anzeigen', 'Andere sehen im privaten Chat, ob du gerade da bist')} right={<Toggle value={me.settings.online !== false} label="Online anzeigen" onChange={v => void run(() => patch('/me', { settings: { online: v } }))} />} />
+          <Row icon="block" label="Blockierte Personen" onPress={() => router.push('/blocked' as any)} />
+        </>}
         {me?.role === 'customer' && <>
           <Row icon="expand" label={<View><T size={15.5}>Ansicht „Einfach & groß“</T><T size={13} color={C.muted}>Große Schrift und einfache Seiten</T></View>} right={<Toggle value={wantsEasy(me)} label="Ansicht Einfach und groß" onChange={() => setSheet('easy')} />} />
         </>}
@@ -78,32 +84,10 @@ export default function Profile() {
       </List>
     </>
   );
-  async function changePhoto(source: 'camera' | 'library') {
-    setSheet(null); setPhotoBusy(true);
-    try {
-      // Fehler beim Hochladen sichtbar machen (früher still verschluckt)
-      const up = await run(() => pickAndUpload(source, true, true));
-      if (up) await run(() => post('/me/avatar', { uploadId: up.id }));
-    } finally { setPhotoBusy(false); }
-  }
-  async function removePhoto() {
-    setSheet(null); setPhotoBusy(true);
-    try { await run(() => del('/me/avatar')); } finally { setPhotoBusy(false); }
-  }
   const nameRow = <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft2 }}><Icon name="lock" size={22} /><View><T w="bold" size={16} color={C.navy}>{me.firstName} {me.lastName}</T><T size={13} color={C.muted}>Änderung nur über den Support</T></View></View>;
   return (
     <Screen header={header}>
-      {(
-        <View style={{ alignItems: 'center', gap: 6 }}>
-          <Pressable onPress={() => setSheet('avatar')} accessibilityRole="button" accessibilityLabel={me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'} style={{ width: 92, height: 92 }}>
-            <Avatar initials={me.initials} size={92} uri={me.avatarUrl} />
-            <View style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.blue, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-              {photoBusy ? <T size={11} w="bold" color="#fff">…</T> : <Icon name="camera" size={17} color="#fff" />}
-            </View>
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => setSheet('avatar')} hitSlop={8}><T w="semibold" size={14} color={C.blue}>{me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'}</T></Pressable>
-        </View>
-      )}
+      <AvatarEdit me={me} link />
       <Card onPress={() => router.push('/bio')} accessibilityLabel={me.bio ? 'Über mich ändern' : 'Über mich hinzufügen'}>
         <Row top label={<View style={{ gap: 2 }}><T w="bold" color={C.navy}>Über mich</T>
           <T size={14} color={me.bio ? C.ink : C.muted} numberOfLines={3}>{me.bio || (d ? 'Erzähl Kunden kurz, wer du bist – das schafft Vertrauen.' : 'Erzähl kurz etwas über dich – andere sehen es im Marktplatz.')}</T></View>}
@@ -159,12 +143,6 @@ export default function Profile() {
       </>}
       {menu}
       <EasySheet visible={sheet === 'easy'} onClose={() => setSheet(null)} />
-      <Sheet visible={sheet === 'avatar'} onClose={() => setSheet(null)} title="Profilbild" actions={<>
-        <Button label="Foto aufnehmen" disabled={photoBusy} onPress={() => changePhoto('camera')} />
-        <Button label="Aus Mediathek wählen" kind="outline" disabled={photoBusy} onPress={() => changePhoto('library')} />
-        {me.avatarUrl ? <Button label="Profilbild entfernen" kind="link" disabled={photoBusy} onPress={removePhoto} /> : null}
-        <Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} />
-      </>}><T>Das Bild erscheint in deinem Profil in der App. Bitte lade nur ein Foto von dir hoch – keine Fotos anderer Personen.</T></Sheet>
     </Screen>
   );
 }

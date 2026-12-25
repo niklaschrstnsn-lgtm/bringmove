@@ -1,6 +1,6 @@
 /* Laden-Profile (vorerst aus): Laden anlegen, Artikel, sichtbar nach Freigabe, folgen, bewerten, antworten, liefern lassen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, login, register, verifyCustomer, email, watchErrors, btn, fill, withPhoto, PASSWORD } from './helpers';
+import { open, login, register, verifyCustomer, email, watchErrors, btn, fill, withPhoto, PASSWORD, account } from './helpers';
 
 const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).last();
 async function accounts(page: Page) {
@@ -276,7 +276,7 @@ test('Kundenkonto: kein „Mein Laden“ im Profil, neuer Laden nur mit eigenem 
   await open(page);
   const { kunde } = await accounts(page);
   await login(page, kunde.email);
-  await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
+  await account(page);
   await expect(btn(page, 'Läden aus der Region')).toBeVisible(); await expect(page.getByRole('button', { name: 'Mein Laden' })).toHaveCount(0);
   await btn(page, 'Läden aus der Region').click(); await btn(page, /Du hast ein Geschäft/).click();
   await expect(text(page, 'Eigenes Konto für dein Geschäft')).toBeVisible(); await expect(btn(page, /Code eingeben/)).toBeVisible();

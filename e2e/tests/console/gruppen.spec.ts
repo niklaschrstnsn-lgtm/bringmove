@@ -25,9 +25,9 @@ test('Gruppen: anlegen, Admin ernennen, gemeldeten Beitrag löschen', async ({ p
   const gid = `testort-${tag}`; await mia(`/groups/${gid}/join`, { adult: true }); await tom(`/groups/${gid}/join`, { adult: true });
   await card.getByRole('button', { name: 'Mitglieder', exact: true }).click(); const row = card.getByRole('row', { name: /Mia Test/ });
   await row.getByRole('button', { name: 'Zum Admin machen' }).click(); await expect(row.getByText('Admin', { exact: true })).toBeVisible(); await expect(card.getByText(/Admins: Mia Test/)).toBeVisible();
-  const { id } = await tom(`/groups/${gid}/posts`, { kind: 'ride', text: `Fahrten gegen Geld ${tag}` }); await mia(`/group-posts/${id}/report`, { reason: 'no_trade' });
+  const { id } = await tom(`/groups/${gid}/posts`, { kind: 'offer', topic: 'ride', title: `Titel ${tag}`, text: `Fahrten gegen Geld ${tag}` }); await mia(`/group-posts/${id}/report`, { reason: 'no_trade' });
   await page.reload(); await page.getByRole('button', { name: 'Gruppen', exact: true }).click();
-  const rep = page.locator('.card:not(.group-card)', { hasText: `Fahrten gegen Geld ${tag}` }); await expect(rep.getByText('1 Meldung', { exact: true })).toBeVisible();
+  const rep = page.locator('.card:not(.group-card)', { hasText: `Fahrten gegen Geld ${tag}` }); await expect(rep.getByText('1 Meldung', { exact: true })).toBeVisible(); await expect(rep.getByText(`Titel ${tag}`, { exact: true })).toBeVisible();
   if (process.env.GRUPPEN_BILDER) await page.screenshot({ path: `${process.env.GRUPPEN_BILDER}/konsole.png` });
   answers.push('Bezahlte Fahrten sind hier nicht erlaubt'); await rep.getByRole('button', { name: 'Löschen' }).click(); await expect(rep).toHaveCount(0);
   await expect(page.locator('.group-card', { hasText: name }).getByText(/0 Beiträge/)).toBeVisible();

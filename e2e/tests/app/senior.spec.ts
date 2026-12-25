@@ -1,12 +1,12 @@
 /* Ansicht „Einfach & groß“: einschalten mit Rückfrage, am Konto gespeichert, gleiche Abläufe, wieder ausschalten */
 import { test, expect, type Page } from '@playwright/test';
-import { open, register, verifyCustomer, watchErrors, btn, fill, login } from './helpers';
+import { open, register, verifyCustomer, watchErrors, btn, fill, login, account, back } from './helpers';
 
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name }).filter({ visible: true }).last();
 const shot = async (page: Page, name: string) => { if (process.env.SENIOR_BILDER) { await page.waitForTimeout(name === '09-konto' || name === '03-geschaefte' ? 4500 : 1500); await page.screenshot({ path: `${process.env.SENIOR_BILDER}/${name}.png` }); } };
 async function turnOn(page: Page) {
-  if (await tab(page, 'Profil').getAttribute('aria-selected') !== 'true') await tab(page, 'Profil').click();
+  if (!new URL(page.url()).pathname.endsWith('/account')) await account(page);
   await page.getByRole('switch', { name: 'Ansicht Einfach und groß' }).filter({ visible: true }).last().click();
   await see(page, 'Sind Sie sicher?');
 }
@@ -19,7 +19,7 @@ test('Seniorenmodus: Rückfrage, gespeichert nach Neuladen und Neuanmeldung, wie
   // Nein ändert nichts
   await turnOn(page);
   await shot(page, '00-rueckfrage');
-  await btn(page, 'Nein, so lassen').click();
+  await btn(page, 'Nein, so lassen').click(); await back(page);
   await expect(tab(page, 'Profil')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Entdecken' })).toHaveCount(0);
   // Ja stellt die ganze App um

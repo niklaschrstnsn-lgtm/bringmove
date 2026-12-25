@@ -329,9 +329,9 @@ export function TileChoice<V extends string>({ options, value, onChange, small }
       <View style={{ width: small ? 24 : stack ? undefined : tight ? 34 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={tight || easy.on ? 13 : 14.5} color={C.navy} style={[!stack && { flex: 1 }, { lineHeight: 18 }]}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
-export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
+export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled, pairs }: { /** immer zwei nebeneinander */ pairs?: boolean; options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
-    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, on && { backgroundColor: C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, pairs && { flexBasis: '45%' }, on && { backgroundColor: C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
       <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? C.blueDark : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
 export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {

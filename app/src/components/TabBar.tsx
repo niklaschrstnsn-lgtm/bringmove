@@ -2,6 +2,8 @@
  * Kunden: Start · Aufträge · „Anfragen“ · Nachrichten · Profil (Marktplatz vorerst aus, Wunsch Eigentümer
  * 21.12.2026 – mit marketLive() wieder: Aufträge · Markt · Anfragen · Nachrichten · Profil). Erneutes Tippen auf den aktiven
  * Punkt führt zurück zur Übersicht. „Anfragen“ öffnet die Auswahl (Transport = Hauptfunktion; Marktplatz nur, wenn er läuft).
+ * Mit Gruppen (useCommunityBar, Vorlage des Eigentümers 25.12.2026): Start · Community · rundes Plus · Nachrichten · Profil. Die Aufträge stehen
+ * dann auf der Startseite, im Plus, im Menü und im Profil.
  * Benachrichtigungen über die Glocke oben rechts (/inbox).
  * Geschäfte (Laden-Konto): Start · Artikel · Reservierungen · Nachrichten · Mein Laden (app/shop).
  * Kuriere: Start · Aufträge · „Lieferfahrt“ · Nachrichten · Profil (mit marketLive() statt Nachrichten: Markt). */
@@ -15,6 +17,8 @@ import { MAX_W, Sheet, T } from './ui';
 import { useDesk } from '@/lib/desk';
 import { useSession } from '@/lib/session';
 import { marketLive } from '@/lib/market';
+import { useCommunityBar } from '@/lib/groups';
+import { CO } from './Community';
 
 /** Props wie BottomTabBarProps im Expo Router (SDK 58): Tabs werden über navigateToTab(routeKey) gewechselt */
 type Props = { state: { index: number; routes: { name: string; key: string }[] }; navigateToTab: (routeKey: string) => void; role: 'customer' | 'driver' | 'shop'; disabled?: string[]; midIdle?: boolean; /** Laden: offene Reservierungen */ desk?: number };
@@ -22,14 +26,18 @@ type Props = { state: { index: number; routes: { name: string; key: string }[] }
 export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, desk }: Props) {
   const insets = useSafeAreaInsets();
   const { showToast, me } = useSession();
-  const active = state.routes[state.index]?.name;
+  const community = useCommunityBar() && role === 'customer', at = state.routes[state.index]?.name;
+  const active = !community ? at : at === 'gruppen' ? 'community' : ['community', 'messages', 'profile'].includes(at) ? at : 'index';
   const [pick, setPick] = useState(false);
-  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings') => { setPick(false); router.push(path); };
+  const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings' | '/groups/write/neu' | '/customer/orders') => { setPick(false); if (path === '/customer/orders') router.navigate(path); else router.push(path as any); };
   const market = marketLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
   const deskOn = useDesk();
   if (deskOn && role === 'shop') return null; // am Computer steht das Menü oben (DeskBar)
   if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
-  const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
+  const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user' | 'team'; badge?: number }[] = community ? [
+    { name: 'index', label: 'Start', icon: 'home', fill: 'home' }, { name: 'community', label: 'Community', icon: 'team', fill: 'team' }, { name: 'new', label: '', icon: 'plus' },
+    { name: 'messages', label: 'Nachrichten', icon: 'msg', badge: me?.unreadMessages }, { name: 'profile', label: 'Profil', icon: 'user', fill: 'user' },
+  ] : role === 'customer' ? [
     ...(market ? [{ name: 'orders', label: 'Aufträge', icon: 'box' as const }, { name: 'market', label: 'Markt', icon: 'store' as const }]
       : [{ name: 'index', label: 'Start', icon: 'home' as const, fill: 'home' as const }, { name: 'orders', label: 'Aufträge', icon: 'box' as const }]),
     { name: 'new', label: 'Anfragen', icon: 'plusCircle' },
@@ -52,7 +60,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
     if (disabled.includes(name)) { showToast({ title: 'Aktuell nicht verfügbar', text: 'Erst nach erfolgreicher Prüfung möglich.' }); return; }
     if (name === 'new') { setPick(true); return; }
     // Kunden: aktiven Punkt erneut antippen → zurück zur Übersicht
-    const target = role === 'customer' && name === active ? 'index' : name;
+    const target = role === 'customer' && name === active && name !== 'community' ? 'index' : name;
     const route = state.routes.find(r => r.name === target);
     if (route) navigateToTab(route.key);
   };
@@ -63,7 +71,9 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
     <View accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
-        const color = off ? C.disabled : on ? C.iconBlue : C.iconGrey;
+        const color = off ? C.disabled : on ? (community ? CO.blue : C.iconBlue) : C.iconGrey;
+        if (i === 2 && community) return <Pressable key={it.name} onPress={() => go(it.name)} accessibilityRole="tab" accessibilityState={{ selected: false }} accessibilityLabel="Anfragen: Transport, Beitrag und mehr" style={{ flex: 1, alignItems: 'center', alignSelf: 'center' }}>
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: CO.blue, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={26} color="#fff" strokeWidth={2.4} /></View></Pressable>;
         if (i === 2 && role !== 'shop') {
           const idle = role === 'driver' && midIdle && !on;
           const c = off ? C.disabled : on ? C.iconBlue : idle ? C.greyText : C.iconGrey;
@@ -77,7 +87,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
         return (
           <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : `${it.name === 'desk' ? 'Reservierungen' : it.label}${it.badge ? `, ${it.badge} neu` : ''}`} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
             <View style={{ height: 28, justifyContent: 'center' }}>
-              {on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
+              {on && it.fill === 'team' ? <Glyph name="teamFill" size={22} color={color} /> : on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
               {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
             <T w={on ? 'semibold' : 'medium'} size={slim ? 11 : 12} color={color} numberOfLines={1}>{it.label}</T>
@@ -94,6 +104,8 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
         <Choice icon="search" title="Gesuch aufgeben" text="Du suchst etwas Bestimmtes? Andere können es dir anbieten." onPress={() => choose('/market/sell?kind=wanted')} />
       </>}
       <Choice icon="car" title="Kurier-Angebote durchstöbern" text="Preise von Kurieren direkt buchen oder anschreiben." onPress={() => choose('/listings')} />
+      {community && <><Choice icon="pencil" title="Beitrag schreiben" text="Etwas verschenken, anbieten, suchen oder um Hilfe bitten, in einer deiner Gruppen." onPress={() => choose('/groups/write/neu')} />
+        <Choice icon="box" title="Meine Aufträge" text="Laufende und frühere Aufträge ansehen." onPress={() => choose('/customer/orders')} /></>}
     </Sheet>
     </>
   );
