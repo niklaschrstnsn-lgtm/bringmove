@@ -248,6 +248,13 @@ export const templates = {
     button: { label: 'Support-Chat öffnen', url: consoleUrl('#/chats') },
     after: ['Diese Mail kommt höchstens alle 15 Minuten, auch wenn mehrere Leute warten.'],
   }),
+  teamNews: (name: string, items: string[], urgent: boolean): Mail => ({
+    subject: urgent ? 'Dringend: Neue Meldung in der Konsole' : `Zu prüfen: ${items.join(', ')}`,
+    name, heading: urgent ? 'Bitte schau bald in die Konsole' : 'Es gibt etwas zu prüfen', kicker: 'Konsole', tone: urgent ? 'red' : 'blue', icon: '!', help: false,
+    lines: [`Neu in der Konsole: ${items.join(', ')}.`, ...(urgent ? ['Darunter ist eine Meldung, die nach Betrug oder Gefahr klingt.'] : [])],
+    button: { label: 'Cockpit öffnen', url: consoleUrl('#/cockpit') },
+    after: ['Diese Mail kommt höchstens einmal in der Stunde, bei dringenden Meldungen sofort.'],
+  }),
   emailChangedNotice: (name: string, newEmail: string): Mail => ({
     subject: 'Deine E-Mail-Adresse wurde geändert',
     name, heading: 'Deine E-Mail-Adresse wurde geändert', kicker: 'Sicherheit', tone: 'orange', icon: '!',
