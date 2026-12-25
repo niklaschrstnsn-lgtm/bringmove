@@ -11,6 +11,7 @@ import { EasyCard, PHOTO, Robot } from './Easy';
 import { EasySheet } from './EasySwitch';
 import type { IconName } from './Icon';
 import { C, R } from '@/lib/theme';
+import { useMarketLive } from '@/lib/market';
 import { refreshAll, useSession } from '@/lib/session';
 import { useNow, useOrders } from '@/lib/hooks';
 
@@ -21,7 +22,7 @@ const Pill = ({ icon, label, to }: { icon: IconName; label: string; to: Href }) 
   style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 54, borderRadius: 27, backgroundColor: '#fff', borderWidth: 1, borderColor: C.stepLine, opacity: pressed ? 0.8 : 1 })}><Icon name={icon} size={24} color={C.blue} /><T w="bold" size={16} color={C.blue}>{label}</T></Pressable>;
 
 export function EasyHome() {
-  const { me } = useSession(), active = useOrders('active', true), past = useOrders('past', true), now = useNow(60_000), [look, setLook] = useState(false);
+  const market = useMarketLive(), { me } = useSession(), active = useOrders('active', true), past = useOrders('past', true), now = useNow(60_000), [look, setLook] = useState(false);
   if (!me) return null;
   const running = active.data ?? [], unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   return <Screen gap={16} onRefresh={refreshAll} header={<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 12, paddingVertical: 10 }}><Logo height={36} /><Bell /></View>}>
@@ -38,6 +39,7 @@ export function EasyHome() {
     </View>
     <EasyCard icon="cart" title={'Hilfe im\nAlltag'} photo={PHOTO.alltag} onPress={() => router.navigate('/customer/alltag')} />
     <EasyCard icon="store" title={'Geschäfte\nentdecken'} photo={PHOTO.laeden} onPress={() => router.navigate('/customer/discover')} />
+    {market && <EasyCard icon="tag" title="Marktplatz" photo={PHOTO.wohnen} onPress={() => router.navigate('/customer/market')} />}
     <EasyCard icon="truck" title={'Transport &\nMontage'} photo={PHOTO.transport} onPress={() => router.push('/customer/anfrage?art=transport')} />
     <SavedDrafts />
     <View style={{ marginTop: 4 }}>{[...MORE, { icon: 'expand' as const, label: 'Zur normalen Ansicht wechseln', to: null }].map(m => <Pressable key={m.label} onPress={() => m.to ? router.navigate(m.to) : setLook(true)} accessibilityRole="button" accessibilityLabel={m.label} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, borderTopWidth: 1, borderTopColor: C.line, opacity: pressed ? 0.7 : 1 })}>
