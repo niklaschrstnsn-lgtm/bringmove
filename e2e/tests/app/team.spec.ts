@@ -59,7 +59,8 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await btn(page, 'Angebot wählen').click();
   await consentWithdrawal(page);
   await btn(page, 'Zahlungspflichtig buchen').click();
-  await expect(page.getByText('Bestätigt').first()).toBeVisible();
+  await expect(page.getByText('Bestätigt').filter({ visible: true }).first()).toBeVisible();
+  await back(page);
   await logout(page);
 
   // Unternehmen: Fahrt an Mia geben

@@ -87,7 +87,7 @@ test('Abholcode: nur der Kunde sieht ihn, kein Mitarbeiter und nicht der Fahrer'
 test('Übergabecode: nach der Freigabe nur beim Kunden, auch nach der Zustellung', async () => {
   const oid = await booked();
   const pickupCode = (await call('GET', `/orders/${oid}`, c)).body.pickupCode;
-  assert.equal((await call('POST', `/orders/${oid}/arrive-pickup`, d)).body.status, 'at_pickup');
+  assert.equal((await call('POST', `/orders/${oid}/arrive-pickup`, d, { early: true })).body.status, 'at_pickup');
   const photos = [await upload(d), await upload(d)];
   assert.equal((await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: photos })).status, 200);
   assert.equal((await call('POST', `/orders/${oid}/arrive-dropoff`, d)).body.status, 'at_dropoff');

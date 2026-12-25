@@ -13,6 +13,7 @@ import { Glyph, type IconName } from './Icon';
 import { Soon } from './Soon';
 import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
+import { PickupCodeReminder, useCodeToSend } from './PickupCode';
 import { RunningOrders } from './Start';
 import { HOME_BG, HomeHero, HomeSheet, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
@@ -63,6 +64,7 @@ export function ListingsPreview() {
 
 /** Die eine Aufgabe, die der Kunde gerade erledigen sollte (falls vorhanden) */
 export function NextTask({ active, unrated }: { active: Order[]; unrated?: Order }) {
+  const codeToSend = useCodeToSend();
   const issue = active.find(o => o.issue && !o.issue.resolved);
   if (issue) return (
     <Task icon="alert" title={issue.issue!.stage === 'pickup' ? 'Abholung war nicht möglich' : 'Übergabe war nicht möglich'} text={`${issue.title}: ${issue.issue!.label}. Wähle einen neuen Termin.`}>
@@ -77,6 +79,8 @@ export function NextTask({ active, unrated }: { active: Order[]; unrated?: Order
       <Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${drop.id}`)} style={{ marginTop: 8 }} />
     </Task>
   );
+  const code = active.find(codeToSend);
+  if (code) return <PickupCodeReminder o={code} />;
   const reopened = active.find(o => o.status === 'open' && o.reopened);
   if (reopened) return (
     <Task title={'Kurier hat storniert –\ndeine Anfrage ist wieder offen'} text={reopened.offerCount ? `Für „${reopened.title}“ ${reopened.offerCount === 1 ? 'ist noch 1 gültiges Angebot' : `sind noch ${reopened.offerCount} gültige Angebote`} verfügbar.` : 'Kuriere in deiner Nähe wurden erneut informiert.'}>

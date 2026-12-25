@@ -68,7 +68,7 @@ async function book(c: { token: string }, d: { token: string }, price: number, e
 }
 async function deliver(c: { token: string }, d: { token: string }, oid: string) {
   const { pickup_code } = one('SELECT pickup_code FROM orders WHERE id = ?', oid)!;
-  await call('POST', `/orders/${oid}/arrive-pickup`, d.token);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d.token, { early: true });
   await call('POST', `/orders/${oid}/confirm-pickup`, d.token, { code: pickup_code, photoIds: [await upload(d.token), await upload(d.token)] });
   await call('POST', `/orders/${oid}/arrive-dropoff`, d.token);
   const code = (await call('POST', `/orders/${oid}/reveal-code`, c.token)).body.deliveryCode;

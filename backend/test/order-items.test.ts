@@ -114,7 +114,7 @@ test('Mehrere Gegenstände: Abholung und Übergabe erst, wenn alles abgehakt ist
   const offers = (await call('GET', `/orders/${oid}/offers`, c.token)).body;
   const acc = (await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c.token, { withdrawalConsent: true })).body;
   assert.equal(acc.status, 'confirmed', JSON.stringify(acc));
-  await call('POST', `/orders/${oid}/arrive-pickup`, d.token);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d.token, { early: true });
   const ids = (await call('GET', `/orders/${oid}`, d.token)).body.items.list.map((i: any) => i.id);
   const photos2 = async () => [await upload(d.token), await upload(d.token)];
   // ohne Haken bzw. mit fehlender Position: abgelehnt, kein Code-Versuch verbraucht

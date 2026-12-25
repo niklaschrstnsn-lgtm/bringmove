@@ -106,7 +106,7 @@ test('Geschäfte → Kunden: nur freigegebene Händler, Empfänger prüfen, E-Ma
   assert.equal((await app.inject({ method: 'GET', url: '/api/sendung/kurz' })).statusCode, 404);
 
   // Kurier am Abholort: Name des Empfängers erst nach der Abholung (wie die genaue Lieferadresse)
-  await call('POST', `/orders/${oid}/arrive-pickup`, d.token);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d.token, { early: true });
   const job = (await call('GET', `/orders/${oid}`, d.token)).body;
   assert.ok(!job.recipient, 'vor der Abholung kein Name');
 

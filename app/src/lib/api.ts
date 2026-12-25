@@ -168,6 +168,8 @@ export type Order = {
   myRating?: { stars: number; comment: string } | null; events?: { text: string; at: number }[]; thread?: string | null;
   customer?: { id?: string; name: string }; pickupAttemptsLeft?: number; deliveryAttemptsLeft?: number;
   myOffer?: { id: string; price: number; helpers: number | null; mode?: 'car' | 'cargobike' | 'bike' | 'foot' | null; status: string; at: number; kind?: 'accept' | 'counter' | null; carryTo?: CarryPledge | null } | null; wishPrice?: number | null; deliveryCodeLength?: number;
+  /** Kurier: ab dann geht „Ich bin am Abholort“ ohne Rückfrage; null = jederzeit */
+  arriveFrom?: number | null;
   /** Gesamtpreis = Lieferpreis + Servicegebühr */
   deliveryPrice?: number; serviceFee?: number; tip?: { amount: number; at: number; test: boolean } | null;
   /** Unverbindlicher Richtwert; costGuide = reine Fahrtkosten bei privater Mitnahme */

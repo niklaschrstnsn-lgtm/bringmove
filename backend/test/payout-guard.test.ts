@@ -518,7 +518,7 @@ async function offerAndAccept(oid: string, driverTok: string, price = 30) {
   return call('POST', `/orders/${oid}/offers/${offer.id}/accept`, kTok, { withdrawalConsent: true });
 }
 async function deliver(oid: string, driverTok: string) {
-  await call('POST', `/orders/${oid}/arrive-pickup`, driverTok);
+  await call('POST', `/orders/${oid}/arrive-pickup`, driverTok, { early: true });
   const code = one('SELECT pickup_code, delivery_code FROM orders WHERE id = ?', oid)!;
   assert.equal((await call('POST', `/orders/${oid}/confirm-pickup`, driverTok, { code: code.pickup_code, photoIds: [await upload(driverTok), await upload(driverTok)] })).status, 200);
   await call('POST', `/orders/${oid}/arrive-dropoff`, driverTok);

@@ -115,7 +115,7 @@ const EXPIRY_NOTICE_DAYS = 3;           // Erinnerung vor Ablauf eines Inserats
 const DAY = 86400_000;
 
 /* Verbotene Artikel im Marktplatz (Startliste, Freigabe durch den Eigentümer: H-17). Keine Nicht-ASCII-Zeichen im Regex (Browser-Demo). */
-const MARKET_PROHIBITED = /(waffe|munition|schreckschuss|messer.?set.?kampf|drogen|cannabis|betäubungsmittel|medikament|rezeptpflichtig|feuerwerk|böller|pyrotechnik|zigarette|tabak|alkohol|schnaps|lebende?s? tier|welpe|kätzchen|gefälscht|fälschung|replika|ausweis|führerschein|gutschein.?code|account|konto zu verkaufen)/i;
+const MARKET_PROHIBITED = /(waffe(?!l)|munition|schreckschuss|messer.?set.?kampf|drogen|cannabis|betäubungsmittel|medikament|rezeptpflichtig|feuerwerk|böller|pyrotechnik|zigarette|tabak|alkohol|schnaps|lebende?s? tier|welpe|kätzchen|gefälscht|fälschung|replika|ausweis|führerschein|gutschein.?code|account|konto zu verkaufen)/i;
 /* Kontaktdaten/Links im Text → Prüfung (Schutz vor Betrug außerhalb der Plattform) */
 const CONTACT_PATTERNS: [RegExp, string][] = [
   [/(\+|00)\d[\d\s/-]{7,}\d|\b0\d{2,4}[\s/-]?\d{3,}[\s/-]?\d{2,}\b/, 'Telefonnummer im Text'],

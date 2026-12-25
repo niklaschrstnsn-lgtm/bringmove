@@ -44,7 +44,7 @@ test('Testzahlung: vorgemerkt bei Annahme, freigegeben bei Storno durch Kunde od
 test('Testzahlung: Einzug bei Übergabe, Verdienst erst danach, Erstattung durch Support (Verantwortung ungeklärt) lässt Verdienst unverändert', async () => {
   const o = await confirmedOrder('Kommode', 30);
   assert.equal((await call('GET', '/driver/earnings', f)).body.available, 0);
-  await call('POST', `/orders/${o.id}/arrive-pickup`, f);
+  await call('POST', `/orders/${o.id}/arrive-pickup`, f, { early: true });
   const code = one('SELECT pickup_code, delivery_code FROM orders WHERE id = ?', o.id)!;
   assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, f, { code: code.pickup_code, photoIds: [await upload(f), await upload(f)] })).status, 200);
   await call('POST', `/orders/${o.id}/arrive-dropoff`, f);

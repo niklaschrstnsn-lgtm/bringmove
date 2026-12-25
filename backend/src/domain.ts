@@ -1,6 +1,7 @@
 /* Fachliche Regeln und Konstanten von BringMove */
 import { randomInt } from 'node:crypto';
 import { plz } from './plz.ts';
+import { forbiddenItem, FORBIDDEN_TEXT, plateFormat, PLATE_TEXT } from './regeln.ts';
 
 export class HttpError extends Error {
   status: number; code: string; details?: unknown;
@@ -29,7 +30,6 @@ export const SLOTS = ['08:00–10:00', '10:00–12:00', '12:00–14:00', '14:00�
 export const MAX_VALUE_CENTS = 0;
 export const MAX_CODE_ATTEMPTS = 3;
 export const PRICE_HINT: Record<string, [number, number]> = { XS: [8, 12], S: [12, 18], M: [18, 26], L: [28, 40] };
-const PROHIBITED = /(gefahr|benzin|gasflasche|tier|hund|katze|lebensmittel|waffe|munition|feuerwerk|medikament)/i;
 
 export const ACTIVE = ['open', 'confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
 export const RIDE = ['confirmed', 'at_pickup', 'in_transit', 'at_dropoff'];
@@ -93,7 +93,11 @@ export function street(b: Body, k: string, label: string) {
 }
 export function checkTitle(title: string) {
   if (title.length < 3) fail(400, 'validation', 'Bitte gib eine Bezeichnung ein.');
-  if (PROHIBITED.test(title)) fail(400, 'prohibited', 'Dieser Gegenstand darf nicht transportiert werden.');
+  if (forbiddenItem(title)) fail(400, 'prohibited', FORBIDDEN_TEXT);
+}
+/** Kennzeichen aus einer Eingabe, in einheitlicher Schreibweise */
+export function plateFrom(b: Body, k: string): string {
+  return plateFormat(str(b, k, { max: 30 })) ?? fail(400, 'plate', PLATE_TEXT);
 }
 export function strongPassword(pw: string) {
   if (pw.length < 10 || !/\d/.test(pw) || !/[^A-Za-z0-9]/.test(pw)) fail(400, 'weak_password', 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.');
@@ -115,10 +119,16 @@ export function slotAvailable(date: string, slot: string) {
   return Number(slot.slice(6, 8)) - 1 > berlinHour();
 }
 export function slotEnd(date: string, slot: string): number {
-  const m = slot.match(/(\d\d):(\d\d)$/); const h = m ? Number(m[1]) : 20;
+  const m = slot.match(/(\d\d):(\d\d)$/); return berlinTime(date, m ? Number(m[1]) : 20);
+}
+/** Beginn des Zeitfensters („10:00–12:00“ oder nach einer Verspätung „ab 12:30“) */
+export function slotStart(date: string, slot: string): number {
+  const m = slot.match(/(\d\d):(\d\d)/); return berlinTime(date, m ? Number(m[1]) : 8, m ? Number(m[2]) : 0);
+}
+function berlinTime(date: string, h: number, min = 0): number {
   const off = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'shortOffset' }).formatToParts(new Date(date + 'T12:00:00Z')).find(p => p.type === 'timeZoneName')?.value.replace('GMT', '') || '+1';
   const sign = off.startsWith('-') ? '-' : '+'; const hh = String(Math.abs(parseInt(off, 10)) || 0).padStart(2, '0');
-  return new Date(`${date}T${String(h).padStart(2, '0')}:00:00${sign}${hh}:00`).getTime();
+  return new Date(`${date}T${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}:00${sign}${hh}:00`).getTime();
 }
 export function dayLabel(date: string) {
   const today = berlinDate();

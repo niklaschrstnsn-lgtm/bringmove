@@ -27,7 +27,8 @@ import { licenseFrom, courierStatus, withoutTrade, saveTradeFromOnboarding, uplo
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, money } from './domain.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, plateFrom, money } from './domain.ts';
+import { plateFormat } from './regeln.ts';
 import { hashPassword, verifyPassword, createSession, signToken, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
 import * as O from './orders.ts';
@@ -559,7 +560,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const license = car ? licenseFrom(a.userId, b) : null;
     if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b, modes);
     const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
-    const plate0 = car ? str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase() : null;
+    const plate0 = car ? plateFrom(b, 'vehiclePlate') : null;
     const status = kycProvider().start(a.userId).status;
     tx(() => {
       addDocument(a.userId, b.idPhotoIds[0], 'id_front'); addDocument(a.userId, b.idPhotoIds[1], 'id_back'); addDocument(a.userId, b.selfiePhotoId, 'selfie');
@@ -593,8 +594,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
     if (!driverModes(d).includes('car')) fail(409, 'no_car', 'Du bist ohne Auto unterwegs. Ein Auto fügst du unter „Transportarten“ hinzu.');
     const veh = vehicleFromBody(b, { model: 'model', custom: 'custom', type: 'type', area: 'area' });
-    const plate = str(b, 'plate', { min: 4, max: 15 }).toUpperCase();
-    const recheck = veh.type !== d.vehicle_type || plate !== d.vehicle_plate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
+    const plate = plateFrom(b, 'plate'), oldPlate = plateFormat(d.vehicle_plate ?? '') ?? d.vehicle_plate; // andere Schreibweise ist keine Änderung
+    const recheck = veh.type !== d.vehicle_type || plate !== oldPlate || (veh.model ?? null) !== (d.vehicle_model ?? null) || (veh.custom ?? null) !== (d.vehicle_custom ?? null);
     if (recheck && O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du Fahrzeugdaten nicht ändern.');
     O.assertRidesFit(a.userId, { vehicle_type: veh.type, vehicle_model: veh.model ?? null, vehicle_custom: veh.custom ?? null, vehicle_area: veh.area ?? null });
     run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${recheck && d.verification === 'verified' ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`, veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
@@ -614,7 +615,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (addsCar) {
       if (O.activeRide(a.userId)) fail(409, 'active_ride', 'Während einer aktiven Lieferfahrt kannst du das nicht ändern.');
       const license = licenseFrom(a.userId, b);
-      const veh = vehicleFromBody(b); const plate = str(b, 'vehiclePlate', { min: 4, max: 15 }).toUpperCase();
+      const veh = vehicleFromBody(b); const plate = plateFrom(b, 'vehiclePlate');
       tx(() => license.save(courierStatus(tradeOfDriver(a.userId)) ?? 'commercial'));
       run(`UPDATE drivers SET vehicle_type = ?, vehicle_model = ?, vehicle_custom = ?, vehicle_plate = ?, vehicle_area = ?${d.verification === 'verified' && !config.autoApproveDrivers ? `, verification = 'pending', online = 0` : ''} WHERE user_id = ?`,
         veh.type, veh.model, veh.custom, plate, veh.area, a.userId);
@@ -632,7 +633,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.delete('/api/orders/:oid/offer', async req => { const a = requireAuth(req, 'driver'); O.withdrawOffer(a, (req.params as any).oid); return { ok: true }; });
   const rideAction = (path: string, fn: (a: Auth, oid: string, b: any) => any) =>
     app.post(`/api/orders/:oid/${path}`, async req => { const a = requireAuth(req, 'driver'); return O.orderView(fn(a, (req.params as any).oid, B(req)), a); });
-  rideAction('arrive-pickup', (a, o) => O.arrivePickup(a, o));
+  rideAction('arrive-pickup', (a, o, b) => O.arrivePickup(a, o, b));
   rideAction('confirm-pickup', (a, o, b) => O.confirmPickup(a, o, b));
   rideAction('arrive-dropoff', (a, o) => O.arriveDropoff(a, o));
   rideAction('confirm-delivery', (a, o, b) => O.confirmDelivery(a, o, b));

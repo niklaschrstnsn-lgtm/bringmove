@@ -53,7 +53,7 @@ website/
 └── scripts/               ← Dev-Server, Prüfungen, E2E-Test, Bildgenerator
 ```
 
-**Eine Quelle für die Regeln.** Servicegebiet (PLZ), Kategorien, Warenwert-Grenze, verbotene Gegenstände, Zeitfenster und Fahrzeugtypen liest der Build direkt aus `backend/src/domain.ts` bzw. `waitlist.ts`. Ändert sich dort etwas, z. B. eine neue Stadt, passen sich Karte, PLZ-Check, FAQ und Formular beim nächsten Build automatisch an.
+**Eine Quelle für die Regeln.** Servicegebiet (PLZ), Kategorien, Warenwert-Grenze, Zeitfenster und Fahrzeugtypen liest der Build direkt aus `backend/src/domain.ts` bzw. `waitlist.ts`. Ändert sich dort etwas, z. B. eine neue Stadt, passen sich Karte, PLZ-Check, FAQ und Formular beim nächsten Build automatisch an.
 
 ---
 

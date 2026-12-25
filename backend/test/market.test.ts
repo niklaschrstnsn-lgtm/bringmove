@@ -319,7 +319,7 @@ test('Transport aus Kauf: Verkäufer gibt Abholadresse frei, Käufer bucht ohne 
   assert.equal(acc.status, 'confirmed', JSON.stringify(acc));
   assert.equal((await call('GET', `/market/purchases/${p.id}`, s.token)).body.transportOrder.driver, 'Fahrer T.');
   const up = () => { const u = id('up'); run('INSERT INTO uploads (id, user_id, file, mime, created_at) VALUES (?,?,?,?,?)', u, testAccountId(1), `${u}.jpg`, 'image/jpeg', now()); return u; };
-  await call('POST', `/orders/${o.id}/arrive-pickup`, buyer);
+  await call('POST', `/orders/${o.id}/arrive-pickup`, buyer, { early: true });
   assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, buyer, { code: acc.pickupCode, photoIds: [up(), up()] })).body.status, 'in_transit');
   view = (await call('GET', `/market/purchases/${p.id}`, s.token)).body;
   assert.equal(view.canSharePickup, false, 'nach Abholung keine Adressänderung');

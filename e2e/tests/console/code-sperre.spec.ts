@@ -40,7 +40,7 @@ async function lockedPickup(request: APIRequestContext) {
   await ok(request.post(`/api/orders/${o.id}/offer`, { headers: d, data: { price: 40 } }));
   const offer = (await ok(request.get(`/api/orders/${o.id}/offers`, { headers: c })))[0];
   const conf = await ok(request.post(`/api/orders/${o.id}/offers/${offer.id}/accept`, { headers: c, data: { withdrawalConsent: true } }));
-  await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: {} }));
+  await ok(request.post(`/api/orders/${o.id}/arrive-pickup`, { headers: d, data: { early: true } }));
   const photoIds = [await upload(request, d), await upload(request, d)];
   const wrong = conf.pickupCode === '111111' ? '222222' : '111111';
   for (let i = 0; i < 3; i++) expect((await request.post(`/api/orders/${o.id}/confirm-pickup`, { headers: d, data: { code: wrong, photoIds } })).status()).toBe(400);

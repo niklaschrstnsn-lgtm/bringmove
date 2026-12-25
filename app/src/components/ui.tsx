@@ -1,5 +1,5 @@
 /* BringMove UI-Bausteine */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, RefreshControl, type StyleProp, type TextProps, type ViewStyle, type KeyboardTypeOptions, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
@@ -23,18 +23,45 @@ export const H1 = (p: { children: ReactNode; style?: any }) => <T w="bold" size=
 
 /* ---------- Layout ---------- */
 export const MAX_W = 720;
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.page, bleed = false }: {
+/** Fehlerhafte Felder melden sich hier an, damit die Seite zum ersten springen kann (Screen: errorTick) */
+type ViewRef = ComponentRef<typeof View>;
+type ErrorSpot = { view: RefObject<ViewRef | null>; above: number };
+const ErrorSpots = createContext<RefObject<Set<ErrorSpot>> | null>(null);
+/** above = so viel Platz bleibt über der Stelle sichtbar (Beschriftung oder die Auswahl, zu der die Meldung gehört) */
+function useErrorSpot(on: boolean, above: number) {
+  const spots = useContext(ErrorSpots), view = useRef<ViewRef>(null);
+  useEffect(() => {
+    if (!on || !spots) return;
+    const set = spots.current, spot = { view, above };
+    set.add(spot);
+    return () => { set.delete(spot); };
+  }, [on, above, spots]);
+  return view;
+}
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.page, bleed = false, errorTick = 0 }: {
+  /** Bei jeder Erhöhung springt die Seite zum ersten Feld mit Fehlermeldung */ errorTick?: number;
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null), top = useRef<ViewRef>(null), spots = useRef<Set<ErrorSpot>>(new Set());
+  useEffect(() => {
+    if (!errorTick) return;
+    const y = (v: ViewRef | null) => new Promise<number>(done => { if (v) v.measureInWindow((_x, py) => done(py)); else done(Infinity); });
+    const t = setTimeout(async () => { // kurz warten: zugeklappte Bereiche öffnen sich erst
+      const start = await y(top.current), all = await Promise.all([...spots.current].map(async s => (await y(s.view.current)) - start - s.above));
+      const first = Math.min(...all);
+      if (Number.isFinite(first)) scroller.current?.scrollTo({ y: Math.max(0, first), animated: true });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [errorTick]);
   // Am Computer: Inhalt mittig und höchstens MAX_W breit (wie eine App-Spalte), auf dem Handy volle Breite
   const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
+        <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}><View ref={top} style={{ position: 'absolute', top: 0 }} /><ErrorSpots.Provider value={spots}>{children}</ErrorSpots.Provider></ScrollView>
       ) : <View style={[{ flex: 1 }, content]}>{children}</View>}
       <ToastView footer={!!footer} />
       {footer ? <View style={[st.footer, { paddingBottom: 14 + insets.bottom }]}><View style={{ width: '100%', maxWidth: MAX_W - 40, alignSelf: 'center', gap: 6 }}>{footer}</View></View> : null}
@@ -213,7 +240,10 @@ export function Empty({ icon = 'box', title, text, children }: { icon?: IconName
   return <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 12 }}><Icon name={icon} size={44} color="#3C4D80" /><T w="bold" size={18} color={C.navy} center>{title}</T><T color={C.muted} center>{text}</T>{children}</View>;
 }
 export const Loading = () => <View style={{ padding: 40, alignItems: 'center' }}><ActivityIndicator color={C.blue} size="large" /></View>;
-export const ErrorText = ({ children }: { children?: string | null }) => children ? <T size={13.5} color={C.red} style={{ marginTop: -8 }}>{children}</T> : null;
+export function ErrorText({ children }: { children?: string | null }) {
+  const spot = useErrorSpot(!!children, 220); // die Auswahl darüber bleibt im Bild
+  return children ? <View ref={spot} style={{ marginTop: -8 }}><T size={13.5} color={C.red}>{children}</T></View> : null;
+}
 
 /* ---------- Formulare ---------- */
 export function Field({ label, icon, value, onChangeText, error, suffix, keyboardType, placeholder, multiline, secure, autoCapitalize }: {
@@ -221,8 +251,9 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
 }) {
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false); // Passwort per Auge-Symbol sichtbar machen
+  const spot = useErrorSpot(!!error, 40);
   return (
-    <View style={{ gap: 6 }}>
+    <View ref={spot} style={{ gap: 6 }}>
       <View style={[st.field, focus && { borderColor: C.blue }, !!error && { borderColor: C.red }, multiline && { alignItems: 'flex-start' }]}>
         {icon && <View style={{ width: 24, alignItems: 'center' }}><Icon name={icon} size={20} color={C.navySoft} /></View>}
         <View style={{ flex: 1 }}>

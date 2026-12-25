@@ -32,7 +32,7 @@ async function confirmedOrder(title: string, price = 20) {
 
 test('Abholung nicht möglich: Fall entsteht, Kunde wird informiert und kann kostenlos stornieren', async () => {
   const o = await confirmedOrder('Lampe Abholung');
-  await call('POST', `/orders/${o.id}/arrive-pickup`, f);
+  await call('POST', `/orders/${o.id}/arrive-pickup`, f, { early: true });
   assert.equal((await call('POST', `/orders/${o.id}/issue`, f, { reason: 'quatsch' })).status, 400);
   assert.equal((await call('POST', `/orders/${o.id}/issue`, f, { reason: 'other', note: 'x' })).status, 400, 'Anderer Grund braucht Beschreibung');
   assert.equal((await call('POST', `/orders/${o.id}/issue`, k, { reason: 'seller_absent' })).status, 403, 'nur der Fahrer');
@@ -50,7 +50,7 @@ test('Abholung nicht möglich: Fall entsteht, Kunde wird informiert und kann kos
 
 test('Abholung nicht möglich → neuer Termin: Fahrer bleibt, Status zurück auf bestätigt', async () => {
   const o = await confirmedOrder('Regal Termin');
-  await call('POST', `/orders/${o.id}/arrive-pickup`, f);
+  await call('POST', `/orders/${o.id}/arrive-pickup`, f, { early: true });
   await call('POST', `/orders/${o.id}/issue`, f, { reason: 'customer_absent' });
   const day2 = new Date(Date.now() + 2 * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   assert.equal((await call('POST', `/orders/${o.id}/reschedule`, k, { date: day2, slot: 'quatsch' })).body.error, 'slot');
@@ -60,14 +60,14 @@ test('Abholung nicht möglich → neuer Termin: Fahrer bleibt, Status zurück au
   assert.ok((await call('GET', '/notifications', f)).body.some((n: any) => n.type === 'rescheduled'));
   assert.equal((await call('POST', `/orders/${o.id}/reschedule`, k, { date: day2, slot: meta.slots[1] })).status, 409, 'nur einmal pro Problem');
   // Abholung klappt danach normal
-  await call('POST', `/orders/${o.id}/arrive-pickup`, f);
+  await call('POST', `/orders/${o.id}/arrive-pickup`, f, { early: true });
   const code = one('SELECT pickup_code FROM orders WHERE id = ?', o.id)!.pickup_code;
   assert.equal((await call('POST', `/orders/${o.id}/confirm-pickup`, f, { code, photoIds: [await upload(f), await upload(f)] })).body.status, 'in_transit');
 });
 
 test('Übergabe nicht möglich → neuer Liefertermin, danach normale Übergabe; Storno nach Abholung bleibt gesperrt', async () => {
   const o = await confirmedOrder('Tisch Lieferung');
-  await call('POST', `/orders/${o.id}/arrive-pickup`, f);
+  await call('POST', `/orders/${o.id}/arrive-pickup`, f, { early: true });
   const codes = one('SELECT pickup_code, delivery_code FROM orders WHERE id = ?', o.id)!;
   await call('POST', `/orders/${o.id}/confirm-pickup`, f, { code: codes.pickup_code, photoIds: [await upload(f), await upload(f)] });
   await call('POST', `/orders/${o.id}/arrive-dropoff`, f);

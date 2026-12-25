@@ -15,7 +15,8 @@ import { DocNotice } from '@/components/DocNotice';
 import { useFees } from '@/lib/fees';
 import { LICENSE_TEXT } from '@/components/Modes';
 import type { IconName } from '@/components/Icon';
-import { VehiclePicker, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
+import { VehiclePicker, PlateField, vehicleBody, vehicleValid, type VehicleValue } from '@/components/VehiclePicker';
+import { plateFormat } from '@/lib/regeln';
 
 type CompanyForm = { name: string; legalForm: string; street: string; zip: string; city: string; vatId: string; taxNo: string; registerNo: string; registerCourt: string; fleetSize: string; heavyVehicles: boolean; licenseNo: string; insuranceConfirmed: boolean };
 const companyForm = (c: Company): CompanyForm => ({ name: c.name, legalForm: c.legalForm, street: c.street ?? '', zip: c.zip ?? '', city: c.city ?? '', vatId: c.vatId ?? '', taxNo: c.taxNo ?? '', registerNo: c.registerNo ?? '', registerCourt: c.registerCourt ?? '', fleetSize: c.fleetSize ? String(c.fleetSize) : '1', heavyVehicles: c.heavyVehicles, licenseNo: c.licenseNo ?? '', insuranceConfirmed: c.insuranceConfirmed });
@@ -68,7 +69,7 @@ export default function Onboarding() {
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'modes' ? modes.length > 0
-    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : f.vehiclePlate.trim().length >= 4 && vehicleValid(veh) && license;
+    : key === 'person' ? !!(f.firstName && f.lastName && /^\d\d\.\d\d\.\d{4}$/.test(f.birthDate)) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : !!plateFormat(f.vehiclePlate) && vehicleValid(veh) && license;
   const next = async () => {
     if (key === 'company' && c && !me.company?.submitted) {
       if (!trade) return; // Upload ist Pflicht (wird erneut verlangt, falls die Seite neu geladen wurde)
@@ -138,7 +139,7 @@ export default function Onboarding() {
         <DocNotice doc="selfie" /></>}
       {key === 'vehicle' && <><H t="Fahrzeug" s={isCompany ? 'Das Fahrzeug, mit dem du die ersten Aufträge fährst.' : 'Damit Kunden wissen, was du transportieren kannst.'} />
         <VehiclePicker value={veh} onChange={setVeh} />
-        <Field icon="id" label="Kennzeichen" value={f.vehiclePlate} onChangeText={set('vehiclePlate')} autoCapitalize="none" placeholder="Wie im Fahrzeugschein" />
+        <PlateField value={f.vehiclePlate} onChange={set('vehiclePlate')} />
         <Check on={license} onPress={() => setLicense(!license)} label={LICENSE_TEXT} /></>}
       {key === 'trade' && <><H t="Wie lieferst du?" s="Wähle, was auf dich zutrifft. Ändern kannst du das später im Profil." />
         <Info>Ab und zu etwas mit deinem Auto liefern: Das geht privat, bis 250 € im Kalenderjahr. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>

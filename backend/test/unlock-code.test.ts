@@ -51,7 +51,7 @@ async function atPickup() {
   assert.equal((await call('POST', `/orders/${oid}/offer`, d, { price: 30 })).status, 200);
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
   const r1 = await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true }); assert.equal(r1.body.status, 'confirmed');
-  assert.equal((await call('POST', `/orders/${oid}/arrive-pickup`, d)).body.status, 'at_pickup');
+  assert.equal((await call('POST', `/orders/${oid}/arrive-pickup`, d, { early: true })).body.status, 'at_pickup');
   return { oid, pickupCode: r1.body.pickupCode as string };
 }
 const wrong = (code: string) => (code === '111111' ? '222222' : '111111');
@@ -128,7 +128,7 @@ test('Neuer Abholcode geht nicht per SMS, Kunde sieht ihn in der App und gibt ih
   await call('POST', `/orders/${oid}/offer`, d, { price: 30 });
   const offers = (await call('GET', `/orders/${oid}/offers`, c)).body;
   const oldCode = (await call('POST', `/orders/${oid}/offers/${offers[0].id}/accept`, c, { withdrawalConsent: true })).body.pickupCode;
-  await call('POST', `/orders/${oid}/arrive-pickup`, d);
+  await call('POST', `/orders/${oid}/arrive-pickup`, d, { early: true });
   // Vor dem neuen Code: Kunde und Fahrer sehen „per SMS an den Verkäufer“
   assert.equal((await call('GET', `/orders/${oid}`, c)).body.pickup.codeVia, 'sms');
   assert.equal((await call('GET', `/orders/${oid}`, d)).body.pickup.codeVia, 'sms');
