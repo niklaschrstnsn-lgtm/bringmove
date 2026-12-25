@@ -44,7 +44,6 @@ export default function Onboarding() {
   // Transportarten (backend/src/modes.ts): Fahrzeug nur mit Auto. Unternehmen fahren immer mit Fahrzeug.
   const [modes, setModes] = useState<Mode[]>(() => (me.driver?.modes as Mode[] | undefined) ?? ['car']);
   const car = isCompany || modes.includes('car');
-  const onlyCar = modes.length === 1 && modes[0] === 'car'; // private Mitnahme gibt es nur mit dem Auto
   type Key = 'company' | 'person' | 'modes' | 'id' | 'selfie' | 'vehicle' | 'trade';
   const keys: Key[] = isCompany ? ['company', 'person', 'id', 'selfie', 'vehicle']
     : [...(['modes', 'person', 'id', 'selfie'] as Key[]), ...(car ? ['vehicle'] as Key[] : []), ...(isPrivate ? ['trade'] as Key[] : [])];
@@ -72,7 +71,7 @@ export default function Onboarding() {
   const missingCompany = key === 'company' && c ? companyMissing(c, !!trade || !!me.company?.tradeLicenseUploaded) : [];
   const valid = key === 'company' ? !!c && !missingCompany.length
     : key === 'modes' ? modes.length > 0
-    : key === 'person' ? !!(f.firstName && f.lastName && f.birthDate.trim()) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? planFits(tradeStatus, onlyCar) && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : !!plateFormat(f.vehiclePlate) && vehicleValid(veh) && license;
+    : key === 'person' ? !!(f.firstName && f.lastName && f.birthDate.trim()) : key === 'id' ? ids.every(Boolean) : key === 'selfie' ? !!selfie : key === 'trade' ? !!tradeStatus && insurance && duties && independent && (tradeStatus !== 'registered' || !!tradeDoc) : !!plateFormat(f.vehiclePlate) && vehicleValid(veh) && license;
   // Alter und Datum vor jedem Foto prüfen (gleiche Regel wie der Server): sofort, wenn das Datum vollständig ist, sonst bei „Weiter“
   const birthWrong = birthDateProblem(f.birthDate, isoDate())?.text;
   const birthError = birthWrong && (birthTried || f.birthDate.trim().length >= 10) ? birthWrong : undefined;
@@ -149,12 +148,11 @@ export default function Onboarding() {
         <PlateField value={f.vehiclePlate} onChange={set('vehiclePlate')} />
         <Check on={license} onPress={() => setLicense(!license)} label={LICENSE_TEXT} /></>}
       {key === 'trade' && <><H t="Wie lieferst du?" s="Wähle, was auf dich zutrifft. Ändern kannst du das später im Profil." />
-        <Info>Ab und zu etwas mit deinem Auto liefern: Das geht privat, bis 250 € im Kalenderjahr. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>
-        {car && <PlanCard icon="car" title="Privat ohne Gewerbe" sub="Nur mit dem Auto, bis 250 € im Jahr" on={tradeStatus === 'none'} disabled={!onlyCar} onPress={() => setTradeStatus('none')}
-          text={onlyCar ? 'Für gelegentliche Lieferfahrten. Sind 250 € erreicht, geht es ab 1. Januar oder mit Gewerbe weiter.' : 'Nur wählbar, wenn du ausschließlich mit dem Auto unterwegs bist.'} />}
-        <PlanCard icon="briefcase" title="Gewerblich / Kleingewerbe" sub="Zu Fuß, Rad, Lastenrad oder Auto" on={tradeStatus === 'registered' || tradeStatus === 'later'} onPress={() => setTradeStatus(tradeStatus === 'registered' ? 'registered' : 'later')}
+        <Info>Ab und zu etwas liefern, mit dem Auto, dem Rad oder zu Fuß: Das geht privat, bis 250 € im Kalenderjahr. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.</Info>
+        <PlanCard icon="user" title="Privat ohne Gewerbe" sub="Gelegentlich, bis 250 € im Jahr" on={tradeStatus === 'none'} onPress={() => setTradeStatus('none')}
+          text="Mit dem Auto, dem Rad oder zu Fuß. Sind 250 € erreicht, geht es ab 1. Januar oder mit Gewerbe weiter." />
+        <PlanCard icon="briefcase" title="Gewerblich / Kleingewerbe" sub="So oft du willst, ohne diese Grenze" on={tradeStatus === 'registered' || tradeStatus === 'later'} onPress={() => setTradeStatus(tradeStatus === 'registered' ? 'registered' : 'later')}
           text="Für regelmäßige Lieferungen mit Gewinnabsicht. Deine Preise legst du selbst fest." />
-        {!car && <T size={13.5} color={C.muted}>Privat ohne Gewerbe geht nur mit dem Auto.</T>}
         {(tradeStatus === 'registered' || tradeStatus === 'later') && <>
           <T w="bold" size={16} color={C.navy}>Hast du dein Gewerbe schon angemeldet?</T>
           <ChoiceChips options={[{ value: 'registered', label: 'Ja, angemeldet' }, { value: 'later', label: 'Reiche ich nach' }]} value={tradeStatus} onChange={v => setTradeStatus(v as 'registered' | 'later')} />
@@ -174,8 +172,6 @@ export default function Onboarding() {
     </Screen>
   );
 }
-/** Modus passt zur Transportart (gleiche Regel wie backend/src/trade.ts checkTradeModes) */
-function planFits(t: string, onlyCar: boolean) { return !!t && !(t === 'none' && !onlyCar); }
 function PlanCard({ icon, title, sub, text, on, disabled, onPress }: { icon: IconName; title: string; sub: string; text: string; on: boolean; disabled?: boolean; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} disabled={disabled} accessibilityState={{ selected: on, disabled }}
     style={{ opacity: disabled ? 0.55 : 1, flexDirection: 'row', gap: 14, alignItems: 'flex-start', borderWidth: 2, borderColor: on ? C.blue : C.line, backgroundColor: on ? '#EEF3FE' : '#fff', borderRadius: 10, padding: 16 }}>
