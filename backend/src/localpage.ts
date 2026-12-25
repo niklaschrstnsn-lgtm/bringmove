@@ -21,7 +21,7 @@ export const complete = (d: Doc): Doc => ({ ...d, headline: d.headline ?? '', cl
 export const SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp' } as const;
 export type SocialId = keyof typeof SOCIAL;
 /** public = echte Seite, app = dieselbe Seite in der App, preview = Vorschau-Link, edit = im Editor mit Hinweisen auf leere Abschnitte */
-export type Ctx = { mode: 'public' | 'app' | 'preview' | 'edit'; url: string; site: string; img: (id: string | null) => string | null; logo: string; index: boolean; test: boolean; at: number; cityUrl?: string | null };
+export type Ctx = { mode: 'public' | 'app' | 'preview' | 'edit'; url: string; site: string; img: (id: string | null) => string | null; logo: string; /** Symbolbild der Branche, solange das Geschäft kein eigenes Titelbild hat */ stock?: (branch: string) => string; index: boolean; test: boolean; at: number; cityUrl?: string | null; /** „Folgen“ führt in die App */ follow?: string | null };
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const jsonLd = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
@@ -55,7 +55,7 @@ h1,h2{text-wrap:balance}h1,h2,.h{font:${HEAD[f]}}h1{font-size:clamp(36px,4.5vw,6
 .skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:12px;z-index:9;background:#fff;padding:8px 14px}
 .flag{background:var(--ink);color:#fff;font-size:15px;line-height:1.45}.flag .w{padding-top:9px;padding-bottom:9px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:10px 24px;border:0;border-radius:10px;background:var(--btn);color:var(--on);font:600 17px/1.2 ${TEXT};text-decoration:none;text-align:center;cursor:pointer}.btn svg{width:20px;height:20px}.btn:hover{text-decoration:underline}
-.btn.line{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
+.btn.round{border-radius:26px}.btn.line{background:none;color:inherit;box-shadow:inset 0 0 0 1.5px currentColor}
 .bar{background:${c.top ? 'var(--deep)' : '#fff'};color:${c.top ? '#fff' : 'var(--ink)'}}.bar .w{display:flex;align-items:center;gap:12px 32px;min-height:76px}
 .bar .home{text-decoration:none;font-size:22px;margin-right:auto}.bar .home img{height:52px;width:auto;max-width:230px;object-fit:contain;object-position:left}.bar .bm{background:#fff;border-radius:8px;padding:6px 10px}.bar .bm img{height:26px;width:auto}${c.top ? '.bar .home:not(.bm) img{background:#fff;border-radius:8px;padding:5px 8px}' : ''}
 .bar nav{display:flex;flex-wrap:wrap;gap:4px 26px;font-size:16px;font-weight:500}.bar nav a{text-decoration:none;padding:8px 0}.bar nav a:hover{text-decoration:underline}.bar .btn{min-height:44px;padding:8px 18px;font-size:16px;flex:none}
@@ -66,6 +66,7 @@ h1,h2{text-wrap:balance}h1,h2,.h{font:${HEAD[f]}}h1{font-size:clamp(36px,4.5vw,6
 .tag{font-size:clamp(18px,1.6vw,22px);line-height:1.45;margin-top:16px;max-width:27em}.hero .now{margin-top:18px;line-height:1.5;display:flex;gap:10px;align-items:flex-start;text-wrap:balance}.now svg{width:20px;height:20px;margin-top:3px}.now b{font-weight:600}
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
 .hero.split{background:${base}}.hero.split .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}.hero.split .cover{position:static;height:clamp(320px,34vw,480px);border-radius:var(--r)}
+.sign{position:absolute;right:12px;bottom:12px;padding:3px 8px;border-radius:4px;background:rgb(0 0 0/.6);color:#fff;font-size:13px;line-height:1.4}
 .hero.plain{background:var(--soft);color:var(--ink)}.hero.plain .w{min-height:0;justify-content:center;text-align:center;padding-top:clamp(48px,6vw,88px);padding-bottom:clamp(48px,6vw,88px)}.hero.plain .in{max-width:760px}.hero.plain .tag{margin-left:auto;margin-right:auto}.hero.plain .now,.hero.plain .acts{justify-content:center}
 .perks{background:${c.band ? 'var(--deep)' : light ? '#fff' : 'var(--soft)'};color:${c.band ? '#fff' : 'var(--ink)'};border-top:1px solid ${c.band ? 'rgb(255 255 255/.16)' : 'transparent'}}.hero.plain+.perks:not(:empty){border-top-color:var(--line)}.perks ul{display:flex;flex-wrap:wrap;justify-content:space-around;gap:24px 16px;padding-top:28px;padding-bottom:28px}
 .perks li{flex:1 1 150px;max-width:260px;display:grid;justify-items:center;gap:10px;text-align:center;font-weight:600;line-height:1.35}.perks svg{width:32px;height:32px;color:${c.band ? bright : 'var(--main)'}}
@@ -95,7 +96,7 @@ section.offers{padding:0}.offers h2.off{position:absolute;left:-9999px}
 .more{margin-bottom:40px;border-top:1px solid var(--line);padding-top:26px}.more h2{font-size:20px}.more ul{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:10px}
 @media (max-width:900px){.bar nav{display:none}.hero.split .w{grid-template-columns:1fr;gap:32px}.tiles,.tiles.n3,.tiles.n5,.tiles.n6,.tiles.n9{grid-template-columns:repeat(2,minmax(0,1fr))}.about.pic .w{grid-template-columns:1fr}.shops{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.bar .w{min-height:64px;gap:12px}.bar .home{font-size:19px}.bar .home img{height:44px;max-width:150px}.bar .btn{padding:8px 14px;font-size:15px}
-.hero .w{min-height:0;padding-top:36px;padding-bottom:36px}.hero:not(.split) .cover{height:84vw;bottom:auto}.hero:not(.split) .cover+.w{padding-top:58vw}.hero .cover+.w::before{inset:0 -20px;background:linear-gradient(180deg,${base}00 34vw,${base}bf 58vw,${base} 78vw)}.hero.split .cover{height:62vw}.hero .deco{width:150px;top:14px;right:-34px;transform:none;opacity:.25}.acts .btn{width:100%}
+.hero .w{min-height:0;padding-top:36px;padding-bottom:36px}.hero:not(.split) .cover{height:84vw;bottom:auto}.hero:not(.split) .cover+.w{padding-top:58vw}.hero .cover+.w::before{inset:0 -20px;background:linear-gradient(180deg,${base}00 34vw,${base}bf 58vw,${base} 78vw)}.hero.split .cover{height:62vw}.hero:not(.split) .sign{top:12px;bottom:auto}.hero .deco{width:150px;top:14px;right:-34px;transform:none;opacity:.25}.acts .btn{width:100%}
 .perks ul{display:grid;grid-template-columns:1fr 1fr}.perks li{max-width:none}.tiles{gap:26px 14px}.tiles h3{font-size:17px}.tiles p{font-size:15px}.gal,.gal.two{grid-template-columns:1fr 1fr;gap:8px}.gal li:first-child:nth-last-child(odd){grid-column:1/-1}
 .ban img{width:100%;height:52vw;position:static}.ban img+.w::before{display:none}.ban .w{flex-direction:column;align-items:flex-start;padding-top:30px;padding-bottom:32px}.ban .mark{width:48px;height:48px}.ban .btn{width:100%;margin:0}.dark .w{flex-direction:column;align-items:flex-start}.shops{grid-template-columns:1fr}}
 `.trim(); };
@@ -105,9 +106,9 @@ const W = '#FFFFFF';
 const SHARE = `document.querySelectorAll('[data-share]').forEach(function(b){b.hidden=false;b.addEventListener('click',function(){var d={title:document.title,url:b.dataset.share};if(navigator.share){navigator.share(d).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(d.url).then(function(){b.lastElementChild.textContent='Link kopiert'})}})});var z=document.querySelector('main').dataset.tipp;if(z&&navigator.sendBeacon)document.querySelectorAll('[data-tipp]').forEach(function(a){if(a!==document.querySelector('main'))a.addEventListener('click',function(){navigator.sendBeacon(z+a.dataset.tipp)})});`;
 const hash = (s: string) => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
 
-type Head = { title: string; description: string; url: string; image: string | null; index: boolean; palette: Palette; font: FontId; ld: unknown[]; script?: boolean; /** eigener dunkler Fuß des Geschäfts */ foot?: string };
+type Head = { title: string; description: string; url: string; image: string | null; index: boolean; palette: Palette; font: FontId; ld: unknown[]; script?: boolean; /** Übersichten: Suchfeld und Karten */ find?: boolean; /** eigener dunkler Fuß des Geschäfts */ foot?: string };
 function shell(h: Head, body: string, c: Pick<Ctx, 'site' | 'logo'>, legal: string) {
-  const style = css(h.palette, h.font);
+  const style = css(h.palette, h.font) + (h.find ? FIND : '');
   const html = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(h.title)}</title><meta name="description" content="${esc(h.description)}">
@@ -119,13 +120,13 @@ function shell(h: Head, body: string, c: Pick<Ctx, 'site' | 'logo'>, legal: stri
 ${h.foot ?? ''}<footer class="foot"><div class="w"><a href="${esc(c.site)}/"><img src="${esc(c.logo)}" alt="BringMove, lokale Geschäfte" width="114" height="24"></a><nav aria-label="Rechtliches">${legal}${h.foot ? '' : `<a href="${esc(c.site)}/datenschutz/">Datenschutz</a>`}<a href="${esc(c.site)}/kontakt/">Seite melden</a></nav></div></footer>
 ${h.script ? `<script>${SHARE}</script>` : ''}</body></html>`;
   const headers = {
-    'content-security-policy': `default-src 'none'; img-src 'self' data:; style-src ${hash(style)}; script-src ${h.script ? hash(SHARE) : "'none'"}; font-src 'self'; connect-src ${h.script ? "'self'" : "'none'"}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+    'content-security-policy': `default-src 'none'; img-src 'self' data:; style-src ${hash(style)}; script-src ${h.script ? hash(SHARE) : "'none'"}; font-src 'self'; connect-src ${h.script ? "'self'" : "'none'"}; frame-ancestors 'none'; base-uri 'none'; form-action ${h.find ? "'self'" : "'none'"}`,
     'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY',
     'permissions-policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()', ...(h.index ? {} : { 'x-robots-tag': 'noindex' }),
   };
   return { html, headers };
 }
-const bar = (c: Pick<Ctx, 'site' | 'logo'>) => `<header class="bar"><div class="w"><a class="bm" href="${esc(c.site)}/"><img src="${esc(c.logo)}" alt="BringMove, zur Startseite" width="124" height="26"></a></div></header>`;
+const bar = (c: Pick<Ctx, 'site' | 'logo'>, right = '') => `<header class="bar"><div class="w"><a class="bm" href="${esc(c.site)}/"><img src="${esc(c.logo)}" alt="BringMove, zur Startseite" width="124" height="26"></a>${right}</div></header>`;
 /** Überschrift in der Ladenschrift */
 const h2 = (t: string) => `<h2>${esc(t)}</h2>`;
 
@@ -187,10 +188,11 @@ export function renderSite(raw: Doc, c: Ctx, today: string) {
     if (j > i) { main += `<div class="info"><div class="w">${shown.slice(i, j).map(s => `${open1(s)}${h2(s.title)}${s.html}</section>`).join('')}</div></div>`; i = j; } else main += wide(shown[i++]); }
 
   const label = `${d.branch === 'other' ? 'Geschäft' : br.name}${d.contact.city ? ` in ${d.contact.city}` : ''}`, services = shown.find(s => s.id === 'services') ?? shown.find(s => s.id === 'highlights');
-  const head1 = `<div class="in"><p class="pill">${esc(label)}</p><h1>${esc(d.headline || d.name || 'Name deines Geschäfts')}</h1>${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}${open ? `<p class="now">${icon('clock')}<b>${esc(open.label)}</b></p>` : ''}<div class="acts">${button(' on')}${services ? `<a class="btn line" href="#${services.id}">${esc(services.title)}</a>` : ''}</div></div>`;
-  const cover = d.layout === 'ruhig' ? '' : pic(d.cover, d.layout === 'bild' ? '' : d.name, 'cover', false), deco = cover || d.layout === 'ruhig' ? '' : icon(br.icon, 'deco');
+  const head1 = `<div class="in"><p class="pill">${esc(label)}</p><h1>${esc(d.headline || d.name || 'Name deines Geschäfts')}</h1>${d.tagline ? `<p class="tag">${esc(d.tagline)}</p>` : ''}${open ? `<p class="now">${icon('clock')}<b>${esc(open.label)}</b></p>` : ''}<div class="acts">${button(' on')}${services ? `<a class="btn line" href="#${services.id}">${esc(services.title)}</a>` : ''}${c.follow ? `<a class="btn line round" href="${esc(c.follow)}" rel="nofollow">${icon('heart')}Folgen</a>` : ''}</div></div>`;
+  // Google, Vorschaubild und Übersichten bekommen nie das Symbolbild, nur eigene Fotos
+  const own = d.layout === 'ruhig' ? '' : pic(d.cover, d.layout === 'bild' ? '' : d.name, 'cover', false), stock = own || d.layout === 'ruhig' || !c.stock ? '' : `<img class="cover" src="${esc(c.stock(d.branch))}" alt="" width="1280" height="720" fetchpriority="high">`, cover = own || stock, sign = stock && '<p class="sign">Symbolbild, mit KI erstellt</p>', deco = cover || d.layout === 'ruhig' ? '' : icon(br.icon, 'deco');
   const hero = d.layout === 'ruhig' ? `<div class="hero plain" data-part="top"><div class="w">${head1}</div></div>` : !cover ? `<div class="hero nopic" data-part="top">${deco}<div class="w">${head1}</div></div>`
-    : d.layout === 'geteilt' ? `<div class="hero split" data-part="top"><div class="w">${head1}${cover}</div></div>` : `<div class="hero" data-part="top">${cover}<div class="w">${head1}</div></div>`;
+    : d.layout === 'geteilt' ? `<div class="hero split" data-part="top"><div class="w">${head1}${cover}</div>${sign}</div>` : `<div class="hero" data-part="top">${cover}<div class="w">${head1}</div>${sign}</div>`;
   const perks = d.perks.length ? `<div class="perks" data-part="perks"><ul class="w">${d.perks.map(x => `<li>${icon(x.icon)}${esc(x.text)}</li>`).join('')}</ul></div>` : edit ? `<div class="perks" data-part="perks"><ul class="w">${hint('Hier stehen bis zu vier Vorteile deines Geschäfts, mit Symbol. Ohne Eintrag fehlt die Leiste.')}</ul></div>` : '';
   const closing = `<div class="ban last" data-part="closing"><div class="w">${icon(br.icon, 'mark')}<div class="t"><h2>${esc(d.closing || br.closing)}</h2>${place ? `<p>${esc([d.name, place].filter(Boolean).join(', '))}</p>` : ''}</div>${button()}</div></div>`;
   const links = shown.filter(s => ['about', 'services', 'highlights', 'gallery'].includes(s.id)).slice(0, 4).concat(shown.filter(s => s.id === 'contact')), logo = pic(d.logo, d.name, '', false);
@@ -210,15 +212,33 @@ export function renderSite(raw: Doc, c: Ctx, today: string) {
 }
 
 /* ---------- Übersichten ---------- */
-export type Card = { name: string; url: string; branch: string; place: string; tagline: string; image: string | null; logo: string | null; open: { open: boolean; label: string } | null };
-export type Overview = { title: string; h1: string; description: string; lead: string; url: string; index: boolean; crumbs: { name: string; url: string }[]; cards: Card[]; more: { title: string; links: { name: string; url: string }[] }[] };
+const FIND = `
+.bar .bm{margin-left:-10px;margin-right:auto}.bar .add{font-size:16px;font-weight:600;padding:10px 0}.shops .sym{position:relative}
+.over h1{font-size:clamp(30px,3.4vw,42px)}.over .lead{margin-top:10px}.over section{padding-top:36px}
+.find{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:12px;align-items:end;margin-top:26px;max-width:900px}.find label{display:grid;gap:6px;font-size:15px;font-weight:600}
+.find input[type=search],.find input[type=text]{width:100%;min-height:52px;padding:10px 14px;border:1px solid #767d89;border-radius:10px;background:#fff;color:var(--ink);font:400 17px/1.3 ${TEXT};-webkit-appearance:none;appearance:none}.find input:focus-visible{outline:3px solid var(--main);outline-offset:1px}
+.find .check{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-weight:400;font-size:16px;min-height:44px;cursor:pointer}.find .check input{width:22px;height:22px;accent-color:var(--main);margin:0}
+.kinds{display:flex;gap:8px;overflow-x:auto;margin:14px calc(var(--gap)*-1) 0;padding:4px var(--gap) 10px;scrollbar-width:thin}.kinds a{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:22px;font-size:16px;text-decoration:none}.kinds a:hover{border-color:var(--main)}.kinds a[aria-current]{background:var(--main);border-color:var(--main);color:#fff}.kinds svg{width:19px;height:19px}
+.hits{margin-top:22px;color:var(--muted)}.hits a{color:var(--ink)}.shops{margin-top:22px}.shops li{position:relative}.shops .st{display:flex;align-items:flex-start;gap:8px}.shops .st::before{content:"";flex:none;width:9px;height:9px;margin-top:8px;border-radius:50%;background:#9aa1ac}.shops .st.on{color:#0b6b3a}.shops .st.on::before{background:#12924f}
+.shops .fol{position:absolute;right:12px;top:12px;display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border-radius:20px;background:#fff;color:var(--ink);font-weight:600;font-size:15px;box-shadow:0 1px 4px rgb(0 0 0/.25)}
+.none-yet{margin-top:26px;padding:26px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.none-yet p{margin-top:6px;color:var(--muted)}.pages{display:flex;gap:24px;align-items:center;margin-top:36px}.join{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px}.join p{color:var(--muted);margin-top:4px}
+@media (max-width:640px){.find{grid-template-columns:minmax(0,1fr) auto}.find label:first-child{grid-column:1/-1}.shops{gap:32px}.join .btn{width:100%}}`;
+export type Card = { slug?: string; km?: number | null; /** „Folgen“ führt in die App */ follow?: string | null; /** Symbolbild der Branche, solange es kein eigenes Bild gibt */ stock?: string | null; name: string; url: string; branch: string; place: string; tagline: string; image: string | null; logo: string | null; open: { open: boolean; label: string } | null };
+export type Overview = { title: string; h1: string; description: string; lead: string; url: string; index: boolean; crumbs: { name: string; url: string }[]; cards: Card[]; more: { title: string; links: { name: string; url: string }[] }[];
+  /** Suche oben: Eingaben, Branchen zum Antippen, Ergebniszeile, Blättern */ search: { q: string; place: string; branch: string; open: boolean; kinds: { name: string; url: string; icon: IconId | null; on: boolean }[]; hits: string; reset: boolean; empty: { title: string; text: string } | null; prev: string | null; next: string | null; page: string } };
 export function renderOverview(o: Overview, c: Pick<Ctx, 'site' | 'logo'>) {
-  const cards = o.cards.map(x => `<li><a href="${esc(x.url)}">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : x.logo ? `<img class="asis" src="${esc(x.logo)}" alt="" loading="lazy" decoding="async">` : '<div class="none"></div>'}${h2(x.name)}<p>${esc([x.branch, x.place].filter(Boolean).join(' · '))}</p>${x.open ? `<p>${esc(x.open.label)}</p>` : ''}${x.tagline ? `<p>${esc(x.tagline)}</p>` : ''}</a></li>`).join('');
+  const f = o.search, all = `${c.site}/geschaefte`;
+  const cards = o.cards.map(x => `<li><a href="${esc(x.url)}">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" decoding="async">` : x.logo ? `<img class="asis" src="${esc(x.logo)}" alt="" loading="lazy" decoding="async">` : x.stock ? `<div class="sym"><img src="${esc(x.stock)}" alt="" loading="lazy" decoding="async"><span class="sign">Symbolbild</span></div>` : '<div class="none"></div>'}${h2(x.name)}<p>${esc([x.branch, x.place, x.km != null && x.km >= 1 ? `${Math.round(x.km)} km` : ''].filter(Boolean).join(' · '))}</p>${x.open ? `<p class="st${x.open.open ? ' on' : ''}">${esc(x.open.label)}</p>` : ''}${x.tagline ? `<p>${esc(x.tagline)}</p>` : ''}</a>${x.follow ? `<a class="fol" href="${esc(x.follow)}" rel="nofollow" aria-label="${esc(x.name)} folgen">Folgen</a>` : ''}</li>`).join('');
   const data = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [...o.crumbs, { name: o.h1, url: o.url }].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.url })) },
     { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: o.cards.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: x.url, name: x.name })) }];
-  return shell({ title: o.title, description: o.description, url: o.url, image: o.cards.find(x => x.image)?.image ?? null, index: o.index, palette: 'blau', font: 'klar', ld: o.index ? data : [] },
-    `${bar(c)}<main class="w over" id="inhalt">${o.crumbs.length ? `<nav class="crumb" aria-label="Pfad">${o.crumbs.map(x => `<a href="${esc(x.url)}">${esc(x.name)}</a> › `).join('')}${esc(o.h1)}</nav>` : ''}<section><h1>${esc(o.h1)}</h1><p class="lead">${esc(o.lead)}</p><ul class="shops">${cards}</ul></section>
-${o.more.filter(m => m.links.length).map(m => `<div class="more">${h2(m.title)}<ul>${m.links.map(l => `<li><a href="${esc(l.url)}">${esc(l.name)}</a></li>`).join('')}</ul></div>`).join('')}</main>`, c, '');
+  const form = `<form class="find" method="get" action="/geschaefte" role="search"><label>Was suchst du?<input type="search" name="q" value="${esc(f.q)}" maxlength="60" placeholder="Name, Branche oder Produkt" enterkeyhint="search"></label><label>Ort oder Postleitzahl<input type="text" name="ort" value="${esc(f.place)}" maxlength="60" placeholder="z. B. Darmstadt" autocomplete="address-level2" enterkeyhint="search"></label>${f.branch ? `<input type="hidden" name="branche" value="${esc(f.branch)}">` : ''}<button class="btn" type="submit">Suchen</button><label class="check"><input type="checkbox" name="offen" value="1"${f.open ? ' checked' : ''}>Nur Geschäfte, die jetzt geöffnet haben</label></form>`;
+  const kinds = f.kinds.length > 1 ? `<nav class="kinds" aria-label="Branche">${f.kinds.map(k => `<a href="${esc(k.url)}"${k.on ? ' aria-current="true"' : ''}>${k.icon ? icon(k.icon) : ''}${esc(k.name)}</a>`).join('')}</nav>` : '';
+  const pages = f.prev || f.next ? `<nav class="pages" aria-label="Seiten">${f.prev ? `<a href="${esc(f.prev)}" rel="prev">Zurück</a>` : ''}<span>${esc(f.page)}</span>${f.next ? `<a href="${esc(f.next)}" rel="next">Weiter</a>` : ''}</nav>` : '';
+  const list = o.cards.length ? `<ul class="shops">${cards}</ul>${pages}` : f.empty ? `<div class="none-yet">${h2(f.empty.title)}<p>${esc(f.empty.text)}</p></div>` : '';
+  const join = `<div class="more join"><div>${h2('Du hast ein Geschäft?')}<p>Stell es hier kostenlos mit einer eigenen Seite vor.</p></div><a class="btn" href="${esc(c.site)}/geschaeft-eintragen/">Geschäft eintragen</a></div>`;
+  return shell({ find: true, title: o.title, description: o.description, url: o.url, image: o.cards.find(x => x.image)?.image ?? null, index: o.index, palette: 'blau', font: 'klar', ld: o.index ? data : [] },
+    `${bar(c, `<a class="add" href="${esc(c.site)}/geschaeft-eintragen/">Geschäft eintragen</a>`)}<main class="w over" id="inhalt">${o.crumbs.length ? `<nav class="crumb" aria-label="Pfad">${o.crumbs.map(x => `<a href="${esc(x.url)}">${esc(x.name)}</a> › `).join('')}${esc(o.h1)}</nav>` : ''}<section><h1>${esc(o.h1)}</h1><p class="lead">${esc(o.lead)}</p>${form}${kinds}${f.hits ? `<p class="hits">${esc(f.hits)}${f.reset ? ` <a href="${esc(all)}">Alle anzeigen</a>` : ''}</p>` : ''}${list}</section>
+${o.more.filter(m => m.links.length).map(m => `<div class="more">${h2(m.title)}<ul>${m.links.map(l => `<li><a href="${esc(l.url)}">${esc(l.name)}</a></li>`).join('')}</ul></div>`).join('')}${join}</main>`, c, '');
 }
 /** Schlichte Hinweisseite (pausiert, gibt es nicht) */
 export const renderNote = (title: string, text: string, c: Pick<Ctx, 'site' | 'logo'>, url: string) => shell({ title: `${title} | BringMove`, description: text, url, image: null, index: false, palette: 'blau', font: 'klar', ld: [] },

@@ -11,6 +11,7 @@ Jedes Geschäft (Blumenladen, Bäckerei, Fahrradladen, Handwerk, Dienstleistung 
 | Symbole (Lucide, ISC) und Zeichen der sozialen Netze (Simple Icons, CC0) | `backend/src/localicons.ts` |
 | Darstellung der Seite (reines HTML ohne Skript im Editor) | `backend/src/localpage.ts` |
 | Endpunkte, Prüfung, Übersichten, Sitemap, Zählung | `backend/src/local.ts` |
+| Titelbild je Branche, bis ein eigenes da ist | `website/src/assets/img/branchen/<branche>.webp`, `stock` in `local.ts` |
 | Testseite „Blumenhaus Müller“ | `backend/src/localsample.ts`, Bilder `backend/demo/beispiel/` |
 | Übersicht für Geschäfte, Editor, Ansicht | `app/src/app/local/`, `app/src/components/Local*.tsx`, `app/src/lib/local.ts` |
 | Ansicht für Kunden in der App | `app/src/app/site/[slug].tsx`, `app/src/components/SiteList.tsx`, „Läden aus der Region“ |
@@ -38,6 +39,8 @@ Geschäfte brauchen keine installierte App: Registrieren, Bearbeiten und Zahlen 
 Vorlage waren zwölf Beispielbilder des Eigentümers (24.12.2026). Das Geschäft wählt nur seine Branche, Farbe, Schrift, Aufbau, Symbole und Überschrift sind dann eingestellt (`BRANCHES`, `PALETTES`). Von oben nach unten: Kopf mit Logo und Knopf, Titelbild mit Verlauf und großer Überschrift, Leiste mit bis zu vier Vorteilen, Über uns, Leistungen als Kacheln, Produkte, Angebote, Galerie, Zeiten und Kontakt, Banner mit Knopf, dunkler Fuß. BringMove steht nur klein ganz unten. Alle Farben sind auf Lesbarkeit geprüft (Test „Kontrast“). Seiten im alten Format ergänzt `complete()` beim Anzeigen.
 
 Der Editor trennt „Das Wichtigste“ (Pflicht, mit Haken) von „Freiwillig“. Ein freiwilliger Abschnitt schaltet sich ein, sobald dort das Erste eingetragen ist. In der App sehen Kunden dieselbe Seite in einem Rahmen ohne Skripte.
+
+**Titelbild:** Ohne eigenes Foto zeigt die Seite das Symbolbild der Branche mit dem sichtbaren Hinweis „Symbolbild, mit KI erstellt“. Es wird nicht gespeichert (`cover` bleibt leer), ein eigenes Foto ersetzt es sofort, der Aufbau „ruhig“ zeigt keins. Google-Daten, Vorschaubild beim Teilen und Übersichten bekommen es nie. Jede Branche in `BRANCHES` braucht ihre Datei (Test), Ablage 1280 × 720, Motiv rechts, keine Personen, Schriften oder Logos.
 
 Die Fotos der Testseite sind mit KI erzeugt und nur Platzhalter. Echte Geschäfte laden eigene Fotos hoch.
 
@@ -93,9 +96,17 @@ Die Liste ordnet Suchbegriffe der passenden Seite zu. Sie enthält keine Suchzah
 Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in ihrer Übersicht Besucher, Aufrufe und Besuche über Google, soweit der Browser die Herkunft mitschickt.
 
 ## Einschalten
-Der Knopf auf `/geschaeft-eintragen/` führt erst direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach sofort `/app/local`), wenn die Website offen ist (`LAUNCH_MODE` nicht `waitlist`), `/api/meta` `shopSignup` meldet und kein Einladungscode nötig ist. Bis dahin bleibt die Warteliste.
+**Eigener Eingang für Geschäfte (24.12.2026):** Mit `LOCAL=on` kommen Geschäfte schon im Vorstart hinein, ohne Zugangscode. Kunden und Kuriere bleiben auf der Warteliste.
+- `backend/src/appgate.ts` lässt ohne Code nur Anmeldung, Registrierung als Geschäft und den Bereich für Geschäfte durch. `/app` zeigt weiter „Die App startet bald“, dazu einen Link für Geschäfte.
+- Das Cookie `bm_laden` sagt der App, dass nur dieser Bereich offen ist (`app/src/lib/door.ts`, `components/ShopDoor.tsx`). Wer sich mit einem Kunden- oder Kurierkonto anmeldet, bekommt das erklärt und kommt nicht weiter. Es ist kein Zugangsrecht, die Rechte prüft der Server.
+- Neue Kunden- und Kurierkonten brauchen weiter den Einladungscode; ohne `BETA_CODE` gibt es im Vorstart keine.
+- `/api/meta` `shopOpen` = Geschäfte kommen ohne Code hinein. Dann führt `/geschaeft-eintragen/` direkt zu „Als Geschäft“ (`/app/register?role=shop&ziel=webseite`, danach `/app/local`), sonst bleibt die Warteliste.
 
-`LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar. Solange die App im Vorstart zu ist, braucht man für den Editor den Zugangscode.
+**Alle Geschäfte (`/geschaefte`):** Suche nach Name, Branche, Leistung oder Produkt, dazu Ort oder Postleitzahl (Umkreis 50 km, nächstes zuerst), Branche und „jetzt geöffnet“. Ohne Konto und ohne Skript, alles steht in der Adresse (`q`, `ort`, `branche`, `offen`, `seite`). Gefilterte Listen sind für Google gesperrt, dafür gibt es die festen Seiten je Ort, Branche und Thema. Ohne eigenes Bild zeigt die Karte das Symbolbild der Branche mit Hinweis. Die Startseite verlinkt die Übersicht erst, wenn dort mindestens ein Geschäft steht (`/api/meta` `localSites`).
+
+**Folgen:** Kunden folgen einem Geschäft direkt in der Liste oder auf seiner Seite (`local_follows`, `POST /api/local/sites/:slug/follow`). Veröffentlicht es ein neues Angebot, bekommen sie eine Mitteilung, höchstens eine am Tag. Auf der öffentlichen Seite steht der Knopf erst, wenn die App für Kunden offen ist. Das Geschäft sieht nur die Anzahl, keine Namen.
+
+`LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar.
 
 ## Offen
 - Datenschutzerklärung und Nutzungsbedingungen um Geschäftsseiten ergänzen (Prüfung durch einen Anwalt), Impressumspflichten besonderer Berufe klären.

@@ -106,7 +106,7 @@ test('Werbe-Screenshots', async ({ page }) => {
   const [sf] = await api(page, 'GET', `/orders/${sessel.id}/offers`, lena);
   const sc = await api(page, 'POST', `/orders/${sessel.id}/offers/${sf.id}/accept`, lena, { withdrawalConsent: true });
   await api(page, 'POST', `/orders/${sessel.id}/arrive-pickup`, tarek);
-  await api(page, 'POST', `/orders/${sessel.id}/confirm-pickup`, tarek, { code: sc.pickupCode, photoIds: [await upload(page, tarek, 'kategorien/k-sessel.webp'), await upload(page, tarek, 'photos/sessel-kofferraum-760.webp')] });
+  await api(page, 'POST', `/orders/${sessel.id}/confirm-pickup`, tarek, { code: sc.pickupCode, photoIds: [await upload(page, tarek, 'kategorien/k-sessel.webp'), await upload(page, tarek, 'photos/nachttisch-kombi-760.webp')] });
 
   // Tarek gibt seinen Live-Standort für diesen Auftrag frei
   const sharing = await api(page, 'GET', '/driver/location-sharing', tarek);
@@ -116,7 +116,7 @@ test('Werbe-Screenshots', async ({ page }) => {
   await api(page, 'PUT', '/driver/payout-account', tarek, { holder: 'Tarek Sahin', iban: 'DE89 3704 0044 0532 0130 00', password: PASSWORD }); // Beispiel-IBAN aus der Norm
   for (const t of [tarek, jonas, mira]) await api(page, 'POST', '/notifications/read-all', t);
   const neu = await account(page, 'customer', 'Tim', 'Fischer');
-  await api(page, 'POST', '/orders', neu, { ...base, title: 'Kommode mit 4 Schubladen', pickupStreet: 'Pallaswiesenstraße 30', pickupZip: '64293', dropStreet: 'Landgraf-Georg-Straße 4', dropZip: '64283', date: day(4), slot: '10:00–12:00', photoIds: [await upload(page, neu, 'photos/treppe-kommode-760.webp')] });
+  await api(page, 'POST', '/orders', neu, { ...base, title: 'Kommode mit 4 Schubladen', pickupStreet: 'Pallaswiesenstraße 30', pickupZip: '64293', dropStreet: 'Landgraf-Georg-Straße 4', dropZip: '64283', date: day(4), slot: '10:00–12:00', photoIds: [await upload(page, neu, 'photos/sofa-tragen-768.webp')] });
 
   /* ---------- Aufnahmen: Kundin ---------- */
   await as(page, lena, '/');

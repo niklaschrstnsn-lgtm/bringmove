@@ -5,7 +5,7 @@ import { carryWanted, carryPledgeOf } from './carry.ts';
 import { backupEnabled, backupDatabase } from './backup.ts';
 import { registerBusinessRoutes } from './business.ts';
 import { registerShopRoutes, forgetShops, shopsFor } from './shops.ts';
-import { registerLocalRoutes, forgetLocal, localFor } from './local.ts';
+import { registerLocalRoutes, forgetLocal, forgetLocalFollows, localCount, localFor } from './local.ts';
 import { assertPhoneFree, assertPrivateAccount, changePhone, confirmPhone, phoneOf, assertShopSignup, forgetShopAccount, isShopAccount, markShopAccount, shopSignupOpen } from './shopaccount.ts';
 import { registerShopExtraRoutes, shopReservationsTick } from './shopextras.ts';
 import { shopPlansTick } from './shopplans.ts';
@@ -111,7 +111,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), local: config.local, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -165,11 +165,17 @@ export async function buildApp(): Promise<FastifyInstance> {
   }
 
   /* Registrierung: role = 'customer' | 'driver' | 'company' (Transportunternehmen = Fahrerkonto mit Firmendaten) | 'shop' (Geschäft, shopaccount.ts) */
+  /** Vorstart: neue Konten nur mit Einladungscode. Geschäfte brauchen keinen, sobald LOCAL=on ist (eigener Eingang, appgate.ts) */
+  function assertInvited(b: Record<string, any>) {
+    if (b.role === 'shop' && config.local) return;
+    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'Für die Registrierung brauchst du im Moment einen Einladungscode. Bitte gib einen gültigen Einladungscode ein.');
+    if (!config.betaCode && config.appClosed) fail(403, 'app_closed', 'Die App startet bald. Trag dich auf bringmove.de auf die Warteliste ein, dann sagen wir dir Bescheid.');
+  }
   /** Neues Konto anlegen (Registrierung mit Passwort oder über Google) */
   async function createAccount(b: Record<string, any>, opts: { email: string; passwordHash: string; firstName: string; lastName: string; googleSub?: string; appleSub?: string; device?: string }) {
     const kind = b.role === 'company' ? 'company' : b.role === 'driver' ? 'driver' : b.role === 'shop' ? 'shop' : 'customer';
     const role = kind === 'customer' || kind === 'shop' ? 'customer' : 'driver';
-    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'Für die Registrierung brauchst du im Moment einen Einladungscode. Bitte gib einen gültigen Einladungscode ein.');
+    assertInvited(b);
     if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
     if (kind === 'shop') assertShopSignup(opts.email);
     if (one('SELECT 1 FROM users WHERE email = ?', opts.email)) fail(409, 'email_taken', kind === 'shop' ? 'Zu dieser E-Mail gibt es bereits ein Konto. Nimm für dein Geschäft bitte eine andere E-Mail-Adresse.' : 'Zu dieser E-Mail gibt es bereits ein Konto.');
@@ -201,7 +207,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Massen-Registrierung bremsen (nur im Betrieb – Tests und Demo legen viele Konten von einer Adresse an)
     if (!config.dev) throttle('register:' + req.ip, 10, 60 * 60_000, 'Von deinem Anschluss wurden gerade sehr viele Konten angelegt. Bitte versuche es in einer Stunde noch einmal.');
     const email = str(b, 'email', { max: 120 }).toLowerCase(); if (!isEmail(email)) fail(400, 'validation', 'Bitte gib eine gültige E-Mail-Adresse ein.');
-    if (config.betaCode && String(b.betaCode ?? '').trim().toLowerCase() !== config.betaCode.toLowerCase()) fail(403, 'beta_code', 'Für die Registrierung brauchst du im Moment einen Einladungscode. Bitte gib einen gültigen Einladungscode ein.');
+    assertInvited(b);
     if (b.acceptTerms !== true) fail(400, 'terms', 'Bitte stimme den AGB und der Datenschutzerklärung zu.');
     const pw = str(b, 'password', { max: 200 }); strongPassword(pw);
     return createAccount(b, { email, passwordHash: hashPassword(pw), firstName: str(b, 'firstName', { max: 60 }), lastName: str(b, 'lastName', { max: 60 }), device: str(b, 'device', { optional: true, max: 80 }) });
@@ -406,7 +412,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);

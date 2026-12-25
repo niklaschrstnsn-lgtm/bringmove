@@ -16,6 +16,7 @@ import { SessionProvider, queryClient, useSession, useNotificationToasts } from 
 import { Intro } from '@/components/Intro';
 import { ContactGate } from '@/components/ContactGate';
 import { LivePopups } from '@/components/LivePopups';
+import { ShopDoor } from '@/components/ShopDoor';
 import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
 import { useLocationSharing } from '@/lib/location';
@@ -36,6 +37,7 @@ function Root() {
     {!intro && <LivePopups />}
     <ContactGate />
     <TermsGate />
+    <ShopDoor />
     {intro && <Intro onDone={done} />}
     <StatusBar style={intro ? 'light' : 'dark'} />
   </>;
