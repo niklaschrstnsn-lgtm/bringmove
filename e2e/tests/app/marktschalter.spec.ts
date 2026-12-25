@@ -25,7 +25,7 @@ test('Marktplatz und Community zusammen: Leiste bleibt, einstellen über das Plu
   await register(page, 'customer', { first: 'Kai', last: 'Kauf', email: email('mk') }); await verifyCustomer(page, '0151 55557777');
   await btn(page, 'Menü öffnen').click(); await btn(page, 'Marktplatz').click();
   await expect(text(page, 'Bücherregal aus Buche')).toBeVisible(); await expect(tab(page, 'Community')).toBeVisible(); await shot(page, '5-marktplatz');
-  await page.getByRole('button', { name: /Bücherregal aus Buche/ }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: /^Bücherregal aus Buche, 45/ }).filter({ visible: true }).last().click(); // Karte im Marktplatz, nicht die gleiche auf der Startseite darunter
   await btn(page, 'Kaufen').click(); await expect(text(page, /Zahlung privat/)).toBeVisible(); await expect(page.getByText(/Servicegebühr/).filter({ visible: true })).toHaveCount(0); await shot(page, '6-kaufen');
   expect(errors).toEqual([]);
 });
