@@ -13,6 +13,7 @@ import { EmailVerifyHint } from '@/components/EmailVerify';
 import { PhoneConfirm } from '@/components/PhoneConfirm';
 import { api, type Me } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
+import { useDesk } from '@/lib/desk';
 import { refreshAll, useSession } from '@/lib/session';
 import { C } from '@/lib/theme';
 
@@ -34,7 +35,7 @@ export function ContactGate() {
 }
 
 function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }) {
-  const { logout } = useSession();
+  const { logout } = useSession(), desk = useDesk();
   const insets = useSafeAreaInsets();
   const line = (todo: boolean, label: string, sub: string) => (
     <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 6 }}>
@@ -45,7 +46,7 @@ function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', zIndex: 40 }]} accessibilityViewIsModal>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        <Logo height={34} />
+        {!desk && <Logo height={34} />}
         <View style={{ gap: 6 }}>
           <T w="bold" size={22} color={C.navy}>Registrierung abschließen</T>
           <T size={16}>{open.email && open.phone ? 'Bestätige deine E-Mail-Adresse und deine Handynummer, dann kann es losgehen.' : open.email ? 'Bestätige noch deine E-Mail-Adresse, dann kann es losgehen.' : 'Bestätige noch deine Handynummer, dann kann es losgehen.'}</T>
@@ -57,7 +58,7 @@ function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }
         {open.email && <><EmailVerifyHint me={me} /><ChangeEmail /></>}
         {open.phone && <PhoneConfirm me={me} />}
         <T size={14} color={C.muted}>So sind bei BringMove nur echte Personen unterwegs. Keine Mail da? Schau auch im Spam-Ordner nach. Bei Problemen schreib uns an bringmove.de@gmail.com.</T>
-        <LinkBtn label="Abmelden" color={C.muted} onPress={() => void logout()} />
+        {!desk && <LinkBtn label="Abmelden" color={C.muted} onPress={() => void logout()} />}
       </ScrollView>
     </View>
   );

@@ -1,6 +1,6 @@
 /* Start im Laden-Bereich: Stand der Prüfung, was noch fehlt, neue Reservierungen und Nachrichten */
 import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Button, Empty, HeaderTitle, Icon, List, Loading, Row, Screen, T } from '@/components/ui';
 import { ShopNotice, useMyShop } from '@/components/ShopManage';
@@ -9,6 +9,7 @@ import { C } from '@/lib/theme';
 import { get } from '@/lib/api';
 import { refreshAll, useMe } from '@/lib/session';
 import { shopsLive } from '@/lib/shops';
+import { useDesk } from '@/lib/desk';
 import { localLive, type LocalMine } from '@/lib/local';
 
 function Step({ done, title, text, onPress, first }: { done: boolean; title: string; text: string; onPress: () => void; first?: boolean }) {
@@ -22,10 +23,12 @@ function Step({ done, title, text, onPress, first }: { done: boolean; title: str
 }
 
 export default function ShopHome() {
+  const desk = useDesk();
   const me = useMe(), live = shopsLive(), site = localLive();
   const q = useMyShop(live), l = useQuery({ queryKey: ['local'], queryFn: () => get<LocalMine>('/local/mine'), enabled: site });
   const d = q.data, s = d?.shop, open = d?.extras?.openReservations ?? 0;
   const header = <HeaderTitle title={s?.name ?? d?.businessName ?? 'Dein Geschäft'} right={<Bell />} />;
+  if (desk && !live && site) return <Redirect href={'/local' as any} />; // am Computer ist die eigene Webseite die Startseite, solange es die Läden noch nicht für alle gibt
   if (live && q.isError) return <Screen header={header}><Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut." /></Screen>;
   if (live && !d) return <Screen header={header}><Loading /></Screen>;
   const steps = [
