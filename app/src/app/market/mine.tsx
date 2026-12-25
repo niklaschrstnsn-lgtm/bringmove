@@ -80,7 +80,7 @@ function Mine() {
       </View>}
       {tab === 'items' && (!items.data ? <Loading /> : items.data.length
         ? <><ItemGrid items={items.data} onOpen={open} showStatus />{items.data.some(i => (i.openRequests ?? 0) + (i.openOffers ?? 0) > 0) && <T size={13.5} color={C.orange}>Du hast offene Kaufanfragen oder Preisvorschläge – öffne das Inserat, um zu antworten.</T>}</>
-        : drafts.data?.length ? null : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkauf, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
+        : drafts.data?.length ? null : <Empty icon="tag" title="Noch nichts eingestellt" text="Verkaufe, was du nicht mehr brauchst – Käufer können es sich auf Wunsch von BringMove liefern lassen." />)}
       {tab === 'buying' && (!buying.data ? <Loading /> : buying.data.length ? buying.data.map(p => <PurchaseRow key={p.id} p={p} />)
         : <Empty icon="cart" title="Noch keine Käufe" text="Deine Kaufanfragen erscheinen hier." />)}
       {tab === 'selling' && (!selling.data ? <Loading /> : selling.data.length ? selling.data.map(p => <PurchaseRow key={p.id} p={p} />)
