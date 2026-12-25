@@ -42,7 +42,7 @@ export function NotificationList() {
     return (
       <View key={n.id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.line }}>
       <Pressable accessibilityRole="button" onPress={() => open(n)} style={{ flex: 1, flexDirection: 'row', gap: 12, paddingVertical: 14, paddingLeft: 20 }}>
-        {n.image ? <Thumb uri={n.image} size={48} radius={10} /> : <View style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: orange ? C.orangeBg : C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name={iconOf(n.type)} size={23} color={orange ? C.orange : C.navy} /></View>}
+        {n.image ? <Thumb uri={n.image} size={48} radius={10} /> : <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: orange ? C.orangeBg : C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name={iconOf(n.type)} size={23} color={orange ? C.orange : C.navy} /></View>}
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
             <T w={n.read ? 'medium' : 'bold'} size={16} color={C.navy} style={{ flex: 1 }}>{n.title}</T>

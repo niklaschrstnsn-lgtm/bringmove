@@ -3,12 +3,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { ActivityIndicator, View } from 'react-native';
 import { Button, HeaderSub, IconFill, Screen, Soft, T } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
+import { Classic } from '@/lib/look';
 import { ApiError, post } from '@/lib/api';
 import { shopSite } from '@/lib/door';
 import { homePath, queryClient, useSession } from '@/lib/session';
 
-export default function EmailConfirm() {
+function EmailConfirmPage() {
   const { token: raw } = useLocalSearchParams<{ token?: string }>();
   const token = typeof raw === 'string' ? raw : '';
   const { token: session, me } = useSession();
@@ -42,3 +43,6 @@ export default function EmailConfirm() {
     </Screen>
   );
 }
+
+/** Behält die bisherige Gestaltung (lib/look.ts) */
+export default function EmailConfirm() { return <Classic><EmailConfirmPage /></Classic>; }

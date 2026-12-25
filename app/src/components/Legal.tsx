@@ -22,7 +22,7 @@ import { useAction } from '@/lib/hooks';
 function TestPay({ courier }: { courier?: boolean }) {
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => get<{ paymentTest?: boolean }>('/meta'), staleTime: 3600_000 });
   if (!meta.data?.paymentTest) return null;
-  return <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 8, backgroundColor: '#FFF6EC' }}><Icon name="warn" size={18} color={C.accent} />
+  return <View style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 13, backgroundColor: '#FFF6EC' }}><Icon name="warn" size={18} color={C.accent} />
     <T size={13} style={{ flex: 1 }}><T w="bold" size={13} color={C.navy}>Testzahlung: </T>{courier
       ? 'Es fließt noch kein echtes Geld. Für diese Lieferung bekommst du über BringMove keine Auszahlung.'
       : 'Es wird kein echtes Geld abgebucht, und der Kurier bekommt über BringMove noch keine Auszahlung.'}</T></View>;
@@ -37,7 +37,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 /** Direkt bezahlen: Betrag, wer ihn bekommt, wann und womit */
 function DirectPrice({ total, partner, methods, atPickup, paid }: { total: number; partner: string; methods?: PayMethod[]; atPickup?: boolean; paid?: boolean }) {
   return (
-    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
       <Line label={paid ? 'Bezahlt' : 'Du zahlst'} value={money(total)} strong />
       <T size={14} color={C.ink}>{paid ? `${partner} hat bestätigt, dass das Geld da ist.` : `Direkt an ${partner}, ${atPickup ? 'bei der Abholung' : 'bei der Übergabe'}. Möglich: ${payMethodText(methods)}.`}</T>
       <View style={{ height: 1, backgroundColor: C.line }} />
@@ -53,7 +53,7 @@ export function PriceBreakdown({ total, partner = 'der Kurier', fee, payment, me
   if (payment ? payment.status === 'direct' : fees.direct) return <DirectPrice total={total} partner={partner === 'der Kurier' ? 'den Kurier' : partner} methods={payment?.methods ?? methods} atPickup={payment ? payment.due === 'pickup' : atPickup} paid={payment?.paid} />;
   const price = Math.max(0, Math.round((total - serviceFee) * 100) / 100);
   return (
-    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
       <View style={{ gap: 2 }}><Line label="Lieferpreis" value={money(price)} />
         <T size={13} color={C.muted}>{`Diesen Preis hat ${partner} selbst festgelegt.`}</T></View>
       <View style={{ gap: 2 }}><Line label="Servicegebühr BringMove" value={money(serviceFee)} />
@@ -70,14 +70,14 @@ export function PriceBreakdown({ total, partner = 'der Kurier', fee, payment, me
 export function PayoutBreakdown({ price, payment }: { price: number; /** direkte Zahlung des gebuchten Auftrags; null = über BringMove gebucht */ payment?: Payment | null }) {
   const { commissionPercent, direct } = useFees();
   if (payment === undefined ? direct : payment) return (
-    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
       <Line label="Du bekommst" value={money(price)} strong />
       <T size={13.5} color={C.ink}>{payment?.paid ? 'Du hast bestätigt, dass du das Geld bekommen hast.' : `Direkt vom Auftraggeber, ${payment?.due === 'pickup' ? 'bei der Abholung' : 'bei der Übergabe'}${payment?.methodText ? ` (${payment.methodText})` : ''}. BringMove zieht nichts ab.`}</T>
     </View>
   );
   const { fee, net } = payoutFor(price, commissionPercent);
   return (
-    <View style={{ gap: 8, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
+    <View style={{ gap: 8, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: C.lineStrong, backgroundColor: '#fff' }}>
       <Line label="Lieferpreis" value={money(price)} />
       <Line label={`Provision BringMove (${commissionPercent} %)`} value={`− ${money(fee)}`} />
       <View style={{ height: 1, backgroundColor: C.line }} />

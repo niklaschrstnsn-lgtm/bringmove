@@ -51,7 +51,7 @@ export default function RideComplete() {
           </Card>
         </FadeIn>
         {week.data && <FadeIn delay={1100} style={{ alignSelf: 'stretch' }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: C.soft, borderRadius: 16, padding: 14 }}>
             <IconFill name="info" size={22} /><T style={{ flex: 1 }}>Diese Woche: <T w="bold">{money(week.data.week.total)}</T> aus {week.data.week.rides} Lieferfahrt{week.data.week.rides === 1 ? '' : 'en'}</T></View>
         </FadeIn>}
         <FadeIn delay={1250} style={{ alignSelf: 'stretch', alignItems: 'center', gap: 6, marginTop: 10 }}>

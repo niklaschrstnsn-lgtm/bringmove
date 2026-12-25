@@ -78,7 +78,7 @@ export default function Ride() {
         <LiveShareCard o={r} />
         {payInfo}{chat}
         <Soft style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 }}><IconFill name="pin" size={26} /><T size={14} style={{ flex: 1 }}><T w="bold" size={14}>Am Lieferort:</T>{'\n'}Lass dir den {r.deliveryCodeLength ?? 4}-stelligen Übergabe-Code geben und mache die Pflichtfotos.</T>
-          <View style={{ width: 90, height: 70, borderRadius: 10, overflow: 'hidden' }}><MapSvg progress={1} car={false} seed={3} height={70} /></View></Soft>
+          <View style={{ width: 90, height: 70, borderRadius: 16, overflow: 'hidden' }}><MapSvg progress={1} car={false} seed={3} height={70} /></View></Soft>
         {r.status === 'in_transit' && <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-dropoff`))) router.push(`/driver/drop/${r.id}`); }} />}
         {actions}
       </>}
@@ -91,5 +91,5 @@ export default function Ride() {
   );
 }
 function Mini({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 8, backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line }}><Icon name={icon} size={20} /><T w="semibold" size={12.5} color={C.navy} center style={{ lineHeight: 15 }}>{label}</T></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 13, backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line }}><Icon name={icon} size={20} /><T w="semibold" size={12.5} color={C.navy} center style={{ lineHeight: 15 }}>{label}</T></Pressable>;
 }

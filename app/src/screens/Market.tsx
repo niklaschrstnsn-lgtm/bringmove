@@ -16,7 +16,7 @@ import { zipOk } from '@/lib/places';
 type Sort = 'new' | 'price_asc' | 'price_desc' | 'near';
 
 function CatChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff' }}>
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 13, borderWidth: 1.5, borderColor: on ? C.blue : C.field, backgroundColor: on ? C.blue : '#fff' }}>
     <T w="semibold" size={14} color={on ? '#fff' : C.navy}>{label}</T></Pressable>;
 }
 /** Kopf mit fester Suchleiste: Suchfeld (Live-Suche), Ort/Umkreis, rechts Suchaufträge und „Mein Marktplatz“ */
@@ -32,7 +32,7 @@ function SearchHeader({ tab, text, onText, onSubmit, onClear, onFocus, onBlur, p
         <TextInput value={text} onChangeText={onText} onSubmitEditing={onSubmit} onFocus={onFocus} onBlur={onBlur} returnKeyType="search" placeholder={narrow ? 'Suchen …' : 'Was suchst du?'} placeholderTextColor="#7D879E" accessibilityLabel="Marktplatz durchsuchen"
           style={[{ flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 8 }, { outlineStyle: 'none' } as object]} />
         {!!text && <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel="Suche leeren" style={{ width: 34, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={19} color={C.muted} /></Pressable>}
-        <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel="Ort und Umkreis" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, maxWidth: 128, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#fff' }}>
+        <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel="Ort und Umkreis" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, maxWidth: 128, paddingHorizontal: 10, borderRadius: 13, backgroundColor: '#fff' }}>
           <Icon name="pin" size={17} color={C.blue} /><T w="semibold" size={13} color={C.navy} numberOfLines={1}>{place}</T>
         </Pressable>
       </View>
@@ -49,7 +49,7 @@ const CAT_ICON: Record<string, IconName> = {
 function CatTile({ label, icon, on, onPress }: { label: string; icon: IconName; on: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={label} style={{ width: 78, alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 60, height: 60, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#EEF2FA', borderWidth: on ? 0 : 1, borderColor: '#E1E7F3' }}>
+      <View style={{ width: 60, height: 60, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.blue : '#EEF2FA', borderWidth: on ? 0 : 1, borderColor: '#E1E7F3' }}>
         <Icon name={icon} size={27} color={on ? '#fff' : C.blue} strokeWidth={1.8} />
       </View>
       <T w={on ? 'bold' : 'medium'} size={12.5} color={on ? C.blue : C.navy} center numberOfLines={2} style={{ lineHeight: 16 }}>{label}</T>
@@ -147,9 +147,9 @@ export default function Market({ tab }: { tab?: boolean }) {
       {focused && !text && recent.length > 0 && <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="bold" size={15} color={C.navy}>Zuletzt gesucht</T><LinkBtn label="Löschen" size={14} color={C.muted} onPress={clearRecent} /></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.map(r => <Pressable key={r} onPress={() => submit(r)} accessibilityRole="button" accessibilityLabel={`Zuletzt gesucht: ${r}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: C.soft }}><Icon name="clock" size={15} color={C.muted} /><T size={14} color={C.navy}>{r}</T></Pressable>)}</View>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 13, backgroundColor: C.soft }}><Icon name="clock" size={15} color={C.muted} /><T size={14} color={C.navy}>{r}</T></Pressable>)}</View>
       </View>}
-      {sug && (sug.terms.length > 0 || sug.categories.length > 0) && <View style={{ borderRadius: 8, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', overflow: 'hidden' }}>
+      {sug && (sug.terms.length > 0 || sug.categories.length > 0) && <View style={{ borderRadius: 13, borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', overflow: 'hidden' }}>
         {sug.terms.map(t => <Pressable key={t.text} onPress={() => submit(t.text)} accessibilityRole="button" accessibilityLabel={`Vorschlag: ${t.text}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 46, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Icon name="search" size={17} color={C.muted} /><T size={15} color={C.navy} numberOfLines={1} style={{ flex: 1 }}>{t.text}</T>{t.count > 1 && <T size={13} color={C.muted}>{t.count}</T>}
@@ -162,7 +162,7 @@ export default function Market({ tab }: { tab?: boolean }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }} style={{ marginHorizontal: -20 }}>
         <View style={{ width: 12 }} />
         <Pressable onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }} accessibilityLabel="Filter"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: extra || more ? C.blue : C.field, backgroundColor: extra ? C.soft : '#fff' }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 13, borderWidth: 1.5, borderColor: extra || more ? C.blue : C.field, backgroundColor: extra ? C.soft : '#fff' }}>
           <Icon name="menu" size={16} color={C.blue} /><T w="semibold" size={14} color={C.navy}>{extra ? `Filter (${extra})` : 'Filter'}</T>
         </Pressable>
         <CatChip label="Mit Lieferung" on={delivery} onPress={() => setDelivery(!delivery)} />
@@ -176,7 +176,7 @@ export default function Market({ tab }: { tab?: boolean }) {
         {meta.data?.categories.map(c => <CatTile key={c.id} label={CAT_SHORT[c.id] ?? c.name} icon={CAT_ICON[c.id] ?? 'box'} on={cat === c.id} onPress={() => setCat(cat === c.id ? '' : c.id)} />)}
         <View style={{ width: 14 }} />
       </ScrollView>
-      {more && <View style={{ gap: 12, padding: 14, borderRadius: 10, backgroundColor: C.soft }}>
+      {more && <View style={{ gap: 12, padding: 14, borderRadius: 16, backgroundColor: C.soft }}>
         <T w="bold" size={15} color={C.navy}>Sortieren</T>
         <Segmented options={[{ value: 'new' as const, label: 'Neueste' }, { value: 'price_asc' as const, label: 'Preis ↑' }, { value: 'price_desc' as const, label: 'Preis ↓' }, ...(zipOk(zip) ? [{ value: 'near' as const, label: 'Nähe' }] : [])]} value={effSort} onChange={setSort} />
         <T w="bold" size={15} color={C.navy}>Anzeigen</T>
@@ -195,7 +195,7 @@ export default function Market({ tab }: { tab?: boolean }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(meta.data?.conditions ?? {}).map(([k, label]) => <CatChip key={k} label={label} on={cond.includes(k)} onPress={() => toggleCond(k)} />)}</View>
         <T w="bold" size={15} color={C.navy}>Standort & Umkreis</T>
         <Pressable onPress={() => router.push('/market/location')} accessibilityRole="button" accessibilityLabel="Standort und Umkreis ändern"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }}>
           <Icon name="pin" size={20} color={C.blue} /><T w="semibold" size={15} color={C.navy} style={{ flex: 1 }}>{zipOk(zip) ? `${zip}${radius ? ` · ${radius} km Umkreis` : ' · ganzer Ort'}` : 'Überall'}</T>
           <T w="semibold" size={14} color={C.blue}>Ändern</T><Icon name="right" size={18} color={C.blue} />
         </Pressable>

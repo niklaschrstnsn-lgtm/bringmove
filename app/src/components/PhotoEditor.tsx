@@ -54,7 +54,7 @@ export function PhotoEditor({ photo, index, count, onClose, onApply, onCover, on
           <Button small kind="outline" label="Foto entfernen" onPress={onRemove} style={{ flex: 1 }} />
         </View>
       </>}>
-      <View style={{ height: 240, borderRadius: 8, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ height: 240, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
         {preview && <Image source={{ uri: preview }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel="Vorschau" />}
         {working && <View style={{ position: 'absolute' }}><ActivityIndicator color={C.blue} /></View>}
       </View>

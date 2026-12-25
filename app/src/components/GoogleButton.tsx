@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { T } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
 import { get, isDemo } from '@/lib/api';
 import Svg, { Path } from 'react-native-svg';
 import { AppleButton, DEMO_HINT, isAppleDevice, useAppleConfig, type AppleResult } from './AppleButton';

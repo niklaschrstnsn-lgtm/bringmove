@@ -54,14 +54,14 @@ export default function DriverOrders() {
     <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: area?.baseZip ? 'In der Nähe' : 'Offen' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Lieferfahrten' }]} />
       {seg === 'near' && <>
-        <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
         {/* Zwei klare Möglichkeiten statt eines Knopfs, der heimlich umschaltet. Ohne PLZ und feste Zeiten gibt es nichts zu wählen. */}
         {(!!area?.baseZip || !!me?.driver?.availability?.limited) && <Segmented value={everywhere ? 'all' : 'near'} onChange={v => setEverywhere(v === 'all')} options={[{ value: 'near', label: area?.baseZip ? `Umkreis ${area.radiusKm} km` : 'Zu meinen Zeiten' }, { value: 'all', label: 'Alle Aufträge' }]} />}
         {!area?.baseZip && <T size={13} color={C.muted}>Mit deiner PLZ zeigen wir dir nur Aufträge in deiner Nähe und wie weit sie entfernt sind.</T>}
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Pressable onPress={() => router.push('/driver/area')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Icon name="pin" size={15} /><T w="medium" color={C.navy}>Einsatzgebiet</T></Pressable>
-          <Pressable onPress={() => router.push('/driver/availability')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <Pressable onPress={() => router.push('/driver/availability')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Icon name="cal" size={15} /><T w="medium" color={C.navy}>Meine Zeiten</T></Pressable>
         </View>
         {me?.driver?.availability?.limited && !everywhere && <T size={13} color={C.muted}>{`Nur Anfragen zu deinen Zeiten: ${me.driver.availability.summary}`}</T>}
