@@ -9,7 +9,8 @@ async function login(page: Page, who: { email: string; password: string }) {
   await page.getByLabel('E-Mail').fill(who.email);
   await page.getByLabel('Passwort').fill(who.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
+  // am Computer steht das Menü links, auf dem Handy die Leiste unten (das Menü öffnet dort „Mehr“)
+  await expect(page.getByRole('navigation', { name: (page.viewportSize()?.width ?? 1360) > 820 ? 'Hauptnavigation' : 'Schnellleiste' })).toBeVisible();
 }
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name, exact: true });
 
@@ -73,4 +74,39 @@ test('Handy-Breite: kein seitliches Scrollen, Menü klappt auf', async ({ page }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `seitliches Scrollen auf ${p}`).toBeLessThanOrEqual(1);
   }
+});
+
+test('Handy: Leiste unten, Zurück oben, Listen statt abgeschnittener Tabellen', async ({ page, request }) => {
+  const kunde = await (await request.post('/api/auth/register', { data: { role: 'customer', email: `handy-${Date.now()}@e2e.test`, password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Hanna', lastName: 'Handy', phone: '0151 70000999' } })).json();
+  expect((await request.post('/api/cases', { headers: { authorization: 'Bearer ' + kunde.token }, data: { type: 'Frage zur Buchung', description: 'Handytest: Wie ändere ich mein Zeitfenster?' } })).ok()).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, OWNER);
+  const leiste = page.getByRole('navigation', { name: 'Schnellleiste' }), haupt = page.getByRole('navigation', { name: 'Hauptnavigation' }), mehr = page.getByRole('button', { name: 'Menü öffnen' });
+  for (const n of ['Cockpit', 'Aufträge', 'Prüfungen', 'Chat']) await expect(leiste.getByRole('link', { name: n })).toBeVisible();
+  await expect(haupt).toBeHidden(); // geschlossen ist es auch für Vorleseprogramme weg
+  await leiste.getByRole('link', { name: 'Aufträge' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Aufträge' })).toBeVisible();
+  await expect(leiste.getByRole('link', { name: 'Aufträge' })).toHaveAttribute('aria-current', 'page');
+
+  await mehr.click();
+  await expect(haupt).toBeVisible();
+  await expect(haupt.getByRole('button', { name: 'Abmelden' })).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(haupt).toBeHidden();
+  await mehr.click();
+  await haupt.getByRole('link', { name: /^Tickets/ }).click(); // mit Zahl: „Tickets 1“
+  await expect(haupt).toBeHidden();
+
+  const fall = page.getByRole('row').filter({ hasText: 'Handytest: Wie ändere ich mein Zeitfenster?' });
+  await expect(fall).toBeVisible();
+  const box = (await fall.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await expect(fall.getByText('Hanna Handy')).toBeInViewport();
+  await fall.click();
+  await expect(page.getByRole('heading', { level: 1, name: /Frage zur Buchung/ })).toBeVisible();
+  // Tippflächen: kein Knopf unter 40 px (Umschalter 40, sonst 44)
+  const klein = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main button, .tab-bar a, .tab-bar button')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 40).map(e => e.textContent));
+  expect(klein).toEqual([]);
+  await page.getByRole('link', { name: 'Zurück: Tickets' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Tickets' })).toBeVisible();
 });

@@ -29,6 +29,8 @@
   /** Ältere Einträge und Kategorien sind mit „Fahrer“ gespeichert, angezeigt wird „Kurier“ */
   const wort = s => String(s ?? '').replace(/Fahrer/g, 'Kurier');
   const ROLE = { customer: 'Kunde', driver: 'Kurier', admin: 'Mitarbeiter' }, roleName = u => (u.shopAccount ? 'Geschäft' : ROLE[u.role]);
+  const IDENT = { none: 'nicht geprüft', pending: 'in Prüfung', verified: 'geprüft', rejected: 'abgelehnt', suspended: 'gesperrt', incomplete: 'Anmeldung offen' }, wordIdent = v => IDENT[v] ?? v;
+  const OFFER = { pending: 'offen', open: 'offen', active: 'offen', accepted: 'angenommen', rejected: 'abgelehnt', declined: 'abgelehnt', withdrawn: 'zurückgezogen', expired: 'abgelaufen', cancelled: 'storniert' };
   const PRIO = { low: ['Niedrig', ''], normal: ['Normal', 'blue'], high: ['Hoch', 'orange'], urgent: ['Dringend', 'red'] };
   const STEP_COLOR = ['blue', 'orange', 'orange', 'green', ''];
   const pill = (text, color) => el('span', { class: `pill ${color || ''}` }, text);
@@ -253,22 +255,86 @@
   }
 
   /* ---------- Rahmen mit Navigation ---------- */
+  /* Gruppen gibt es nur auf dem Handy als Überschriften in „Mehr“; am Computer stehen alle Punkte untereinander */
   const NAV = [
-    ['#/cockpit', 'Cockpit', 'stats.read'], ['jarvis.html', 'Jarvis', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
-    ['#/users', 'Nutzer', 'users.read'], ['#/couriers', 'Kuriere', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'],
-    ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
-    ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
+    ['Start', [['#/cockpit', 'Cockpit', 'stats.read', 'gauge'], ['jarvis.html', 'Jarvis', 'stats.read', 'mic'], ['#/', 'Übersicht', null, 'home']]],
+    ['Support', [['#/tickets', 'Tickets', 'tickets.read', 'ticket'], ['#/chats', 'Support-Chat', 'chats.read', 'chat'], ['#/snippets', 'Textbausteine', 'chats.read', 'text']]],
+    ['Personen', [['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/users', 'Nutzer', 'users.read', 'people'], ['#/couriers', 'Kuriere', 'users.read', 'truck']]],
+    ['Betrieb', [['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/market', 'Marktplatz', 'market.read', 'bag']]],
+    ['Geld', [['#/payments', 'Zahlungen', 'payouts.manage', 'card'], ['#/payouts', 'Auszahlungen', 'payouts.manage', 'out'], ['#/claims', 'Rückforderungen', 'payouts.manage', 'back']]],
+    ['Auswertung', [['#/reviews', 'Bewertungen', 'tickets.read', 'star'], ['#/waitlist', 'Warteliste', 'contact.read', 'list'], ['#/stats', 'Statistik', 'stats.read', 'bars'], ['#/campaigns', 'Werbung', 'stats.read', 'horn'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read', 'pin']]],
+    ['Verwaltung', [['#/team', 'Team', 'tickets.read', 'people'], ['#/audit', 'Audit-Protokoll', 'audit.read', 'log']]],
   ];
-  function shell(content, counts) {
-    const cur = '#/' + (location.hash.slice(2).split('/')[0] || '');
-    const side = el('nav', { class: 'side', 'aria-label': 'Hauptnavigation' },
-      el('div', { class: 'brand' }, el('img', { src: 'logo-white.png', width: 152, height: 32, alt: 'BringMove' }), el('small', {}, 'Support-Konsole')),
-      NAV.filter(([, , p]) => !p || can(p)).map(([href, label]) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => side.classList.remove('open') }, label,
-        counts && counts[href] ? el('span', { class: 'badge-n' }, counts[href]) : null)),
-      el('div', { class: 'who' }, el('div', {}, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0' }, 'Mein Zugang') : null, el('button', { onclick: () => logout() }, 'Abmelden')));
-    const menu = el('button', { class: 'secondary menu-btn', onclick: () => side.classList.toggle('open'), 'aria-label': 'Menü öffnen' }, '☰ Menü');
-    $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, menu, content)));
+  /** Leiste unten auf dem Handy: die ersten vier, die der Zugang sehen darf, dazu „Mehr“ */
+  const TABS = [['#/cockpit', 'Cockpit', 'stats.read', 'gauge'], ['#/', 'Übersicht', null, 'home'], ['#/orders', 'Aufträge', 'orders.read', 'box'], ['#/verify', 'Prüfungen', 'drivers.read', 'check'], ['#/chats', 'Chat', 'chats.read', 'chat'], ['#/tickets', 'Tickets', 'tickets.read', 'ticket']];
+  const tabsFor = () => TABS.filter(([h, , p]) => (!p || can(p)) && !(h === '#/' && can('stats.read'))).slice(0, 4);
+  /* Strichsymbole, 24 × 24 */
+  const ICONS = {
+    gauge: 'M4 17a8 8 0 1 1 16 0M12 17l4-6M4 17h2M18 17h2', mic: 'M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3', home: 'M4 11l8-7 8 7M6 10v9h12v-9',
+    ticket: 'M4 7h16v3.5a1.5 1.5 0 0 0 0 3V17H4v-3.5a1.5 1.5 0 0 0 0-3zM14 7v10', chat: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', text: 'M5 6h14M5 10h14M5 14h9M5 18h6',
+    check: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 2.5-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M17.5 14.500c2 .6 3.500 2.200 3.500 4.500', truck: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.700 1.700 0 1 0 0-3.400A1.700 1.700 0 0 0 7 19zM17 19a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400z',
+    box: 'M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10', bag: 'M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1', card: 'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18M7 15h3', out: 'M12 15V4M8 8l4-4 4 4M5 14v5h14v-5', back: 'M9 6L4 11l5 5M4 11h10a5 5 0 0 1 0 9h-2',
+    star: 'M12 4l2.500 5.200 5.500.7-4 3.900 1 5.600-5-2.700-5 2.700 1-5.600-4-3.900 5.500-.7z', list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01', bars: 'M6 20v-7M12 20V5M18 20v-10', horn: 'M4 10v4h3l9 4V6l-9 4zM19 10v4M8 14l1 5h2', pin: 'M12 21c4-4.500 6-7.700 6-11a6 6 0 0 0-12 0c0 3.300 2 6.500 6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    log: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20c0-3.500 3-6 7-6s7 2.500 7 6', more: 'M4 7h16M4 12h16M4 17h16', left: 'M15 5l-7 7 7 7', reload: 'M20 12a8 8 0 1 1-2.500-5.800M20 4v4.500h-4.500',
+  };
+  const icon = name => { const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('aria-hidden', 'true'); g.setAttribute('class', 'ic'); p.setAttribute('d', ICONS[name]); g.append(p); return g; };
+  const phone = window.matchMedia('(max-width: 820px)');
+  let menuOpen = false;
+  function setMenu(open) {
+    menuOpen = open;
+    document.querySelector('nav.side')?.classList.toggle('open', open);
+    document.documentElement.classList.toggle('menu-open', open);
+    document.querySelector('.tab-more')?.setAttribute('aria-expanded', String(open));
   }
+  const badge = n => el('span', { class: 'badge-n' }, n);
+  /** Zahl an „Mehr“: alles, was wartet und nicht schon an einem der vier Knöpfe steht */
+  const moreCount = counts => { const own = tabsFor().map(t => t[0]); return Object.entries(counts || {}).reduce((sum, [h, n]) => own.includes(h) ? sum : sum + (n || 0), 0); };
+  function shell(content, counts) {
+    const route = location.hash.slice(2).split('/'), cur = '#/' + (route[0] || '');
+    const link = ([href, label, , ic], extra) => el('a', { href, class: cur === href ? 'active' : null, 'aria-current': cur === href ? 'page' : null, onclick: () => setMenu(false) }, icon(ic), el('span', { class: 'lbl' }, label), extra);
+    const side = el('nav', { class: 'side' + (menuOpen ? ' open' : ''), 'aria-label': 'Hauptnavigation' },
+      el('div', { class: 'brand' }, el('img', { src: 'logo-white.png', width: 152, height: 32, alt: 'BringMove' }), el('small', {}, 'Support-Konsole')),
+      NAV.map(([title, items]) => { const l = items.filter(([, , p]) => !p || can(p)); return l.length ? el('div', { class: 'grp' }, el('div', { class: 'grp-t' }, title), el('div', { class: 'grp-l' }, l.map(x => link(x, counts && counts[x[0]] ? badge(counts[x[0]]) : null)))) : null; }),
+      el('div', { class: 'who' }, el('div', { class: 'who-n' }, me.name), el('div', { class: 'small' }, me.roleLabel), me.id ? el('a', { href: '#/konto', class: 'small', style: 'display:block;margin:6px 0', onclick: () => setMenu(false) }, 'Mein Zugang') : null, el('button', { onclick: () => { setMenu(false); logout(); } }, 'Abmelden')));
+    const list = [content].flat(Infinity).filter(x => x != null && x !== false);
+    // Detailseiten beginnen mit „← Alle …“: auf dem Handy sitzt dieser Weg oben links in der Kopfzeile
+    const first = list[0] instanceof HTMLAnchorElement && list[0].textContent.startsWith('←') ? list[0] : null;
+    if (first) first.classList.add('back-link');
+    const back = first ? [first.getAttribute('href'), first.textContent.replace(/^← (Alle )?/, '')] : route[0] === 'chats' && route[1] ? ['#/chats', 'Chats'] : null;
+    const title = list.find(x => x instanceof HTMLElement && x.matches('h1')) || list.map(x => x instanceof HTMLElement ? x.querySelector('h1') : null).find(Boolean);
+    const top = el('div', { class: 'top-bar' }, back ? el('a', { class: 'top-back', href: back[0], 'aria-label': 'Zurück: ' + back[1] }, icon('left'), back[1]) : el('span'),
+      el('div', { class: 'top-title', 'aria-hidden': 'true' }, title ? [...title.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : ''),
+      el('button', { class: 'top-reload', 'aria-label': 'Neu laden', onclick: () => render() }, icon('reload')));
+    const own = tabsFor(), more = moreCount(counts);
+    const bar = el('nav', { class: 'tab-bar', 'aria-label': 'Schnellleiste' }, own.map(x => link(x, counts && counts[x[0]] ? badge(counts[x[0]]) : null)),
+      el('button', { class: 'tab-more' + (own.some(x => x[0] === cur) ? '' : ' active'), 'aria-label': 'Mehr, Menü öffnen', 'aria-expanded': String(menuOpen), onclick: () => setMenu(!menuOpen) }, icon('more'), el('span', { class: 'lbl' }, 'Mehr'), more ? badge(more) : null));
+    const scrolled = document.querySelector('nav.side')?.scrollTop ?? 0; // das Cockpit lädt sich selbst neu, auch bei offenem „Mehr“
+    $app.replaceChildren(el('div', { class: 'shell' }, side, el('main', {}, top, list), bar));
+    side.scrollTop = scrolled;
+    document.documentElement.classList.toggle('menu-open', menuOpen);
+    labelTables($app); showOn($app); onScroll();
+  }
+  /** Tabellen werden auf dem Handy zu Listen: jede Zelle kennt dafür ihre Spaltenüberschrift */
+  function labelTables(root) {
+    root.querySelectorAll('table:not([data-ready])').forEach(t => {
+      const heads = [...t.querySelectorAll('thead th')].map(h => h.textContent.trim());
+      t.dataset.ready = heads.length > 2 ? 'list' : 'plain';
+      if (heads.length <= 2) return;
+      // display:block nimmt der Tabelle ihre Bedeutung für Screenreader, deshalb ausdrücklich gesetzt
+      t.setAttribute('role', 'table'); t.querySelectorAll('thead,tbody').forEach(x => x.setAttribute('role', 'rowgroup')); t.querySelectorAll('tr').forEach(x => x.setAttribute('role', 'row')); t.querySelectorAll('th').forEach(x => x.setAttribute('role', 'columnheader'));
+      t.querySelectorAll('tbody tr').forEach(r => [...r.children].forEach((c, i) => { c.setAttribute('role', 'cell'); if (heads[i]) { c.dataset.label = heads[i]; if (heads[i].length > 16) c.classList.add('long'); } if (!c.textContent.trim() && !c.children.length) c.classList.add('none'); }));
+    });
+  }
+  /** Gewählten Reiter in einer langen Reihe ins Bild holen */
+  const showOn = root => { if (phone.matches) root.querySelectorAll('.tabs').forEach(t => { const on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = on.offsetLeft - (t.clientWidth - on.offsetWidth) / 2; }); };
+  /** Kleiner Titel in der Kopfzeile, sobald die große Überschrift weggescrollt ist */
+  function onScroll() {
+    if (!phone.matches) return;
+    const h = document.querySelector('main h1'), bar = document.querySelector('.top-bar');
+    if (h && bar) bar.classList.toggle('scrolled', h.getBoundingClientRect().bottom < bar.getBoundingClientRect().bottom);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { setMenu(false); document.querySelector('.tab-more')?.focus(); } });
   let lastCounts = null;
   /** Zahlen an den Menüpunkten aus der Übersicht */
   const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) + (o.market.orderReports || 0) + (o.market.groups || 0) + (o.market.businesses || 0) } : {}) });
@@ -276,8 +342,8 @@
   async function refreshCounts() {
     if (!token || !me || !can('tickets.read')) return;
     try { lastCounts = countsFrom(await api('GET', '/staff/overview')); } catch { return; }
-    document.querySelectorAll('nav.side a[href]').forEach(a => {
-      const n = lastCounts[a.getAttribute('href')];
+    document.querySelectorAll('nav.side a[href], .tab-bar a[href], .tab-more').forEach(a => {
+      const n = a.classList.contains('tab-more') ? moreCount(lastCounts) : lastCounts[a.getAttribute('href')];
       let b = a.querySelector('.badge-n');
       if (!n) { if (b) b.remove(); return; }
       if (!b) { b = el('span', { class: 'badge-n' }); a.append(b); }
@@ -317,7 +383,7 @@
       const T = c.today, W = c.week;
       return [
         el('div', { class: 'row between' }, el('h1', { style: 'margin:0' }, 'Cockpit'),
-          el('button', { class: 'secondary', onclick: () => render(), 'aria-label': 'Aktualisieren' }, '↻')),
+          el('button', { class: 'secondary only-wide', onclick: () => render(), 'aria-label': 'Aktualisieren' }, '↻')),
         el('p', { class: 'muted small' }, `Stand ${new Date(c.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert sich alle 30 Sekunden`),
         el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Kuriere online', '#/couriers/online'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
           big(c.live.activeRides, 'Gerade unterwegs', '#/orders'), big(c.live.ridesToday, 'Fahrten heute', '#/orders')),
@@ -423,10 +489,10 @@
       const tab = (key, val, label) => el('button', { class: f[key] === val ? 'on' : null, 'aria-pressed': String(f[key] === val), onclick: () => { views.tickets.f = { ...f, [key]: val }; render(); } }, label);
       const search = el('input', { type: 'search', placeholder: 'Fallnummer oder Stichwort …', value: f.q || '', 'aria-label': 'Tickets durchsuchen', onchange: e => { views.tickets.f = { ...f, q: e.target.value }; render(); } });
       return [el('h1', {}, 'Tickets'),
-        el('div', { class: 'tabs' }, tab('status', 'open', 'Offen'), tab('status', 'closed', 'Abgeschlossen'), tab('status', 'all', 'Alle'), el('span', { style: 'width:12px' }),
-          tab('assignee', '', 'Alle Bearbeiter'), me.id ? tab('assignee', 'me', 'Mir zugewiesen') : null, tab('assignee', 'none', 'Ohne Bearbeiter')),
+        el('div', { class: 'tabs-pair' }, el('div', { class: 'tabs' }, tab('status', 'open', 'Offen'), tab('status', 'closed', 'Abgeschlossen'), tab('status', 'all', 'Alle')),
+          el('div', { class: 'tabs' }, tab('assignee', '', 'Alle Bearbeiter'), me.id ? tab('assignee', 'me', 'Mir zugewiesen') : null, tab('assignee', 'none', 'Ohne Bearbeiter'))),
         el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
-        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fall', 'Anliegen', 'Von', 'Status', 'Priorität', 'Bearbeiter', 'Aktualisiert'].map(h => el('th', { class: ['Bearbeiter', 'Aktualisiert'].includes(h) ? 'hide-sm' : null }, h)))),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', { class: 't-tickets' }, el('thead', {}, el('tr', {}, ['Fall', 'Anliegen', 'Von', 'Status', 'Priorität', 'Bearbeiter', 'Aktualisiert'].map(h => el('th', { class: ['Bearbeiter', 'Aktualisiert'].includes(h) ? 'hide-sm' : null }, h)))),
           el('tbody', {}, list.map(t => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/tickets/' + t.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/tickets/' + t.id; } },
             el('td', { class: 'mono' }, t.id), el('td', {}, el('strong', {}, t.type), t.category ? el('span', { class: 'muted small' }, ` · ${wort(t.category)}`) : null, el('div', { class: 'muted small' }, t.preview)), el('td', {}, t.user.name, el('div', { class: 'muted small' }, ROLE[t.user.role] || '')),
             el('td', {}, pill(t.status, STEP_COLOR[t.step])), el('td', {}, pill(...PRIO[t.priority])), el('td', { class: 'hide-sm' }, t.assignee ? t.assignee.name : el('span', { class: 'muted' }, '–')), el('td', { class: 'hide-sm small' }, fmt(t.updatedAt)))))))
@@ -437,11 +503,11 @@
       // Übergabe vom Support-Assistenten (supportbot.ts): Thema + Dringlichkeit, verschwindet mit der ersten Antwort
       const hoPill = h => pill(`${h.priority === 'urgent' ? 'Dringend' : h.priority === 'high' ? 'Wichtig' : 'Vom Assistenten'}: ${h.topicLabel}`, h.priority === 'urgent' ? 'red' : h.priority === 'high' ? 'orange' : 'blue');
       const list = await api('GET', '/staff/chats');
-      const side = el('div', { class: 'card' }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
+      const side = el('div', { class: 'card chat-list' + (uid ? ' only-wide' : '') }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
         el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : c.byBot ? pill('vom Assistenten beantwortet') : pill('beantwortet', 'green')),
         c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null, c.businessShop ? el('div', { style: 'margin:3px 0' }, pill('Laden mit Business', 'blue')) : null,
         el('div', { class: 'muted small' }, `${ROLE[c.role] || ''} · ${fmt(c.last.at)}`), el('div', { class: 'small' }, (c.last.fromUser ? '' : 'Du: ') + c.last.body))) : empty('Noch keine Nachrichten.'));
-      if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted' }, 'Wähle links eine Unterhaltung.'))];
+      if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted only-wide' }, 'Wähle links eine Unterhaltung.'))];
       const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
       const box = el('div', { class: 'chat' }, t.messages.map(m => el('div', { class: 'msg ' + (m.fromUser ? 'user' : 'support') }, m.body, el('span', { class: 't' }, (m.bot ? 'Assistent · ' : '') + fmt(m.at)))));
       const input = el('textarea', { placeholder: 'Antwort an ' + t.user.name, 'aria-label': 'Antwort', maxlength: 1000 });
@@ -482,7 +548,7 @@
         el('div', { class: 'card' }, el('h2', {}, 'Kurierprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Kurier', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`), duplicateNotes(d.duplicates),
               d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat ohne Gewerbe (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
-            el('td', {}, d.vehicle.type || d.modes || '–', el('div', { class: 'muted small' }, [d.modes && d.modes !== 'Auto' ? d.modes : '', d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, d.identity), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
+            el('td', {}, d.vehicle.type || d.modes || '–', el('div', { class: 'muted small' }, [d.modes && d.modes !== 'Auto' ? d.modes : '', d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, wordIdent(d.identity)), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
             el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Kurier freigegeben') }, 'Freigeben'),
               d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Kurier):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Kuriere in Prüfung.'),
           el('p', { class: 'muted small' }, 'Vor der Freigabe die Prüfunterlagen im Profil ansehen (Name klicken): Ausweis, Selfie, Gewerbeanmeldung (auch bei privaten Kurieren), bei Unternehmen Firmendaten. Ohne Gewerbenachweis ist keine Freigabe möglich.')),
@@ -501,8 +567,8 @@
       return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Kuriere'), tab('shop', 'Geschäfte')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Identität', 'Registriert'].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(u => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + u.id; } },
-            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, roleName(u), u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
-            el('td', {}, u.identity), el('td', { class: 'small' }, fmt(u.createdAt))))))) : empty('Keine Treffer.')];
+            el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, roleName(u), u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + wordIdent(u.driverVerification)) : null),
+            el('td', {}, wordIdent(u.identity)), el('td', { class: 'small' }, fmt(u.createdAt))))))) : empty('Keine Treffer.')];
     },
 
     async couriers(arg) {
@@ -1001,7 +1067,7 @@
         el('div', {}, el('div', { class: 'card' }, el('h2', {}, 'Konto'), el('dl', { class: 'kv' },
           el('dt', {}, 'E-Mail'), el('dd', {}, u.email, ' ', u.emailVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
           el('dt', {}, 'Telefon'), el('dd', {}, u.phone || '–', ' ', u.phoneVerified ? pill('bestätigt', 'green') : pill('offen', 'orange')),
-          el('dt', {}, 'Identität'), el('dd', {}, u.identity, u.identityRequest ? [' ', pill('Ausweis angefordert', 'orange'), el('div', { class: 'muted small' }, `${fmt(u.identityRequest.at)}: ${u.identityRequest.reason}`)] : null), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
+          el('dt', {}, 'Identität'), el('dd', {}, wordIdent(u.identity), u.identityRequest ? [' ', pill('Ausweis angefordert', 'orange'), el('div', { class: 'muted small' }, `${fmt(u.identityRequest.at)}: ${u.identityRequest.reason}`)] : null), u.birthDate ? [el('dt', {}, 'Geburtsdatum'), el('dd', {}, u.birthDate)] : null,
           el('dt', {}, 'Registriert'), el('dd', {}, fmt(u.createdAt)), el('dt', {}, 'Konto-ID'), el('dd', { class: 'mono' }, u.id)),
           can('chats.read') && !u.deleted ? el('p', {}, el('a', { href: '#/chats/' + u.id }, 'Support-Chat öffnen')) : null,
           u.blocked ? el('div', { class: 'note' }, el('strong', {}, 'Gesperrt'), ` seit ${fmt(u.blocked.at)}: ${u.blocked.reason}`) : null,
@@ -1010,7 +1076,7 @@
             ? el('button', { class: 'secondary', onclick: () => { if (confirm('Konto wieder entsperren?')) act(() => api('POST', `/staff/users/${u.id}/block`, { blocked: false }), 'Konto entsperrt'); } }, 'Entsperren')
             : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Sperre (intern, steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/users/${u.id}/block`, { reason: why }), 'Konto gesperrt'); } }, 'Konto sperren')) : null),
           u.company ? companyCard(u.company) : null,
-          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Kurier'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
+          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Kurier'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, wordIdent(d.verification), d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
             el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Unterwegs mit'), el('dd', {}, d.modes || 'Auto'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
             el('dt', {}, 'Bewertung'), el('dd', {}, d.rating && d.rating.n ? `${d.rating.avg} ★ (${d.rating.n})` : '–')),
             d.privateLimit ? el('p', { class: 'small' }, 'Privat ohne Gewerbe: ' + privateLine(d.privateLimit), d.privateLimit.reached || d.privateLimit.near ? [' ', pill(...privatePill(d.privateLimit))] : null) : null,
@@ -1328,7 +1394,7 @@
 
   function orderTable(list) {
     const C = { open: 'blue', confirmed: 'blue', at_pickup: 'orange', in_transit: 'orange', at_dropoff: 'orange', delivered: 'green', cancelled: 'red', expired: '' };
-    return el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Termin', 'Strecke', 'Kunde / Kurier', 'Preis', 'Status'].map(h => el('th', {}, h)))),
+    return el('div', { class: 'table-wrap' }, el('table', { class: 't-orders' }, el('thead', {}, el('tr', {}, ['Auftrag', 'Termin', 'Strecke', 'Kunde / Kurier', 'Preis', 'Status'].map(h => el('th', {}, h)))),
       el('tbody', {}, list.map(o => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/orders/' + o.id; } },
         el('td', {}, el('strong', {}, o.title), el('div', { class: 'muted small' }, o.category)), el('td', { class: 'small' }, o.date, el('div', {}, o.slot)), el('td', { class: 'small' }, `${o.from} → ${o.to}`),
         el('td', { class: 'small' }, o.customer.name, el('div', { class: 'muted' }, o.driver ? o.driver.name : 'noch kein Kurier')), el('td', {}, euro(o.priceCents)), el('td', {}, pill(o.statusLabel, C[o.status])))))));
@@ -1421,7 +1487,7 @@
     return [el('a', { href: '#/orders', class: 'small' }, '← Alle Aufträge'), el('h1', { style: 'margin-top:8px' }, o.title, ' ', pill(o.statusLabel, 'blue')),
       el('div', { class: 'cols' },
         el('div', {}, codeLockCard(o), el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, o.events.map(e => el('li', {}, e.text, el('div', { class: 'muted small' }, fmt(e.at)))))),
-          el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),
+          el('div', { class: 'card' }, el('h2', {}, 'Angebote'), o.offers.length ? o.offers.map(f => el('div', { class: 'small', style: 'padding:4px 0' }, `${f.driver} · ${euro(f.priceCents)} · ${OFFER[f.status] ?? f.status} · ${fmt(f.at)}`)) : el('p', { class: 'muted small' }, 'Keine Angebote.'))),
         el('div', {}, el('div', { class: 'card' }, el('dl', { class: 'kv' }, el('dt', {}, 'Kategorie'), el('dd', {}, o.category), el('dt', {}, 'Termin'), el('dd', {}, `${o.date}, ${o.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${o.from} → ${o.to}`),
           el('dt', {}, 'Fahrzeug'), el('dd', {}, o.vehicleNeed ? o.vehicleNeed.label : 'Passend (keine Vorgabe)'),
           o.express ? [el('dt', {}, 'Sofort'), el('dd', {}, `${o.express.label} · ${o.express.offerLabel}`)] : null,
@@ -1445,6 +1511,7 @@
   }
 
   /* ---------- Router ---------- */
+  new MutationObserver(() => labelTables($app)).observe($app, { childList: true, subtree: true });
   let seq = 0;
   async function render() {
     // ohne Anmeldung erreichbar: Passwort vergessen und der Link aus der E-Mail (#/neues-passwort?token=…)
@@ -1469,6 +1536,6 @@
       shell([el('h1', {}, 'Das hat nicht geklappt'), el('p', { class: 'error' }, e.message), el('button', { onclick: render }, 'Erneut versuchen')], lastCounts);
     }
   }
-  window.addEventListener('hashchange', () => { views.market.bst = null; render(); }); // Händlerliste beginnt immer bei „In Prüfung“
+  window.addEventListener('hashchange', async () => { views.market.bst = null; setMenu(false); if (phone.matches) $app.classList.add('busy'); try { await render(); } finally { $app.classList.remove('busy'); } if (phone.matches) window.scrollTo(0, 0); }); // Händlerliste beginnt immer bei „In Prüfung“
   render();
 })();
