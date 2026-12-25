@@ -13,17 +13,17 @@ import { copyFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { all, id, now, one, run, tx, type Row } from './db.ts';
 import { config } from './config.ts';
-import { addDays, berlinDate, fail, isEmail, str } from './domain.ts';
+import { addDays, berlinDate, fail, isEmail, km, str } from './domain.ts';
 import { requireAuth } from './auth.ts';
 import { requireVerifiedContact } from './terms.ts';
 import { LEGAL_FORMS, companyRow } from './company.ts';
 import { placeInfo } from './serviceareas.ts';
-import { allPlz } from './plz.ts';
+import { allPlz, plz } from './plz.ts';
 import { uploadUrl } from './orders.ts';
 import { notify } from './messaging.ts';
 import { hitsFor, recordHit, throttle } from './ratelimit.ts';
 import { audit, requireStaff } from './staff.ts';
-import { requireShopAccount } from './shopaccount.ts';
+import { assertPrivateAccount, requireShopAccount } from './shopaccount.ts';
 import { DAYS, image, openState, parseHours } from './shops.ts';
 import { ACTIONS, ACTION_LABEL, BRANCHES, FONTS, LAYOUTS, LIMITS, MIN_INDEX, PALETTES, SECTIONS, TOPICS, orderOf, type ActionId, type FontId, type LayoutId, type Palette, type SectionId } from './localdesign.ts';
 import { ICONS, type IconId } from './localicons.ts';
@@ -143,12 +143,14 @@ function suggest(uid: string) {
 /** In der Browser-Demo gibt es die Bilder der Website nicht, dort kommen sie aus dem Demo-Speicher (demo/entry.ts) */
 const logo = () => config.publicUrl === 'demo:' ? 'demo:/uploads/beispiel-bringmove.png' : '/assets/img/logo.png';
 const chrome = () => ({ site: base(), logo: logo() });
+/** Titelbild je Branche (website/src/assets/img/branchen/, mit KI erstellt), bis das Geschäft ein eigenes Foto hochlädt */
+const stock = (branch: string) => config.publicUrl === 'demo:' ? `demo:/uploads/branche-${branch}.webp` : `/assets/img/branchen/${branch}.webp`;
 /** Ort für Adresse und Übersichten: immer aus der Postleitzahl, damit niemand in einer fremden Stadt auftaucht */
 const cityOf = (d: Doc) => placeInfo(d.contact.zip).town ?? d.contact.city;
 let towns: Set<string> | null = null;
 /** Adressen, die wie ein Ort heißen, bleiben für die Ortsübersicht frei */
 const isTown = (slug: string) => (towns ??= new Set(allPlz().map(p => slugify(p.town)))).has(slug);
-const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null });
+const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), stock, mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null, follow: mode === 'public' ? appPath(s) : null });
 const render = (s: Row, mode: Ctx['mode'], d: Doc = JSON.parse(mode === 'public' || mode === 'app' ? s.live : s.draft)) => renderSite(d, ctx(s, mode), berlinDate());
 
 /* ---------- Besuche: nur Zähler je Tag und Herkunft, nichts über Personen ---------- */
@@ -185,9 +187,20 @@ function statsOut(sid: string) {
   const pair = (kind: string, source?: string) => ({ now: sum(kind, from, today, source), before: sum(kind, before, addDays(from, -1), source) });
   const byDay = new Map(all(`SELECT day, SUM(n) n FROM local_stats WHERE site_id = ? AND kind = 'visitor' AND day >= ? GROUP BY day`, sid, from).map(r => [r.day as string, r.n as number]));
   return { visitors: pair('visitor'), views: pair('view'), google: pair('visitor', 'google'), days: Array.from({ length: 30 }, (_, i) => { const day = addDays(from, i); return { day, n: byDay.get(day) ?? 0 }; }),
-    today: { visitors: sum('visitor', today, today), views: sum('view', today, today) }, live: liveNow(sid).length, at: now(),
+    today: { visitors: sum('visitor', today, today), views: sum('view', today, today) }, followers: followers(sid), live: liveNow(sid).length, at: now(),
     sources: all(`SELECT source id, SUM(n) n FROM local_stats WHERE site_id = ? AND kind = 'visitor' AND day >= ? GROUP BY source ORDER BY n DESC, source`, sid, from) as unknown as { id: string; n: number }[],
     taps: Object.fromEntries(Object.keys(ACTIONS).map(k => [k, sum('tap_' + k, from, today)])) };
+}
+
+/* ---------- Folgen: Kunden bekommen eine Mitteilung, wenn das Geschäft ein neues Angebot veröffentlicht ---------- */
+const followers = (sid: string) => one('SELECT COUNT(*) n FROM local_follows f JOIN users u ON u.id = f.user_id WHERE f.site_id = ? AND u.deleted_at IS NULL', sid)!.n as number;
+const follows = (sid: string, uid?: string) => !!uid && !!one('SELECT 1 FROM local_follows WHERE site_id = ? AND user_id = ?', sid, uid);
+const offersOf = (json: string | null) => { if (!json) return []; const d = JSON.parse(json) as Doc; return d.sections.some(x => x.id === 'offers' && x.on) ? d.offers.filter(o => !o.until || o.until >= berlinDate()).map(o => o.title) : []; };
+function tellFollowers(s: Row, before: string | null) {
+  const old = new Set(offersOf(before)), fresh = offersOf(s.live).filter(t => !old.has(t)), key = 'local-news:' + s.id;
+  if (!before || !fresh.length || !visible(s) || hitsFor(key, DAY_MS)) return; // höchstens eine Mitteilung am Tag je Geschäft
+  recordHit(key);
+  for (const f of all('SELECT user_id FROM local_follows WHERE site_id = ?', s.id)) if (active(f.user_id)) notify(f.user_id, { type: 'shop', title: `Neu bei ${s.name}`, body: fresh[0], link: { screen: 'local/site', params: { slug: s.slug } } });
 }
 
 /* ---------- Ausgabe an den Inhaber ---------- */
@@ -221,16 +234,51 @@ function goLive(s: Row, json: string) {
   }
   run(`UPDATE local_sites SET live = ?, review = NULL, review_at = NULL, reject_reason = NULL, checked = ?, slug = ?, name = ?, branch = ?, city = ?, city_slug = ?, status = CASE WHEN status = 'paused' THEN 'paused' ELSE 'live' END, published_at = ?, updated_at = ? WHERE id = ?`,
     json, identity(d), slug, d.name, d.branch, city, citySlug, now(), now(), s.id);
+  tellFollowers(one('SELECT * FROM local_sites WHERE id = ?', s.id)!, s.live);
 }
 
 /* ---------- Übersichten ---------- */
 const LISTED = `live IS NOT NULL AND status = 'live' AND hidden_at IS NULL AND test = 0`;
-const cardOf = (s: Row): Card => { const d = JSON.parse(s.live) as Doc; return { name: d.name, url: siteUrl(s.slug), branch: d.branch === 'other' ? '' : BRANCHES[d.branch].name, place: `${d.contact.street}, ${d.contact.city}`, tagline: d.tagline, image: image(d.cover), logo: image(d.logo), open: openState(d.hours, now()) }; };
+const appPath = (s: Row) => config.webAppDir && !config.appClosed && s.slug ? `/app/site/${s.slug}` : null; // im Vorstart kommen Kunden noch nicht in die App
+const cardOf = (s: Row): Card => { const d = JSON.parse(s.live) as Doc; return { follow: appPath(s), stock: d.cover || d.logo || !BRANCHES[d.branch] ? null : stock(d.branch), name: d.name, url: siteUrl(s.slug), branch: d.branch === 'other' ? '' : BRANCHES[d.branch].name, place: `${d.contact.street}, ${d.contact.city}`, tagline: d.tagline, image: image(d.cover), logo: image(d.logo), open: openState(d.hours, now()) }; };
 const inCity = (city: string, branch?: string) => all(`SELECT * FROM local_sites WHERE ${LISTED} AND city_slug = ?${branch ? ' AND branch = ?' : ''} ORDER BY name LIMIT 500`, ...[city, ...(branch ? [branch] : [])]).filter(visible);
 const hasTopic = (s: Row, t: (typeof TOPICS)[number]) => { const d = JSON.parse(s.live) as Doc, on = (x: SectionId) => d.sections.some(y => y.id === x && y.on); return (on('services') && d.services.some(x => t.match.test(x.name))) || (on('highlights') && d.highlights.some(x => t.match.test(x.name))); };
 const branchesIn = (rows: Row[]) => Object.entries(BRANCHES).filter(([k]) => k !== 'other').map(([k, b]) => ({ b, n: rows.filter(r => r.branch === k).length })).filter(x => x.n);
 const topicsIn = (rows: Row[]) => TOPICS.map(t => ({ t, n: rows.filter(r => hasTopic(r, t)).length })).filter(x => x.n);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/* Suche unter /geschaefte: ohne Skript und ohne Konto, alles steht in der Adresse (q, ort, branche, offen, seite) */
+const PER_PAGE = 24, RADIUS = 50;
+type Query = { q: string; place: string; branch: string; open: boolean; page: number };
+const listUrl = (x: Partial<Query>) => { const p = new URLSearchParams(); if (x.q) p.set('q', x.q); if (x.place) p.set('ort', x.place); if (x.branch) p.set('branche', x.branch); if (x.open) p.set('offen', '1'); if (x.page && x.page > 1) p.set('seite', String(x.page)); const s = p.toString(); return `${base()}/geschaefte${s ? '?' + s : ''}`; };
+const kindsOf = (rows: Row[], x: Query, url = (branch: string) => listUrl({ ...x, branch, page: 1 })) => [{ name: 'Alle', url: url(''), icon: null, on: !x.branch }, ...branchesIn(rows).map(({ b }) => ({ name: b.name, url: url(b.slug), icon: b.icon, on: b.slug === x.branch }))];
+let spots: Map<string, { lat: number; lng: number }> | null = null;
+/** Mittelpunkt zu Ort, Ortsteil oder PLZ. Gleiche Namen: zuerst der Ort, in dem es schon Geschäfte gibt */
+function spot(text: string, rows: Row[]) {
+  const zip = text.match(/\b\d{5}\b/)?.[0]; if (zip) return plz(zip) ?? null;
+  const slug = slugify(text), known = rows.find(r => r.city_slug === slug); if (known) { const p = plz((JSON.parse(known.live) as Doc).contact.zip); if (p) return p; }
+  if (!spots) { spots = new Map(); for (const names of [(p: ReturnType<typeof allPlz>[number]) => [p.town], (p: ReturnType<typeof allPlz>[number]) => p.places]) for (const p of allPlz()) for (const x of names(p)) { const k = slugify(x); if (!spots.has(k)) spots.set(k, p); } }
+  return spots.get(slug) ?? null;
+}
+const haystack = (d: Doc) => { const on = (x: SectionId) => d.sections.some(y => y.id === x && y.on); return slugify2([d.name, d.branch === 'other' ? '' : `${BRANCHES[d.branch].name} ${BRANCHES[d.branch].plural}`, d.contact.city, d.tagline, ...(on('services') ? d.services.map(x => x.name) : []), ...(on('highlights') ? d.highlights.map(x => x.name) : []), ...(on('offers') ? d.offers.map(x => x.title) : [])].join(' ')); };
+const slugify2 = (s: string) => s.split(/\s+/).map(slugify).filter(Boolean).join(' ');
+function listing(x: Query): Overview {
+  const groups = cities(), every = groups.flatMap(c => c.rows).sort((a, b) => b.published_at - a.published_at), at = now(), from = x.place ? spot(x.place, every) : null, words = slugify2(x.q).split(/[\s-]+/).filter(Boolean), branch = Object.keys(BRANCHES).find(k => k !== 'other' && BRANCHES[k].slug === x.branch);
+  let found = every.map(row => ({ row, d: JSON.parse(row.live) as Doc, km: null as number | null }));
+  if (x.place) found = from ? found.map(f => { const p = plz(f.d.contact.zip); return { ...f, km: p ? km(from, p) : null }; }).filter(f => f.km != null && f.km <= RADIUS).sort((a, b) => a.km! - b.km!) : [];
+  if (words.length) found = found.filter(f => { const h = haystack(f.d); return words.every(w => h.includes(w)); });
+  if (x.open) found = found.filter(f => openState(f.d.hours, at)?.open);
+  const nearby = found.map(f => f.row); if (x.branch) found = found.filter(f => f.row.branch === branch);
+  const pages = Math.max(1, Math.ceil(found.length / PER_PAGE)), page = Math.min(x.page, pages), filtered = !!(x.q || x.place || x.branch || x.open), n = count(found.length, 'Geschäft', 'Geschäfte'), what = branch ? count(found.length, BRANCHES[branch].name, BRANCHES[branch].plural) : n;
+  return { title: 'Geschäfte aus deiner Region | BringMove', h1: 'Geschäfte aus deiner Region', lead: 'Mit Öffnungszeiten, Adresse und Telefonnummer. Du brauchst kein Konto.', url: listUrl({}),
+    description: every.length ? `${count(every.length, 'Geschäft', 'Geschäfte')} aus ${groups.slice(0, 4).map(c => c.name).join(', ')} mit Öffnungszeiten, Adresse und Kontakt.` : 'Geschäfte aus deiner Region mit Öffnungszeiten, Adresse und Kontakt.',
+    index: config.local && every.length >= MIN_INDEX && !filtered && page === 1, crumbs: [], cards: found.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(f => ({ ...cardOf(f.row), km: f.km })),
+    more: [{ title: 'Nach Ort', links: groups.map(c => ({ name: `${c.name} (${c.rows.length})`, url: siteUrl(c.slug) })) }],
+    search: { q: x.q, place: x.place, branch: branch ? x.branch : '', open: x.open, kinds: kindsOf(branch && !nearby.some(r => r.branch === branch) ? [...nearby, { branch } as unknown as Row] : nearby, x), reset: filtered && !!found.length,
+      hits: found.length ? `${what}${from ? ` im Umkreis von ${RADIUS} km` : ''}${x.open ? ', jetzt geöffnet' : ''}` : '', page: `Seite ${page} von ${pages}`, prev: page > 1 ? listUrl({ ...x, page: page - 1 }) : null, next: page < pages ? listUrl({ ...x, page: page + 1 }) : null,
+      empty: found.length ? null : !every.length ? { title: 'Hier stehen bald die ersten Geschäfte', text: 'Schau in ein paar Tagen wieder vorbei.' } : x.place && !from ? { title: `Den Ort „${x.place}“ kennen wir nicht`, text: 'Versuch es mit der Postleitzahl.' } : { title: 'Dazu haben wir noch kein Geschäft', text: 'Versuch es mit einem anderen Wort, einem anderen Ort oder ohne Filter.' } } };
+}
+/** Wie viele Geschäfte öffentlich zu sehen sind (Website zeigt den Link zur Übersicht erst dann) */
+export const localCount = () => config.local ? all(`SELECT * FROM local_sites WHERE ${LISTED}`).filter(visible).length : 0;
 function overview(kind: 'city' | 'branch' | 'topic', city: string, key = ''): Overview | null {
   const branch = kind === 'branch' ? Object.keys(BRANCHES).find(k => k !== 'other' && BRANCHES[k].slug === key) : undefined, topic = kind === 'topic' ? TOPICS.find(t => t.slug === key) : undefined;
   if ((kind === 'branch' && !branch) || (kind === 'topic' && !topic)) return null;
@@ -240,6 +288,7 @@ function overview(kind: 'city' | 'branch' | 'topic', city: string, key = ''): Ov
   const lead = `${n} ${topic ? `aus ${name} ${rows.length === 1 ? 'bietet' : 'bieten'} ${topic.name} an` : `aus ${name} ${rows.length === 1 ? 'stellt' : 'stellen'} sich hier selbst vor`}, mit Öffnungszeiten, Adresse und Kontakt.${openNow ? ` ${openNow === 1 ? 'Eines hat' : `${openNow} haben`} gerade geöffnet.` : ''}`;
   return { title: `${h1}: Adressen und Öffnungszeiten | BringMove`, h1, lead, description: `${h1}: ${rows.slice(0, 3).map(r => r.name).join(', ')}${rows.length > 3 ? ` und ${rows.length - 3} weitere` : ''}. Öffnungszeiten, Adresse und Kontakt auf einen Blick.`, index: config.local && rows.length >= MIN_INDEX, cards,
     url: kind === 'city' ? siteUrl(city) : `${base()}/${kind === 'branch' ? 'branchen' : 'themen'}/${key}/${city}`, crumbs: [{ name: 'Geschäfte', url: `${base()}/geschaefte` }, ...(kind === 'city' ? [] : [{ name, url: siteUrl(city) }])],
+    search: { q: '', place: name, branch: branch ? key : '', open: false, kinds: kindsOf(everyone, { q: '', place: name, branch: branch ? key : '', open: false, page: 1 }, b => b ? `${base()}/branchen/${b}/${city}` : siteUrl(city)), hits: '', reset: false, empty: null, prev: null, next: null, page: '' },
     more: [{ title: `Nach Branche in ${name}`, links: branchesIn(everyone).filter(x => x.b.slug !== key).map(x => ({ name: x.b.plural, url: `${base()}/branchen/${x.b.slug}/${city}` })) }, { title: `Gesucht in ${name}`, links: topicsIn(everyone).filter(x => x.t.slug !== key).map(x => ({ name: x.t.name, url: `${base()}/themen/${x.t.slug}/${city}` })) }] };
 }
 function cities() { const m = new Map<string, { slug: string; name: string; rows: Row[] }>(); for (const r of all(`SELECT * FROM local_sites WHERE ${LISTED} ORDER BY city, name`).filter(visible)) { const c = m.get(r.city_slug) ?? { slug: r.city_slug, name: r.city as string, rows: [] as Row[] }; c.rows.push(r); m.set(r.city_slug, c); } return [...m.values()]; }
@@ -268,10 +317,9 @@ export function registerLocalRoutes(app: FastifyInstance) {
     const s = /^[\w-]{20,}$/.test(P(req).key) ? one('SELECT * FROM local_sites WHERE preview_key = ?', P(req).key) : null;
     return !s || s.hidden_at || !active(s.owner_id) ? note(reply, 'gone') : send(reply, render(s, 'preview', JSON.parse((req.query as Body).stand === 'pruefung' && s.review ? s.review : s.draft)));
   });
-  app.get('/geschaefte', open((_req, reply) => {
-    const groups = cities(), n = groups.reduce((a, c) => a + c.rows.length, 0); if (!n) return note(reply, 'gone');
-    return send(reply, renderOverview({ title: 'Geschäfte aus deiner Region | BringMove', h1: 'Geschäfte aus deiner Region', description: `${count(n, 'Geschäft', 'Geschäfte')} aus ${groups.slice(0, 4).map(c => c.name).join(', ')} mit Öffnungszeiten, Adresse und Kontakt.`, lead: 'Hier stellen sich Geschäfte aus der Nachbarschaft selbst vor, mit Öffnungszeiten, Adresse und Kontakt.',
-      url: `${base()}/geschaefte`, index: n >= MIN_INDEX, crumbs: [], cards: groups.flatMap(c => c.rows).sort((a, b) => b.published_at - a.published_at).slice(0, 12).map(cardOf), more: [{ title: 'Nach Ort', links: groups.map(c => ({ name: `${c.name} (${c.rows.length})`, url: siteUrl(c.slug) })) }] }, chrome()));
+  app.get('/geschaefte', open((req, reply) => {
+    const q = req.query as Body, text = (v: unknown, max: number) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+    return send(reply, renderOverview(listing({ q: text(q.q, 60), place: text(q.ort, 60), branch: text(q.branche, 60), open: q.offen === '1', page: Math.max(1, Math.min(999, Number.parseInt(text(q.seite, 3), 10) || 1)) }), chrome()));
   }));
   app.get('/geschaefte/:slug', open((req, reply) => {
     const s = one('SELECT * FROM local_sites WHERE slug = ?', P(req).slug);
@@ -286,11 +334,20 @@ export function registerLocalRoutes(app: FastifyInstance) {
   /* Dieselben Seiten in der App (Liste, ?shop= Seite zu einem Laden, einzelne Seite). Vor dem Start (LOCAL aus) sehen sie nur die Vorschau-Konten */
   const inApp = (req: FastifyRequest) => { if (!localFor(optAuth(req)?.userId)) fail(404, 'not_found', 'Nicht gefunden.'); };
   const bySlug = (req: FastifyRequest) => { inApp(req); const s = one('SELECT * FROM local_sites WHERE slug = ?', P(req).slug); return s && visible(s) ? s : fail(404, 'not_found', 'Diese Seite gibt es nicht mehr.')!; };
-  app.get('/api/local/sites', async req => { inApp(req); const q = slugify(line((req.query as Body).q, 60)), shop = line((req.query as Body).shop, 40), owner = shop ? one('SELECT owner_id FROM shops WHERE id = ?', shop)?.owner_id : null;
-    return all(`SELECT * FROM local_sites WHERE live IS NOT NULL AND status = 'live' AND hidden_at IS NULL${config.dev ? '' : ' AND test = 0'} ORDER BY published_at DESC LIMIT 500`).filter(s => visible(s) && (!shop || s.owner_id === owner)).map(s => ({ ...cardOf(s), slug: s.slug as string, city: s.city as string, test: !!s.test }))
+  /** Karte in der App: dazu, wem man folgt */
+  const appCard = (s: Row, uid?: string) => ({ ...cardOf(s), slug: s.slug as string, city: s.city as string, test: !!s.test, followers: followers(s.id), following: follows(s.id, uid), mine: s.owner_id === uid });
+  app.get('/api/local/sites', async req => { inApp(req); const uid = optAuth(req)?.userId, only = (req.query as Body).following === '1', q = slugify(line((req.query as Body).q, 60)), shop = line((req.query as Body).shop, 40), owner = shop ? one('SELECT owner_id FROM shops WHERE id = ?', shop)?.owner_id : null;
+    return all(`SELECT * FROM local_sites WHERE live IS NOT NULL AND status = 'live' AND hidden_at IS NULL${config.dev ? '' : ' AND test = 0'} ORDER BY published_at DESC LIMIT 500`).filter(s => visible(s) && (!shop || s.owner_id === owner) && (!only || follows(s.id, uid))).map(s => appCard(s, uid))
       .filter(c => !q || slugify(`${c.name} ${c.branch} ${c.city}`).includes(q)).slice(0, 60); });
-  app.get('/api/local/sites/:slug', async req => { const s = bySlug(req); if (s.owner_id !== optAuth(req)?.userId) countVisit(req, s, true); return { ...cardOf(s), slug: s.slug, test: !!s.test, share: config.local ? siteUrl(s.slug) : null, html: render(s, 'app').html }; });
+  app.get('/api/local/sites/:slug', async req => { const s = bySlug(req), uid = optAuth(req)?.userId; if (s.owner_id !== uid) countVisit(req, s, true); return { ...appCard(s, uid), share: config.local ? siteUrl(s.slug) : null, html: render(s, 'app').html }; });
   app.post('/api/local/sites/:slug/tap', async req => { const s = bySlug(req); countTap(req, s, String(B(req).kind ?? ''), 'app'); return { ok: true }; });
+  app.post('/api/local/sites/:slug/follow', async req => {
+    const a = requireAuth(req), on = B(req).follow !== false;
+    if (!on) { run('DELETE FROM local_follows WHERE user_id = ? AND site_id = (SELECT id FROM local_sites WHERE slug = ?)', a.userId, P(req).slug); return { ok: true, following: false }; } // aufhören geht immer, auch wenn die Seite gerade aus ist
+    const s = bySlug(req); assertPrivateAccount(a.userId); if (s.owner_id === a.userId) fail(409, 'own', 'Das ist dein eigenes Geschäft.');
+    run('INSERT OR IGNORE INTO local_follows (site_id, user_id, created_at) VALUES (?,?,?)', s.id, a.userId, now());
+    return { ok: true, following: true };
+  });
 
   /* Eigene Seite */
   /** Artikel aus dem eigenen Laden in der App, zum Übernehmen als Produkte. Fotos gehören demselben Konto und können mit */
@@ -368,6 +425,9 @@ export function registerLocalRoutes(app: FastifyInstance) {
   });
 }
 
-export function forgetLocal(uid: string) { const s = own(uid); if (s) { run('DELETE FROM local_stats WHERE site_id = ?', s.id); run('DELETE FROM local_sites WHERE id = ?', s.id); } }
+export function forgetLocal(uid: string) { const s = own(uid); if (s) { run('DELETE FROM local_follows WHERE site_id = ?', s.id); run('DELETE FROM local_stats WHERE site_id = ?', s.id); run('DELETE FROM local_sites WHERE id = ?', s.id); } }
+/** Kontolöschung: auch niemandem mehr folgen */
+export const forgetLocalFollows = (uid: string) => { run('DELETE FROM local_follows WHERE user_id = ?', uid); };
+export const localFollowsExport = (uid: string) => all('SELECT s.name, f.created_at FROM local_follows f JOIN local_sites s ON s.id = f.site_id WHERE f.user_id = ?', uid).map(f => ({ geschaeft: f.name as string, seit: new Date(f.created_at).toISOString() }));
 /** für Datenauskunft */
 export function localExport(uid: string) { const s = own(uid); return s ? { adresse: s.slug ? siteUrl(s.slug) : null, stand: s.status, veroeffentlicht: s.published_at ? new Date(s.published_at).toISOString() : null, entwurf: JSON.parse(s.draft), online: s.live ? JSON.parse(s.live) : null } : null; }

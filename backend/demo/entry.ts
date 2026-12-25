@@ -15,6 +15,24 @@ import sTulpen from './beispiel/tulpen.jpg';
 import sSonne from './beispiel/sonnenblumen.jpg';
 import sPfingst from './beispiel/pfingstrosen.jpg';
 import sBm from './beispiel/bringmove.png';
+import bBakery from '../../website/src/assets/img/branchen/bakery.webp';
+import bBeauty from '../../website/src/assets/img/branchen/beauty.webp';
+import bBike from '../../website/src/assets/img/branchen/bike.webp';
+import bBooks from '../../website/src/assets/img/branchen/books.webp';
+import bButcher from '../../website/src/assets/img/branchen/butcher.webp';
+import bCafe from '../../website/src/assets/img/branchen/cafe.webp';
+import bCraft from '../../website/src/assets/img/branchen/craft.webp';
+import bDiy from '../../website/src/assets/img/branchen/diy.webp';
+import bElectronics from '../../website/src/assets/img/branchen/electronics.webp';
+import bFashion from '../../website/src/assets/img/branchen/fashion.webp';
+import bFlowers from '../../website/src/assets/img/branchen/flowers.webp';
+import bFurniture from '../../website/src/assets/img/branchen/furniture.webp';
+import bOther from '../../website/src/assets/img/branchen/other.webp';
+import bPets from '../../website/src/assets/img/branchen/pets.webp';
+import bPharmacy from '../../website/src/assets/img/branchen/pharmacy.webp';
+import bRestaurant from '../../website/src/assets/img/branchen/restaurant.webp';
+import bServices from '../../website/src/assets/img/branchen/services.webp';
+import bVet from '../../website/src/assets/img/branchen/vet.webp';
 import fText from '../../website/src/assets/fonts/instrument.woff2';
 import fSerif from '../../website/src/assets/fonts/young-serif.woff2';
 import fSign from '../../website/src/assets/fonts/sofia-condensed.woff2';
@@ -47,6 +65,24 @@ const SAMPLES: Record<string, string> = {
   'beispiel-sonnenblumen.jpg': sSonne,
   'beispiel-pfingstrosen.jpg': sPfingst,
   'beispiel-bringmove.png': sBm,
+  'branche-bakery.webp': bBakery,
+  'branche-beauty.webp': bBeauty,
+  'branche-bike.webp': bBike,
+  'branche-books.webp': bBooks,
+  'branche-butcher.webp': bButcher,
+  'branche-cafe.webp': bCafe,
+  'branche-craft.webp': bCraft,
+  'branche-diy.webp': bDiy,
+  'branche-electronics.webp': bElectronics,
+  'branche-fashion.webp': bFashion,
+  'branche-flowers.webp': bFlowers,
+  'branche-furniture.webp': bFurniture,
+  'branche-other.webp': bOther,
+  'branche-pets.webp': bPets,
+  'branche-pharmacy.webp': bPharmacy,
+  'branche-restaurant.webp': bRestaurant,
+  'branche-services.webp': bServices,
+  'branche-vet.webp': bVet,
 };
 /** Schriften der Geschäftsseiten: In der Demo gibt es die Dateien der Website nicht */
 const FONTS: Record<string, string> = { instrument: fText, 'young-serif': fSerif, 'sofia-condensed': fSign };

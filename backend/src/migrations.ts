@@ -833,6 +833,14 @@ export const MIGRATIONS: Migration[] = [
     id: '2026-12-24-04-shop-accounts',
     up: db => db.exec('CREATE TABLE shop_accounts (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, phone TEXT UNIQUE, created_at INTEGER NOT NULL)'),
   },
+  {
+    // „Folgen“ bei den Webseiten der Geschäfte (local.ts), wie shop_follows bei den Läden
+    id: '2026-12-24-05-local-follows',
+    up: db => {
+      db.exec('CREATE TABLE local_follows (site_id TEXT NOT NULL REFERENCES local_sites(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (site_id, user_id))');
+      db.exec('CREATE INDEX local_follows_user ON local_follows(user_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

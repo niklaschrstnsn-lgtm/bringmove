@@ -33,6 +33,7 @@ services:
       # Läden und Abos live nur für diese Konten sichtbar (leer = Konten aus PHONE_EXEMPT_EMAILS; SHOPS=off = ganz aus)
       - { key: SHOPS_PREVIEW_EMAILS, sync: false }
       # Kostenlose Webseiten für Geschäfte (docs/LOCAL.md): on = für alle, leer = nur Vorschau-Konten, off = ganz aus
+      # LOCAL=on öffnet zugleich den eigenen Eingang für Geschäfte im Vorstart (ohne Zugangscode)
       - { key: LOCAL, sync: false }
       # direct = direkt bezahlen ohne Gebühren, platform = wie vorher über BringMove mit Gebühren (docs/DIREKT_BEZAHLEN.md)
       - { key: PAYMENT_MODE, value: direct }
