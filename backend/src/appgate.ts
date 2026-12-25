@@ -29,7 +29,7 @@ const NOTE = { wrong: 'Dieser Code stimmt nicht. Bitte prüfe die Schreibweise.'
 function closedPage(note?: keyof typeof NOTE) {
   const file = config.websiteDir ? resolve(config.websiteDir, 'app-start/index.html') : '';
   let html = file && existsSync(file) ? readFileSync(file, 'utf8')
-    : '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BringMove</title></head><body><h1>Die App startet bald.</h1><p><a href="/">Zur Warteliste</a></p><!--laden--><p><a href="/app/login?ziel=webseite">Als Geschäft anmelden</a></p><!--/laden-->'
+    : '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BringMove</title></head><body><h1>Die App startet bald.</h1><p><a href="/">Zur Warteliste</a></p><!--laden--><p><a href="/laden/login?ziel=webseite">Als Geschäft anmelden</a></p><!--/laden-->'
       + '<!--code--><form action="/app/" method="get"><label>Zugangscode <input name="code" required></label> <button>Öffnen</button><p role="alert"><!--note--></p></form><!--/code--></body></html>';
   if (!config.betaCode) html = html.replace(/<!--code-->[\s\S]*?<!--\/code-->/, '');
   if (!shopDoor()) html = html.replace(/<!--laden-->[\s\S]*?<!--\/laden-->/, '');

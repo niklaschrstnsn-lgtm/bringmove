@@ -16,6 +16,9 @@ if [ "${LAUNCH_MODE:-}" = "waitlist" ] && [ -z "${WEBAPP_DIR:-}" ]; then
 else
   echo "› Web-App: Export unter /app (API auf derselben Domain)"
   (cd app && npm ci --no-audit --no-fund && EXPO_OFFLINE=1 EXPO_BASE_URL=/app EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist)
+  # Geschäfte: gleiche App unter /laden. Alles unter /app übernimmt eine installierte BringMove-App, Geschäfte sollen am PC im Browser bleiben
+  echo "› Bereich für Geschäfte: Export unter /laden"
+  (cd app && EXPO_OFFLINE=1 EXPO_BASE_URL=/laden EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist-laden)
 fi
 
 echo "› Website"

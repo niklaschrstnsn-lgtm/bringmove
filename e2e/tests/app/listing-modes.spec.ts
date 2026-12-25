@@ -118,14 +118,14 @@ test('Festpreis: Profilbild ist als Foto schon eingesetzt; Nachrichten zeigen de
   await expect(page.getByText('Ist morgen noch frei?').filter({ visible: true }).first()).toBeVisible();
   await back(page); await back(page);
   await tap(page, 'Nachrichten');
-  await expect(btn(page, /Paula P\./).getByLabel('Profilbild')).toBeVisible();
+  await expect(btn(page, /Paula P\..*Botengang/).getByLabel('Profilbild')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('nachrichten-kunde.png') });
   await logout(page);
 
   // Kurier: Kunde ohne Profilbild → Anfangsbuchstaben
   await login(page, kurier);
   await tap(page, 'Nachrichten');
-  await expect(btn(page, /Kim K\. \(Kunde\)/).getByText('KK', { exact: true })).toBeVisible();
+  await expect(btn(page, /Kim K\. \(Kunde\).*Botengang/).getByText('KK', { exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('nachrichten-kurier.png') });
   expect(errors).toEqual([]);
 });

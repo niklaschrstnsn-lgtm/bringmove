@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button, HeaderSub, IconFill, Screen, Soft, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { ApiError, post } from '@/lib/api';
+import { shopSite } from '@/lib/door';
 import { homePath, queryClient, useSession } from '@/lib/session';
 
 export default function EmailConfirm() {
@@ -20,7 +21,7 @@ export default function EmailConfirm() {
   const home = !session ? '/login' : me ? homePath(me) : '/customer';
   // Aus der App heraus geöffnet (Demo-Knopf): zurück, wo man war. Aus der Mail: in die App bzw. zur Anmeldung
   const inApp = router.canGoBack();
-  const next = !session ? 'Jetzt anmelden' : inApp ? 'Weiter' : 'Weiter zur App';
+  const next = !session ? 'Jetzt anmelden' : inApp || shopSite ? 'Weiter' : 'Weiter zur App';
   const go = () => (session && inApp ? router.back() : router.replace(home));
   return (
     <Screen header={<HeaderSub title="E-Mail bestätigen" />} footer={q.isPending && !err ? undefined : <Button label={next} onPress={go} />}>
@@ -36,7 +37,7 @@ export default function EmailConfirm() {
           : <Soft style={{ alignItems: 'center', gap: 10 }}>
               <IconFill name="ok" size={52} color={C.green} />
               <T w="extrabold" size={22} color={C.navy} center>E-Mail-Adresse bestätigt</T>
-              <T center>{q.data?.email} gehört jetzt sicher zu deinem BringMove-Konto. Wir schicken dir hierhin Buchungsbestätigungen und Belege.</T>
+              <T center>{q.data?.email} gehört jetzt sicher zu deinem BringMove-Konto. {shopSite ? 'Jetzt kannst du deine Webseite gestalten.' : 'Wir schicken dir hierhin Buchungsbestätigungen und Belege.'}</T>
             </Soft>}
     </Screen>
   );

@@ -370,7 +370,7 @@
 
   /* ---------- Seite für Geschäfte: Sobald die Registrierung für Geschäfte offen ist, führt der Knopf direkt dorthin, sonst zur Warteliste ---------- */
   const shopPage = $('.shop-page');
-  const appUrl = CFG.webApp || '/app/'; // im Vorstart ohne Adresse: Geschäfte haben unter /app/ ihren eigenen Eingang (backend/src/appgate.ts)
+  const appUrl = `${CFG.apiBase}/laden/`; // eigene Adresse für Geschäfte: Links unter /app/ würde eine installierte BringMove-App übernehmen (backend/src/app.ts)
   const sites = document.querySelectorAll('[data-sites]'); // Link zur Übersicht aller Geschäfte: erst, wenn dort jemand steht
   if ((shopPage || sites.length) && !CFG.preview) fetch(`${CFG.apiBase}/api/meta`).then(r => r.ok ? r.json() : null).then(m => {
     if (m && m.localSites > 0) sites.forEach(e => { const s = e.querySelector('[data-to]'), a = document.createElement('a'); a.href = s.dataset.to; a.textContent = s.textContent; s.replaceWith(a); e.hidden = false; }); // vorher kein Link, damit niemand (auch Google nicht) auf einer leeren Seite landet

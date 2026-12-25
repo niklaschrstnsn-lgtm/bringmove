@@ -85,12 +85,13 @@ function homeAddress(uid: string) {
   return a ? { street: a.street, zip: a.zip, district: a.district, floor: a.floor ?? 0, elevator: !!a.elevator } : null;
 }
 
-let webAppFallback: ((reply: any) => any) | null = null;
+let webAppFallback: ((reply: any) => any) | null = null, shopFallback: ((req: any, reply: any) => any) | null = null;
 /** Aktuelles JS-Paket der Web-App (z. B. /app/_expo/static/js/web/entry-abc.js) – alte, noch offene App-Versionen laden sich damit neu (app/src/lib/update.ts) */
-let webBundle: string | null = null;
+let webBundle: string | null = null, shopBundle: string | null = null;
+const bundleIn = (html: string) => /\/_expo\/static\/js\/web\/[^"']+\.js/.exec(html)?.[0] ?? null;
 
 export async function buildApp(): Promise<FastifyInstance> {
-  webAppFallback = null; webBundle = null;
+  webAppFallback = null; webBundle = null; shopBundle = null; shopFallback = null;
   const app = Fastify({ trustProxy: config.trustProxy, logger: config.dev && !process.env.NODE_TEST_CONTEXT ? { level: 'info' } : false, bodyLimit: 1_000_000 });
   await app.register(cors, { origin: true, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] });
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
@@ -113,7 +114,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, shopBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -692,6 +693,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     run('DELETE FROM notifications WHERE user_id = ? AND read = 1 AND created_at < ?', a.userId, now() - 90 * 86400_000);
     return all('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 100', a.userId).map(n => ({ id: n.id, type: n.type, title: n.title, body: n.body, ...JSON.parse(n.data), important: !!n.important, read: !!n.read, at: n.created_at }));
   });
+  app.delete('/api/notifications', async req => { run('DELETE FROM notifications WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
+  app.delete('/api/notifications/:nid', async req => { run('DELETE FROM notifications WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
   app.post('/api/notifications/read-all', async req => { run('UPDATE notifications SET read = 1 WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.post('/api/notifications/:nid/read', async req => { run('UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
 
@@ -715,20 +718,28 @@ export async function buildApp(): Promise<FastifyInstance> {
   function unreadMessages(uid: string) {
     return threadsOf(uid).reduce((s, t) => s + unreadIn(uid, t.thread), 0);
   }
+  /** Gelöschte Unterhaltung: nur die Ansicht dieses Kontos. Die Nachrichten bleiben für Gegenüber, Team und Klärungen erhalten; Neues danach erscheint wieder */
+  const hiddenUntil = (uid: string, thread: string): number => one('SELECT hidden_at FROM thread_hides WHERE user_id = ? AND thread = ?', uid, thread)?.hidden_at ?? 0;
   const unreadIn = (uid: string, thread: string) => {
     const r = one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', uid, thread);
-    return one('SELECT COUNT(*) n FROM messages WHERE thread = ? AND (sender_id IS NULL OR sender_id != ?) AND system = 0 AND created_at > ?', thread, uid, r?.last_read_at ?? 0)!.n;
+    return one('SELECT COUNT(*) n FROM messages WHERE thread = ? AND (sender_id IS NULL OR sender_id != ?) AND system = 0 AND created_at > ?', thread, uid, Math.max(r?.last_read_at ?? 0, hiddenUntil(uid, thread)))!.n;
   };
   app.get('/api/threads', async req => {
     const a = requireAuth(req);
-    return threadsOf(a.userId).map(({ other, ...t }) => { const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? ORDER BY created_at DESC LIMIT 1', t.thread); return { ...t, person: other ? chatPerson(other.id, other.photo) : null, last: last ? { body: last.body, mine: last.sender_id === a.userId, at: last.created_at } : null, unread: unreadIn(a.userId, t.thread) }; })
+    return threadsOf(a.userId).map(({ other, ...t }) => { const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1', t.thread, hiddenUntil(a.userId, t.thread)); return { ...t, person: other ? chatPerson(other.id, other.photo) : null, last: last ? { body: last.body, mine: last.sender_id === a.userId, at: last.created_at } : null, unread: unreadIn(a.userId, t.thread) }; })
       .filter(t => t.last || t.thread.startsWith('support:')).sort((x, y) => (y.last?.at ?? 0) - (x.last?.at ?? 0));
   });
   app.get('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     readChatNotes(a.userId, thread);
-    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at, rowid', thread).map(m => ({ id: m.id, body: m.body, system: !!m.system, bot: m.system === 2, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
+    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? AND created_at > ? ORDER BY created_at, rowid', thread, hiddenUntil(a.userId, thread)).map(m => ({ id: m.id, body: m.body, system: !!m.system, bot: m.system === 2, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
+  });
+  app.delete('/api/threads/:thread', async req => {
+    const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
+    run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', a.userId, thread, now());
+    readChatNotes(a.userId, thread);
+    return { ok: true };
   });
   /** Auftrag und Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Marktplatz: Filter (contact.ts) – vor bestätigter Zahlung keine
    *  Kontaktdaten, nie Absprachen an der Plattform vorbei; Versuche werden gezählt (watch.ts). Support-Chat: frei. */
@@ -952,7 +963,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       '<style>@supports (height:100dvh){html,body{height:100dvh}}</style>' +
       '<link rel="manifest" href="/app/manifest.webmanifest"><meta name="theme-color" content="#FFFFFF"><meta name="apple-mobile-web-app-capable" content="yes">' +
       '<meta name="apple-mobile-web-app-title" content="BringMove"><link rel="apple-touch-icon" href="' + icon('apple-touch-icon.png') + '"></head>');
-    webBundle = /\/_expo\/static\/js\/web\/[^"']+\.js/.exec(indexHtml)?.[0] ?? null;
+    webBundle = bundleIn(indexHtml);
     // no-store: Browser dürfen die Startseite auch beim Zurückblättern nicht aus dem Speicher holen (sonst startet eine alte Version)
     const sendIndex = (reply: any) => { for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v); return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(indexHtml); };
     app.get('/app', async (_req, reply) => reply.redirect('/app/'));
@@ -966,6 +977,26 @@ export async function buildApp(): Promise<FastifyInstance> {
     await app.register(staticFiles, { root: webRoot, prefix: '/app/', decorateReply: false, wildcard: false, index: false,
       setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : /\.html$|\/sw\.js$/.test(path) ? 'no-store' : 'public, max-age=300'); } });
     webAppFallback = sendIndex;
+
+    /* Bereich für Geschäfte unter /laden/ (Eigentümer 25.12.2026): Wer BringMove als App installiert hat, dem öffnet der Browser jeden Link unter /app/ in
+     * der App. Geschäfte arbeiten am PC im Browser, deshalb dieselbe App unter einer eigenen Adresse und ohne Manifest. Sie zeigt nur den Bereich für
+     * Geschäfte (app/src/lib/door.ts). Ohne den zweiten Bau (scripts/build-prod.sh) geht es wie bisher unter /app/ weiter. */
+    const shopRoot = webRoot + '-laden', hasShop = existsSync(resolve(shopRoot, 'index.html'));
+    const shopHtml = hasShop ? readFileSync(resolve(shopRoot, 'index.html'), 'utf8').replace(/(<meta name="viewport" content="[^"]*)"/, '$1, viewport-fit=cover"')
+      .replace('href="/laden/favicon.ico"', () => `href="${icon('favicon.ico')}"`)
+      .replace('</head>', '<style>@supports (height:100dvh){html,body{height:100dvh}}</style><meta name="theme-color" content="#FFFFFF"></head>') : '';
+    if (hasShop) shopBundle = bundleIn(shopHtml);
+    const shopPage = async (req: any, reply: any) => {
+      if (!config.local) return reply.header('cache-control', 'no-store').redirect('/geschaeft-eintragen/');
+      if (!hasShop) return reply.header('cache-control', 'no-store').redirect('/app' + req.url.slice('/laden'.length));
+      for (const [k, v] of Object.entries(WEBAPP_HEADERS)) reply.header(k, v);
+      return reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').send(shopHtml);
+    };
+    app.get('/laden', async (req, reply) => reply.redirect('/laden/' + req.url.slice('/laden'.length)));
+    app.get('/laden/', shopPage);
+    if (hasShop) await app.register(staticFiles, { root: shopRoot, prefix: '/laden/', decorateReply: false, wildcard: false, index: false,
+      setHeaders: (res, path) => { res.header('cache-control', /\/_expo\/static\//.test(path) ? 'public, max-age=31536000, immutable' : /\.html$|\/sw\.js$/.test(path) ? 'no-store' : 'public, max-age=300'); } });
+    shopFallback = shopPage;
   }
 
   /* ================= Website (optional) =================
@@ -985,12 +1016,13 @@ export async function buildApp(): Promise<FastifyInstance> {
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' });
       if (webAppFallback && req.method === 'GET' && req.url.startsWith('/app/')) return webAppFallback(reply);
+      if (shopFallback && req.method === 'GET' && req.url.startsWith('/laden/')) return shopFallback(req, reply);
       for (const [k, v] of Object.entries(WEBSITE_HEADERS)) reply.header(k, v);
       return reply.status(404).type('text/html; charset=utf-8').sendFile('404.html', root);
     });
   } else if (webAppFallback) {
-    const fb = webAppFallback;
-    app.setNotFoundHandler((req, reply) => req.method === 'GET' && req.url.startsWith('/app/') ? fb(reply) : reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' }));
+    const fb = webAppFallback, shop = shopFallback!;
+    app.setNotFoundHandler((req, reply) => req.method === 'GET' && req.url.startsWith('/app/') ? fb(reply) : req.method === 'GET' && req.url.startsWith('/laden/') ? shop(req, reply) : reply.status(404).send({ error: 'not_found', message: 'Nicht gefunden.' }));
   }
 
   return app;
