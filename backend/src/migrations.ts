@@ -926,6 +926,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec(`INSERT INTO team_news (ref, created_at) SELECT 'r:' || id, 0 FROM reports WHERE status = 'open' UNION ALL SELECT 'i:' || id, 0 FROM items WHERE status = 'review'`);
     },
   },
+  {
+    // Marktplatz: Paket „Galerie“, große Bilder zum Wischen ganz oben (market.ts)
+    id: '2026-12-25-09-market-gallery',
+    up: db => { addCols(db, 'items', ['gallery_until INTEGER']); },
+  },
 ];
 
 export function runMigrations(db: Db) {
