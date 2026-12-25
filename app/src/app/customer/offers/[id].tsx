@@ -79,7 +79,7 @@ export default function Offers() {
       {order.status === 'open' && <LinkBtn label="Anfrage zurückziehen" color={C.red} onPress={() => setCancel(true)} />}
       <Sheet visible={!!pick} onClose={() => { setPick(null); setConsent(false); }} title="Buchung abschließen" actions={<>
         {locked ? <ContactCheck me={me} what="zu buchen" onOpen={() => setPick(null)} /> : <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
+        <Button label="Zahlungspflichtig buchen" onPress={accept} loading={busy} why={consent || locked ? null : 'Setze zuerst den Haken oben.'} disabled={!consent || locked} /><Button label="Abbrechen" kind="link" onPress={() => { setPick(null); setConsent(false); }} /></>}>
         {pick && <><T>{pick.driver.name} holt deinen Gegenstand <T w="bold">{order.window.label}</T> ab.</T>
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <CarryLine wanted={pick.carryWanted} pledge={pick.carryTo} />

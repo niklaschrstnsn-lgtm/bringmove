@@ -184,7 +184,7 @@ export default function ItemScreen() {
       {!i.mine && <LinkBtn label="Inserat melden" icon="flag" color={C.muted} size={14} onPress={() => open('report')} />}
 
       <Sheet visible={sheet === 'buy'} onClose={() => setSheet(null)} title={i.priceType === 'free' ? 'Artikel anfragen' : 'Kaufanfrage senden'}
-        actions={<><Button label={`Kaufanfrage senden · ${money(buyTotal)}`} disabled={!platform && !privateOk} loading={busy} onPress={buy} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label={`Kaufanfrage senden · ${money(buyTotal)}`} why="Bestätige zuerst den Hinweis zur Zahlung." disabled={!platform && !privateOk} loading={busy} onPress={buy} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T w="bold" color={C.navy}>Übergabe</T>
         {i.pickup && <Radio label={`Ich hole ab (${i.district})`} on={handover === 'pickup'} onPress={() => setHandover('pickup')} />}
         {i.bringmove && <Radio label={`Lieferung mit BringMove (ca. ${money(i.transport.from)}–${money(i.transport.to)})`} on={handover === 'bringmove'} onPress={() => setHandover('bringmove')} />}
@@ -200,13 +200,13 @@ export default function ItemScreen() {
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'offer'} onClose={() => setSheet(null)} title="Preis vorschlagen"
-        actions={<><Button label="Vorschlag senden" disabled={!amount} loading={busy} onPress={offer} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Vorschlag senden" why="Gib zuerst deinen Preis ein." disabled={!amount} loading={busy} onPress={offer} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Aktueller Preis: {priceLabel(i)}. Der Verkäufer hat {meta.data?.offerHours ?? 48} Stunden Zeit zu antworten.</T>
         <Field label="Dein Vorschlag" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" suffix="€" />
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'report'} onClose={() => setSheet(null)} title="Inserat melden"
-        actions={<><Button label="Meldung senden" disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Meldung senden" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         {Object.entries(meta.data?.reportReasons ?? {}).map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}
         <Field label="Was ist los? (optional)" value={details} onChangeText={setDetails} multiline />
         <T size={13} color={C.muted}>Wir prüfen jede Meldung. Entscheidungen trifft immer ein Mensch.</T>

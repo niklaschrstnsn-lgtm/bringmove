@@ -16,6 +16,7 @@ import { NavigationBar } from 'expo-navigation-bar';
 import { SessionProvider, queryClient, useSession, useNotificationToasts } from '@/lib/session';
 import { Intro, introNeeded } from '@/components/Intro';
 import { AppFrame } from '@/components/AppFrame';
+import { GrowHost } from '@/components/Grow';
 import { DeskBar } from '@/components/DeskBar';
 import { ContactGate } from '@/components/ContactGate';
 import { LivePopups } from '@/components/LivePopups';
@@ -46,6 +47,7 @@ function Root() {
     {/* eigener Kasten, damit die Leiste am Computer auch über den Sperrseiten stehen bleibt */}
     <View style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+      <GrowHost />
       {!intro && <LivePopups />}
       <ContactGate />
       <TermsGate />

@@ -32,7 +32,7 @@ export function TermsGate() {
         </View>
         <Check label="Ich habe die AGB gelesen und stimme ihnen zu." on={on} onPress={() => setOn(!on)} />
         {error && <T color={C.red}>{error}</T>}
-        <Button label="Zustimmen und weiter" disabled={!on} loading={busy} onPress={accept} />
+        <Button label="Zustimmen und weiter" why="Setze zuerst den Haken." disabled={!on} loading={busy} onPress={accept} />
         <LinkBtn label="Abmelden" color={C.muted} onPress={() => void logout()} />
       </ScrollView>
     </View>

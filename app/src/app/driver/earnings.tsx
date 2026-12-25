@@ -72,7 +72,7 @@ function PayMethodsCard({ value }: { value: PayMethod[] }) {
     {(Object.keys(PAY_METHODS) as PayMethod[]).map(k => <Check key={k} label={PAY_METHODS[k]} on={on.includes(k)} onPress={() => setPick(on.includes(k) ? on.filter(x => x !== k) : [...on, k])} />)}
     {(on.includes('paypal') || on.includes('transfer')) && <T size={13} color={C.muted}>Zeig dem Kunden deine Zahlungsdaten erst bei der Übergabe und warte, bis das Geld da ist.</T>}
     <ErrorText>{error}</ErrorText>
-    {changed && <Button label="Speichern" disabled={!on.length} loading={busy} onPress={async () => { if (await run(() => api('PUT', '/driver/pay-methods', { methods: on }), { title: 'Gespeichert' })) setPick(null); }} />}
+    {changed && <Button label="Speichern" why="Wähle mindestens eine Zahlungsart." disabled={!on.length} loading={busy} onPress={async () => { if (await run(() => api('PUT', '/driver/pay-methods', { methods: on }), { title: 'Gespeichert' })) setPick(null); }} />}
   </Card>;
 }
 
@@ -236,7 +236,7 @@ export default function EarningsScreen() {
       {!!doneClaims.length && <Info tone="grey">{`Erledigte Rückforderungen: ${doneClaims.map(c => `${c.title} (${money(c.amount)}, ${c.statusLabel})`).join(' · ')}`}</Info>}
       <Info>{!viaPlatform ? `Gesamt verdient: ${money(e.totalEarned)}. Das Geld bekommst du direkt vom Kunden, BringMove zahlt nichts aus.` : `Gesamt verdient: ${money(e.totalEarned)}. Verdienst aus Lieferfahrten mit offener Klärung wird erst nach Abschluss des Falls freigegeben. Erstattet BringMove einem Kunden Geld, bleibt dein Verdienst unverändert – außer unser Team stellt nach Prüfung fest, dass du verantwortlich bist. Dann wirst du vorher informiert, kannst Stellung nehmen und Belege einreichen, und gegen die Entscheidung widersprechen.`}</Info>
 
-      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
+      <Sheet visible={!!dispute} onClose={() => setDispute(null)} title={disputeKind === 'objection' ? 'Widersprechen' : 'Stellung nehmen'} actions={<><Button label={disputeKind === 'objection' ? 'Widerspruch senden' : 'Stellungnahme senden'} loading={act.busy} why="Schreib mindestens 10 Zeichen." disabled={text.trim().length < 10 || uploading} onPress={sendDispute} /><Button label="Abbrechen" kind="link" onPress={() => setDispute(null)} /></>}>
         <T>{disputeKind === 'objection' ? 'Schreib, warum du mit der Entscheidung nicht einverstanden bist (mind. 10 Zeichen). Der Fall wird dann erneut geprüft.' : 'Schreib, was passiert ist (mind. 10 Zeichen). Unser Team entscheidet erst danach.'}</T>
         <Field label={disputeKind === 'objection' ? 'Dein Widerspruch' : 'Deine Stellungnahme'} value={text} onChangeText={setText} multiline />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -332,7 +332,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   return (
     <Screen key={step} errorTick={errorTick} header={<HeaderSub title={edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label={label} onPress={next} loading={busy} done={done} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
+        <Button label={label} onPress={next} loading={busy} done={done} arrow={step < 4 && !netErr} why={listing && !tooMuch ? 'Setze zuerst den Haken oben.' : null} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}

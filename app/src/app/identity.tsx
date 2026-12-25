@@ -23,7 +23,7 @@ export default function Identity() {
     setPics([null, null]); await refreshAll(); showToast({ title: 'Ausweis eingereicht', text: 'Wir prüfen ihn und melden uns bei dir.' }); router.back();
   };
   return (
-    <Screen header={header} footer={<><ErrorText>{error}</ErrorText><Button label="Einreichen" disabled={!pics.every(Boolean)} loading={busy} onPress={send} /></>}>
+    <Screen header={header} footer={<><ErrorText>{error}</ErrorText><Button label="Einreichen" why="Es fehlen noch Fotos." disabled={!pics.every(Boolean)} loading={busy} onPress={send} /></>}>
       <T size={16}>Bitte fotografiere deinen Ausweis von beiden Seiten. Neue Buchungen gehen danach weiter, laufende Aufträge sind nicht betroffen.</T>
       <T><T w="semibold" color={C.navy}>Grund: </T>{me.identityRequest.reason}</T>
       {me.identityStatus === 'rejected' && <Info icon="alert">Der Ausweis konnte nicht bestätigt werden. Bitte fotografiere ihn noch einmal, gut lesbar und ohne Spiegelung.</Info>}

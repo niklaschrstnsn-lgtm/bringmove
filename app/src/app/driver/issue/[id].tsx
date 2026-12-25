@@ -29,7 +29,7 @@ export default function IssueScreen() {
     if (r) router.replace('/driver/ride');
   };
   return (
-    <Screen header={<HeaderSub title={stage === 'pickup' ? 'Abholung nicht möglich' : 'Übergabe nicht möglich'} />} footer={<Button label="Problem melden" kind="danger" disabled={!ok} loading={busy} onPress={submit} />}>
+    <Screen header={<HeaderSub title={stage === 'pickup' ? 'Abholung nicht möglich' : 'Übergabe nicht möglich'} />} footer={<Button label="Problem melden" kind="danger" why={!reason ? 'Wähle zuerst einen Grund.' : 'Beschreib das Problem kurz.'} disabled={!ok} loading={busy} onPress={submit} />}>
       <T size={16}>{stage === 'pickup' ? 'Was ist passiert? Der Kunde kann dann einen neuen Termin wählen oder kostenlos stornieren.' : 'Was ist passiert? Der Kunde vereinbart einen neuen Liefertermin. Bewahre den Gegenstand bis dahin sicher auf.'}</T>
       <View style={{ gap: 8 }}>{REASONS[stage].map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>
       <Field icon="doc" label={reason === 'other' ? 'Beschreibung (Pflicht)' : 'Beschreibung (optional)'} value={note} onChangeText={setNote} multiline placeholder="z. B. 15 Minuten gewartet, zweimal geklingelt" />

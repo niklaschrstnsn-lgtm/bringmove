@@ -40,7 +40,7 @@ function MarketLocation() {
   return (
     <Screen header={<HeaderSub title="Standort & Umkreis" />}
       footer={<View style={{ gap: 2 }}>
-        <Button label="Anwenden" onPress={apply} disabled={!!zip && !info?.known} />
+        <Button label="Anwenden" onPress={apply} why="Diese Postleitzahl kennen wir nicht." disabled={!!zip && !info?.known} />
         <LinkBtn label="Überall suchen" size={14.5} color={C.muted} onPress={everywhere} />
       </View>}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 52, borderRadius: 13, backgroundColor: C.soft }}>

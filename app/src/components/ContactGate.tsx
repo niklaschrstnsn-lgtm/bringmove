@@ -74,7 +74,7 @@ function ChangeEmail() {
     <View style={{ gap: 10 }}>
       <Field icon="mail" label="Neue E-Mail-Adresse" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <ErrorText>{error}</ErrorText>
-      <Button label="Ändern und Link senden" kind="outline" loading={busy} disabled={!email.trim()} onPress={async () => { if (await run(() => api('PATCH', '/me', { email: email.trim() }))) { setOn(false); setEmail(''); } }} />
+      <Button label="Ändern und Link senden" kind="outline" loading={busy} why="Gib deine neue E-Mail-Adresse ein." disabled={!email.trim()} onPress={async () => { if (await run(() => api('PATCH', '/me', { email: email.trim() }))) { setOn(false); setEmail(''); } }} />
     </View>
   );
 }

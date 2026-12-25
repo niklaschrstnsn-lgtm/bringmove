@@ -1,7 +1,7 @@
 /* Direkt bezahlen (backend/src/directpay.ts, docs/DIREKT_BEZAHLEN.md): Kunde zahlt den Kurier selbst, keine Gebühren.
  * Die Abo-Bestellung per Überweisung prüft laeden.spec.ts. DIREKT_SHOTS=<Ordner> speichert Bilder. */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline, orders } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline, orders, arrive } from './helpers';
 
 const text = (page: Page, t: string | RegExp) => page.getByText(t).filter({ visible: true }).first();
 const shot = async (page: Page, name: string) => { if (process.env.DIREKT_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.DIREKT_SHOTS}/${name}.png` }); } };
@@ -61,10 +61,10 @@ test('Direkt bezahlen: Kunde sieht nur den Lieferpreis, Kurier bestätigt das Ge
 
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
-  await btn(page, 'Ich bin am Abholort').click();
+  await arrive(page, 'Ich bin am Abholort');
   await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen
   await handover(page, pickup, 'Abholung bestätigen');
-  await btn(page, 'Ich bin am Lieferort').click();
+  await arrive(page, 'Ich bin am Lieferort');
   await expect(text(page, /Lass dir zuerst .* geben \(Bar oder PayPal\)/)).toBeVisible();
   await back(page); await logout(page);
 

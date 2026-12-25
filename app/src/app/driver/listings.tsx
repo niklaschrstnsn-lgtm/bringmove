@@ -18,7 +18,7 @@ export default function MyListings() {
   const active = q.data?.filter(l => l.active).length ?? 0;
   return (
     <Screen header={<HeaderSub title="Meine Angebote" />} onRefresh={() => q.refetch()} refreshing={q.isRefetching}
-      footer={verified && !priv ? <Button label="Neues Angebot" disabled={active >= 5} onPress={() => router.push('/driver/listing')} /> : undefined}>
+      footer={verified && !priv ? <Button label="Neues Angebot" why="Mehr als 5 Angebote gleichzeitig gehen nicht." disabled={active >= 5} onPress={() => router.push('/driver/listing')} /> : undefined}>
       <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>Festpreis-Angebote</T>
         <T size={16}>Biete dich zu einem festen Preis an, mit dem Auto, dem Rad oder zu Fuß. Kunden buchen dich direkt oder schreiben dich vorher an. Du bestätigst jede Buchung selbst.</T></View>
       {priv && <Info>Festpreis-Angebote gibt es nur für gewerbliche Kuriere. Als privater Kurier gibst du Angebote zu einzelnen Aufträgen ab.</Info>}
