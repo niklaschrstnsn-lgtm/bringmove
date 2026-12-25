@@ -28,21 +28,24 @@ const KLANG = {
 const wischer = (...z) => z.map(t => [t - .31, 'wisch', -17, 'zug']);
 const code = zeiten => zeiten.map((t, i) => [t, 'taste', -21, .15, [C6, E6, G6, C6, E6, C7][i]]); // sechs Ziffern
 const PLAN = { vorstellung: [...wischer(3.75, 9.95, 17.4, 22.55, 29, 34.25, 42.9, 50.8, 57.65),
-  [3.9, 'klingel', -26, .1], [8.6, 'gut', -25, .3],                                                                                       // Fahrrad, gebracht
-  [10.33, 'tippen', -19, 0], [11.79, 'tippen', -20, 0], [12.84, 'tippen', -20, 0], [13.3, 'tippen', -20, .1],                              // Anfrage: Was, Wo, Wann
-  [14.69, 'tippen', -19, -.3], [14.95, 'plopp', -22, -.3, C6], [15.98, 'tippen', -20, 0], [16.25, 'plopp', -22, 0, E6],                    // Foto, Link
-  [17.8, 'hinweis', -24, -.3], [18.4, 'hinweis', -25, .3], [19.9, 'tippen', -19, 0], [21.09, 'tippen', -20, -.2], [21.46, 'tippen', -19, 0], [21.75, 'gut', -24, 0, E6], // Angebote, gebucht
-  ...code([24.53, 24.72, 24.91, 25.1, 25.3, 25.49]), [25.85, 'gut', -25, 0, G6], [28.13, 'kamera', -17, 0], [28.42, 'gut', -26, -.2, E6], // Code, Foto
-  [29.5, 'hinweis', -25, 0], [36.42, 'aufsetzen', -17, 0], [36.45, 'gut', -26, 0, C6],                                                     // Karte, 0 €
-  [45.2, 'plopp', -23, 0, C6], [48, 'hinweis', -25, 0], [53.6, 'klingel', -26, .1],                                                        // einfache Ansicht, Sprechen, Fahrrad
-  [55.88, 'taste', -21, 0, C6], [56.05, 'taste', -21, 0, E6], [56.7, 'tippen', -19, 0], [56.95, 'gut', -25, 0, G6],                        // Preis
-  [57.95, 'tuerglocke', -25, .3], [60.6, 'plopp', -23, 0, G5], [65, 'schimmer', -25, 0], [69, 'flug', -25, 0]],                            // Laden, Seite, Schluss
+  [2.05, 'aufsetzen', -19, 0], [2.4, 'plopp', -21, .4, G5], [3.9, 'klingel', -26, .1], [8.6, 'gut', -25, .3],                               // Sofa, Fragezeichen, Fahrrad, gebracht
+  [10.33, 'tippen', -19, 0], [11.79, 'tippen', -20, 0], [12.5, 'plopp', -22, -.4, C6], [12.85, 'plopp', -22, .4, E6], [13.3, 'plopp', -22, -.4, G6], // Anfrage: Was, Wo, Wann
+  [14.6, 'plopp', -22, -.4, C6], [14.8, 'plopp', -22, 0, E6], [15, 'plopp', -22, .4, G6], [15.75, 'flug', -25, 0], [16, 'tippen', -19, 0], // Fotos, Link
+  [17.6, 'plopp', -22, .2, C6], [17.92, 'plopp', -22, .2, E6], [18.24, 'plopp', -22, .2, G6], [19, 'gut', -25, .2, E6],                    // Angebote
+  [20.35, 'tippen', -20, 0], [20.7, 'tippen', -20, 0], [21.1, 'gut', -24, 0, C6],                                                          // Preis vor dem Buchen
+  ...code([24.53, 24.72, 24.91, 25.1, 25.3, 25.49]), [25.85, 'gut', -25, 0, G6], [27.7, 'kamera', -17, 0], [28, 'gut', -26, -.3, E6], // Code, Foto
+  [29.5, 'hinweis', -25, 0], [33.75, 'gut', -26, .3, G5], [36.42, 'aufsetzen', -17, 0], [36.45, 'gut', -26, 0, C6],                        // Karte, 0 €
+  [38.8, 'flug', -24, -.5], [39.05, 'aufsetzen', -21, 0], [39.6, 'flug', -24, .5], [40.5, 'flug', -24, 0],                                 // Sofa, Waschmaschine, Handy
+  [46, 'plopp', -23, -.4, C6], [46.6, 'plopp', -23, .4, E6], [48, 'hinweis', -25, 0], [53.6, 'klingel', -26, .1],                          // einfache Ansicht, Sprechen, Fahrrad
+  [55.65, 'taste', -21, 0, C6], [55.97, 'taste', -21, 0, E6], [56.29, 'taste', -21, 0, G6], [56.61, 'taste', -21, 0, C7],                  // Preis
+  [57.95, 'tuerglocke', -25, .3], [60.6, 'plopp', -23, 0, G5], [62.55, 'plopp', -23, 0, C6], [63.45, 'plopp', -23, 0, E6],                 // Laden, eigene Seite
+  [65, 'schimmer', -25, 0], [66.15, 'plopp', -22, 0, C6], [67.2, 'plopp', -25, -.3, E6], [67.5, 'plopp', -25, .3, G6], [67.8, 'plopp', -25, -.2, C7], [69, 'flug', -25, 0]], // Städte, Schluss
 kurier: [...wischer(5, 10.4, 14.15, 23.4, 27.3, 30.4, 38.8, 42.9),
-  [1.5, 'klingel', -26, .1], [5.6, 'hinweis', -25, 0], [7, 'tippen', -19, 0], [8.63, 'taste', -21, 0, C6], [8.8, 'taste', -21, 0, E6], [9.5, 'tippen', -19, 0], [9.75, 'gut', -25, 0, G6], // Aufträge, Preis
+  [1.5, 'klingel', -26, .1], [5.6, 'hinweis', -25, 0], [7, 'tippen', -19, 0], [8.4, 'taste', -21, 0, C6], [8.72, 'taste', -21, 0, E6], [9.04, 'taste', -21, 0, G6], [9.36, 'taste', -21, 0, C7], // Aufträge, Preis
   [10.95, 'plopp', -21, -.3, C6], [11.17, 'plopp', -21, .4, E6], [12.15, 'gut', -26, 0, E6], [12.65, 'plopp', -22, 0, G5], [13.15, 'flug', -23, -.5], // Tage, Auftrag ja und nein
   [14.55, 'plopp', -22, -.4, C6], [18.5, 'gut', -26, 0, C6], [20.15, 'plopp', -22, -.3, C6], [21.2, 'plopp', -22, -.3, E6], [22.05, 'plopp', -22, .4, G6], // Privat, Grenze, Auto, Fahrrad, zu Fuß
-  [23.8, 'plopp', -22, .4, C6], [27.8, 'hinweis', -25, 0],                                                     // Gewerbe, Navigation
-  [33.63, 'kamera', -17, 0], [33.98, 'gut', -26, -.2, E6], ...code([35.68, 35.85, 36.01, 36.18, 36.34, 36.51]), [36.85, 'gut', -25, 0, G6], // Foto, Code
+  [23.8, 'plopp', -22, .4, C6], [27.8, 'hinweis', -25, 0], [29.95, 'gut', -26, .3, G5],                                                  // Gewerbe, Karte
+  [33.2, 'kamera', -17, 0], [33.5, 'gut', -26, -.3, E6], ...code([35.68, 35.85, 36.01, 36.18, 36.34, 36.51]), [36.85, 'gut', -25, 0, G6], // Foto, Code
   [40.77, 'aufsetzen', -17, 0], [40.8, 'gut', -26, 0, C6], [43.1, 'schimmer', -25, 0]] };                                                  // 0 €, Schluss
 export function geraeusche(datei, dauer, film) {
   const n = Math.round(dauer * SR), L = new Float32Array(n), R = new Float32Array(n);

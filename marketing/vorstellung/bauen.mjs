@@ -3,7 +3,7 @@
  * Neue Stimme: Text steht in SPRECHERTEXT.md; danach die Zeiten in szenen/<film>.js und geraeusche.mjs anpassen.
  * Vorher die App aufnehmen: cd e2e && npx playwright test -c werbung.config.ts film
  * Hintergrundmusik: MUSIK=Datei.mp3 (nicht im Repo, gehört dem Eigentümer). Sie wird leiser, solange gesprochen wird.
- * Start: node marketing/vorstellung/bauen.mjs quer|hoch [--film=kurier] [--probe]   → marketing/werbevideo/export/ (nicht im Repo)
+ * Start: node marketing/vorstellung/bauen.mjs quer|hoch [--film=kurier] [--probe | --probe=21.5,63]   → marketing/werbevideo/export/ (nicht im Repo)
  * Nur den Ton der fertigen Website-Videos neu mischen, Bild unverändert: MUSIK=… node marketing/vorstellung/bauen.mjs quer|hoch --ton */
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { geraeusche } from './geraeusche.mjs';
 const { chromium } = createRequire(new URL('../../e2e/', import.meta.url))('@playwright/test');
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)), IMG = ROOT + 'website/src/assets/img/';
-const form = process.argv[2] === 'hoch' ? 'hoch' : 'quer', probe = process.argv.includes('--probe'), FPS = 30, PARTS = 4;
+const form = process.argv[2] === 'hoch' ? 'hoch' : 'quer', probe = process.argv.some(a => a.startsWith('--probe')), FPS = 30, PARTS = 4;
 const film = process.argv.find(a => a.startsWith('--film='))?.slice(7) ?? 'vorstellung', NAME = `${{ vorstellung: 'bringmove', kurier: 'kurier' }[film]}-${form}`;
 const [width, height] = form === 'hoch' ? [1080, 1920] : [1920, 1080];
 // Ton: Stimme ab 0,5 s, Geräusche auf den Schnitten (geraeusche.mjs), darunter leise die Musik (weicher Anfang und Schluss)
@@ -29,17 +29,19 @@ if (process.argv.includes('--ton')) {
   renameSync(neu, file); console.log(form, 'Ton neu', MUSIK ? 'mit Musik' : 'ohne Musik'); process.exit(0);
 }
 const OUT = ROOT + 'marketing/werbevideo/export/', TMP = `${OUT}bilder-${NAME}/`; rmSync(TMP, { recursive: true, force: true }); mkdirSync(TMP, { recursive: true }); mkdirSync(OUT + 'web/', { recursive: true });
-const CLIPS = TMP + 'clips/', AUFNAHMEN = ROOT + 'marketing/screenshots/film/', DIRS = { '/f/': ROOT + 'website/src/assets/fonts/', '/i/': IMG, '/a/': AUFNAHMEN, '/c/': CLIPS };
+const CLIPS = TMP + 'clips/', AUFNAHMEN = ROOT + 'marketing/screenshots/film/', DIRS = { '/f/': ROOT + 'website/src/assets/fonts/', '/i/': IMG, '/a/': AUFNAHMEN, '/e/': ROOT + 'marketing/vorstellung/ebenen/', '/c/': CLIPS };
 // Bilder je App-Aufnahme
 const AUF = Object.fromEntries(readdirSync(AUFNAHMEN).map(d => [d, readdirSync(AUFNAHMEN + d).filter(f => f.endsWith('.jpg')).length]));
-// Filmszenen in Einzelbilder zerlegen
-for (const f of readdirSync(ROOT + 'marketing/vorstellung/clips/').filter(x => x.endsWith('.mp4'))) { const d = CLIPS + f.slice(0, -4) + '/'; mkdirSync(d, { recursive: true }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', ROOT + 'marketing/vorstellung/clips/' + f, '-q:v', '2', d + '%03d.jpg']); }
-const srv = createServer((q, r) => { const u = q.url, d = DIRS[u.slice(0, 3)]; try { r.end(d ? readFileSync(d + u.slice(3)) : u === '/szenen.js' ? readFileSync(ROOT + `marketing/vorstellung/szenen/${film}.js`, 'utf8') + `;const AUF = ${JSON.stringify(AUF)};` : readFileSync(ROOT + 'marketing/vorstellung/film.html')); } catch { console.error('fehlt:', u); r.writeHead(404).end(); } }).listen(0);
+// Filmszenen in Einzelbilder zerlegen, dabei die Bilder zählen
+const BILDER = {};
+for (const f of readdirSync(ROOT + 'marketing/vorstellung/clips/').filter(x => x.endsWith('.mp4'))) { const d = CLIPS + f.slice(0, -4) + '/'; mkdirSync(d, { recursive: true }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', ROOT + 'marketing/vorstellung/clips/' + f, '-q:v', '2', d + '%03d.jpg']); BILDER[f.slice(0, -4)] = readdirSync(d).length; }
+const srv = createServer((q, r) => { const u = q.url, d = DIRS[u.slice(0, 3)]; try { r.end(d ? readFileSync(d + u.slice(3)) : u === '/szenen.js' ? readFileSync(ROOT + `marketing/vorstellung/szenen/${film}.js`, 'utf8') + `;const AUF = ${JSON.stringify(AUF)}, CLIPS = ${JSON.stringify(BILDER)};` : readFileSync(ROOT + 'marketing/vorstellung/film.html')); } catch { console.error('fehlt:', u); r.writeHead(404).end(); } }).listen(0);
 const url = `http://localhost:${srv.address().port}/`, br = await chromium.launch();
 const open = async () => { const p = await br.newPage({ viewport: { width, height } }); await p.goto(url, { waitUntil: 'networkidle' }); await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())])); return p; };
 const first = await open(), dauer = await first.evaluate(() => DAUER), n = Math.round(dauer * FPS);
 if (probe) { // ein Bild je Szene zum Ansehen
-  const mids = await first.evaluate(() => S.map((s, i) => (i ? s[0] : 0) + VOR + Math.min(1.3, (s.bis - s[0]) * .75)));
+  const zeiten = process.argv.find(a => a.startsWith('--probe='))?.slice(8).split(',').map(z => +z + .5);
+  const mids = zeiten ?? await first.evaluate(() => S.map((s, i) => (i ? s[0] : 0) + VOR + Math.min(1.3, (s.bis - s[0]) * .75)));
   for (const [i, t] of mids.entries()) { await first.evaluate(x => seek(x), t); await first.screenshot({ path: `${TMP}p${String(i).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 88 }); }
 } else {
   await first.close();

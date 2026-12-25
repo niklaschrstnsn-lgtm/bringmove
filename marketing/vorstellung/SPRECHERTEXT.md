@@ -36,10 +36,12 @@ Der Hinweis auf die Versicherung steht nicht mehr im Film (Wunsch des Eigentüme
 
 Ändert sich die Grenze für Private, die Art der Bezahlung oder der Abzug, stimmt der Film nicht mehr und muss neu gebaut werden.
 
-## Filmszenen
-Beide Filme zeigen nur noch Bewegtbild: Filmszenen und Aufnahmen der laufenden App, keine Fotos und keine festen App-Bilder.
+## Bildsprache
+Filmszenen und animierte Folien im Wechsel, keine stehenden Fotos. Das Handy ist nur selten im Bild (Wunsch des Eigentümers, 25.12.2026): In der Vorstellung bei Anfrage, Code und einfacher Ansicht, im Kurier-Film bei Aufträgen und Code. Ganz nah ist nur das Eingeben des Codes, sonst ist das ganze Handy zu sehen.
+Folien in `film.html`: Sofa mit Fragezeichen, Fotos und Link, Angebote, Preis vor dem Buchen, Karte (vereinfacht), 0 €, Sofa/Waschmaschine/Handy, Sprechen, eigener Preis, Geschäftsseite, Städte, Woche, Auswahl, Grenze. Namen, Preise und Zeiten darauf sind erfunden und als Beispiel gekennzeichnet. Die freigestellten Gegenstände liegen in `ebenen/`.
 
-Die 15 Szenen in `clips/` sind mit ElevenLabs erzeugt (6 Sekunden, ohne Ton). Alle Personen sind erfunden, im Film steht „Symbolbild“.
+## Filmszenen
+Die 14 Szenen in `clips/` sind mit ElevenLabs erzeugt (6 Sekunden, ohne Ton). Alle Personen sind erfunden, im Film steht „Symbolbild“.
 
 | Szenen | Modell | Startbild |
 |---|---|---|
@@ -48,15 +50,14 @@ Die 15 Szenen in `clips/` sind mit ElevenLabs erzeugt (6 Sekunden, ohne Ton). Al
 | `fahrrad` | LTX 2 Fast | keins, nur Beschreibung |
 | `laden`, `baeckerei` | Veo 3.1 Lite | Branchenbilder `flowers.webp`, `bakery.webp` |
 | `haustuer`, `fotografieren`, `flur`, `strasse` | Veo 3.1 Lite | Fotos der Website `uebergabe-code`, `nachttisch-kombi`, `sachen-flur`, `fahrzeuge` |
-| `navigation` | Veo 3.1 Lite | keins, nur Beschreibung |
 
-Nicht jede Sekunde ist brauchbar: bei `haustuer` nur bis 1,6 s (danach wechselt der Bildschirm), bei `flur` nur 1,5 bis 3,3 s. In `navigation` ist die Uhrzeit unkenntlich gemacht, sie war unsinnig. Am Steuer fasst im Film niemand das Handy an.
+Nicht jede Sekunde ist brauchbar: bei `haustuer` nur bis 1,6 s (danach wechselt der Bildschirm), bei `flur` nur 1,5 bis 3,3 s.
 
 ## App-Aufnahmen
-`e2e/werbung/film.spec.ts` bedient die Browser-Demo mit erfundenen Beispieldaten und nimmt jeden Ablauf Bild für Bild auf (25 Bilder je Sekunde, `marketing/screenshots/film/<name>/`, nicht im Repo): Aufträge, Preis, Anfrage, Foto und Link, Angebote, Buchen, Navigation, Code, Foto bei der Abholung, Live-Karte, einfache Ansicht, Gespräch und die Testseite „Blumenhaus Müller“.
-`cd e2e && npx playwright test -c werbung.config.ts film` (einzelne: `NUR=code,foto`)
+`e2e/werbung/film.spec.ts` bedient die Browser-Demo mit erfundenen Beispieldaten und nimmt jeden Ablauf Bild für Bild auf (25 Bilder je Sekunde, `marketing/screenshots/film/<name>/`, nicht im Repo): Aufträge, Preis, Anfrage, Foto und Link, Angebote, Buchen, Navigation, Code, Foto bei der Abholung, Live-Karte, einfache Ansicht, Gespräch und die Testseite „Blumenhaus Müller“. Im Film verwendet werden davon `anfrage`, `auftraege`, `code` und `einfach`.
+`cd e2e && npx playwright test -c werbung.config.ts film` (einzelne: `NUR=code,einfach`)
 
-Echt ist alles, was die App zeigt. Nachgebaut sind Teile des Handys: Zifferntasten, Kamerasucher (Ausschnitt aus `einladen`) und das Mikrofon. Der Standort auf der Karte ist vorgegeben und folgt echten Straßen in Darmstadt. Karte © OpenStreetMap-Mitwirkende, das steht auch im Film.
+Echt ist alles, was die App zeigt. Nachgebaut sind Teile des Handys: Zifferntasten, Kamerasucher (Ausschnitt aus `einladen`) und das Mikrofon.
 
 ## Geräusche
 Wischen, Tippen, Kamera, Glocken und Klingel entstehen im Code (`geraeusche.mjs`), ohne fremde Aufnahmen. Die Zeiten stehen dort und müssen zum Schnitt in `szenen/<film>.js` passen.
