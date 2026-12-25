@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
+import { FadeIn } from '@/components/anim';
+import { LogoDraw, WaitBar } from '@/components/Searching';
 import { PushCard } from '@/components/PushCard';
 import { CancelSheet } from '@/components/CancelSheet';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Avatar, Button, Card, Empty, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
+import { Avatar, Button, Card, HeaderSub, Icon, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Thumb } from '@/components/ui';
 import { C, R } from '@/lib/theme';
 import { Glyph, IconFill } from '@/components/Icon';
 import { CHECKED_TEXT, payMethodText, useFees } from '@/lib/fees';
@@ -44,11 +46,11 @@ export default function Offers() {
       <View style={{ gap: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>{([['cal', 'Termin', order.window.label], ['pin', 'Abholung', order.pickup.district], ['flag', 'Lieferung', order.drop.district]] as const).map(([icon, l, v]) =>
         <View key={l} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glyph name={icon} size={20} /><T size={15} color={C.navySoft} style={{ width: 82 }}>{l}</T><T size={15} color={C.navy} style={{ flex: 1 }}>{v}</T></View>)}</View>
       {order.status !== 'open' ? <Info>Für diese Anfrage wurde bereits ein Angebot angenommen.</Info>
-        : !list.length ? <><Empty icon="users" title="Noch keine Angebote" text={'Kuriere in deiner Nähe wurden informiert.\nNeue Angebote erscheinen hier.'} /><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Kurier ein Angebot macht." /></>
+        : !list.length ? <><View style={{ paddingTop: 34, paddingBottom: 22 }}><LogoDraw width={200} loop /></View><View style={{ gap: 10 }}><T accessibilityRole="header" w="bold" size={18} color={C.navy} center>Warten auf Angebote</T><WaitBar label="Warten auf Angebote" /><T center color={C.navySoft}>Deine Anfrage ist online. Neue Angebote erscheinen hier von selbst.</T></View><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Kurier ein Angebot macht." /></>
         : <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={17} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
           {list.map((f, i) => (
-            <Card key={f.id} style={{ overflow: 'hidden', borderColor: C.lineStrong }}>
+            <FadeIn key={f.id} delay={Math.min(i, 5) * 90}><Card style={{ overflow: 'hidden', borderColor: C.lineStrong }}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft }}>
                 <Glyph name={MODE_ICON[f.mode ?? 'car']} size={36} />
                 <View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>{vehicleText(f.driver, f.mode)}</T>{i === 0 && list.length > 1 && <T w="semibold" size={13} color={C.green}>Günstigstes Angebot</T>}</View>
@@ -69,7 +71,7 @@ export default function Offers() {
               {f.helpers < f.requestedHelpers && <Info tone="grey" icon="alert">{f.helpers ? `Nur ${f.helpers} statt ${f.requestedHelpers} gewünschter Helfer.` : `Ohne Helfer – du hattest ${f.requestedHelpers} gewünscht.`}</Info>}
               <Button label="Angebot wählen" onPress={() => setPick(f)} />
               </View>
-            </Card>
+            </Card></FadeIn>
           ))}
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', padding: 14, borderRadius: R.card, backgroundColor: '#EDEEF3' }}><IconFill name="shield" size={32} color={C.greenDot} /><View style={{ flex: 1 }}><T w="semibold" size={15} color={C.navy}>Sicher & transparent</T><T size={14} color={C.navySoft}>Fotos, Codes und Bewertungen</T></View></View>
           <Info>{fees.direct ? `Das sind die Preise, die Kuriere selbst festlegen. Du zahlst sie direkt an den Kurier, dazu kommen keine Gebühren. ${CHECKED_TEXT}` : `Das sind die Lieferpreise, die Kuriere selbst festlegen. Dazu kommen einmalig ${money(fees.serviceFee)} Servicegebühr. Du zahlst beides zusammen über BringMove. ${CHECKED_TEXT}`}</Info>

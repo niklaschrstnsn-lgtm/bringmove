@@ -490,7 +490,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (b.listingId) requireVerifiedContact(a.userId, 'zu buchen');
     const o = O.createOrder(a, b);
     if (pid) linkTransport(pid, o.id, slotEnd(o.win_date, o.win_slot));
-    return O.orderView(O.getOrder(o.id)!, a);
+    return { ...O.orderView(O.getOrder(o.id)!, a), ...(o.notified === undefined ? {} : { notified: o.notified }) };
   });
   app.get('/api/orders', async req => {
     const a = requireAuth(req, 'customer'); O.expireOrders();
