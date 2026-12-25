@@ -14,6 +14,7 @@ import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
 import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, queryClient, useSession, useNotificationToasts } from '@/lib/session';
 import { Intro, introNeeded } from '@/components/Intro';
+import { DeskBar } from '@/components/DeskBar';
 import { ContactGate } from '@/components/ContactGate';
 import { LivePopups } from '@/components/LivePopups';
 import { ShopDoor } from '@/components/ShopDoor';
@@ -38,11 +39,15 @@ function Root() {
   useEffect(() => { if (loaded && !intro) SplashScreen.hideAsync().catch(() => {}); }, [loaded, intro]); // ohne Intro blendet sonst niemand das Startbild aus
   if (!loaded) return null; // natives Startbild bleibt sichtbar
   return <Fragment key={look}>
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
-    {!intro && <LivePopups />}
-    <ContactGate />
-    <TermsGate />
-    <ShopDoor />
+    <DeskBar />
+    {/* eigener Kasten, damit die Leiste am Computer auch über den Sperrseiten stehen bleibt */}
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+      {!intro && <LivePopups />}
+      <ContactGate />
+      <TermsGate />
+      <ShopDoor />
+    </View>
     {intro && <Intro onDone={done} />}
     <StatusBar style={intro ? 'light' : 'dark'} />
   </Fragment>;

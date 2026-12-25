@@ -11,6 +11,8 @@ import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
 import { leaveToSite, shopDoor } from '@/lib/door';
+import { useDesk } from '@/lib/desk';
+import { DeskExample, DeskSplit } from '@/components/DeskBar';
 import { C, easy } from '@/lib/theme';
 import { publishDraft, type Req } from '@/lib/draft';
 
@@ -32,7 +34,7 @@ export default function Login() {
 const BG = require('@/assets/images/brand/start-bg.jpg');
 /** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
 function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; ziel?: string }) {
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), desk = useDesk();
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   async function submit() {
@@ -68,6 +70,18 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
       router.replace('/customer');
     }
   }
+  const form = <>
+    <SocialButtons onGoogle={withGoogle} onApple={withApple} onError={setErr} />
+    <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+    <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
+    <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>
+    <ErrorText>{err}</ErrorText>
+    <Button label="Anmelden" onPress={submit} loading={busy} disabled={!email || !pw} />
+    {/* Registrieren steht auf der Startseite; nur wer gerade eine Anfrage als Gast abschickt, braucht den Weg hier, sonst ginge die wartende Anfrage verloren */}
+    {(shopDoor || desk) && <LinkBtn label="Noch kein Konto? Geschäft registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'shop', ziel: ziel ?? 'webseite' } })} />}
+  </>;
+  if (desk) return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: '#F6F8FD' }}><DeskSplit title="Schön, dass du wieder da bist!" text="Melde dich mit dem Konto deines Geschäfts an. Danach bearbeitest du deine Seite und siehst, wie viele Leute sie besuchen."
+    image={<DeskExample />}><T w="bold" size={22} color={C.navy}>Als Geschäft anmelden</T>{form}<LinkBtn label="Hilfe & Support" size={14} color={C.muted} onPress={() => router.push('/help')} /></DeskSplit></ScrollView>;
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
@@ -85,14 +99,7 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
           </View>
         </View>
         <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
-          <SocialButtons onGoogle={withGoogle} onApple={withApple} onError={setErr} />
-          <Field icon="mail" label="E-Mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-          <Field icon="lock" label="Passwort" value={pw} onChangeText={setPw} secure autoCapitalize="none" />
-          <View style={{ alignSelf: 'flex-end', marginTop: -6 }}><LinkBtn label="Passwort vergessen?" size={14} onPress={() => router.push({ pathname: '/forgot', params: { email: email.trim() } })} /></View>
-          <ErrorText>{err}</ErrorText>
-          <Button label="Anmelden" onPress={submit} loading={busy} disabled={!email || !pw} />
-          {/* Registrieren steht auf der Startseite; nur wer gerade eine Anfrage als Gast abschickt, braucht den Weg hier, sonst ginge die wartende Anfrage verloren */}
-          {shopDoor && <LinkBtn label="Noch kein Konto? Geschäft registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'shop', ziel: ziel ?? 'webseite' } })} />}
+          {form}
           {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
           <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'center' }}><T w="semibold" size={15} color={C.blue} style={{ textDecorationLine: 'underline' }}>Hilfe & Support</T></Pressable>
           {isDemo() && <DemoReset />}

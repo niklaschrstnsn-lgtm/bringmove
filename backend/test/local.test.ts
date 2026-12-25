@@ -13,6 +13,7 @@ const { all, one, run, now } = await import('../src/db.ts');
 const { config } = await import('../src/config.ts');
 const { createStaff } = await import('../src/staff.ts');
 const { localExport, slugify, sourceOf } = await import('../src/local.ts');
+const { cockpit } = await import('../src/cockpit.ts');
 const { exportUserData } = await import('../src/privacy.ts');
 const { BRANCHES, PALETTES, SECTIONS, TOPICS, iconFor, orderOf } = await import('../src/localdesign.ts');
 const { ICONS } = await import('../src/localicons.ts');
@@ -44,7 +45,7 @@ const full = (d: any, name: string, extra: any = {}) => ({ ...d, name, about: { 
 async function site(name: string, { branch = 'flowers', zip = '64283', extra = {}, go = true }: { branch?: string; zip?: string; extra?: any; go?: boolean } = {}) {
   const o = await user(), c = await call('POST', '/local/mine', o.token, { branch, name, zip }); assert.equal(c.status, 200, JSON.stringify(c.body));
   const p = await put(o.token, full(c.body.site.draft, name, extra)); assert.equal(p.status, 200, JSON.stringify(p.body)); assert.deepEqual(p.body.site.missing, []);
-  if (go) { assert.equal((await publish(o.token)).body.site.status, 'review'); const ok = await review(o.id, true); assert.equal(ok.status, 200); }
+  if (go) { assert.equal((await publish(o.token)).body.site.status, 'review'); assert.ok(waitingInCockpit() > 0, 'Cockpit zeigt die wartende Seite'); const ok = await review(o.id, true); assert.equal(ok.status, 200); }
   const s = await mine(o.token); return { ...o, sid: one('SELECT id FROM local_sites WHERE owner_id = ?', o.id)!.id as string, slug: s.url?.split('/').pop() as string, s };
 }
 createStaff({ email: 'local-admin@test.de', password: 'Moderation!Test1', firstName: 'Ada', lastName: 'Test', role: 'admin' });
@@ -52,6 +53,8 @@ createStaff({ email: 'local-support@test.de', password: 'Moderation!Test1', firs
 const login = async (email: string) => (await call('POST', '/staff/login', undefined, { email, password: 'Moderation!Test1' })).body.token as string;
 const admin = await login('local-admin@test.de'), support = await login('local-support@test.de');
 const review = (uid: string, ok: boolean, reason?: string, t = admin) => call('POST', `/staff/local/${one('SELECT id FROM local_sites WHERE owner_id = ?', uid)!.id}/review`, t, { ok, reason });
+
+const waitingInCockpit = () => cockpit(['market.read']).todo.find(t => t.href === '#/market/sites')?.n ?? 0;
 
 test('Gestaltung: Farben sind gut lesbar, Vorlagen sind vollständig', () => {
   const lum = (h: string) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };

@@ -9,15 +9,16 @@ import { openLegal, useTermsLive } from '@/lib/legal';
 import { refreshAll, useMe } from '@/lib/session';
 import { shopsLive } from '@/lib/shops';
 import { localLive } from '@/lib/local';
+import { useDesk } from '@/lib/desk';
 
 const STATE = { pending: 'In Prüfung', approved: 'Freigegeben', rejected: 'Bitte korrigieren' };
 const Head = ({ children }: { children: string }) => <T w="bold" size={17} color={C.navy} accessibilityRole="header" style={{ marginTop: 6, marginBottom: -4 }}>{children}</T>;
 
 export default function ShopAccount() {
-  const me = useMe(), live = shopsLive(), q = useMyShop(live), d = q.data, termsLive = useTermsLive();
+  const desk = useDesk(), me = useMe(), live = shopsLive(), q = useMyShop(live), d = q.data, termsLive = useTermsLive();
   const go = (p: string) => () => router.push(p as any);
   return (
-    <Screen header={<HeaderTitle title="Mein Laden" right={<Bell />} />} onRefresh={refreshAll} refreshing={q.isRefetching}>
+    <Screen header={<HeaderTitle title={desk ? 'Konto' : 'Mein Laden'} right={<Bell />} />} onRefresh={refreshAll} refreshing={q.isRefetching}>
       <ContactCheck me={me} what="deinen Laden zu zeigen" />
       <List>
         {live && <Row icon="store" label={d && !d.shop ? 'Laden anlegen' : 'Profil und Öffnungszeiten'} onPress={go('/shop/profile')} />}

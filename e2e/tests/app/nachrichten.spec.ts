@@ -34,7 +34,7 @@ test('Neue Nachricht: Ton, ein Zähler, Chat mit Tagen, kein doppeltes Senden, T
   await page.getByText('Nachrichten', { exact: true }).filter({ visible: true }).last().click();
   // Begrüßung des Supports + zwei neue
   await expect(page.getByLabel('3 ungelesen').filter({ visible: true })).toBeVisible();
-  await btn(page, /BringMove Support/).click();
+  await btn(page, /^BringMove Support/).click();
   await expect(page.getByText('Gestern', { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Heute', { exact: true }).filter({ visible: true })).toBeVisible();
 
@@ -74,4 +74,24 @@ test('Neue Nachricht: Ton, ein Zähler, Chat mit Tagen, kein doppeltes Senden, T
   await sound.click();
   await expect.poll(() => tones(page)).toBeGreaterThan(off);
   expect(errors).toEqual([]);
+});
+
+test('Postfach: Chat und Benachrichtigungen löschen', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { contact: false });
+  await register(page, 'customer', { first: 'Lara', last: 'Leer', email: email('leer'), phone: '0151 22223333' });
+  await page.getByRole('tab', { name: /^Nachrichten/ }).filter({ visible: true }).last().click();
+  await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toBeVisible();
+  await btn(page, 'Chat löschen: BringMove Support').click();
+  await expect(page.getByText('Chat löschen?').filter({ visible: true })).toBeVisible(); await btn(page, 'Abbrechen').click(); // Abbrechen löscht nichts
+  await btn(page, 'Chat löschen: BringMove Support').click(); await btn(page, /^Chat löschen$/).click();
+  await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toHaveCount(0); await expect(page.getByText('Fragen? Schreib uns.').filter({ visible: true })).toBeVisible();
+  await supportWrites(page, 'Neue Antwort vom Team'); await expect(page.getByText('Neue Antwort vom Team').filter({ visible: true }).last()).toBeVisible();
+  await btn(page, /^BringMove Support/).click(); await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toHaveCount(0); await back(page);
+  // Benachrichtigungen: eine, dann alle
+  await page.evaluate(() => { const db = (globalThis as any).__BM_DB; for (const t of ['Erste Meldung', 'Zweite Meldung', 'Dritte Meldung']) db.run("INSERT INTO notifications (id, user_id, type, title, body, data, important, created_at) SELECT ?, id, 'hint', ?, 'Text', '{}', 0, ? FROM users WHERE role = 'customer' ORDER BY created_at DESC LIMIT 1", ['n' + t, t, Date.now()]); });
+  await page.getByRole('button', { name: /^Benachrichtigungen öffnen/ }).filter({ visible: true }).last().click();
+  await btn(page, 'Löschen: Erste Meldung').click(); await expect(page.getByText('Erste Meldung').filter({ visible: true })).toHaveCount(0); await expect(page.getByText('Zweite Meldung').filter({ visible: true }).last()).toBeVisible();
+  await btn(page, 'Alle löschen').click(); await expect(page.getByText('Alle Benachrichtigungen löschen?').filter({ visible: true })).toBeVisible(); await btn(page, 'Alle löschen').click();
+  await expect(page.getByText('Keine Benachrichtigungen').filter({ visible: true }).last()).toBeVisible(); expect(errors).toEqual([]);
 });

@@ -865,6 +865,10 @@ export const MIGRATIONS: Migration[] = [
       campus('tu-darmstadt', 'TU Darmstadt', 10); campus('hochschule-darmstadt', 'Hochschule Darmstadt', 11); campus('evangelische-hochschule-darmstadt', 'Evangelische Hochschule Darmstadt', 12);
     },
   },
+  { // Unterhaltung im Postfach löschen (Wunsch Eigentümer 25.12.2026): merkt nur, bis wann dieses Konto nichts mehr sieht
+    id: '2026-12-25-02-thread-hides',
+    up: db => { db.exec('CREATE TABLE thread_hides (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, thread TEXT NOT NULL, hidden_at INTEGER NOT NULL, PRIMARY KEY (user_id, thread))'); },
+  },
   {
     // Gruppen, Schritt 1 nach der Vorlage: Titelbild, Titel und Thema, Fotos, „Gefällt mir“, dazu „Zu verschenken“. Nur neue Tabellen
     id: '2026-12-25-03-group-extras',

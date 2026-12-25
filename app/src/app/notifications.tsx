@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Empty, HeaderSub, Icon, Screen, T, Thumb } from '@/components/ui';
+import { Button, Empty, HeaderSub, Icon, LinkBtn, Screen, Sheet, T, Thumb } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { LoadState } from '@/components/LoadState';
 import { C } from '@/lib/theme';
-import { linkTo, refreshAll } from '@/lib/session';
-import { get, post, type Notification } from '@/lib/api';
+import { useAction } from '@/lib/hooks';
+import { linkTo, queryClient, refreshAll } from '@/lib/session';
+import { del, get, post, type Notification } from '@/lib/api';
 import { ago } from '@/lib/format';
 
 /** Symbol je Art der Meldung; Unbekanntes bekommt die Glocke */
@@ -22,6 +24,8 @@ const URGENT = ['at_dropoff', 'delay', 'case_question', 'selfie_due'];
 /** Chat-Nachrichten stehen unter „Nachrichten“, nicht noch einmal hier */
 const isChat = (n: Notification) => n.type === 'message' && n.link?.screen === 'chat';
 
+/** Papierkorb am Ende einer Zeile (auch in screens/Messages.tsx) */
+export const TrashBtn = ({ label, onPress }: { label: string; onPress: () => void }) => <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ width: 52, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><Icon name="trash" size={20} color={C.muted} /></Pressable>;
 const Heading = ({ children }: { children: string }) => <T accessibilityRole="header" w="semibold" size={14} color={C.muted} style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 4 }}>{children}</T>;
 
 /** Benachrichtigungen (auch im Postfach) */
@@ -29,10 +33,15 @@ export function NotificationList() {
   const q = useQuery({ queryKey: ['notifications'], queryFn: () => get<Notification[]>('/notifications'), refetchInterval: 6000 });
   const list = (q.data ?? []).filter(n => !isChat(n)), unread = list.filter(n => !n.read), read = list.filter(n => n.read);
   const open = async (n: Notification) => { await post(`/notifications/${n.id}/read`).catch(() => {}); refreshAll(); linkTo(n.link); };
+  const { run, busy } = useAction(), [all, setAll] = useState(false);
+  // Sofort aus der Liste nehmen; klappt es nicht, holt das Neuladen sie zurück
+  const remove = async (n: Notification) => { queryClient.setQueryData<Notification[]>(['notifications'], l => l?.filter(x => x.id !== n.id)); await run(() => del(`/notifications/${n.id}`)); refreshAll(); };
+  const removeAll = async () => { if (await run(() => del('/notifications'), { title: 'Benachrichtigungen gelöscht' })) { queryClient.setQueryData(['notifications'], []); setAll(false); } };
   const item = (n: Notification) => {
     const orange = n.important && !n.read && URGENT.includes(n.type);
     return (
-      <Pressable key={n.id} accessibilityRole="button" onPress={() => open(n)} style={{ flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <View key={n.id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <Pressable accessibilityRole="button" onPress={() => open(n)} style={{ flex: 1, flexDirection: 'row', gap: 12, paddingVertical: 14, paddingLeft: 20 }}>
         {n.image ? <Thumb uri={n.image} size={48} radius={10} /> : <View style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: orange ? C.orangeBg : C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name={iconOf(n.type)} size={23} color={orange ? C.orange : C.navy} /></View>}
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -42,8 +51,9 @@ export function NotificationList() {
           <T raw={n.type === 'message'} size={14.5} color={n.read ? C.muted : C.ink}>{n.body}</T>
           <T size={13} color={C.muted}>{ago(n.at)}</T>
         </View>
-        {n.link && <View style={{ justifyContent: 'center' }}><Icon name="right" size={18} color={C.muted} /></View>}
       </Pressable>
+      <TrashBtn label={`Löschen: ${n.title}`} onPress={() => remove(n)} />
+      </View>
     );
   };
   return (
@@ -56,6 +66,10 @@ export function NotificationList() {
       {read.map(item)}
       {q.data && !list.length && <Empty icon="bell" title="Keine Benachrichtigungen" text="Hier erscheinen Updates zu deinen Aufträgen." />}
       {!!list.length && <T size={13} color={C.muted} center style={{ marginTop: 18, paddingHorizontal: 20 }}>Gelesene Meldungen bleiben 90 Tage sichtbar.</T>}
+      {!!list.length && <LinkBtn label="Alle löschen" size={15} color={C.red} onPress={() => setAll(true)} />}
+      <Sheet visible={all} onClose={() => setAll(false)} title="Alle Benachrichtigungen löschen?" actions={<><Button label="Alle löschen" kind="danger" loading={busy} onPress={removeAll} /><Button label="Abbrechen" kind="link" onPress={() => setAll(false)} /></>}>
+        <T>Deine Aufträge und Chats bleiben erhalten.</T>
+      </Sheet>
     </>
   );
 }
