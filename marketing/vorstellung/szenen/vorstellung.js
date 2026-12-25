@@ -1,0 +1,45 @@
+/* Vorstellungsvideo der Startseite. Bauplan für film.html, gebaut mit bauen.mjs. H = Hochformat. */
+const ENDE = 70.6, SCHLUSS = ['Jetzt auf die Warteliste', 'Start in Darmstadt, danach Stadt für Stadt'];
+/* Szenen: [Beginn, Art, Inhalt, Kamera von → nach (Zoom, x %, y %, Drehung), Bildausschnitt quer | hoch, Extra] */
+const S = [
+  [0,     'tief', 'flur',                     [1.03,2,0,0],[1.13,-3,1,0],     '20% 60%|10% 60%'],
+  [1.55,  'folie', 'gross'],
+  [3.75,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1500, rein:-1}],
+  [6.3,   'clip', 'einladen', 0, 0,           '50|48', {ab:.2}],
+  [8.1,   'clip', 'stuhl', 0, 0,              '50|60', {ab:.3,k:[[.45,'<i class="gut">✓</i>Gebracht',H ? -26 : 30,H ? -34 : -26]]}],
+  [9.95,  'app', '02-anfrage.png',            [.9,0,3,-7],[1.06,0,-1,5],      'sachen-flur-1400.webp', {tip:[[1.2,50,24]],k:[[2.5,'<i>1</i>Was?',-29,-22],[2.85,'<i>2</i>Wo?',29,-6],[3.3,'<i>3</i>Wann?',-28,12]]}],
+  [14.45, 'folie', 'fotos'],
+  [17.4,  'app', '03-angebote-lang.png',      [.95,0,2,6],[1.08,0,0,-5],      'stuhl-uebergabe-1400.webp', {scroll:[.7,2.4,-24],k:[[.6,'39 €<small>Beispiel-Angebot</small>',-29,-16],[1.1,'42 €<small>Beispiel-Angebot</small>',29,2]]}],
+  [20.0,  'app', '04-buchen.png',             [.98,0,2,-5],[1.08,0,-1,3],     'stuhl-uebergabe-1400.webp', {tip:[[1.25,50,88]],k:[[.35,'<i class="gut">✓</i>Preis vorher klar',H ? 0 : 30,H ? -43 : -12]]}],
+  [22.55, 'clip', 'abend', 0, 0,              '50|60', {ab:1.6}],
+  [24.3,  'foto', 'uebergabe-code-1400.webp', [1.04,0,0,0],[1.22,1,-3,0],     '40% 40%|42% 50%', {code:1,blitz:1.05}],
+  [26.65, 'app', '05-live.png',               [.95,0,3,-7],[1.18,0,5,4],      'darmstadt.webp', {ring:[48,30]}],
+  [29.0,  'folie', 'karte'],
+  [31.85, 'clip', 'bezahlen', 0, 0,           '50|52', {ab:1.35,schwenk:15}],
+  [34.0,  'folie', 'null'],
+  [36.4,  'folie', 'sofa'],
+  [37.2,  'folie', 'waschmaschine'],
+  [38.1,  'folie', 'handy'],
+  [38.95, 'clip', 'stuhl', 0, 0,              '50|57', {ab:2.7}],
+  [40.6,  'clip', 'senior', 0, 0,             '40|36', {ab:0}],
+  [42.6,  'app', '14-sprechen.png',           [.96,0,2,-5],[1.07,0,-1,4],     'senior', {ring:[50,31.5]}],
+  [46,    'clip', 'abend', 0, 0,              '50|50', {ab:0}],
+  [47.9,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1900}],
+  [48.7,  'clip', 'fahrrad', 0, 0,            '50|66', {ab:.3}],
+  [49.55, 'fahrt', 'fuss', 0, 0, 0,           {h:H ? .72 : 1.08, unten:H ? .03 : -.12, tempo:-260, huepf:14}],
+  [50.4,  'folie', 'preis'],
+  [52.85, 'foto', 'other.webp',               [1.05,2,0,0],[1.4,-6,1,0],      '95% 50%|80% 50%'],
+  [54.75, 'foto', 'flowers.webp',             [1.05,0,0,0],[1.18,-2,-1,.4],   '100% 60%|82% 50%'],
+  [55.9,  'app', 'geschaefte/beispiel-handy.webp',[.94,0,2,6],[1.08,0,0,-4],  'flowers.webp', {fest:1,k:[[1.15,'<i class="gut">✓</i>Fotos',-29,-18],[1.75,'<i class="gut">✓</i>Öffnungszeiten',30,-4],[2.75,'<i class="gut">✓</i>Angebote',-29,12]]}],
+  [60.15, 'l'],
+  [61.25, 'foto', 'darmstadt.webp',           [1.22,2,2,0],[1.04,-1,0,0],     '50% 50%|40% 50%', {wasser:1}],
+  [64.15, 'e'],
+];
+const WISCH = [3.75, 9.95, 17.4, 22.55, 31.85, 40.6, 46, 52.85]; // hier zieht der blaue Balken durchs Bild
+/* Untertitel: [Beginn, Ende, Text] in Zeit der Tonspur */
+const T = [[0,3.0,'Etwas Großes gekauft, aber kein Auto?'],[4.1,5.75,'Dann ist BringMove für dich da:'],[5.95,9.3,'Kuriere aus deiner Region holen es ab und bringen es zu dir.'],
+  [10.0,12.6,'So einfach geht’s: Stell deine Anfrage.'],[12.6,14.4,'Was, wo und wann.'],[14.5,16.75,'Mit Fotos oder mit dem Link zur Anzeige.'],[17.45,19.6,'Dann bekommst du Angebote von Kurieren.'],[19.85,21.9,'Den Preis siehst du, bevor du buchst.'],
+  [22.55,26.1,'Dein Kurier holt alles ab, mit Abholcode und Fotos.'],[26.7,29.1,'Auf der Karte verfolgst du die Lieferung live,'],[29.1,31.25,'sobald dein Kurier seinen Standort teilt.'],[31.8,34.0,'Bezahlt wird direkt bei der Übergabe.'],[34.0,36.05,'Für BringMove zahlst du nichts.'],
+  [36.45,38.9,'Ob Sofa, Waschmaschine oder Handy:'],[38.9,40.1,'Es kommt zu dir.'],[40.65,42.35,'Lieber sprechen statt tippen?'],[42.55,45.75,'In der einfachen Ansicht sagst du einfach, was du brauchst.'],
+  [46.1,47.65,'Du möchtest selbst Kurier werden?'],[47.95,50.15,'Mit Auto, Fahrrad oder zu Fuß.'],[50.45,52.3,'Deinen Preis legst du selbst fest.'],
+  [52.85,54.8,'Und wenn du ein Geschäft hast:'],[54.8,56.9,'Bekomm zum Start deine eigene Seite,'],[56.9,59.6,'mit Fotos, Öffnungszeiten und Angeboten.'],[61.3,63.95,'Start in Darmstadt, danach Stadt für Stadt.']];

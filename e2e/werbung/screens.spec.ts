@@ -3,7 +3,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { PASSWORD } from '../tests/app/helpers';
+import { PASSWORD, email, open, register, verifyCustomer } from '../tests/app/helpers';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const IMG = ROOT + 'website/src/assets/img/';
@@ -82,7 +82,7 @@ test('Werbe-Screenshots', async ({ page }) => {
   for (const [drv, n] of history) {
     const cust = await account(page, 'customer', ['Anna', 'Paul', 'Sophie', 'Felix', 'Marie', 'Ben'][k % 6], ['Klein', 'Wolf', 'Schäfer', 'Neumann', 'Braun', 'Krüger'][k % 6]);
     for (let i = 0; i < n; i++, k++) {
-      const o = await api(page, 'POST', '/orders', cust, { ...base, title: ['Kommode', 'Sessel', 'Waschmaschine', 'Esstisch', 'Fahrrad', 'Bücherregal'][i % 6], date: day(1 + Math.floor(i / 6)), slot: meta.slots[i % 6] });
+      const o = await api(page, 'POST', '/orders', cust, { ...base, title: ['Kommode', 'Sessel', 'Waschmaschine', 'Esstisch', 'Fahrrad', 'Bücherregal'][i % 6], date: day(0), slot: '14:00–16:00' }); // Abholung ist erst ab 60 Minuten vorher möglich, die Uhr steht auf Mittag
       await api(page, 'POST', `/orders/${o.id}/offer`, drv, { price: 30 + (i % 4) * 5 });
       const [f] = await api(page, 'GET', `/orders/${o.id}/offers`, cust);
       const c = await api(page, 'POST', `/orders/${o.id}/offers/${f.id}/accept`, cust, { withdrawalConsent: true });
@@ -101,7 +101,7 @@ test('Werbe-Screenshots', async ({ page }) => {
   await api(page, 'POST', '/notifications/read-all', lena);
   for (const [t, p] of [[jonas, 42], [tarek, 39], [mira, 45]] as const) await api(page, 'POST', `/orders/${sofa.id}/offer`, t, { price: p, helpers: 1, carryTo: 'flat' });
   // 2) Sessel: unterwegs mit Tarek (Live-Verfolgung)
-  const sessel = await api(page, 'POST', '/orders', lena, { ...base, title: 'Blauer Sessel', pickupStreet: 'Dieburger Straße 120', pickupZip: '64287', dropStreet: 'Lauteschlägerstraße 9', dropZip: '64289', date: day(3), slot: '14:00–16:00', photoIds: [await upload(page, lena, 'kategorien/k-sessel.webp')] });
+  const sessel = await api(page, 'POST', '/orders', lena, { ...base, title: 'Blauer Sessel', pickupStreet: 'Dieburger Straße 120', pickupZip: '64287', dropStreet: 'Lauteschlägerstraße 9', dropZip: '64289', date: day(0), slot: '14:00–16:00', photoIds: [await upload(page, lena, 'kategorien/k-sessel.webp')] });
   await api(page, 'POST', `/orders/${sessel.id}/offer`, tarek, { price: 25 });
   const [sf] = await api(page, 'GET', `/orders/${sessel.id}/offers`, lena);
   const sc = await api(page, 'POST', `/orders/${sessel.id}/offers/${sf.id}/accept`, lena, { withdrawalConsent: true });
@@ -117,6 +117,13 @@ test('Werbe-Screenshots', async ({ page }) => {
   for (const t of [tarek, jonas, mira]) await api(page, 'POST', '/notifications/read-all', t);
   const neu = await account(page, 'customer', 'Tim', 'Fischer');
   await api(page, 'POST', '/orders', neu, { ...base, title: 'Kommode mit 4 Schubladen', pickupStreet: 'Pallaswiesenstraße 30', pickupZip: '64293', dropStreet: 'Landgraf-Georg-Straße 4', dropZip: '64283', date: day(4), slot: '10:00–12:00', photoIds: [await upload(page, neu, 'photos/sofa-tragen-768.webp')] });
+
+  // Weitere offene Anfragen für die Kurier-Ansicht im Kurier-Video
+  for (const [title, size, pic, from, zip, to, dzip, d, slot] of [
+    ['Waschmaschine', 'L', 'kategorien/k-waschmaschine.webp', 'Kasinostraße 40', '64293', 'Heidelberger Straße 80', '64285', 2, '12:00–14:00'],
+    ['Damenfahrrad', 'M', 'kategorien/k-fahrrad.webp', 'Rheinstraße 12', '64283', 'Karlstraße 60', '64285', 3, '10:00–12:00'],
+    ['Sessel', 'M', 'kategorien/k-sessel.webp', 'Bessunger Straße 25', '64285', 'Pallaswiesenstraße 8', '64289', 5, '16:00–18:00'],
+  ] as const) await api(page, 'POST', '/orders', neu, { ...base, title, size, pickupStreet: from, pickupZip: zip, dropStreet: to, dropZip: dzip, date: day(d), slot, photoIds: [await upload(page, neu, pic)] });
 
   /* ---------- Aufnahmen: Kundin ---------- */
   await as(page, lena, '/');
@@ -159,9 +166,27 @@ test('Werbe-Screenshots', async ({ page }) => {
   await page.getByText('Aufträge', { exact: true }).filter({ visible: true }).last().click();
   await expect(page.getByText(/Kommode mit 4 Schubladen/).filter({ visible: true }).first()).toBeVisible();
   await shot(page, '11-fahrer-auftraege');
+  await page.setViewportSize({ width: 390, height: 1180 }); await shot(page, '11-kurier-auftraege-lang'); await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText('Kommode mit 4 Schubladen').filter({ visible: true }).first().click();
   await expect(page.getByText('Dein Angebot').filter({ visible: true }).first()).toBeVisible();
   await shot(page, '12-fahrer-angebot');
   await go(page, '/driver/earnings');
   await shot(page, '13-verdienst');
+});
+
+// Gespräch in der einfachen Ansicht (Vorstellungsvideo): Mikrofon und Stimme des Browsers werden nachgespielt, es hört nichts wirklich zu
+test('Sprechen', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.SpeechRecognition = w.webkitSpeechRecognition = class { start() { setTimeout(() => (this as any).onstart?.(), 20); } stop() {} abort() {} };
+    w.SpeechSynthesisUtterance = class { constructor(public text: string) {} };
+    Object.defineProperty(w, 'speechSynthesis', { value: { getVoices: () => [], cancel() {}, speak(u: any) { setTimeout(() => u.onend?.(), 40); } } });
+  });
+  await open(page);
+  await register(page, 'customer', { first: 'Gerda', last: 'Klein', email: email('gerda') }, { easy: true }); await verifyCustomer(page);
+  await page.getByRole('button', { name: 'Sprache' }).filter({ visible: true }).last().click();
+  await page.getByRole('button', { name: /Gespräch beginnen/ }).filter({ visible: true }).last().click();
+  await expect(page.getByText(/Ich höre Ihnen zu/).filter({ visible: true }).last()).toBeVisible();
+  await page.waitForTimeout(9000); // Begrüßungs-Mitteilung ist dann weg
+  await shot(page, '14-sprechen');
 });

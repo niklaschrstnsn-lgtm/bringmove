@@ -1,10 +1,10 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><title>BringMove Vorstellung</title>
-<!-- Film zur Sprecherstimme. Szenenarten:
+<!-- Filme zur Sprecherstimme. Was wann kommt, steht je Film in szenen/<film>.js. Szenenarten:
      tief  = Foto mit Tiefe (Figur -v und Hintergrund -h bewegen sich getrennt, Ordner ebenen/)
      clip  = echte Filmszene (Ordner clips/, von bauen.mjs in Einzelbilder zerlegt): Zahl vor dem Bildausschnitt = Startsekunde im Clip
      fahrt = Kamera fährt mit (Figur bleibt im Bild, Umgebung zieht vorbei)
      foto  = Foto mit Kamerafahrt · app = App-Bildschirm mit Fingertipp · folie = animierte Grafik
-     Zeiten in Sekunden der Tonspur (stimme.mp3), sie beginnt nach VOR Sekunden. Alles hängt nur an seek(t), damit jedes Einzelbild gleich herauskommt. -->
+     Zeiten in Sekunden der Tonspur (szenen/<film>.mp3), sie beginnt nach VOR Sekunden. Alles hängt nur an seek(t), damit jedes Einzelbild gleich herauskommt. -->
 <style>
 @font-face{font-family:Br;src:url(/f/bricolage.woff2);font-weight:200 800}@font-face{font-family:In;src:url(/f/instrument.woff2);font-weight:400 700}
 *{box-sizing:border-box;margin:0}html,body{width:100%;height:100%;overflow:hidden;background:#0A1230}
@@ -30,6 +30,9 @@ body{font-family:In,sans-serif;color:#fff;--u:1px}.hoch{--u:1.32px}
 .karte small{font:500 calc(22*var(--u))/1.2 In;color:#55607F;display:block}.karte i{width:calc(44*var(--u));height:calc(44*var(--u));border-radius:50%;background:#0346AE;color:#fff;display:grid;place-items:center;font:700 calc(24*var(--u))/1 In;font-style:normal;flex:none}
 .karte i.gut{background:#12805C}.preis i{width:calc(76*var(--u));height:calc(76*var(--u));font-size:calc(48*var(--u))}.preis small{font-size:calc(28*var(--u))}.foto-k{padding:calc(12*var(--u));display:block}.foto-k img{display:block;width:calc(300*var(--u));height:calc(260*var(--u));object-fit:cover;border-radius:calc(12*var(--u))}
 .riese{position:absolute;left:0;right:0;top:50%;text-align:center;font:800 calc(330*var(--u))/1 Br;letter-spacing:-.04em}
+.tag{flex-direction:column;width:204px;height:236px;padding:28px 0;justify-content:center;font-size:58px;gap:14px}.tag i{width:60px;height:60px;font-size:34px}.karte i.nein{background:#C62828}
+.auftrag{width:calc(760*var(--u));font-size:calc(46*var(--u))}.auftrag img{width:calc(150*var(--u));height:calc(130*var(--u));object-fit:cover;border-radius:calc(12*var(--u))}.auftrag span{flex:1}.auftrag small{font-size:calc(28*var(--u));margin-top:6px}.auftrag i{width:calc(78*var(--u));height:calc(78*var(--u));font-size:calc(42*var(--u))}
+.balken{position:absolute;left:50%;top:50%;width:62%;height:26px;margin:calc(76*var(--u)) 0 0 -31%;border-radius:13px;background:rgba(255,255,255,.22);overflow:hidden}.balken b{display:block;height:100%;background:#FF8A1F}
 .ding{position:absolute;left:50%;top:50%;filter:drop-shadow(0 40px 40px rgba(4,11,46,.45))}
 .wisch{position:absolute;top:-20%;height:140%;width:135%;z-index:850;transform:skewX(-14deg);background:#0346AE;visibility:hidden}.wisch b{position:absolute;right:-34px;top:0;bottom:0;width:20px;background:#FF8A1F}
 #text{position:absolute;left:0;right:0;bottom:84px;text-align:center;z-index:900;padding:0 200px}.hoch #text{bottom:250px;padding:0 70px}
@@ -46,47 +49,9 @@ body{font-family:In,sans-serif;color:#fff;--u:1px}.hoch{--u:1.32px}
 <div id="film"></div><div id="blitz"></div><div class="wisch" id="wisch"><b></b></div><img id="marke" src="/i/logo.png"><div id="klein"></div><div id="text"></div><div id="blende"></div>
 <script>
 const H = innerHeight > innerWidth, B = innerWidth, HO = innerHeight; if (H) document.body.classList.add('hoch');
-const U = H ? 1.32 : 1, VOR = .5, ENDE = 65.2; window.DAUER = ENDE; const CLIP_BILDER = 153;
-/* Szenen: [Beginn, Art, Inhalt, Kamera von → nach (Zoom, x %, y %, Drehung), Bildausschnitt quer | hoch, Extra] */
-const S = [
-  [0,     'tief', 'flur',                     [1.03,2,0,0],[1.13,-3,1,0],     '20% 60%|10% 60%'],
-  [1.55,  'folie', 'gross'],
-  [3.75,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1500, rein:-1}],
-  [6.3,   'clip', 'einladen', 0, 0,           '50|48', {ab:.2}],
-  [8.1,   'clip', 'stuhl', 0, 0,              '50|60', {ab:.3,k:[[.45,'<i class="gut">✓</i>Gebracht',H ? -26 : 30,H ? -34 : -26]]}],
-  [9.95,  'app', '02-anfrage.png',            [.9,0,3,-7],[1.06,0,-1,5],      'sachen-flur-1400.webp', {tip:[[1.2,50,24]],k:[[2.5,'<i>1</i>Was?',-29,-22],[2.85,'<i>2</i>Wo?',29,-6],[3.3,'<i>3</i>Wann?',-28,12]]}],
-  [14.45, 'folie', 'fotos'],
-  [17.4,  'app', '03-angebote-lang.png',      [.95,0,2,6],[1.08,0,0,-5],      'stuhl-uebergabe-1400.webp', {scroll:[.7,2.4,-24],k:[[.6,'39 €<small>Beispiel-Angebot</small>',-29,-16],[1.1,'42 €<small>Beispiel-Angebot</small>',29,2]]}],
-  [20.0,  'app', '04-buchen.png',             [.98,0,2,-5],[1.08,0,-1,3],     'stuhl-uebergabe-1400.webp', {tip:[[1.25,50,88]],k:[[.35,'<i class="gut">✓</i>Preis vorher klar',H ? 0 : 30,H ? -43 : -12]]}],
-  [22.55, 'clip', 'abend', 0, 0,              '50|60', {ab:1.6}],
-  [24.3,  'foto', 'uebergabe-code-1400.webp', [1.04,0,0,0],[1.22,1,-3,0],     '40% 40%|42% 50%', {code:1,blitz:1.05}],
-  [26.65, 'app', '05-live.png',               [.95,0,3,-7],[1.18,0,5,4],      'darmstadt.webp', {ring:[48,30]}],
-  [29.0,  'folie', 'karte'],
-  [31.85, 'clip', 'bezahlen', 0, 0,           '50|52', {ab:1.35,schwenk:15}],
-  [34.0,  'folie', 'null'],
-  [36.4,  'folie', 'sofa'],
-  [37.2,  'folie', 'waschmaschine'],
-  [38.1,  'folie', 'handy'],
-  [38.95, 'clip', 'stuhl', 0, 0,              '50|57', {ab:2.7}],
-  [40.6,  'clip', 'abend', 0, 0,              '50|50', {ab:0}],
-  [42.5,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1900}],
-  [43.3,  'clip', 'fahrrad', 0, 0,            '50|66', {ab:.3}],
-  [44.15, 'fahrt', 'fuss', 0, 0, 0,           {h:H ? .72 : 1.08, unten:H ? .03 : -.12, tempo:-260, huepf:14}],
-  [45.0,  'folie', 'preis'],
-  [47.45, 'foto', 'other.webp',               [1.05,2,0,0],[1.4,-6,1,0],      '95% 50%|80% 50%'],
-  [49.35, 'foto', 'flowers.webp',             [1.05,0,0,0],[1.18,-2,-1,.4],   '100% 60%|82% 50%'],
-  [50.5,  'app', 'geschaefte/beispiel-handy.webp',[.94,0,2,6],[1.08,0,0,-4],  'flowers.webp', {fest:1,k:[[1.15,'<i class="gut">✓</i>Fotos',-29,-18],[1.75,'<i class="gut">✓</i>Öffnungszeiten',30,-4],[2.75,'<i class="gut">✓</i>Angebote',-29,12]]}],
-  [54.75, 'l'],
-  [55.85, 'foto', 'darmstadt.webp',           [1.22,2,2,0],[1.04,-1,0,0],     '50% 50%|40% 50%', {wasser:1}],
-  [58.75, 'e'],
-];
-const WISCH = [3.75, 9.95, 17.4, 22.55, 31.85, 40.6, 47.45]; // hier zieht der blaue Balken durchs Bild
-/* Untertitel: [Beginn, Ende, Text] in Zeit der Tonspur */
-const T = [[0,3.0,'Etwas Großes gekauft, aber kein Auto?'],[4.1,5.75,'Dann ist BringMove für dich da:'],[5.95,9.3,'Kuriere aus deiner Region holen es ab und bringen es zu dir.'],
-  [10.0,12.6,'So einfach geht’s: Stell deine Anfrage.'],[12.6,14.4,'Was, wo und wann.'],[14.5,16.75,'Mit Fotos oder mit dem Link zur Anzeige.'],[17.45,19.6,'Dann bekommst du Angebote von Kurieren.'],[19.85,21.9,'Den Preis siehst du, bevor du buchst.'],
-  [22.55,26.1,'Dein Kurier holt alles ab, mit Abholcode und Fotos.'],[26.7,29.1,'Auf der Karte verfolgst du die Lieferung live,'],[29.1,31.25,'sobald dein Kurier seinen Standort teilt.'],[31.8,34.0,'Bezahlt wird direkt bei der Übergabe.'],[34.0,36.05,'Für BringMove zahlst du nichts.'],
-  [36.45,38.9,'Ob Sofa, Waschmaschine oder Handy:'],[38.9,40.1,'Es kommt zu dir.'],[40.7,42.25,'Du möchtest selbst Kurier werden?'],[42.55,44.75,'Mit Auto, Fahrrad oder zu Fuß.'],[45.05,46.9,'Deinen Preis legst du selbst fest.'],
-  [47.45,49.4,'Und wenn du ein Geschäft hast:'],[49.4,51.5,'Bekomm zum Start deine eigene Seite,'],[51.5,54.2,'mit Fotos, Öffnungszeiten und Angeboten.'],[55.9,58.55,'Start in Darmstadt, danach Stadt für Stadt.']];
+const U = H ? 1.32 : 1, VOR = .5, CLIP_BILDER = 153;
+</script><script src="/szenen.js"></script><script>
+window.DAUER = ENDE;
 const el = (h, p) => { const d = document.createElement('div'); d.innerHTML = h; return (p || document.getElementById('film')).appendChild(d.firstElementChild); };
 const bild = f => f.startsWith('geschaefte/') ? '/i/' + f : '/s/' + f, $ = (e, q) => e.querySelector(q), $$ = (e, q) => [...e.querySelectorAll(q)];
 const c1 = x => Math.max(0, Math.min(1, x)), io = x => { x = c1(x); return x * x * (3 - 2 * x); }, aus = x => 1 - Math.pow(1 - c1(x), 3);
@@ -101,6 +66,9 @@ const FOLIE = {
   fotos: () => `<div class="folie nacht">${kreise}${['kategorien/k-sofa', 'kategorien/k-fahrrad', 'kategorien/k-waschmaschine'].map(f => `<div class="karte foto-k"><img src="/i/${f}.webp"></div>`).join('')}<div class="karte link"><i>↗</i><span>Link zur Anzeige<small>einfügen und fertig</small></span></div></div>`,
   karte: () => `<div class="folie hell"><svg width="${B}" height="${HO}" style="position:absolute;inset:0"><g class="netz" stroke="#fff" stroke-width="22" fill="none"><rect width="${B}" height="${HO}" fill="#DCE6F4" stroke="none"/><ellipse cx="${B * .74}" cy="${HO * .62}" rx="${B * .16}" ry="${HO * .1}" fill="#CDE6CF" stroke="none"/><ellipse cx="${B * .2}" cy="${HO * .24}" rx="${B * .15}" ry="${HO * .09}" fill="#CDE6CF" stroke="none"/>${strassen()}</g><path d="${WEG}" stroke="#fff" stroke-width="34" fill="none" stroke-linecap="round"/><path class="weg" d="${WEG}" stroke="#0346AE" stroke-width="18" fill="none" stroke-linecap="round"/></svg><div class="ring"></div><div class="karte start">Abholung</div><div class="karte ziel"><i>⌂</i>Dein Zuhause</div><img class="ding wagen" src="/e/van-v.webp" style="width:${H ? 230 : 210}px"></div>`,
   null: () => `<div class="folie">${kreise}<div class="riese">0 €</div></div>`,
+  woche: () => `<div class="folie">${kreise}${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(d => `<div class="karte tag"><span>${d}</span><i class="gut">✓</i></div>`).join('')}</div>`,
+  wahl: () => `<div class="folie nacht">${kreise}${[['k-sessel', 'Sessel', '4 km'], ['k-waschmaschine', 'Waschmaschine', '38 km']].map(([b, n, w], i) => `<div class="karte auftrag"><img src="/i/kategorien/${b}.webp"><span>${n}<small>${w} (Beispiel)</small></span><i class="${i ? 'nein' : 'gut'}">${i ? '✕' : '✓'}</i></div>`).join('')}</div>`,
+  grenze: () => `<div class="folie">${kreise}<div class="riese" style="white-space:nowrap;font-size:${H ? 300 : 330}px"></div><div class="balken"><b></b></div></div>`,
   sofa: () => `<div class="folie">${kreise}<img class="ding" src="/e/sofa-v.webp" style="width:${H ? 960 : 1050}px"></div>`,
   waschmaschine: () => `<div class="folie nacht">${kreise}<img class="ding" src="/e/waschmaschine-v.webp" style="height:${H ? 900 : 680}px"></div>`,
   handy: () => `<div class="folie hell">${kreise}<img class="ding" src="/e/handy-v.webp" style="height:${H ? 900 : 680}px"></div>`,
@@ -114,10 +82,10 @@ S.forEach((s, i) => {
   if (art === 'clip') s.el = el(`<div class="shot"><canvas class="lage" width="${B}" height="${HO}" style="width:100%;height:100%"></canvas><div class="dunkel"></div>${chips}</div>`);
   if (art === 'tief') s.el = el(`<div class="shot"><div class="lage hin" style="background-image:url(/e/${f}-h.jpg);background-position:${p}"></div><div class="lage vor" style="background-image:url(/e/${f}-v.webp);background-position:${p}"></div>${drauf}${chips}</div>`);
   if (art === 'fahrt') s.el = el(`<div class="shot"><div class="band" style="background-image:url(/e/${f}-h.jpg)"></div><div class="schatten"></div><img class="figur" src="/e/${f}-v.webp" style="height:${x.h * 100}%;bottom:${x.unten * 100}%"><div class="dunkel"></div></div>`);
-  if (art === 'app') s.el = el(`<div class="shot"><div class="lage hinten"><div class="lage weich" style="background-image:url(/p/${pos});background-position:60% 50%"></div></div>${staub}<div class="tel"><div><img src="${bild(f)}">${(x.tip || []).map(t => `<span class="finger" style="left:${t[1]}%;top:${t[2]}%"></span>`).join('')}${x.ring ? `<span class="ring" style="left:${x.ring[0]}%;top:${x.ring[1]}%"></span>` : ''}<div class="glanz"></div></div></div><div class="dunkel"></div>${chips}</div>`);
+  if (art === 'app') s.el = el(`<div class="shot"><div class="lage hinten"><div class="lage weich" style="background-image:url(${pos.includes('.') ? '/p/' + pos : '/c/' + pos + '/001.jpg'});background-position:60% 50%"></div></div>${staub}<div class="tel"><div><img src="${bild(f)}">${(x.tip || []).map(t => `<span class="finger" style="left:${t[1]}%;top:${t[2]}%"></span>`).join('')}${x.ring ? `<span class="ring" style="left:${x.ring[0]}%;top:${x.ring[1]}%"></span>` : ''}<div class="glanz"></div></div></div><div class="dunkel"></div>${chips}</div>`);
   if (art === 'folie') s.el = el(`<div class="shot">${FOLIE[f]()}${f === 'karte' ? '<div class="dunkel"></div>' : ''}</div>`);
   if (art === 'l') s.el = el(`<div class="shot"><div class="logo"><img src="/i/logo.png"></div></div>`);
-  if (art === 'e') s.el = el(`<div class="shot"><div class="logo"><img src="/i/logo.png" style="width:${H ? 760 : 640}px"><b>Jetzt auf die Warteliste</b><i>bringmove.de</i><em>Start in Darmstadt, danach Stadt für Stadt</em></div></div>`);
+  if (art === 'e') s.el = el(`<div class="shot"><div class="logo"><img src="/i/logo.png" style="width:${H ? 760 : 640}px"><b>${SCHLUSS[0]}</b><i>bringmove.de</i><em>${SCHLUSS[1]}</em></div></div>`);
 });
 T.forEach(t => { t.el = el(`<p>${t[2].split(' ').map(w => `<span>${w}</span>`).join(' ')}</p>`, document.getElementById('text')); t.el.style.display = 'none'; });
 const X = .14, setze = (e, x, y, s = 1, r = 0, o = 1) => { e.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) rotate(${r}deg) scale(${Math.max(s, .001)})`; e.style.opacity = o; };
@@ -132,6 +100,11 @@ const folie = {
     const r = $(e, '.ring'), u = (l * 1.1) % 1; r.style.left = pt.x + 'px'; r.style.top = pt.y + 'px'; r.style.transform = `scale(${.5 + u * 1.5})`; r.style.opacity = 1 - u;
     const s1 = $(e, '.start'), s2 = $(e, '.ziel'); s1.style.left = s1.style.top = s2.style.left = s2.style.top = 0; setze(s1, a.x + 60, a.y + 100, .8 * feder(l * 1.6)); setze(s2, z.x - (H ? 150 : 190), z.y - 170, .9 * feder((l - .35) * 1.4) * (1 + .1 * Math.exp(-6 * Math.max(0, l - 2.4)) * (l > 2.4 ? 1 : 0))); },
   null(e, l) { const r = $(e, '.riese'), p = feder(l * 1.5); r.style.transform = `translateY(-${H ? 62 : 66}%) scale(${(2.2 - 1.2 * p) * (1 + l * .03)})`; r.style.opacity = c1(l * 7); },
+  woche(e, l) { $$(e, '.tag').forEach((k, i) => { const p = feder((l - i * .045) * 1.6), an = i === 1 || i === 5, g = an ? feder((l - .55 - (i > 1 ? .22 : 0)) * 1.7) : 0;
+    setze(k, H ? ((i % 4) - (i > 3 ? 1 : 1.5)) * 236 : (i - 3) * 236, (H ? (i > 3 ? 160 : -160) : 0) - HO * .06 + (1 - p) * 260 - g * 18, p * (1 + g * .08)); $(k, 'i').style.transform = `scale(${Math.max(g, .001)})`; k.style.background = an && l > .6 + (i > 1 ? .22 : 0) ? '#FF8A1F' : ''; }); },
+  wahl(e, l) { $$(e, '.auftrag').forEach((k, i) => { const p = feder((l - i * .12) * 1.5), g = feder((l - (i ? .95 : .45)) * 1.6), weg = i ? io((l - 1.45) / .5) : 0;
+    setze(k, (1 - p) * B * (i ? 1 : -1) - weg * B * 1.1, HO * (i ? .07 : -.17) + (i ? 0 : weg * HO * .1), p * (1 + (i ? 0 : weg * .1)), -weg * 14, 1); $(k, 'i').style.transform = `scale(${Math.max(g, .001)})`; }); },
+  grenze(e, l) { const q = io((l - .15) / 1.3), r = $(e, '.riese'), p = feder(l * 1.5); r.textContent = Math.round(q * 25) * 10 + ' €'; r.style.transform = `translateY(-${H ? 72 : 78}%) scale(${p * (1 + l * .02)})`; $(e, '.balken b').style.width = q * 100 + '%'; $(e, '.balken').style.opacity = c1(l * 5); },
   sofa(e, l) { const p = feder(l * 1.7); setze($(e, '.ding'), (1 - p) * -B, -HO * .06, 1 + l * .06, (1 - p) * -10); },
   waschmaschine(e, l) { const p = feder(l * 1.7); setze($(e, '.ding'), (1 - p) * B + Math.sin(l * 60) * 3 * c1((l - .35) * 5), -HO * .07, 1 + l * .06, Math.sin(l * 47) * .5 * c1((l - .35) * 5)); },
   handy(e, l) { const p = feder(l * 1.7); $(e, '.ding').style.transform = `translate(-50%,-50%) translateY(${(1 - p) * HO - HO * .07}px) perspective(1600px) rotateY(${(1 - p) * 180 + Math.sin(l * 3) * 10}deg) scale(${1 + l * .06})`; },
