@@ -14,11 +14,18 @@ echo "› Backend: Abhängigkeiten"
 if [ "${LAUNCH_MODE:-}" = "waitlist" ] && [ -z "${WEBAPP_DIR:-}" ]; then
   echo "› Wartelisten-Start: Web-App wird nicht gebaut (WEBAPP_DIR leer lassen, WEB_APP_URL leer)"
 else
-  echo "› Web-App: Export unter /app (API auf derselben Domain)"
-  (cd app && npm ci --no-audit --no-fund && EXPO_OFFLINE=1 EXPO_BASE_URL=/app EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist)
-  # Geschäfte: gleiche App unter /laden. Alles unter /app übernimmt eine installierte BringMove-App, Geschäfte sollen am PC im Browser bleiben
-  echo "› Bereich für Geschäfte: Export unter /laden"
-  (cd app && EXPO_OFFLINE=1 EXPO_BASE_URL=/laden EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist-laden)
+  (cd app && npm ci --no-audit --no-fund)
+  if [ -n "${APP_HOST:-}" ] && [ -n "${SHOP_HOST:-}" ]; then
+    # Eigene Adressen (backend/src/hosts.ts): ein Bau für beide, die App liegt dort ganz oben
+    echo "› Web-App: Export für $APP_HOST und $SHOP_HOST"
+    (cd app && EXPO_OFFLINE=1 EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist)
+  else
+    echo "› Web-App: Export unter /app (API auf derselben Domain)"
+    (cd app && EXPO_OFFLINE=1 EXPO_BASE_URL=/app EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist)
+    # Geschäfte: gleiche App unter /laden. Alles unter /app übernimmt eine installierte BringMove-App, Geschäfte sollen am PC im Browser bleiben
+    echo "› Bereich für Geschäfte: Export unter /laden"
+    (cd app && EXPO_OFFLINE=1 EXPO_BASE_URL=/laden EXPO_PUBLIC_API_URL=same-origin npx expo export -p web --output-dir dist-laden)
+  fi
 fi
 
 echo "› Website"

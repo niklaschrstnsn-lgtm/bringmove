@@ -5,6 +5,9 @@
  * zugehörigen Elemente dann aus oder zeigt einen sauberen Hinweis – es werden nie Platzhalter-Links erzeugt.
  * `npm run build:release` listet alle noch offenen Punkte.
  */
+// Eigene Adressen für App und Geschäfte: gelten nur zusammen, wie im Backend
+const ownHosts = !!(process.env.APP_HOST && process.env.SHOP_HOST);
+
 export default {
   /** Öffentliche Adresse der Website, ohne Schrägstrich am Ende (Canonical-URLs, Sitemap, Social-Vorschau).
    *  Hauptdomain ist bringmove.de; bringmove.com soll per 301 auf bringmove.de weiterleiten.
@@ -25,7 +28,9 @@ export default {
 
   /** Web-App (gleicher Server, siehe backend WEBAPP_DIR). Buttons „App öffnen“ / „Registrieren“ zeigen hierhin.
    *  Leer ('') = keine Web-App: Die Website bietet dann nur die Warteliste an. */
-  webApp: (process.env.WEB_APP_URL ?? '/app/') || (process.env.LAUNCH_MODE === 'open' ? '/app/' : ''),
+  webApp: ownHosts && (process.env.WEB_APP_URL !== '' || process.env.LAUNCH_MODE === 'open') ? `https://${process.env.APP_HOST}/` : (process.env.WEB_APP_URL ?? '/app/') || (process.env.LAUNCH_MODE === 'open' ? '/app/' : ''),
+  // Bereich für Geschäfte auf eigener Adresse (backend/src/hosts.ts); leer = /laden/
+  shopApp: ownHosts ? `https://${process.env.SHOP_HOST}/` : '',
 
   /** Kontakt */
   contact: {
