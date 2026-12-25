@@ -87,8 +87,11 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
         {/* Bildbereich wächst mit dem Bildschirm, das Formular sitzt unten – kein leerer weißer Rest */}
         <View style={{ flexGrow: 1 }}>
-          <Image source={BG} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel="Kurier übergibt ein Paket" />
-          <Fade to="bottom" stops={[[0, WHITE, 0.95], [0.55, WHITE, 0.75], [1, WHITE, 0]]} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '60%', minHeight: insets.top + 300 }} />
+          {/* Das Bild beginnt erst hinter der Überschrift und läuft nach oben ins Weiß aus: So steht kein Text auf Haaren oder Gesichtern (Bild vom Handy, 25.12.2026) */}
+          <View style={{ position: 'absolute', top: insets.top + 170, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+            <Image source={BG} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel="Kurier übergibt ein Paket" />
+            <Fade to="bottom" stops={[[0, WHITE, 1], [0.6, WHITE, 0.86], [1, WHITE, 0]]} style={{ height: 150 }} />
+          </View>
           <View style={{ paddingTop: insets.top + 6, paddingHorizontal: 12, height: insets.top + 50 }}>
             <Pressable onPress={() => router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/')} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={26} color={C.navy} /></Pressable>
           </View>

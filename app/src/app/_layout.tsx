@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useState, useEffect } from 'react';
 import { Platform, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,8 +12,10 @@ import { InstrumentSans_700Bold } from '@expo-google-fonts/instrument-sans/700Bo
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
 import { Montserrat_700Bold } from '@expo-google-fonts/montserrat/700Bold';
 import { StatusBar } from 'expo-status-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 import { SessionProvider, queryClient, useSession, useNotificationToasts } from '@/lib/session';
 import { Intro, introNeeded } from '@/components/Intro';
+import { AppFrame } from '@/components/AppFrame';
 import { DeskBar } from '@/components/DeskBar';
 import { ContactGate } from '@/components/ContactGate';
 import { LivePopups } from '@/components/LivePopups';
@@ -32,6 +34,7 @@ function Root() {
   useWebUpdates();
   useLocationSharing();
   const look = useEasyLook();
+  const start = usePathname() === '/';
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, BricolageGrotesque_700Bold, Montserrat_700Bold });
   const [intro, setIntro] = useState(introNeeded);
   const done = useCallback(() => setIntro(false), []);
@@ -50,6 +53,8 @@ function Root() {
     </View>
     {intro && <Intro onDone={done} />}
     <StatusBar style={intro ? 'light' : 'dark'} />
+    {/* Android: die drei Handy-Tasten unten waren weiß auf weiß; hell nur auf der dunklen Startseite */}
+    <NavigationBar style={intro || start ? 'light' : 'dark'} />
   </Fragment>;
 }
 
@@ -58,7 +63,7 @@ export default function Layout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <View style={{ flex: 1, backgroundColor: '#fff' }}><Root /></View>
+          <AppFrame><Root /></AppFrame>
         </SessionProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

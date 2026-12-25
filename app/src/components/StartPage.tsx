@@ -50,7 +50,7 @@ export function StartPage() {
       <View style={{ flex: 1, width, overflow: 'hidden' }}>
         {/* Standbild über die ganze Fläche (bleibt, bis das erste Video läuft; kein Wischen) */}
         <Image source={BG} resizeMode="cover" accessibilityLabel="Kurier übergibt ein Paket, im Hintergrund weitere Kuriere zu Fuß, mit Rad und Auto" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} />
-        {/* Darüber kurze Szenen als Video, die ineinander überblenden (nur Web-App) */}
+        {/* Darüber kurze Szenen als Video, die ineinander überblenden */}
         <StartVideo />
 
         {/* Oben hell auslaufend (Logo und Text gut lesbar) */}
