@@ -361,7 +361,7 @@ try {
   });
 
   await t('Gestenleiste: kein weißer Balken unten, Knopf und Fußzeile nicht verdeckt', async () => {
-    const NAVY = 'rgb(10, 30, 92)', FOOT = 'rgb(6, 18, 56)', WHITE = 'rgb(255, 255, 255)';
+    const NAVY = 'rgb(21, 86, 220)', FOOT = 'rgb(18, 71, 184)', WHITE = 'rgb(255, 255, 255)';
     for (const path of ['/', '/fahrer/']) {
       const { page, ctx } = await open(path, { viewport: { width: 393, height: 780 }, isMobile: true, hasTouch: true });
       const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 48, bottomMax: 48 } });
