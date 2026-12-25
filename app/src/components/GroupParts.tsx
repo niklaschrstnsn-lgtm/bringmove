@@ -12,6 +12,7 @@ import { ago } from '@/lib/format';
 import { post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
+import { buzz, Pop } from '@/components/anim';
 import { KIND_TAG, kindLabel, likeText, replyText, topicLabel, useGroupsLive, type FeedPost, type GroupPerson, type GroupPost } from '@/lib/groups';
 
 /** Vor jeder Gruppen-Seite: eingeschaltet und angemeldet? */
@@ -66,11 +67,11 @@ export function PostCard({ p, full, group, onDeleted }: { p: GroupPost & Partial
 /** Unter jedem Beitrag: Antworten und „Gefällt mir“. Der Zähler springt sofort um, der Server bestätigt */
 export function PostActions({ p, member = true, onReplies }: { p: GroupPost; /** „Gefällt mir“ geht nur in der eigenen Gruppe */ member?: boolean; onReplies?: () => void }) {
   const { run, busy } = useAction(), [mine, setMine] = useState<{ likes: number; liked: boolean } | null>(null), now = mine ?? p;
-  const like = async () => { const on = !now.liked; setMine({ liked: on, likes: Math.max(0, now.likes + (on ? 1 : -1)) }); await run(() => post(`/group-posts/${p.id}/like`, { on })); setMine(null); };
+  const like = async () => { const on = !now.liked; if (on) buzz('light'); setMine({ liked: on, likes: Math.max(0, now.likes + (on ? 1 : -1)) }); await run(() => post(`/group-posts/${p.id}/like`, { on })); setMine(null); };
   const item = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 7, minHeight: 44 };
   return <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
     {onReplies ? <Pressable onPress={onReplies} accessibilityRole="button" style={item}><Icon name="msg" size={21} color={C.navySoft} /><T w="medium" size={14.5} color={C.navySoft}>{replyText(p.replies)}</T></Pressable> : <View style={item}><Icon name="msg" size={21} color={C.navySoft} /><T w="medium" size={14.5} color={C.navySoft}>{replyText(p.replies)}</T></View>}
-    <Pressable onPress={() => void like()} disabled={busy || !member} accessibilityRole="button" accessibilityState={{ selected: now.liked, disabled: !member }} accessibilityLabel={likeText(now.likes)} style={item}><Icon name="heart" size={19} color={now.liked ? C.red : C.navySoft} /><T w="medium" size={14.5} color={now.liked ? C.red : C.navySoft}>{likeText(now.likes)}</T></Pressable>
+    <Pressable onPress={() => void like()} disabled={busy || !member} accessibilityRole="button" accessibilityState={{ selected: now.liked, disabled: !member }} accessibilityLabel={likeText(now.likes)} style={item}><Pop on={now.liked}>{now.liked ? <Glyph name="heartFill" size={19} color={C.red} /> : <Icon name="heart" size={19} color={C.navySoft} />}</Pop><T w="medium" size={14.5} color={now.liked ? C.red : C.navySoft}>{likeText(now.likes)}</T></Pressable>
   </View>;
 }
 

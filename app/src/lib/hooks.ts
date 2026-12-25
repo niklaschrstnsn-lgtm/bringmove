@@ -23,17 +23,21 @@ const REFRESH_WAIT = 500;
 const refreshBriefly = () => Promise.race([refreshAll(), new Promise(done => setTimeout(done, REFRESH_WAIT))]);
 
 /** Führt eine API-Aktion aus, zeigt Fehler als Toast und lädt danach alle Daten neu */
+/** So lange steht der Haken im Knopf */
+export const tick = () => new Promise<void>(r => setTimeout(r, 550));
 export function useAction() {
   const { showToast } = useSession();
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function run<T>(fn: () => Promise<T>, success?: { title: string; text?: string }): Promise<T | undefined> {
+  /** tick: Der Knopf (done={done}) zeigt vor dem Weitergehen kurz einen Haken */
+  async function run<T>(fn: () => Promise<T>, success?: { title?: string; text?: string; tick?: boolean }): Promise<T | undefined> {
     setBusy(true); setError(null);
-    try { const r = await fn(); showNow(r); await refreshBriefly(); if (success) showToast(success); return r; }
+    try { const r = await fn(); showNow(r); await refreshBriefly(); if (success?.tick) { setDone(true); await tick(); } if (success?.title) showToast({ title: success.title, text: success.text }); return r; }
     catch (e) { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; setError(msg); if (!(e instanceof ApiError) || e.status !== 400) showToast({ title: msg }); return undefined; }
-    finally { setBusy(false); }
+    finally { setBusy(false); setDone(false); }
   }
-  return { run, busy, error, setError };
+  return { run, busy, done, error, setError };
 }
 
 /** Foto aufnehmen (Kamera) oder aus der Mediathek wählen und hochladen */

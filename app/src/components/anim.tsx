@@ -1,6 +1,7 @@
 /* Animations-Bausteine (React Native Animated, läuft nativ und im Web) */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Text, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { C } from '@/lib/theme';
 
@@ -10,6 +11,37 @@ export function useReducedMotion() {
   const [r, setR] = useState(false);
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setR).catch(() => {}); const s = AccessibilityInfo.addEventListener('reduceMotionChanged', setR); return () => s.remove(); }, []);
   return r;
+}
+
+/** Kurzes Vibrieren: nur in der App und in Browsern, die es können (iPhone-Browser können es nicht). Nie als einziges Zeichen verwenden */
+export const buzz = (kind: 'ok' | 'light' | 'error') => { (kind === 'light' ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light) : Haptics.notificationAsync(kind === 'ok' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error)).catch(() => undefined); };
+/** Falscher Code: Feld wackelt kurz. on = es gibt einen Fehler */
+export function Shake({ on, children, style }: { on: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const v = useState(() => new Animated.Value(0))[0], reduced = useReducedMotion();
+  useEffect(() => {
+    if (!on) return; buzz('error'); if (reduced) return;
+    v.setValue(0); const a = Animated.timing(v, { toValue: 1, duration: 380, easing: Easing.linear, useNativeDriver: native }); a.start(() => v.setValue(0)); return () => a.stop();
+  }, [v, on, reduced]);
+  return <Animated.View testID="wackeln" style={[style, { transform: [{ translateX: v.interpolate({ inputRange: [0, 0.15, 0.35, 0.55, 0.75, 1], outputRange: [0, -9, 8, -6, 4, 0] }) }] }]}>{children}</Animated.View>;
+}
+/** Ploppt kurz auf, wenn on von aus auf an wechselt (Herz, Haken). Beim ersten Anzeigen bewegt sich nichts, außer mit start */
+export function Pop({ on, start, children }: { on: boolean; start?: boolean; children: ReactNode }) {
+  const v = useState(() => new Animated.Value(start ? 0.4 : 1))[0], reduced = useReducedMotion(), was = useRef(start ? false : on);
+  useEffect(() => {
+    const go = on && !was.current; was.current = on; if (!go) return;
+    if (reduced) { v.setValue(1); return; }
+    v.setValue(start ? 0.4 : 0.7); const a = Animated.spring(v, { toValue: 1, friction: 3.5, tension: 170, useNativeDriver: native }); a.start(); return () => { a.stop(); v.setValue(1); };
+  }, [v, on, start, reduced]);
+  return <Animated.View style={{ transform: [{ scale: v }] }}>{children}</Animated.View>;
+}
+/** Knopf eines Schalters: gleitet hinüber und federt am Ende leicht */
+export function Knob({ on, style }: { on: boolean; style: StyleProp<ViewStyle> }) {
+  const v = useState(() => new Animated.Value(on ? 1 : 0))[0], reduced = useReducedMotion(), first = useRef(true);
+  useEffect(() => {
+    const to = on ? 1 : 0; if (first.current || reduced) { first.current = false; v.setValue(to); return; }
+    const a = Animated.spring(v, { toValue: to, friction: 6.5, tension: 110, useNativeDriver: native }); a.start(); return () => a.stop();
+  }, [v, on, reduced]);
+  return <Animated.View style={[style, { transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />;
 }
 
 /** Blendet Inhalt beim Erscheinen sanft von unten ein */
