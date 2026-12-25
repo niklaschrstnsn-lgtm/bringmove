@@ -702,6 +702,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.delete('/api/notifications', async req => { run('DELETE FROM notifications WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.delete('/api/notifications/:nid', async req => { run('DELETE FROM notifications WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
+  /** Mehrere auf einmal löschen (Auswahl im Postfach) */
+  const picked = (v: unknown): string[] => { if (!Array.isArray(v) || !v.length || v.length > 500 || v.some(x => typeof x !== 'string')) fail(400, 'invalid', 'Bitte wähle aus, was gelöscht werden soll.'); return [...new Set(v as string[])]; };
+  app.post('/api/notifications/delete', async req => {
+    const a = requireAuth(req), ids = picked((req.body as any)?.ids);
+    tx(() => ids.forEach(id => run('DELETE FROM notifications WHERE id = ? AND user_id = ?', id, a.userId)));
+    return { ok: true };
+  });
   app.post('/api/notifications/read-all', async req => { run('UPDATE notifications SET read = 1 WHERE user_id = ?', requireAuth(req).userId); return { ok: true }; });
   app.post('/api/notifications/:nid/read', async req => { run('UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?', (req.params as any).nid, requireAuth(req).userId); return { ok: true }; });
 
@@ -728,6 +735,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   }
   /** Gelöschte Unterhaltung: nur die Ansicht dieses Kontos. Die Nachrichten bleiben für Gegenüber, Team und Klärungen erhalten; Neues danach erscheint wieder */
   const hiddenUntil = (uid: string, thread: string): number => one('SELECT hidden_at FROM thread_hides WHERE user_id = ? AND thread = ?', uid, thread)?.hidden_at ?? 0;
+  const hideThread = (uid: string, thread: string) => { run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', uid, thread, now()); readChatNotes(uid, thread); };
   const unreadIn = (uid: string, thread: string) => {
     const r = one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', uid, thread);
     return one('SELECT COUNT(*) n FROM messages WHERE thread = ? AND (sender_id IS NULL OR sender_id != ?) AND system = 0 AND created_at > ?', thread, uid, Math.max(r?.last_read_at ?? 0, hiddenUntil(uid, thread)))!.n;
@@ -746,8 +754,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   app.delete('/api/threads/:thread', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    run('INSERT OR REPLACE INTO thread_hides (user_id, thread, hidden_at) VALUES (?,?,?)', a.userId, thread, now());
-    readChatNotes(a.userId, thread);
+    hideThread(a.userId, thread);
+    return { ok: true };
+  });
+  app.post('/api/threads/delete', async req => {
+    const a = requireAuth(req), threads = picked((req.body as any)?.threads);
+    threads.forEach(t => canAccess(a.userId, t)); // erst alle prüfen, dann alle ausblenden
+    tx(() => threads.forEach(t => hideThread(a.userId, t)));
     return { ok: true };
   });
   /** Auftrag und Festpreis-Angebot: nur fertige Nachrichten (chatreplies.ts). Marktplatz: Filter (contact.ts) – vor bestätigter Zahlung keine

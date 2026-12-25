@@ -143,3 +143,18 @@ test('Postfach löschen: Meldungen einzeln und alle, Chat nur bei mir, Neues ers
   await new Promise(r => setTimeout(r, 5)); M.postMessage(thread, null, 'Neue Antwort');
   assert.equal((await row()).last.body, 'Neue Antwort'); assert.equal((await row()).unread, 0 + 1); assert.equal((await call('GET', url + '/messages', a.token)).body.length, 1);
 });
+
+test('Postfach: mehrere auf einmal löschen, nur Eigenes', async () => {
+  const a = await register('customer', 'wahl-a@example.de', 'Ada'), b = await register('customer', 'wahl-b@example.de', 'Bo');
+  for (const [nid, uid] of [['w1', a.id], ['w2', a.id], ['w3', a.id], ['w4', b.id]]) run("INSERT INTO notifications (id, user_id, type, title, body, data, important, created_at) VALUES (?, ?, 'hint', 'T', 'B', '{}', 0, ?)", nid, uid, Date.now());
+  assert.equal((await call('POST', '/notifications/delete', a.token, { ids: ['w1', 'w2', 'w4'] })).status, 200);
+  const left = (await call('GET', '/notifications', a.token)).body.map((n: any) => n.id);
+  assert.ok(left.includes('w3') && !left.includes('w1') && !left.includes('w2'));
+  assert.ok(one('SELECT 1 FROM notifications WHERE id = ?', 'w4'), 'fremde Meldung bleibt');
+  for (const body of [{}, { ids: [] }, { ids: [1] }, { ids: 'w3' }]) assert.equal((await call('POST', '/notifications/delete', a.token, body)).status, 400);
+  assert.equal((await call('POST', '/notifications/delete', undefined, { ids: ['w3'] })).status, 401);
+  // Chats: ist ein fremder dabei, wird keiner ausgeblendet
+  const mine = `support:${a.id}`, hidden = () => one('SELECT 1 FROM thread_hides WHERE user_id = ? AND thread = ?', a.id, mine);
+  assert.equal((await call('POST', '/threads/delete', a.token, { threads: [mine, `support:${b.id}`] })).status, 404); assert.ok(!hidden());
+  assert.equal((await call('POST', '/threads/delete', a.token, { threads: [mine] })).status, 200); assert.ok(hidden());
+});
