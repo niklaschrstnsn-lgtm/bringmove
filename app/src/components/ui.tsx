@@ -270,7 +270,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
           <TextInput accessibilityLabel={say(label ?? placeholder)} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={say(placeholder)} placeholderTextColor="#9AA3BA"
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure && !show} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
-            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: fs(16), color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: fs(16), color: C.ink, paddingVertical: 2, paddingHorizontal: 0, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
         {suffix ? <T w="semibold" size={17} color={C.navy}>{suffix}</T> : null}
         {secure ? <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
@@ -321,12 +321,12 @@ export function RadioList<V extends string>({ options, value, onChange }: { opti
 }
 /** Auswahl als Kacheln, zwei je Reihe; Gewähltes mit blauem Rand und Haken */
 export function TileChoice<V extends string>({ options, value, onChange, small }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void; small?: boolean }) {
-  const width = useWindowDimensions().width, narrow = width < 350; // sehr schmale Handys: Symbol über dem Text, damit „Mehrere Gegenstände“ und „Kommode“ in die Kachel passen
+  const { width: w, fontScale } = useWindowDimensions(), width = w / fontScale, narrow = width < 350, tight = width < 385; // tight: 360 breite Handys; große Handy-Schrift zählt wie ein schmaleres Handy. Sehr schmale Handys: Symbol über dem Text, damit „Mehrere Gegenstände“ und „Kommode“ in die Kachel passen
   const stack = narrow && (!small || easy.on);
   return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(o.a11y ?? o.label)}
-      style={[st.row, stack && { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }, { gap: stack ? 4 : narrow ? 6 : 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: narrow ? 8 : easy.on ? 9 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
-      <View style={{ width: small ? 24 : stack ? undefined : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={narrow || easy.on ? 13 : 14.5} color={C.navy} style={[!stack && { flex: 1 }, { lineHeight: 18 }]}>{o.label}</T>
+      style={[st.row, stack && { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }, { gap: stack ? 4 : tight ? 6 : 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: narrow ? 8 : easy.on ? 9 : tight ? 10 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
+      <View style={{ width: small ? 24 : stack ? undefined : tight ? 34 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={tight || easy.on ? 13 : 14.5} color={C.navy} style={[!stack && { flex: 1 }, { lineHeight: 18 }]}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
@@ -370,14 +370,14 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
   useEffect(() => { if (!visible) return; openSheets++; return () => { openSheets--; }; }, [visible]);
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
-      <View style={[{ flex: 1, justifyContent: 'flex-end' }, desk && { justifyContent: 'center' }]} pointerEvents={visible ? 'auto' : 'none'}>
+      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} style={[{ flex: 1, justifyContent: 'flex-end' }, desk && { justifyContent: 'center' }]} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View testID="sheet-overlay" style={[st.overlay, overlay]}><Pressable style={{ flex: 1 }} onPress={onClose} /></Animated.View>
         <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, desk && { width: 560, maxWidth: '100%', alignSelf: 'center', borderRadius: 16, paddingTop: 24 }, panel]}>
           {!desk && <View style={st.grab} />}<T w="bold" size={18} color={C.navy}>{title}</T>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
           {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -472,7 +472,7 @@ const makeStyles = () => StyleSheet.create({
   segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 7 },
   segOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.lineStrong },
   codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  codeShow: { width: 44, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  codeShow: { width: 44, flexShrink: 1, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(17,20,28,0.42)' },
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },

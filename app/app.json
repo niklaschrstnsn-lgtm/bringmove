@@ -2,7 +2,7 @@
   "expo": {
     "name": "BringMove",
     "slug": "bringmove",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bringmove",
@@ -26,6 +26,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "de.bringmove.app",
+      "versionCode": 2,
       "permissions": [
         "CAMERA",
         "ACCESS_FINE_LOCATION",

@@ -178,6 +178,22 @@ test('Registrierung zeigt alle Fehler auf einmal; schmales Handy; Hilfe mit eine
     }), label).toBe(true);
   }
   await shot(page, 'anfrage-320');
+  for (const width of [360, 375, 384, 390, 412]) { // übliche Handybreiten: kein Umbruch mitten im Wort („Einzelner G-egenstand“, 25.12.2026)
+    await page.setViewportSize({ width, height: 800 });
+    for (const label of ['Einzelner Gegenstand', 'Mehrere Gegenstände']) {
+      const tile = page.getByRole('radio', { name: new RegExp(label) }).filter({ visible: true }).last();
+      await expect.poll(() => tile.evaluate(el => {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), broken: string[] = [];
+        while (walk.nextNode()) for (const m of (walk.currentNode.textContent ?? '').matchAll(/[A-Za-zÄÖÜäöüß]+/g)) {
+          const range = document.createRange(); range.setStart(walk.currentNode, m.index); range.setEnd(walk.currentNode, m.index + m[0].length);
+          if (new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1) broken.push(m[0]);
+        }
+        return broken;
+      }), { message: `${label} bei ${width} px` }).toEqual([]);
+    }
+    await shot(page, `anfrage-${width}`);
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
   await back(page);
   // J. ein Weg zum Support
   await profile(page);
