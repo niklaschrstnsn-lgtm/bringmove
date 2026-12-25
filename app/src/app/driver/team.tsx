@@ -75,7 +75,7 @@ export default function TeamScreen() {
               <T size={14}>{`${m.name} aus dem Team nehmen? Geplante Lieferfahrten gehen an dich zurück.`}</T>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Button label="Abbrechen" kind="grey" onPress={() => setConfirmRemove(null)} style={{ flex: 1 }} />
-                <Button label="Entfernen" loading={busy} onPress={async () => { await run(() => del(`/company/team/members/${m.id}`), { title: 'Kurier entfernt' }); setConfirmRemove(null); }} style={{ flex: 1 }} />
+                <Button label="Kurier entfernen" loading={busy} onPress={async () => { await run(() => del(`/company/team/members/${m.id}`), { title: 'Kurier entfernt' }); setConfirmRemove(null); }} style={{ flex: 1 }} />
               </View>
             </View>
             : <Pressable onPress={() => setConfirmRemove(m.id)} accessibilityRole="button" accessibilityLabel={`${m.name} entfernen`} style={{ alignSelf: 'flex-end' }}><T w="semibold" size={14} color={C.orange}>Aus dem Team nehmen</T></Pressable>}

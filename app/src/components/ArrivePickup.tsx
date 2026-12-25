@@ -11,7 +11,7 @@ export function ArrivePickup({ order, kind, onDone }: { order: Order; kind?: 'pr
   return <>
     <Button label="Ich bin am Abholort" kind={kind} loading={busy && !ask} onPress={() => { if (order.arriveFrom && Date.now() < order.arriveFrom) setAsk(true); else void send(false); }} />
     <Sheet visible={ask} onClose={() => setAsk(false)} title="Bist du schon am Abholort?" actions={<>
-      <Button label="Ja, ich bin schon da" loading={busy} onPress={() => { void send(true); }} />
+      <Button label="Ich bin schon da" loading={busy} onPress={() => { void send(true); }} />
       <Button label="Abbrechen" kind="link" onPress={() => setAsk(false)} /></>}>
       <T>Vereinbart ist <T w="bold">{order.window.label}</T>.</T>
       <T>Bestätige nur, wenn du wirklich vor Ort bist und der Kunde der früheren Zeit zugestimmt hat. Er wird sofort benachrichtigt.</T>

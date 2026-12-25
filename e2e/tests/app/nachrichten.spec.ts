@@ -124,7 +124,7 @@ test('Postfach: wischen zum Löschen, mehrere auswählen', async ({ page }) => {
   await btn(page, 'Auswählen').click(); await expect(btn(page, 'Nichts ausgewählt')).toBeDisabled();
   const pick = (t: string) => page.getByRole('checkbox', { name: `Auswählen: ${t}` }).filter({ visible: true });
   await pick('Meldung C').click(); await expect(pick('Meldung C')).toBeChecked(); await pick('Meldung D').click(); await shot(page, 'auswahl');
-  await btn(page, '2 Meldungen löschen').click(); await see('2 Meldungen löschen?'); await btn(page, 'Ja, löschen').click();
+  await btn(page, '2 Meldungen löschen').click(); await see('2 Meldungen löschen?'); await btn(page, '2 Meldungen löschen').click();
   await gone('Meldung C'); await gone('Meldung D'); await see('Meldung E'); await expect(btn(page, 'Auswählen')).toBeVisible();
   await back(page);
   // Chats: wischen und „Löschen“, danach über die Auswahl
@@ -132,6 +132,6 @@ test('Postfach: wischen zum Löschen, mehrere auswählen', async ({ page }) => {
   await swipe(page, 'BringMove Support', -300); await expect(btn(page, /^Löschen$/)).toBeVisible(); await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toBeVisible(); // Chats nie nur durch Wischen
   await btn(page, /^Löschen$/).click(); await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toHaveCount(0);
   await supportWrites(page, 'Neue Antwort'); await see('Neue Antwort');
-  await btn(page, 'Auswählen').click(); await btn(page, 'Alle auswählen').click(); await shot(page, 'chats'); await btn(page, '1 Chat löschen').click(); await btn(page, 'Ja, löschen').click();
+  await btn(page, 'Auswählen').click(); await btn(page, 'Alle auswählen').click(); await shot(page, 'chats'); await btn(page, '1 Chat löschen').click(); await btn(page, '1 Chat löschen').click();
   await gone('Neue Antwort'); await see('Fragen? Schreib uns.'); expect(errors).toEqual([]);
 });

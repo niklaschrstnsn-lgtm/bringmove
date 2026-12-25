@@ -17,8 +17,8 @@ export function EasySheet({ visible, onClose }: { visible: boolean; onClose: () 
     if (page) router.dismissTo('/customer'); else router.navigate('/customer'); // „Einstellungen“ liegt als eigene Seite über den Reitern
     queryClient.setQueryData(['me'], next);
   }
-  return <Sheet visible={visible} onClose={onClose} title={on ? 'Sind Sie sicher?' : 'Zurück zur normalen Ansicht?'} actions={<>
-    <Button label={on ? 'Ja, einschalten' : 'Ja, umstellen'} onPress={() => void switchLook()} /><Button label="Nein, so lassen" kind="link" onPress={onClose} /></>}>
+  return <Sheet visible={visible} onClose={onClose} title={on ? 'Einfache Ansicht einschalten?' : 'Zurück zur normalen Ansicht?'} actions={<>
+    <Button label={on ? 'Einfache Ansicht einschalten' : 'Normale Ansicht einschalten'} onPress={() => void switchLook()} /><Button label="Abbrechen" kind="link" onPress={onClose} /></>}>
     <T>{on ? 'Die App zeigt dann große Schrift, große Knöpfe und einfache Seiten. Ihre Aufträge und Nachrichten bleiben unverändert.' : 'Schrift und Seiten sehen dann wieder aus wie vorher. Ihre Aufträge und Nachrichten bleiben unverändert.'}</T>
     <T>{on ? 'Das bleibt für Ihr Konto gespeichert. Sie können es im Profil jederzeit wieder ausschalten.' : 'Sie können die einfache Ansicht im Profil jederzeit wieder einschalten.'}</T>
   </Sheet>;

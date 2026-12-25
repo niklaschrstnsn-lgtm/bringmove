@@ -59,7 +59,7 @@ function GroupView() {
       <T size={15}>{ask ? 'Ein Admin der Gruppe oder unser Team beantwortet deine Anfrage.' : 'Du kannst die Gruppe jederzeit wieder verlassen.'}</T><Rules />
       {!g.confirmed && <Check label="Ich bin mindestens 18 Jahre alt und halte mich an die Regeln." on={adult} onPress={() => setAdult(!adult)} />}<ErrorText>{error}</ErrorText>
     </Sheet>
-    <Sheet visible={sheet === 'leave'} onClose={() => setSheet('')} title={asked ? 'Anfrage zurückziehen?' : 'Gruppe verlassen?'} actions={<><Button label={asked ? 'Zurückziehen' : 'Verlassen'} kind="danger" loading={busy} onPress={leave} /><Button label="Abbrechen" kind="link" onPress={() => setSheet('')} /></>}>
+    <Sheet visible={sheet === 'leave'} onClose={() => setSheet('')} title={asked ? 'Anfrage zurückziehen?' : 'Gruppe verlassen?'} actions={<><Button label={asked ? 'Anfrage zurückziehen' : 'Gruppe verlassen'} kind="danger" loading={busy} onPress={leave} /><Button label="Abbrechen" kind="link" onPress={() => setSheet('')} /></>}>
       <T size={15}>{asked ? 'Du kannst später wieder anfragen.' : 'Deine Beiträge bleiben stehen. Möchtest du das nicht, lösche sie vorher.'}</T>
     </Sheet>
     <Sheet visible={sheet === 'more'} onClose={() => setSheet('')} title={g.name} actions={<Button label="Schließen" kind="link" onPress={() => setSheet('')} />}>

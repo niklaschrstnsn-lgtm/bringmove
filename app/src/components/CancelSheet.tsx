@@ -21,7 +21,7 @@ export function CancelSheet({ order: o, visible, onClose }: { order: Order; visi
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={direct ? 'Buchung zurückziehen?' : open ? 'Anfrage zurückziehen?' : 'Auftrag stornieren?'}
-      actions={<><Button label={open ? 'Zurückziehen' : 'Stornieren'} kind="danger" loading={busy} onPress={submit} /><Button label="Abbrechen" kind="link" onPress={onClose} /></>}>
+      actions={<><Button label={direct ? 'Buchung zurückziehen' : open ? 'Anfrage zurückziehen' : 'Auftrag stornieren'} kind="danger" loading={busy} onPress={submit} /><Button label="Abbrechen" kind="link" onPress={onClose} /></>}>
       <T>{direct ? 'Die Buchung wird zurückgezogen. Es entstehen keine Kosten.' : open ? 'Die Anfrage wird zurückgezogen, und alle Angebote verfallen. Es entstehen keine Kosten.'
         : `Bis zur Abholung ist die Stornierung kostenlos${o.price && o.payment?.status !== 'direct' ? ', du bekommst den vollen Betrag zurück' : ''}. ${o.driver?.name ?? 'Der Kurier'} wird informiert.`}</T>
       <View style={{ marginTop: 4 }}><T w="semibold" color={C.navy}>Warum? (freiwillig)</T><T size={13.5} color={C.muted}>Den Grund sieht nur unser Team.</T></View>

@@ -240,7 +240,7 @@ export default function ItemScreen() {
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'delete'} onClose={() => setSheet(null)} title="Inserat löschen?"
-        actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Inserat löschen" kind="danger" loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Das Inserat verschwindet sofort. Offene Anfragen werden beendet.</T>
       </Sheet>
     </Screen>

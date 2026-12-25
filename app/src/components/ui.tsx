@@ -417,7 +417,8 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
       <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} style={[{ flex: 1, justifyContent: 'flex-end' }, desk && { justifyContent: 'center' }]} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View testID="sheet-overlay" style={[st.overlay, overlay]}><Pressable style={{ flex: 1 }} onPress={onClose} /></Animated.View>
         <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, desk && { width: 560, maxWidth: '100%', alignSelf: 'center', borderRadius: 20, paddingTop: 24 }, panel]}>
-          {!desk && <View style={st.grab} />}<T w="bold" size={18} color={C.navy}>{title}</T>
+          {!desk && <View style={st.grab} />}<View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}><T w="bold" size={18} color={C.navy} style={{ flex: 1, paddingTop: 8 }}>{title}</T>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Fenster schließen" style={{ width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={20} color={C.muted} /></Pressable></View>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
           {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
         </Animated.View>

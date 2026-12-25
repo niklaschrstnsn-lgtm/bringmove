@@ -1,7 +1,7 @@
 /** Hilfe → „Kontakt aufnehmen“: Anliegen, Nachricht (max. 1000 Zeichen), optional ein Foto. Wird als Support-Fall angelegt. */
 import { useState } from 'react';
 import { Image, Platform, Pressable, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ErrorText, Icon, List, Row, Select, T, say } from '@/components/ui';
 import { HelpNote, HelpScreen } from '@/components/Help';
 import { C, F, easy } from '@/lib/theme';
@@ -14,7 +14,8 @@ const MAX = 1000;
 
 export default function HelpContact() {
   const { token, me, showToast } = useSession();
-  const [reason, setReason] = useState('');
+  const { grund } = useLocalSearchParams<{ grund?: string }>(), idea = grund === 'feedback';
+  const [reason, setReason] = useState(idea ? 'Lob & Feedback' : '');
   const [msg, setMsg] = useState('');
   const [file, setFile] = useState<{ id: string; local: string } | null>(null);
   const [tried, setTried] = useState(false);
@@ -50,7 +51,7 @@ export default function HelpContact() {
       <T w="bold" size={16} color={C.navy}>Deine Nachricht *</T>
       <View style={{ backgroundColor: '#fff', borderRadius: 16, borderWidth: 1.5, borderColor: tried && msg.trim().length < 10 ? C.red : '#E4EAF6', padding: 14 }}>
         <TextInput value={msg} onChangeText={t => setMsg(t.slice(0, MAX))} multiline maxLength={MAX} accessibilityLabel={say('Deine Nachricht')}
-          placeholder={say('Beschreibe kurz, wie wir dir helfen können.')} placeholderTextColor={C.muted}
+          placeholder={say(idea ? 'Was gefällt dir, was fehlt dir, was sollen wir besser machen?' : 'Beschreibe kurz, wie wir dir helfen können.')} placeholderTextColor={C.muted}
           style={[{ minHeight: 130, fontFamily: F.regular, fontSize: 16, color: C.ink, textAlignVertical: 'top' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         <T size={12.5} color={C.muted} style={{ alignSelf: 'flex-end' }}>{msg.length}/{MAX}</T>
       </View>

@@ -23,7 +23,7 @@ export function ShopDesk({ header }: { header: ReactNode }) {
       {r.status === 'open' && <View style={{ flexDirection: 'row', gap: 10 }}><Button small label="Liegt bereit" loading={busy} onPress={() => void set(r, 'ready', 'Der Kunde weiß Bescheid')} style={{ flex: 1 }} /><Button small label="Geht nicht" kind="outline" onPress={() => { setError(null); setAnswer(''); setNo(r); }} style={{ flex: 1 }} /></View>}
       {r.status === 'ready' && <Button small label="Abgeholt" kind="outline" loading={busy} onPress={() => void set(r, 'done', 'Als abgeholt markiert')} />}
     </ReservationCard>) : <Empty icon="inbox" title={tab === 'now' ? 'Keine offenen Reservierungen' : 'Noch nichts erledigt'} text={tab === 'now' ? 'Neue Reservierungen bekommst du als Mitteilung.' : 'Hier stehen abgeholte, abgelehnte und abgelaufene Reservierungen der letzten 90 Tage.'} />}
-    <Sheet visible={!!no} onClose={() => setNo(null)} title="Reservierung ablehnen" actions={<Button label="Ablehnen" loading={busy} onPress={async () => { if (no && await set(no, 'declined', 'Reservierung abgelehnt', { answer })) setNo(null); }} />}>
+    <Sheet visible={!!no} onClose={() => setNo(null)} title="Reservierung ablehnen" actions={<Button label="Reservierung ablehnen" loading={busy} onPress={async () => { if (no && await set(no, 'declined', 'Reservierung abgelehnt', { answer })) setNo(null); }} />}>
       <Field label="Grund (freiwillig)" value={answer} onChangeText={setAnswer} multiline placeholder="z. B. Heute ausverkauft" /><T size={13.5} color={C.muted}>Der Kunde sieht deine Antwort.</T><ErrorText>{error}</ErrorText>
     </Sheet>
   </Screen>;

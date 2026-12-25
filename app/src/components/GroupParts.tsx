@@ -95,7 +95,7 @@ export function MoreButton({ path, what, id, name, mine, canDelete, onDeleted }:
       <View>{REASONS.map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>
       <Field label="Was ist passiert? (optional)" value={details} onChangeText={setDetails} multiline /><ErrorText>{error}</ErrorText>
     </Sheet>
-    <Sheet visible={open === 'delete'} onClose={() => show('')} title={mine ? mineText : `${what} von ${name} löschen?`} actions={<><Button label="Löschen" kind="danger" disabled={!mine && details.trim().length < 5} loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => show('')} /></>}>
+    <Sheet visible={open === 'delete'} onClose={() => show('')} title={mine ? mineText : `${what} von ${name} löschen?`} actions={<><Button label={`${what} löschen`} kind="danger" disabled={!mine && details.trim().length < 5} loading={busy} onPress={remove} /><Button label="Abbrechen" kind="link" onPress={() => show('')} /></>}>
       <T size={14} color={C.muted}>{what === 'Beitrag' ? 'Die Antworten darunter werden mit gelöscht. ' : ''}Das lässt sich nicht rückgängig machen.</T>
       {!mine && <Field label={`Grund (${name} sieht ihn)`} value={details} onChangeText={setDetails} multiline />}<ErrorText>{error}</ErrorText>
     </Sheet>

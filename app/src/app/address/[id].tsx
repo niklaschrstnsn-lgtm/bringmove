@@ -28,7 +28,7 @@ export default function HomeAddressEdit() {
     <Info>Die Abholadresse (z. B. beim Verkäufer) gibst du bei jedem Auftrag neu an.</Info>
     {h && <LinkBtn label="Lieferadresse entfernen" color={C.red} onPress={() => setRemove(true)} />}
     <Sheet visible={remove} onClose={() => setRemove(false)} title="Lieferadresse entfernen?" actions={<>
-      <Button label="Entfernen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me/home-address'), { title: 'Lieferadresse entfernt' })) { setRemove(false); router.back(); } }} />
+      <Button label="Adresse entfernen" kind="danger" loading={busy} onPress={async () => { if (await run(() => del('/me/home-address'), { title: 'Lieferadresse entfernt' })) { setRemove(false); router.back(); } }} />
       <Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
       <T>Bei neuen Anfragen musst du sie dann wieder selbst eintragen. Laufende Aufträge ändern sich nicht.</T>
     </Sheet>

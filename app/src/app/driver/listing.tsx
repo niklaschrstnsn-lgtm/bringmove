@@ -129,7 +129,7 @@ function Editor({ l }: { l?: Listing }) {
       <ErrorText>{error}</ErrorText>
       <Info>Kunden buchen dich direkt zu diesem Preis. Du bestätigst jede Buchung selbst. Lehnst du ab, wird die Anfrage für alle Kuriere sichtbar.</Info>
       {l && <LinkBtn label="Angebot löschen" color={C.red} onPress={() => setRemove(true)} />}
-      <Sheet visible={remove} onClose={() => setRemove(false)} title="Angebot löschen?" actions={<><Button label="Löschen" kind="danger" loading={busy} onPress={async () => { if (l && await run(() => del(`/driver/listings/${l.id}`), { title: 'Angebot gelöscht' })) { setRemove(false); await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); setDone(true); letGo(); router.back(); } }} /><Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
+      <Sheet visible={remove} onClose={() => setRemove(false)} title="Angebot löschen?" actions={<><Button label="Angebot löschen" kind="danger" loading={busy} onPress={async () => { if (l && await run(() => del(`/driver/listings/${l.id}`), { title: 'Angebot gelöscht' })) { setRemove(false); await queryClient.invalidateQueries({ queryKey: ['my-listings'] }); setDone(true); letGo(); router.back(); } }} /><Button label="Abbrechen" kind="outline" onPress={() => setRemove(false)} /></>}>
         <T>Bestehende Buchungen bleiben erhalten. Kunden sehen das Angebot nicht mehr.</T>
       </Sheet>
       <Sheet visible={photoSheet} onClose={() => setPhotoSheet(false)} title="Foto von dir" actions={<>
@@ -140,7 +140,7 @@ function Editor({ l }: { l?: Listing }) {
       </Sheet>
       <Sheet visible={!!leave} onClose={() => setLeave(null)} title="Änderungen verwerfen?" actions={<>
         <Button label="Weiter bearbeiten" onPress={() => setLeave(null)} />
-        <Button label="Verwerfen" kind="danger" onPress={() => { const go = leave?.go; setLeave(null); setDone(true); go?.(); }} /></>}>
+        <Button label="Änderungen verwerfen" kind="danger" onPress={() => { const go = leave?.go; setLeave(null); setDone(true); go?.(); }} /></>}>
         <T>{l ? 'Deine Änderungen sind noch nicht gespeichert.' : 'Dein Angebot ist noch nicht veröffentlicht. Deine Eingaben gehen verloren.'}</T>
       </Sheet>
     </Screen>

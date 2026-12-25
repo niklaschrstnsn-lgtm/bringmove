@@ -56,7 +56,7 @@ test('Kurier storniert mit Grund, Kunde sieht ihn und zieht die Anfrage danach m
   await radio('Anders gelöst').click(); // freiwillig: noch einmal tippen nimmt die Auswahl zurück
   await expect(radio('Anders gelöst')).not.toBeChecked();
   await radio('Anders gelöst').click();
-  await btn(page, /^Zurückziehen$/).click();
+  await btn(page, /^Anfrage zurückziehen$/).click();
   await expect(page.getByText('Anfrage zurückgezogen').filter({ visible: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

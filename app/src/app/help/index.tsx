@@ -38,6 +38,7 @@ export default function Help() {
       <SectionHeader title="Weitere Hilfe" />
       <List>
         <Row icon="warn" label="Problem mit einem Auftrag melden" onPress={() => router.push('/problem')} />
+        <Row icon="msg" label="Idee oder Feedback" onPress={() => router.push({ pathname: '/help/kontakt', params: { grund: 'feedback' } })} />
       </List>
       <Info tone="grey"><T w="bold" size={15}>Bei Gefahr sofort 110 wählen.</T></Info>
 

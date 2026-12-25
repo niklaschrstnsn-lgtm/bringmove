@@ -113,7 +113,7 @@ test('Fahrer: Rückforderung sehen, widersprechen, nach Bestätigung der Verrech
   await btn(page, 'Mit Auszahlung verrechnen').click();
   await expect(page.getByText(/Diese Zustimmung gilt nur für diese eine Forderung/).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Betrag: 45,00 €').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Ja, ich stimme zu').click();
+  await btn(page, 'Verrechnung zustimmen').click();
   await expect(page.getByText('Zustimmung gespeichert').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText(/Du hast zugestimmt: wird mit deiner nächsten Auszahlung verrechnet/).filter({ visible: true })).toBeVisible();
   await expect(btn(page, 'Mit Auszahlung verrechnen')).toHaveCount(0);

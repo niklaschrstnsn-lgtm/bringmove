@@ -12,8 +12,9 @@ import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
 import { leaveToSite, shopDoor } from '@/lib/door';
 import { useDesk } from '@/lib/desk';
+import { openLegal, useTermsLive } from '@/lib/legal';
 import { DeskExample, DeskSplit } from '@/components/DeskBar';
-import { CLASSIC as C, easy } from '@/lib/theme';
+import { CLASSIC as C } from '@/lib/theme';
 import { Classic } from '@/lib/look';
 import { publishDraft, type Req } from '@/lib/draft';
 
@@ -35,7 +36,7 @@ function LoginPage() {
 const BG = require('@/assets/images/brand/start-bg.jpg');
 /** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
 function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; ziel?: string }) {
-  const insets = useSafeAreaInsets(), desk = useDesk();
+  const insets = useSafeAreaInsets(), desk = useDesk(), termsLive = useTermsLive();
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   async function submit() {
@@ -98,14 +99,17 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
           </View>
           <View style={{ alignItems: 'center', paddingHorizontal: 24, gap: 8, paddingBottom: 140 }}>
             <BrandLogo height={50} />
-            <T w="extrabold" size={27} color={C.navy} center style={{ letterSpacing: -0.5, lineHeight: 32, marginTop: 10 }}>{easy.on ? 'Schön, dass Sie\nwieder da sind!' : 'Schön, dass du\nwieder da bist!'}</T>
-            <T w="medium" size={16} color={C.navy} center>{easy.on ? 'Bitte melden Sie sich an.' : shopDoor ? 'Melde dich als Geschäft an.' : 'Melde dich an – wir öffnen automatisch deinen Bereich als Kunde, Kurier oder Geschäft.'}</T>
+            <T w="extrabold" size={27} color={C.navy} center style={{ letterSpacing: -0.5, lineHeight: 32, marginTop: 10 }}>Willkommen zurück!</T>
+            {shopDoor && <T w="medium" size={16} color={C.navy} center>Melde dich als Geschäft an.</T>}
           </View>
         </View>
         <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, paddingHorizontal: 20, paddingTop: 22, paddingBottom: insets.bottom + 18, gap: 14 }}>
           {form}
           {publish && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish } })} />}
-          <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'center' }}><T w="semibold" size={15} color={C.blue} style={{ textDecorationLine: 'underline' }}>Hilfe & Support</T></Pressable>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, rowGap: 8 }}>
+            {([['Hilfe & Support', () => router.push('/help')], ['Datenschutz', () => openLegal('datenschutz')], ['Impressum', () => openLegal('impressum')], ...(termsLive ? [['AGB', () => openLegal('agb')] as const] : [])] as [string, () => void][]).map(([label, onPress]) =>
+              <Pressable key={label} onPress={onPress} accessibilityRole="link" hitSlop={8}><T w="semibold" size={15} color={C.blue} style={{ textDecorationLine: 'underline' }}>{label}</T></Pressable>)}
+          </View>
           {isDemo() && <DemoReset />}
         </View>
       </ScrollView>

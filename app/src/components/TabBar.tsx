@@ -125,7 +125,7 @@ function EasyBar({ state, navigateToTab, unread, bottom }: Pick<Props, 'state' |
         <T w={on ? 'bold' : 'semibold'} size={narrow ? 12.5 : 14} color={C.navy} numberOfLines={1}>{it.label}</T></Pressable>; })}</View></View>;
 }
 
-function Choice({ icon, title, text, main, onPress }: { icon: IconName; title: string; text: string; main?: boolean; onPress: () => void }) {
+export function Choice({ icon, title, text, main, onPress }: { icon: IconName; title: string; text: string; main?: boolean; onPress: () => void }) {
   const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line };
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [row, pressed && { opacity: 0.7 }]}>

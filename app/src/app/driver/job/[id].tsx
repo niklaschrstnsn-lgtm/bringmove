@@ -138,7 +138,7 @@ function JobBody({ o }: { o: Order }) {
       </>}
       <ReportButton orderId={o.id} userId={o.customer?.id} reportOrder />
       <Sheet visible={withdraw} onClose={() => setWithdraw(false)} title="Angebot zurückziehen?" actions={<>
-        <Button label="Zurückziehen" kind="danger" loading={busy} onPress={async () => { await run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' }); setWithdraw(false); }} />
+        <Button label="Angebot zurückziehen" kind="danger" loading={busy} onPress={async () => { await run(() => del(`/orders/${id}/offer`), { title: 'Angebot zurückgezogen' }); setWithdraw(false); }} />
         <Button label="Abbrechen" kind="outline" onPress={() => setWithdraw(false)} /></>}>
         <T>Der Kunde sieht dein Angebot dann nicht mehr. Solange der Auftrag offen ist, kannst du ein neues abgeben.</T>
       </Sheet>
@@ -208,7 +208,8 @@ function DirectBooking({ o }: { o: Order }) {
       <Info>Lehnst du ab, wird die Anfrage für alle Kuriere in der Nähe sichtbar. Der Kunde wird informiert.</Info>
       <PayoutBreakdown price={o.direct!.price} />
       <ReportButton orderId={o.id} reportOrder />
-      <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Kuriere sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
+      <Sheet visible={decline} onClose={() => setDecline(false)} title="Buchung ablehnen?" actions={<><Button label="Buchung ablehnen" kind="danger" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${o.id}/direct/decline`, { reason }), { title: 'Buchung abgelehnt', text: 'Die Anfrage ist jetzt für alle Kuriere sichtbar.' })) { setDecline(false); router.back(); } }} /><Button label="Zurück" kind="outline" onPress={() => setDecline(false)} /></>}>
+        <T>Die Anfrage wird dann für alle Kuriere sichtbar.</T>
         <Field icon="doc" label="Grund für den Kunden (optional)" value={reason} onChangeText={setReason} placeholder="z. B. Kein Termin frei" />
       </Sheet>
     </Screen>

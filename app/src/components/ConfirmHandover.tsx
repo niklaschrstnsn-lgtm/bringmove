@@ -57,7 +57,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
       <LinkBtn label={isPick ? 'Abholung nicht möglich?' : 'Übergabe nicht möglich?'} color={C.red} onPress={() => router.push(`/driver/issue/${o.id}`)} />
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
       <Sheet visible={ask} onClose={() => setAsk(false)} title={`Hast du ${money(due?.amount ?? 0)} bekommen?`} actions={<>
-        <Button label="Ja, Geld erhalten" loading={busy} onPress={() => void submit(true)} />
+        <Button label="Geld erhalten" loading={busy} onPress={() => void submit(true)} />
         <Button label="Noch nicht, trotzdem bestätigen" kind="outline" onPress={() => void submit()} />
         <Button label="Abbrechen" kind="link" onPress={() => setAsk(false)} /></>}>
         <T>Der Kunde bezahlt dich direkt. BringMove hat das Geld nicht und kann es dir später nicht auszahlen.</T>

@@ -1,8 +1,8 @@
 /*
  * BringMove-Startseite für Gäste (neues Design 21.12.2026, ohne Tab-Leiste, ohne Scrollen):
  * Logo, Willkommen, Slogan, Hintergrundvideos über dem Standbild (StartVideo, kein Wischen), „Konto erstellen“, „Anmelden“, Hilfe.
- * Kein Menü, kein Umschauen ohne Konto (Wunsch Eigentümer 21.12.2026): Buchen, Marktplatz und
- * Festpreis-Kuriere gibt es nach der Anmeldung. Kurier/Unternehmen wählt man bei „Konto erstellen“.
+ * „Erst mal umschauen“ (Wunsch Eigentümer 25.12.2026, löst „kein Umschauen ohne Konto“ vom 21.12.2026 ab) öffnet die Auswahl
+ * „Was hast du vor?“ (StartChoice.tsx). Veröffentlichen, Buchen und Schreiben gehen weiter nur mit Konto. Kein Menü.
  * Impressum, Datenschutz und AGB stehen unter „Hilfe“ (zwei Tipps von hier).
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
@@ -14,6 +14,7 @@ import { T, ToastView, MAX_W } from './ui';
 import { Logo } from './Start';
 import { Fade, WHITE } from './Fade';
 import { StartVideo } from './StartVideo';
+import { StartChoice } from './StartChoice';
 import { CLASSIC as C } from '@/lib/theme';
 import { Classic } from '@/lib/look';
 import { useSession } from '@/lib/session';
@@ -33,7 +34,7 @@ function StartPagePage() {
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
 
-  const [light] = useState(installedOnAndroid);
+  const [light] = useState(installedOnAndroid), [look, setLook] = useState(false);
   const fg = light ? C.navy : '#fff';
 
   // Im Browser nimmt der Streifen unter der Seite die Hintergrundfarbe an: hier dunkelblau wie der Verlauf
@@ -89,12 +90,14 @@ function StartPagePage() {
           <Pressable onPress={() => router.push('/login')} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 58, borderRadius: 29, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }, light && { borderWidth: 1.5, borderColor: C.navy }, pressed && { opacity: 0.85 }]}>
             <T w="bold" size={18} color={C.navy}>Anmelden</T>
           </Pressable>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 6 }}>
+          <Pressable onPress={() => setLook(true)} accessibilityRole="button" style={{ minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 12 }}><T w="bold" size={16.5} color={fg}>Erst mal umschauen</T></Pressable>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
             <T size={15} color={fg}>Du hast Fragen?</T>
             <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}><T w="semibold" size={15} color={fg} style={{ textDecorationLine: 'underline' }}>Hilfe</T></Pressable>
           </View>
         </View>
       </View>
+      <StartChoice visible={look} onClose={() => setLook(false)} />
       <ToastView />
     </View>
   );

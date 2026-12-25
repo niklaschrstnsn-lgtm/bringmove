@@ -62,7 +62,7 @@ test('Direkt bezahlen: Kunde sieht nur den Lieferpreis, Kurier bestätigt das Ge
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Abholort').click();
-  await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen
+  await btn(page, 'Ich bin schon da').click(); // Termin ist erst morgen
   await handover(page, pickup, 'Abholung bestätigen');
   await btn(page, 'Ich bin am Lieferort').click();
   await expect(text(page, /Lass dir zuerst .* geben \(Bar oder PayPal\)/)).toBeVisible();
@@ -84,7 +84,7 @@ test('Direkt bezahlen: Kunde sieht nur den Lieferpreis, Kurier bestätigt das Ge
   await handover(page, pin, 'Übergabe bestätigen');
   await expect(text(page, /^Hast du .* bekommen\?$/)).toBeVisible();
   await shot(page, '4-kurier-geld');
-  await btn(page, 'Ja, Geld erhalten').click();
+  await btn(page, 'Geld erhalten').click();
   await expect(text(page, 'Lieferfahrt abgeschlossen!')).toBeVisible();
   await expect(text(page, 'Direkt vom Kunden, ohne Abzug.')).toBeVisible();
   await btn(page, 'Nächsten Auftrag finden').click();

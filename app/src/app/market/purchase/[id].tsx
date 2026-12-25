@@ -140,16 +140,16 @@ export default function PurchaseScreen() {
       <ErrorText>{error}</ErrorText>
 
       <Sheet visible={sheet === 'decline'} onClose={() => setSheet(null)} title="Kaufanfrage ablehnen?"
-        actions={<><Button label="Ablehnen" kind="danger" loading={busy} onPress={() => act('decline', { reason }, 'Abgelehnt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Kaufanfrage ablehnen" kind="danger" loading={busy} onPress={() => act('decline', { reason }, 'Abgelehnt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <Field label="Grund (optional, sieht der Käufer)" value={reason} onChangeText={setReason} />
       </Sheet>
       <Sheet visible={sheet === 'cancel'} onClose={() => setSheet(null)} title={seller ? 'Verkauf stornieren?' : 'Kauf stornieren?'}
-        actions={<><Button label="Stornieren" kind="danger" loading={busy} onPress={() => act('cancel', { reason }, 'Storniert')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label={seller ? 'Verkauf stornieren' : 'Kauf stornieren'} kind="danger" loading={busy} onPress={() => act('cancel', { reason }, 'Storniert')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>{p.status === 'accepted' ? 'Die Reservierung wird aufgehoben und der Artikel ist wieder für alle verfügbar.' : 'Die Kaufanfrage wird zurückgezogen.'}</T>
         <Field label="Grund (optional)" value={reason} onChangeText={setReason} />
       </Sheet>
       <Sheet visible={sheet === 'complete'} onClose={() => setSheet(null)} title={platform ? 'Artikel übergeben?' : 'Übergeben und bezahlt?'}
-        actions={<><Button label="Ja, bestätigen" loading={busy} onPress={() => act('complete', {}, 'Bestätigt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Übergabe bestätigen" loading={busy} onPress={() => act('complete', {}, 'Bestätigt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>{platform ? 'Bestätige, wenn der Käufer den Artikel hat. Sobald er den Erhalt bestätigt (oder nach 3 Tagen ohne Einspruch), ist der Artikel verkauft und deine Auszahlung wird freigegeben.' : 'Bestätige nur, wenn der Käufer den Artikel hat und du das Geld erhalten hast. Sobald auch der Käufer bestätigt (oder nach 3 Tagen ohne Einspruch), ist der Artikel verkauft.'}</T>
         <ErrorText>{error}</ErrorText>
       </Sheet>
@@ -161,7 +161,7 @@ export default function PurchaseScreen() {
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'received'} onClose={() => setSheet(null)} title="Artikel erhalten?"
-        actions={<><Button label="Ja, erhalten" loading={busy} onPress={() => act('received', {}, 'Bestätigt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Erhalt bestätigen" loading={busy} onPress={() => act('received', {}, 'Bestätigt')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Bestätige nur, wenn du den Artikel hast und er der Beschreibung entspricht. Danach kannst du nicht mehr stornieren.</T>
         <ErrorText>{error}</ErrorText>
       </Sheet>

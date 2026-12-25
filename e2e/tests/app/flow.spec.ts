@@ -55,7 +55,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await btn(page, 'Ich bin am Abholort').click();
-  await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen
+  await btn(page, 'Ich bin schon da').click(); // Termin ist erst morgen
   await handover(page, pickupCode, 'Abholung bestätigen');
   await expect(page.getByText(/Abholung bestätigt/).filter({ visible: true }).first()).toBeVisible();
   // Live-Standort: aus, bis der Kurier ihn für diesen Auftrag einschaltet; beenden geht jederzeit

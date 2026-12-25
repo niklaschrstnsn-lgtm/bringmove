@@ -54,13 +54,13 @@ test('Gruppe: beitreten, schreiben, Anfrage annehmen, antworten, melden, lösche
   await see(page, 'Noch keine Antworten.'); await expect(page.getByRole('button', { name: 'Foto 1 von 1 vergrößern' }).filter({ visible: true })).toHaveCount(1); await btn(page, 'Foto 1 von 1 vergrößern').click(); await btn(page, 'Foto schließen').click();
   await fill(page, 'Deine Antwort', 'Ich habe Zeit und bringe Handschuhe mit.'); await btn(page, 'Antworten').click(); await expect(page.getByText('Ich habe Zeit und bringe Handschuhe mit.').filter({ visible: true }).first()).toBeVisible(); await shot(page, 'beitrag');
   await btn(page, 'Mehr zu: Beitrag von Anna B.').click(); await btn(page, 'Dem Team melden').click(); await expect(btn(page, 'Melden')).toBeDisabled(); await page.getByRole('radio', { name: 'Etwas anderes' }).filter({ visible: true }).click(); await shot(page, 'melden'); await btn(page, 'Melden').click(); await see(page, 'Meldung eingegangen');
-  await back(page); await tab(page, 'Info').click(); await btn(page, 'Gruppe verlassen').click(); await btn(page, 'Verlassen').click(); await see(page, 'Nur für Mitglieder');
+  await back(page); await tab(page, 'Info').click(); await btn(page, 'Gruppe verlassen').click(); await btn(page, 'Gruppe verlassen').click(); await see(page, 'Nur für Mitglieder');
   await home(page); await logout(page);
 
   // Anna löscht als Admin Bens Antwort mit Grund und dann den eigenen Beitrag
   await login(page, anna); await toGroups(page); await btn(page, 'Gruppe Bessungen').click(); await btn(page, 'Beitrag von Anna B. öffnen').click();
-  await btn(page, 'Mehr zu: Antwort von Ben K.').click(); await btn(page, 'Antwort löschen').click(); await expect(btn(page, 'Löschen')).toBeDisabled(); await fill(page, 'Grund (Ben K. sieht ihn)', 'Hat sich erledigt'); await btn(page, 'Löschen').click(); await see(page, 'Noch keine Antworten.');
-  await btn(page, 'Beitrag löschen').click(); await btn(page, 'Löschen').click(); await see(page, 'Noch keine Beiträge');
+  await btn(page, 'Mehr zu: Antwort von Ben K.').click(); await btn(page, 'Antwort löschen').click(); await expect(btn(page, 'Antwort löschen')).toBeDisabled(); await fill(page, 'Grund (Ben K. sieht ihn)', 'Hat sich erledigt'); await btn(page, 'Löschen').click(); await see(page, 'Noch keine Antworten.');
+  await btn(page, 'Beitrag löschen').click(); await btn(page, 'Beitrag löschen').click(); await see(page, 'Noch keine Beiträge');
   expect(errors).toEqual([]);
 });
 

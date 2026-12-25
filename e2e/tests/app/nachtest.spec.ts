@@ -173,9 +173,9 @@ test('Große Ansicht aus dem Menü einschalten und vom Start wieder zurück', as
   await register(page, 'customer', { first: 'Mia', last: 'Menue', email: email('menue') });
   await verifyCustomer(page);
   await btn(page, 'Menü öffnen').click(); await btn(page, 'Große, einfache Ansicht').click();
-  await btn(page, 'Ja, einschalten').click();
+  await btn(page, 'Einfache Ansicht einschalten').click();
   await expect(seen(page, 'Guten Tag!').last()).toBeVisible();
-  await btn(page, 'Zur normalen Ansicht wechseln').click(); await btn(page, 'Ja, umstellen').click();
+  await btn(page, 'Zur normalen Ansicht wechseln').click(); await btn(page, 'Normale Ansicht einschalten').click();
   await expect(page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last()).toBeVisible();
 });
 

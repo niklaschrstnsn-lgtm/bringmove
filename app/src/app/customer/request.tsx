@@ -485,7 +485,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
       </>}
       <Sheet visible={discard} onClose={() => setDiscard(false)} title={edit ? 'Änderungen verwerfen?' : saved ? 'Entwurf schließen?' : canKeep ? 'Anfrage schließen?' : 'Anfrage verwerfen?'} actions={<>
         {canKeep && <Button label={saved ? 'Änderungen speichern' : 'Als Entwurf speichern'} onPress={keep} />}
-        <Button label={saved ? 'Entwurf löschen' : 'Verwerfen'} kind="danger" onPress={throwAway} />
+        <Button label={saved ? 'Entwurf löschen' : edit ? 'Änderungen verwerfen' : 'Anfrage verwerfen'} kind="danger" onPress={throwAway} />
         <Button label="Weiter bearbeiten" kind={canKeep ? 'link' : 'outline'} onPress={() => setDiscard(false)} /></>}>
         <T>{edit ? 'Deine Anfrage bleibt so, wie sie war.' : canKeep ? 'Als Entwurf kannst du später weitermachen. Kuriere sehen ihn nicht.' : 'Deine Eingaben gehen verloren.'}</T>
       </Sheet>

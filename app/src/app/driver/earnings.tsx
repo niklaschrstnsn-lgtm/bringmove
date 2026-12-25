@@ -245,7 +245,7 @@ export default function EarningsScreen() {
         </View>
         <ErrorText>{act.error}</ErrorText>
       </Sheet>
-      <Sheet visible={!!offset} onClose={() => setOffset(null)} title="Verrechnung zustimmen?" actions={<><Button label="Ja, ich stimme zu" loading={act.busy} onPress={sendOffset} /><Button label="Abbrechen" kind="link" onPress={() => setOffset(null)} /></>}>
+      <Sheet visible={!!offset} onClose={() => setOffset(null)} title="Verrechnung zustimmen?" actions={<><Button label="Verrechnung zustimmen" loading={act.busy} onPress={sendOffset} /><Button label="Abbrechen" kind="link" onPress={() => setOffset(null)} /></>}>
         <T>{OFFSET_TEXT}</T>
         {offset && <T w="semibold" color={C.navy}>Betrag: {money(offset.open)}</T>}
         <ErrorText>{act.error}</ErrorText>

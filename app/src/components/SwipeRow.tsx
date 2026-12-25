@@ -97,6 +97,6 @@ export function PickFooter({ pick, one, many, text, remove }: { pick: Pick; one:
   const go = async () => { if (await run(() => remove(pick.ids), { title: `${what} gelöscht` })) { setAsk(false); pick.stop(); } };
   return <>
     <Button label={n ? `${what} löschen` : 'Nichts ausgewählt'} kind="danger" disabled={!n} onPress={() => setAsk(true)} />
-    <Sheet visible={ask} onClose={() => setAsk(false)} title={`${what} löschen?`} actions={<><Button label="Ja, löschen" kind="danger" loading={busy} onPress={go} /><Button label="Abbrechen" kind="link" onPress={() => setAsk(false)} /></>}><T>{text}</T></Sheet>
+    <Sheet visible={ask} onClose={() => setAsk(false)} title={`${what} löschen?`} actions={<><Button label={`${what} löschen`} kind="danger" loading={busy} onPress={go} /><Button label="Abbrechen" kind="link" onPress={() => setAsk(false)} /></>}><T>{text}</T></Sheet>
   </>;
 }

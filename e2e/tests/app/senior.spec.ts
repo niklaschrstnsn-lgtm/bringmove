@@ -8,7 +8,7 @@ const shot = async (page: Page, name: string) => { if (process.env.SENIOR_BILDER
 async function turnOn(page: Page) {
   if (!new URL(page.url()).pathname.endsWith('/account')) await account(page);
   await page.getByRole('switch', { name: 'Ansicht Einfach und groß' }).filter({ visible: true }).last().click();
-  await see(page, 'Sind Sie sicher?');
+  await see(page, 'Einfache Ansicht einschalten?');
 }
 
 test('Seniorenmodus: Rückfrage, gespeichert nach Neuladen und Neuanmeldung, wieder ausschaltbar', async ({ page }) => {
@@ -19,12 +19,12 @@ test('Seniorenmodus: Rückfrage, gespeichert nach Neuladen und Neuanmeldung, wie
   // Nein ändert nichts
   await turnOn(page);
   await shot(page, '00-rueckfrage');
-  await btn(page, 'Nein, so lassen').click(); await back(page);
+  await btn(page, 'Abbrechen').click(); await back(page);
   await expect(tab(page, 'Profil')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Entdecken' })).toHaveCount(0);
   // Ja stellt die ganze App um
   await turnOn(page);
-  await btn(page, 'Ja, einschalten').click();
+  await btn(page, 'Einfache Ansicht einschalten').click();
   await see(page, 'Guten Tag!');
   await shot(page, '01-start');
   await expect(tab(page, 'Meine Aufträge')).toBeVisible();
@@ -43,7 +43,7 @@ test('Seniorenmodus: Rückfrage, gespeichert nach Neuladen und Neuanmeldung, wie
   // ausschalten
   await btn(page, 'Mein Konto und Einstellungen').click();
   await page.getByRole('switch', { name: 'Ansicht Einfach und groß' }).filter({ visible: true }).last().click();
-  await btn(page, 'Ja, umstellen').click();
+  await btn(page, 'Normale Ansicht einschalten').click();
   await expect(tab(page, 'Profil')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Entdecken' })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -55,7 +55,7 @@ test('Seniorenmodus: Hilfe im Alltag, Geschäfte, Assistent und Anfrage führen 
   await register(page, 'customer', { first: 'Karl', last: 'Senior', email: `karl${Date.now()}@e2e.test`, phone: '0151 33445577' });
   await verifyCustomer(page);
   await turnOn(page);
-  await btn(page, 'Ja, einschalten').click();
+  await btn(page, 'Einfache Ansicht einschalten').click();
   // Hilfe im Alltag: was es noch nicht gibt, ist nicht antippbar
   await btn(page, 'Hilfe im Alltag').click();
   await see(page, 'Unterstützung, wenn Sie sie brauchen.');
