@@ -60,7 +60,8 @@ import { sendDigests } from './email.ts';
 import { messageFindings } from './contact.ts';
 import { assertReply, repliesFor } from './chatreplies.ts';
 import { assertChatOpen, assertIdentity, blockedAttempt, chatLocked, cleanupWatch, finishIdentity, forgetWatch, identityRequestOut, rememberSuspended } from './watch.ts';
-import { cleanupGroups, forgetGroups, registerGroupRoutes } from './groups.ts';
+import { cleanupGroups, forgetGroups, ownPhoto, registerGroupRoutes } from './groups.ts';
+import { addPhoto, assertPersonMessage, cleanupPeople, forgetPeople, personHead, personThreadAccess, personThreadsOf, photosIn, readUntil, registerPeopleRoutes, touchPersonThread } from './people.ts';
 import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
 import { openHint, registerHintRoutes } from './hints.ts';
 import { registerSupportBotRoutes, answerHandover, answerInChat, chatHelp, supportRole } from './supportbot.ts';
@@ -291,7 +292,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ('phone' in b) changePhone(normPhone(str(b, 'phone')), a.userId);
     if (b.settings) {
       const cur = JSON.parse(one('SELECT settings FROM users WHERE id = ?', a.userId)!.settings);
-      for (const k of ['updates', 'reminders', 'emails', 'easy']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
+      for (const k of ['updates', 'reminders', 'emails', 'easy', 'online']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
       run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(cur), a.userId);
     }
     return me(a.userId, a.role);
@@ -422,7 +423,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetPeople(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -709,13 +710,14 @@ export async function buildApp(): Promise<FastifyInstance> {
     const list = orders.map(o => ({ thread: `order:${o.id}`, orderId: o.id, title: o.customer_id === uid ? userNameSafe(o.assigned_driver_id ?? o.driver_id) : `${userNameSafe(o.customer_id)} (Kunde)`, subtitle: o.title, image: O.uploadUrl(o.image), canWrite: O.isRide(o.status), other: { id: (o.customer_id === uid ? o.assigned_driver_id ?? o.driver_id : o.customer_id) as string, photo: null as string | null } }));
     list.unshift({ thread: `support:${uid}`, orderId: null as any, title: 'BringMove Support', subtitle: '', image: null, canWrite: true, other: null as any });
     // other = Gesprächspartner für das Bild in der Liste (ohne: Support und Marktplatz, dort zählt der Gegenstand)
-    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid).map(t => ({ ...t, other: null }))];
+    return [...list, ...listingThreadsOf(uid, userNameSafe), ...itemThreadsOf(uid).map(t => ({ ...t, other: null })), ...personThreadsOf(uid)];
   }
   const userNameSafe = (uid: string) => { const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid); return u ? shortName(u.first_name, u.last_name) : '–'; };
   function canAccess(uid: string, thread: string) {
     if (thread === `support:${uid}`) return;
     if (thread.startsWith('listing:')) { listingThreadAccess(uid, thread); return; }
     if (thread.startsWith('item:')) { itemThreadAccess(uid, thread); return; }
+    if (thread.startsWith('person:')) { if (!personThreadAccess(uid, thread)) fail(404, 'not_found', 'Unterhaltung nicht gefunden.'); return; }
     const m = thread.match(/^order:(.+)$/);
     const o = m && one('SELECT customer_id, driver_id, assigned_driver_id FROM orders WHERE id = ?', m[1]);
     if (!o || (o.customer_id !== uid && !canDrive(o, uid))) fail(404, 'not_found', 'Unterhaltung nicht gefunden.');
@@ -738,7 +740,8 @@ export async function buildApp(): Promise<FastifyInstance> {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     readChatNotes(a.userId, thread);
-    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? AND created_at > ? ORDER BY created_at, rowid', thread, hiddenUntil(a.userId, thread)).map(m => ({ id: m.id, body: m.body, system: !!m.system, bot: m.system === 2, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at }));
+    const read = readUntil(a.userId, thread), photos = thread.startsWith('person:') ? photosIn(thread) : null; // nur private Chats: Häkchen „gelesen“ und Fotos
+    return all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? AND created_at > ? ORDER BY created_at, rowid', thread, hiddenUntil(a.userId, thread)).map(m => ({ id: m.id, body: m.body, system: !!m.system, bot: m.system === 2, mine: m.sender_id === a.userId, fromSupport: !m.sender_id && !m.system, at: m.created_at, ...(photos ? { read: m.sender_id === a.userId && m.created_at <= read, photo: photos.get(m.id) ?? null } : {}) }));
   });
   app.delete('/api/threads/:thread', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
@@ -765,11 +768,14 @@ export async function buildApp(): Promise<FastifyInstance> {
   /** Womit wird hier geschrieben? replies = Knöpfe (null = freier Text), locked = Chat für dieses Konto gesperrt */
   app.get('/api/threads/:thread/replies', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    return { replies: repliesFor(thread, replyRole(a.userId, thread)), locked: chatLocked(a.userId, thread), ...(thread.startsWith('support:') ? { assistant: chatHelp(a.userId, supportRole(a)) } : {}) };
+    return { replies: repliesFor(thread, replyRole(a.userId, thread)), locked: chatLocked(a.userId, thread), ...(thread.startsWith('person:') ? { person: personHead(a.userId, thread) } : {}), ...(thread.startsWith('support:') ? { assistant: chatHelp(a.userId, supportRole(a)) } : {}) };
   });
   app.post('/api/threads/:thread/messages', async req => {
     const a = requireAuth(req); const thread = decodeURIComponent((req.params as any).thread); canAccess(a.userId, thread);
-    const body = str(B(req), 'body', { max: 1000 });
+    // Fotos nur im privaten Chat, mit oder ohne Text
+    const pt = personThreadAccess(a.userId, thread), photo = pt && B(req).photoId ? ownPhoto(a.userId, B(req).photoId) : null;
+    const body = str(B(req), 'body', { max: 1000, optional: !!photo }) || 'Foto';
+    if (pt) assertPersonMessage(a.userId, thread, pt.other, body, !!photo);
     assertMessageAllowedIn(a.userId, thread, body);
     // Spam-Schutz: Support-Chat ausgenommen (dort soll niemand ausgebremst werden)
     if (!thread.startsWith('support:')) {
@@ -791,7 +797,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       const others = o.customer_id === a.userId ? [...new Set([o.driver_id, o.assigned_driver_id])].filter((u): u is string => !!u) : [o.customer_id];
       for (const other of others) notify(other, { type: 'message', title: userNameSafe(a.userId), body: body.slice(0, 120), link: { screen: 'chat', params: { thread } } });
     }
-    postMessage(thread, a.userId, body);
+    if (pt) { touchPersonThread(thread); notify(pt.other, { type: 'message', title: userNameSafe(a.userId), body: body.slice(0, 120), link: { screen: 'chat', params: { thread } } }); }
+    const mid = postMessage(thread, a.userId, body); if (photo) addPhoto(mid, photo);
     if (thread.startsWith('support:')) answerInChat(a.userId, supportRole(a), body);
     run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', a.userId, thread, now());
     return { ok: true };
@@ -804,6 +811,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const b = B(req);
     let other: string | null = null;
     if (thread.startsWith('item:')) other = itemThreadAccess(a.userId, thread)?.other ?? null;
+    else if (thread.startsWith('person:')) other = personThreadAccess(a.userId, thread)?.other ?? null;
     else if (thread.startsWith('listing:')) other = listingThreadAccess(a.userId, thread)?.other ?? null;
     else { const m = thread.match(/^order:(.+)$/); const o = m && O.getOrder(m[1]); if (o) other = o.customer_id === a.userId ? (o.assigned_driver_id ?? o.driver_id) : o.customer_id; }
     if (!other) fail(400, 'validation', 'In diesem Chat kannst du niemanden melden.');
@@ -896,6 +904,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerShopRoutes(app); registerShopExtraRoutes(app);
   registerLocalRoutes(app);
   registerGroupRoutes(app);
+  registerPeopleRoutes(app);
   registerRecipientRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
@@ -926,6 +935,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('privatelimit.cleanup', 'Datenschutz: gemerkte Jahresgrenzen gelöschter Konten nach Jahresende löschen', 24 * 3600_000, () => cleanupPrivateLimit());
   registerJob('watch.cleanup', 'Datenschutz: Umgehungsversuche und Storno-Zählung nach 90 Tagen löschen', 24 * 3600_000, () => cleanupWatch());
   registerJob('groups.cleanup', 'Gruppen: Beiträge ohne neue Antwort nach 90 Tagen löschen', 24 * 3600_000, () => cleanupGroups());
+  registerJob('people.cleanup', 'Community: private Unterhaltungen ohne neue Nachricht nach 180 Tagen löschen', 24 * 3600_000, () => cleanupPeople());
   registerJob('locations.cleanup', 'Datenschutz: Live-Standorte beenden und löschen, sobald der Auftrag nicht mehr unterwegs ist', 5 * 60_000, () => cleanupSharing());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));

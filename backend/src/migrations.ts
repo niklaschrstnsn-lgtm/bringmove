@@ -884,6 +884,20 @@ export const MIGRATIONS: Migration[] = [
       for (const [g, p] of [['darmstadt', 'schloss'], ['verschenken-darmstadt', 'verschenken'], ['tu-darmstadt', 'buecher'], ['hochschule-darmstadt', 'schreibtisch'], ['evangelische-hochschule-darmstadt', 'cafe'], ['bessungen', 'strasse'], ['eberstadt', 'laeden'], ['arheilgen', 'fahrrad'], ['kranichstein', 'unterwegs']]) cover.run(p, g);
     },
   },
+  {
+    // Community nach der Vorlage: Ort und „In meiner Nähe anzeigen“ am Beitrag, private Nachrichten mit Foto, Blockieren. Nur neue Tabellen
+    id: '2026-12-25-04-community-people',
+    up: db => {
+      db.exec(`CREATE TABLE community_post_place (post_id TEXT PRIMARY KEY REFERENCES community_posts(id) ON DELETE CASCADE, place TEXT NOT NULL DEFAULT '', near INTEGER NOT NULL DEFAULT 0)`);
+      db.exec('CREATE TABLE person_threads (thread TEXT PRIMARY KEY, a_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, b_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, post_id TEXT, created_at INTEGER NOT NULL, last_at INTEGER NOT NULL)');
+      db.exec('CREATE INDEX person_threads_a ON person_threads(a_id, last_at)');
+      db.exec('CREATE INDEX person_threads_b ON person_threads(b_id, last_at)');
+      db.exec('CREATE TABLE user_blocks (blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY (blocker_id, blocked_id))');
+      db.exec('CREATE INDEX user_blocks_blocked ON user_blocks(blocked_id)');
+      db.exec('CREATE TABLE message_images (message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, upload_id TEXT NOT NULL REFERENCES uploads(id))');
+      db.exec('CREATE INDEX message_images_upload ON message_images(upload_id)');
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {
