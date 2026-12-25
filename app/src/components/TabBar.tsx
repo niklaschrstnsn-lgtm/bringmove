@@ -27,7 +27,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   const choose = (path: '/customer/request' | '/market/sell' | '/market/sell?kind=wanted' | '/listings') => { setPick(false); router.push(path); };
   const market = marketLive(), slim = useWindowDimensions().width < 350; // sehr schmale Handys: „Nachrichten“ muss ganz hineinpassen
   const deskOn = useDesk();
-  if (deskOn && role === 'shop') return null; // am Computer steht das Menü oben (DeskBar)
+  if (deskOn) return null; // am Computer steht das Menü oben (DeskBar)
   if (easy.on && role === 'customer') return <EasyBar state={state} navigateToTab={navigateToTab} unread={me?.unreadMessages} bottom={insets.bottom} />;
   const items: { name: string; label: string; icon: IconName; fill?: 'home' | 'user'; badge?: number }[] = role === 'customer' ? [
     ...(market ? [{ name: 'orders', label: 'Aufträge', icon: 'box' as const }, { name: 'market', label: 'Markt', icon: 'store' as const }]

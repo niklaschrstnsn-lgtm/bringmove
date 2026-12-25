@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Card, Chip, Empty, Icon, Stars, T, Thumb } from './ui';
+import { Grid, Card, Chip, Empty, Icon, Stars, T, Thumb } from './ui';
 import { C } from '@/lib/theme';
 import { useNow, useOrders } from '@/lib/hooks';
 import { get, type Case, type Order } from '@/lib/api';
@@ -41,6 +41,6 @@ export function PastList() {
   if (recent) list = list.filter(o => now - (o.times.delivered ?? o.createdAt) < 30 * 86400_000);
   return <>
     <FilterChips value={f} onChange={setF} extra={<Pressable accessibilityRole="button" onPress={() => setRecent(!recent)} style={{ flexDirection: 'row', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 }}><T w="medium" color={C.navy}>{recent ? 'Letzte 30 Tage' : 'Zeitraum'}</T><Icon name="down" size={14} /></Pressable>} />
-    {list.length ? list.map(o => <PastCard key={o.id} o={o} again />) : <Empty title="Keine Aufträge" text={f === 'Alle' && !recent ? 'Hier erscheinen deine abgeschlossenen und stornierten Aufträge.' : 'Für diesen Filter gibt es keine Aufträge.'} />}
+    {list.length ? <Grid>{list.map(o => <PastCard key={o.id} o={o} again />)}</Grid> : <Empty title="Keine Aufträge" text={f === 'Alle' && !recent ? 'Hier erscheinen deine abgeschlossenen und stornierten Aufträge.' : 'Für diesen Filter gibt es keine Aufträge.'} />}
   </>;
 }

@@ -4,12 +4,13 @@ import { MODE_ICON, MODE_LABEL } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, HeaderTitle, Icon, IconFill, List, Row, Screen, Sheet, Split, T, Toggle } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
+import { useDesk } from '@/lib/desk';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, post } from '@/lib/api';
 import { wantsEasy } from '@/lib/easy';
@@ -23,7 +24,7 @@ import { leftOf } from '@/components/PrivateLimit';
 
 export default function Profile() {
   const { direct } = useFees();
-  const { token, me, switchProfile } = useSession();
+  const { token, me, switchProfile } = useSession(), desk = useDesk();
   const termsLive = useTermsLive();
   const { run } = useAction();
   const [sheet, setSheet] = useState<'avatar' | 'easy' | null>(null);
@@ -92,7 +93,8 @@ export default function Profile() {
   }
   const nameRow = <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, backgroundColor: C.soft2 }}><Icon name="lock" size={22} /><View><T w="bold" size={16} color={C.navy}>{me.firstName} {me.lastName}</T><T size={13} color={C.muted}>Änderung nur über den Support</T></View></View>;
   return (
-    <Screen header={header}>
+    <Screen wide header={desk ? <HeaderTitle title="Profil" /> : header}>
+      <Split width={480} gap={14} side={menu}>
       {(
         <View style={{ alignItems: 'center', gap: 6 }}>
           <Pressable onPress={() => setSheet('avatar')} accessibilityRole="button" accessibilityLabel={me.avatarUrl ? 'Profilbild ändern' : 'Profilbild hinzufügen'} style={{ width: 92, height: 92 }}>
@@ -157,7 +159,7 @@ export default function Profile() {
           {!me.employer && !me.company && <Row icon="users" label={two('Für ein Unternehmen fahren', 'Einladungscode eingeben')} onPress={() => router.push('/driver/join')} />}
         </List>
       </>}
-      {menu}
+      </Split>
       <EasySheet visible={sheet === 'easy'} onClose={() => setSheet(null)} />
       <Sheet visible={sheet === 'avatar'} onClose={() => setSheet(null)} title="Profilbild" actions={<>
         <Button label="Foto aufnehmen" disabled={photoBusy} onPress={() => changePhoto('camera')} />

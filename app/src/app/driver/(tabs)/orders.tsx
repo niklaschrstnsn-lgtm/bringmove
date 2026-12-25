@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Card, Chip, Empty, HeaderTitle, Icon, Info, Screen, Segmented, Stars, T, Thumb } from '@/components/ui';
+import { Bell, Card, Chip, Empty, Grid, HeaderTitle, Icon, Info, Screen, Segmented, Stars, T, Thumb } from '@/components/ui';
 import { FilterChips } from '@/components/PastList';
 import { C } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
@@ -51,7 +51,7 @@ export default function DriverOrders() {
     </Card>
   );
   return (
-    <Screen header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
+    <Screen wide header={<HeaderTitle title={title} sub={sub} right={<Bell />} />} onRefresh={refreshAll}>
       <Segmented value={seg} onChange={setSeg} options={[{ value: 'near', label: area?.baseZip ? 'In der Nähe' : 'Offen' }, { value: 'offers', label: 'Meine Angebote' }, { value: 'history', label: 'Meine Lieferfahrten' }]} />
       {seg === 'near' && <>
         <Pressable accessibilityRole="button" onPress={() => setSort(Object.keys(SORTS)[(Object.keys(SORTS).indexOf(sort) + 1) % Object.keys(SORTS).length])} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10 }}><T w="medium" color={C.navy}>{SORTS[sort]}</T><Icon name="down" size={16} /></Pressable>
@@ -69,19 +69,19 @@ export default function DriverOrders() {
         {market.isError && !market.data && <Empty icon="box" title="Aufträge konnten nicht geladen werden" text="Prüfe deine Internetverbindung. Wir versuchen es gleich noch einmal." />}
         {marketOpen(me) && !me?.driver?.online && <Info>Du bist offline. Geh online, um Angebote abzugeben.</Info>}
         {!!market.data?.length && !!others.data?.length && <T w="bold" size={17} color={C.navy}>Passt zu dir</T>}
-        {(market.data ?? []).map(card)}
+        <Grid>{(market.data ?? []).map(card)}</Grid>
         {market.data && !market.data.length && <Empty title={everywhere ? 'Aktuell keine neuen Anfragen' : 'Keine passenden Anfragen'} text={everywhere ? 'Wir benachrichtigen dich, sobald neue Aufträge eingehen.' : 'Sobald es eine Anfrage gibt, die zu dir passt, siehst du sie hier.'} />}
         {!!market.data && <OtherJobs jobs={others.data ?? []} card={card} />}
       </>}
-      {seg === 'offers' && (offers.data?.length ? offers.data.map(f => <OfferRow key={f.id} f={f} />) : <Empty icon="euro" title="Noch keine Angebote" text="Gib bei offenen Aufträgen dein erstes Angebot ab." />)}
+      {seg === 'offers' && (offers.data?.length ? <Grid>{offers.data.map(f => <OfferRow key={f.id} f={f} />)}</Grid> : <Empty icon="euro" title="Noch keine Angebote" text="Gib bei offenen Aufträgen dein erstes Angebot ab." />)}
       {seg === 'history' && <>
         <FilterChips value={filter} onChange={setFilter} />
-        {hist.length ? hist.map(o => (
+        {hist.length ? <Grid>{hist.map(o => (
           <Card key={o.id} style={{ flexDirection: 'row', gap: 16, padding: 12 }}><Thumb uri={o.image} size={88} />
             <View style={{ flex: 1, gap: 4 }}><T w="bold" size={18} color={C.navy}>{o.title}</T><T w="semibold">{dmy(o.times.delivered ?? o.times.cancelled ?? o.createdAt)}</T><T size={14}>{short(o.pickup.district)} → {short(o.drop.district)}</T>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>{o.status === 'delivered' ? <Chip label="Abgeschlossen" /> : <Chip label="Storniert" tone="grey" />}{o.status === 'delivered' && o.price != null && <T w="bold" color={C.navy}>{money(o.price)}</T>}</View>
               {!!o.customerRating && <Stars value={o.customerRating} size={17} />}</View></Card>
-        )) : <Empty icon="wheel" title="Keine Lieferfahrten" text="Für diesen Filter gibt es keine Lieferfahrten." />}
+        ))}</Grid> : <Empty icon="wheel" title="Keine Lieferfahrten" text="Für diesen Filter gibt es keine Lieferfahrten." />}
       </>}
     </Screen>
   );

@@ -24,11 +24,12 @@ import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
 import { Logo } from '@/components/Start';
 import { leaveToSite, shopDoor } from '@/lib/door';
-import { useDesk } from '@/lib/desk';
-import { DeskExample, DeskSplit } from '@/components/DeskBar';
+import { useDesk, useShopSide } from '@/lib/desk';
+import { DeskExample, DeskPhoto, DeskSplit } from '@/components/DeskBar';
 
 type Kind = 'customer' | 'driver' | 'company' | 'shop';
 const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
+const HEAD_DESK = require('@/assets/images/brand/start-bg.jpg');
 const HEAD_KURIER = require('@/assets/images/brand/register-kurier.jpg');
 const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen', shop: 'Zeig dein Geschäft in deiner Region' };
 const PERKS: Record<Kind, { title: string; lines: string[] }> = {
@@ -136,7 +137,7 @@ export default function Register() {
   const [betaCode, setBetaCode] = useState(''); const [codeOpen, setCodeOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
-  const company = kind === 'company', shop = kind === 'shop', deskShop = useDesk() && shop;
+  const company = kind === 'company', shop = kind === 'shop', desk = useDesk(), shopSide = useShopSide(), deskShop = desk && shop;
   // Was fehlt noch? Statt eines grauen Knopfs sagen wir es beim Tippen auf „Jetzt registrieren“ / „Weiter“
   const emailBad = !!f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.trim());
   const pwBad = !!f.password && (f.password.length < 10 || !/\d/.test(f.password) || !/[^A-Za-z0-9]/.test(f.password));
@@ -234,7 +235,7 @@ export default function Register() {
     </>}
 
     {/* Vorteile (am Computer stehen sie links neben dem Formular) */}
-    {!deskShop && <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
+    {!desk && <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
       {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : shop ? <Icon name="store" size={44} color={C.blue} /> : <ShieldOk />}
       <View style={{ flex: 1, gap: 4 }}>
         <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
@@ -281,7 +282,13 @@ export default function Register() {
   if (deskShop) return <Screen padded={false} gap={0} bg="#F6F8FD" wide errorTick={errorTick}>
     <DeskSplit title="Dein Geschäft im Netz, kostenlos" text="Leg ein Konto an, wähl deine Branche und füll deine Seite direkt hier am Computer aus. Du siehst dabei immer, wie sie für Besucher aussieht."
       points={['Öffnungszeiten, Fotos, Angebote und Route', 'Passendes Design für deine Branche', 'Online geht erst etwas, wenn du es bestätigst']} image={<DeskExample />}>
-      <T w="bold" size={22} color={C.navy}>Geschäft registrieren</T>{form}
+      <T w="bold" size={22} color={C.navy}>Geschäft registrieren</T>{!shopSide && <Toggle kind={kind} onPick={setKind} />}{form}
+    </DeskSplit>
+  </Screen>;
+  if (desk) return <Screen padded={false} gap={0} bg="#F6F8FD" wide errorTick={errorTick}>
+    <DeskSplit title={SUB[kind]} text={pro ? 'Du entscheidest selbst, welche Aufträge du übernimmst und zu welchem Preis. Dein Konto gilt am Computer und am Handy.' : 'Du sagst, was transportiert werden soll, Kuriere aus deiner Region machen dir Angebote. Dein Konto gilt am Computer und am Handy.'}
+      points={PERKS[kind].lines.map(l => (direct && l === 'Auszahlung über BringMove' ? 'Kunden zahlen direkt an euch, ohne Abzug' : l))} image={<DeskPhoto source={pro ? HEAD_KURIER : HEAD_DESK} label={pro ? 'Kurier mit Rucksack in der Stadt' : 'Kurier übergibt ein Paket'} />}>
+      <T w="bold" size={22} color={C.navy}>Registrieren</T><Toggle kind={kind} onPick={setKind} />{form}
     </DeskSplit>
   </Screen>;
   return (

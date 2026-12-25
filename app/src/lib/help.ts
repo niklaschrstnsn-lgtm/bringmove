@@ -12,7 +12,7 @@ const PLATFORM_TOPICS: Record<string, HelpTopic> = {
   anfrage: {
     title: 'Transport anfragen', icon: 'box', text: 'So stellst du eine Anfrage und bekommst Angebote.',
     items: [
-      ['Wie stelle ich eine Anfrage?', 'Tippe unten auf „Anfragen“ und dann auf „Transport anfragen“. In vier Schritten gibst du an, was transportiert wird, wo es abgeholt und wohin es geliefert wird und wann. Zum Schluss siehst du einen unverbindlichen Richtwert und veröffentlichst die Anfrage.'],
+      ['Wie stelle ich eine Anfrage?', 'Tippe unten auf „Anfragen“ und dann auf „Transport anfragen“ (am Computer steht der Knopf oben rechts). In vier Schritten gibst du an, was transportiert wird, wo es abgeholt und wohin es geliefert wird und wann. Zum Schluss siehst du einen unverbindlichen Richtwert und veröffentlichst die Anfrage.'],
       ['Online gekauft? Link einfügen', 'Hast du etwas auf Kleinanzeigen, eBay, Vinted, markt.de oder dem Facebook Marketplace gekauft, füge den Link ein. Wir schlagen dir daraus Bezeichnung, Kategorie und Größe vor. Die Anzeige selbst wird nicht abgerufen – du kannst alles ändern.'],
       ['Ist die Anfrage verbindlich?', 'Nein. Verbindlich wird es erst, wenn du ein Angebot auswählst und auf „Zahlungspflichtig buchen“ tippst.'],
       ['Was darf transportiert werden?', 'Fast alles, was sicher transportiert werden kann. Nicht erlaubt sind Gefahrstoffe, Waffen, Tiere und verderbliche Lebensmittel. Für den Gegenstand und seinen Wert bist du selbst verantwortlich.'],

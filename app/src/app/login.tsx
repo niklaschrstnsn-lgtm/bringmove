@@ -11,8 +11,8 @@ import { SocialButtons, setPendingGoogle } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { ApiError, demoApi, isDemo, type Me } from '@/lib/api';
 import { leaveToSite, shopDoor } from '@/lib/door';
-import { useDesk } from '@/lib/desk';
-import { DeskExample, DeskSplit } from '@/components/DeskBar';
+import { useDesk, useShopSide } from '@/lib/desk';
+import { DeskExample, DeskPhoto, DeskSplit } from '@/components/DeskBar';
 import { C, easy } from '@/lib/theme';
 import { publishDraft, type Req } from '@/lib/draft';
 
@@ -34,7 +34,7 @@ export default function Login() {
 const BG = require('@/assets/images/brand/start-bg.jpg');
 /** Eine Anmeldung für alle (Wunsch Eigentümer 23.12.2026): die App erkennt am Konto, ob Kunde, Kurier oder Geschäft, und öffnet den passenden Bereich */
 function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; ziel?: string }) {
-  const insets = useSafeAreaInsets(), desk = useDesk();
+  const insets = useSafeAreaInsets(), desk = useDesk(), shopSide = useShopSide();
   const { login, google, apple, draft, saveDraft, showToast } = useSession();
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
   async function submit() {
@@ -78,10 +78,11 @@ function LoginForm({ role, publish, ziel }: { role?: string; publish?: string; z
     <ErrorText>{err}</ErrorText>
     <Button label="Anmelden" onPress={submit} loading={busy} disabled={!email || !pw} />
     {/* Registrieren steht auf der Startseite; nur wer gerade eine Anfrage als Gast abschickt, braucht den Weg hier, sonst ginge die wartende Anfrage verloren */}
-    {(shopDoor || desk) && <LinkBtn label="Noch kein Konto? Geschäft registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'shop', ziel: ziel ?? 'webseite' } })} />}
+    {(shopDoor || (desk && shopSide)) && <LinkBtn label="Noch kein Konto? Geschäft registrieren" onPress={() => router.push({ pathname: '/register', params: { role: 'shop', ziel: ziel ?? 'webseite' } })} />}
   </>;
-  if (desk) return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: '#F6F8FD' }}><DeskSplit title="Schön, dass du wieder da bist!" text="Melde dich mit dem Konto deines Geschäfts an. Danach bearbeitest du deine Seite und siehst, wie viele Leute sie besuchen."
-    image={<DeskExample />}><T w="bold" size={22} color={C.navy}>Als Geschäft anmelden</T>{form}<LinkBtn label="Hilfe & Support" size={14} color={C.muted} onPress={() => router.push('/help')} /></DeskSplit></ScrollView>;
+  if (desk) return <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1, backgroundColor: '#F6F8FD' }}><DeskSplit title="Schön, dass du wieder da bist!" text={shopSide ? 'Melde dich mit dem Konto deines Geschäfts an. Danach bearbeitest du deine Seite und siehst, wie viele Leute sie besuchen.' : 'Ein Konto für Computer und Handy. Wir öffnen automatisch deinen Bereich als Kunde, Kurier oder Geschäft.'}
+    image={shopSide ? <DeskExample /> : <DeskPhoto source={BG} label="Kurier übergibt ein Paket" />}><T w="bold" size={22} color={C.navy}>{shopSide ? 'Als Geschäft anmelden' : 'Anmelden'}</T>{form}
+    {!shopSide && <LinkBtn label="Noch kein Konto? Registrieren" onPress={() => router.push({ pathname: '/register', params: { role: role ?? '', publish: publish ?? '' } })} />}<LinkBtn label="Hilfe & Support" size={14} color={C.muted} onPress={() => router.push('/help')} /></DeskSplit></ScrollView>;
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>

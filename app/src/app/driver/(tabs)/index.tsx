@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
+import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, Split, T, Task, Thumb, Toggle } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { HOME_BG, HomeHero, HomeSheet, PromoCard, TrustCard } from '@/components/HomeHero';
 import { C, F, R } from '@/lib/theme';
@@ -108,12 +108,12 @@ function ListingPromo({ listings }: { listings: Listing[] }) {
 }
 
 /** Startseite des Kuriers: Kopf mit Bild, Inhalt schiebt sich darüber */
-function Home({ children }: { children: ReactNode }) {
+function Home({ children, side }: { children: ReactNode; side?: ReactNode }) {
   const { me } = useSession();
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
       <HomeHero title={`Hallo ${me?.firstName ?? ''}!`} sub="Bereit für deine nächsten Transportaufträge?" role="driver" />
-      <HomeSheet gap={16}>{children}</HomeSheet>
+      <HomeSheet gap={16}>{side ? <Split gap={16} side={side}>{children}</Split> : children}</HomeSheet>
     </Screen>
   );
 }
@@ -232,7 +232,7 @@ export default function DriverHome() {
     const a = toDrop ? r.drop : r.pickup;
     const lbl = { confirmed: `Heute abholen · ${r.window.slot} Uhr`, at_pickup: 'Am Abholort', in_transit: 'Auf dem Weg zum Lieferort', at_dropoff: 'Am Lieferort' }[r.status as string] ?? '';
     return (
-      <Home>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />}{pushPrompt}
+      <Home side={!me?.employer && stats}>{!me?.employer && <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />}{pushPrompt}
         {r.status === 'at_pickup' && <Task title="Abholung bestätigen" text="Du bist am Abholort. Lass dir den Code des Verkäufers geben und mache die Pflichtfotos."><Button label="Abholung starten" onPress={() => router.push(`/driver/pickup/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {r.status === 'at_dropoff' && <Task title="Übergabe bestätigen" text="Du bist am Lieferort. Lass dir den 4-stelligen Übergabe-Code geben und mache die Pflichtfotos."><Button label="Übergabe starten" onPress={() => router.push(`/driver/drop/${r.id}`)} style={{ marginTop: 8 }} /><LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: r.id } })} /></Task>}
         {directList}
@@ -248,7 +248,6 @@ export default function DriverHome() {
         {!!offers.data?.filter(f => f.order.id !== r.id).length && <><SectionHeader title="Meine Angebote" action="Alle anzeigen" onAction={() => router.push({ pathname: '/driver/orders', params: { seg: 'offers' } })} />
           {offers.data.filter(f => f.order.id !== r.id).slice(0, 3).map(f => <OfferRow key={f.id} f={f} />)}</>}
         {!!ride.data?.upcoming?.length && <><SectionHeader title="Danach geplant" />{ride.data.upcoming.map(o => <PlannedRide key={o.id} o={o} />)}</>}
-        {!me?.employer && stats}
       </Home>
     );
   }
@@ -267,7 +266,7 @@ export default function DriverHome() {
   const jobs = (market.data ?? []).filter(o => !o.direct?.waiting);
   const none = !!market.data && !jobs.length;
   return (
-    <Home>
+    <Home side={<><TrustCard title="Sicher & zuverlässig" />{stats}<Overview count={d.completedRides} />{listingCard}</>}>
       <OnlineCard online={d.online} onChange={setOnline} notifyOffline={d.workArea?.notifyOffline} />
       {pushPrompt}{directList}{plannedList}
       <PromoCard title={none ? 'Aktuell keine neuen Anfragen' : 'Neue Aufträge in deiner Nähe'}
@@ -276,10 +275,6 @@ export default function DriverHome() {
         <Button label="Aufträge ansehen" icon="box" onPress={() => router.push('/driver/orders')} />
       </PromoCard>
       {jobs.slice(0, 3).map((o, i) => <FadeIn key={o.id} delay={i * 80}><JobCard o={o} /></FadeIn>)}
-      <TrustCard title="Sicher & zuverlässig" />
-      {stats}
-      <Overview count={d.completedRides} />
-      {listingCard}
     </Home>
   );
 }

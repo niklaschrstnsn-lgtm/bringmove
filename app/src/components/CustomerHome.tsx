@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Icon, IconFill, Screen, Sheet, T, Task } from './ui';
+import { Button, Card, Icon, IconFill, Screen, Sheet, Split, T, Task } from './ui';
 import { Glyph, type IconName } from './Icon';
 import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
@@ -23,6 +23,7 @@ import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
+import { useDesk } from '@/lib/desk';
 import { useNow, useOrders } from '@/lib/hooks';
 import { firstName } from '@/lib/format';
 import { get, type Listing, type Order } from '@/lib/api';
@@ -173,7 +174,7 @@ function Region() {
 }
 
 export function CustomerHome() {
-  const { me, logout } = useSession();
+  const { me, logout } = useSession(), desk = useDesk();
   const active = useOrders('active', true);
   const past = useOrders('past', true);
   const now = useNow(60_000);
@@ -189,34 +190,41 @@ export function CustomerHome() {
   const book = (title = '') => { const ad = splitAd(title); open(ad ? { ad: ad.url } : title ? { title: title.slice(0, 80) } : undefined); };
   const unrated = past.data?.find(x => x.status === 'delivered' && !x.myRating && x.times.delivered && now - x.times.delivered < 14 * 86400_000);
   const running = active.data ?? [];
+  const top = <>
+      <DraftCard />
 
+      {me.registration.done < me.registration.steps && (
+        <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
+          <IconFill name="info" size={24} />
+          <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy}>Registrierung abschließen</T><T size={13.5} color={C.muted}>Handynummer bestätigen · {me.registration.done} von {me.registration.steps} erledigt</T></View>
+          <T w="semibold" size={14} color={C.blue}>Weiter</T><Icon name="right" size={18} color={C.blue} />
+        </Card>
+      )}
+
+      <NextTask active={running} unrated={unrated} />
+  </>;
+  const current = <>
+      {!!running.length && <RunningOrders orders={running} />}
+      <SavedDrafts />
+  </>;
+  const ask = <>
+      <RequestList onOpen={art => open(art ? { art } : undefined)} search={<RequestSearch onBook={book} />} />
+  </>;
+  const rest = <>
+      <TrustCard title="Deine Daten sind sicher" />
+      <ListingsPreview />
+      <Tiles />
+      <Region />
+
+      <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
+        <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
+      </Pressable>
+  </>;
   return (
     <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
       <HomeHero greeting={`Hallo ${me.firstName}!`} title={'Transport einfach.\nSicher. Schnell.'} sub="In Darmstadt und Umgebung" role="customer" />
       <HomeSheet>
-        <DraftCard />
-
-        {me.registration.done < me.registration.steps && (
-          <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
-            <IconFill name="info" size={24} />
-            <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy}>Registrierung abschließen</T><T size={13.5} color={C.muted}>Handynummer bestätigen · {me.registration.done} von {me.registration.steps} erledigt</T></View>
-            <T w="semibold" size={14} color={C.blue}>Weiter</T><Icon name="right" size={18} color={C.blue} />
-          </Card>
-        )}
-
-        <NextTask active={running} unrated={unrated} />
-        {!!running.length && <RunningOrders orders={running} />}
-        <SavedDrafts />
-
-        <RequestList onOpen={art => open(art ? { art } : undefined)} search={<RequestSearch onBook={book} />} />
-        <TrustCard title="Deine Daten sind sicher" />
-        <ListingsPreview />
-        <Tiles />
-        <Region />
-
-        <Pressable onPress={() => setDriverInfo(true)} accessibilityRole="link" style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingVertical: 6 }}>
-          <Icon name="car" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Selbst Kurier werden?</T>
-        </Pressable>
+        {top}{desk ? <Split side={<>{current}{rest}</>}>{ask}</Split> : <>{current}{ask}{rest}</>}
       </HomeSheet>
       <Sheet visible={driverInfo} onClose={closeInfo} title={kurier ? 'Das ist dein Kundenkonto' : 'Als Kurier loslegen'}
         actions={<><Button label="Kurierkonto anlegen" onPress={async () => { setDriverInfo(false); await logout(); await refreshAll(); router.push({ pathname: '/register', params: { role: 'driver' } }); }} /><Button label={kurier ? 'Als Kunde weiter' : 'Abbrechen'} kind="link" onPress={closeInfo} /></>}>

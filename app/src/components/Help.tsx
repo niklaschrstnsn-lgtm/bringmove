@@ -6,12 +6,13 @@ import { useState, type ReactNode } from 'react';
 import { Image, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Fade, WHITE } from './Fade';
-import { Button, Icon, Screen, T, say } from '@/components/ui';
+import { Button, HeaderSub, Icon, Screen, T, say } from '@/components/ui';
 import { IconFill, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Start';
 import { EasyHead, Round } from '@/components/Easy';
 import { C, F, R, easy } from '@/lib/theme';
 import { FaqItem } from '@/lib/faq';
+import { useDesk } from '@/lib/desk';
 import { useFees } from '@/lib/fees';
 import { helpTopics } from '@/lib/help';
 
@@ -23,7 +24,9 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** Ganze Hilfe-Seite: Kopf mit Bild + weißes Feld darüber. */
 export function HelpScreen({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer?: ReactNode }) {
+  const desk = useDesk();
   if (easy.on) return <Screen gap={16} header={<EasyHead title={title} onBack={back} />} footer={footer}><T size={16} color={C.navy}>{sub}</T>{children}</Screen>;
+  if (desk) return <Screen bg={HELP_BG} gap={14} footer={footer} header={<HeaderSub title={title} sub={sub} onBack={back} />}>{children}</Screen>;
   return (
     <Screen padded={false} gap={0} bg={HELP_BG} footer={footer}>
       <View style={{ height: 270, overflow: 'hidden' }}>

@@ -7,10 +7,11 @@
  * Angemeldete Kunden sehen stattdessen CustomerHome (eigener Kopf, Tab-Leiste).
  */
 import { useCallback, useState } from 'react';
-import { Image, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { T, ToastView, MAX_W } from './ui';
+import { Button, DESK_BG, LinkBtn, T, ToastView, MAX_W } from './ui';
+import { DESK_W, useDesk } from '@/lib/desk';
 import { Logo } from './Start';
 import { Fade, WHITE } from './Fade';
 import { StartVideo } from './StartVideo';
@@ -27,7 +28,7 @@ const NAVY = '10,30,92'; // C.navy
 const installedOnAndroid = () => Platform.OS === 'web' && typeof window !== 'undefined' && /Android/i.test(navigator.userAgent) && window.matchMedia('(display-mode: standalone)').matches;
 
 export function StartPage() {
-  const { draft } = useSession();
+  const { draft } = useSession(), desk = useDesk();
   const insets = useSafeAreaInsets();
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW, MAX_W);
@@ -37,13 +38,29 @@ export function StartPage() {
 
   // Im Browser nimmt der Streifen unter der Seite die Hintergrundfarbe an: hier dunkelblau wie der Verlauf
   useFocusEffect(useCallback(() => {
-    if (Platform.OS !== 'web' || light) return;
+    if (Platform.OS !== 'web' || light || desk) return;
     const theme = document.querySelector('meta[name="theme-color"]');
     const before = theme?.getAttribute('content');
     document.body.style.backgroundColor = C.navy;
     theme?.setAttribute('content', C.navy);
     return () => { document.body.style.backgroundColor = ''; if (before) theme?.setAttribute('content', before); };
-  }, [light]));
+  }, [light, desk]));
+
+  if (desk) return <ScrollView style={{ flex: 1, backgroundColor: DESK_BG }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+    <View style={{ width: '100%', maxWidth: DESK_W, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 56, paddingHorizontal: 20, paddingVertical: 48 }}>
+      <View style={{ flex: 1, gap: 20 }}>
+        <T accessibilityRole="header" w="extrabold" size={48} color={C.navy} style={{ letterSpacing: -1, lineHeight: 56 }}>Willkommen bei BringMove</T>
+        <T w="medium" size={21} color={C.navy}>Menschen verbinden. Dinge bewegen.</T>
+        <T size={17} color={C.navySoft} style={{ lineHeight: 26, maxWidth: 480 }}>Du sagst, was transportiert werden soll. Kuriere aus deiner Region machen dir Angebote, und du suchst dir eines aus.</T>
+        {draft && <View style={{ backgroundColor: C.soft, borderRadius: 12, padding: 14, gap: 4, alignItems: 'flex-start', maxWidth: 480 }}><T w="bold" color={C.navy}>Deine Anfrage „{draft.title || 'Dein Gegenstand'}“ ist gespeichert</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}><LinkBtn size={15} label="Anmelden und veröffentlichen" onPress={() => router.push({ pathname: '/login', params: { publish: '1' } })} /><LinkBtn size={15} color={C.navy} label="Weiter bearbeiten" onPress={() => router.push({ pathname: '/customer/request', params: { step: '4' } })} /></View></View>}
+        <View style={{ flexDirection: 'row', gap: 12 }}><Button label="Konto erstellen" style={{ paddingHorizontal: 28 }} onPress={() => router.push('/register')} /><Button label="Anmelden" kind="outline" style={{ paddingHorizontal: 28 }} onPress={() => router.push('/login')} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><T color={C.muted}>Du hast Fragen?</T><Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}><T w="semibold" color={C.blue}>Hilfe</T></Pressable></View>
+      </View>
+      <View style={{ width: 440, height: 560, borderRadius: 20, overflow: 'hidden' }}><Image source={BG} resizeMode="cover" accessibilityLabel="Kurier übergibt ein Paket" style={{ position: 'absolute', width: '100%', height: '100%' }} /><StartVideo /></View>
+    </View>
+    <ToastView />
+  </ScrollView>;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#DCE8F8', alignItems: 'center' }}>

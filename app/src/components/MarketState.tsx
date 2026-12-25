@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, Info, LinkBtn, T } from '@/components/ui';
+import { Button, Empty, Grid, Info, LinkBtn, T } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { get, type Me, type Order } from '@/lib/api';
 
@@ -35,7 +35,7 @@ export function OtherJobs({ jobs, card }: { jobs: Order[]; card: (o: Order) => R
         <T w="bold" size={17} color={C.navy}>Weitere Aufträge</T>
         <T size={14} color={C.muted}>Ansehen kannst du alle. Anbieten geht, wenn dein Fahrzeug oder deine Transportart passt.</T>
       </View>
-      {jobs.slice(0, max).map(card)}
+      <Grid>{jobs.slice(0, max).map(card)}</Grid>
       {jobs.length > max && <LinkBtn label="Mehr anzeigen" size={15} onPress={() => setMax(max + PAGE)} />}
     </>
   );
