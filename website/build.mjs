@@ -79,7 +79,7 @@ for (const file of walk(join(SRC, 'assets'))) {
   mkdirSync(dirname(join(OUT, hashed)), { recursive: true });
   writeFileSync(join(OUT, hashed), buf);
   // Bilder behalten ihren Namen, bekommen aber eine Kennung an die Adresse – sonst zeigen Browser nach einem Austausch ein Jahr lang das alte Bild
-  assetMap['/' + rel] = '/' + hashed + (rel.startsWith('assets/img/') ? `?v=${hash(buf)}` : '');
+  assetMap['/' + rel] = '/' + hashed + (/^assets\/(img|video)\//.test(rel) ? `?v=${hash(buf)}` : '');
 }
 const staticIcon = f => `/${f}?v=${hash(readFileSync(join(SRC, 'static', f)))}`;
 for (const f of readdirSync(join(SRC, 'static'))) {
@@ -236,6 +236,8 @@ function render(html, page) {
   // Vorstart-Texte: {{#waitlist}}Text im Vorstart{{else}}Text ab App-Start{{/waitlist}}
   html = html.replace(/\{\{#waitlist\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/waitlist\}\}/g, (_, w, l) => WAITLIST ? w : l);
   html = html.replace(/\{\{#direct\}\}([\s\S]*?)\{\{else\}\}([\s\S]*?)\{\{\/direct\}\}/g, (_, d, p) => DIRECT ? d : p);
+  // Vorstellungsvideo: nennt Warteliste und direkte Bezahlung, deshalb nur in genau diesem Stand (marketing/vorstellung/)
+  html = html.replace(/\{\{#film\}\}([\s\S]*?)\{\{\/film\}\}/g, (_, t) => WAITLIST && DIRECT ? t : '');
   html = html.replace(/\{\{#testpay\}\}([\s\S]*?)\{\{\/testpay\}\}/g, (_, t) => OPEN && !DIRECT ? t : '');
   html = html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in page ? page[k] : k in vars ? vars[k] : (() => { throw new Error(`Unbekannte Variable ${m} in ${page.path}`); })()));
   html = html.replace(/<bm-photo ([^>]*)><\/bm-photo>/g, (_, a) => photo(attrs(a)));

@@ -181,3 +181,9 @@ Jede Eintragung speichert `utm_*` und die Einstiegsseite. Der CSV-Export zeigt d
 - **Variante A (empfohlen):** Das Backend liefert die Website mit aus: `WEBSITE_DIR=/pfad/zu/website/dist`. Sicherheits-Header, saubere URLs (`/fahrer` → `/fahrer/`), 404-Seite und Caching (Assets mit Hash ein Jahr, HTML 5 Minuten) sind eingebaut.
 - **Variante B:** `dist/` auf einen beliebigen statischen Host legen und `/api/*` per Reverse-Proxy an das Backend weiterleiten. Die Header aus `scripts/serve.mjs → HEADERS` übernehmen. Liegt die API auf einer anderen Domain, `API_BASE=https://api.… npm run build` setzen und `connect-src` in der CSP erweitern.
 - Release-Build: `SITE_URL=https://… CONTACT_EMAIL=… npm run build:release`
+
+## Vorstellungsvideo
+
+Auf der Startseite steht „BringMove in einer Minute“ (`#video`). Zuerst lädt nur ein Standbild, das Video erst nach dem Tippen: quer am Computer, hoch auf dem Handy (`assets/video/`). Es nennt Warteliste und direkte Bezahlung und erscheint deshalb nur bei `LAUNCH_MODE=waitlist` ohne `PAYMENT_MODE=platform` (Vorlagen-Block `{{#film}}`).
+
+Neu erzeugen: App-Bilder mit `e2e/werbung` aufnehmen, Texte und Schnitt in `marketing/vorstellung/film.html` ändern (Sprechertext: `SPRECHERTEXT.md`, Aufnahme: `stimme.mp3`), dann `node marketing/vorstellung/bauen.mjs quer` bzw. `hoch` (braucht ffmpeg; `FOTOS=Ordner/` nennt den Ordner mit den Titelfotos und Branchenbildern) und die Dateien aus `marketing/werbevideo/export/web/` nach `website/src/assets/video/` kopieren.
