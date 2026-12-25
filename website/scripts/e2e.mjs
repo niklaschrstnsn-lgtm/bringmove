@@ -266,12 +266,12 @@ try {
     await ctx.close();
   });
 
-  if (WAITLIST && process.env.PAYMENT_MODE !== 'platform') await t('Startseite: Vorstellungsvideo lädt erst nach dem Tippen, auf dem Handy im Hochformat', async () => {
-    for (const [width, name] of [[1280, 'quer'], [390, 'hoch']]) {
+  if (WAITLIST && process.env.PAYMENT_MODE !== 'platform') await t('Startseite: Vorstellungsvideo lädt erst nach dem Tippen, auch auf dem Handy im Querformat', async () => {
+    for (const width of [1280, 390]) {
       const { page, ctx } = await open('/', { viewport: { width, height: 844 } }); const got = []; page.on('request', r => { if (r.url().includes('.mp4')) got.push(r.url()); });
       await page.locator('[data-film]').scrollIntoViewIfNeeded(); assert.equal(got.length, 0);
       await page.locator('[data-film]').click(); const src = await page.locator('.film video').getAttribute('src'); assert.equal(await page.locator('.film video').evaluate(v => v.muted), false);
-      assert.ok(src.includes(`bringmove-${name}.mp4?v=`), src); const r = await fetch(BASE + src); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'video/mp4'); await ctx.close();
+      assert.ok(src.includes('bringmove-quer.mp4?v='), src); const b = await page.locator('.film').boundingBox(); assert.ok(Math.abs(b.width / b.height - 16 / 9) < .03 && b.x >= 0 && b.x + b.width <= width, JSON.stringify(b)); const r = await fetch(BASE + src); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'video/mp4'); await ctx.close();
     }
   });
   else await t('Startseite: ohne Vorstart oder mit Plattform-Zahlung kein Vorstellungsvideo (Inhalt würde nicht stimmen)', async () => {

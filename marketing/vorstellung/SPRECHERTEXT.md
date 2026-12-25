@@ -17,3 +17,12 @@ Alle Aussagen stimmen mit dem überein, was es gibt oder was die Website schon a
 
 ## Filmszenen
 Die fünf Szenen in `clips/` sind mit ElevenLabs erzeugt (Modell LTX 2 Fast, 6 Sekunden, ohne Ton). Startbild bei `stuhl`, `bezahlen`, `abend` und `einladen` ist das gleichnamige Foto der Website, `fahrrad` entstand nur aus einer Beschreibung.
+
+## Geräusche
+Wischen, Tippen, Kamera, Glocken und Klingel entstehen im Code (`geraeusche.mjs`), ohne fremde Aufnahmen. Die Zeiten stehen dort und müssen zum Schnitt in `film.html` passen.
+
+## Hintergrundmusik
+Instrumentalstück vom Eigentümer, mit ElevenLabs erzeugt (66 Sekunden, 100 Schläge pro Minute). Die Datei liegt nicht im Repo.
+Damit der Schlussakkord auf das Filmende fällt, werden zwei Takte wiederholt:
+`ffmpeg -i musik.mp3 -filter_complex "[0:a]asplit[a][b];[a]atrim=0:16.249,asetpts=PTS-STARTPTS[x];[b]atrim=11.388,asetpts=PTS-STARTPTS[y];[x][y]acrossfade=d=0.06:c1=qsin:c2=qsin" musik-lang.wav`
+Danach `MUSIK=musik-lang.wav node marketing/vorstellung/bauen.mjs quer --ton` und dasselbe mit `hoch`. Beim Sprechen liegt die Musik etwa 16 dB unter der Stimme.
