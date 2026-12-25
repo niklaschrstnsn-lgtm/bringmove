@@ -281,7 +281,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if ('phone' in b) changePhone(normPhone(str(b, 'phone')), a.userId);
     if (b.settings) {
       const cur = JSON.parse(one('SELECT settings FROM users WHERE id = ?', a.userId)!.settings);
-      for (const k of ['updates', 'reminders', 'emails']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
+      for (const k of ['updates', 'reminders', 'emails', 'easy']) if (typeof b.settings[k] === 'boolean') cur[k] = b.settings[k];
       run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(cur), a.userId);
     }
     return me(a.userId, a.role);
@@ -996,7 +996,7 @@ export const WEBAPP_HEADERS: Record<string, string> = {
   'content-security-policy': "default-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; script-src 'self' https://accounts.google.com/gsi/client https://appleid.cdn-apple.com; frame-src https://accounts.google.com/gsi/ https://appleid.apple.com; font-src 'self' data:; connect-src 'self' blob: data: https://accounts.google.com/gsi/ https://appleid.apple.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'permissions-policy': 'camera=(self), geolocation=(self), microphone=(), interest-cohort=()',
+  'permissions-policy': 'camera=(self), geolocation=(self), microphone=(self), interest-cohort=()', // Mikrofon: Spracheingabe in der einfachen Ansicht
   'x-robots-tag': 'noindex', // die App ist ohne JavaScript leer; gefunden werden soll die Website
 };
 

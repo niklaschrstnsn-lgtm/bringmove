@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -20,6 +20,8 @@ import { ShopDoor } from '@/components/ShopDoor';
 import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
 import { useLocationSharing } from '@/lib/location';
+import { useEasyLook } from '@/lib/easy';
+import { C } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -28,19 +30,20 @@ function Root() {
   useNotificationToasts();
   useWebUpdates();
   useLocationSharing();
+  const look = useEasyLook();
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, BricolageGrotesque_700Bold, Montserrat_700Bold });
   const [intro, setIntro] = useState(true);
   const done = useCallback(() => setIntro(false), []);
   if (!ready || !fonts) return null; // natives Startbild bleibt sichtbar
-  return <>
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#fff' }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+  return <Fragment key={look}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
     {!intro && <LivePopups />}
     <ContactGate />
     <TermsGate />
     <ShopDoor />
     {intro && <Intro onDone={done} />}
     <StatusBar style={intro ? 'light' : 'dark'} />
-  </>;
+  </Fragment>;
 }
 
 export default function Layout() {

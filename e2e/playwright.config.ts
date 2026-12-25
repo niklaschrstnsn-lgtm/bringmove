@@ -14,9 +14,9 @@ export default defineConfig({
   use: { trace: 'off', screenshot: 'only-on-failure', locale: 'de-DE', timezoneId: 'Europe/Berlin' },
   projects: [
     { name: 'app', testDir: './tests/app', use: { baseURL: `http://localhost:${DEMO}`, viewport: { width: 390, height: 844 }, hasTouch: true } },
-    { name: 'konsole', testDir: './tests/console', testIgnore: /system\.spec/, use: { baseURL: `http://localhost:${CONSOLE}`, viewport: { width: 1360, height: 900 } } },
-    // Pausiert kurz ein ganzes Gebiet auf dem gemeinsamen Testserver – läuft deshalb erst, wenn die anderen Konsolentests fertig sind
-    { name: 'konsole-allein', testDir: './tests/console', testMatch: /system\.spec/, dependencies: ['konsole'], use: { baseURL: `http://localhost:${CONSOLE}`, viewport: { width: 1360, height: 900 } } },
+    { name: 'konsole', testDir: './tests/console', testIgnore: /(system|cockpit)\.spec/, use: { baseURL: `http://localhost:${CONSOLE}`, viewport: { width: 1360, height: 900 } } },
+    // Pausieren kurz ein ganzes Gebiet auf dem gemeinsamen Testserver – laufen deshalb nacheinander und erst, wenn die anderen Konsolentests fertig sind
+    { name: 'konsole-allein', testDir: './tests/console', testMatch: /(system|cockpit)\.spec/, workers: 1, dependencies: ['konsole'], use: { baseURL: `http://localhost:${CONSOLE}`, viewport: { width: 1360, height: 900 } } },
   ],
   webServer: [
     { command: `node scripts/serve.mjs ${DEMO}`, port: DEMO, reuseExistingServer: !process.env.CI },

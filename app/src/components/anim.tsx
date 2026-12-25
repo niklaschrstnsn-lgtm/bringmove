@@ -82,8 +82,9 @@ export function SuccessCheck({ size = 120, delay = 0 }: { size?: number; delay?:
 }
 
 /** Konfetti-Regen in BringMove-Farben */
-const COLORS = [C.blue, '#5B8CFF', C.green, '#F5A623', C.orange, '#8FB0FF', C.navy];
+const colors = () => [C.blue, '#5B8CFF', C.green, '#F5A623', C.orange, '#8FB0FF', C.navy];
 function makePieces(count: number, width: number) {
+  const COLORS = colors();
   let s = 42; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   return Array.from({ length: count }, (_, i) => ({ x: r() * width, drift: (r() - 0.5) * 160, rot: (r() - 0.5) * 900, w: 7 + r() * 7, h: 10 + r() * 10, color: COLORS[i % COLORS.length], dur: 1900 + r() * 1500, wait: r() * 500, round: r() > 0.7, v: new Animated.Value(0) }));
 }

@@ -4,14 +4,15 @@ import { MODE_ICON, ModeLine } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
 import { C } from '@/lib/theme';
-import { useSession, marketPath } from '@/lib/session';
+import { useSession, marketPath, queryClient } from '@/lib/session';
 import { marketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
 import { pickAndUpload, useAction } from '@/lib/hooks';
-import { del, post } from '@/lib/api';
+import { del, patch, post, type Me } from '@/lib/api';
+import { wantsEasy } from '@/lib/easy';
 import { dmy, floorLabel } from '@/lib/format';
 import { ContactCheck } from '@/components/ContactCheck';
 import { CheckLine } from '@/components/CheckLine';
@@ -26,7 +27,7 @@ export default function Profile() {
   const { token, me, switchProfile } = useSession();
   const termsLive = useTermsLive();
   const { run } = useAction();
-  const [sheet, setSheet] = useState<'avatar' | null>(null);
+  const [sheet, setSheet] = useState<'avatar' | 'easy' | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10, minHeight: 62 }}>
@@ -60,7 +61,7 @@ export default function Profile() {
         {me?.role === 'customer' && <>
           <Row icon="pin" label={<T size={15.5} color={C.greyText}>Gespeicherte Adressen</T>} right={<Soon long />} />
           <Row icon="card" label={<T size={15.5} color={C.greyText}>Zahlungsarten</T>} right={<Soon long />} />
-          <Row icon="expand" label={<T size={15.5} color={C.greyText}>Ansicht „Einfach & groß“</T>} right={<Soon long />} />
+          <Row icon="expand" label={<View><T size={15.5}>Ansicht „Einfach & groß“</T><T size={13} color={C.muted}>Große Schrift und einfache Seiten</T></View>} right={<Toggle value={wantsEasy(me)} label="Ansicht Einfach und groß" onChange={() => setSheet('easy')} />} />
         </>}
       </List>
       {group('Hilfe & Rechtliches')}
@@ -78,6 +79,15 @@ export default function Profile() {
       </List>
     </>
   );
+  const toEasy = me ? !wantsEasy(me) : false;
+  /** Erst nach der Rückfrage umstellen; gespeichert am Konto, gilt deshalb auf jedem Gerät */
+  async function switchLook() {
+    setSheet(null);
+    const next = await run(() => patch<Me>('/me', { settings: { easy: toEasy } }));
+    if (!next) return;
+    router.navigate('/customer');
+    queryClient.setQueryData(['me'], next);
+  }
   async function changePhoto(source: 'camera' | 'library') {
     setSheet(null); setPhotoBusy(true);
     try {
@@ -220,6 +230,11 @@ export default function Profile() {
         <T w="bold" size={18} color={C.navy}>Mehr</T>
       </>}
       {menu}
+      <Sheet visible={sheet === 'easy'} onClose={() => setSheet(null)} title={toEasy ? 'Sind Sie sicher?' : 'Zurück zur normalen Ansicht?'} actions={<>
+        <Button label={toEasy ? 'Ja, einschalten' : 'Ja, umstellen'} onPress={switchLook} /><Button label="Nein, so lassen" kind="link" onPress={() => setSheet(null)} /></>}>
+        <T>{toEasy ? 'Die App zeigt dann große Schrift, große Knöpfe und einfache Seiten. Ihre Aufträge und Nachrichten bleiben unverändert.' : 'Schrift und Seiten sehen dann wieder aus wie vorher. Ihre Aufträge und Nachrichten bleiben unverändert.'}</T>
+        <T>{toEasy ? 'Das bleibt für Ihr Konto gespeichert. Sie können es hier jederzeit wieder ausschalten.' : 'Sie können die einfache Ansicht hier jederzeit wieder einschalten.'}</T>
+      </Sheet>
       <Sheet visible={sheet === 'avatar'} onClose={() => setSheet(null)} title="Profilbild" actions={<>
         <Button label="Foto aufnehmen" disabled={photoBusy} onPress={() => changePhoto('camera')} />
         <Button label="Aus Mediathek wählen" kind="outline" disabled={photoBusy} onPress={() => changePhoto('library')} />

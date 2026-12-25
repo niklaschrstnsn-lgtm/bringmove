@@ -1,5 +1,6 @@
 /* BringMove Design-Tokens – Blau- und Grautöne aus den Vorlagen des Eigentümers gemessen (23.12.2026), Orange als Akzent; Instrument Sans (Text) + Bricolage Grotesque (große Überschriften) */
-export const C = {
+const NORMAL = {
+  page: '#FFFFFF', // Grund der Seiten
   blue: '#0346AE',
   blueDark: '#02357F',
   navy: '#08123F',
@@ -35,6 +36,13 @@ export const C = {
   white: '#FFFFFF',
   slate: '#4B5D8A',
 };
+/** Ansicht „Einfach & groß“ (Vorlage des Eigentümers, 24.12.2026): cremefarbener Grund, Petrol, Grün, Mint */
+const EASY: Partial<typeof NORMAL> = {
+  page: '#FBF7F0', blue: '#0B4A5E', blueDark: '#07364A', navy: '#0C1F3F', navySoft: '#26364F', ink: '#14233D', muted: '#4A5768',
+  line: '#E6DFD3', field: '#E4DDD1', lineStrong: '#CFC8BB', soft: '#DCEFE5', soft2: '#F3F8F3', stepLine: '#B9D8CB', green: '#0B7A55',
+  iconBlue: '#0B7A55', iconNavy: '#0B4A5E', iconGrey: '#33435A', greyText: '#4F5B6B', slate: '#3A5A66',
+};
+export const C = { ...NORMAL };
 
 export const F = {
   regular: 'InstrumentSans_400Regular',
@@ -46,7 +54,8 @@ export const F = {
 };
 
 // Ruhige Gestaltung (23.12.2026, Wunsch Eigentümer): kleine Rundungen, dünne Linien statt Schatten
-export const R = { card: 10, field: 8, pill: 8, chip: 6 };
+const NORMAL_R = { card: 10, field: 8, pill: 8, chip: 6 };
+export const R = { ...NORMAL_R };
 
 export const shadow = {
   shadowColor: '#0B1F5B',
@@ -55,3 +64,23 @@ export const shadow = {
   shadowOffset: { width: 0, height: 3 },
   elevation: 2,
 };
+
+/** Einfache Ansicht an? Farben (C) und Rundungen (R) werden dafür an Ort und Stelle getauscht. Danach baut app/_layout.tsx die Seiten neu auf (lib/easy.ts). */
+export const easy = { on: false };
+const rebuild: (() => void)[] = [];
+/** Für Vorlagen, die ihre Farben einmal beim Laden festhalten (StyleSheet in ui.tsx) */
+export const onTheme = (fn: () => void) => { rebuild.push(fn); };
+const listeners = new Set<() => void>();
+/** Für useSyncExternalStore in lib/easy.ts */
+export const watchEasy = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+export function applyEasy(on: boolean) {
+  if (on === easy.on) return;
+  easy.on = on;
+  Object.assign(C, NORMAL, on ? EASY : {});
+  Object.assign(R, NORMAL_R, on ? { card: 18, field: 14, pill: 30, chip: 12 } : {});
+  rebuild.forEach(f => f());
+  listeners.forEach(f => f());
+}
+/** Auf dem Gerät gemerkt, damit die App schon beim Öffnen richtig aussieht; maßgeblich ist die Einstellung am Konto */
+export const EASY_KEY = 'bringmove.easy';
+try { if ((globalThis as any).localStorage?.getItem(EASY_KEY) === '1') applyEasy(true); } catch { /* kein Speicher */ }

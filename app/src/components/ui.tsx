@@ -4,7 +4,7 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
-import { C, F, R, shadow } from '@/lib/theme';
+import { C, F, R, easy, onTheme, shadow } from '@/lib/theme';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { marketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
@@ -12,15 +12,18 @@ import { PulseDot, useSheetMotion } from './anim';
 
 /* ---------- Text ---------- */
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
-export function T({ w = 'regular', size = 15, color = C.ink, style, center, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean }) {
+/** Schriftgröße: in der einfachen Ansicht größer, Kleingedrucktes am meisten */
+export const fs = (n: number) => !easy.on ? n : n <= 12 ? n + 1.5 : n < 22 ? Math.max(16, Math.round(n * 1.16 * 2) / 2) : n + 3;
+export function T({ w = 'regular', size: base = 15, color = C.ink, style, center, ...p }: TextProps & { w?: W; size?: number; color?: string; center?: boolean }) {
   // Bricolage (extrabold) hat hohe Großbuchstaben: etwas Luft oben, sonst schneidet eine enge Zeilenhöhe das „K“ an
-  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style]} />;
+  const size = fs(base);
+  return <Text {...p} style={[{ fontFamily: F[w], fontSize: size, color, lineHeight: Math.round(size * 1.35) }, w === 'extrabold' && { paddingTop: Math.max(2, Math.round(size * 0.08)) }, center && { textAlign: 'center' }, style, easy.on && { lineHeight: Math.round(size * 1.32) }]} />;
 }
 export const H1 = (p: { children: ReactNode; style?: any }) => <T w="bold" size={24} color={C.navy} style={[{ letterSpacing: -0.3, lineHeight: 30 }, p.style]}>{p.children}</T>;
 
 /* ---------- Layout ---------- */
 export const MAX_W = 720;
-export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.white, bleed = false }: {
+export function Screen({ header, children, footer, scroll = true, padded = true, onRefresh, refreshing = false, gap = 14, bg = C.page, bleed = false }: {
   header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean; padded?: boolean; onRefresh?: () => void; refreshing?: boolean; gap?: number; bg?: string; /** Kopfbild bis ganz oben (Statusleiste), Seite kümmert sich selbst um den Abstand */ bleed?: boolean;
 }) {
   const insets = useSafeAreaInsets();
@@ -28,7 +31,7 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
   const content = { paddingHorizontal: padded ? 20 : 0, paddingTop: bleed ? 0 : 4, paddingBottom: 28 + (footer ? 0 : insets.bottom), gap, width: '100%' as const, maxWidth: MAX_W, alignSelf: 'center' as const };
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.white }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
+      <View style={{ paddingTop: bleed ? 0 : insets.top, backgroundColor: C.page }}><View style={{ width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{header}</View></View>
       {scroll ? (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.blue} /> : undefined}>{children}</ScrollView>
@@ -226,7 +229,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
           <TextInput accessibilityLabel={label ?? placeholder} value={value} onChangeText={onChangeText} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={placeholder} placeholderTextColor="#9AA3BA"
             keyboardType={keyboardType} multiline={multiline} secureTextEntry={secure && !show} autoCapitalize={autoCapitalize ?? 'sentences'} autoCorrect={false}
-            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: 16, color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+            style={[{ fontFamily: multiline ? F.regular : F.medium, fontSize: fs(16), color: C.ink, paddingVertical: 2, minHeight: multiline ? 66 : undefined, textAlignVertical: multiline ? 'top' : 'center' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
         </View>
         {suffix ? <T w="semibold" size={17} color={C.navy}>{suffix}</T> : null}
         {secure ? <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
@@ -279,8 +282,8 @@ export function RadioList<V extends string>({ options, value, onChange }: { opti
 export function TileChoice<V extends string>({ options, value, onChange, small }: { options: { value: V; label: string; icon: IconName; a11y?: string }[]; value: V; onChange: (v: V) => void; small?: boolean }) {
   return <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.a11y ?? o.label}
-      style={[st.row, { gap: 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
-      <View style={{ width: small ? 24 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={14.5} color={C.navy} style={{ flex: 1, lineHeight: 18 }}>{o.label}</T>
+      style={[st.row, { gap: 10, flexGrow: 1, flexBasis: '46%', minHeight: small ? 50 : 72, paddingHorizontal: easy.on ? 9 : 12, paddingVertical: 8, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, borderRadius: R.card, backgroundColor: on ? C.soft : '#fff' }]}>
+      <View style={{ width: small ? 24 : 40, alignItems: 'center' }}><Glyph name={o.icon} size={small ? 22 : 30} /></View><T w="medium" size={easy.on ? 13 : 14.5} color={C.navy} style={{ flex: 1, lineHeight: 18 }}>{o.label}</T>
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
@@ -336,7 +339,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
   );
 }
 /** Seiten mit Tab-Leiste (die Leiste berücksichtigt den unteren Rand selbst) */
-const TAB_PATH = /^\/(customer|driver)(\/(orders|new|messages|profile|market|ride))?$/;
+const TAB_PATH = /^\/(customer|driver)(\/(orders|new|messages|profile|market|ride|discover|alltag))?$/;
 export function ToastView({ footer = false }: { footer?: boolean }) {
   const { toast, hideToast } = useSession();
   const insets = useSafeAreaInsets();
@@ -400,14 +403,14 @@ export function MapSvg({ progress = 0.6, car = true, seed = 7, height = 196, rad
   );
 }
 
-export const st = StyleSheet.create({
+const makeStyles = () => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: '#fff' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: C.page },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', ...shadow },
   bellDot: { position: 'absolute', top: 8, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
   pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
-  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: '#fff', gap: 6, borderTopWidth: 1, borderTopColor: '#EEF1F7' },
-  btn: { minHeight: 50, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: C.page, gap: 6, borderTopWidth: 1, borderTopColor: easy.on ? C.line : '#EEF1F7' },
+  btn: { minHeight: easy.on ? 58 : 50, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },
@@ -432,4 +435,6 @@ export const st = StyleSheet.create({
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: R.card, borderWidth: 1, borderColor: C.line },
 });
+export let st = makeStyles();
+onTheme(() => { st = makeStyles(); });
 export { Icon, IconFill };
