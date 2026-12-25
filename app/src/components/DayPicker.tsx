@@ -1,10 +1,10 @@
 /* Tag wählen: Heute, Morgen, Übermorgen mit Datum und „Anderer Tag“ mit kleinem Kalender (höchstens 14 Tage voraus, wie im Backend) */
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Icon, T } from '@/components/ui';
+import { Icon, PILL, T } from '@/components/ui';
 import { DAYS, dayToDate, dateToDay, dayText, MAX_DAYS } from '@/lib/draft';
 import { addDays, isoDate, weekdayOf } from '@/lib/format';
-import { C, R } from '@/lib/theme';
+import { C, R, easy } from '@/lib/theme';
 
 const dm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 const WEEK = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -21,8 +21,8 @@ export function DayPicker({ value, onChange, free }: { value: string; onChange: 
   const from = month(today), to = month(last);
   const tile = (label: string, sub: string, on: boolean, off: boolean, press: () => void) => (
     <Pressable key={label} onPress={press} disabled={off} accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }} accessibilityLabel={label}
-      style={{ flexGrow: 1, flexBasis: '46%', minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 7, borderRadius: R.field, borderWidth: 1, borderColor: on ? C.blue : C.lineStrong, backgroundColor: on ? C.soft : '#fff' }}>
-      <T w="semibold" size={13.5} color={off ? C.disabled : C.navy} center numberOfLines={1}>{label}</T><T size={13} color={off ? C.disabled : C.navySoft} center>{sub}</T></Pressable>
+      style={{ flexGrow: 1, flexBasis: '46%', minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 7, borderRadius: R.field, borderWidth: 1, borderColor: on ? C.blue : easy.on ? C.lineStrong : PILL, backgroundColor: on ? (easy.on ? C.soft : C.blue) : easy.on ? '#fff' : PILL }}>
+      <T w="semibold" size={13.5} color={off ? C.disabled : on && !easy.on ? '#fff' : C.navy} center numberOfLines={1}>{label}</T><T size={13} color={off ? C.disabled : on && !easy.on ? '#fff' : C.navySoft} center>{sub}</T></Pressable>
   );
   return (
     <View style={{ gap: 10 }}>

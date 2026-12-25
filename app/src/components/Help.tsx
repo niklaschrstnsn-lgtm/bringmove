@@ -51,7 +51,7 @@ export function HelpScreen({ title, sub, children, footer }: { title: string; su
 
 export function HelpSearch({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 16, minHeight: 54, borderWidth: 1, borderColor: '#E4EAF6' }, SHADOW]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 13, paddingHorizontal: 16, minHeight: 54, borderWidth: 1, borderColor: '#E4EAF6' }, SHADOW]}>
       <Icon name="search" size={21} color={C.muted} />
       <TextInput value={value} onChangeText={onChange} placeholder={say(placeholder)} placeholderTextColor={C.muted} accessibilityLabel={say(placeholder)}
         style={[{ flex: 1, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 12 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
@@ -74,7 +74,7 @@ export function HelpCard({ art, title, text, onPress }: { art: HelpArt; title: s
     <Round icon={EASY_ART[art]} size={48} /><View style={{ flex: 1, gap: 2 }}><T w="bold" size={18} color={C.navy}>{title}</T><T size={15}>{text}</T></View><Icon name="right" size={24} color={C.navy} /></Pressable>;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 10, padding: 16, opacity: pressed ? 0.85 : 1 }, SHADOW]}>
+      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', borderRadius: 16, padding: 16, opacity: pressed ? 0.85 : 1 }, SHADOW]}>
       <Image source={HELP_ART[art]} resizeMode="contain" accessible={false} style={{ width: art === 'kurier' ? 68 : 46, height: art === 'kurier' ? 58 : 46, marginHorizontal: art === 'kurier' ? 0 : 11 }} />
       <View style={{ flex: 1, gap: 2 }}><T w="bold" size={17} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
       <Icon name="right" size={20} color={C.blue} />
@@ -85,7 +85,7 @@ export function HelpCard({ art, title, text, onPress }: { art: HelpArt; title: s
 /** Weiße Liste mit Themenzeilen (Ich bin Kunde / Kurier). */
 export function HelpList({ rows }: { rows: { icon: IconName; title: string; text: string; onPress: () => void }[] }) {
   return (
-    <View style={[{ backgroundColor: '#fff', borderRadius: 8, overflow: 'hidden' }, SHADOW]}>
+    <View style={[{ backgroundColor: '#fff', borderRadius: 13, overflow: 'hidden' }, SHADOW]}>
       {rows.map((r, i) => (
         <Pressable key={r.title} onPress={r.onPress} accessibilityRole="button" accessibilityLabel={r.title}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderTopWidth: i ? 1 : 0, borderTopColor: '#EDF1F8', backgroundColor: pressed ? '#F6F8FD' : '#fff' })}>

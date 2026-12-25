@@ -34,6 +34,7 @@ test('Unternehmen mit Team: Fahrer einladen, Code einlösen, Fahrt zuweisen – 
   await expect(page.getByText('Preise & Einnahmen').filter({ visible: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Start' }).filter({ visible: true }).last().click();
   await expect(page.getByText('Keine Lieferfahrt eingeteilt').filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Profil', selected: true }).filter({ visible: true })).toHaveCount(0); // Wechsel fertig, sonst sucht logout auf der alten Seite
   await logout(page);
 
   // Kunde: Anfrage

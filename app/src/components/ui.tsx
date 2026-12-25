@@ -4,7 +4,8 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
-import { C, F, R, easy, onTheme, shadow } from '@/lib/theme';
+import { C, CLASSIC, CLASSIC_R, F, R, easy, onTheme, shadow } from '@/lib/theme';
+import { useLook } from '@/lib/look';
 import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { marketLive } from '@/lib/market';
@@ -79,7 +80,9 @@ export function Screen({ header, children, footer, scroll = true, padded = true,
 }
 
 export function HeaderMain({ role }: { role: 'customer' | 'driver' }) {
+  const { C, st, neo } = useKit();
   const { me, token } = useSession();
+  if (neo && token) return <HeaderTitle title={role === 'driver' ? 'Kurierbereich' : 'BringMove'} right={<Bell />} />;
   const left = role === 'customer'
     ? <View><View style={st.row}><T size={13}>Servicegebiet </T><Icon name="down" size={12} color={C.ink} /></View><View style={[st.row, { gap: 4 }]}><IconFill name="pin" size={17} /><T w="bold" size={16} color={C.navy}>Deutschland</T></View></View>
     : <View style={[st.row, { gap: 8 }]}><Icon name="wheel" size={26} color={C.blue} /><T w="bold" size={17} color={C.navy}>Kurierbereich</T></View>;
@@ -103,7 +106,14 @@ export function Bell(_: { count?: number }) {
   </Pressable>;
 }
 export function HeaderSub({ title, sub, right, onBack, root }: { title: string; sub?: string; right?: ReactNode; onBack?: () => void; /** Hauptseite: am Computer ohne Zurück, das Menü steht oben */ root?: boolean }) {
+  const { C, st, neo } = useKit();
   const desk = useDesk();
+  // wie in der Community: Winkel links, Titel mittig, höchstens ein Knopf rechts
+  if (neo && !desk) return <View style={st.bar}>
+    <View style={{ minWidth: 52 }}><Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><Icon name="left" size={28} strokeWidth={2.2} /></Pressable></View>
+    <View style={{ flex: 1 }}><T w="semibold" size={title.length > 26 ? 17 : 19} color={C.navy} center>{title}</T>{sub ? <T size={13} color={C.muted} center>{sub}</T> : null}</View>
+    <View style={{ minWidth: 52, alignItems: 'flex-end' }}>{right}</View>
+  </View>;
   return (
     <View style={[st.header, { justifyContent: 'flex-start', gap: 10 }, desk && { paddingTop: 24, paddingBottom: 14 }]}>
       {!(desk && root) && <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, marginLeft: -8, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>}
@@ -113,7 +123,9 @@ export function HeaderSub({ title, sub, right, onBack, root }: { title: string; 
   );
 }
 export function HeaderTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
+  const { C, st, neo } = useKit();
   const desk = useDesk(); // am Computer steht die Glocke schon oben in der Leiste (DeskBar)
+  if (neo && !desk) return <View style={st.bar}><View style={{ width: 52 }} /><View style={{ flex: 1 }}><T w="semibold" size={19} color={C.navy} center numberOfLines={1}>{title}</T>{sub ? <T size={13} color={C.muted} center>{sub}</T> : null}</View><View style={{ width: 52, alignItems: 'center' }}>{right}</View></View>;
   return <View style={[st.header, { paddingTop: desk ? 24 : 12 }]}><View style={{ flex: 1 }}><T w="bold" size={desk ? 26 : 20} color={C.navy}>{title}</T>{sub ? <T size={14} color={C.muted}>{sub}</T> : null}</View>{!desk && right}</View>;
 }
 
@@ -121,29 +133,36 @@ export function HeaderTitle({ title, sub, right }: { title: string; sub?: string
 export function Button({ label, onPress, kind = 'primary', disabled, loading, arrow, icon, small, style }: {
   label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; icon?: IconName; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
+  const { C, st, neo } = useKit();
   const off = disabled || kind === 'grey';
-  // Neues Design (21.12.2026): Hauptknopf Königsblau mit weißer Schrift, Umriss dunkelblau
-  const bg = off ? C.grey : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? '#fff' : 'transparent';
-  const fg = off ? '#fff' : kind === 'outline' ? C.navy : kind === 'link' ? C.blue : '#fff';
+  // Neues Design (21.12.2026): Hauptknopf Blau mit weißer Schrift; zweiter Knopf hellblau wie in der Community
+  const bg = off ? (neo && kind !== 'grey' ? '#AFC0EE' : C.grey) : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? (neo ? C.soft : '#fff') : 'transparent';
+  const fg = off ? '#fff' : kind === 'outline' ? (neo ? C.blue : C.navy) : kind === 'link' ? C.blue : '#fff';
   return (
     <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
-      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8 }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
-        kind === 'outline' && !off && { borderWidth: 1, borderColor: C.lineStrong }, kind === 'link' && { minHeight: 40 }, style]}>
+      style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
+        kind === 'outline' && !off && (neo ? pressed && { opacity: 0.8 } : { borderWidth: 1, borderColor: C.lineStrong }), kind === 'link' && { minHeight: 40 }, style]}>
       {loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>
   );
 }
-export function LinkBtn({ label, onPress, color = C.blue, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
+export function LinkBtn({ label, onPress, color: own, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
+  const kit = useKit(), color = own ?? kit.C.blue;
   return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={say(label)} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 44 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
 }
 
 /* ---------- Karten & Hinweise ---------- */
 export function Card({ children, style, onPress, padded, accessibilityLabel }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; padded?: boolean; accessibilityLabel?: string }) {
+  const { st } = useKit();
   const s = [st.card, padded && { padding: 16 }, style];
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={say(accessibilityLabel)} style={({ pressed }) => [s, pressed && { opacity: 0.85 }]}>{children}</Pressable> : <View style={s}>{children}</View>;
 }
-export const Soft = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[{ backgroundColor: C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
+export function Soft({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { C, R, neo } = useKit(); // etwas heller als hellblaue Knöpfe, damit sie sich darauf abheben
+  return <View style={[{ backgroundColor: neo ? '#EFF4FE' : C.soft, borderRadius: R.card, padding: 16 }, style]}>{children}</View>;
+}
 export function Info({ children, tone = 'blue', onClose, plain, icon }: { children: ReactNode; tone?: 'blue' | 'grey'; onClose?: () => void; plain?: boolean; icon?: 'info' | 'alert' }) {
+  const { C, st } = useKit();
   return (
     <View style={[st.info, plain && { paddingVertical: 0 }]}>
       <IconFill name={icon ?? 'info'} size={18} color={tone === 'grey' ? C.slate : C.blue} />
@@ -162,7 +181,7 @@ export function Chip({ label, tone = 'green', dot, big, wide }: { label: string;
     </View>
   );
 }
-export function Thumb({ uri, size = 72, h, radius = 8 }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
+export function Thumb({ uri, size = 72, h, radius = R.field }: { uri?: string | null; size?: number; h?: number; radius?: number }) {
   if (!uri) return <View style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={Math.round(size * 0.42)} color="#7C9BE8" /></View>;
   return <Image source={{ uri }} style={{ width: size, height: h ?? size, borderRadius: radius, backgroundColor: '#eef0f4' }} resizeMode="cover" />;
 }
@@ -220,18 +239,20 @@ export function StatusSteps({ labels, current }: { labels: string[]; current: nu
   );
 }
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  return <View style={[st.row, { justifyContent: 'space-between', marginTop: 4 }]}><T w="bold" size={17} color={C.navy}>{title}</T>
+  const { C, st, neo } = useKit();
+  return <View style={[st.row, { justifyContent: 'space-between', marginTop: 4 }]}><T w={neo ? 'semibold' : 'bold'} size={neo ? 19 : 17} color={C.navy}>{title}</T>
     {action && <Pressable accessibilityRole="button" onPress={onAction} style={[st.row, { gap: 2 }]}><T w="semibold" size={14} color={C.blue}>{action}</T><Icon name="right" size={14} color={C.blue} /></Pressable>}</View>;
 }
 export function Row({ icon, label, value, onPress, right, top }: { icon?: IconName; label: ReactNode; value?: ReactNode; onPress?: () => void; right?: ReactNode; top?: boolean }) {
+  const { C, st, neo } = useKit();
   const body = <>
-    {icon && <Icon name={icon} size={22} />}
+    {icon && <Icon name={icon} size={neo ? 23 : 22} color={neo ? C.blue : C.navy} />}
     <View style={{ flex: 1, minWidth: 96 }}>{typeof label === 'string' ? <T size={15.5}>{label}</T> : label}</View>
     {value != null && (typeof value === 'string' ? <T w="medium" size={15} style={{ textAlign: 'right', flexShrink: 1, maxWidth: '55%' }}>{value}</T> : value)}
     {right}{onPress && !right && <Icon name="right" size={20} />}
   </>;
   const s = [st.listRow, top && { alignItems: 'flex-start' as const }];
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={typeof label === 'string' ? say(label) : undefined} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2 }]}>{body}</Pressable> : <View style={s}>{body}</View>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={typeof label === 'string' ? say(label) : undefined} style={({ pressed }) => [s, pressed && { backgroundColor: C.soft2, ...(neo ? { borderRadius: 17 } : {}) }]}>{body}</Pressable> : <View style={s}>{body}</View>;
 }
 export const List = ({ children }: { children: ReactNode }) => {
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
@@ -239,10 +260,12 @@ export const List = ({ children }: { children: ReactNode }) => {
 };
 /** Beliebige Zeilen in einer Karte, durch dünne Linien getrennt */
 export function Lines({ children }: { children: ReactNode }) {
+  const { C, R, neo } = useKit();
   const kids = (Array.isArray(children) ? children : [children]).flat().filter(Boolean);
-  return <View style={{ borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, backgroundColor: '#fff' }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
+  return <View style={{ borderWidth: 1, borderColor: neo ? C.line : C.lineStrong, borderRadius: R.card, backgroundColor: '#fff', ...(neo ? softShadow : {}) }}>{kids.map((c, i) => <View key={i} style={i ? { borderTopWidth: 1, borderTopColor: C.line } : null}>{c}</View>)}</View>;
 }
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
+  const { C, st } = useKit();
   return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={say(label)}
     style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
 }
@@ -259,6 +282,7 @@ export function ErrorText({ children }: { children?: string | null }) {
 export function Field({ label, icon, value, onChangeText, error, suffix, keyboardType, placeholder, multiline, secure, autoCapitalize }: {
   label?: string; icon?: IconName; value: string; onChangeText: (v: string) => void; error?: string | null; suffix?: string; keyboardType?: KeyboardTypeOptions; placeholder?: string; multiline?: boolean; secure?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
 }) {
+  const { C, st } = useKit();
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false); // Passwort per Auge-Symbol sichtbar machen
   const spot = useErrorSpot(!!error, 40);
@@ -281,6 +305,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
   );
 }
 export function Select<V extends string>({ label, icon, value, options, onChange, error }: { label: string; icon?: IconName; value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; error?: string }) {
+  const { C, st } = useKit();
   const [open, setOpen] = useState(false);
   const cur = options.find(o => o.value === value);
   return (
@@ -299,9 +324,11 @@ export function Select<V extends string>({ label, icon, value, options, onChange
   );
 }
 export function Radio({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const { C, st } = useKit();
   return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={[st.row, { gap: 14, paddingVertical: 10 }]}><View style={[st.radio, on && { borderColor: C.iconBlue, backgroundColor: C.iconBlue }]}>{on && <View style={st.radioIn} />}</View><T size={16} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const { C, st } = useKit();
   return <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={say(label)} style={st.check}><View style={[st.checkbox, on && { backgroundColor: C.blue, borderColor: C.blue }]}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View><T size={15} style={{ flex: 1 }}>{label}</T></Pressable>;
 }
 /** Seitentitel im Formular: ruhig, mit kurzer Unterzeile */
@@ -330,11 +357,17 @@ export function TileChoice<V extends string>({ options, value, onChange, small }
       {on && <View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={small ? 16 : 20} /></View>}</Pressable>; })}</View>;
 }
 export function ChoiceChips<V extends string | number>({ options, value, onChange, disabled, pairs }: { /** immer zwei nebeneinander */ pairs?: boolean; options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; disabled?: (v: V) => boolean }) {
+  const { C, st, neo } = useKit();
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => { const on = o.value === value; const off = disabled?.(o.value);
-    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, pairs && { flexBasis: '45%' }, on && { backgroundColor: C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9' }]}>
-      <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? C.blueDark : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
+    return <Pressable key={String(o.value)} disabled={off} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!off }} accessibilityLabel={say(o.label)} style={[st.slot, pairs && { flexBasis: '45%' }, neo && { backgroundColor: PILL, borderColor: PILL, paddingHorizontal: 15, flexGrow: pairs ? 1 : 0 }, on && { backgroundColor: neo ? C.blue : C.soft, borderColor: C.blue }, off && { backgroundColor: '#F5F6F9', ...(neo ? { borderColor: '#F5F6F9' } : {}) }]}>
+      <T w="semibold" size={14} color={off ? '#B6BDCC' : on ? (neo ? '#fff' : C.blueDark) : C.navy} style={off ? { textDecorationLine: 'line-through' } : undefined}>{o.label}</T></Pressable>; })}</View>;
 }
 export function Segmented<V extends string>({ options, value, onChange, big }: { options: { value: V; label: string; dot?: string; pulse?: boolean }[]; value: V; onChange: (v: V) => void; big?: boolean }) {
+  const { C, st, neo } = useKit();
+  if (neo) return <View style={st.pills}>{options.map(o => { const on = o.value === value;
+    return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label} style={[st.pill, on && { backgroundColor: C.blue }]}>
+      {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { backgroundColor: o.dot }]} />)}
+      <T w={on ? 'semibold' : 'medium'} size={big ? 15.5 : options.length > 3 ? 13 : 14} color={on ? '#fff' : C.navy} center>{o.label}</T></Pressable>; })}</View>;
   return <View style={[st.seg, big && { backgroundColor: C.soft }]}>{options.map(o => { const on = o.value === value;
     return <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={say(o.label)} style={[st.segBtn, big && { paddingVertical: 12 }, on && st.segOn]}>
       {o.dot && (o.pulse ? <PulseDot color={o.dot} /> : <View style={[st.dot, { width: 14, height: 14, borderRadius: 7, backgroundColor: o.dot }]} />)}
@@ -343,6 +376,7 @@ export function Segmented<V extends string>({ options, value, onChange, big }: {
 
 /* ---------- Codes ---------- */
 export function CodeInput({ value, onChange, error, length = 6 }: { value: string; onChange: (v: string) => void; error?: boolean; length?: number }) {
+  const { C, st } = useKit();
   const ref = useRef<any>(null);
   return (
     <Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
@@ -365,6 +399,7 @@ export function CodeShow({ code }: { code: string }) {
 let openSheets = 0;
 export const sheetsOpen = () => openSheets > 0;
 export function Sheet({ visible, onClose, title, children, actions }: { visible: boolean; onClose: () => void; title: string; children?: ReactNode; actions?: ReactNode }) {
+  const { C, st } = useKit();
   const insets = useSafeAreaInsets(), desk = useDesk();
   const { mounted, overlay, panel } = useSheetMotion(visible);
   useEffect(() => { if (!visible) return; openSheets++; return () => { openSheets--; }; }, [visible]);
@@ -372,7 +407,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} style={[{ flex: 1, justifyContent: 'flex-end' }, desk && { justifyContent: 'center' }]} pointerEvents={visible ? 'auto' : 'none'}>
         <Animated.View testID="sheet-overlay" style={[st.overlay, overlay]}><Pressable style={{ flex: 1 }} onPress={onClose} /></Animated.View>
-        <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, desk && { width: 560, maxWidth: '100%', alignSelf: 'center', borderRadius: 16, paddingTop: 24 }, panel]}>
+        <Animated.View style={[st.sheet, { paddingBottom: 24 + insets.bottom }, desk && { width: 560, maxWidth: '100%', alignSelf: 'center', borderRadius: 20, paddingTop: 24 }, panel]}>
           {!desk && <View style={st.grab} />}<T w="bold" size={18} color={C.navy}>{title}</T>
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 8 }}>{children}</ScrollView>
           {actions ? <View style={{ gap: 6, marginTop: 6 }}>{actions}</View> : null}
@@ -384,6 +419,7 @@ export function Sheet({ visible, onClose, title, children, actions }: { visible:
 /** Seiten mit Tab-Leiste (die Leiste berücksichtigt den unteren Rand selbst) */
 const TAB_PATH = /^\/(customer|driver)(\/(orders|new|messages|profile|market|ride|discover|alltag))?$/;
 export function ToastView({ footer = false }: { footer?: boolean }) {
+  const { C, st } = useKit();
   const { toast, hideToast } = useSession();
   const insets = useSafeAreaInsets();
   // Hinweis hat einen eigenen Platz direkt über Tab-Leiste bzw. Fußknopf: Der Inhalt wird kürzer statt verdeckt (Wunsch Eigentümer 22.12.2026).
@@ -446,20 +482,25 @@ export function MapSvg({ progress = 0.6, car = true, seed = 7, height = 196, rad
   );
 }
 
-const makeStyles = () => StyleSheet.create({
+/** Nicht gewählte Pille */
+export const PILL = '#E9ECF6';
+/** Schatten der Karten wie in der Community */
+export const softShadow = { ...shadow, shadowOpacity: 0.06 };
+const makeStyles = (C: typeof CLASSIC, R: typeof CLASSIC_R, neo: boolean) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: C.page },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingHorizontal: 8, backgroundColor: C.page },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff', ...shadow },
   bellDot: { position: 'absolute', top: 8, right: 9, width: 11, height: 11, borderRadius: 6, backgroundColor: C.blue, borderWidth: 2, borderColor: '#fff' },
-  pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 },
+  pillBtn: { backgroundColor: C.blue, paddingHorizontal: 18, paddingVertical: 10, borderRadius: neo ? 13 : 10 },
   footer: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: C.page, gap: 6, borderTopWidth: 1, borderTopColor: easy.on ? C.line : '#EEF1F7' },
-  btn: { minHeight: easy.on ? 58 : 50, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line },
+  btn: { minHeight: easy.on ? 58 : neo ? 52 : 50, borderRadius: R.pill, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  card: { backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.line, ...(neo ? softShadow : {}) },
   info: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: R.chip, alignSelf: 'flex-start' },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  task: { backgroundColor: C.orangeBg, borderRadius: R.card, padding: 14, paddingLeft: 16, borderLeftWidth: 3, borderLeftColor: C.orange, gap: 6 },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 16 },
+  task: { backgroundColor: C.orangeBg, borderRadius: R.card, padding: neo ? 16 : 14, paddingLeft: 16, ...(neo ? {} : { borderLeftWidth: 3, borderLeftColor: C.orange }), gap: 6 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: neo ? 14 : 12, paddingVertical: 13, paddingHorizontal: 16, ...(neo ? { minHeight: 56 } : {}) },
   toggle: { width: 52, height: 32, borderRadius: 16, backgroundColor: '#D3D8E2', justifyContent: 'center' },
   knob: { position: 'absolute', left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: '#fff', ...shadow },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingHorizontal: 12, paddingVertical: 7, minHeight: 56, backgroundColor: '#fff' },
@@ -469,15 +510,20 @@ const makeStyles = () => StyleSheet.create({
   checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, borderColor: '#8E98B0', alignItems: 'center', justifyContent: 'center' },
   slot: { borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.field, paddingVertical: 11, paddingHorizontal: 12, backgroundColor: '#fff', flexGrow: 1, alignItems: 'center' },
   seg: { flexDirection: 'row', backgroundColor: C.soft2, borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 3, gap: 3 },
+  pills: { flexDirection: 'row', gap: 8 },
+  pill: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 42, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: PILL },
   segBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 7 },
   segOn: { backgroundColor: '#fff', borderWidth: 1, borderColor: C.lineStrong },
   codeBox: { flex: 1, height: 56, borderWidth: 1.5, borderColor: '#CDD5E5', borderRadius: R.field, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
   codeShow: { width: 44, flexShrink: 1, height: 56, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(17,20,28,0.42)' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingTop: 10, gap: 12 },
+  sheet: { backgroundColor: '#fff', borderTopLeftRadius: neo ? 24 : 16, borderTopRightRadius: neo ? 24 : 16, padding: 20, paddingTop: 10, gap: 12 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6DBE6', alignSelf: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: R.card, borderWidth: 1, borderColor: C.line },
 });
-export let st = makeStyles();
-onTheme(() => { st = makeStyles(); });
+export let st = makeStyles(C, R, !easy.on);
+let stClassic = makeStyles(CLASSIC, CLASSIC_R, false);
+onTheme(() => { st = makeStyles(C, R, !easy.on); stClassic = makeStyles(CLASSIC, CLASSIC_R, false); });
+/** Farben, Rundungen und Stile der Seite, auf der der Baustein steht (lib/look.ts) */
+function useKit() { const l = useLook(); return { ...l, st: l.classic ? stClassic : st }; }
 export { Icon, IconFill };

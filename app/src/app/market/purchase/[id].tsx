@@ -55,7 +55,7 @@ export default function PurchaseScreen() {
   return (
     <Screen header={<HeaderSub title={seller ? 'Verkauf' : 'Kauf'} sub={PURCHASE_LABEL[p.status]} />} footer={footer} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
       <Card onPress={() => router.push(`/market/item/${p.item.id}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden', backgroundColor: C.soft2 }}>{p.item.image ? <Avatar initials="" size={64} uri={p.item.image} /> : null}</View>
+        <View style={{ width: 64, height: 64, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2 }}>{p.item.image ? <Avatar initials="" size={64} uri={p.item.image} /> : null}</View>
         <View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy} numberOfLines={2}>{p.item.title}</T><T size={13.5} color={C.muted}>{p.item.district} · Inseratspreis {priceLabel(p.item)}</T></View>
         <Icon name="right" size={20} />
       </Card>

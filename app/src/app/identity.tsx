@@ -28,8 +28,8 @@ export default function Identity() {
       <T><T w="semibold" color={C.navy}>Grund: </T>{me.identityRequest.reason}</T>
       {me.identityStatus === 'rejected' && <Info icon="alert">Der Ausweis konnte nicht bestätigt werden. Bitte fotografiere ihn noch einmal, gut lesbar und ohne Spiegelung.</Info>}
       <View style={{ flexDirection: 'row', gap: 12 }}>{['Vorderseite', 'Rückseite'].map((l, i) => <Pressable key={l} accessibilityRole="button" accessibilityLabel={`Ausweis ${l} fotografieren`} onPress={async () => { const up = await run(() => pickAndUpload('camera', false, false, true)); if (up) setPics(x => x.map((y, k) => k === i ? up : y)); }}
-        style={{ flex: 1, minHeight: 160, borderWidth: 1, borderColor: C.line, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
-        {pics[i] ? <><Image source={{ uri: pics[i]!.local }} style={{ width: '100%', height: 100, borderRadius: 8 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={24} color={C.green} /></View></> : <Icon name="camera" size={34} color={C.blue} />}<T w="medium">{l}</T></Pressable>)}</View>
+        style={{ flex: 1, minHeight: 160, borderWidth: 1, borderColor: C.line, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10 }}>
+        {pics[i] ? <><Image source={{ uri: pics[i]!.local }} style={{ width: '100%', height: 100, borderRadius: 13 }} /><View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={24} color={C.green} /></View></> : <Icon name="camera" size={34} color={C.blue} />}<T w="medium">{l}</T></Pressable>)}</View>
       <DocNotice doc="id" />
     </Screen>
   );

@@ -19,7 +19,7 @@ export function SavedDrafts() {
           <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
             <Pressable onPress={() => router.push({ pathname: '/customer/request', params: { draft: d.id } })} accessibilityRole="button" accessibilityLabel={`Entwurf ${name} weiter bearbeiten`}
               style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 8, overflow: 'hidden', backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 44, height: 44, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}>
                 {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="box" size={22} color={C.iconNavy} />}
               </View>
               <View style={{ flex: 1 }}>

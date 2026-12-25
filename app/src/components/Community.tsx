@@ -1,5 +1,5 @@
 /* Bausteine des Bereichs Community nach der Vorlage des Eigentümers (Bild mit sechs Bildschirmen, docs/GRUPPEN.md):
- * mittige Titelzeile, blaue Pillen, Reiter mit Strich, runde Knöpfe. Gilt nur hier, der Rest der App behält seine Gestaltung. */
+ * mittige Titelzeile, blaue Pillen, Reiter mit Strich, runde Knöpfe. Seit 25.12.2026 sieht die ganze App so aus (lib/theme.ts, ui.tsx), außer Start und Anmeldung (lib/look.ts). */
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';

@@ -1,6 +1,7 @@
 /* Icons im Lucide-Stil (gleiches Set wie im Prototyp), gerendert mit react-native-svg */
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { C } from '@/lib/theme';
+import { useLook } from '@/lib/look';
 
 const P: Record<string, string> = {
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
@@ -140,7 +141,8 @@ export function ServerIcon({ name, src, size = 22, color = C.navy }: { name: str
 }
 
 /* Gefüllte Varianten aus den Screens */
-export function IconFill({ name, size = 22, color = C.blue }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'user' | 'star' | 'shield'; size?: number; color?: string }) {
+export function IconFill({ name, size = 22, color: own }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'user' | 'star' | 'shield'; size?: number; color?: string }) {
+  const look = useLook(), color = own ?? look.C.blue;
   const s = { width: size, height: size, viewBox: '0 0 24 24' };
   switch (name) {
     case 'info': return <Svg {...s}><Circle cx="12" cy="12" r="11" fill={color} /><Path d="M12 11v6M12 7.2v.1" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" /></Svg>;

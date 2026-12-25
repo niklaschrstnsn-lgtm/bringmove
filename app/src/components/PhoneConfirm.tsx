@@ -1,11 +1,12 @@
 /* Handynummer per SMS-Code bestätigen – in der Eingangssperre (ContactGate) und auf „Kontakt bestätigen“ */
 import { useState } from 'react';
 import { Button, CodeInput, ErrorText, Field, Info, LinkBtn, Soft, T } from './ui';
-import { C } from '@/lib/theme';
+import { useLook } from '@/lib/look';
 import { useAction } from '@/lib/hooks';
 import { post, type Me } from '@/lib/api';
 
 export function PhoneConfirm({ me, onDone }: { me: Me; onDone?: () => void }) {
+  const { C } = useLook();
   const { run, busy, error, setError } = useAction();
   const [phone, setPhone] = useState(''); const [sent, setSent] = useState<{ phone: string; devCode?: string } | null>(null); const [code, setCode] = useState('');
   const send = async () => { const r = await run(() => post<{ phone: string; devCode?: string }>('/me/phone/send-code', phone.trim() ? { phone } : {})); if (r) { setCode(''); setSent(r); } };

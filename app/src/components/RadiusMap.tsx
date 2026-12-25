@@ -36,7 +36,7 @@ export function RadiusMap({ zip, km, height = 260, grow }: { zip: string; km: nu
   const onLayout = (e: LayoutChangeEvent) => setWidth(Math.round(e.nativeEvent.layout.width));
   const q = usePlaceMap(zip, km);
   const m = q.data;
-  if (!m) return <View style={{ height, borderRadius: 8, backgroundColor: '#E8EEF7', justifyContent: 'center' }}>{q.isError ? <T center color={C.muted}>Karte nicht verfügbar</T> : <Loading />}</View>;
+  if (!m) return <View style={{ height, borderRadius: 13, backgroundColor: '#E8EEF7', justifyContent: 'center' }}>{q.isError ? <T center color={C.muted}>Karte nicht verfügbar</T> : <Loading />}</View>;
 
   const c = m.center;
   // Stufenloser Zoom: der Kreis füllt die Karte mit etwas Rand; Kacheln der nächsten ganzen Zoomstufe, passend skaliert
@@ -60,7 +60,7 @@ export function RadiusMap({ zip, km, height = 260, grow }: { zip: string; km: nu
 
   return (
     <View style={{ gap: 6 }}>
-      <View onLayout={onLayout} style={{ height, borderRadius: 8, backgroundColor: '#EEF2F8', overflow: 'hidden' }} accessible
+      <View onLayout={onLayout} style={{ height, borderRadius: 13, backgroundColor: '#EEF2F8', overflow: 'hidden' }} accessible
         accessibilityLabel={`Karte: ${km} Kilometer Umkreis um ${c.name}, ${inside} Orte im Umkreis`}>
         {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TS - left, top: t.y * TS - top, width: TS + 0.5, height: TS + 0.5, opacity: 0.9 }} />)}
         {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>

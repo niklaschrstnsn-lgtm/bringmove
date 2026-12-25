@@ -8,8 +8,8 @@ import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Button, Card, Chip, HeaderMain, Icon, IconFill, Info, LinkBtn, Screen, SectionHeader, Soft, T, Task, Thumb, Toggle } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
-import { HOME_BG, HomeHero, HomeSheet, PromoCard, TrustCard } from '@/components/HomeHero';
-import { C, F, R } from '@/lib/theme';
+import { HOME_BG, HomeHero, HomeSheet, PromoCard, TrustCard, homeCard } from '@/components/HomeHero';
+import { C, F } from '@/lib/theme';
 import { useSession, refreshAll } from '@/lib/session';
 import { useAction, useNow } from '@/lib/hooks';
 import { LiveShareCard } from '@/components/LiveShare';
@@ -121,7 +121,7 @@ function Home({ children }: { children: ReactNode }) {
 /** Schwebende Karte mit Online-Schalter; `locked` = noch nicht möglich (Prüfung läuft) */
 function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boolean; notifyOffline?: boolean; onChange?: (v: boolean) => void; locked?: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: R.card, borderWidth: 1, borderColor: C.lineStrong, paddingVertical: 12, paddingHorizontal: 14, minHeight: 64 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...homeCard, paddingVertical: 12, paddingHorizontal: 16, minHeight: 68 }}>
       {locked ? <Icon name="lock" size={20} color={C.muted} /> : <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: online ? C.greenBright : '#8E98B0' }} />}
       <View style={{ flex: 1 }}><T w="bold" size={17} color={online ? C.green : C.navy}>{online ? 'Online' : 'Offline'}</T>
         <T size={14} color={C.muted}>{locked ?? (online ? 'Du bist für Aufträge verfügbar' : notifyOffline ? 'Neue Aufträge melden wir dir wie gewünscht' : 'Neue Aufträge melden wir dir nicht')}</T></View>
@@ -134,15 +134,15 @@ function OnlineCard({ online, onChange, locked, notifyOffline }: { online: boole
 function Stats({ active, done, rating }: { active: number; done: number; rating: number | null }) {
   const cell = (icon: IconName, label: string, value: string, line: boolean) => (
     <View key={label} accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 4, borderLeftWidth: line ? 1 : 0, borderLeftColor: C.line }}>
-      <Icon name={icon} size={23} color={C.navy} />
+      <Icon name={icon} size={23} color={C.blue} />
       <View style={{ minHeight: 34, justifyContent: 'center' }}><T w="medium" size={13} color={C.navySoft} center style={{ lineHeight: 17 }}>{label}</T></View>
       <T w="extrabold" size={21} color={C.navy}>{value}</T>
     </View>
   );
   return (
     <View style={{ gap: 12 }}>
-      <T w="bold" size={17} color={C.navy}>Deine Übersicht</T>
-      <View style={{ flexDirection: 'row' }}>
+      <T w="semibold" size={20} color={C.navy}>Deine Übersicht</T>
+      <View style={{ ...homeCard, flexDirection: 'row', paddingVertical: 14 }}>
         {cell('doc', 'Aktive Aufträge', String(active), false)}
         {cell('check', 'Abgeschlossene Aufträge', String(done), true)}
         {cell('star', 'Ø Bewertung', rating == null ? '–' : rating.toFixed(1).replace('.', ','), true)}
