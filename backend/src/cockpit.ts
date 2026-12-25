@@ -57,7 +57,7 @@ function feed(limit = 25): Ev[] {
   for (const o of all(`SELECT id, title, cancelled_at FROM orders WHERE status = 'cancelled' ORDER BY cancelled_at DESC LIMIT ?`, limit))
     ev.push({ at: o.cancelled_at, icon: '✖️', text: `Storniert: ${o.title}`, href: '#/orders/' + o.id });
   for (const x of all(`SELECT id, role, first_name, last_name, created_at FROM users WHERE role IN ('customer','driver') ORDER BY created_at DESC LIMIT ?`, limit))
-    ev.push({ at: x.created_at, icon: x.role === 'driver' ? '🚐' : '👋', text: `${x.role === 'driver' ? 'Neuer Fahrer' : 'Neuer Kunde'}: ${short(x)}`, href: '#/users/' + x.id });
+    ev.push({ at: x.created_at, icon: x.role === 'driver' ? '🚐' : '👋', text: `${x.role === 'driver' ? 'Neuer Kurier' : 'Neuer Kunde'}: ${short(x)}`, href: '#/users/' + x.id });
   for (const p of all(`SELECT p.id, p.price_cents, p.created_at, i.title FROM purchases p JOIN items i ON i.id = p.item_id ORDER BY p.created_at DESC LIMIT ?`, limit))
     ev.push({ at: p.created_at, icon: '🛒', text: `Kaufanfrage: ${p.title} · ${money(p.price_cents)}`, href: '#/market' });
   for (const i of all(`SELECT id, title, created_at FROM items ORDER BY created_at DESC LIMIT ?`, limit))
@@ -70,7 +70,7 @@ function feed(limit = 25): Ev[] {
 export function cockpit(perms: string[], userId: string | null = null) {
   const t = now(), today = berlinMidnight(t);
   const todo = [
-    { label: 'Fahrer warten auf Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), href: '#/verify', perm: 'drivers.read' },
+    { label: 'Kuriere warten auf Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE verification = 'pending'`), href: '#/verify', perm: 'drivers.read' },
     { label: 'Selfies in Prüfung', n: n(`SELECT COUNT(*) n FROM drivers WHERE selfie_status = 'checking'`), href: '#/verify', perm: 'drivers.read' },
     { label: 'Identitäten zu prüfen', n: n(`SELECT COUNT(*) n FROM users WHERE identity_status = 'pending' AND deleted_at IS NULL`), href: '#/verify', perm: 'drivers.read' },
     { label: 'Neue Support-Fälle', n: n('SELECT COUNT(*) n FROM cases WHERE step = 0'), href: '#/tickets', perm: 'tickets.read' },

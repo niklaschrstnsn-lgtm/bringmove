@@ -26,7 +26,9 @@
   const fmt = ts => ts ? new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
   const euro = c => c == null ? '–' : (c / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   const can = p => !!me && me.permissions.includes(p);
-  const ROLE = { customer: 'Kunde', driver: 'Fahrer', admin: 'Mitarbeiter' }, roleName = u => (u.shopAccount ? 'Geschäft' : ROLE[u.role]);
+  /** Ältere Einträge und Kategorien sind mit „Fahrer“ gespeichert, angezeigt wird „Kurier“ */
+  const wort = s => String(s ?? '').replace(/Fahrer/g, 'Kurier');
+  const ROLE = { customer: 'Kunde', driver: 'Kurier', admin: 'Mitarbeiter' }, roleName = u => (u.shopAccount ? 'Geschäft' : ROLE[u.role]);
   const PRIO = { low: ['Niedrig', ''], normal: ['Normal', 'blue'], high: ['Hoch', 'orange'], urgent: ['Dringend', 'red'] };
   const STEP_COLOR = ['blue', 'orange', 'orange', 'green', ''];
   const pill = (text, color) => el('span', { class: `pill ${color || ''}` }, text);
@@ -48,7 +50,7 @@
     if (!data.items.length) return null;
     // Passende Kategorie (automatische Einordnung des Falls, triage.ts) zuerst
     const cats = prefer && data.categories.includes(prefer) ? [prefer, ...data.categories.filter(c => c !== prefer)] : data.categories;
-    const groups = cats.map(c => [c === prefer ? `Passend: ${c}` : c, data.items.filter(x => x.category === c)]).filter(([, l]) => l.length);
+    const groups = cats.map(c => [c === prefer ? `Passend: ${wort(c)}` : wort(c), data.items.filter(x => x.category === c)]).filter(([, l]) => l.length);
     const sel = el('select', { 'aria-label': 'Textbaustein einfügen', style: 'max-width:260px', onchange: e => {
       const sn = data.items.find(x => x.id === e.target.value); e.target.value = '';
       if (!sn) return;
@@ -295,12 +297,12 @@
         el('div', { class: 'grid' }, tile(o.tickets.open, 'Offene Tickets', '#/tickets'), tile(o.tickets.new, 'Neu, noch nicht angesehen', '#/tickets', true), tile(o.tickets.answered, 'Kunde hat geantwortet', '#/tickets', true),
           tile(o.tickets.urgent, 'Hoch / dringend', '#/tickets', true), tile(o.tickets.unassigned, 'Ohne Bearbeiter', '#/tickets'), tile(o.tickets.mine, 'Mir zugewiesen', '#/tickets'), tile(o.chats.unanswered, 'Chats warten auf Antwort', '#/chats', true)),
         el('h3', {}, 'Betrieb'),
-        el('div', { class: 'grid' }, tile(o.drivers.pending, 'Fahrer warten auf Prüfung', '#/verify', true), tile(o.selfies.pending, 'Selfies in Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Fahrer', '#/verify'),
-          tile(o.drivers.online, 'Fahrer online', '#/couriers/online'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
+        el('div', { class: 'grid' }, tile(o.drivers.pending, 'Kuriere warten auf Prüfung', '#/verify', true), tile(o.selfies.pending, 'Selfies in Prüfung', '#/verify', true), tile(o.identity.pending, 'Identitäten zu prüfen', '#/verify', true), tile(o.companies.pending, 'Unternehmen warten auf Prüfung', '#/verify', true), tile(o.drivers.suspended, 'Gesperrte Kurier', '#/verify'),
+          tile(o.drivers.online, 'Kuriere online', '#/couriers/online'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         o.market ? el('h3', {}, 'Marktplatz') : null,
         o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market/review', true), tile(o.market.reports, 'Offene Meldungen', '#/market/reported', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market/disputes', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market/users', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market/business', true), tile(o.market.groups || 0, 'Gruppen: Meldungen und Anfragen', '#/market/groups', true), tile(o.market.active, 'Aktive Inserate', '#/market/active')) : null,
-        el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
+        el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Kuriere registriert`)];
     },
 
     /** Cockpit fürs Handy (Inhaber/Administration): Kennzahlen, Live-Lage, Aufgaben, Gebiete, Ereignisse – lädt alle 30 s neu */
@@ -317,16 +319,16 @@
         el('div', { class: 'row between' }, el('h1', { style: 'margin:0' }, 'Cockpit'),
           el('button', { class: 'secondary', onclick: () => render(), 'aria-label': 'Aktualisieren' }, '↻')),
         el('p', { class: 'muted small' }, `Stand ${new Date(c.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert sich alle 30 Sekunden`),
-        el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Fahrer online', '#/couriers/online'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
+        el('div', { class: 'grid cockpit-live' }, big(c.live.driversOnline, 'Kuriere online', '#/couriers/online'), big(c.live.openRequests, 'Offene Anfragen', '#/orders'),
           big(c.live.activeRides, 'Gerade unterwegs', '#/orders'), big(c.live.ridesToday, 'Fahrten heute', '#/orders')),
         el('div', { class: 'card' }, el('h2', {}, 'Heute'),
           el('div', { class: 'kpis' },
             kpi('Einnahmen BringMove', euro(T.earningsCents), euro(W.earningsCents)),
             kpi('Vermittelter Umsatz', euro(T.gmvCents), euro(W.gmvCents)),
             kpi('Anfragen', T.requests, W.requests), kpi('Zugestellt', T.delivered, W.delivered),
-            kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Fahrer', T.newDrivers, W.newDrivers),
+            kpi('Neue Kunden', T.newCustomers, W.newCustomers), kpi('Neue Kuriere', T.newDrivers, W.newDrivers),
             kpi('Kaufanfragen Marktplatz', T.purchases, W.purchases), kpi('Neue Inserate', T.newItems, W.newItems)),
-          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung${c.direct ? '. Zurzeit zahlen Kunden direkt an Kuriere, Einnahmen kommen nur aus Laden-Abos' : ' (noch Testzahlungen), dazu bezahlte Laden-Abos'}. Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Fahrer · ${c.totals.waitlist} auf der Warteliste.`)),
+          el('p', { class: 'muted small' }, `Einnahmen = Provision + Servicegebühren zugestellter Aufträge, Marktplatz-Gebühren und Werbung${c.direct ? '. Zurzeit zahlen Kunden direkt an Kuriere, Einnahmen kommen nur aus Laden-Abos' : ' (noch Testzahlungen), dazu bezahlte Laden-Abos'}. Gesamt: ${c.totals.customers} Kunden · ${c.totals.drivers} geprüfte Kuriere · ${c.totals.waitlist} auf der Warteliste.`)),
         el('div', { class: 'card' }, el('h2', {}, 'Wartet auf dich'),
           c.todo.length ? c.todo.map(x => el('a', { class: 'todo', href: x.href }, el('span', {}, x.label), x.hint ? el('span', { class: 'muted small' }, 'empfohlen') : el('span', { class: 'badge-n' }, x.n))) : el('p', { class: 'muted' }, 'Alles erledigt. 🎉')),
         el('div', { class: 'card' }, el('div', { class: 'row between' }, el('h2', { style: 'margin:0' }, 'Servicegebiete'), el('a', { href: '#/areas' }, 'Neue Stadt …')),
@@ -381,14 +383,14 @@
       };
       const modeBtn = (m, label) => el('button', { class: f.mode === m ? 'on' : null, 'aria-pressed': String(f.mode === m), onclick: () => { remember(); f.mode = m; render(); } }, label);
       const n = x => x || el('span', { class: 'muted' }, '0');
-      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Fahrer/Firmen', 'Warteliste Markt', 'Fahrer mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
+      const demandTable = (rows, emptyText) => rows.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Ort', 'Warteliste Kunden', 'Warteliste Kuriere/Firmen', 'Warteliste Markt', 'Kuriere mit Standort', 'PLZ-Abfragen (90 Tage)', ''].map(h => el('th', {}, h)))),
         el('tbody', {}, rows.slice(0, 40).map(r => el('tr', {}, el('td', {}, el('strong', {}, r.town), el('div', { class: 'muted small' }, `${r.state} · ${r.zips.slice(0, 4).join(', ')}${r.zips.length > 4 ? ' …' : ''}`), r.paused ? pill('pausiert', 'orange') : null),
           el('td', {}, n(r.waitCustomers)), el('td', {}, n(r.waitDrivers + r.waitCompanies)), el('td', {}, n((r.waitMarket || 0) + (r.waitShops || 0))), el('td', {}, n(r.drivers)), el('td', {}, n(r.lookups)),
           el('td', {}, !r.serviced && sys ? el('button', { class: 'secondary', onclick: () => { remember(); Object.assign(f, { mode: 'town', town: r.town, name: r.town }); render(); setTimeout(() => document.getElementById('area-town')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); } }, 'Als Gebiet vormerken') : null)))))) : empty(emptyText);
       return [el('h1', {}, 'Gebiete & Nachfrage'),
         el('p', { class: 'muted' }, 'BringMove kennt alle deutschen PLZ. Aufträge und Inserate sind nur in aktiven Gebieten möglich – neue Städte schaltest du hier frei.'),
         el('div', { class: 'card' }, el('h2', {}, 'Wo warten Leute auf BringMove?'),
-          el('p', { class: 'muted small' }, 'Warteliste der Website, Fahrer mit Standort außerhalb und PLZ, die in der App eingegeben wurden. Fahrer zählen doppelt – ohne Fahrer kein Start.'),
+          el('p', { class: 'muted small' }, 'Warteliste der Website, Kuriere mit Standort außerhalb und PLZ, die in der App eingegeben wurden. Kuriere zählen doppelt – ohne Kuriere kein Start.'),
           demandTable(dem.outside, 'Noch keine Nachfrage außerhalb der Gebiete.')),
         el('div', { class: 'card' }, el('h2', {}, 'Servicegebiete'),
           areas.map(a => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
@@ -407,7 +409,7 @@
           el('div', { class: 'row', style: 'margin-top:12px' }, el('button', { class: 'secondary', onclick: doPreview }, 'Vorschau'),
             el('button', { onclick: () => { remember(); act(async () => { await api('POST', '/staff/service-areas', body()); views.areas.f = { mode: f.mode }; }, 'Gebiet angelegt – noch pausiert'); } }, 'Anlegen')),
           preview,
-          el('p', { class: 'muted small' }, 'Neue Gebiete starten pausiert. Erst mit „Freischalten“ können Kunden dort buchen. Vorher Fahrer vor Ort gewinnen (Tabelle oben).'))
+          el('p', { class: 'muted small' }, 'Neue Gebiete starten pausiert. Erst mit „Freischalten“ können Kunden dort buchen. Vorher Kuriere vor Ort gewinnen (Tabelle oben).'))
           : el('p', { class: 'muted small' }, 'Gebiete anlegen und freischalten kann nur der Inhaber.'),
         dem.inside.length ? el('div', { class: 'card' }, el('h2', {}, 'In aktiven Gebieten'), demandTable(dem.inside, '')) : null,
         el('p', { class: 'muted small' }, 'PLZ-Daten: GeoNames (CC BY 4.0), PLZ-Liste © OpenStreetMap-Mitwirkende (ODbL).')];
@@ -426,7 +428,7 @@
         el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fall', 'Anliegen', 'Von', 'Status', 'Priorität', 'Bearbeiter', 'Aktualisiert'].map(h => el('th', { class: ['Bearbeiter', 'Aktualisiert'].includes(h) ? 'hide-sm' : null }, h)))),
           el('tbody', {}, list.map(t => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/tickets/' + t.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/tickets/' + t.id; } },
-            el('td', { class: 'mono' }, t.id), el('td', {}, el('strong', {}, t.type), t.category ? el('span', { class: 'muted small' }, ` · ${t.category}`) : null, el('div', { class: 'muted small' }, t.preview)), el('td', {}, t.user.name, el('div', { class: 'muted small' }, ROLE[t.user.role] || '')),
+            el('td', { class: 'mono' }, t.id), el('td', {}, el('strong', {}, t.type), t.category ? el('span', { class: 'muted small' }, ` · ${wort(t.category)}`) : null, el('div', { class: 'muted small' }, t.preview)), el('td', {}, t.user.name, el('div', { class: 'muted small' }, ROLE[t.user.role] || '')),
             el('td', {}, pill(t.status, STEP_COLOR[t.step])), el('td', {}, pill(...PRIO[t.priority])), el('td', { class: 'hide-sm' }, t.assignee ? t.assignee.name : el('span', { class: 'muted' }, '–')), el('td', { class: 'hide-sm small' }, fmt(t.updatedAt)))))))
           : empty('Keine Tickets in dieser Ansicht. 🎉')];
     },
@@ -461,12 +463,12 @@
       const driverAct = (d, action, body, ok) => act(() => api('POST', `/staff/drivers/${d.id}/${action}`, body), ok);
       return [el('h1', {}, 'Prüfungen'),
         el('div', { class: 'card' }, el('h2', {}, 'Selfie in Prüfung'),
-          el('p', { class: 'muted small' }, 'Neues Live-Selfie mit dem Ausweisfoto vergleichen. Erst nach der Bestätigung kann der Fahrer wieder online gehen.'),
+          el('p', { class: 'muted small' }, 'Neues Live-Selfie mit dem Ausweisfoto vergleichen. Erst nach der Bestätigung kann der Kurier wieder online gehen.'),
           v.selfies.length ? v.selfies.map(x => el('div', { class: 'selfie-item' },
             el('div', { class: 'row between' }, el('div', {}, el('a', { href: '#/users/' + x.id }, x.company || x.name), x.company ? el('span', { class: 'small muted' }, ' · ' + x.name) : null,
               el('div', { class: 'muted small' }, `eingereicht ${fmt(x.submittedAt)}${x.lastOkAt ? ` · zuletzt bestätigt ${fmt(x.lastOkAt)}` : ''}`)),
               can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'selfie-ok', {}, 'Selfie bestätigt') }, 'Bestätigen'),
-                el('button', { class: 'danger', onclick: () => { const r = prompt('Warum passt das Selfie nicht? (sieht der Fahrer)'); if (r) driverAct(x, 'selfie-reject', { reason: r }, 'Selfie abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration')),
+                el('button', { class: 'danger', onclick: () => { const r = prompt('Warum passt das Selfie nicht? (sieht der Kurier)'); if (r) driverAct(x, 'selfie-reject', { reason: r }, 'Selfie abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration')),
             can('documents.read') ? selfieCompare(x.id) : null)) : empty('Keine Selfies in Prüfung.')),
         el('div', { class: 'card', id: 'private' }, el('h2', {}, 'Private Kuriere'),
           el('p', { class: 'muted small' }, 'Ohne Gewerbe gehen höchstens 250 € im Kalenderjahr. Danach sperrt die App neue Aufträge von selbst. Die Zahl der Fahrten ist nur ein Hinweis, sie sperrt nicht.'),
@@ -477,13 +479,13 @@
           v.private.limits.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
             el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), el('div', { class: 'muted small' }, privateLine(x))), pill(...privatePill(x)))),
           !v.private.requests.length && !v.private.limits.length ? empty('Niemand nahe an der Grenze, keine Nachweise zu prüfen.') : null),
-        el('div', { class: 'card' }, el('h2', {}, 'Fahrerprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
+        el('div', { class: 'card' }, el('h2', {}, 'Kurierprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Kurier', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`), duplicateNotes(d.duplicates),
               d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat ohne Gewerbe (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
             el('td', {}, d.vehicle.type || d.modes || '–', el('div', { class: 'muted small' }, [d.modes && d.modes !== 'Auto' ? d.modes : '', d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, d.identity), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
-            el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Fahrer freigegeben') }, 'Freigeben'),
-              d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Fahrer):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Fahrer in Prüfung.'),
-          el('p', { class: 'muted small' }, 'Vor der Freigabe die Prüfunterlagen im Profil ansehen (Name klicken): Ausweis, Selfie, Gewerbeanmeldung (auch bei privaten Fahrern), bei Unternehmen Firmendaten. Ohne Gewerbenachweis ist keine Freigabe möglich.')),
+            el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Kurier freigegeben') }, 'Freigeben'),
+              d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Kurier):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Kurier in Prüfung.'),
+          el('p', { class: 'muted small' }, 'Vor der Freigabe die Prüfunterlagen im Profil ansehen (Name klicken): Ausweis, Selfie, Gewerbeanmeldung (auch bei privaten Kurieren), bei Unternehmen Firmendaten. Ohne Gewerbenachweis ist keine Freigabe möglich.')),
         el('div', { class: 'card' }, el('h2', {}, 'Identitätsprüfung'), v.identities.length ? v.identities.map(u => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
           el('div', {}, el('a', { href: '#/users/' + u.id }, u.name), el('span', { class: 'muted small' }, ` · ${ROLE[u.role]} · ${u.email}`)),
           can('identity.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => act(() => api('POST', `/staff/users/${u.id}/identity`, { approve: true }), 'Identität bestätigt') }, 'Bestätigen'),
@@ -496,7 +498,7 @@
       const list = await api('GET', '/staff/users?' + new URLSearchParams(f));
       const search = el('input', { type: 'search', placeholder: 'Name, E-Mail oder Konto-ID …', value: f.q, 'aria-label': 'Nutzer suchen', onchange: e => { views.users.f = { ...f, q: e.target.value }; render(); } });
       const tab = (val, label) => el('button', { class: f.role === val ? 'on' : null, onclick: () => { views.users.f = { ...f, role: val }; render(); } }, label);
-      return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('shop', 'Geschäfte')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
+      return [el('h1', {}, 'Nutzer'), el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Kuriere'), tab('shop', 'Geschäfte')), el('div', { style: 'margin-bottom:12px;max-width:360px' }, search),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'E-Mail', 'Rolle', 'Identität', 'Registriert'].map(h => el('th', {}, h)))),
           el('tbody', {}, list.map(u => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/users/' + u.id; } },
             el('td', {}, u.name, u.deleted ? pill('gelöscht', 'red') : null, u.blocked ? pill('gesperrt', 'red') : null), el('td', {}, u.email), el('td', {}, roleName(u), u.driverVerification ? el('div', { class: 'muted small' }, 'Prüfung: ' + u.driverVerification) : null),
@@ -504,7 +506,7 @@
     },
 
     async couriers(arg) {
-      // „Fahrer online“ im Cockpit öffnet die Liste gleich gefiltert
+      // „Kuriere online“ im Cockpit öffnet die Liste gleich gefiltert
       if (arg === 'online') { views.couriers.f = { ...(views.couriers.f || {}), online: true }; history.replaceState(null, '', '#/couriers'); }
       const f = views.couriers.f || { q: '', online: false };
       const list = await api('GET', '/staff/couriers?' + new URLSearchParams({ q: f.q || '', online: f.online ? '1' : '' }));
@@ -585,7 +587,7 @@
             el('td', {}, p.status === 'captured' ? el('button', { class: 'danger', onclick: () => { location.hash = '#/orders/' + p.orderId; } }, 'Erstatten …') : null)))))) : empty('Noch keine Zahlungen.')];
     },
 
-    /** Rückforderungen gegen Fahrer/Unternehmen: nie automatisch – Prüfung mit Belegen, Widerspruch, Erlass */
+    /** Rückforderungen gegen Kuriere/Unternehmen: nie automatisch – Prüfung mit Belegen, Widerspruch, Erlass */
     async claims() {
       const st = views.claims.st || 'open';
       const list = await api('GET', '/staff/claims');
@@ -602,28 +604,28 @@
           el('dl', { class: 'kv' }, el('dt', {}, 'Betrag'), el('dd', {}, euro(Math.round(c.amount * 100))),
             el('dt', {}, 'Davon aus nicht ausgezahltem Verdienst dieser Fahrt'), el('dd', {}, euro(Math.round(c.withheld * 100))),
             el('dt', {}, 'Bereits ausgezahlter Anteil'), el('dd', {}, euro(Math.round(c.paidPart * 100))),
-            c.status === 'confirmed' ? [el('dt', {}, 'Offen'), el('dd', {}, euro(Math.round(c.open * 100)), c.offsetConsentAt ? ' · Fahrer hat der Verrechnung zugestimmt' : ' · keine Verrechnung ohne Zustimmung')] : null,
+            c.status === 'confirmed' ? [el('dt', {}, 'Offen'), el('dd', {}, euro(Math.round(c.open * 100)), c.offsetConsentAt ? ' · Kurier hat der Verrechnung zugestimmt' : ' · keine Verrechnung ohne Zustimmung')] : null,
             el('dt', {}, 'Begründung'), el('dd', {}, c.reason),
             c.statementDueAt ? [el('dt', {}, 'Frist für die Stellungnahme'), el('dd', {}, fmt(c.statementDueAt), c.statementOpen ? ' · läuft noch' : ' · abgelaufen')] : null,
-            c.statements.length ? [el('dt', {}, 'Stellungnahmen des Fahrers'), el('dd', {}, c.statements.map(s => el('div', { class: 'statement', style: 'margin-bottom:6px' },
+            c.statements.length ? [el('dt', {}, 'Stellungnahmen des Kuriers'), el('dd', {}, c.statements.map(s => el('div', { class: 'statement', style: 'margin-bottom:6px' },
               el('div', {}, s.text), el('div', { class: 'muted small' }, `${fmt(s.at)}${s.afterDecision ? ' · Widerspruch nach Entscheidung' : ''}`),
-              s.photos.length ? el('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, s.photos.map(u => el('a', { href: u, target: '_blank', rel: 'noopener' }, el('img', { src: u, alt: 'Beleg des Fahrers', style: 'width:64px;height:64px;object-fit:cover;border-radius:6px' })))) : null)))] : null,
+              s.photos.length ? el('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, s.photos.map(u => el('a', { href: u, target: '_blank', rel: 'noopener' }, el('img', { src: u, alt: 'Beleg des Kuriers', style: 'width:64px;height:64px;object-fit:cover;border-radius:6px' })))) : null)))] : null,
             c.evidence ? [el('dt', {}, 'Belege'), el('dd', {}, c.evidence)] : null, c.decisionNote ? [el('dt', {}, 'Entscheidung'), el('dd', {}, c.decisionNote)] : null),
           c.history.length ? el('details', {}, el('summary', { class: 'small' }, `Verlauf (${c.history.length})`),
-            el('ul', { class: 'small' }, c.history.map(h => el('li', {}, `${fmt(h.at)} · ${CLAIM_EVENT[h.kind] || h.kind}${h.actor ? ' (' + h.actor + ')' : ''} – ${h.text}`)))) : null,
-          ['review', 'disputed'].includes(c.status) && !c.canDecide ? el('p', { class: 'muted small' }, `Entscheidung erst nach der Stellungnahme des Fahrers oder nach Ablauf der Frist (${fmt(c.statementDueAt)}). Erlassen ist jederzeit möglich.`) : null,
+            el('ul', { class: 'small' }, c.history.map(h => el('li', {}, `${fmt(h.at)} · ${CLAIM_EVENT[h.kind] || h.kind}${h.actor ? ' (' + wort(h.actor) + ')' : ''} – ${h.text}`)))) : null,
+          ['review', 'disputed'].includes(c.status) && !c.canDecide ? el('p', { class: 'muted small' }, `Entscheidung erst nach der Stellungnahme des Kuriers oder nach Ablauf der Frist (${fmt(c.statementDueAt)}). Erlassen ist jederzeit möglich.`) : null,
           ['review', 'disputed'].includes(c.status) && c.canDecide ? el('details', {}, el('summary', {}, c.decidedAt ? 'Erneut prüfen und entscheiden' : 'Nach Prüfung entscheiden'),
-            el('label', { for: 'ev-' + c.id }, 'Belege (Fotos, Fall, Nachrichten – was belegt die Verantwortung?)'), ev, el('label', { for: 'dn-' + c.id }, 'Begründung der Entscheidung (sieht der Fahrer)'), dn,
+            el('label', { for: 'ev-' + c.id }, 'Belege (Fotos, Fall, Nachrichten – was belegt die Verantwortung?)'), ev, el('label', { for: 'dn-' + c.id }, 'Begründung der Entscheidung (sieht der Kurier)'), dn,
             el('label', { for: 'amt-' + c.id }, 'Betrag in € (optional geringer)'), amt,
             el('button', { onclick: () => go('confirm', { evidence: ev.value.trim(), note: dn.value.trim(), ...(amt.value.trim() ? { amountCents: Math.round(Number(amt.value.replace(',', '.')) * 100) } : {}) }, 'Rückforderung bestätigt') }, 'Bestätigen')) : null,
-          c.status === 'confirmed' ? el('details', {}, el('summary', {}, 'Überweisung des Fahrers erhalten'), el('label', { for: 'tn-' + c.id }, 'Notiz (z. B. Eingang am …)'), tn,
+          c.status === 'confirmed' ? el('details', {}, el('summary', {}, 'Überweisung des Kuriers erhalten'), el('label', { for: 'tn-' + c.id }, 'Notiz (z. B. Eingang am …)'), tn,
             el('button', { onclick: () => go('transfer', { note: tn.value.trim() }, 'Als überwiesen markiert') }, 'Speichern')) : null,
-          OPEN.includes(c.status) && !c.offset ? el('details', {}, el('summary', {}, 'Erlassen'), el('label', { for: 'wn-' + c.id }, 'Begründung (sieht der Fahrer)'), wn,
+          OPEN.includes(c.status) && !c.offset ? el('details', {}, el('summary', {}, 'Erlassen'), el('label', { for: 'wn-' + c.id }, 'Begründung (sieht der Kurier)'), wn,
             el('button', { class: 'secondary', onclick: () => go('waive', { note: wn.value.trim() }, 'Rückforderung erlassen') }, 'Erlassen')) : null,
           err);
       };
       return [el('h1', {}, 'Rückforderungen'),
-        el('p', { class: 'muted small' }, 'Entstehen nur, wenn bei einer Transport-Erstattung der Fahrer verantwortlich gemacht wird. Eine Rückforderung ist keine endgültige Schuld: Der Fahrer wird informiert und kann bis zur Frist Stellung nehmen und Belege einreichen. Entschieden wird erst danach, mit Belegen und Begründung; gegen die Entscheidung kann er widersprechen, dann wird erneut geprüft. Nach Fristablauf passiert nichts automatisch. Verrechnet wird nur mit seiner ausdrücklichen Zustimmung. Ungeklärte Erstattungen und Altfälle findest du im jeweiligen Auftrag unter „Zahlung & Erstattungen“.'),
+        el('p', { class: 'muted small' }, 'Entstehen nur, wenn bei einer Transport-Erstattung der Kurier verantwortlich gemacht wird. Eine Rückforderung ist keine endgültige Schuld: Der Kurier wird informiert und kann bis zur Frist Stellung nehmen und Belege einreichen. Entschieden wird erst danach, mit Belegen und Begründung; gegen die Entscheidung kann er widersprechen, dann wird erneut geprüft. Nach Fristablauf passiert nichts automatisch. Verrechnet wird nur mit seiner ausdrücklichen Zustimmung. Ungeklärte Erstattungen und Altfälle findest du im jeweiligen Auftrag unter „Zahlung & Erstattungen“.'),
         el('div', { class: 'tabs' }, tab('open', 'Offen'), tab('done', 'Erledigt'), tab('all', 'Alle')),
         shown.length ? shown.map(card) : empty(st === 'open' ? 'Keine offenen Rückforderungen.' : 'Keine Rückforderungen.')];
     },
@@ -673,7 +675,7 @@
       const blocked = list.filter(p => p.status === 'requested' && p.blocked);
       const conflicts = list.filter(p => p.exportConflict);
       const failBlocked = p => {
-        const r = prompt(`Auszahlung über ${euro(Math.round(p.amount * 100))} an ${p.holder} als fehlgeschlagen markieren?\nGrund (sieht der Fahrer):`, 'Testzahlung – keine Auszahlung');
+        const r = prompt(`Auszahlung über ${euro(Math.round(p.amount * 100))} an ${p.holder} als fehlgeschlagen markieren?\nGrund (sieht der Kurier):`, 'Testzahlung – keine Auszahlung');
         if (r) set(p, 'failed', { reason: r });
       };
       const basisCell = p => el('td', {}, pill(p.basisLabel || p.basis, B[p.basis]),
@@ -694,16 +696,16 @@
         el('tbody', {}, sx.exports.map(x => el('tr', {}, el('td', { class: 'small' }, fmt(x.createdAt), el('div', { class: 'muted small' }, x.createdBy)), el('td', { class: 'mono' }, x.msgId),
           el('td', {}, x.count), el('td', {}, euro(Math.round(x.total * 100))),
           el('td', {}, el('span', { class: 'mono' }, x.keyId), el('div', { class: 'small' }, x.readable ? pill('lesbar', 'green') : pill('nicht lesbar', 'red'))),
-          el('td', {}, pill(x.state, SX[x.state]), x.deviations.length ? [' ', pill('Abweichung', 'orange'), el('div', { class: 'small' }, x.deviations.map(d => `${d.payoutId ? d.payoutId + ': ' : ''}${d.field} – beim Export ${d.atExport}, jetzt ${d.current}`).map(t => el('div', {}, t)))] : null,
+          el('td', {}, pill(x.state, SX[x.state]), x.deviations.length ? [' ', pill('Abweichung', 'orange'), el('div', { class: 'small' }, x.deviations.map(d => `${d.payoutId ? d.payoutId + ': ' : ''}${wort(d.field)} – beim Export ${d.atExport}, jetzt ${d.current}`).map(t => el('div', {}, t)))] : null,
             x.state === 'gestört' ? el('div', { class: 'muted small' }, x.fetchCount ? 'Abgerufen: mit dem Kontoauszug klären, dann „ausgezahlt“ oder „fehlgeschlagen“.' : 'Nie abgerufen – kann nicht eingereicht sein: Auszahlungen mit Grund auf „fehlgeschlagen“ setzen.') : null),
           el('td', {}, x.fetchCount ? `${x.fetchCount}×` : pill('Datei noch nicht abgerufen', 'orange'), x.lastFetchedAt ? el('div', { class: 'muted small' }, fmt(x.lastFetchedAt)) : null),
           el('td', {}, x.readable ? el('button', { class: 'secondary', onclick: () => refetch(x) }, 'Datei erneut abrufen') : null)))))) : empty('Noch keine SEPA-Exporte.');
       return [el('div', { class: 'row between' }, el('h1', {}, 'Auszahlungen'), el('button', { onclick: sepa }, 'SEPA-Datei für beantragte erstellen')),
-        el('p', { class: 'muted small' }, 'Ablauf: SEPA-Datei erstellen → im Online-Banking hochladen → nach Gutschrift „Ausgezahlt“ setzen. Der Fahrer bekommt jeweils eine Nachricht. In die Datei kommen nur Auszahlungen aus echten Kundenzahlungen; ist eine Auszahlung blockiert, wird keine Datei erstellt und kein Status geändert.'),
+        el('p', { class: 'muted small' }, 'Ablauf: SEPA-Datei erstellen → im Online-Banking hochladen → nach Gutschrift „Ausgezahlt“ setzen. Der Kurier bekommt jeweils eine Nachricht. In die Datei kommen nur Auszahlungen aus echten Kundenzahlungen; ist eine Auszahlung blockiert, wird keine Datei erstellt und kein Status geändert.'),
         blocked.length ? el('div', { class: 'note' }, `${blocked.length} beantragte Auszahlung${blocked.length === 1 ? ' ist' : 'en sind'} blockiert (Testzahlung, keine echte Kundenzahlung oder unklare Daten). Solange sie beantragt sind, wird keine SEPA-Datei erstellt. Prüfen und über „Fehlgeschlagen“ abschließen.`) : null,
         conflicts.length ? el('div', { class: 'note' }, `Exportkonflikt: ${conflicts.length} Auszahlung${conflicts.length === 1 ? ' steht' : 'en stehen'} bereits in einem früheren SEPA-Export, ${conflicts.length === 1 ? 'ist' : 'sind'} aber wieder „beantragt“. Alle neuen Exporte sind gesperrt, bis der Status nach dem Verfahren in docs/SECURITY.md zurückgestellt ist.`) : null,
         st.err ? el('div', { class: 'note' }, el('strong', {}, 'Export abgebrochen: '), st.err.message) : null,
-        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Fahrer', 'Betrag', 'Konto', 'Grundlage', 'Status', 'Beantragt', ''].map(h => el('th', {}, h)))),
+        list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Kurier', 'Betrag', 'Konto', 'Grundlage', 'Status', 'Beantragt', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, list.slice().reverse().map(p => el('tr', {}, el('td', {}, p.holder, el('div', { class: 'muted small' }, p.email)), el('td', {}, euro(Math.round(p.amount * 100))), el('td', { class: 'mono' }, p.iban),
             basisCell(p),
             el('td', {}, pill(...(S[p.status] || [p.status])), p.failReason ? el('div', { class: 'muted small' }, p.failReason) : null), el('td', { class: 'small' }, fmt(p.createdAt)),
@@ -730,11 +732,11 @@
           tile(t.avgPrice == null ? '–' : euro(Math.round(t.avgPrice * 100)), 'Ø Auftragspreis')),
         el('h3', {}, 'Aufträge'),
         el('div', { class: 'grid' }, tile(t.created, 'Anfragen erstellt'), tile(t.delivered, 'Zugestellt'), tile(t.cancelled, 'Storniert'), tile(pct(t.cancelRate), 'Stornoquote'),
-          tile(t.expired, 'Abgelaufen ohne Fahrer'), tile(t.offersPerOrder == null ? '–' : String(t.offersPerOrder).replace('.', ','), 'Ø Angebote je Anfrage')),
+          tile(t.expired, 'Abgelaufen ohne Kurier'), tile(t.offersPerOrder == null ? '–' : String(t.offersPerOrder).replace('.', ','), 'Ø Angebote je Anfrage')),
         barChart('Zugestellte Aufträge pro Tag', st.series, 'delivered', v => `${v} zugestellt`),
         reasonCard(st.cancelReasons),
         el('h3', {}, 'Nutzer & Qualität'),
-        el('div', { class: 'grid' }, tile(t.newCustomers, 'Neue Kunden'), tile(t.newDrivers, 'Neue Fahrer'), tile(t.activeDrivers, 'Fahrer mit Fahrten'),
+        el('div', { class: 'grid' }, tile(t.newCustomers, 'Neue Kunden'), tile(t.newDrivers, 'Neue Kuriere'), tile(t.activeDrivers, 'Kuriere mit Fahrten'),
           tile(t.avgRating == null ? '–' : `${String(t.avgRating).replace('.', ',')} ★`, `Ø Kundenbewertung (${t.ratings})`), tile(t.tickets, 'Support-Fälle')),
         el('p', { class: 'muted small' }, 'Umsatz = Lieferpreise zugestellter Aufträge. Davon behält BringMove die Provision, dazu kommt je Auftrag die Servicegebühr.'),
         ...(await systemCards())];
@@ -748,7 +750,7 @@
       return [el('h1', {}, 'Bewertungen'), el('div', { class: 'tabs' }, tab('comments', 'Mit Text'), tab('low', '1–2 Sterne'), tab('hidden', 'Ausgeblendet')),
         el('p', { class: 'muted small' }, 'Ausblenden entfernt nur den Text (z. B. Beleidigung, persönliche Daten, Werbung). Die Sterne zählen weiter – Bewertungen werden nicht gelöscht oder geschönt.'),
         list.length ? list.map(r => el('div', { class: 'card' }, el('div', { class: 'row between' },
-          el('div', {}, el('strong', {}, '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars)), ' ', el('span', { class: 'small' }, `${r.author.name} (${r.fromRole === 'customer' ? 'Kunde' : 'Fahrer'}) über `),
+          el('div', {}, el('strong', {}, '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars)), ' ', el('span', { class: 'small' }, `${r.author.name} (${r.fromRole === 'customer' ? 'Kunde' : 'Kurier'}) über `),
             can('users.read') ? el('a', { href: '#/users/' + r.about.id, class: 'small' }, r.about.name) : el('span', { class: 'small' }, r.about.name)),
           el('span', { class: 'muted small' }, `${r.orderTitle} · ${fmt(r.at)}`)),
           r.comment ? el('p', { style: 'white-space:pre-wrap' + (r.hidden ? ';opacity:.55;text-decoration:line-through' : '') }, r.comment) : el('p', { class: 'muted small' }, 'Ohne Text'),
@@ -761,7 +763,7 @@
     async waitlist() {
       const role = views.waitlist.role || '';
       const data = await api('GET', '/admin/waitlist' + (role ? '?role=' + role : ''));
-      const R = { driver: 'Fahrer', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz', shop: 'Geschäft' };
+      const R = { driver: 'Kurier', customer: 'Kunde', company: 'Unternehmen', market: 'Marktplatz', shop: 'Geschäft' };
       const tab = (v, l) => el('button', { class: role === v ? 'on' : null, onclick: () => { views.waitlist.role = v; render(); } }, l);
       async function csv() {
         try {
@@ -771,7 +773,7 @@
         } catch (e) { toast(e.message); }
       }
       async function notifyAll() {
-        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Kunden, Fahrer, Unternehmen oder Marktplatz).'); return; }
+        if (!role) { toast('Bitte zuerst eine Gruppe wählen (Kunden, Kuriere, Unternehmen oder Marktplatz).'); return; }
         try {
           const dry = await api('POST', '/admin/waitlist/notify', { role, dryRun: true });
           const rest = dry.outside ? ` ${dry.outside} weitere warten außerhalb der freigeschalteten Gebiete und bekommen noch nichts.` : '';
@@ -785,9 +787,9 @@
       return [el('div', { class: 'row between' }, el('h1', {}, 'Warteliste'), el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: csv }, 'CSV exportieren'), el('button', { onclick: notifyAll }, 'Start-Mail senden …'))),
         data.byRole ? el('div', { class: 'grid mini', style: 'margin-bottom:12px' }, ['customer', 'driver', 'company', 'shop', 'market'].map(r => {
           const b = data.byRole[r] || { total: 0, confirmed: 0 };
-          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Fahrer', company: 'Unternehmen', shop: 'Geschäfte', market: 'Marktplatz' }[r]} · ${b.confirmed} bestätigt`));
+          return el('div', { class: 'tile' }, el('div', { class: 'n' }, b.total), el('div', { class: 'l' }, `${{ customer: 'Kunden', driver: 'Kuriere', company: 'Unternehmen', shop: 'Geschäfte', market: 'Marktplatz' }[r]} · ${b.confirmed} bestätigt`));
         })) : null,
-        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Fahrer'), tab('company', 'Unternehmen'), tab('shop', 'Geschäfte'), tab('market', 'Marktplatz')),
+        el('div', { class: 'tabs' }, tab('', 'Alle'), tab('customer', 'Kunden'), tab('driver', 'Kuriere'), tab('company', 'Unternehmen'), tab('shop', 'Geschäfte'), tab('market', 'Marktplatz')),
         el('div', { class: 'grid' }, el('div', { class: 'tile' }, el('div', { class: 'n' }, items.length), el('div', { class: 'l' }, 'Einträge')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.confirmed_at).length), el('div', { class: 'l' }, 'E-Mail bestätigt')),
           el('div', { class: 'tile' }, el('div', { class: 'n' }, items.filter(i => i.in_area).length), el('div', { class: 'l' }, 'im Servicegebiet')),
@@ -826,7 +828,7 @@
         el('div', { style: 'margin-top:12px' }, el('button', { type: 'submit' }, 'Eintragen')));
 
       // Link-Baukasten
-      const lk = { page: el('select', { id: 'lk-page', 'aria-label': 'Zielseite' }, el('option', { value: '/' }, 'Startseite (Kunden)'), el('option', { value: '/fahrer/' }, 'Fahrer-Seite')),
+      const lk = { page: el('select', { id: 'lk-page', 'aria-label': 'Zielseite' }, el('option', { value: '/' }, 'Startseite (Kunden)'), el('option', { value: '/fahrer/' }, 'Kurier-Seite')),
         source: el('select', { id: 'lk-source', 'aria-label': 'Plattform' }, ['instagram', 'tiktok', 'facebook', 'whatsapp', 'flyer'].map(v => el('option', { value: v }, name(v)))),
         medium: el('select', { id: 'lk-medium', 'aria-label': 'Art' }, el('option', { value: 'paid' }, 'Bezahlte Werbung'), el('option', { value: 'post' }, 'Normaler Beitrag'), el('option', { value: 'bio' }, 'Link in der Bio'), el('option', { value: 'print' }, 'Flyer / Aushang (QR-Code)')),
         campaign: el('input', { id: 'lk-campaign', maxlength: 40, value: 'start', 'aria-label': 'Kampagne' }) };
@@ -848,7 +850,7 @@
 
       const srcCard = s => el('div', { class: 'card' },
         el('div', { class: 'row between' }, el('strong', {}, name(s.source)), verdict(s.verdict)),
-        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers} / ${s.companies} / ${s.market}`, 'Kunden / Fahrer / Firmen / Markt'),
+        el('div', { class: 'grid mini', style: 'margin-top:8px' }, tile(s.signups, 'Einträge'), tile(s.confirmed, 'bestätigt'), tile(`${s.customers} / ${s.drivers} / ${s.companies} / ${s.market}`, 'Kunden / Kuriere / Firmen / Markt'),
           tile(euro(s.spendCents || null), 'ausgegeben'), tile(euro(s.costPerSignupCents), 'pro Eintrag'), tile(euro(s.costPerConfirmedCents), 'pro bestätigtem')),
         s.direct ? el('p', { class: 'muted small' }, 'Leute, die ohne Kampagnen-Link kamen (z. B. Bio-Link ohne Zusatz, Weitererzählen, Google).') : null);
       const series = c.daily.map(d => ({ date: d.day, n: d.total }));
@@ -875,7 +877,7 @@
       const manage = can('snippets.manage');
       const form = (sn) => {
         const f = { title: el('input', { value: sn ? sn.title : '', maxlength: 60, required: true, 'aria-label': 'Titel' }),
-          category: el('select', { 'aria-label': 'Kategorie' }, data.categories.map(c => el('option', { value: c, selected: sn ? sn.category === c : c === 'Allgemein' }, c))),
+          category: el('select', { 'aria-label': 'Kategorie' }, data.categories.map(c => el('option', { value: c, selected: sn ? sn.category === c : c === 'Allgemein' }, wort(c)))),
           body: el('textarea', { maxlength: 1000, required: true, 'aria-label': 'Text', rows: 4 }) };
         f.body.value = sn ? sn.body : 'Hallo {vorname},\n';
         const payload = () => ({ title: f.title.value, category: f.category.value, body: f.body.value });
@@ -887,7 +889,7 @@
       };
       const host = el('div', {});
       const cards = data.items.length ? data.items.map(sn => el('div', { class: 'card', style: 'margin-bottom:10px' },
-        el('div', { class: 'row between' }, el('div', {}, el('b', {}, sn.title), ' ', pill(sn.category, 'blue')),
+        el('div', { class: 'row between' }, el('div', {}, el('b', {}, sn.title), ' ', pill(wort(sn.category), 'blue')),
           manage ? el('div', { class: 'row' }, el('button', { class: 'secondary', onclick: () => host.replaceChildren(form(sn)) }, 'Bearbeiten'),
             el('button', { class: 'danger', onclick: () => { if (confirm(`Textbaustein „${sn.title}“ löschen?`)) act(() => api('DELETE', '/staff/snippets/' + sn.id), 'Textbaustein gelöscht'); } }, 'Löschen')) : null),
         el('p', { style: 'white-space:pre-wrap;margin:8px 0 0' }, sn.body))) : [empty('Noch keine Textbausteine.')];
@@ -946,7 +948,7 @@
       const list = await api('GET', '/staff/audit');
       return [el('h1', {}, 'Audit-Protokoll'), el('p', { class: 'muted small' }, 'Wer hat wann was geändert oder angesehen – die letzten 300 Einträge.'),
         list.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Zeit', 'Mitarbeiter', 'Aktion', 'Ziel', 'Details'].map(h => el('th', {}, h)))),
-          el('tbody', {}, list.map(a => el('tr', {}, el('td', { class: 'small' }, fmt(a.at)), el('td', {}, a.actor), el('td', {}, a.action), el('td', { class: 'mono' }, a.target || ''), el('td', { class: 'small' }, a.detail || '')))))) : empty('Noch keine Einträge.')];
+          el('tbody', {}, list.map(a => el('tr', {}, el('td', { class: 'small' }, fmt(a.at)), el('td', {}, a.actor), el('td', {}, wort(a.action)), el('td', { class: 'mono' }, a.target || ''), el('td', { class: 'small' }, a.detail || '')))))) : empty('Noch keine Einträge.')];
     },
   };
 
@@ -960,7 +962,7 @@
     const closeMsg = el('input', { id: 'cm', placeholder: 'Abschlussnachricht (optional)', maxlength: 300 });
     const post = (action, body, ok) => act(() => api('POST', `/staff/tickets/${t.id}/${action}`, body), ok);
     return [el('a', { href: '#/tickets', class: 'small' }, '← Alle Tickets'),
-      el('div', { class: 'row between', style: 'margin:8px 0 16px' }, el('h1', { style: 'margin:0' }, `${t.id} · ${t.type}`), el('div', { class: 'row' }, pill(t.status, STEP_COLOR[t.step]), pill(...PRIO[t.priority]), t.category ? pill(t.category) : null)),
+      el('div', { class: 'row between', style: 'margin:8px 0 16px' }, el('h1', { style: 'margin:0' }, `${t.id} · ${t.type}`), el('div', { class: 'row' }, pill(t.status, STEP_COLOR[t.step]), pill(...PRIO[t.priority]), t.category ? pill(wort(t.category)) : null)),
       el('div', { class: 'cols' },
         el('div', {},
           el('div', { class: 'card' }, el('h2', {}, 'Beschreibung'), el('p', { style: 'white-space:pre-wrap' }, t.description), t.photos.length ? el('div', { class: 'photos' }, t.photos.map(src => el('a', { href: src, target: '_blank', rel: 'noopener' }, el('img', { src, alt: 'Foto zum Fall' })))) : null,
@@ -984,7 +986,7 @@
             t.otherTickets.length ? [el('h3', {}, 'Weitere Fälle'), t.otherTickets.map(o => el('div', { class: 'small' }, el('a', { href: '#/tickets/' + o.id }, o.id), ` · ${o.type} · ${o.status}`))] : null),
           t.order ? el('div', { class: 'card' }, el('h2', {}, 'Auftrag'), el('dl', { class: 'kv' }, el('dt', {}, 'Titel'), el('dd', {}, el('a', { href: '#/orders/' + t.order.id }, t.order.title)), el('dt', {}, 'Status'), el('dd', {}, t.order.statusLabel),
             el('dt', {}, 'Termin'), el('dd', {}, `${t.order.date}, ${t.order.slot}`), el('dt', {}, 'Strecke'), el('dd', {}, `${t.order.from} → ${t.order.to}`), el('dt', {}, 'Preis'), el('dd', {}, euro(t.order.priceCents)),
-            el('dt', {}, 'Kunde'), el('dd', {}, t.order.customer.name), el('dt', {}, 'Fahrer'), el('dd', {}, t.order.driver ? t.order.driver.name : '–'))) : null,
+            el('dt', {}, 'Kunde'), el('dd', {}, t.order.customer.name), el('dt', {}, 'Kurier'), el('dd', {}, t.order.driver ? t.order.driver.name : '–'))) : null,
           el('div', { class: 'card' }, el('h2', {}, 'Verlauf'), el('ul', { class: 'timeline' }, t.history.map(h => el('li', {}, h.text, el('div', { class: 'muted small' }, fmt(h.at)))))))) ];
   }
 
@@ -1008,14 +1010,14 @@
             ? el('button', { class: 'secondary', onclick: () => { if (confirm('Konto wieder entsperren?')) act(() => api('POST', `/staff/users/${u.id}/block`, { blocked: false }), 'Konto entsperrt'); } }, 'Entsperren')
             : el('button', { class: 'danger', onclick: () => { const why = prompt('Grund der Sperre (intern, steht im Audit-Protokoll):'); if (why) act(() => api('POST', `/staff/users/${u.id}/block`, { reason: why }), 'Konto gesperrt'); } }, 'Konto sperren')) : null),
           u.company ? companyCard(u.company) : null,
-          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Fahrer'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
+          d ? el('div', { class: 'card' }, el('h2', {}, u.company ? 'Prüfung & Fahrzeug' : 'Kurier'), el('dl', { class: 'kv' }, el('dt', {}, 'Prüfung'), el('dd', {}, d.verification, d.rejectReason ? ` (${d.rejectReason})` : ''), el('dt', {}, 'Ausweis'), el('dd', {}, CHECK[d.checks.id]), el('dt', {}, 'Selfie'), el('dd', {}, CHECK[d.checks.selfie]), d.checks.vehicle ? [el('dt', {}, 'Fahrzeug'), el('dd', {}, CHECK[d.checks.vehicle])] : null,
             el('dt', {}, 'Online'), el('dd', {}, d.online ? 'ja' : 'nein'), el('dt', {}, 'Unterwegs mit'), el('dd', {}, d.modes || 'Auto'), el('dt', {}, 'Fahrzeug'), el('dd', {}, [d.vehicle.type, d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · ') || '–'),
             el('dt', {}, 'Bewertung'), el('dd', {}, d.rating && d.rating.n ? `${d.rating.avg} ★ (${d.rating.n})` : '–')),
             d.privateLimit ? el('p', { class: 'small' }, 'Privat ohne Gewerbe: ' + privateLine(d.privateLimit), d.privateLimit.reached || d.privateLimit.near ? [' ', pill(...privatePill(d.privateLimit))] : null) : null,
             duplicateNotes(d.duplicates),
             can('drivers.verify') ? el('div', { class: 'row', style: 'margin-top:12px' },
               d.verification !== 'verified' ? el('button', { onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/verify`), 'Freigegeben') }, 'Freigeben') : null,
-              d.verification === 'verified' ? el('button', { class: 'danger', onclick: () => { if (confirm('Fahrer vorübergehend sperren? Er geht sofort offline.')) act(() => api('POST', `/staff/drivers/${u.id}/suspend`, {}), 'Gesperrt'); } }, 'Sperren') : null,
+              d.verification === 'verified' ? el('button', { class: 'danger', onclick: () => { if (confirm('Kurier vorübergehend sperren? Er geht sofort offline.')) act(() => api('POST', `/staff/drivers/${u.id}/suspend`, {}), 'Gesperrt'); } }, 'Sperren') : null,
               el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/drivers/${u.id}/selfie-due`), 'Selfie angefordert') }, 'Live-Selfie anfordern')) : null) : null,
           u.confirmations && u.confirmations.length ? el('div', { class: 'card', id: 'confirmations' }, el('h2', {}, 'Bestätigungen'),
             u.confirmations.map(c => el('details', { style: 'padding:4px 0' }, el('summary', { class: 'small' }, `${c.label} · ${fmt(c.at)}`),
@@ -1326,22 +1328,22 @@
 
   function orderTable(list) {
     const C = { open: 'blue', confirmed: 'blue', at_pickup: 'orange', in_transit: 'orange', at_dropoff: 'orange', delivered: 'green', cancelled: 'red', expired: '' };
-    return el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Termin', 'Strecke', 'Kunde / Fahrer', 'Preis', 'Status'].map(h => el('th', {}, h)))),
+    return el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Auftrag', 'Termin', 'Strecke', 'Kunde / Kurier', 'Preis', 'Status'].map(h => el('th', {}, h)))),
       el('tbody', {}, list.map(o => el('tr', { class: 'click', tabindex: 0, onclick: () => { location.hash = '#/orders/' + o.id; } },
         el('td', {}, el('strong', {}, o.title), el('div', { class: 'muted small' }, o.category)), el('td', { class: 'small' }, o.date, el('div', {}, o.slot)), el('td', { class: 'small' }, `${o.from} → ${o.to}`),
-        el('td', { class: 'small' }, o.customer.name, el('div', { class: 'muted' }, o.driver ? o.driver.name : 'noch kein Fahrer')), el('td', {}, euro(o.priceCents)), el('td', {}, pill(o.statusLabel, C[o.status])))))));
+        el('td', { class: 'small' }, o.customer.name, el('div', { class: 'muted' }, o.driver ? o.driver.name : 'noch kein Kurier')), el('td', {}, euro(o.priceCents)), el('td', {}, pill(o.statusLabel, C[o.status])))))));
   }
 
   /* ---------- Transport-Erstattungen (refunds.ts) ---------- */
-  const LIAB = [['unclear', 'Ungeklärt (neutral, Fahrerverdienst bleibt)'], ['platform', 'BringMove'], ['driver', 'Fahrer/Unternehmen (Rückforderung mit Prüfung)'], ['customer', 'Kunde'], ['goodwill', 'Kulanz']];
+  const LIAB = [['unclear', 'Ungeklärt (neutral, Kurierverdienst bleibt)'], ['platform', 'BringMove'], ['driver', 'Kurier/Unternehmen (Rückforderung mit Prüfung)'], ['customer', 'Kunde'], ['goodwill', 'Kulanz']];
   const LIAB_COLOR = { unclear: 'orange', platform: 'blue', driver: 'red', customer: '', goodwill: 'green', legacy: '' };
   const CLAIM_COLOR = { review: 'orange', disputed: 'red', confirmed: 'orange', settled_order: 'green', settled_transfer: 'green', settled_offset: 'green', waived: '' };
-  const CLAIM_EVENT = { opened: 'Fahrer informiert', statement: 'Stellungnahme des Fahrers', objection: 'Widerspruch des Fahrers', decision: 'Entscheidung', decision_again: 'Erneute Entscheidung', waived: 'Erlassen', transfer: 'Überweisung erhalten', offset_consent: 'Fahrer stimmt Verrechnung zu' };
+  const CLAIM_EVENT = { opened: 'Kurier informiert', statement: 'Stellungnahme des Kuriers', objection: 'Widerspruch des Kuriers', decision: 'Entscheidung', decision_again: 'Erneute Entscheidung', waived: 'Erlassen', transfer: 'Überweisung erhalten', offset_consent: 'Kurier stimmt Verrechnung zu' };
   // Frist für die Stellungnahme: legt das Team je Fall fest (Vorschlag aus CLAIM_STATEMENT_DAYS, sonst leer) – keine feste Frist, bis sie anwaltlich geklärt ist (H-21)
   const daysBox = (idAttr, d, sel) => {
     const input = el('input', { id: idAttr, type: 'number', min: 1, max: d.statementDaysMax || 90, inputmode: 'numeric', value: d.statementDaysDefault || '' });
-    const box = el('div', { class: 'days-box', hidden: sel.value === 'driver' ? null : true }, el('label', { for: idAttr }, 'Frist für die Stellungnahme des Fahrers (Tage)'), input,
-      el('div', { class: 'muted small' }, 'Pflicht bei „Fahrer/Unternehmen“. Vorher entscheidet das Team nicht. Die angemessene Frist ist noch anwaltlich zu klären (H-21).'));
+    const box = el('div', { class: 'days-box', hidden: sel.value === 'driver' ? null : true }, el('label', { for: idAttr }, 'Frist für die Stellungnahme des Kuriers (Tage)'), input,
+      el('div', { class: 'muted small' }, 'Pflicht bei „Kurier/Unternehmen“. Vorher entscheidet das Team nicht. Die angemessene Frist ist noch anwaltlich zu klären (H-21).'));
     sel.addEventListener('change', () => { box.hidden = sel.value !== 'driver'; });
     return { box, value: () => sel.value === 'driver' ? Number(input.value) || undefined : undefined };
   };
@@ -1355,8 +1357,8 @@
       el('dl', { class: 'kv' }, el('dt', {}, 'Bezahlt'), el('dd', {}, euro(d.paidCents)), el('dt', {}, 'Erstattet'), el('dd', {}, euro(d.refundedCents)),
         el('dt', {}, 'Noch erstattbar'), el('dd', {}, euro(Math.round(d.refundable * 100))),
         el('dt', {}, 'Provision'), el('dd', {}, `${euro(d.feeNetCents)}${d.feeNetCents !== d.feeCents ? ` (ursprünglich ${euro(d.feeCents)})` : ''}`),
-        el('dt', {}, 'Fahrerverdienst'), el('dd', {}, `${euro(d.earningNetCents)}${d.earningNetCents !== d.earningCents ? ` (ursprünglich ${euro(d.earningCents)})` : ''}${d.earningInReviewCents ? ` · ${euro(d.earningInReviewCents)} in Prüfung` : ''}`),
-        el('dt', {}, 'Auszahlung an Fahrer'), el('dd', {}, `ausgezahlt ${euro(d.payoutParts.paid)} · beantragt ${euro(d.payoutParts.requested)}`)));
+        el('dt', {}, 'Kurierverdienst'), el('dd', {}, `${euro(d.earningNetCents)}${d.earningNetCents !== d.earningCents ? ` (ursprünglich ${euro(d.earningCents)})` : ''}${d.earningInReviewCents ? ` · ${euro(d.earningInReviewCents)} in Prüfung` : ''}`),
+        el('dt', {}, 'Auszahlung an Kurier'), el('dd', {}, `ausgezahlt ${euro(d.payoutParts.paid)} · beantragt ${euro(d.payoutParts.requested)}`)));
     for (const r of d.refunds) {
       const err = el('p', { class: 'error', role: 'alert' });
       const sel = liabSelect('liab-' + r.id, r.liability), note = el('input', { id: 'liabnote-' + r.id, maxlength: 300, placeholder: 'Begründung (Pflicht)' }), adj = adjustBox('adj-' + r.id), days = daysBox('liabdays-' + r.id, d, sel);
@@ -1376,8 +1378,8 @@
       const cs = el('select', { id: 'rf-case' }, el('option', { value: '' }, 'kein Support-Fall'), o.tickets.map(t => el('option', { value: t.id }, `${t.id} · ${t.type}`)));
       const idemKey = 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       card.append(el('h3', {}, 'Erstatten'),
-        el('p', { class: 'muted small' }, 'Ohne geklärte Verantwortung bleibt der Fahrerverdienst unverändert. Wird der Fahrer verantwortlich gemacht, entsteht nur eine Rückforderung „in Prüfung“ – der Fahrer wird informiert und kann bis zur Frist Stellung nehmen. Entschieden wird erst danach. Nichts wird still verrechnet.'),
-        el('label', { for: 'rf-amount' }, 'Betrag in €'), amount, el('label', { for: 'rf-reason' }, 'Grund der Erstattung (sieht der Fahrer)'), reason,
+        el('p', { class: 'muted small' }, 'Ohne geklärte Verantwortung bleibt der Kurierverdienst unverändert. Wird der Kurier verantwortlich gemacht, entsteht nur eine Rückforderung „in Prüfung“ – der Kurier wird informiert und kann bis zur Frist Stellung nehmen. Entschieden wird erst danach. Nichts wird still verrechnet.'),
+        el('label', { for: 'rf-amount' }, 'Betrag in €'), amount, el('label', { for: 'rf-reason' }, 'Grund der Erstattung (sieht der Kurier)'), reason,
         el('label', { for: 'rf-liab' }, 'Verantwortung'), sel, el('label', { for: 'rf-note' }, 'Begründung der Zuordnung (Pflicht außer bei „ungeklärt“)'), note, days.box,
         el('label', { for: 'rf-case' }, 'Support-Fall'), cs, adj, err,
         el('button', { class: 'danger', style: 'margin-top:10px', onclick: async () => {
@@ -1404,7 +1406,7 @@
         if (confirm(q)) act(() => api('POST', `/staff/orders/${encodeURIComponent(o.id)}/unlock-code`, { field, newCode }), newCode ? `Neuer ${label} erzeugt` : 'Code-Eingabe wieder frei');
       };
       return el('div', { class: 'card', id: 'code-lock-' + field }, el('h2', {}, `${label} gesperrt`, ' ', pill('3 Fehlversuche', 'red')),
-        el('p', { class: 'small' }, 'Der Code wurde dreimal falsch eingegeben. Bitte kläre vorher mit Kunde und Fahrer, was passiert ist.'),
+        el('p', { class: 'small' }, 'Der Code wurde dreimal falsch eingegeben. Bitte kläre vorher mit Kunde und Kurier, was passiert ist.'),
         can('orders.manage')
           ? el('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' },
             el('button', { onclick: () => send(false) }, 'Fehlversuche zurücksetzen'),
@@ -1431,8 +1433,8 @@
           o.recipient ? [el('dt', {}, 'Empfänger'), el('dd', {}, `${o.recipient.name} · ${o.recipient.email} · ${o.recipient.notifiedAt ? 'informiert ' + fmt(o.recipient.notifiedAt) : 'noch nicht informiert'}`)] : null,
           el('dt', {}, 'Warenwert'), el('dd', {}, o.valueCents ? euro(o.valueCents) : 'keine Angabe'), el('dt', {}, 'Preis'), el('dd', {}, o.serviceCents ? `${euro(o.priceCents + o.serviceCents)} (Lieferpreis ${euro(o.priceCents)} + Servicegebühr ${euro(o.serviceCents)})` : euro(o.priceCents)),
           el('dt', {}, 'Kunde'), el('dd', {}, can('users.read') ? el('a', { href: '#/users/' + o.customer.id }, o.customer.name) : o.customer.name),
-          el('dt', {}, 'Fahrer'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
-          o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, { customer: 'Kunde', driver: 'Fahrer', staff: 'Team (gesperrt)' }[o.cancelledBy] ?? o.cancelledBy)] : null,
+          el('dt', {}, 'Kurier'), el('dd', {}, o.driver ? (can('users.read') ? el('a', { href: '#/users/' + o.driver.id }, o.driver.name) : o.driver.name) : '–'),
+          o.cancelledBy ? [el('dt', {}, 'Storniert von'), el('dd', {}, { customer: 'Kunde', driver: 'Kurier', staff: 'Team (gesperrt)' }[o.cancelledBy] ?? o.cancelledBy)] : null,
           o.cancelReasons?.length ? [el('dt', {}, 'Grund'), el('dd', {}, o.cancelReasons.map(r => `${r.by === 'driver' ? 'Kurier' : 'Kunde'}: ${r.label} (${fmt(r.at)})`).join(' · '))] : null, o.notes ? [el('dt', {}, 'Hinweise'), el('dd', {}, o.notes)] : null,
           el('dt', {}, 'Auftrags-ID'), el('dd', { class: 'mono' }, o.id))),
           o.items ? el('div', { class: 'card' }, el('h2', {}, `Gegenstände (${o.items.pieces} Teile)`),

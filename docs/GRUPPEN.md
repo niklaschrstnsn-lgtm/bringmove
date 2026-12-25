@@ -58,7 +58,7 @@ Den ersten Admin einer Gruppe ernennt immer das Team: Konsole → Marktplatz →
 
 ## Vor dem Einschalten
 
-- Datenschutzerklärung um Gruppen ergänzen (welche Daten, wer sie sieht, Fotos, „Gefällt mir“, private Nachrichten, „Online“, Blockieren, 90 und 180 Tage, Meldungen).
+- Datenschutzerklärung um Gruppen ergänzen, Entwurf in `docs/texte/RECHTSTEXTE_ENTWURF.md`, Teil C (welche Daten, wer sie sieht, Fotos, „Gefällt mir“, private Nachrichten, „Online“, Blockieren, 90 und 180 Tage, Meldungen).
 - Regeln der Gruppen und „Fahrt teilen“ in die Fragen an den Anwalt aufnehmen (Mitfahrten gegen Geld).
 - Für jede Gruppe jemanden finden, der Admin sein möchte.
 

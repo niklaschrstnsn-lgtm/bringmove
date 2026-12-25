@@ -86,7 +86,7 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   await page.getByLabel(/Begründung der Zuordnung/).fill('Abholfotos ohne Schaden, Zustellfotos mit Kratzer');
   // Frist für die Stellungnahme: keine feste Vorgabe (noch anwaltlich zu klären) – ohne Angabe abgelehnt
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: /Tage der Fahrer Zeit für eine Stellungnahme/ })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /Tage der Kurier Zeit für eine Stellungnahme/ })).toBeVisible();
   await page.getByLabel(/Frist für die Stellungnahme/).last().fill('14');
   await page.getByRole('button', { name: 'Erstattung ausführen' }).click();
   await expect(page.getByText('Rückforderung: In Prüfung – Stellungnahme möglich')).toBeVisible();
@@ -100,7 +100,7 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   // Vor der Stellungnahme (und vor Fristablauf) kann das Team nicht entscheiden
   await nav(page, /^Rückforderungen/).click();
   const before = page.locator('.card.claim', { hasText: 'Kommode Eiche' });
-  await expect(before.getByText(/Entscheidung erst nach der Stellungnahme des Fahrers/)).toBeVisible();
+  await expect(before.getByText(/Entscheidung erst nach der Stellungnahme des Kuriers/)).toBeVisible();
   await expect(before.getByText('Nach Prüfung entscheiden')).toHaveCount(0);
   await ok(request.post(`/api/driver/claims/${e.claims[0].id}/dispute`, { headers: driver, data: { text: 'Der Kratzer war schon bei der Abholung da.' } }));
 
@@ -110,7 +110,7 @@ test('Erstattung: Teilbetrag ungeklärt, Rest mit Verantwortung Fahrer → Rück
   await expect(card.getByText('Stellungnahme liegt vor – wird geprüft')).toBeVisible();
   await expect(card.getByText('Der Kratzer war schon bei der Abholung da.', { exact: true })).toBeVisible();
   await card.getByText(/^Verlauf/).click();
-  await expect(card.getByText(/Stellungnahme des Fahrers/).last()).toBeVisible();
+  await expect(card.getByText(/Stellungnahme des Kuriers/).last()).toBeVisible();
   await card.getByText('Nach Prüfung entscheiden').click();
   await card.getByLabel(/Belege/).fill('Abholfotos 10:02 ohne Kratzer, Zustellfotos 11:40 mit Kratzer');
   await card.getByLabel(/Begründung der Entscheidung/).fill('Schaden entstand beim Transport, Betrag wegen Widerspruch halbiert');

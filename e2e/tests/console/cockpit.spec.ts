@@ -24,7 +24,7 @@ test('Inhaber: Cockpit auf dem Handy, bleibt angemeldet', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Cockpit', level: 1 })).toBeVisible();
   for (const h of ['Heute', 'Wartet auf dich', 'Servicegebiete', 'Schnellzugriff', 'Was gerade passiert']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
   await expect(page.getByText('Einnahmen BringMove')).toBeVisible();
-  await expect(page.getByText('Fahrer online')).toBeVisible();
+  await expect(page.getByText('Kuriere online')).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 
