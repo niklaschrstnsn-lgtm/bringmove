@@ -23,7 +23,7 @@ import { verifyAppleToken, appleEnabled } from './apple.ts';
 import { paymentConfirmed } from './payments.ts';
 import { registerTipRoutes } from './tips.ts';
 import { privateLimitOut, requestTrade, rememberPrivateUsage, cleanupPrivateLimit } from './privatelimit.ts';
-import { licenseFrom, courierStatus, withoutTrade, saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, checkTradeModes, tradeOfDriver } from './trade.ts';
+import { licenseFrom, courierStatus, withoutTrade, saveTradeFromOnboarding, uploadTrade, tradeOut, assertTradeReady, tradeOfDriver } from './trade.ts';
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
@@ -567,7 +567,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     const modes = b.modes == null ? ['car'] as Mode[] : modesFrom(b.modes);
     const car = modes.includes('car');
     const license = car ? licenseFrom(a.userId, b) : null;
-    if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b, modes);
+    if (d.account_type === 'individual') saveTradeFromOnboarding(a.userId, b);
     const veh = car ? vehicleFromBody(b) : { type: null, model: null, custom: null, area: null }; // Katalogmodell oder „Anderes Fahrzeug“
     const plate0 = car ? plateFrom(b, 'vehiclePlate') : null;
     const status = kycProvider().start(a.userId).status;
@@ -618,7 +618,6 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.patch('/api/driver/modes', async req => {
     const a = requireAuth(req, 'driver'), b = B(req); const d = O.driverRow(a.userId)!;
     const modes = modesFrom(b.modes), before = driverModes(d);
-    checkTradeModes(tradeOfDriver(a.userId), modes);
     O.assertModeFree(a.userId, before.filter(m => !modes.includes(m)));
     const addsCar = modes.includes('car') && !before.includes('car');
     if (addsCar) {

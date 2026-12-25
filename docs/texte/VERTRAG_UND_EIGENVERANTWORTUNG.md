@@ -16,7 +16,7 @@ Stand: 22.12.2026 · Vorgabe des Eigentümers · Branch `design/neues-app-design
 **Infobox:**
 > Gelegentlich etwas auf deinem eigenen Weg mitnehmen und dir die Fahrtkosten teilen: Das geht privat. Wer regelmäßig und mit Gewinnabsicht gegen Bezahlung liefert, auch zu Fuß oder mit dem Rad, braucht in Deutschland ein eigenes Kleingewerbe und handelt auf eigene Rechnung.
 
-**Auswahl:** „Privat / Gelegentliche Mitnahme“ (nur Auto) oder „Gewerblich / Kleingewerbe“ (Nachweis jetzt oder später; Freischaltung erst mit Nachweis).
+**Auswahl:** „Privat ohne Gewerbe“ (gelegentlich bis 250 € im Kalenderjahr, jede Transportart) oder „Gewerblich / Kleingewerbe“ (Nachweis jetzt oder später; Freischaltung erst mit Nachweis).
 
 **Pflicht-Häkchen (nicht vorausgewählt).** Gespeichert je Häkchen in `courier_confirmations`: `user_id`, `checkbox_key`, `text_version`, `accepted_at`, `courier_status`. Der Wortlaut steht mit Fassung in `backend/src/trade.ts`.
 1. `duties`: „Ich bestätige, dass ich auf eigene Rechnung handle und gesetzliche Pflichten – insbesondere eine ggf. erforderliche Gewerbeanmeldung, Versteuerung sowie passenden Versicherungsschutz – selbstständig erfülle.“

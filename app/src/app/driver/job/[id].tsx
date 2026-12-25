@@ -29,7 +29,7 @@ function JobBody({ o }: { o: Order }) {
   const id = o.id;
   const { me, showToast } = useSession();
   const { run, busy } = useAction();
-  const [price, setPrice] = useState<number | null>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? o.priceHint?.costGuide ?? Math.round(lo + hi) / 2; });
+  const [price, setPrice] = useState<number | null>(() => { const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size]; return o.myOffer?.price ?? ((o.fitModes?.[0] ?? 'car') === 'car' ? o.priceHint?.costGuide : null) ?? Math.round(lo + hi) / 2; });
   const wanted = o.carry?.helpers ?? 0;
   const [helpers, setHelpers] = useState<number>(() => o.myOffer?.helpers ?? wanted);
   // Tragen: Pflichtangabe, wenn der Kunde es wünscht; „trage nicht“ und Helfer schließen sich aus
@@ -45,7 +45,7 @@ function JobBody({ o }: { o: Order }) {
   const [mode, setMode] = useState<Mode | undefined>(() => (o.myOffer?.mode && fit.includes(o.myOffer.mode) ? o.myOffer.mode : fit[0]) ?? undefined);
   const [lo, hi] = o.priceHint ? [o.priceHint.min, o.priceHint.max] : PRICE_HINT[o.size];
   // Privat ohne Gewerbe: unverbindlicher Richtwert für die reinen Fahrtkosten (keine Preisvorgabe)
-  const guide = o.priceHint?.costGuide ?? null;
+  const guide = mode && mode !== 'car' ? null : o.priceHint?.costGuide ?? null; // nur mit dem Auto
   const mine = o.myOffer, pending = mine?.status === 'pending';
   // Wunschpreis gibt es nur noch bei älteren Anfragen (seit 23.12.2026 nennt immer der Kurier den Preis)
   const wish = o.wishPrice ?? null;

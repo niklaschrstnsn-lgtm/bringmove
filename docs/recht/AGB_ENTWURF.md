@@ -22,7 +22,7 @@ Ungeprüfter Arbeitsentwurf: Beide Texte gelten erst, wenn Anwalt und Steuerbera
 | Gebühren | Kunde 2,99 € Servicegebühr, Kurier 8 % Provision vom Lieferpreis, Trinkgeld zu 100 % an den Kurier |
 | Zahlungsablauf | Kunde zahlt beim Buchen, Freigabe nach dem Übergabe-PIN |
 | Storno | bis zur Abholung kostenlos mit voller Erstattung, danach nur Klärung über „Problem melden“ |
-| Privat oder gewerblich | privat nur mit Auto, gelegentlich, gegen Fahrtkosten. Rad, Lastenrad, zu Fuß und Firmen gewerblich |
+| Privat oder gewerblich | privat gelegentlich, bis 250 € im Kalenderjahr, mit jeder Transportart (seit 25.12.2026, **[OFFEN: anwaltlich prüfen]**). Firmen immer gewerblich |
 | Haftung | Kurier haftet für den Transport, eine Plattform-Versicherung gibt es noch nicht |
 
 ## Fragen an Anwalt und Steuerberater
@@ -162,7 +162,7 @@ Stand: [DATUM DER FREIGABE], Fassung 1
 
 #### § 17 Privat oder gewerblich
 
-1. **Private Mitnahme** ist nur mit dem Auto erlaubt, gelegentlich, auf Fahrten, die du ohnehin machst, und nur gegen eine Beteiligung an den Fahrtkosten ohne Gewinn. **[ZULÄSSIGKEIT PRÜFEN]**
+1. **Private Mitnahme** ist nur mit dem Auto erlaubt, gelegentlich, auf Fahrten, die du ohnehin machst, und nur gegen eine Beteiligung an den Fahrtkosten ohne Gewinn. **[ZULÄSSIGKEIT PRÜFEN]** **[OFFEN, 25.12.2026: Die App erlaubt privat jetzt auch Rad, Lastenrad und zu Fuß, bis 250 € im Kalenderjahr. Text danach anpassen.]**
 2. **Gewerblich** handelt, wer regelmäßig oder mit Gewinnabsicht liefert. Lieferungen zu Fuß, mit Fahrrad oder Lastenrad und durch Unternehmen sind auf BringMove immer gewerblich. Dafür brauchst du ein eigenes Gewerbe und reichst den Nachweis ein.
 3. Ändert sich dein Status, teilst du uns das mit. Bei Hinweisen auf falsche Angaben können wir Nachweise verlangen.
 4. Für Fahrzeuge über 3,5 Tonnen zulässiger Gesamtmasse brauchst du die nötige Erlaubnis für den Güterkraftverkehr.

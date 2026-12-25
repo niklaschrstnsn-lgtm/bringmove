@@ -68,7 +68,7 @@ const PLATFORM_TOPICS: Record<string, HelpTopic> = {
     items: [
       ['Was brauche ich?', 'Du musst mindestens 18 Jahre alt sein. Du reichst Ausweis und ein Live-Selfie ein. Fährst du mit dem Auto, kommen Fahrzeugdaten dazu. Deinen Führerschein bestätigst du nur, hochladen musst du ihn nicht.'],
       ['Wie lange dauert die Prüfung?', 'Unser Team prüft deine Unterlagen von Hand. Den Stand siehst du jederzeit auf deiner Startseite. Fehlt etwas, sagen wir dir genau, was.'],
-      ['Brauche ich ein Gewerbe?', 'Gelegentliche Lieferfahrten mit dem Auto gehen privat, bis 250 € im Kalenderjahr. Deinen Stand siehst du im Profil. Ist die Grenze erreicht, geht es ab 1. Januar oder mit Gewerbe weiter. Wer regelmäßig und mit Gewinnabsicht liefert, auch zu Fuß oder mit dem Rad, braucht ein eigenes Kleingewerbe und handelt auf eigene Rechnung. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst.'],
+      ['Brauche ich ein Gewerbe?', 'Gelegentliche Lieferungen gehen privat, bis 250 € im Kalenderjahr, mit dem Auto, dem Rad oder zu Fuß. Deinen Stand siehst du im Profil. Ist die Grenze erreicht, geht es ab 1. Januar oder mit Gewerbe weiter. Wer regelmäßig und mit Gewinnabsicht liefert, braucht ein eigenes Kleingewerbe und handelt auf eigene Rechnung. Um Gewerbe, Steuern und Versicherung kümmerst du dich selbst.'],
       ['Kann ich meine Transportart ändern?', 'Ja, unter Profil → Transportarten. Kommt das Auto dazu, prüfen wir dein Fahrzeug.'],
     ],
   },

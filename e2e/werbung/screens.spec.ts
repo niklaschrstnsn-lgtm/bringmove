@@ -1,64 +1,14 @@
 /* Werbe-Screenshots: füllt die Browser-Demo über ihre eigene API mit Beispieldaten und nimmt die wichtigsten Bildschirme auf.
  * Alle Personen sind erfunden; Fotos stammen aus website/src/assets/img (KI-Bilder des Eigentümers). Nichts davon landet im Echtbetrieb. */
 import { test, expect, type Page } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { PASSWORD, email, open, register, verifyCustomer } from '../tests/app/helpers';
+import { IMG, ROOT, account, api, as, driver, go, upload } from './hilfen';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const IMG = ROOT + 'website/src/assets/img/';
 const OUT = ROOT + 'marketing/screenshots/';
 mkdirSync(OUT, { recursive: true });
-const dataUrl = (file: string) => `data:image/${file.endsWith('.webp') ? 'webp' : 'jpeg'};base64,` + readFileSync(IMG + file).toString('base64');
 
-type R = { status: number; body: any };
-async function api(page: Page, method: string, url: string, token?: string, body?: any): Promise<any> {
-  const r: R = await page.evaluate(async ([m, u, t, b]) => (globalThis as any).BringMoveDemo.request(m, u, t ? { Authorization: `Bearer ${t}` } : {}, b), [method, '/api' + url, token, body] as const);
-  if (r.status >= 400) throw new Error(`${method} ${url}: ${JSON.stringify(r.body)}`);
-  return r.body;
-}
-/** Foto hochladen; crop = Ausschnitt [x, y, Breite, Höhe] in Anteilen (für Profilbilder) */
-async function upload(page: Page, token: string, file: string, crop?: [number, number, number, number]) {
-  let src = dataUrl(file);
-  if (crop) src = await page.evaluate(async ([s, c]) => {
-    const img = new Image(); img.src = s as string; await img.decode();
-    const [x, y, w, h] = c as number[]; const cv = document.createElement('canvas'); cv.width = cv.height = 600;
-    cv.getContext('2d')!.drawImage(img, x * img.width, y * img.height, w * img.width, h * img.height, 0, 0, 600, 600);
-    return cv.toDataURL('image/jpeg', 0.9);
-  }, [src, crop] as const);
-  return (await api(page, 'POST', '/uploads', token, { __file: src, mime: 'image/jpeg' })).id as string;
-}
-let phoneNo = 0;
-async function account(page: Page, role: 'customer' | 'driver', first: string, last: string) {
-  const email = `${first}.${last}.${Date.now()}@beispiel.de`.toLowerCase();
-  const phone = `0151 ${(4200000 + ++phoneNo * 137).toString()}`;
-  const { token } = await api(page, 'POST', '/auth/register', undefined, { role, email, password: PASSWORD, acceptTerms: true, firstName: first, lastName: last, phone });
-  const { devCode } = await api(page, 'POST', '/me/phone/send-code', token, { phone });
-  await api(page, 'POST', '/me/phone/verify', token, { code: devCode });
-  return token as string;
-}
-async function driver(page: Page, first: string, last: string, vehicleModel: string, plate: string) {
-  const t = await account(page, 'driver', first, last);
-  const up = () => upload(page, t, 'kategorien/k-handy.webp');
-  await api(page, 'POST', '/driver/onboarding', t, { trade: 'later', insuranceConfirmed: true, dutiesConfirmed: true, independentConfirmed: true, firstName: first, lastName: last, birthDate: '14.05.1993', vehicleModel, vehiclePlate: plate,
-    idPhotoIds: [await up(), await up()], licensePhotoIds: [await up(), await up()], selfiePhotoId: await up() });
-  await api(page, 'POST', '/driver/online', t, { online: true });
-  return t;
-}
 const shot = async (page: Page, name: string) => { await page.waitForTimeout(2500); await page.screenshot({ path: OUT + name + '.png' }); };
-async function as(page: Page, token: string, path: string) {
-  await page.waitForTimeout(600); // Demo speichert verzögert in den Browser-Speicher
-  await page.evaluate(t => localStorage.setItem('bringmove.token', t), token);
-  await page.goto('/');
-  await page.waitForTimeout(2500);
-  if (path !== '/') await go(page, path);
-}
-/** Innerhalb der App navigieren (die Demo lädt ihre Skripte relativ, direkte Unterseiten-Aufrufe gehen nicht) */
-async function go(page: Page, path: string) {
-  await page.evaluate(p => { history.pushState(null, '', p); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }, path);
-  await page.waitForTimeout(800);
-}
-
 test('Werbe-Screenshots', async ({ page }) => {
   const noon = new Date(); noon.setUTCHours(12, 5, 0, 0); await page.clock.install({ time: noon }); // immer tagsüber, sonst steht „Ankunft 23:40 Uhr“ im Bild
   await page.goto('/');

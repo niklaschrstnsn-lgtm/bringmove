@@ -154,7 +154,7 @@ export async function onboardDriver(page: Page, trade: 'registered' | 'later' | 
   await expect(page.getByRole('button', { name: /^(Weiter|Zur Prüfung einreichen)/ }).filter({ visible: true }).last()).toBeEnabled();
   if (await btn(page, /^Weiter/).isVisible()) {
     await btn(page, /^Weiter/).click();
-    // Zwei Status: privat (nur Auto, Kostenteilung) oder gewerblich; dazu drei Pflicht-Bestätigungen
+    // Zwei Status: privat (gelegentlich, bis 250 € im Jahr) oder gewerblich; dazu drei Pflicht-Bestätigungen
     await expect(page.getByText('Wie lieferst du?').filter({ visible: true })).toBeVisible();
     await expect(btn(page, 'Zur Prüfung einreichen')).toBeDisabled();
     await btn(page, trade === 'none' ? 'Privat ohne Gewerbe' : 'Gewerblich / Kleingewerbe').click();
