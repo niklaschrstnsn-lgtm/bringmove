@@ -305,7 +305,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
         showToast({ title: 'Buchung gesendet', text: `${listing.driver?.company ?? listing.driver?.name ?? 'Der Kurier'} bestätigt sie in Kürze.` });
         router.dismissTo('/customer'); router.push(`/customer/order/${o.id}`);
       } else {
-        router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id, zip: r.pickupZip, n: String(o.notified ?? '') } });
+        router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id, n: String(o.notified ?? '') } });
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) setNetErr(e.message);

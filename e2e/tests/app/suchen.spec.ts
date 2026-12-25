@@ -12,14 +12,14 @@ test('Suche: ohne Kurier ehrlich, mit Kurier echte Zahl, Warten, gefundene Auftr
   await register(page, 'customer', { first: 'Sina', last: 'Such', email: kunde }); await verifyCustomer(page);
   // Es gibt noch keinen Kurier: das steht auch so da
   await createRequest(page, 'Lampe'); await btn(page, 'Anfrage veröffentlichen').click();
-  await see(page, 'Wir suchen passende Kuriere'); await see(page, 'Passende Kuriere werden gesucht'); await see(page, /^Gerade ist kein passender Kurier verfügbar/); await see(page, /erfolgreich erstellt!$/);
+  await see(page, 'Wir suchen passende Kuriere'); await see(page, /^Gerade ist kein passender Kurier verfügbar/); await see(page, /erfolgreich erstellt!$/);
   await btn(page, 'Zur Übersicht').click(); await logout(page);
 
   await register(page, 'driver', { first: 'Kira', last: 'Kurier', email: kurier, phone: '0151 11113333' }); await onboardDriver(page); await goOnline(page);
   await logout(page);
 
   await login(page, kunde); await createRequest(page, 'Sessel'); await btn(page, 'Anfrage veröffentlichen').click();
-  await see(page, 'Passende Kuriere werden gesucht'); await page.waitForTimeout(700); await shot(page, '1-suche');
+  await see(page, 'Wir suchen passende Kuriere'); await page.waitForTimeout(700); await shot(page, '1-suche');
   await see(page, '1 Kurier benachrichtigt'); await page.waitForTimeout(500); await shot(page, '2-gefunden');
   await see(page, /erfolgreich erstellt!$/); await see(page, '1 Kurier benachrichtigt'); await shot(page, '3-fertig'); await btn(page, 'Zur Übersicht').click();
   await orders(page); await btn(page, /Sessel Darmstadt-Bessungen/).click();

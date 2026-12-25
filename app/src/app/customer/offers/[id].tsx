@@ -3,7 +3,7 @@ import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { MODE_ICON, vehicleText } from '@/components/Modes';
 import { useTermsLive } from '@/lib/legal';
 import { FadeIn } from '@/components/anim';
-import { Radar, WaitBar } from '@/components/Searching';
+import { LogoDraw, WaitBar } from '@/components/Searching';
 import { PushCard } from '@/components/PushCard';
 import { CancelSheet } from '@/components/CancelSheet';
 import { Pressable, View } from 'react-native';
@@ -46,7 +46,7 @@ export default function Offers() {
       <View style={{ gap: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>{([['cal', 'Termin', order.window.label], ['pin', 'Abholung', order.pickup.district], ['flag', 'Lieferung', order.drop.district]] as const).map(([icon, l, v]) =>
         <View key={l} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Glyph name={icon} size={20} /><T size={15} color={C.navySoft} style={{ width: 82 }}>{l}</T><T size={15} color={C.navy} style={{ flex: 1 }}>{v}</T></View>)}</View>
       {order.status !== 'open' ? <Info>Für diese Anfrage wurde bereits ein Angebot angenommen.</Info>
-        : !list.length ? <><Radar zip={order.pickup.zip} height={190} /><View style={{ gap: 10 }}><T accessibilityRole="header" w="bold" size={18} color={C.navy} center>Warten auf Angebote</T><WaitBar label="Warten auf Angebote" /><T center color={C.navySoft}>Deine Anfrage ist online. Neue Angebote erscheinen hier von selbst.</T></View><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Kurier ein Angebot macht." /></>
+        : !list.length ? <><View style={{ paddingTop: 34, paddingBottom: 22 }}><LogoDraw width={200} loop /></View><View style={{ gap: 10 }}><T accessibilityRole="header" w="bold" size={18} color={C.navy} center>Warten auf Angebote</T><WaitBar label="Warten auf Angebote" /><T center color={C.navySoft}>Deine Anfrage ist online. Neue Angebote erscheinen hier von selbst.</T></View><PushCard variant="prompt" text="Wir sagen dir sofort Bescheid, sobald ein Kurier ein Angebot macht." /></>
         : <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T w="bold" size={17} color={C.navy}>{list.length} Angebot{list.length > 1 ? 'e' : ''}</T><T size={13} color={C.muted}>Günstigstes zuerst</T></View>
           {list.map((f, i) => (

@@ -1,4 +1,4 @@
-/* Erfolgsseite nach dem Veröffentlichen (Vorlage des Eigentümers, 23.12.2026). Davor läuft knapp 3 Sekunden die Suchanimation (Searching.tsx). Zeigt nur, was wirklich passiert:
+/* Erfolgsseite nach dem Veröffentlichen (Vorlage des Eigentümers, 23.12.2026). Davor läuft gut 3 Sekunden die Suchanimation (Searching.tsx). Zeigt nur, was wirklich passiert:
  * Die Nummer ist dieselbe wie später auf dem Beleg (backend/src/receipts.ts), erledigt ist nur der erste Schritt. */
 import { useState } from 'react';
 import { View, Pressable } from 'react-native';
@@ -15,7 +15,7 @@ import { useSession } from '@/lib/session';
 const STEPS = ['Du bekommst Angebote', 'Du vergleichst und buchst'];
 
 export default function Requested() {
-  const { id = '', zip, n } = useLocalSearchParams<{ id?: string; zip?: string; n?: string }>();
+  const { id = '', n } = useLocalSearchParams<{ id?: string; n?: string }>();
   const notified = n && /^\d+$/.test(n) ? Number(n) : null, [searching, setSearching] = useState(true);
   const { showToast } = useSession();
   const o = useQuery({ queryKey: ['order', id], queryFn: () => get<Order>(`/orders/${id}`), enabled: !!id });
@@ -24,7 +24,7 @@ export default function Requested() {
     try { await (globalThis as any).navigator.clipboard.writeText(number); showToast({ title: 'Auftragsnummer kopiert' }); }
     catch { showToast({ title: 'Kopieren nicht möglich', text: `Deine Auftragsnummer: ${number}` }); }
   };
-  if (searching) return <Screen><SearchIntro zip={zip} n={notified} onDone={() => setSearching(false)} /></Screen>;
+  if (searching) return <Screen><SearchIntro n={notified} onDone={() => setSearching(false)} /></Screen>;
   const steps = [reachText(notified), ...STEPS];
   return (
     <Screen footer={<Button label="Zur Übersicht" onPress={() => router.dismissTo('/customer')} />}>

@@ -1,32 +1,49 @@
 /* Suchanimationen (Wunsch Eigentümer, 25.12.2026). Zeigen nur, was wirklich passiert: Die Zahl der benachrichtigten Kuriere kommt vom
- * Server, es gibt keine erfundenen Punkte auf der Karte und keine Prozentzahl, wo niemand weiß, wie lange es dauert. */
+ * Server, es gibt keine erfundenen Kuriere und keine Prozentzahl, wo niemand weiß, wie lange es dauert. */
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Pressable, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { FadeIn, useReducedMotion } from './anim';
-import { RadiusMap } from './RadiusMap';
 import { Avatar, Icon, T } from './ui';
 import { C, R } from '@/lib/theme';
 import { useOffers } from '@/lib/hooks';
 
 const native = Platform.OS !== 'web';
-const zipOk = (zip?: string) => /^\d{5}$/.test(zip ?? '');
 
-/** Gegend rund um den Abholort, von dort laufen Wellen nach außen */
-export function Radar({ zip, height = 240 }: { zip?: string; height?: number }) {
-  const waves = useState(() => [0, 1, 2].map(() => new Animated.Value(0)))[0], reduced = useReducedMotion(), size = height * 1.25;
+/* ---------- Logo, das von einem Paket gezeichnet wird ---------- */
+/** Mittellinie des Bands in logo-band.png (530 × 354), aus der Bilddatei berechnet. Neues Logo → neu berechnen. */
+const LINE = '271,108 278,98 286,90 293,82 300,74 308,66 318,58 328,50 340,44 353,39 367,36 381,35 396,36 410,38 424,42 438,48 451,56 462,65 473,77 483,92 489,107 493,123 495,138 494,153 491,168 487,183 480,196 471,209 461,221 450,234 439,246 427,258 383,306 324,243 309,227 294,211 279,195 264,179 249,163 234,147 219,131 204,115 187,101 174,92 162,85 148,81 135,78 122,78 110,79 97,82 85,86 75,93 64,101 54,111 46,122 40,135 37,147 34,160 34,173 37,186 41,198 46,210 53,220 62,228 72,236 82,242 94,246 106,248 118,250 133,248 146,243 158,238 170,230 180,220 206,192'
+  .split(' ').map(q => q.split(',').map(Number) as [number, number]);
+const AT = LINE.reduce<number[]>((l, q, i) => [...l, i ? l[i - 1] + Math.hypot(q[0] - LINE[i - 1][0], q[1] - LINE[i - 1][1]) : 0], []);
+const LEN = AT[AT.length - 1], SHARE = AT.map(x => x / LEN);
+/** Rückwärts, damit der noch verdeckte Rest vom Ende her stehen bleibt (positiver Versatz, Safari rechnet negative falsch) */
+const COVER = 'M' + [...LINE].reverse().map(q => q.join(' ')).join('L');
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+/** Ein Paket fährt die Schleife entlang, dahinter erscheint unser Logo, am Ende springt die Nadel hinein.
+ *  Darunter liegt das echte Logo; ein heller Strich verdeckt den Rest und wird kürzer. Ohne Maske, weil Masken über `id` im Browser ausfallen,
+ *  sobald eine versteckte Kopie der Seite offen ist. `loop`: von vorn, solange gewartet wird. */
+export function LogoDraw({ width = 280, loop = false, ms = 1700 }: { width?: number; loop?: boolean; ms?: number }) {
+  const { draw, pin } = useState(() => ({ draw: new Animated.Value(0), pin: new Animated.Value(0) }))[0], reduced = useReducedMotion(), k = width / 530;
   useEffect(() => {
-    if (reduced) { waves.forEach((v, i) => v.setValue(0.3 + i * 0.22)); return; }
-    const runs = waves.map((v, i) => { v.setValue(0); return Animated.sequence([Animated.delay(i * 800), Animated.loop(Animated.timing(v, { toValue: 1, duration: 2400, easing: Easing.out(Easing.quad), useNativeDriver: native }))]); });
-    runs.forEach(a => a.start()); return () => runs.forEach(a => a.stop());
-  }, [waves, reduced]);
+    if (reduced) { draw.setValue(1); pin.setValue(1); return; }
+    draw.setValue(0); pin.setValue(0);
+    const once = Animated.sequence([
+      Animated.timing(draw, { toValue: 1, duration: ms, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+      Animated.timing(pin, { toValue: 1, duration: 420, easing: Easing.out(Easing.back(2)), useNativeDriver: false }),
+      ...(loop ? [Animated.delay(1500), Animated.timing(pin, { toValue: 0, duration: 200, useNativeDriver: false }), Animated.timing(draw, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.delay(250)] : []),
+    ]);
+    const a = loop ? Animated.loop(once) : once; a.start(); return () => a.stop();
+  }, [draw, pin, loop, ms, reduced]);
+  const spot = (axis: 0 | 1) => draw.interpolate({ inputRange: SHARE, outputRange: LINE.map(q => q[axis] * k - 24) });
   return (
-    <View aria-hidden pointerEvents="none" style={{ height, borderRadius: R.card, overflow: 'hidden', backgroundColor: C.soft }}>
-      {zipOk(zip) && <RadiusMap zip={zip!} km={6} height={height} plain />}
-      <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }}>
-        {waves.map((v, i) => <Animated.View key={i} style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2.5, borderColor: C.blue, backgroundColor: C.blue + '2E',
-          opacity: v.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.75, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.12, 1] }) }] }} />)}
-        <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: C.blue, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={23} color="#fff" /></View>
-      </View>
+    <View aria-hidden pointerEvents="none" style={{ width, height: 354 * k, alignSelf: 'center' }}>
+      <Image source={require('@/../assets/images/brand/logo-band.png')} style={{ position: 'absolute', width, height: 354 * k }} />
+      <Svg width={width} height={354 * k} viewBox="0 0 530 354" style={{ position: 'absolute', overflow: 'visible' }}>
+        <AnimatedPath d={COVER} fill="none" stroke={C.soft} strokeWidth={68} strokeLinejoin="miter" strokeDasharray={`${LEN} ${LEN}`} strokeDashoffset={draw.interpolate({ inputRange: [0, 1], outputRange: [0, LEN] }) as any} />
+      </Svg>
+      <Animated.Image source={require('@/../assets/images/brand/logo-pin.png')} style={{ position: 'absolute', left: 339 * k, top: 89 * k, width: 97 * k, height: 134 * k, opacity: pin.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }), transform: [{ translateY: pin.interpolate({ inputRange: [0, 1], outputRange: [-46, 0] }) }] }} />
+      <Animated.View style={{ position: 'absolute', left: spot(0), top: spot(1), width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', borderWidth: 3, borderColor: C.blue, alignItems: 'center', justifyContent: 'center', opacity: pin.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' }) }}><Icon name="box" size={26} color={C.accent} /></Animated.View>
     </View>
   );
 }
@@ -43,28 +60,22 @@ export function WaitBar({ label }: { label: string }) {
   </View>;
 }
 
-const STEP_MS = [500, 1700, 2900];
-/** Direkt nach dem Veröffentlichen, knapp 3 Sekunden, antippen überspringt. n = wirklich benachrichtigte Kuriere, null = unbekannt */
-export function SearchIntro({ zip, n, onDone }: { zip?: string; n: number | null; onDone: () => void }) {
-  const [step, setStep] = useState(0), bar = useState(() => new Animated.Value(0))[0], reduced = useReducedMotion();
+const FOUND_MS = 1700, DONE_MS = 3200;
+/** Direkt nach dem Veröffentlichen, gut 3 Sekunden, antippen überspringt. n = wirklich benachrichtigte Kuriere, null = unbekannt */
+export function SearchIntro({ n, onDone }: { n: number | null; onDone: () => void }) {
+  const [found, setFound] = useState(false), reduced = useReducedMotion();
   useEffect(() => {
     if (reduced) { onDone(); return; }
-    Animated.timing(bar, { toValue: 1, duration: STEP_MS[1], easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
-    const timers = [setTimeout(() => setStep(1), STEP_MS[0]), setTimeout(() => setStep(2), STEP_MS[1]), setTimeout(onDone, STEP_MS[2])];
+    const timers = [setTimeout(() => setFound(true), FOUND_MS), setTimeout(onDone, DONE_MS)];
     return () => timers.forEach(clearTimeout);
-  }, [bar, reduced, onDone]);
-  const result = reachText(n), lines = ['Anfrage ist online', 'Passende Kuriere werden gesucht', result];
+  }, [reduced, onDone]);
   return (
-    <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Suche überspringen" style={{ gap: 24, paddingTop: 44 }}>
-      <Radar zip={zip} height={330} />
-      <T accessibilityRole="header" w="bold" size={24} color={C.navy} center>{step < 2 ? 'Wir suchen passende Kuriere' : 'Deine Anfrage ist online'}</T>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: C.soft, overflow: 'hidden' }}><Animated.View style={{ height: 8, borderRadius: 4, backgroundColor: C.blue, width: bar.interpolate({ inputRange: [0, 1], outputRange: ['4%', '100%'] }) }} /></View>
-      <View style={{ gap: 14, minHeight: 104 }}>{lines.slice(0, step + 1).map((l, i) => {
-        const done = i < step || step === 2;
-        return <FadeIn key={i} distance={8} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: done ? C.blue : '#fff', borderWidth: 1.5, borderColor: C.blue, alignItems: 'center', justifyContent: 'center' }}>{done && <Icon name="check" size={14} color="#fff" strokeWidth={3} />}</View>
-          <T w={i === step ? 'semibold' : 'regular'} color={C.navy} style={{ flex: 1 }}>{l}</T></FadeIn>;
-      })}</View>
+    <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Suche überspringen" style={{ paddingTop: 120, minHeight: 560 }}>
+      <LogoDraw ms={FOUND_MS} />
+      <View style={{ gap: 10, marginTop: 56 }}>
+        <T accessibilityRole="header" w="bold" size={24} color={C.navy} center>{found ? 'Deine Anfrage ist online' : 'Wir suchen passende Kuriere'}</T>
+        {found ? <FadeIn distance={8}><T w="semibold" size={17} color={n ? C.blue : C.navySoft} center>{reachText(n)}</T></FadeIn> : <T size={16} color={C.navySoft} center>Größe, Strecke und Zeit werden abgeglichen</T>}
+      </View>
     </Pressable>
   );
 }

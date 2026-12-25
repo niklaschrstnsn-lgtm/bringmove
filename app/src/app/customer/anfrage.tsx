@@ -99,7 +99,7 @@ export default function EasyRequest() {
     try {
       const o = await publishDraft({ ...r, title: r.title.trim(), category, ...(atHome ? { sellerName: r.sellerName || (me.lastName ?? ''), sellerPhone: '', noSellerPhone: true } : {}), helpers: big ? r.helpers : 0, assembly: furniture ? r.assembly : undefined, ...(art === 'abholung' && !atHome ? {} : { kind: 'einzeln' as const }) });
       keepSpoken(me.id, null); await refreshAll();
-      router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id, zip: r.pickupZip, n: String(o.notified ?? '') } });
+      router.dismissTo('/customer'); router.push({ pathname: '/customer/requested', params: { id: o.id, n: String(o.notified ?? '') } });
     } catch (x) {
       if (x instanceof ApiError && x.status === 0) setOffline(true); else showToast({ title: x instanceof ApiError ? x.message : 'Das hat leider nicht geklappt. Bitte versuchen Sie es noch einmal.' });
     } finally { setBusy(false); }
