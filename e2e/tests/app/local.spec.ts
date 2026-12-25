@@ -47,7 +47,10 @@ test('Eigene Seite von null: Vorlage, Vorschläge, Bild, fehlende Angaben, Prüf
   await btn(page, 'Vorschau').click(); await expect(frame(page).locator('.perks li')).toHaveText(['Eigene Werkstatt', 'Kaffee gratis']); await btn(page, 'Bearbeiten').click();
   await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Knopf und Banner am Ende bearbeiten').click(); await page.getByRole('radio', { name: 'Route planen' }).last().click(); await expect(page.getByText('Dafür fehlt noch deine Adresse')).toBeVisible(); await saved(page);
   await btn(page, 'Zurück zur Übersicht').click(); await btn(page, 'Bildergalerie bearbeiten').click();
-  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('h1')).toHaveText('Fahrräder. Service. Leidenschaft.'); await expect(frame(page).locator('#services h3')).toHaveText('Fahrradreparatur'); await expect(frame(page).locator('#gallery img')).toHaveCount(1); await expect(frame(page).locator('#about .hint')).toBeVisible();
+  await btn(page, 'Vorschau').click(); await expect(frame(page).locator('h1')).toHaveText('Fahrräder. Service. Leidenschaft.'); await expect(frame(page).locator('#services h3')).toHaveText('Fahrradreparatur');
+  // Ohne eigenes Foto: Symbolbild der Branche mit Hinweis
+  await expect(frame(page).getByText('Symbolbild, mit KI erstellt')).toBeVisible(); await expect.poll(() => frame(page).locator('img.cover').evaluate(e => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(1000); await shot(page, 'handy-titelbild');
+  await expect(frame(page).locator('#gallery img')).toHaveCount(1); await expect(frame(page).locator('#about .hint')).toBeVisible();
   await btn(page, 'Bearbeiten').click(); await btn(page, 'Bild 1 löschen').click(); await saved(page); await expect(frame(page).locator('#gallery img')).toHaveCount(0);
   await btn(page, 'Veröffentlichen').click(); await expect(page.getByText('Das fehlt noch', { exact: true })).toBeVisible(); await shot(page, 'handy-fehlt');
   await btn(page, 'Ein paar Sätze „Über uns“ (mindestens 80 Zeichen) ergänzen').click(); await fill(page, 'Dein Text', 'Wir reparieren Räder aller Marken und beraten dich in Ruhe. Komm einfach mit deinem Rad vorbei, wir schauen es uns an.'); await btn(page, 'Zurück zur Übersicht').click();
@@ -75,6 +78,39 @@ test('Kunden sehen die Seite in der App, Zahlen kommen in Echtzeit', async ({ pa
   await expect(page.getByText('Geschäfte stellen sich vor')).toBeVisible(); await shot(page, 'app-liste'); await btn(page, 'Webseite von Blumenhaus Müller').click();
   const site = page.frameLocator('iframe[title="Webseite von Blumenhaus Müller"]'); await expect(site.locator('h1')).toHaveText('Blumen, die Freude machen.'); await shot(page, 'app-seite');
   await expect(site.locator('.bar .btn')).toHaveAttribute('target', '_top'); await site.locator('.dark a', { hasText: 'Impressum' }).click(); await expect(site.locator('#impressum')).toBeInViewport(); await expect(site.locator('h1')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Folgen steht direkt am Geschäft: in der Liste, auf der Seite und unter „Ich folge“', async ({ page }) => {
+  const errors = watchErrors(page), go = (to: string) => page.evaluate(p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, to);
+  await start(page, 'local5@test.de'); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Follower in der App')).toBeVisible();
+  await go('/shops'); await expect(btn(page, 'Webseite von Blumenhaus Müller')).toBeVisible(); await expect(page.getByText('Folgen', { exact: true }).filter({ visible: true })).toHaveCount(0); // Geschäfte folgen nicht
+  await go('/shop'); await page.getByText('Mein Laden', { exact: true }).filter({ visible: true }).last().click(); await btn(page, 'Abmelden').click(); await btn(page, 'Abmelden').click(); await expect(page.getByText('Du hast Fragen?').last()).toBeVisible();
+  // Gast sieht den Knopf auch, er führt zur Anmeldung
+  await go('/shops'); await btn(page, 'Blumenhaus Müller folgen').click(); await expect(btn(page, 'Anmelden')).toBeVisible(); await go('/');
+  await register(page, 'customer', { first: 'Mia', last: 'Muster', email: 'folgt@test.de' });
+  await go('/shops'); await btn(page, 'Blumenhaus Müller folgen').click(); await expect(btn(page, 'Blumenhaus Müller nicht mehr folgen')).toBeVisible(); await shot(page, 'folgen-liste');
+  await page.getByText('Ich folge', { exact: true }).filter({ visible: true }).last().click(); await expect(btn(page, 'Webseite von Blumenhaus Müller')).toBeVisible();
+  await btn(page, 'Webseite von Blumenhaus Müller').click(); await expect(page.getByText('1 Follower')).toBeVisible(); await shot(page, 'folgen-seite');
+  await btn(page, 'Blumenhaus Müller nicht mehr folgen').click(); await expect(page.getByText('0 Follower')).toBeVisible(); await expect(btn(page, 'Blumenhaus Müller folgen')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Eigener Eingang für Geschäfte: Kunden kommen nicht weiter, Geschäfte registrieren sich direkt', async ({ page }) => {
+  const errors = watchErrors(page), go = (to: string) => page.evaluate(p => { history.pushState({}, '', p); dispatchEvent(new PopStateEvent('popstate')); }, to);
+  // Kundenkonto aus der Zeit vor der Warteliste
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Mia', last: 'Muster', email: 'kunde@test.de' }); await expect(page.getByText('Was möchtest du transportieren lassen?').or(page.getByText(/^Hallo Mia/)).first()).toBeVisible();
+  await page.waitForTimeout(1500); // die Demo schreibt ihre Datenbank verzögert in den Browser
+  await page.context().addCookies([{ name: 'bm_laden', value: '1', url: page.url() }]);
+  await page.goto('/'); await expect(page.getByText('Für Kunden startet BringMove bald')).toBeVisible(); await shot(page, 'eingang-kunde');
+  await btn(page, 'Geschäft registrieren').click(); await expect(page.getByText('Zeig dein Geschäft in deiner Region')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Als Kunde' })).toHaveCount(0); await expect(page.getByText('Du hast einen Einladungscode?')).toHaveCount(0); await shot(page, 'eingang-registrieren');
+  await go('/register?role=driver'); await expect(page.getByText('Zeig dein Geschäft in deiner Region')).toBeVisible();
+  await registerForm(page, 'shop', { first: 'Erika', last: 'Muster', email: 'eingang@test.de' }); await expect(btn(page, 'Eigene Webseite (freiwillig)')).toBeVisible();
+  await expect.poll(async () => (await page.context().cookies()).filter(c => c.name === 'bm_laden').map(c => `${c.value} ${c.path}`)).toContain('2 /app');
+  await page.getByText('Mein Laden', { exact: true }).filter({ visible: true }).last().click(); await btn(page, 'Abmelden').click(); await btn(page, 'Abmelden').click();
+  await expect(page.getByText('Melde dich als Geschäft an.')).toBeVisible(); await shot(page, 'eingang-anmelden');
+  await go('/market'); await expect(page.getByText('Melde dich als Geschäft an.')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

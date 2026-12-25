@@ -9,8 +9,8 @@ const web = mkdtempSync(join(tmpdir(), 'bm-webapp-')), site = mkdtempSync(join(t
 writeFileSync(join(web, 'index.html'), '<!doctype html><html><head><title>APP</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js"></script></body></html>');
 mkdirSync(join(web, '_expo/static/js/web'), { recursive: true }); writeFileSync(join(web, '_expo/static/js/web/entry-abc.js'), 'console.log(1)');
 mkdirSync(join(site, 'app-start')); writeFileSync(join(site, 'index.html'), 'START'); writeFileSync(join(site, '404.html'), 'FEHLT');
-writeFileSync(join(site, 'app-start/index.html'), '<h1>Die App startet bald.</h1><!--code--><details data-code><form><p role="alert"><!--note--></p></form></details><!--/code-->');
-Object.assign(process.env, { DB_PATH: ':memory:', UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'bm-up-')), WEBAPP_DIR: web, WEBSITE_DIR: site, LAUNCH_MODE: 'waitlist', BETA_CODE: 'Test-Code 1' });
+writeFileSync(join(site, 'app-start/index.html'), '<h1>Die App startet bald.</h1><!--code--><details data-code><form><p role="alert"><!--note--></p></form></details><!--/code--><!--laden--><a href="/app/login?ziel=webseite">Als Geschäft anmelden</a><!--/laden-->');
+Object.assign(process.env, { DB_PATH: ':memory:', UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'bm-up-')), WEBAPP_DIR: web, WEBSITE_DIR: site, LAUNCH_MODE: 'waitlist', BETA_CODE: 'Test-Code 1', LOCAL: 'off' });
 const { buildApp } = await import('../src/app.ts');
 const { config } = await import('../src/config.ts');
 const { one } = await import('../src/db.ts');
@@ -42,6 +42,32 @@ test('mit Code einmal hinein, danach per Cookie; neuer Code sperrt alte Zugänge
   config.betaCode = 'neu'; assert.equal(isApp(await get('/app/', cookie)), false);
   config.betaCode = ''; const zu = await get('/app/?code='); assert.equal(isApp(zu), false); assert.doesNotMatch(zu.body, /data-code/);
   config.betaCode = 'Test-Code 1';
+});
+
+test('Eigener Eingang für Geschäfte: nur mit LOCAL, Kunden und Kuriere bleiben auf der Warteliste', async () => {
+  const setDoor = (r: { headers: Record<string, unknown> }) => String(r.headers['set-cookie'] ?? '');
+  assert.doesNotMatch((await get('/app/')).body, /Als Geschäft/); assert.equal((await app.inject('/api/meta')).json().shopOpen, false);
+  const reg = async (b: any) => { const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Kim', lastName: 'Test', ...b } }); return [r.statusCode, r.json().error ?? r.json().user?.shopAccount]; };
+  assert.deepEqual(await reg({ role: 'shop', email: 'zu@test.de', phone: '0151 6000000' }), [403, 'beta_code']);
+  config.local = true;
+  try {
+    assert.match((await get('/app/')).body, /Als Geschäft anmelden/); assert.equal((await app.inject('/api/meta')).json().shopOpen, true);
+    for (const u of ['/app/login?ziel=webseite', '/app/register?role=shop&ziel=webseite', '/app/local', '/app/shop', '/app/forgot']) { const r = await get(u); assert.ok(isApp(r), u); assert.match(setDoor(r), /^bm_laden=1; Path=\/app;/, u); assert.doesNotMatch(setDoor(r), /HttpOnly/); }
+    for (const u of ['/app', '/app/', '/app/register', '/app/register?role=driver', '/app/register?role=customer', '/app/customer', '/app/driver', '/app/market', '/app/loginx']) { const r = await get(u); assert.equal(isApp(r), false, u); assert.equal(setDoor(r), '', u); }
+    assert.equal((await get('/app/_expo/static/js/web/entry-abc.js')).statusCode, 200);
+    // Nach dem Eingang: Neuladen im eigenen Bereich geht, /app zeigt weiter „startet bald“, bis ein Geschäft angemeldet war
+    assert.ok(isApp(await get('/app/market/business', 'bm_laden=1'))); assert.equal(isApp(await get('/app/', 'bm_laden=1')), false);
+    assert.equal((await get('/app/', 'bm_laden=2')).headers.location, '/app/shop');
+    // Registrieren: Geschäfte ohne Code, alle anderen nicht
+    assert.deepEqual(await reg({ role: 'shop', email: 'offen@test.de', phone: '0151 6000001' }), [200, true]);
+    for (const role of ['customer', 'driver', 'company']) assert.deepEqual(await reg({ role, email: role + '@test.de', phone: '0151 6000002' }), [403, 'beta_code'], role);
+    config.betaCode = ''; assert.deepEqual(await reg({ role: 'customer', email: 'ohne@test.de', phone: '0151 6000003' }), [403, 'app_closed']); config.betaCode = 'Test-Code 1';
+    // Wer die ganze App nutzen darf oder wenn sie offen ist: Merker weg
+    const full = String((await get('/app/?code=Test-Code%201')).headers['set-cookie']).split(';')[0];
+    assert.match(setDoor(await get('/app/', full + '; bm_laden=1')), /^bm_laden=; .*Max-Age=0/);
+    config.appClosed = false; assert.match(setDoor(await get('/app/', 'bm_laden=2')), /Max-Age=0/); config.appClosed = true;
+  } finally { config.local = false; config.appClosed = true; config.betaCode = 'Test-Code 1'; }
+  assert.equal(isApp(await get('/app/login', 'bm_laden=2')), false, 'ausgeschaltet: auch mit Merker zu');
 });
 
 test('Links aus E-Mails führen auf die Website, Raten wird gebremst, offen bleibt offen', async () => {

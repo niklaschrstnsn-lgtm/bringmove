@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Button, Empty, HeaderSub, Screen, Stars, T } from '@/components/ui';
+import { FOLLOW_SPACE, FollowButton, useCanFollow } from '@/components/FollowButton';
 import { Icon } from '@/components/Icon';
 import { Soon } from '@/components/Soon';
 import { C, R } from '@/lib/theme';
@@ -26,18 +27,18 @@ export function RatingLine({ s, size = 14 }: { s: ShopCard; size?: number }) {
 }
 
 export function ShopRow({ s, first }: { s: ShopCard; first?: boolean }) {
+  const can = useCanFollow();
   return (
-    <Pressable onPress={() => router.push(`/shops/${s.id}` as any)} accessibilityRole="button" accessibilityLabel={`Laden ${s.name}`}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: 14, paddingVertical: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line, opacity: pressed ? 0.7 : 1 })}>
+    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}><Pressable onPress={() => router.push(`/shops/${s.id}` as any)} accessibilityRole="button" accessibilityLabel={`Laden ${s.name}`}
+      style={({ pressed }) => ({ flexDirection: 'row', gap: 14, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}>
       <ShopLogo s={s} />
       <View style={{ flex: 1, gap: 3 }}>
-        <T w="bold" size={16} color={C.navy}>{s.name}</T>
+        <View style={can && !s.mine && { minHeight: 40, justifyContent: 'center', paddingRight: FOLLOW_SPACE }}><T w="bold" size={16} color={C.navy}>{s.name}</T></View>
         <T size={14} color={C.muted}>{[s.categoryName, s.city, s.branchCount ? `${s.branchCount + 1} Standorte` : null, s.km != null ? `${String(s.km).replace('.', ',')} km` : null].filter(Boolean).join(' · ')}</T>
         <RatingLine s={s} /><OpenLine s={s} />
-        {s.following && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="check" size={15} color={C.blue} /><T w="medium" size={13.5} color={C.blue}>Du folgst</T></View>}
       </View>
-      <View style={{ justifyContent: 'center' }}><Icon name="right" size={20} color={C.navySoft} /></View>
     </Pressable>
+    <FollowButton corner path={`/shops/${s.id}/follow`} name={s.name} following={s.following} mine={s.mine} /></View>
   );
 }
 

@@ -23,7 +23,7 @@ import { uploadUrl } from './orders.ts';
 import { notify } from './messaging.ts';
 import { hitsFor, recordHit, throttle } from './ratelimit.ts';
 import { audit, requireStaff } from './staff.ts';
-import { requireShopAccount } from './shopaccount.ts';
+import { assertPrivateAccount, requireShopAccount } from './shopaccount.ts';
 import { DAYS, image, openState, parseHours } from './shops.ts';
 import { ACTIONS, ACTION_LABEL, BRANCHES, FONTS, LAYOUTS, LIMITS, MIN_INDEX, PALETTES, SECTIONS, TOPICS, orderOf, type ActionId, type FontId, type LayoutId, type Palette, type SectionId } from './localdesign.ts';
 import { ICONS, type IconId } from './localicons.ts';
@@ -143,12 +143,15 @@ function suggest(uid: string) {
 /** In der Browser-Demo gibt es die Bilder der Website nicht, dort kommen sie aus dem Demo-Speicher (demo/entry.ts) */
 const logo = () => config.publicUrl === 'demo:' ? 'demo:/uploads/beispiel-bringmove.png' : '/assets/img/logo.png';
 const chrome = () => ({ site: base(), logo: logo() });
+/** Titelbild je Branche (website/src/assets/img/branchen/, mit KI erstellt), bis das Geschäft ein eigenes Foto hochlädt */
+const stock = (branch: string) => config.publicUrl === 'demo:' ? `demo:/uploads/branche-${branch}.webp` : `/assets/img/branchen/${branch}.webp`;
 /** Ort für Adresse und Übersichten: immer aus der Postleitzahl, damit niemand in einer fremden Stadt auftaucht */
 const cityOf = (d: Doc) => placeInfo(d.contact.zip).town ?? d.contact.city;
 let towns: Set<string> | null = null;
 /** Adressen, die wie ein Ort heißen, bleiben für die Ortsübersicht frei */
 const isTown = (slug: string) => (towns ??= new Set(allPlz().map(p => slugify(p.town)))).has(slug);
-const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null });
+const ctx = (s: Row, mode: Ctx['mode']): Ctx => ({ ...chrome(), stock, mode, url: siteUrl(s.slug ?? 'vorschau'), img: image, index: mode === 'public' && config.local, test: !!s.test, at: now(), cityUrl: mode === 'public' && s.city_slug && !s.test ? siteUrl(s.city_slug) : null,
+  follow: mode === 'public' && s.slug && config.webAppDir && !config.appClosed ? `/app/site/${s.slug}` : null }); // im Vorstart kommen Kunden noch nicht in die App
 const render = (s: Row, mode: Ctx['mode'], d: Doc = JSON.parse(mode === 'public' || mode === 'app' ? s.live : s.draft)) => renderSite(d, ctx(s, mode), berlinDate());
 
 /* ---------- Besuche: nur Zähler je Tag und Herkunft, nichts über Personen ---------- */
@@ -185,9 +188,20 @@ function statsOut(sid: string) {
   const pair = (kind: string, source?: string) => ({ now: sum(kind, from, today, source), before: sum(kind, before, addDays(from, -1), source) });
   const byDay = new Map(all(`SELECT day, SUM(n) n FROM local_stats WHERE site_id = ? AND kind = 'visitor' AND day >= ? GROUP BY day`, sid, from).map(r => [r.day as string, r.n as number]));
   return { visitors: pair('visitor'), views: pair('view'), google: pair('visitor', 'google'), days: Array.from({ length: 30 }, (_, i) => { const day = addDays(from, i); return { day, n: byDay.get(day) ?? 0 }; }),
-    today: { visitors: sum('visitor', today, today), views: sum('view', today, today) }, live: liveNow(sid).length, at: now(),
+    today: { visitors: sum('visitor', today, today), views: sum('view', today, today) }, followers: followers(sid), live: liveNow(sid).length, at: now(),
     sources: all(`SELECT source id, SUM(n) n FROM local_stats WHERE site_id = ? AND kind = 'visitor' AND day >= ? GROUP BY source ORDER BY n DESC, source`, sid, from) as unknown as { id: string; n: number }[],
     taps: Object.fromEntries(Object.keys(ACTIONS).map(k => [k, sum('tap_' + k, from, today)])) };
+}
+
+/* ---------- Folgen: Kunden bekommen eine Mitteilung, wenn das Geschäft ein neues Angebot veröffentlicht ---------- */
+const followers = (sid: string) => one('SELECT COUNT(*) n FROM local_follows f JOIN users u ON u.id = f.user_id WHERE f.site_id = ? AND u.deleted_at IS NULL', sid)!.n as number;
+const follows = (sid: string, uid?: string) => !!uid && !!one('SELECT 1 FROM local_follows WHERE site_id = ? AND user_id = ?', sid, uid);
+const offersOf = (json: string | null) => { if (!json) return []; const d = JSON.parse(json) as Doc; return d.sections.some(x => x.id === 'offers' && x.on) ? d.offers.filter(o => !o.until || o.until >= berlinDate()).map(o => o.title) : []; };
+function tellFollowers(s: Row, before: string | null) {
+  const old = new Set(offersOf(before)), fresh = offersOf(s.live).filter(t => !old.has(t)), key = 'local-news:' + s.id;
+  if (!before || !fresh.length || !visible(s) || hitsFor(key, DAY_MS)) return; // höchstens eine Mitteilung am Tag je Geschäft
+  recordHit(key);
+  for (const f of all('SELECT user_id FROM local_follows WHERE site_id = ?', s.id)) if (active(f.user_id)) notify(f.user_id, { type: 'shop', title: `Neu bei ${s.name}`, body: fresh[0], link: { screen: 'local/site', params: { slug: s.slug } } });
 }
 
 /* ---------- Ausgabe an den Inhaber ---------- */
@@ -221,6 +235,7 @@ function goLive(s: Row, json: string) {
   }
   run(`UPDATE local_sites SET live = ?, review = NULL, review_at = NULL, reject_reason = NULL, checked = ?, slug = ?, name = ?, branch = ?, city = ?, city_slug = ?, status = CASE WHEN status = 'paused' THEN 'paused' ELSE 'live' END, published_at = ?, updated_at = ? WHERE id = ?`,
     json, identity(d), slug, d.name, d.branch, city, citySlug, now(), now(), s.id);
+  tellFollowers(one('SELECT * FROM local_sites WHERE id = ?', s.id)!, s.live);
 }
 
 /* ---------- Übersichten ---------- */
@@ -286,11 +301,20 @@ export function registerLocalRoutes(app: FastifyInstance) {
   /* Dieselben Seiten in der App (Liste, ?shop= Seite zu einem Laden, einzelne Seite). Vor dem Start (LOCAL aus) sehen sie nur die Vorschau-Konten */
   const inApp = (req: FastifyRequest) => { if (!localFor(optAuth(req)?.userId)) fail(404, 'not_found', 'Nicht gefunden.'); };
   const bySlug = (req: FastifyRequest) => { inApp(req); const s = one('SELECT * FROM local_sites WHERE slug = ?', P(req).slug); return s && visible(s) ? s : fail(404, 'not_found', 'Diese Seite gibt es nicht mehr.')!; };
-  app.get('/api/local/sites', async req => { inApp(req); const q = slugify(line((req.query as Body).q, 60)), shop = line((req.query as Body).shop, 40), owner = shop ? one('SELECT owner_id FROM shops WHERE id = ?', shop)?.owner_id : null;
-    return all(`SELECT * FROM local_sites WHERE live IS NOT NULL AND status = 'live' AND hidden_at IS NULL${config.dev ? '' : ' AND test = 0'} ORDER BY published_at DESC LIMIT 500`).filter(s => visible(s) && (!shop || s.owner_id === owner)).map(s => ({ ...cardOf(s), slug: s.slug as string, city: s.city as string, test: !!s.test }))
+  /** Karte in der App: dazu, wem man folgt */
+  const appCard = (s: Row, uid?: string) => ({ ...cardOf(s), slug: s.slug as string, city: s.city as string, test: !!s.test, followers: followers(s.id), following: follows(s.id, uid), mine: s.owner_id === uid });
+  app.get('/api/local/sites', async req => { inApp(req); const uid = optAuth(req)?.userId, only = (req.query as Body).following === '1', q = slugify(line((req.query as Body).q, 60)), shop = line((req.query as Body).shop, 40), owner = shop ? one('SELECT owner_id FROM shops WHERE id = ?', shop)?.owner_id : null;
+    return all(`SELECT * FROM local_sites WHERE live IS NOT NULL AND status = 'live' AND hidden_at IS NULL${config.dev ? '' : ' AND test = 0'} ORDER BY published_at DESC LIMIT 500`).filter(s => visible(s) && (!shop || s.owner_id === owner) && (!only || follows(s.id, uid))).map(s => appCard(s, uid))
       .filter(c => !q || slugify(`${c.name} ${c.branch} ${c.city}`).includes(q)).slice(0, 60); });
-  app.get('/api/local/sites/:slug', async req => { const s = bySlug(req); if (s.owner_id !== optAuth(req)?.userId) countVisit(req, s, true); return { ...cardOf(s), slug: s.slug, test: !!s.test, share: config.local ? siteUrl(s.slug) : null, html: render(s, 'app').html }; });
+  app.get('/api/local/sites/:slug', async req => { const s = bySlug(req), uid = optAuth(req)?.userId; if (s.owner_id !== uid) countVisit(req, s, true); return { ...appCard(s, uid), share: config.local ? siteUrl(s.slug) : null, html: render(s, 'app').html }; });
   app.post('/api/local/sites/:slug/tap', async req => { const s = bySlug(req); countTap(req, s, String(B(req).kind ?? ''), 'app'); return { ok: true }; });
+  app.post('/api/local/sites/:slug/follow', async req => {
+    const a = requireAuth(req), on = B(req).follow !== false;
+    if (!on) { run('DELETE FROM local_follows WHERE user_id = ? AND site_id = (SELECT id FROM local_sites WHERE slug = ?)', a.userId, P(req).slug); return { ok: true, following: false }; } // aufhören geht immer, auch wenn die Seite gerade aus ist
+    const s = bySlug(req); assertPrivateAccount(a.userId); if (s.owner_id === a.userId) fail(409, 'own', 'Das ist dein eigenes Geschäft.');
+    run('INSERT OR IGNORE INTO local_follows (site_id, user_id, created_at) VALUES (?,?,?)', s.id, a.userId, now());
+    return { ok: true, following: true };
+  });
 
   /* Eigene Seite */
   /** Artikel aus dem eigenen Laden in der App, zum Übernehmen als Produkte. Fotos gehören demselben Konto und können mit */
@@ -368,6 +392,9 @@ export function registerLocalRoutes(app: FastifyInstance) {
   });
 }
 
-export function forgetLocal(uid: string) { const s = own(uid); if (s) { run('DELETE FROM local_stats WHERE site_id = ?', s.id); run('DELETE FROM local_sites WHERE id = ?', s.id); } }
+export function forgetLocal(uid: string) { const s = own(uid); if (s) { run('DELETE FROM local_follows WHERE site_id = ?', s.id); run('DELETE FROM local_stats WHERE site_id = ?', s.id); run('DELETE FROM local_sites WHERE id = ?', s.id); } }
+/** Kontolöschung: auch niemandem mehr folgen */
+export const forgetLocalFollows = (uid: string) => { run('DELETE FROM local_follows WHERE user_id = ?', uid); };
+export const localFollowsExport = (uid: string) => all('SELECT s.name, f.created_at FROM local_follows f JOIN local_sites s ON s.id = f.site_id WHERE f.user_id = ?', uid).map(f => ({ geschaeft: f.name as string, seit: new Date(f.created_at).toISOString() }));
 /** für Datenauskunft */
 export function localExport(uid: string) { const s = own(uid); return s ? { adresse: s.slug ? siteUrl(s.slug) : null, stand: s.status, veroeffentlicht: s.published_at ? new Date(s.published_at).toISOString() : null, entwurf: JSON.parse(s.draft), online: s.live ? JSON.parse(s.live) : null } : null; }

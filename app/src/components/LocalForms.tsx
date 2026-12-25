@@ -63,6 +63,7 @@ function Top(p: FormProps) {
     {idea('tagline')}
     <Picture label="Logo" logo id={doc.logo} p={p} onChange={logo => set({ logo })} h={110} />
     {doc.layout === 'ruhig' ? <Note>Dein Aufbau zeigt kein Titelbild. Das änderst du unter „Farben und Aufbau“.</Note> : <Picture label="Titelbild" id={doc.cover} p={p} onChange={cover => set({ cover })} h={150} />}
+    {doc.layout !== 'ruhig' && !doc.cover && <Note>Ohne eigenes Foto zeigt deine Seite ein Symbolbild für deine Branche. Ein Foto aus deinem Geschäft wirkt besser.</Note>}
     {doc.layout === 'bild' && <Note>Am besten ein Querformat, auf dem das Wichtigste rechts zu sehen ist. Links steht der Text.</Note>}
   </>;
 }

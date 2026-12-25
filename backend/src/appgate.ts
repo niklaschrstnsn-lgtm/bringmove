@@ -2,6 +2,9 @@
  * und wer /app aufruft, sieht „Die App startet bald“ statt der App. Hinein kommt nur, wer den Zugangscode (BETA_CODE) kennt:
  *   einmal https://bringmove.de/app/?code=… öffnen oder den Code auf der Seite eintippen → Cookie für 90 Tage, nur für /app.
  * Ohne BETA_CODE ist die App für alle zu. Neuer Code = alle alten Zugänge gelten nicht mehr.
+ * Eigener Eingang für Geschäfte (Eigentümer 24.12.2026): Mit LOCAL=on kommen Geschäfte ohne Code hinein (DOOR), Kunden und Kuriere bleiben auf der
+ *   Warteliste. Das Cookie bm_laden sagt der App, dass sie nur den Bereich für Geschäfte zeigt (app/src/lib/door.ts); 2 = hier war schon ein Geschäft angemeldet.
+ *   Es ist kein Zugangsrecht: Welche Konten es gibt und was sie dürfen, prüft der Server bei jeder Anfrage selbst (shopaccount.ts, createAccount in app.ts).
  * Die Konsole (/console) ist davon nicht betroffen. Links aus E-Mails (bestätigen, neues Passwort) führen auf die Seiten der Website. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
@@ -14,23 +17,30 @@ const COOKIE = 'bm_app', DAYS = 90, TRIES = 10, WINDOW = 15 * 60_000;
 const digest = (s: string) => createHash('sha256').update(s.trim().toLowerCase()).digest();
 const same = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
 const pass = () => createHmac('sha256', config.jwtSecret).update('app-access:' + config.betaCode.toLowerCase()).digest('base64url');
-const cookieOf = (req: FastifyRequest) => (req.headers.cookie ?? '').split(';').map(c => c.trim()).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) ?? '';
+const cookieOf = (req: FastifyRequest, name = COOKIE) => (req.headers.cookie ?? '').split(';').map(c => c.trim()).find(c => c.startsWith(name + '='))?.slice(name.length + 1) ?? '';
 const allowed = (req: FastifyRequest) => !!config.betaCode && same(Buffer.from(cookieOf(req)), Buffer.from(pass()));
+
+/** Können Geschäfte gerade hinein, obwohl die App für alle anderen noch zu ist? */
+export const shopDoor = () => config.appClosed && config.local;
+const DOOR_COOKIE = 'bm_laden', DOOR = /^\/app\/(login|forgot|local|shop)(\/|$)/i, FILE = /\.(js|css|map|json|png|ico|webp|jpe?g|svg|ttf|woff2?|webmanifest)$/i;
 
 const NOTE = { wrong: 'Dieser Code stimmt nicht. Bitte prüfe die Schreibweise.', many: 'Zu viele Versuche. Bitte warte 15 Minuten.' };
 /** Seite „Die App startet bald“ aus der Website; ohne Website eine schlichte Fassung */
 function closedPage(note?: keyof typeof NOTE) {
   const file = config.websiteDir ? resolve(config.websiteDir, 'app-start/index.html') : '';
   let html = file && existsSync(file) ? readFileSync(file, 'utf8')
-    : '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BringMove</title></head><body><h1>Die App startet bald.</h1><p><a href="/">Zur Warteliste</a></p>'
+    : '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BringMove</title></head><body><h1>Die App startet bald.</h1><p><a href="/">Zur Warteliste</a></p><!--laden--><p><a href="/app/login?ziel=webseite">Als Geschäft anmelden</a></p><!--/laden-->'
       + '<!--code--><form action="/app/" method="get"><label>Zugangscode <input name="code" required></label> <button>Öffnen</button><p role="alert"><!--note--></p></form><!--/code--></body></html>';
   if (!config.betaCode) html = html.replace(/<!--code-->[\s\S]*?<!--\/code-->/, '');
+  if (!shopDoor()) html = html.replace(/<!--laden-->[\s\S]*?<!--\/laden-->/, '');
   return note ? html.replace('<!--note-->', NOTE[note]).replace('<details data-code>', '<details data-code open>') : html;
 }
 
 export function registerAppGate(app: FastifyInstance, headers: Record<string, string>) {
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
-    if (!config.appClosed) return;
+    const secure = config.publicUrl.startsWith('https:') ? '; Secure' : '', door = cookieOf(req, DOOR_COOKIE);
+    const forget = () => { if (door) reply.header('set-cookie', `${DOOR_COOKIE}=; Path=/app; Max-Age=0; SameSite=Lax${secure}`); };
+    if (!config.appClosed) { if (req.url.startsWith('/app')) forget(); return; }
     // Pfad so prüfen, wie ihn der Server später liest (%61pp = app, //app), sonst ließe sich die Sperre umgehen
     const [rawPath, query = ''] = req.url.split('?', 2);
     let path = rawPath; try { path = decodeURIComponent(rawPath); } catch { /* ungültig: unverändert prüfen */ }
@@ -46,16 +56,24 @@ export function registerAppGate(app: FastifyInstance, headers: Record<string, st
       const key = 'app-code:' + req.ip;
       if (hitsFor(key, WINDOW) >= TRIES) return page(429, 'many');
       if (!same(digest(code), digest(config.betaCode))) { recordHit(key); return page(403, 'wrong'); }
-      return reply.header('set-cookie', `${COOKIE}=${pass()}; Path=/app; Max-Age=${DAYS * 86400}; HttpOnly; SameSite=Lax${config.publicUrl.startsWith('https:') ? '; Secure' : ''}`)
+      return reply.header('set-cookie', `${COOKIE}=${pass()}; Path=/app; Max-Age=${DAYS * 86400}; HttpOnly; SameSite=Lax${secure}`)
         .header('cache-control', 'no-store').redirect('/app/', 303);
     }
-    if (allowed(req)) return;
+    if (allowed(req)) return forget();
     // Symbole und Manifest holt der Browser ohne Cookie (Startbildschirm); sie verraten nichts
     if (/^\/app\/(manifest\.webmanifest|favicon\.ico|[\w-]+\.png)$/.test(path)) return;
     // Bestehende Konten: Links aus E-Mails funktionieren weiter, nur ohne die App
     const mail = /^\/app\/(email-confirm|reset)\/?$/i.exec(path)?.[1].toLowerCase();
     if (mail && q.get('token')) return reply.redirect(`/${mail === 'reset' ? 'passwort-zuruecksetzen' : 'e-mail-bestaetigen'}/?token=${encodeURIComponent(q.get('token')!)}`);
-    if (/\.(js|css|map|json|png|ico|webp|jpe?g|svg|ttf|woff2?|webmanifest)$/i.test(path)) return reply.status(404).header('cache-control', 'no-store').send({ error: 'not_found', message: 'Nicht gefunden.' });
+    if (shopDoor()) {
+      if (FILE.test(path)) return;
+      if (/^\/app\/?$/i.test(path)) { if (door === '2') return reply.header('cache-control', 'no-store').redirect('/app/shop'); }
+      else if (door || DOOR.test(path) || (/^\/app\/register\/?$/i.test(path) && q.get('role') === 'shop')) {
+        if (!door) reply.header('set-cookie', `${DOOR_COOKIE}=1; Path=/app; Max-Age=${DAYS * 86400}; SameSite=Lax${secure}`);
+        return;
+      }
+    }
+    if (FILE.test(path)) return reply.status(404).header('cache-control', 'no-store').send({ error: 'not_found', message: 'Nicht gefunden.' });
     return page(200);
   });
 }

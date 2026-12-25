@@ -359,12 +359,13 @@
 
   /* ---------- Seite für Geschäfte: Sobald die Registrierung für Geschäfte offen ist, führt der Knopf direkt dorthin, sonst zur Warteliste ---------- */
   const shopPage = $('.shop-page');
-  if (shopPage && CFG.webApp) fetch(`${CFG.apiBase}/api/meta`).then(r => r.ok ? r.json() : null).then(m => {
-    if (!m || !m.shopSignup || m.beta) return; // mit Einladungscode bliebe man vor der Tür stehen
+  const appUrl = CFG.webApp || '/app/'; // im Vorstart ohne Adresse: Geschäfte haben unter /app/ ihren eigenen Eingang (backend/src/appgate.ts)
+  if (shopPage && !CFG.preview) fetch(`${CFG.apiBase}/api/meta`).then(r => r.ok ? r.json() : null).then(m => {
+    if (!m || !m.shopOpen) return; // Geschäfte kommen noch nicht ohne Einladungscode hinein
     shopPage.querySelectorAll('[data-shop-wait]').forEach(e => { e.hidden = true; });
     shopPage.querySelectorAll('[data-shop-open]').forEach(e => { e.hidden = false; });
-    shopPage.querySelectorAll('[data-shop-cta]').forEach(a => { a.href = `${CFG.webApp}register?role=shop&ziel=webseite`; });
-    shopPage.querySelectorAll('[data-shop-login]').forEach(a => { a.href = `${CFG.webApp}local`; });
+    shopPage.querySelectorAll('[data-shop-cta]').forEach(a => { a.href = `${appUrl}register?role=shop&ziel=webseite`; });
+    shopPage.querySelectorAll('[data-shop-login]').forEach(a => { a.href = `${appUrl}login?ziel=webseite`; });
   }).catch(() => { /* ohne Verbindung bleibt die Warteliste */ });
 
   /* ---------- Farbe unter der Seite (Gestenleiste auf Android): passend zum Inhalt am unteren Rand ---------- */
