@@ -29,7 +29,7 @@ export default function Modes() {
     router.back();
   };
   return (
-    <Screen header={<HeaderSub title="Transportarten" />} footer={<><ErrorText>{error}</ErrorText><Button label="Speichern" loading={busy} disabled={!valid} onPress={save} /></>}>
+    <Screen header={<HeaderSub title="Transportarten" />} footer={<><ErrorText>{error}</ErrorText><Button label="Speichern" loading={busy} why={!modes.length ? 'Wähle mindestens eine Transportart.' : !license ? 'Bestätige zuerst deinen Führerschein.' : !vehicleValid(veh) ? 'Wähle zuerst dein Fahrzeug.' : 'Gib ein gültiges Kennzeichen ein.'} disabled={!valid} onPress={save} /></>}>
       <T size={16}>Wähle alles, womit du liefern willst. Benachrichtigt wirst du nur, wenn ein Auftrag dazu passt.</T>
       <ModePicker value={modes} onChange={setModes} />
       {addsCar && <>

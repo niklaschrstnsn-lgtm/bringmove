@@ -116,7 +116,7 @@ export function ReportButton({ userId, orderId, reportOrder }: { userId?: string
   return <>
     <LinkBtn label="Nutzer/Auftrag melden" icon="flag" color={C.muted} size={14} onPress={() => setOpen(true)} />
     <Sheet visible={open} onClose={() => setOpen(false)} title={what === 'order' ? 'Auftrag melden' : 'Nutzer melden'}
-      actions={<><Button label="Melden" kind="danger" disabled={!reason} loading={busy} onPress={send} /><Button label="Abbrechen" kind="link" onPress={() => setOpen(false)} /></>}>
+      actions={<><Button label="Melden" kind="danger" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={send} /><Button label="Abbrechen" kind="link" onPress={() => setOpen(false)} /></>}>
       {reportOrder && !!userId && <ChoiceChips options={[{ value: 'order' as const, label: 'Auftrag' }, { value: 'user' as const, label: 'Person' }]} value={what} onChange={setWhat} />}
       <T size={14} color={C.muted}>Unser Team prüft jede Meldung. Die andere Seite erfährt nicht, wer gemeldet hat.</T>
       <View>{REASONS.map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>

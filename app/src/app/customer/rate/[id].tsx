@@ -28,7 +28,7 @@ export default function Rate() {
       <RatingTags about="driver" stars={stars} value={tags} onChange={setTags} />
       <Field label="Kommentar (freiwillig)" value={comment} onChangeText={setComment} multiline placeholder={stars && stars < 4 ? 'Was lief nicht gut?' : 'Was lief gut?'} />
       <T size={13.5} color={C.muted}>Sterne, ausgewählte Punkte und Kommentar stehen mit deinem Vornamen und dem ersten Buchstaben deines Nachnamens im Profil des Kuriers.</T>
-      <Button label="Bewertung abgeben" disabled={!stars} loading={busy} onPress={submit} />
+      <Button label="Bewertung abgeben" why="Wähle zuerst die Sterne." disabled={!stars} loading={busy} onPress={submit} />
       <Info>Bewertungen werden freigegeben, sobald beide bewertet haben oder nach 14 Tagen.</Info>
     </Screen>
   );

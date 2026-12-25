@@ -132,7 +132,7 @@ export default function Chat() {
         </>}
       </View>
       <Sheet visible={report} onClose={() => setReport(false)} title="Gesprächspartner melden"
-        actions={<><Button label="Melden" kind="danger" disabled={!reason} loading={busy} onPress={sendReport} /><Button label="Abbrechen" kind="link" onPress={() => setReport(false)} /></>}>
+        actions={<><Button label="Melden" kind="danger" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={sendReport} /><Button label="Abbrechen" kind="link" onPress={() => setReport(false)} /></>}>
         <T size={14} color={C.muted}>Unser Team sieht sich den Chat an. Die Person erfährt nicht, wer gemeldet hat.</T>
         <View>{CHAT_REPORT.map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}</View>
         <Field label="Was ist passiert? (optional)" value={details} onChangeText={setDetails} multiline />

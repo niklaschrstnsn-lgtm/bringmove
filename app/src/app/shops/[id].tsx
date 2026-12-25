@@ -120,16 +120,16 @@ function ShopPage() {
         <T size={13.5} color={C.muted}>Reservieren ist noch kein Kauf. Du schaust dir den Artikel im Laden an und bezahlst dort.</T>
         <ErrorText>{error}</ErrorText>
       </Sheet>
-      <Sheet visible={rate} onClose={() => setRate(false)} title={`${s.name} bewerten`} actions={<><Button label="Bewertung veröffentlichen" disabled={!stars} loading={busy} onPress={sendRate} />{own && <Button label="Bewertung löschen" kind="link" onPress={dropRate} />}</>}>
+      <Sheet visible={rate} onClose={() => setRate(false)} title={`${s.name} bewerten`} actions={<><Button label="Bewertung veröffentlichen" why="Wähle zuerst die Sterne." disabled={!stars} loading={busy} onPress={sendRate} />{own && <Button label="Bewertung löschen" kind="link" onPress={dropRate} />}</>}>
         <StarPicker value={stars} onChange={setStars} />
         <Field label="Was möchtest du sagen? (freiwillig)" value={comment} onChangeText={setComment} multiline />
         {own?.reply && <Info>Wenn du deine Bewertung änderst, verschwindet die alte Antwort des Ladens.</Info>}
         <ErrorText>{error}</ErrorText>
       </Sheet>
-      <Sheet visible={!!reply} onClose={() => setReply(null)} title="Auf Bewertung antworten" actions={<Button label="Antwort veröffentlichen" disabled={text.trim().length < 2} loading={busy} onPress={sendReply} />}>
+      <Sheet visible={!!reply} onClose={() => setReply(null)} title="Auf Bewertung antworten" actions={<Button label="Antwort veröffentlichen" why="Schreib zuerst deine Antwort." disabled={text.trim().length < 2} loading={busy} onPress={sendReply} />}>
         <Field label="Deine Antwort" value={text} onChangeText={setText} multiline /><ErrorText>{error}</ErrorText>
       </Sheet>
-      <Sheet visible={!!report} onClose={() => setReport(null)} title={report?.review ? 'Bewertung melden' : 'Laden melden'} actions={<Button label="Meldung senden" disabled={text.trim().length < 5} loading={busy} onPress={sendReport} />}>
+      <Sheet visible={!!report} onClose={() => setReport(null)} title={report?.review ? 'Bewertung melden' : 'Laden melden'} actions={<Button label="Meldung senden" why="Schreib kurz, was nicht stimmt." disabled={text.trim().length < 5} loading={busy} onPress={sendReport} />}>
         <Field label="Was ist los?" value={text} onChangeText={setText} multiline /><ErrorText>{error}</ErrorText>
       </Sheet>
     </Screen>

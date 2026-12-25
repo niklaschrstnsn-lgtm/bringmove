@@ -23,7 +23,7 @@ export function TipCard({ o, test }: { o: Order; test?: boolean }) {
       <ChoiceChips options={[{ value: '2', label: '2 €' }, { value: '3', label: '3 €' }, { value: '5', label: '5 €' }, { value: 'own', label: 'Eigener Betrag' }]} value={pick} onChange={setPick} />
       {pick === 'own' && <Field icon="euro" label="Betrag in € (1–50)" value={own} onChangeText={setOwn} keyboardType="decimal-pad" />}
       {!!error && <T size={13.5} color={C.red}>{error}</T>}
-      <Button label={ok ? `${money(amount)} Trinkgeld geben` : 'Trinkgeld geben'} disabled={!ok} loading={busy}
+      <Button label={ok ? `${money(amount)} Trinkgeld geben` : 'Trinkgeld geben'} why="Wähle einen Betrag zwischen 1 und 50 €." disabled={!ok} loading={busy}
         onPress={() => run(() => post(`/orders/${o.id}/tip`, { amount }), { title: 'Danke für dein Trinkgeld!', text: `${name} bekommt es vollständig.` })} />
       {test && <T size={12.5} color={C.muted}>Testmodus: Es wird kein echtes Geld bewegt.</T>}
     </Card>

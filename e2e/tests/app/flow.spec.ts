@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline, orders } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, createRequest, withPhoto, consentWithdrawal, publish, goOnline, orders, arrive, swipe } from './helpers';
 
 test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Helfer“, Abholung, Übergabe, Bewertung, Beleg', async ({ page }) => {
   const errors = watchErrors(page);
@@ -54,7 +54,7 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   // Fahrer: Abholung mit Code und Pflichtfotos
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
-  await btn(page, 'Ich bin am Abholort').click();
+  await arrive(page, 'Ich bin am Abholort');
   await btn(page, 'Ich bin schon da').click(); // Termin ist erst morgen
   await handover(page, pickupCode, 'Abholung bestätigen');
   await expect(page.getByText(/Abholung bestätigt/).filter({ visible: true }).first()).toBeVisible();
@@ -86,7 +86,8 @@ test('Gesamtablauf Kunde ↔ Fahrer: Anfrage mit Helfern, Angebot „inkl. 1 Hel
   // Ankunft beendet das Teilen von selbst
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
-  await btn(page, 'Ich bin am Lieferort').click();
+  await swipe(page, 0.4); await page.waitForTimeout(500); await expect(btn(page, 'Ich bin am Lieferort')).toBeVisible(); // halb gewischt zählt nicht
+  await swipe(page);
   await expect(page.getByText('Live-Standort aktiv für diesen Auftrag').filter({ visible: true })).toHaveCount(0);
   await expect(page.getByText('Übergabe-Code des Kunden eingeben')).toBeVisible();
   await back(page);

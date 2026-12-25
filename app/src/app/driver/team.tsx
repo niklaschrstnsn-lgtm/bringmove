@@ -84,7 +84,7 @@ export default function TeamScreen() {
 
       <T w="bold" size={18} color={C.navy}>Kurier einladen</T>
       <Field icon="user" label="Name des Kuriers" value={name} onChangeText={setName} autoCapitalize="words" />
-      <Button label="Einladungscode erstellen" kind="outline" loading={busy} disabled={name.trim().length < 2} onPress={invite} />
+      <Button label="Einladungscode erstellen" kind="outline" loading={busy} why="Gib zuerst den Namen ein." disabled={name.trim().length < 2} onPress={invite} />
       {fresh && <Card padded style={{ gap: 8, borderColor: C.blue, borderWidth: 2 }}>
         <T size={14}>Einladungscode</T>
         <T w="extrabold" size={30} color={C.navy} style={{ letterSpacing: 3 }} accessibilityLabel={`Einladungscode ${fresh}`}>{fresh}</T>

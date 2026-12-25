@@ -1,13 +1,13 @@
 /* Eine Gruppe in der Liste (groß, mit Beschreibung) und auf der Startseite der Community (klein, rundes Bild) */
-import { Image, Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { Image, Pressable, View, type GestureResponderEvent } from 'react-native';
+import { openFrom } from '@/components/Grow';
 import { T } from '@/components/ui';
 import { Glyph, Icon } from '@/components/Icon';
 import { CO, card } from '@/components/Community';
 import { C } from '@/lib/theme';
 import { coverOf, memberText, type Group } from '@/lib/groups';
 
-const open = (g: Group) => () => router.push(`/groups/${g.id}` as any);
+const open = (g: Group) => (e: GestureResponderEvent) => openFrom(e, `/groups/${g.id}`);
 export function GroupRow({ g }: { g: Group }) {
   const state = g.state === 'pending' ? 'Angefragt' : g.waiting ? (g.waiting === 1 ? '1 Anfrage' : `${g.waiting} Anfragen`) : g.state === 'active' ? 'Du bist dabei' : g.join === 'request' ? 'Auf Anfrage' : '';
   return <Pressable onPress={open(g)} accessibilityRole="button" accessibilityLabel={`Gruppe ${g.name}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: CO.edge, opacity: pressed ? 0.6 : 1 })}>

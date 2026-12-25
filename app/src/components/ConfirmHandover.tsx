@@ -22,6 +22,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   const [checked, setChecked] = useState<string[]>([]);
   const allChecked = !o.items || o.items.list.every(i => checked.includes(i.id));
   const ok = code.length === len && photos.every(Boolean) && !locked && allChecked;
+  const why = locked ? null : !allChecked ? 'Hake zuerst alle Teile ab.' : code.length !== len ? `Gib den ${len}-stelligen Code ein.` : !photos.every(Boolean) ? 'Mach noch beide Fotos.' : null;
   const take = async (i: number) => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos(p => p.map((x, k) => k === i ? { id: up.id, local: up.local } : x)); };
   // Direkte Zahlung, die bei diesem Schritt fällig ist
   const due = o.directPay?.due === kind && !o.directPay.paid ? o.directPay : null, [ask, setAsk] = useState(false);
@@ -53,7 +54,7 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
       <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>
       <View style={{ flexDirection: 'row', gap: 12 }}>{tile(0, 'Gegenstand\ngesamt')}{tile(1, 'Zustand / Details')}</View>
       <Info>Bitte nur den Gegenstand fotografieren – keine Personen, Hausnummern oder Kennzeichen.</Info>
-      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} disabled={!ok} loading={busy} onPress={() => (due ? setAsk(true) : void submit())} />
+      <Button label={isPick ? 'Abholung bestätigen' : 'Übergabe bestätigen'} why={why} disabled={!ok} loading={busy} onPress={() => (due ? setAsk(true) : void submit())} />
       <LinkBtn label={isPick ? 'Abholung nicht möglich?' : 'Übergabe nicht möglich?'} color={C.red} onPress={() => router.push(`/driver/issue/${o.id}`)} />
       <LinkBtn label="Problem melden" onPress={() => router.push({ pathname: '/problem', params: { order: o.id } })} />
       <Sheet visible={ask} onClose={() => setAsk(false)} title={`Hast du ${money(due?.amount ?? 0)} bekommen?`} actions={<>

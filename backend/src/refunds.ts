@@ -29,7 +29,7 @@ import { requireStaff, audit, type Staff } from './staff.ts';
 export const LIABILITIES = ['unclear', 'platform', 'driver', 'customer', 'goodwill'] as const;
 export type Liability = typeof LIABILITIES[number] | 'legacy';
 export const LIABILITY_LABEL: Record<Liability, string> = {
-  unclear: 'Ungeklärt', platform: 'BringMove', driver: 'Fahrer/Unternehmen', customer: 'Kunde', goodwill: 'Kulanz', legacy: 'Altfall (vor der Korrektur)',
+  unclear: 'Ungeklärt', platform: 'BringMove', driver: 'Kurier/Unternehmen', customer: 'Kunde', goodwill: 'Kulanz', legacy: 'Altfall (vor der Korrektur)',
 };
 export const CLAIM_LABEL: Record<string, string> = {
   review: 'In Prüfung – Stellungnahme möglich', disputed: 'Stellungnahme liegt vor – wird geprüft', confirmed: 'Bestätigt – offen',
@@ -46,7 +46,7 @@ function statementDays(b: { statementDays?: unknown }) {
   const raw = b.statementDays ?? (config.claimStatementDays || null);
   const d = Math.round(Number(raw));
   if (raw == null || raw === '' || !Number.isFinite(d) || d < 1 || d > STATEMENT_DAYS_MAX)
-    fail(400, 'statement_days', `Bitte lege fest, wie viele Tage der Fahrer Zeit für eine Stellungnahme hat (1–${STATEMENT_DAYS_MAX}).`);
+    fail(400, 'statement_days', `Bitte lege fest, wie viele Tage der Kurier Zeit für eine Stellungnahme hat (1–${STATEMENT_DAYS_MAX}).`);
   return d;
 }
 function claimEvent(claimId: string, kind: string, actor: string | null, text: string | null) {
@@ -307,7 +307,7 @@ export function setLiability(staff: Staff | null, refundId: string, b: { liabili
     // Wirkung der bisherigen Zuordnung aufheben
     const c = claimOfRefund(refundId);
     if (c) {
-      if (SETTLED_PAID.includes(c.status) || claimOut(c).offset > 0) fail(409, 'claim_settled', 'Die Rückforderung ist bereits beglichen. Eine Rückzahlung an den Fahrer muss gesondert geklärt werden.');
+      if (SETTLED_PAID.includes(c.status) || claimOut(c).offset > 0) fail(409, 'claim_settled', 'Die Rückforderung ist bereits beglichen. Eine Rückzahlung an den Kurier muss gesondert geklärt werden.');
       if (c.status !== 'waived') {
         run(`UPDATE driver_claims SET status = 'waived', decision_note = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
           `Verantwortung geändert: ${note}`, staff?.label ?? 'System', now(), now(), c.id);
@@ -340,7 +340,7 @@ export function confirmClaim(staff: Staff | null, claimId: string, b: { evidence
     if (!OPEN_CLAIM.includes(c!.status)) fail(409, 'state', 'Diese Rückforderung ist bereits entschieden.');
     // Erst nach Stellungnahme des Fahrers oder nach Ablauf seiner Frist – nie vorher
     if (c!.status === 'review' && c!.statement_due_at && now() < c!.statement_due_at)
-      fail(409, 'statement_pending', `Der Fahrer kann noch bis zum ${dateDe(c!.statement_due_at)} Stellung nehmen. Vorher kann nicht entschieden werden – erlassen ist jederzeit möglich.`);
+      fail(409, 'statement_pending', `Der Kurier kann noch bis zum ${dateDe(c!.statement_due_at)} Stellung nehmen. Vorher kann nicht entschieden werden – erlassen ist jederzeit möglich.`);
     const again = !!c!.decided_at; // erneute Prüfung nach Widerspruch
     let amount = c!.amount_cents;
     if (b.amountCents != null) {
@@ -415,7 +415,7 @@ export function disputeClaim(auth: Auth, claimId: string, b: { text?: string; ph
     // Nach einer Entscheidung: zurück in die Prüfung (zurückgehaltener Verdienst bleibt zurückgehalten, nichts wird verrechnet)
     run(`UPDATE driver_claims SET status = 'disputed', dispute_text = ?, disputed_at = ?, settled_at = CASE WHEN status = 'settled_order' THEN NULL ELSE settled_at END, updated_at = ? WHERE id = ?`, msg, now(), now(), claimId);
     claimEvent(claimId, afterDecision ? 'objection' : 'statement', 'Fahrer', msg + (photoIds.length ? ` (${photoIds.length} Foto${photoIds.length > 1 ? 's' : ''})` : ''));
-    run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', c.order_id, afterDecision ? 'Fahrer hat der Entscheidung zur Rückforderung widersprochen – erneute Prüfung' : 'Fahrer hat zur Rückforderung Stellung genommen', now());
+    run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', c.order_id, afterDecision ? 'Kurier hat der Entscheidung zur Rückforderung widersprochen – erneute Prüfung' : 'Kurier hat zur Rückforderung Stellung genommen', now());
     audit(null, afterDecision ? 'Widerspruch gegen Rückforderung' : 'Stellungnahme zur Rückforderung', claimId, msg);
     return claimOut(one('SELECT * FROM driver_claims WHERE id = ?', claimId)!);
   });

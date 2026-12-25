@@ -31,7 +31,7 @@ export default function CaseDetail() {
       {c.step === 2 && <>
         <Task icon="headset" kicker={null} title="Rückfrage vom Support" text={c.question ?? ''} />
         <Field label="Deine Antwort" value={answer} onChangeText={setAnswer} multiline />
-        <Button label="Antworten" disabled={!answer.trim()} loading={busy} onPress={() => run(() => post(`/cases/${id}/answer`, { answer }), { title: 'Antwort gesendet' })} />
+        <Button label="Antworten" why="Schreib zuerst deine Antwort." disabled={!answer.trim()} loading={busy} onPress={() => run(() => post(`/cases/${id}/answer`, { answer }), { title: 'Antwort gesendet' })} />
       </>}
       {c.step === 4 && <Info>Dieser Fall ist abgeschlossen. Danke für deine Geduld!</Info>}
       <SectionHeader title="Deine Meldung" />

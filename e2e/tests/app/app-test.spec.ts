@@ -1,7 +1,7 @@
 /* Ergebnisse des App-Tests vom 25.12.2026, Teil 1: nächster Schritt nach der Buchung, Abholcode als Aufgabe,
  * Ankunft lange vor dem Termin, Sprung zum fehlerhaften Feld, verbotene und unklare Gegenstände, Kennzeichen, Alter des Kuriers, unbekannte Adressen */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, createRequest, consentWithdrawal, publish, goOnline } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, createRequest, consentWithdrawal, publish, goOnline, arrive } from './helpers';
 
 const seen = (page: Page, t: string | RegExp) => page.getByText(t, typeof t === 'string' ? { exact: true } : {}).filter({ visible: true });
 
@@ -54,7 +54,7 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   await tap(page, 'Lieferfahrt');
   await expect(seen(page, /Der Verkäufer bekommt den Abholcode vom Kunden\./)).toBeVisible();
   await expect(page.getByText(/hat der Verkäufer vom Kunden bekommen/)).toHaveCount(0);
-  await btn(page, 'Ich bin am Abholort').click();
+  await arrive(page, 'Ich bin am Abholort');
   await expect(seen(page, 'Bist du schon am Abholort?')).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/t1-frueh.png' });
@@ -63,7 +63,7 @@ test('Nach der Buchung: Auftragsseite mit Abholcode als erster Aufgabe, auch auf
   await btn(page, 'Navigation starten').click();
   await expect(page).toHaveURL(/driver\/nav\//);
   await expect(btn(page, 'Navigation starten')).toHaveCount(0); // Übergang fertig
-  await btn(page, 'Ich bin am Abholort').click();
+  await arrive(page, 'Ich bin am Abholort');
   await btn(page, 'Ich bin schon da').click();
   await expect(btn(page, 'Abholung bestätigen')).toBeVisible();
   expect(errors).toEqual([]);

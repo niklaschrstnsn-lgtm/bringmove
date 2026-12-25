@@ -17,6 +17,7 @@ import { hoursLines } from '@/lib/shops';
 import { useAdsLive } from '@/lib/ads';
 import { NeedShopAccount } from '@/components/NeedShopAccount';
 import { localLive, useSitesLive, setLocal, SOURCE, STATUS, TAPS, type LocalMine, type LocalSite, type LocalStats, type Part } from '@/lib/local';
+import { HoldButton } from '@/components/Confirm';
 
 const edit = (part?: Part) => router.push((part ? `/local/edit?part=${part}` : '/local/edit') as any);
 
@@ -36,7 +37,7 @@ function Create({ d }: { d: LocalMine }) {
   </>, fields = <>
     <Field label="Name deines Geschäfts" value={name} onChangeText={setName} /><Field label="Postleitzahl" value={zip} onChangeText={v => setZip(v.replace(/\D/g, '').slice(0, 5))} keyboardType="number-pad" />
     <ErrorText>{error}</ErrorText>
-    <Button label="Seite anlegen" loading={busy} disabled={!branch || name.trim().length < 2 || zip.length !== 5} onPress={go} />
+    <Button label="Seite anlegen" loading={busy} why={!branch ? 'Wähle zuerst deine Branche.' : name.trim().length < 2 ? 'Gib den Namen deines Geschäfts ein.' : 'Gib deine Postleitzahl ein.'} disabled={!branch || name.trim().length < 2 || zip.length !== 5} onPress={go} />
     {d.sample && <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 16, marginTop: 8, gap: 10 }}><T w="bold" size={16} color={C.navy}>Erst mal nur ausprobieren?</T><T color={C.muted}>Die Testseite „Blumenhaus Müller“ ist fertig ausgefüllt und frei erfunden. Du kannst daran alles ändern.</T><Button label="Testseite öffnen" kind="outline" disabled={busy} onPress={sample} /></View>}
   </>;
   return desk ? <View style={{ flexDirection: 'row', gap: 40 }}><View style={{ flex: 1, gap: 14 }}>{intro}{branches}</View><View style={{ width: 360, gap: 14 }}><T w="bold" size={16} color={C.navy} style={{ marginTop: 8 }}>Name und Ort</T>{fields}</View></View> : <>{intro}{branches}{fields}</>;
@@ -103,7 +104,7 @@ function Dashboard({ d }: { d: LocalMine }) {
     <ErrorText>{error}</ErrorText><LinkBtn size={14} color={C.muted} label={s.test ? 'Testseite löschen' : 'Webseite löschen'} onPress={() => setKill(true)} />
   </>, sheets = <>
     <PublishSheet site={s} visible={ask} onClose={() => setAsk(false)} onPart={edit} />
-    <Sheet visible={kill} onClose={() => setKill(false)} title={s.test ? 'Testseite löschen?' : 'Webseite löschen?'} actions={<><Button label="Endgültig löschen" kind="danger" loading={busy} onPress={remove} /><Button label="Behalten" kind="outline" onPress={() => setKill(false)} /></>}><T>Die Seite, der Entwurf und die Besucherzahlen werden gelöscht. Das lässt sich nicht rückgängig machen.</T>{!s.test && <T color={C.muted}>Für eine Pause reicht der Schalter „Seite ist sichtbar“.</T>}</Sheet>
+    <Sheet visible={kill} onClose={() => setKill(false)} title={s.test ? 'Testseite löschen?' : 'Webseite löschen?'} actions={<><HoldButton label="Endgültig löschen" loading={busy} onConfirm={remove} /><Button label="Behalten" kind="outline" onPress={() => setKill(false)} /></>}><T>Die Seite, der Entwurf und die Besucherzahlen werden gelöscht. Das lässt sich nicht rückgängig machen.</T>{!s.test && <T color={C.muted}>Für eine Pause reicht der Schalter „Seite ist sichtbar“.</T>}</Sheet>
   </>;
   if (!desk) return <>{page}{todo}{numbers}{more}{sheets}</>;
   return <View style={{ flexDirection: 'row', gap: 40 }}><View style={{ flex: 1, gap: 14 }}>{page}{numbers}</View><View style={{ width: 380, gap: 18 }}>{todo}{more}

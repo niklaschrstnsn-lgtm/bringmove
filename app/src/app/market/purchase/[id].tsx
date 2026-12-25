@@ -108,7 +108,7 @@ export default function PurchaseScreen() {
         {addr.floor > 0 && <Check on={addr.elevator} onPress={() => setAddr({ ...addr, elevator: !addr.elevator })} label="Es gibt einen Aufzug, in den der Artikel passt" />}
         <T size={13.5} color={C.muted}>Sehen nur der Käufer und der Kurier, der den Transport übernimmt. Deine Handynummer bekommt nur der Kurier, für den Abholcode per SMS.</T>
         <ErrorText>{error}</ErrorText>
-        <Button label={p.pickup ? 'Adresse speichern' : 'Abholadresse freigeben'} disabled={addr.street.trim().length < 5 || !/\d/.test(addr.street)} loading={busy} onPress={sharePickup} />
+        <Button label={p.pickup ? 'Adresse speichern' : 'Abholadresse freigeben'} why="Gib Straße und Hausnummer ein." disabled={addr.street.trim().length < 5 || !/\d/.test(addr.street)} loading={busy} onPress={sharePickup} />
         <LinkBtn label="Abbrechen" color={C.muted} size={14} onPress={() => setAddr(null)} />
       </Card> : p.pickup
         ? <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholadresse freigegeben</T><T>{p.pickup.street}, {p.item.district}{p.pickup.floor ? ` · ${p.pickup.floor}. Stock${p.pickup.elevator ? ' mit Aufzug' : ''}` : ''}</T>
@@ -128,7 +128,7 @@ export default function PurchaseScreen() {
         <T w="bold" size={17} color={C.navy}>{seller ? 'Wie war der Käufer?' : 'Wie war der Verkäufer?'}</T>
         <StarPick value={stars} onChange={setStars} />
         <Field label="Kommentar (optional)" value={comment} onChangeText={setComment} multiline />
-        <Button label="Bewertung abgeben" disabled={!stars} loading={busy} onPress={() => act('rating', { stars, comment }, 'Danke für deine Bewertung')} />
+        <Button label="Bewertung abgeben" why="Wähle zuerst die Sterne." disabled={!stars} loading={busy} onPress={() => act('rating', { stars, comment }, 'Danke für deine Bewertung')} />
       </Card>}
       {p.rated && <T size={14} color={C.green}>Du hast bewertet. Danke!</T>}
 
@@ -166,7 +166,7 @@ export default function PurchaseScreen() {
         <ErrorText>{error}</ErrorText>
       </Sheet>
       <Sheet visible={sheet === 'problem'} onClose={() => setSheet(null)} title="Problem melden"
-        actions={<><Button label="Problem melden" kind="danger" disabled={problem.trim().length < 5} loading={busy} onPress={() => act('problem', { reason: problem }, 'Problem gemeldet')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
+        actions={<><Button label="Problem melden" kind="danger" why="Beschreib das Problem kurz." disabled={problem.trim().length < 5} loading={busy} onPress={() => act('problem', { reason: problem }, 'Problem gemeldet')} /><Button label="Abbrechen" kind="link" onPress={() => setSheet(null)} /></>}>
         <T>Unser Team sieht sich den Kauf an und meldet sich bei euch beiden. Bis zur Entscheidung bleibt der Artikel reserviert und der Kauf kann nicht abgeschlossen werden.</T>
         <Field label="Was ist passiert?" value={problem} onChangeText={setProblem} multiline />
         <ErrorText>{error}</ErrorText>

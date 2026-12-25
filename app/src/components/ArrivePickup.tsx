@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Button, Sheet, T } from './ui';
 import { post, type Order } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
+import { SlideButton } from '@/components/Confirm';
 
-export function ArrivePickup({ order, kind, onDone }: { order: Order; kind?: 'primary' | 'outline'; onDone: () => void }) {
+export function ArrivePickup({ order, onDone }: { order: Order; onDone: () => void }) {
   const { run, busy } = useAction();
   const [ask, setAsk] = useState(false);
   const send = async (early: boolean) => { if (await run(() => post(`/orders/${order.id}/arrive-pickup`, early ? { early: true } : {}))) { setAsk(false); onDone(); } };
   return <>
-    <Button label="Ich bin am Abholort" kind={kind} loading={busy && !ask} onPress={() => { if (order.arriveFrom && Date.now() < order.arriveFrom) setAsk(true); else void send(false); }} />
+    <SlideButton label="Ich bin am Abholort" loading={busy && !ask} onConfirm={() => { if (order.arriveFrom && Date.now() < order.arriveFrom) setAsk(true); else void send(false); }} />
     <Sheet visible={ask} onClose={() => setAsk(false)} title="Bist du schon am Abholort?" actions={<>
       <Button label="Ich bin schon da" loading={busy} onPress={() => { void send(true); }} />
       <Button label="Abbrechen" kind="link" onPress={() => setAsk(false)} /></>}>

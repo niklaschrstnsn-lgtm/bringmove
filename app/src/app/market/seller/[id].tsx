@@ -51,7 +51,7 @@ export default function SellerScreen() {
       </Card>)}
       {token && me?.id !== s.id && <LinkBtn label="Verkäufer melden" icon="flag" color={C.muted} size={14} onPress={() => { setError(null); setReporting(true); }} />}
       <Sheet visible={reporting} onClose={() => setReporting(false)} title="Verkäufer melden"
-        actions={<><Button label="Meldung senden" disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => setReporting(false)} /></>}>
+        actions={<><Button label="Meldung senden" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={report} /><Button label="Abbrechen" kind="link" onPress={() => setReporting(false)} /></>}>
         {Object.entries(meta.data?.reportReasons ?? {}).filter(([k]) => k !== 'duplicate' && k !== 'contact').map(([k, l]) => <Radio key={k} label={l} on={reason === k} onPress={() => setReason(k)} />)}
         <Field label="Was ist los? (optional)" value={details} onChangeText={setDetails} multiline />
         <ErrorText>{error}</ErrorText>
