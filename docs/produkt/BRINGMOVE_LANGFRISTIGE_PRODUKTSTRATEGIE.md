@@ -1,221 +1,187 @@
 # BringMove: langfristige Produktstrategie
 
-**Status: Entwurf vom 25.12.2026, vom Eigentümer noch nicht beschlossen.** Dieser Plan ändert keine Entscheidung und ist keine Freigabe zum Bauen. Jeder Schritt braucht ein eigenes Ja des Eigentümers. Die verbindliche Reihenfolge in `docs/ROADMAP.md` (21.12.2026) und der Gesamtplan `docs/ALL_IN_ONE_GESAMTPLAN.md` gelten weiter.
+**Fassung 2 vom 25.12.2026. Status: Vorschlag, nicht beschlossen.** Der Eigentümer hat zugestimmt, diese Fassung als Entwurf abzulegen. Das ist keine Freigabe zum Bauen, Einschalten oder Veröffentlichen. Jeder Schritt braucht ein eigenes Ja.
 
-Grundlage: Code auf `main` (Commit `7d2e243`) und die Entwürfe in den offenen PRs. Zeichen: ✅ gebaut und live · 🔒 gebaut, aber ausgeschaltet · 📝 als Entwurf fertig · ❌ fehlt.
+**Diese Strategie ersetzt weder `docs/ROADMAP.md` noch `docs/ALL_IN_ONE_GESAMTPLAN.md`.** Alle Abweichungen stehen in Abschnitt 11.
 
-## 1. Kurzfassung
+Grundlage: Code und Beschlüsse auf `main` (Commit `5f9fffa`) sowie der Entwurf in PR #217.
 
-- **Ziel:** eine lokale Plattform für Transport, Marktplatz, Gemeinschaft und Geschäfte. „Menschen verbinden. Dinge bewegen.“
-- **Der Vorteil von BringMove** ist der Weg vom Fund zur Haustür: Ein Artikel, ein Laden oder ein Beitrag führt direkt zu einer Transportanfrage.
-- **Marktplatz und Gruppen sind weitgehend gebaut.** Was fehlt, sind Nutzer.
-- **Empfohlene Reihenfolge:** Transport und Geschäfte in Darmstadt → Marktplatz → wenige Gruppen → kleine Startseite mit Neuem → Werbung ausbauen.
-- **Kein großer Social Feed am Anfang.** Er braucht täglich viele Beiträge. Er kommt erst, wenn Gruppen, Läden und Markt genug davon liefern.
-- **Die nächste Phase beginnt erst, wenn die Zahlen der vorigen stimmen** (Abschnitt 6).
+## 1. Ziel
 
-## 2. Bestandsaufnahme
+BringMove wird eine starke lokale Plattform, die Transport, Marktplatz, Gruppen, Geschäfte und später einen gemeinsamen lokalen Feed verbindet. Der eigene Vorteil: Aus einem Fund wird direkt eine Lieferung.
 
-| Bereich | Was es gibt | Stand | Was fehlt |
-|---|---|---|---|
-| **Transport** | Anfrage, Angebote, Buchung, Abholcode, Übergabe-Code, Live-Standort, Bewertung, Transportarten Auto, Lastenrad, Rad, zu Fuß, Teams für Unternehmen | 🔒 für Kunden und Kuriere nur mit Zugangscode | echte Aufträge, geprüfte AGB, Test durch fremde Nutzer |
-| **Geschäfte: Webseite** | kostenlose Seite je Geschäft, Design je Branche, Besucherzahlen | ✅ offen für Geschäfte | erste echte Geschäfte |
-| **Geschäfte: Profil und Abo** | Artikel, Aktionen, Reservierung, Neuigkeiten an Follower, Werbeplätze, Statistik, Filialen | 🔒 nur Vorschau-Konten | Preisentscheidung, Freigabe für alle |
-| **Marktplatz** | Kaufen, verkaufen, verschenken, Gesuche, Suche, Filter, Umkreis, Suchaufträge, Merkliste, Chat, Verkäuferprofil, Transport aus Kauf | 🔒 in der App ausgeblendet, kein Schalter für den Live-Betrieb | Schalter, Prüfung der Regeln, Entscheidung |
-| **Gruppen** | acht Startgruppen, Beiträge, Antworten, Rollen, Melden | 🔒 `GROUPS` aus | Admins, Ergänzung der Datenschutzerklärung |
-| **Gruppen, Schritt 1** | Titelbilder, Suche, Fotos, Gesuche, Verschenken, „Gefällt mir“ | 📝 PR #217 | Freigabe |
-| **Private Nachrichten, Blockieren** | – | ❌ | alles; Voraussetzung für private Nachrichten |
-| **Eigene Gruppen, Veranstaltungen** | – | ❌ | alles |
-| **Beiträge außerhalb von Gruppen, Videos, Personen folgen** | – | ❌ | alles |
-| **Werbung** | Hochschieben, Hervorheben, Top-Anzeige im Marktplatz; Werbeplätze für Läden, immer als „Anzeige“ | 🔒 mit den Bereichen | Zahlungsweg |
-| **Prüfen und Melden** | Meldungen mit Ampel, Sperren, Wortlisten, Filter für Kontaktdaten, Support-Konsole | ✅ | Menschen, die prüfen |
+**Wir denken groß und fangen kontrolliert in Darmstadt an.**
 
-### Was sich überschneidet
-1. **Verschenken und Gesuche** gibt es im Marktplatz und künftig auch in Gruppen. Gefahr: doppelte Suche, zwei Regelwerke.
-2. **Neuigkeiten von Läden** und **Gruppenbeiträge** wären im Feed dasselbe, liegen aber in getrennten Tabellen (`shop_posts`, `community_posts`).
-3. **Folgen** gibt es zweimal: beim Laden-Profil (`shop_follows`) und bei der Webseite (`local_follows`).
-4. **Laden-Profil und Webseite** beschreiben dasselbe Geschäft.
+## 2. Stand der Bereiche
 
-**Empfehlung:** Beiträge und Artikel nicht zusammenlegen. Eine gemeinsame Startseite liest aus allen Quellen, jede Quelle behält ihre eigenen Regeln. Ein Gesuch oder Geschenk in der Gruppe bekommt später den Knopf „Auch im Marktplatz zeigen“.
+| Bereich | Technisch | Noch zu entwickeln | Rechtlich zu prüfen | Vom Eigentümer zu entscheiden |
+|---|---|---|---|---|
+| **Transport** | vorhanden, nur mit Zugangscode | Fehler aus echten Tests | AGB, privat bis 250 € im Kalenderjahr | Öffnung |
+| **Webseiten für Geschäfte** | live | – | – | – |
+| **Laden-Profile und Abos** | vorhanden, nur für Vorschau-Konten | – | Abo-Bedingungen | Preise, Start |
+| **Marktplatz** | vorhanden, in der App ausgeblendet | Freigabe für Testkonten, Artikel teilen | Datenschutz, Regeln, Privatverkauf | Teststart |
+| **Gruppen** | vorhanden, ausgeschaltet; Fotos und Suche in PR #217 | Hinweis auf neue Beiträge | Datenschutz, Regeln, ab 18 | Start, Auswahl |
+| **„In deiner Nähe“** | Quellen vorhanden | die Liste selbst | Kennzeichnung von Werbung | Start |
+| **Private Nachrichten, Blockieren, Veranstaltungen** | fehlt | alles | Jugendschutz | später |
 
-## 3. Widersprüche zwischen Vision und Projektstand
+## 3. Ablauf
 
-| Thema | Vision | Heute | Was zu entscheiden ist |
-|---|---|---|---|
-| **Gebühr** | 8 % auf den Wunschbetrag des Kuriers, zahlt der Kunde zusätzlich | Beschluss vom 17.12., am 21.12. zuerst bestätigt, danach ersetzt: seit 22.12. 2,99 € plus 8 % **Abzug** beim Kurier. Seit 24.12. gilt vorerst **0 €** und Direktzahlung | welches Modell gilt, wenn Gebühren wieder eingeführt werden |
-| **Navigation** | Start · Gruppen · Erstellen · Markt · Profil | Start · Aufträge · Anfragen · Nachrichten · Profil | siehe Abschnitt 4 |
-| **Reihenfolge** | vier Bereiche gleichberechtigt | Transport → Marktplatz → Shops → Dienstleistungen → KI | ob Gruppen vor oder nach den Shops kommen |
-| **Marktplatz** | Kernbereich | „vorerst aus“ (21.12.) | wann er öffnet |
-| **Boosts für Private** | vorgesehen | gebaut, aber es gibt keinen Zahlungsanbieter für echte Zahlungen | wie Private bezahlen |
-| **Abos** | Unternehmen zahlen für mehr Funktionen | Tarife gebaut, Zahlung per Überweisung vorbereitet | Preise und Start |
-
-## 4. Navigation
-
-**Vorschlag, solange Transport das Hauptgeschäft ist:** Die heutige Leiste bleibt. „Entdecken“ kommt auf die Startseite.
-
-| Zeitpunkt | Leiste |
+| Phase | Inhalt |
 |---|---|
-| Phase 1 | Start · Aufträge · **Anfragen** · Nachrichten · Profil (wie heute) |
-| Phase 2, Marktplatz offen | Start · Markt · **Erstellen** · Nachrichten · Profil |
-| Phase 4, Gruppen lebendig | Start · Markt · **Erstellen** · Gruppen · Profil, Nachrichten oben rechts neben der Glocke |
+| **A: Vorbereiten** | SMS testen, Kuriere prüfen, erste Transporte mit Bekannten, Voraussetzungen aus Abschnitt 4 erfüllen |
+| **B: Marktplatz-Test** | vier Wochen, eingeladene Privatpersonen in Darmstadt |
+| **Auswertung** | etwa eine Woche: Was wurde genutzt, was gemeldet, was fehlte? |
+| **C: Gruppen** | ein bis zwei Gruppen, nach Entscheidung des Eigentümers |
+| **D: Darmstadt öffnen** | Transport und Marktplatz für alle in Darmstadt |
+| **E: Ausbau** | „In deiner Nähe“, Blockieren, private Nachrichten, eigene Gruppen |
+| **F: Einnahmen** | Abos, Werbeplätze, eventuell Gebühren |
 
-Regeln dafür:
-- **„Transport anfragen“ steht immer an erster Stelle** im Erstellen-Fenster und auf der Startseite.
-- **Laufende Aufträge** stehen immer ganz oben auf der Startseite, sobald es welche gibt. Erst dann darf „Aufträge“ aus der Leiste.
-- Kuriere und Geschäfte behalten ihre eigenen Leisten.
-- Die Ansicht „Einfach & groß“ bekommt keinen Feed und keine Gruppen.
+**Gruppen starten nicht gleichzeitig mit dem Marktplatz.** Sie kommen erst nach Test und Auswertung. Eine frühere Öffnung braucht eine eigene Entscheidung des Eigentümers. Jede Gruppe startet mit einem festen Betreuer und echten ersten Beiträgen.
 
-[OFFEN] Der Wechsel in Phase 2 ändert eine Entscheidung vom 21.12.2026 („Aufträge darf nicht verschwinden“) und braucht ein eigenes Ja.
+Geschäfte werden in allen Phasen weiter gewonnen.
 
-## 5. Startseite mit Neuem: „In deiner Nähe“
+## 4. Marktplatz-Test
 
-Kein endloser Feed, sondern eine kurze Liste mit höchstens 20 Einträgen aus Markt, Läden und den eigenen Gruppen.
+### Verbindliche Voraussetzungen
+1. Nur freigegebene Konten haben Zugang, **auch auf dem Server**. Heute ist der Marktplatz nur in der App versteckt (`marketLive()`), die Schnittstellen unter `/api/market` sind offen.
+2. Die Datenschutzerklärung der App nennt den Marktplatz. Bisher kommt er dort nicht vor.
+3. Die Nutzungsregeln stehen, und der Text zum Privatverkauf ist geprüft.
+4. Moderation und Vertretung sind besetzt (Abschnitt 5).
+5. Geprüfte Kuriere sind bereit.
+6. Der ganze Ablauf vom Inserat bis zur Lieferung wurde auf echten Handys getestet.
 
-**Sortierung in dieser Reihenfolge, ohne KI:**
-1. Nur Inhalte aus dem gewählten Umkreis und den eigenen Gruppen.
-2. Neueste zuerst.
-3. Höchstens zwei Einträge hintereinander vom selben Absender.
-4. Was die Person ausgeblendet oder gemeldet hat, erscheint nicht mehr.
+**Nicht im Test:** Händler, Boosts und Bezahlung über BringMove. Käufer und Verkäufer bezahlen sich direkt.
 
-**Grundsätze**
-- Unter jedem Eintrag steht kurz der Grund, zum Beispiel „Neu in Bessungen“ oder „Du folgst Blumen Müller“.
-- Umschalter „Nur Neueste“ ohne jede weitere Regel.
-- „Gefällt mir“ verändert die Reihenfolge am Anfang nicht. So lohnen sich gekaufte oder verabredete Klicks nicht.
-- Anzeigen haben einen festen Platz, höchstens eine auf zehn Einträge, und tragen immer das Wort „Anzeige“. Sie verschieben nichts anderes.
-- Alter, Geschlecht, Gesundheit, Religion, Herkunft, politische Meinung und Zahlungsverhalten werden nie für die Sortierung verwendet.
-- Interessen gibt die Person freiwillig selbst an. Es entsteht kein verstecktes Profil.
+### Testziele, keine Voraussetzungen
 
-Erweitert wird erst, wenn täglich mehr als 20 neue Einträge im Umkreis zusammenkommen.
+| Ziel | Startwert |
+|---|---|
+| Testpersonen | 20 bis 30 |
+| Artikel zu Beginn | 30 |
+| Inserate insgesamt | 50 |
+| Verkäufe | 10 |
+| Lieferungen daraus | 3 |
 
-## 6. Phasen
+Die Werte sind geschätzt. Sie werden nach zwei Wochen und am Ende anhand der tatsächlichen Nutzung überprüft. Werden sie verfehlt, stoppt der Test nicht automatisch. Der Eigentümer entscheidet über Weiterführen, Ändern oder Beenden.
 
-Aufwand für Programmierung und Tests durch Claude Code, grob nach den bisherigen Umbauten geschätzt: **S** = unter einer Stunde, **M** = einige Stunden, **L** = ein Tag oder mehr. Die Kalenderzeit hängt fast nur von echten Nutzern, Freigaben und Anwalt ab.
+## 5. Moderation im Test
 
-### Phase 1: Darmstadt zum Laufen bringen (jetzt)
-**Ziel:** beweisen, dass Menschen BringMove wirklich brauchen.
+### Was die Technik schon macht
+- Eindeutig verbotene Artikel werden abgelehnt.
+- Unklare Artikel und Texte mit Kontaktdaten warten auf die Prüfung durch das Team.
+- Nach drei Meldungen verschiedener angemeldeter Nutzer verschwindet ein Inserat bis zur Prüfung.
+- Nach drei gesperrten Nachrichten mit Kontaktdaten wird der Chat für den Absender gesperrt und dem Team gemeldet.
+- In der Konsole lassen sich Inserate freigeben und entfernen und Konten sperren. Inserate gesperrter Konten sind nicht mehr sichtbar.
 
-| Aufgabe | Wer | Aufwand |
+**Was fehlt:** eine automatische Nachricht an das Team bei neuen Meldungen. Sie sind bisher nur in der Konsole sichtbar. Eine kurze E-Mail sollte vor dem Test dazukommen.
+
+### Vorgehen
+
+| Fall | Erste Reaktion | Vorgehen |
 |---|---|---|
-| Registrierung mit echter SMS durch fremde Personen testen | Eigentümer | – |
-| Geschäfte in Darmstadt persönlich ansprechen | Eigentümer | – |
-| AGB und Datenschutz prüfen lassen | Eigentümer, Anwalt | – |
-| Fehler aus den ersten echten Registrierungen beheben | Claude Code | S bis M |
-| App für Kunden und Kuriere in Darmstadt öffnen | Eigentümer entscheidet | S |
+| **Rot:** Betrug, Bedrohung, gefährliche oder verbotene Ware | noch am selben Tag, möglichst in 2 Stunden | Inserat ausblenden, Belege sichern, Konto bei begründetem Verdacht sperren, Betroffene informieren |
+| **Gelb:** falsche Angaben, Streit, unklarer Artikel | in 24 Stunden | beide Seiten fragen, dann entscheiden |
+| **Grün:** doppelt, falsche Kategorie | in 48 Stunden | korrigieren lassen oder entfernen |
 
-**Weiter erst, wenn:** 10 Geschäfte eine fertige Seite haben **und** 20 echte Transporte abgeschlossen sind.
-**Datenbank:** keine Änderung.
+### Regeln
+- Über Kontosperren entscheidet immer ein Mensch, mit Begründung und Möglichkeit zum Widerspruch.
+- Bei Betrug werden Geschädigte an Polizei und Bank verwiesen. BringMove hat das Geld bei Direktzahlung nicht und kann es nicht erstatten.
+- Bei Gefahr gilt 110 oder 112.
 
-### Phase 2: Marktplatz öffnen
-**Kleinste sinnvolle Fassung:** verkaufen, verschenken, suchen, Chat, „Liefern lassen“ an jedem Artikel. Bezahlt wird direkt untereinander.
-**Nicht dabei:** Käuferschutz, Bezahlung über BringMove, Boosts, Versand.
+**Der Test startet nur, wenn** zweimal täglich jemand in die Konsole schaut, auch am Wochenende, und eine benannte Vertretung mit eigenem Zugang bereitsteht.
 
-| Aufgabe | Aufwand |
-|---|---|
-| Schalter für den Live-Betrieb, zuerst nur Darmstadt | S |
-| Alle Marktplatz-Seiten im heutigen Design durchgehen | M |
-| Knopf „Liefern lassen“ mit Richtwert direkt am Artikel | S |
-| Navigation nach Abschnitt 4 | M |
-| Hinweise zu Betrug und verbotenen Artikeln, Meldungen in der Konsole prüfen | S |
+**Er wird pausiert,** wenn ein roter Fall länger als einen Tag offen bleibt oder sich Betrugsfälle häufen.
 
-**Weiter erst, wenn:** 100 aktive Inserate in Darmstadt **und** mindestens jeder zehnte Transport aus dem Marktplatz kommt.
-**Datenbank:** voraussichtlich keine Änderung.
+## 6. Mitteilungen in der Android-App
 
-### Phase 3: wenige Gruppen
-**Kleinste sinnvolle Fassung:** zwei oder drei Gruppen, zum Beispiel „Zu verschenken Darmstadt“ und die TU Darmstadt, mit Fotos und je einem festen Admin.
-**Nicht dabei:** eigene Gruppen von Nutzern, private Nachrichten, Veranstaltungen.
+Mitteilungen sind in der Android-App möglich, und das meiste ist gebaut. Es fehlt vor allem die Einrichtung.
 
-| Aufgabe | Aufwand |
-|---|---|
-| Entwurf PR #217 prüfen und übernehmen | S |
-| Übrige Startgruppen ausblenden | S |
-| Knopf „Transport anfragen“ an Gesuchen und Geschenken | S |
-| Datenschutzerklärung ergänzen (Eigentümer, Anwalt) | – |
-
-**Weiter erst, wenn:** in zwei Gruppen über vier Wochen fast täglich jemand schreibt.
-**Datenbank:** die neuen Tabellen aus PR #217.
-
-### Phase 4: „In deiner Nähe“ und mehr Gemeinschaft
-
-| Aufgabe | Aufwand |
-|---|---|
-| Startseite mit Neuem nach Abschnitt 5 | M |
-| Blockieren von Personen, danach private Nachrichten | L |
-| Eigene Gruppen, zuerst nur nach Prüfung durch das Team | M |
-| Veranstaltungen in Gruppen | M |
-| „Auch im Marktplatz zeigen“ | S |
-
-**Datenbank:** neue Tabellen für Blockierungen, ausgeblendete Einträge, freiwillige Interessen und Veranstaltungen. Bestehende Tabellen bleiben unverändert.
-
-### Phase 5: Einnahmen ausbauen
-1. Abos für Geschäfte öffnen, sobald sie eigene Besucherzahlen sehen.
-2. Werbeplätze für Geschäfte in der Liste „In deiner Nähe“.
-3. Boosts für Private, erst mit einem echten Zahlungsanbieter.
-
-**Aufwand:** M. Die Funktionen gibt es größtenteils, offen sind Zahlung und Rechnungen.
-
-### Bewusst zurückgestellt
-- **Videos:** hohe Kosten für Speicher und Datenverkehr, schwer zu prüfen.
-- **Freie Beiträge und Personen folgen:** erst prüfen, wenn Phase 4 gut läuft.
-- **Selbst lernende Sortierung und KI:** kein Bedarf bei wenigen Beiträgen. KI bleibt außerdem an das Codewort des Eigentümers gebunden.
-- **Logistikpartner:** erst mit regelmäßigen Aufträgen von Geschäften.
-
-## 7. Technik
-
-| Frage | Empfehlung |
-|---|---|
-| Datenbank | SQLite reicht für Darmstadt. Wechsel erst bei mehreren Servern oder spürbar langsamen Antworten |
-| Fotos | bleiben auf dem Server. Vor Phase 3 Speicherplatz und Datensicherung prüfen |
-| Startseite | eine Schnittstelle, die vorhandene Tabellen liest. Kein zweites System für Beiträge |
-| Schalter | jeder neue Bereich startet ausgeschaltet und lässt sich ohne Datenverlust wieder ausschalten |
-| Migrationen | nur neue Tabellen am Ende der Liste, nichts Bestehendes ändern |
-| Neue Dienste | keine kostenpflichtigen Dienste in Phase 1 bis 4 geplant |
-
-## 8. Sicherheit, Recht und Datenschutz
-
-Diese Punkte ersetzen keine Rechtsberatung.
-
-- **Regeln für Plattformen (DSA):** Kleine Unternehmen sind von einem Teil der Zusatzpflichten ausgenommen ([Art. 19](https://dejure.org/gesetze/DSA/19.html)). Meldeweg und Kontaktstelle bleiben nach unserem Stand trotzdem Pflicht. [ANWALT] Genauer Umfang, auch für Werbung und Sortierung.
-- **Prüfung von Inhalten:** Es braucht jeden Tag jemanden, der Meldungen ansieht. Ohne diese Person keine Gruppen öffnen.
-- **Jugendschutz:** Gruppen sind heute ab 18 mit eigener Bestätigung. [ANWALT] Reicht das? Dies gilt besonders für „Familien“ und private Nachrichten.
-- **Fotos:** Nur eigene Bilder, keine fremden Personen ohne Zustimmung. Aufnahmeort wird beim Hochladen entfernt.
-- **Private Verkäufer und Händler:** klare Kennzeichnung, Pflichtangaben bei Händlern. [ANWALT]
-- **Meldepflicht für Einnahmen (PStTG):** Mit dem Marktplatz kommen Verkäufer dazu. [STEUERBERATER]
-- **Mitfahrten und bezahlte Hilfe in Gruppen:** [ANWALT] vor dem Öffnen.
-- **Datenschutzerklärung:** vor jeder Phase ergänzen, bevor der Bereich eingeschaltet wird.
-
-## 9. Größte Risiken
-
-| Risiko | Folge | Gegenmittel |
+| Technisch vorhanden | Noch nicht eingerichtet | Noch zu entwickeln |
 |---|---|---|
-| Zu viele Bereiche mit wenigen Nutzern | App wirkt leer | eine Phase nach der anderen, Bereiche erst mit Inhalt zeigen |
-| Transport gerät in den Hintergrund | der eigene Vorteil geht verloren | „Transport anfragen“ überall an erster Stelle |
-| Prüfung überfordert eine Person | Betrug, Streit, rechtliche Folgen | wenige Gruppen, feste Admins, Tagesgrenzen |
-| Wechselnde Gebührenmodelle | Misstrauen, Fehler in Texten | ein Modell festlegen, bevor wieder Geld fließt |
-| Mehrere Sitzungen bauen gleichzeitig | Widersprüche, doppelte Arbeit | ein Thema je Konto, offene PRs zuerst abschließen |
-| Kleinanzeigen mit Kurierlieferung | weniger kleine Aufträge | Schwerpunkt große Sachen und Geschäfte |
+| Abfrage der Erlaubnis | Firebase-Projekt für Android | Abmelden beendet Mitteilungen auf dem Handy |
+| Versand vom Server, auch dringend | Expo-Projekt mit Projekt-ID (`extra.eas.projectId` ist leer) | Einschalt-Hinweis und Status in der App, bisher nur im Browser |
+| Foto, Knöpfe und Öffnen der richtigen Seite | Firebase-Schlüssel bei Expo hinterlegt | Prüfung, ob Google die Mitteilung angenommen hat |
+| Entfernen ungültiger Geräte beim Versand | neue App-Datei mit diesen Angaben | Test auf echten Handys |
 
-## 10. Tests je Phase
+- **Play Store:** nicht nötig. Testpersonen müssen aber die neue App-Datei installieren.
+- **Kosten:** [Expo berechnet für den Versand nichts](https://docs.expo.dev/push-notifications/faq/). Firebase ist für Mitteilungen nach heutigem Stand kostenlos, das wird beim Einrichten geprüft. Anleitung: [Expo, Schlüssel für Android](https://docs.expo.dev/push-notifications/fcm-credentials/).
+- **Datenschutz:** Google und Expo müssen als Dienste in der Datenschutzerklärung stehen.
+- **Geheimnisse:** Der private Firebase-Schlüssel gehört nie ins Repo.
+- **Bis dahin:** Nutzer der Android-App bekommen ungelesene Meldungen gesammelt per E-Mail, höchstens alle drei Stunden. Für schnelle Absprachen reicht das nicht.
 
-- Servertests für Rechte: Wer darf lesen, schreiben, löschen, melden?
-- Klicktests für jeden neuen Ablauf, am Handy und in der Ansicht „Einfach & groß“.
-- Startseite: Reihenfolge, Kennzeichnung „Anzeige“, Ausblenden, gesperrte Konten, leerer Zustand.
-- Datenauskunft und Kontolöschung schließen jeden neuen Bereich ein.
-- Vor dem Öffnen: Test mit fünf bis zehn fremden Personen aus Darmstadt.
+**Empfehlung:** in Phase A einrichten. Keine Pflicht für den Teststart, die Browser-App bleibt als Übergang.
 
-## 11. Gestaltung
+## 7. Startseite „In deiner Nähe“
 
-- Farben, Logo und Symbole der heutigen App bleiben. Kein neues Design je Bereich.
-- Ruhige, helle Flächen, wenig Kästen, echte Fotos, gut lesbare Schrift.
-- Leere Bereiche erklären in einem Satz, was hier entsteht, und bieten eine Handlung an. Es gibt keine erfundenen Beiträge oder Zahlen.
-- Das in der Vision erwähnte Bild lag für diesen Entwurf nicht vor. Eine Gestaltung danach steht noch aus.
+| Schritt | Inhalt |
+|---|---|
+| Heute | Transport anfragen, laufende Aufträge |
+| Phase B | eine Reihe mit bis zu sechs neuen Artikeln |
+| Phase C | Neuigkeiten gefolgter Geschäfte, Beiträge aus eigenen Gruppen |
+| Phase E | gemeinsame Liste mit lokalen Empfehlungen und gekennzeichneter Werbung |
 
-## 12. Das muss der Eigentümer entscheiden
+Transport bleibt oben. Leere Reihen werden ausgeblendet. Die untere Leiste bleibt im Test unverändert. Die Liste liest aus den vorhandenen Bereichen, es entsteht kein zweites System für Beiträge.
 
-1. Gilt die Reihenfolge Transport → Marktplatz → Gruppen → „In deiner Nähe“?
-2. Kommen Gruppen vor oder nach den Shops? Die Roadmap nennt Gruppen bisher nicht.
-3. Welches Gebührenmodell gilt, wenn Gebühren zurückkommen?
-4. Darf „Aufträge“ in Phase 2 aus der unteren Leiste auf die Startseite wandern?
-5. Sind die Zielzahlen aus Abschnitt 6 passend?
-6. Wer prüft jeden Tag die Meldungen?
-7. Bleiben Videos vorerst weg?
+## 8. Warum Menschen wiederkommen
 
-Die Zielzahlen sind Vorschläge ohne eigene Erfahrungswerte. Nach den ersten vier Wochen echter Nutzung sollten sie angepasst werden.
+| Grund | Stand | Wann nötig |
+|---|---|---|
+| Treffer für gespeicherte Suchen | vorhanden | zum Marktplatz-Test |
+| Chat, Angebote, Auftragsstatus | vorhanden | zum Start |
+| Neuigkeiten gefolgter Geschäfte | vorhanden | mit den Geschäften |
+| Artikel teilen, zum Beispiel per WhatsApp | fehlt | zum Marktplatz-Test |
+| Antworten auf eigene Gruppenbeiträge | vorhanden | mit den Gruppen |
+| Zusammenfassung neuer Gruppenbeiträge, höchstens einmal am Tag | fehlt | später |
+| Lokale Empfehlungen | fehlt | später |
+
+Es gibt keine künstlichen Erinnerungen wie „Du warst lange nicht da“.
+
+## 9. Empfehlungsalgorithmus
+
+1. **Jetzt, feste Regeln:** eigener Umkreis, Neuestes zuerst, höchstens zwei Einträge nacheinander vom selben Absender, Ausgeblendetes bleibt weg. Unter jedem Eintrag steht, warum er erscheint.
+2. **Danach:** freiwillig gewählte Interessen, wenn täglich deutlich mehr Neues erscheint, als jemand ansehen kann.
+3. **Langfristig:** eigene Empfehlungen, sobald genug echte Nutzung vorliegt. Abschaltbar, erklärt und nach Prüfung des Datenschutzes.
+
+Keine KI und keine künstliche Personalisierung, solange echte Nutzungsdaten fehlen. Sensible Merkmale werden nie verwendet. Werbung ist immer gekennzeichnet und verändert die normale Reihenfolge nie.
+
+## 10. Gebühren
+
+**Es bleibt bei 0 € und Direktzahlung** (Beschluss vom 24.12.2026, `docs/DIREKT_BEZAHLEN.md`). Dieser Plan ändert daran nichts.
+
+Welches Modell später gilt, ist eine **offene Eigentümerentscheidung**. In den Dokumenten stehen zwei ältere Modelle: 8 % Aufschlag für den Kunden (17.12.2026) sowie 2,99 € plus 8 % Abzug beim Kurier (22.12.2026, im Code abgeschaltet). Der Plan bevorzugt keines davon.
+
+## 11. Abweichungen von bestehenden Dokumenten
+
+| Bestehend | Dieser Vorschlag | Folge |
+|---|---|---|
+| **Roadmap:** erst Transport startfähig, dann Marktplatz | kleiner Marktplatz-Test während der Transport-Vorbereitung | eigener Beschluss nötig |
+| **Roadmap:** Marktplatz mit echter Plattformzahlung und Händlern | Test nur privat und mit Direktzahlung | beides bleibt für später |
+| **Roadmap:** danach Shops, Dienstleistungen, KI | Gruppen kommen dazu, vor dem weiteren Ausbau | in der Reihenfolge bisher nicht vorgesehen |
+| **Gesamtplan:** Transport mit Mollie live, dann gemeinsames Fundament und Montage | Marktplatz und Gruppen vor Fundament und Montage | Reihenfolge weicht ab |
+| **Gesamtplan:** Läden erst in Phase 6 | Webseiten für Geschäfte sind schon live | durch den Beschluss vom 24.12.2026 entstanden |
+| **Gesamtplan:** Gruppen und Feed kommen nicht vor | beide sind Teil des Ziels | Ergänzung nötig |
+| **Gesamtplan:** 8 % Aufschlag | 0 €, später offen | im Gesamtplan steht noch der ältere Stand |
+| **Beschluss vom 21.12.2026:** Marktplatz vorerst aus | Öffnung nur für Testkonten | eigener Beschluss nötig |
+| **Gruppen-Beschluss vom 25.12.2026:** acht Startgruppen | ein bis zwei Gruppen | Auswahl nötig |
+
+**Unverändert:** Darmstadt als Pilot, Transport als Kern, KI erst nach dem Codewort des Eigentümers.
+
+## 12. Größte Risiken
+
+1. Die Moderation bleibt an einer Person hängen.
+2. Der Test wirkt leer oder findet keine Kuriere.
+3. Direktzahlung schützt nicht vor Betrug.
+4. Zu viele Baustellen laufen gleichzeitig.
+
+## 13. Offene Entscheidungen
+
+1. Wer vertritt den Eigentümer bei der Moderation?
+2. Wer wird zum Test eingeladen?
+3. Welche Gruppe kommt nach der Auswertung zuerst?
+4. Wer prüft Datenschutz und Regeln rechtlich?
+5. Bleiben Videos vorerst weg? Angenommen: ja.
+6. Welches Gebührenmodell gilt später?
+
+## 14. Empfehlung
+
+Zuerst die Vertretung klären. Danach die Sperre auf dem Server, die E-Mail bei Meldungen und die Android-Mitteilungen angehen, jedes mit eigener Freigabe.
