@@ -130,21 +130,22 @@ export function HeaderTitle({ title, sub, right }: { title: string; sub?: string
 }
 
 /* ---------- Buttons ---------- */
-export function Button({ label, onPress, kind = 'primary', disabled, loading, done, arrow, icon, small, style }: {
-  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; /** Geklappt: Der Ladekreis wird kurz zum Haken (useAction mit tick) */ done?: boolean; arrow?: boolean; icon?: IconName; small?: boolean; style?: StyleProp<ViewStyle>;
+export function Button({ label, onPress, kind = 'primary', disabled, why, loading, done, arrow, icon, small, style }: {
+  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; /** Was noch fehlt: steht über dem Knopf, solange er grau ist */ why?: string | null; loading?: boolean; /** Geklappt: Der Ladekreis wird kurz zum Haken (useAction mit tick) */ done?: boolean; arrow?: boolean; icon?: IconName; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const { C, st, neo } = useKit();
   const off = disabled || kind === 'grey';
   // Neues Design (21.12.2026): Hauptknopf Blau mit weißer Schrift; zweiter Knopf hellblau wie in der Community
   const bg = off ? (neo && kind !== 'grey' ? '#AFC0EE' : C.grey) : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? (neo ? C.soft : '#fff') : 'transparent';
   const fg = off ? '#fff' : kind === 'outline' ? (neo ? C.blue : C.navy) : kind === 'link' ? C.blue : '#fff';
-  return (
+  const button = (
     <Pressable disabled={off || loading || done} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? 'Erledigt' : undefined} accessibilityState={{ disabled: !!off }}
       style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
         kind === 'outline' && !off && (neo ? pressed && { opacity: 0.8 } : { borderWidth: 1, borderColor: C.lineStrong }), kind === 'link' && { minHeight: 40 }, style]}>
       {done ? <Pop on start><Icon name="check" size={24} color={fg} strokeWidth={3} /></Pop> : loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>
   );
+  return disabled && why && !loading && !done ? <View style={{ gap: 6 }}><T size={13.5} color={C.muted} center>{why}</T>{button}</View> : button;
 }
 export function LinkBtn({ label, onPress, color: own, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
   const kit = useKit(), color = own ?? kit.C.blue;

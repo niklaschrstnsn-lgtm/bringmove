@@ -14,6 +14,6 @@ export default function Password() {
     <T size={13} color={C.muted}>Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen. Andere Geräte werden danach abgemeldet.</T>
     <LinkBtn label="Aktuelles Passwort vergessen?" size={14} onPress={() => router.push('/forgot')} />
     <ErrorText>{error}</ErrorText>
-    <Button label="Passwort speichern" disabled={!a || !b || c !== b} loading={busy} onPress={async () => { if (await run(() => post('/me/password', { current: a, next: b }), { title: 'Passwort geändert' })) router.back(); }} />
+    <Button label="Passwort speichern" why={!a ? 'Gib zuerst dein altes Passwort ein.' : !b ? 'Gib dein neues Passwort ein.' : 'Die neuen Passwörter sind noch nicht gleich.'} disabled={!a || !b || c !== b} loading={busy} onPress={async () => { if (await run(() => post('/me/password', { current: a, next: b }), { title: 'Passwort geändert' })) router.back(); }} />
   </Screen>;
 }

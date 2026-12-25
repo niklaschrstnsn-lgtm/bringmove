@@ -16,6 +16,7 @@ import { DRIVER_REASONS } from '@/lib/reasons';
 import { withAgreed } from '@/components/CarryPledge';
 import { ArrivePickup } from '@/components/ArrivePickup';
 import { CustomerCard } from '@/components/CustomerCard';
+import { SlideButton } from '@/components/Confirm';
 
 export default function Ride() {
   const { me } = useSession();
@@ -65,7 +66,7 @@ export default function Ride() {
           <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: C.line }}><Icon name="truck" size={24} color={C.blue} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Lieferung</T><T>{r.drop.district}</T><T size={13} color={C.muted}>Die vollständige Lieferadresse siehst du nach bestätigter Abholung.</T></View></View>
         </Card>
         {r.status === 'confirmed' && !today && <Info tone="grey">{`Die Abholung ist für ${r.window.label} vereinbart. Früher nur nach Rückfrage beim Kunden im Chat – er wird benachrichtigt, sobald du „Ich bin am Abholort“ tippst.`}</Info>}
-        {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><ArrivePickup order={r} kind="outline" onDone={() => router.push(`/driver/pickup/${r.id}`)} /></>
+        {r.status === 'confirmed' ? <><Button label="Navigation starten" onPress={() => router.push(`/driver/nav/${r.id}`)} /><ArrivePickup order={r} onDone={() => router.push(`/driver/pickup/${r.id}`)} /></>
           : <Button label="Abholung bestätigen" kind={r.issue && !r.issue.resolved ? 'outline' : 'primary'} onPress={() => router.push(`/driver/pickup/${r.id}`)} />}
         <CustomerCard orderId={r.id} />
         {payInfo}{chat}{actions}
@@ -79,10 +80,10 @@ export default function Ride() {
         {payInfo}{chat}
         <Soft style={{ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 }}><IconFill name="pin" size={26} /><T size={14} style={{ flex: 1 }}><T w="bold" size={14}>Am Lieferort:</T>{'\n'}Lass dir den {r.deliveryCodeLength ?? 4}-stelligen Übergabe-Code geben und mache die Pflichtfotos.</T>
           <View style={{ width: 90, height: 70, borderRadius: 16, overflow: 'hidden' }}><MapSvg progress={1} car={false} seed={3} height={70} /></View></Soft>
-        {r.status === 'in_transit' && <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/arrive-dropoff`))) router.push(`/driver/drop/${r.id}`); }} />}
+        {r.status === 'in_transit' && <SlideButton label="Ich bin am Lieferort" loading={busy} onConfirm={async () => { if (await run(() => post(`/orders/${r.id}/arrive-dropoff`))) router.push(`/driver/drop/${r.id}`); }} />}
         {actions}
       </>}
-      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Lieferfahrt stornieren?" actions={<><Button label="Lieferfahrt stornieren" kind="danger" disabled={!reason} loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Lieferfahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); setReason(null); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
+      <Sheet visible={cancel} onClose={() => setCancel(false)} title="Lieferfahrt stornieren?" actions={<><Button label="Lieferfahrt stornieren" kind="danger" why="Wähle zuerst einen Grund." disabled={!reason} loading={busy} onPress={async () => { if (await run(() => post(`/orders/${r.id}/driver-cancel`, { reason }), { title: 'Lieferfahrt storniert', text: 'Der Kunde wurde informiert.' })) { setCancel(false); setReason(null); router.dismissTo('/driver'); } }} /><Button label="Abbrechen" kind="link" onPress={() => setCancel(false)} /></>}>
         <T>Die Anfrage wird für den Kunden wieder geöffnet, und er kann ein anderes Angebot wählen.</T>
         <View style={{ marginTop: 4 }}><T w="semibold" color={C.navy}>Bitte wähle einen Grund</T><T size={13.5} color={C.muted}>Der Kunde und unser Team sehen ihn.</T></View>
         <View accessibilityRole="radiogroup">{DRIVER_REASONS.map(x => <Radio key={x.key} label={x.label} on={reason === x.key} onPress={() => setReason(x.key)} />)}</View>

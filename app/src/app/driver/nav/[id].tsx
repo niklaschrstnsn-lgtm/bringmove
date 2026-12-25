@@ -8,6 +8,7 @@ import { LiveShareCard } from '@/components/LiveShare';
 import { C } from '@/lib/theme';
 import { useAction, useOrder } from '@/lib/hooks';
 import { get, post, type Track } from '@/lib/api';
+import { SlideButton } from '@/components/Confirm';
 
 /** Navigation: öffnet die Karten-App mit der Zieladresse; danach „Ich bin da“ */
 export default function Nav() {
@@ -30,7 +31,7 @@ export default function Nav() {
         <T size={13} color={C.muted}>{toDrop ? 'Lieferung' : 'Abholung'}</T><T w="bold" size={18} color={C.navy}>{a.street}</T><T color={C.muted}>{a.zip} {a.district}</T>
         {t.data?.remainingMin != null && <T w="semibold" color={C.blue}>ca. {t.data.remainingMin} Min.{t.data.remainingKm != null ? ` · ${String(t.data.remainingKm).replace('.', ',')} km` : ''}{t.data.etaSource === 'estimate' ? ' (geschätzt)' : ''}</T>}
         <Button label="In Karten-App öffnen" onPress={open} />
-        {toDrop ? <Button label="Ich bin am Lieferort" kind="outline" loading={busy} onPress={arrive} /> : <ArrivePickup order={o} kind="outline" onDone={() => router.replace(`/driver/pickup/${id}`)} />}
+        {toDrop ? <SlideButton label="Ich bin am Lieferort" loading={busy} onConfirm={() => void arrive()} /> : <ArrivePickup order={o} onDone={() => router.replace(`/driver/pickup/${id}`)} />}
       </Card></View>
       <View style={{ paddingHorizontal: 20, paddingTop: 14 }}><LiveShareCard o={o} /></View>
     </Screen>

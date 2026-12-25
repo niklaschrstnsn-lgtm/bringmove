@@ -1,6 +1,6 @@
 /* Mehrere Gegenstände in einem Transport: Liste in der Anfrage, Anzeige für Kunde und Fahrer, Abhaken bei der Abholung */
 import { test, expect, type Page } from '@playwright/test';
-import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, consentWithdrawal, pickSlot, publish, goOnline } from './helpers';
+import { open, back, register, verifyCustomer, onboardDriver, login, logout, email, watchErrors, btn, fill, tap, withPhoto, consentWithdrawal, pickSlot, publish, goOnline, arrive } from './helpers';
 
 async function readCode(page: Page, near: string, digits = 6) {
   await expect(page.getByText(near).filter({ visible: true }).first()).toBeVisible();
@@ -92,7 +92,7 @@ test('Kunde fragt Sessel, 3 Stühle und 2 Kartons in einem Transport an; Fahrer 
   await login(page, fahrer);
   await page.getByText('Lieferfahrt', { exact: true }).last().click();
   await expect(page.getByText('Gegenstände (6 Teile)').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Ich bin am Abholort').click();
+  await arrive(page, 'Ich bin am Abholort');
   await btn(page, 'Ja, ich bin schon da').click(); // Termin ist erst morgen // öffnet direkt die Bestätigung
   await expect(page.getByText('Alle 6 Teile eingeladen?').filter({ visible: true })).toBeVisible();
   await page.getByLabel('6-stelliger Code').last().fill(code);

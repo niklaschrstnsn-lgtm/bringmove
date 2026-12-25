@@ -36,7 +36,7 @@ function List() {
     <Sheet visible={why} onClose={() => setWhy(false)} title="So sortieren wir" actions={<Button label="Verstanden" onPress={() => setWhy(false)} />}>
       {WHY.map(([k, v]) => <View key={k}><T w="semibold" color={C.navy}>{k}</T><T color={C.navySoft}>{v}</T></View>)}
       <T color={C.navySoft}>Niemand kann sich hier einen besseren Platz kaufen. Deine Nachrichten und Aufträge fließen nicht ein. Mit „Neueste zuerst“ siehst du alles nur nach der Zeit.</T></Sheet>
-    <Sheet visible={where} onClose={() => setWhere(false)} title="Dein Ort" actions={<><Button label="Übernehmen" disabled={!zipOk(draft)} onPress={() => take(draft)} />{!!zip && <Button label="Ohne Ort" kind="link" onPress={() => take('')} />}</>}>
+    <Sheet visible={where} onClose={() => setWhere(false)} title="Dein Ort" actions={<><Button label="Übernehmen" why="Gib eine gültige Postleitzahl ein." disabled={!zipOk(draft)} onPress={() => take(draft)} />{!!zip && <Button label="Ohne Ort" kind="link" onPress={() => take('')} />}</>}>
       <ZipField label="Postleitzahl" value={draft} onChange={setDraft} mode="any" /><T size={14} color={C.muted}>Der Ort bleibt auf diesem Gerät gespeichert und gilt auch für den Marktplatz.</T></Sheet>
   </>;
 }

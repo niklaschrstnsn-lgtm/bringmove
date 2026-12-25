@@ -1,10 +1,10 @@
 /* Abholcode, den der Kunde selbst an den Verkäufer gibt (Verkäufer ohne Handynummer oder neuer Code vom Support).
  * Solange er nicht verschickt ist, steht er als nächste Aufgabe ganz oben im Auftrag und auf der Startseite.
  * „Verschickt“ merkt sich nur dieses Gerät; der Server weiß davon nichts. */
-import { Share } from 'react-native';
+import { Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, CodeShow, LinkBtn, T, Task } from './ui';
+import { Button, Card, CodeShow, LinkBtn, T, Task, CopyBtn } from './ui';
 import { C, easy } from '@/lib/theme';
 import { storage, type Order } from '@/lib/api';
 import { queryClient, useSession } from '@/lib/session';
@@ -48,14 +48,16 @@ function useEasyWords(o: Order) {
     : { own, title: 'Abholcode weitergeben', text: `Geben Sie diesen Code der Person, bei der abgeholt wird. Sie nennt ihn ${who} bei der Übergabe.` };
 }
 
+const CopyCode = ({ code }: { code: string }) => { const { showToast } = useSession(); return <View style={{ alignItems: 'center' }}><CopyBtn text={code} label="Code kopieren" what="Abholcode" onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Dein Abholcode: ${code}` })} /></View>; };
+
 /** Oben im Auftrag */
 export function PickupCodeTask({ o }: { o: Order }) {
   const share = useShareCode(o), own = useEasyWords(o);
-  if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
+  if (own) return <Task icon="lock" title={own.title} text={own.text}><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{own.own ? <Button label="Verstanden" onPress={() => { void remember(o); }} /> : <><Button label="Code verschicken" onPress={share} /><LinkBtn label="Schon weitergegeben" onPress={() => { void remember(o); }} /></>}</Task>;
   return (
     <Task icon="send" title="Abholcode an den Verkäufer schicken" text={`Schick ihm den Code zum Beispiel im Kleinanzeigen-Chat. Er nennt ihn ${firstName(o.driver!.name)} bei der Übergabe.`}>
       <T w="semibold" size={14} color={C.navySoft} center style={{ marginTop: 6 }}>Abholcode für den Verkäufer</T>
-      <CodeShow code={o.pickupCode!} />
+      <CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />
       <Button label="Code an Verkäufer schicken" onPress={share} />
       <LinkBtn label="Schon verschickt" onPress={() => { void remember(o); }} />
     </Task>
@@ -74,10 +76,10 @@ export function PickupCodeReminder({ o }: { o: Order }) {
 /** Weiter unten im Auftrag: per SMS verschickt oder vom Kunden schon weitergegeben */
 export function PickupCodeCard({ o }: { o: Order }) {
   const share = useShareCode(o), driver = firstName(o.driver!.name), own = useEasyWords(o);
-  if (own) return <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode</T><CodeShow code={o.pickupCode!} />{o.pickup.codeVia === 'customer' ? <><T size={13.5}>{own.text}</T>{!own.own && <Button label="Code noch einmal verschicken" kind="outline" onPress={share} />}</>
+  if (own) return <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode</T><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{o.pickup.codeVia === 'customer' ? <><T size={13.5}>{own.text}</T>{!own.own && <Button label="Code noch einmal verschicken" kind="outline" onPress={share} />}</>
     : <T size={13.5}>{`Per SMS an ${o.pickup.sellerName || 'die Person vor Ort'} gesendet. ${driver} braucht ihn bei der Abholung.`}</T>}</Card>;
   return (
-    <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode!} />{o.pickup.codeVia === 'customer'
+    <Card padded style={{ gap: 4 }}><T w="bold" size={16} color={C.navy}>Abholcode für den Verkäufer</T><CodeShow code={o.pickupCode!} /><CopyCode code={o.pickupCode!} />{o.pickup.codeVia === 'customer'
       ? <><T size={13.5}>Der Verkäufer braucht diesen Code. Er nennt ihn {driver} bei der Übergabe.</T><Button label="Code noch einmal schicken" kind="outline" onPress={share} /></>
       : <T size={13} color={C.muted}>Per SMS an {o.pickup.sellerName || 'den Verkäufer'} gesendet. {driver} braucht ihn bei der Abholung.</T>}</Card>
   );

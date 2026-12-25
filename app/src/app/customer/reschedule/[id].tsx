@@ -20,7 +20,7 @@ export default function Reschedule() {
   const pickup = o.issue?.stage === 'pickup';
   const save = async () => { if (await run(() => post(`/orders/${id}/reschedule`, { date: dayToDate(day), slot }), { title: 'Neuer Termin vereinbart', text: 'Der Kurier ist informiert.' })) router.back(); };
   return (
-    <Screen header={<HeaderSub title="Neuer Termin" />} footer={<Button label="Termin bestätigen" disabled={!slots.includes(slot)} loading={busy} onPress={save} />}>
+    <Screen header={<HeaderSub title="Neuer Termin" />} footer={<Button label="Termin bestätigen" why="Wähle zuerst ein Zeitfenster." disabled={!slots.includes(slot)} loading={busy} onPress={save} />}>
       <T w="bold" size={22} color={C.navy}>{pickup ? 'Wann kann abgeholt werden?' : 'Wann bist du zu Hause?'}</T>
       {o.issue && <Info icon="alert">{`${o.issue.label}${o.issue.note ? ` – ${o.issue.note}` : ''}`}</Info>}
       <DayPicker value={day} free={d => !!availableSlots(dayToDate(d)).length} onChange={d => { setDay(d); setSlot(''); }} />

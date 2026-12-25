@@ -19,3 +19,30 @@ test('Haken im Knopf beim Speichern', async ({ page }) => {
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click(); await btn(page, 'Konto und Einstellungen').click(); await btn(page, /Über mich/).click(); await page.getByRole('textbox').filter({ visible: true }).last().fill('Ich mag Möbel.'); await btn(page, 'Speichern').click();
   await expect(btn(page, 'Erledigt')).toBeVisible(); await expect(page.getByText('Gespeichert').last()).toBeVisible();
 });
+const shot = async (page: Page, name: string) => { if (process.env.KNOPF_SHOTS) await page.screenshot({ path: `${process.env.KNOPF_SHOTS}/${name}.png` }); };
+const toDelete = async (page: Page) => { await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click(); await btn(page, 'Konto und Einstellungen').click(); await btn(page, 'Konto löschen').click(); await expect(page.getByText('Konto endgültig löschen?').last()).toBeVisible(); await page.waitForTimeout(400); };
+test('Konto löschen: nur gedrückt halten, kurzes Antippen löscht nicht', async ({ page }) => {
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Kai', last: 'Kunde', email: email('bk') }); await toDelete(page);
+  await btn(page, 'Konto löschen').click(); await page.waitForTimeout(600);
+  await expect(page.getByText('Konto endgültig löschen?').last()).toBeVisible(); await expect(btn(page, 'Ohne Halten bestätigen')).toBeVisible(); // zweiter Weg
+  const b = (await btn(page, 'Konto löschen').boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(650); await shot(page, 'halten');
+  await expect(page.getByText('Konto endgültig löschen?').last()).toBeVisible(); await page.waitForTimeout(900); await page.mouse.up();
+  await expect(btn(page, 'Konto erstellen')).toBeVisible();
+});
+test('Konto löschen bei „Bewegung reduzieren“: normaler Knopf', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page, { contact: false }); await register(page, 'customer', { first: 'Kai', last: 'Kunde', email: email('br') }); await toDelete(page);
+  await expect(page.getByText('Zum Bestätigen gedrückt halten')).toHaveCount(0); await btn(page, 'Konto löschen').click(); await expect(btn(page, 'Konto erstellen')).toBeVisible();
+});
+for (const reduced of [false, true]) test(`Gruppe öffnen: ${reduced ? 'ohne Bewegung bei „Bewegung reduzieren“' : 'Karte wächst zur Seite und verschwindet wieder'}`, async ({ page }) => {
+  if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Kai', last: 'Kunde', email: email('bg' + reduced) });
+  await page.getByRole('tab', { name: 'Community' }).filter({ visible: true }).last().click(); await btn(page, 'Alle Gruppen ansehen').click(); await expect(btn(page, 'Gruppe Bessungen')).toBeVisible();
+  await page.evaluate(() => { const w = globalThis as any; w.__grew = 0; new MutationObserver(() => { if (document.querySelector('[data-testid="waechst"]')) w.__grew = 1; }).observe(document.body, { childList: true, subtree: true }); });
+  await btn(page, 'Gruppe Bessungen').click(); await expect(page.getByText('Nur für Mitglieder').filter({ visible: true }).last()).toBeVisible();
+  await expect(page.getByTestId('waechst')).toHaveCount(0); expect(await page.evaluate(() => (globalThis as any).__grew)).toBe(reduced ? 0 : 1);
+});
+test('Grauer Knopf sagt, was fehlt', async ({ page }) => {
+  await open(page, { contact: false }); await register(page, 'customer', { first: 'Kai', last: 'Kunde', email: email('bw2') });
+  await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click(); await btn(page, 'Konto und Einstellungen').click(); await page.getByRole('button', { name: 'Passwort', exact: true }).filter({ visible: true }).last().click();
+  await expect(page.getByText('Gib zuerst dein altes Passwort ein.')).toBeVisible(); await expect(btn(page, 'Passwort speichern')).toBeDisabled(); if (process.env.KNOPF_SHOTS) await page.waitForTimeout(3500); await shot(page, 'grund');
+});

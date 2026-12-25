@@ -13,6 +13,7 @@ import { pickAndUpload, useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { dmy } from '@/lib/format';
 import { type Hours, type MyShop, type ShopArticle } from '@/lib/shops';
+import { HoldButton } from '@/components/Confirm';
 
 type Pic = { id: string | null; url: string | null };
 /** Foto wählen; Fehler zeigt die Seite */
@@ -47,9 +48,9 @@ export function ProfileForm({ d, onCreated }: { d: MyShop; onCreated?: () => voi
     {!['food', 'bakery'].includes(f.category) && <Check on={f.delivery} onPress={() => setF({ ...f, delivery: !f.delivery })} label="Kunden dürfen Gekauftes von einem Kurier bei mir abholen lassen" />}
     <Check on={f.published} onPress={() => setF({ ...f, published: !f.published })} label="Laden anzeigen" />
     {!ask && <ErrorText>{error}</ErrorText>}
-    <Button label={s ? 'Speichern' : 'Laden anlegen'} loading={busy} disabled={!f.category || f.name.trim().length < 2} onPress={save} />
+    <Button label={s ? 'Speichern' : 'Laden anlegen'} loading={busy} why={f.name.trim().length < 2 ? 'Gib deinem Laden einen Namen.' : 'Wähle noch eine Kategorie.'} disabled={!f.category || f.name.trim().length < 2} onPress={save} />
     {s && <LinkBtn label="Laden löschen" size={14} color={C.muted} onPress={() => { setError(null); setAsk(true); }} />}
-    <Sheet visible={ask} onClose={() => { setError(null); setAsk(false); }} title="Laden löschen?" actions={<><Button label="Endgültig löschen" kind="danger" loading={busy} onPress={remove} /><Button label="Behalten" kind="outline" onPress={() => { setError(null); setAsk(false); }} /></>}>
+    <Sheet visible={ask} onClose={() => { setError(null); setAsk(false); }} title="Laden löschen?" actions={<><HoldButton label="Endgültig löschen" loading={busy} onConfirm={remove} /><Button label="Behalten" kind="outline" onPress={() => { setError(null); setAsk(false); }} /></>}>
       <T>Profil, Artikel, Neuigkeiten, Follower und Bewertungen werden gelöscht. Das lässt sich nicht rückgängig machen.</T>
       <T color={C.muted}>Willst du nur eine Pause? Dann schalte oben „Laden anzeigen“ aus.</T>
       <ErrorText>{error}</ErrorText>
@@ -75,7 +76,7 @@ export function Articles({ d }: { d: MyShop }) {
     </Pressable>)}</View> : <Empty icon="tag" title="Noch keine Artikel" text="Zeig, was es bei dir gibt. Ein Foto, ein Name und ein Preis reichen." />}
     {full ? <><T size={13.5} color={C.muted}>Mehr Platz gibt es, wenn du einen Artikel pausierst oder löschst.</T>{d.extras?.plan.plan !== 'business' && d.owner && <Left><LinkBtn label="Abos ansehen" size={14.5} onPress={() => router.push('/shops/plan' as any)} /></Left>}</> : <Button label="Artikel hinzufügen" icon="plus" onPress={() => open('new')} />}
     {d.limits.import && <LinkBtn label="Artikelliste hochladen" icon="doc" size={14.5} onPress={() => router.push('/shops/more/import' as any)} />}
-    <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'Neuer Artikel' : 'Artikel bearbeiten'} actions={<><Button label="Artikel speichern" loading={busy} disabled={f.name.trim().length < 2} onPress={save} />{edit && edit !== 'new' && <Button label={edit.paused ? 'Wieder anzeigen' : 'Pausieren'} kind="outline" onPress={() => pause(edit)} />}{edit !== 'new' && <Button label="Artikel löschen" kind="link" onPress={remove} />}</>}>
+    <Sheet visible={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? 'Neuer Artikel' : 'Artikel bearbeiten'} actions={<><Button label="Artikel speichern" loading={busy} why="Gib dem Artikel einen Namen." disabled={f.name.trim().length < 2} onPress={save} />{edit && edit !== 'new' && <Button label={edit.paused ? 'Wieder anzeigen' : 'Pausieren'} kind="outline" onPress={() => pause(edit)} />}{edit !== 'new' && <Button label="Artikel löschen" kind="link" onPress={remove} />}</>}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><Thumb uri={pic.url} size={84} /><LinkBtn label={pic.url ? 'Foto ändern' : 'Foto hinzufügen'} icon="camera" size={15} onPress={() => pick(setPic, true)} /></View>
       <Field label="Name" value={f.name} onChangeText={name => setF({ ...f, name })} />
       <Field label="Preis (leer = auf Anfrage)" value={f.price} onChangeText={price => setF({ ...f, price })} keyboardType="decimal-pad" suffix="€" />
@@ -99,7 +100,7 @@ export function News({ d }: { d: MyShop }) {
     {pic.url && <Image source={{ uri: pic.url }} style={{ width: '100%', height: 160, borderRadius: R.field }} resizeMode="cover" />}
     <Left><LinkBtn label={pic.url ? 'Foto ändern' : 'Foto hinzufügen'} icon="camera" size={15} onPress={() => pick(setPic)} /></Left>
     <ErrorText>{error}</ErrorText>
-    <Button label="Veröffentlichen" loading={busy} disabled={!d.visible || !d.postsLeft || text.trim().length < 5} onPress={send} />
+    <Button label="Veröffentlichen" loading={busy} why={!d.visible ? 'Dein Laden ist gerade nicht sichtbar.' : !d.postsLeft ? 'Du hast gerade keine Neuigkeiten mehr frei.' : 'Schreib mindestens 5 Zeichen.'} disabled={!d.visible || !d.postsLeft || text.trim().length < 5} onPress={send} />
     <T size={13} color={C.muted}>{d.visible ? `Noch ${d.postsLeft} von ${d.limits.postsPer30Days} in 30 Tagen.` : 'Geht, sobald dein Laden sichtbar ist.'}</T>
     {s.posts.map(p => <View key={p.id} style={{ gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: C.line }}><T size={13} color={C.muted}>{dmy(p.at)}</T><T>{p.text}</T>
       <Left><LinkBtn label="Löschen" size={14} color={C.muted} onPress={() => void run(() => del(`/shop/posts/${p.id}`), { title: 'Neuigkeit gelöscht' })} /></Left></View>)}
