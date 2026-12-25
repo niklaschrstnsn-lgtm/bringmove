@@ -201,6 +201,38 @@ Für die App fehlen nach Code-Stand folgende Abschnitte – **bitte nicht „Str
 | Speicherdauer | Konto bis Löschung; Aufträge/Belege nach HGB/AO (6/10 Jahre) | — |
 | Gerätespeicher | Anmeldung, Entwürfe, Einstellungen im Browser-Speicher (technisch notwendig, § 25 Abs. 2 TDDDG) | — |
 
+### Community: Gruppen, Beiträge und private Nachrichten (Entwurf, 25.12.2026)
+
+> **Nicht veröffentlicht, anwaltlich zu prüfen.** Der Text gehört als eigener Abschnitt „Community“ hinter Abschnitt 6 in
+> `website/src/pages/datenschutz/app/index.html` – erst, wenn `GROUPS=on` gesetzt wird. Code-Stand: `docs/GRUPPEN.md`.
+
+**Community**
+
+Die Community ist freiwillig. Du kannst BringMove auch ohne sie nutzen. Sie ist ab 18 Jahren; das bestätigst du einmal, und wir speichern, wann.
+
+**Gruppen und Beiträge:** Wir speichern, in welchen Gruppen du bist, deine Beiträge mit Art, Titel, Text, Fotos, Kategorie und Ort, deine Antworten und deine „Gefällt mir“. Trittst du einer Gruppe für einen Ort oder eine Hochschule bei, sehen die anderen Mitglieder, dass du dabei bist. Beim Ort wählst du aus einer Liste. Lässt du ihn von deinem Gerät bestimmen, bleibt die genaue Position auf dem Gerät.
+
+**Wer sieht was:** Beiträge, Antworten und Mitglieder einer Gruppe sehen nur ihre Mitglieder, mit Vornamen, abgekürztem Nachnamen und Profilbild. Schaltest du „In meiner Nähe anzeigen“ ein, sehen den Beitrag alle, die die Community nutzen. Fotos liegen unter einer langen, nicht erratbaren Adresse: Wer sie kennt, kann das Foto öffnen. Bei „Gefällt mir“ zeigen wir nur die Zahl.
+
+**Admins:** Admins einer Gruppe sind andere Nutzer. Sie sehen Beitrittsanfragen, können Beiträge löschen und Mitglieder entfernen.
+
+**Private Nachrichten:** Nachrichten und Fotos sehen nur die zwei Beteiligten. Dazu speichern wir, ob eine Nachricht gelesen wurde. Ein automatischer Filter hält Bankdaten und Links zurück, vor der ersten Antwort auch Kontaktdaten, Adressen und Fotos. „Online“ heißt, dass du in den letzten drei Minuten aktiv warst. Das kannst du in den Einstellungen ausschalten. Gib keine Daten anderer Menschen ohne deren Einverständnis weiter.
+
+**Blockieren und Melden:** Wir speichern, wen du blockiert hast. Die Person erfährt es nicht von uns. Meldest du einen Beitrag, sieht unser Team seinen Text. Meldest du eine Person im Chat, sieht unser Team ihre letzten zehn Nachrichten aus dieser Unterhaltung. Sonst liest unser Team private Nachrichten nicht, außer bei konkretem Verdacht auf Missbrauch.
+
+**Speicherdauer:** Beiträge löschen wir 90 Tage nach der letzten Antwort, private Unterhaltungen 180 Tage nach der letzten Nachricht. Mit deinem Konto löschen wir deine Mitgliedschaften, Beiträge, Antworten, „Gefällt mir“, Blockierungen und privaten Unterhaltungen. Meldungen bewahren wir auf, solange wir sie als Nachweis brauchen.
+
+**Rechtsgrundlagen (Vorschlag):** Nutzungsvertrag (Art. 6 Abs. 1 lit. b DSGVO); für Filter, Blockieren, Meldungen und „Online“ unser berechtigtes Interesse an einer sicheren Community (Art. 6 Abs. 1 lit. f DSGVO).
+
+**Fragen an den Anwalt dazu:**
+1. Gruppen einer Hochschule oder freie Texte können Hinweise auf besondere Daten geben (Gesundheit, Religion, Herkunft; Art. 9 DSGVO). Reicht ein Hinweis beim Schreiben?
+2. Genügt für „Online“ und „gelesen“ das berechtigte Interesse, oder braucht es eine Einwilligung?
+3. Wie lange dürfen Meldungen samt Text aufbewahrt werden? Im Code gibt es dafür noch keine feste Frist.
+4. Reicht die eigene Bestätigung „mindestens 18 Jahre“?
+5. Welche Pflichten aus dem Digital Services Act gelten (Meldeweg, Begründung bei Löschung, Kontaktstelle), und gilt die Ausnahme für Kleinstunternehmen?
+6. „Fahrt teilen“: Ab wann wird aus einer Mitfahrgelegenheit gegen Geld eine genehmigungspflichtige Beförderung?
+7. In welchem Verhältnis stehen ehrenamtliche Admins zu BringMove, wenn sie Beitrittsanfragen und Beiträge sehen?
+
 **Cookie-/Einwilligungsbanner:**
 - **App:** setzt keine Analyse- oder Werbe-Tracker ein. Browser-Speicher nur für technisch Notwendiges → kein Banner nötig.
   ⚠ Offen: Das Google-Anmeldeskript (`accounts.google.com/gsi`) wird beim Öffnen von Login/Registrierung geladen,

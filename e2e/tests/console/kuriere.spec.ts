@@ -1,4 +1,4 @@
-/* Konsole: Liste aller Kuriere mit Online-Stand, aus dem Menü und über „Fahrer online“ im Cockpit */
+/* Konsole: Liste aller Kuriere mit Online-Stand, aus dem Menü und über „Kuriere online“ im Cockpit */
 import { test, expect } from '@playwright/test';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
@@ -25,9 +25,9 @@ test('Kuriere: Liste, nur online, Suche und Sprung ins Konto', async ({ page, re
   await row.click();
   await expect(page.getByRole('link', { name: '← Alle Nutzer' })).toBeVisible();
 
-  // Cockpit: „Fahrer online“ öffnet die Liste gleich gefiltert
+  // Cockpit: „Kuriere online“ öffnet die Liste gleich gefiltert
   await page.goto('/console/#/cockpit');
-  await page.getByRole('link', { name: /Fahrer online/ }).first().click();
+  await page.getByRole('link', { name: /Kuriere online/ }).first().click();
   await expect(page.getByRole('heading', { name: 'Kuriere' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nur online' })).toHaveAttribute('aria-pressed', 'true');
 });
