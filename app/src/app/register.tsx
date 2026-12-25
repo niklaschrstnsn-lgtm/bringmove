@@ -146,6 +146,9 @@ export default function Register() {
     company && f.companyName.trim().length < 2 && 'Firmenname', company && !f.legalForm && 'Rechtsform', nameBad(f.firstName) && 'Vorname', nameBad(f.lastName) && 'Nachname', phoneBad && 'gültige Telefonnummer',
     !gs && !f.email.trim() && 'E-Mail', !gs && emailBad && 'gültige E-Mail-Adresse', !gs && !f.password && 'Passwort', !gs && pwBad && 'sicheres Passwort', !gs && !!f.password && !pwBad && f.password2 !== f.password && 'Passwort-Bestätigung', !terms && (termsLive ? 'Zustimmung zu AGB und Datenschutz' : 'Zustimmung zum Datenschutz-Hinweis'), beta && !betaCode.trim() && 'Einladungscode',
   ].filter(Boolean) as string[];
+  // Leere Telefonnummer nur nennen, nicht hier sperren: Pflicht prüft der Server (einzelne Konten sind ausgenommen)
+  const noNumber = !f.phone.trim() && (gate || kind !== 'customer'), at = missing.findIndex(m => /Passwort|Zustimmung|Einladungscode/.test(m));
+  const shown = noNumber && missing.length ? (at < 0 ? [...missing, 'Telefonnummer'] : [...missing.slice(0, at), 'Telefonnummer', ...missing.slice(at)]) : missing;
   const [tried, setTried] = useState(false);
   const [errorTick, setErrorTick] = useState(0);
   const [why, setWhy] = useState(false);
@@ -226,7 +229,7 @@ export default function Register() {
       error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
     <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
       hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
-      error={tried && phoneBad ? 'Bitte gib eine gültige Handynummer ein, z. B. 0151 23456789.' : (noPhone || (tried && kind !== 'customer')) && !f.phone.trim() ? 'Bitte gib deine Handynummer an.' : undefined} />
+      error={tried && phoneBad ? 'Bitte gib eine gültige Handynummer ein, z. B. 0151 23456789.' : (noPhone && !f.phone.trim()) || (tried && noNumber) ? 'Bitte gib deine Handynummer an.' : undefined} />
     {!gs && <>
       <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
         error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />
@@ -270,7 +273,7 @@ export default function Register() {
       <LinkBtn label="Datenschutzerklärung lesen" size={14} onPress={() => openLegal('datenschutz')} />
     </View>
 
-    <ErrorText>{tried && missing.length ? `${phoneBad || emailBad || pwBad || nameTyped ? 'Bitte prüfe' : 'Es fehlt noch'}: ${missing.join(', ')}.` : err}</ErrorText>
+    <ErrorText>{tried && missing.length ? `${phoneBad || emailBad || pwBad || nameTyped ? 'Bitte prüfe' : 'Es fehlt noch'}: ${shown.join(', ')}.` : err}</ErrorText>
     <Button label={pro ? 'Weiter' : 'Jetzt registrieren'} arrow onPress={submit} loading={busy} />
     {!gs && <SocialButtons mode="signup" below onGoogle={withGoogle} onApple={withApple} onError={setErr} />}
     <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 4 }}>

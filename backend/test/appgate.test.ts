@@ -8,6 +8,8 @@ import { join } from 'node:path';
 const web = mkdtempSync(join(tmpdir(), 'bm-webapp-')), site = mkdtempSync(join(tmpdir(), 'bm-site-'));
 writeFileSync(join(web, 'index.html'), '<!doctype html><html><head><title>APP</title></head><body><div id="root"></div><script src="/app/_expo/static/js/web/entry-abc.js"></script></body></html>');
 mkdirSync(join(web, '_expo/static/js/web'), { recursive: true }); writeFileSync(join(web, '_expo/static/js/web/entry-abc.js'), 'console.log(1)');
+mkdirSync(join(web + '-laden', '_expo/static/js/web'), { recursive: true }); writeFileSync(join(web + '-laden', '_expo/static/js/web/entry-laden.js'), 'console.log(1)');
+writeFileSync(join(web + '-laden', 'index.html'), '<!doctype html><html><head><title>LADEN-APP</title></head><body><div id="root"></div><script src="/laden/_expo/static/js/web/entry-laden.js"></script></body></html>');
 mkdirSync(join(site, 'app-start')); writeFileSync(join(site, 'index.html'), 'START'); writeFileSync(join(site, '404.html'), 'FEHLT');
 writeFileSync(join(site, 'app-start/index.html'), '<h1>Die App startet bald.</h1><!--code--><details data-code><form><p role="alert"><!--note--></p></form></details><!--/code--><!--laden--><a href="/app/login?ziel=webseite">Als Geschäft anmelden</a><!--/laden-->');
 Object.assign(process.env, { DB_PATH: ':memory:', UPLOAD_DIR: mkdtempSync(join(tmpdir(), 'bm-up-')), WEBAPP_DIR: web, WEBSITE_DIR: site, LAUNCH_MODE: 'waitlist', BETA_CODE: 'Test-Code 1', LOCAL: 'off' });
@@ -93,4 +95,17 @@ test('Geschäft auf der Warteliste: eigene Gruppe, eigene Mail, bestehende Tabel
   assert.deepEqual(shops.byRole.shop, { total: 1, confirmed: 1 }); assert.deepEqual((await list('company')).items.map((i: any) => i.email), ['spedition@example.org']);
   // Start-Mail an Unternehmen geht nicht an Geschäfte
   const dry = (await app.inject({ method: 'POST', url: '/api/admin/waitlist/notify', headers: { 'x-admin-key': config.adminKey }, payload: { role: 'company', dryRun: true } })).json(); assert.equal(dry.wouldSend, 0);
+});
+
+test('Bereich für Geschäfte unter /laden: eigene Adresse, ohne App-Manifest, nur mit LOCAL', async () => {
+  config.local = false; assert.equal((await get('/laden/login')).headers.location, '/geschaeft-eintragen/');
+  config.local = true;
+  try {
+    for (const u of ['/laden/', '/laden/login?ziel=webseite', '/laden/register?role=shop&ziel=webseite', '/laden/local/edit']) { const r = await get(u); assert.equal(r.statusCode, 200, u); assert.match(r.body, /LADEN-APP/, u); assert.doesNotMatch(r.body, /rel="manifest"/); assert.match(String(r.headers['x-robots-tag']), /noindex/); }
+    assert.equal((await get('/laden/_expo/static/js/web/entry-laden.js')).statusCode, 200);
+    const meta = (await app.inject('/api/meta')).json(); assert.match(meta.shopBundle, /entry-laden\.js$/); assert.match(meta.webBundle, /entry-abc\.js$/);
+    // Bestätigungslink aus der Mail: Geschäfte bleiben im Browser unter /laden
+    const r = await app.inject({ method: 'POST', url: '/api/auth/register', payload: { role: 'shop', email: 'mail-laden@test.de', phone: '0151 6000011', password: 'Sicher!Passwort1', acceptTerms: true, firstName: 'Kim', lastName: 'Test' } }); assert.equal(r.statusCode, 200, r.body);
+    assert.match(one("SELECT body_text FROM email_outbox WHERE to_email = 'mail-laden@test.de' ORDER BY id DESC LIMIT 1")!.body_text, /\/laden\/email-confirm\?token=/);
+  } finally { config.local = false; }
 });

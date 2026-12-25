@@ -122,3 +122,24 @@ test('Push: Chat, Angebote und Aufträge kommen sofort, Unwichtiges darf warten'
   try { for (const urgent of [true, false]) await WP.sendWebPush([row], { title: 'A', body: 'B', url: 'https://bringmove.de/app', urgent }); } finally { globalThis.fetch = orig; }
   assert.deepEqual(seen, ['high', 'normal']);
 });
+
+test('Postfach löschen: Meldungen einzeln und alle, Chat nur bei mir, Neues erscheint wieder', async () => {
+  const a = await register('customer', 'loesch@test.de', 'Lea'), b = await register('customer', 'fremd@test.de', 'Kim');
+  for (const t of ['Eins', 'Zwei', 'Drei']) M.notify(a.id, { type: 'hint', title: t, body: 'Text' });
+  M.notify(b.id, { type: 'hint', title: 'Fremd', body: 'Text' });
+  const list = async (t: string) => (await call('GET', '/notifications', t)).body as any[];
+  const before = await list(a.token), one1 = before.find(n => n.title === 'Eins');
+  await call('DELETE', `/notifications/${(await list(b.token)).find(n => n.title === 'Fremd').id}`, a.token); assert.ok((await list(b.token)).some(n => n.title === 'Fremd'), 'fremde Meldung bleibt');
+  assert.equal((await call('DELETE', `/notifications/${one1.id}`, a.token)).status, 200); assert.equal((await list(a.token)).length, before.length - 1);
+  await call('DELETE', '/notifications', a.token); assert.equal((await list(a.token)).length, 0); assert.ok((await list(b.token)).length);
+  // Support-Chat: weg bei mir, Nachrichten bleiben gespeichert, eine neue bringt ihn zurück
+  const thread = `support:${a.id}`, url = `/threads/${encodeURIComponent(thread)}`;
+  const row = async () => (await call('GET', '/threads', a.token)).body.find((t: any) => t.thread === thread);
+  M.postMessage(thread, null, 'Alte Antwort'); assert.ok((await row()).unread > 0);
+  assert.equal((await call('DELETE', url, b.token)).status, 404, 'fremder Chat');
+  assert.equal((await call('DELETE', url, a.token)).status, 200);
+  assert.equal((await row()).last, null); assert.equal((await row()).unread, 0); assert.equal((await call('GET', '/me', a.token)).body.unreadMessages, 0); assert.deepEqual((await call('GET', url + '/messages', a.token)).body, []);
+  assert.ok(one('SELECT COUNT(*) n FROM messages WHERE thread = ?', thread)!.n > 0, 'für das Team weiter da');
+  await new Promise(r => setTimeout(r, 5)); M.postMessage(thread, null, 'Neue Antwort');
+  assert.equal((await row()).last.body, 'Neue Antwort'); assert.equal((await row()).unread, 0 + 1); assert.equal((await call('GET', url + '/messages', a.token)).body.length, 1);
+});
