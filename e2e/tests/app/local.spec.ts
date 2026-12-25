@@ -123,6 +123,7 @@ test.describe('am Computer', () => {
     await open(page, { contact: false }); await expect(menu).toHaveCount(0);
     await go('/login?ziel=webseite'); await title('Schön, dass du wieder da bist!');
     await btn(page, 'Geschäft registrieren').click(); await title('Dein Geschäft im Netz, kostenlos');
+    await btn(page, 'Jetzt registrieren').click(); await expect(page.getByText(/^Es fehlt noch: Vorname, Nachname, E-Mail, Telefonnummer, Passwort, Zustimmung/)).toBeVisible();
     await fill(page, 'Vorname', 'Erika'); await fill(page, 'Nachname', 'Muster'); await fill(page, 'Geschäftliche E-Mail-Adresse', 'pc@test.de'); await fill(page, 'Telefonnummer *', '0151 11113333'); await fill(page, 'Passwort', PASSWORD); await fill(page, 'Passwort bestätigen', PASSWORD);
     await page.getByRole('checkbox').filter({ visible: true }).last().click(); await btn(page, 'Jetzt registrieren').click();
     await expect(page.getByText('Was für ein Geschäft hast du?')).toBeVisible(); await expect(page).toHaveTitle('Meine Webseite | BringMove'); await expect(low).toHaveCount(0);
