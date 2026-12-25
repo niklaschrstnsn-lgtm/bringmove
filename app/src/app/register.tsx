@@ -60,13 +60,13 @@ function RegField({ icon, label, hint, value, onChangeText, error, secure, keybo
   const spot = useErrorSpot(!!error, 90);
   return (
     <View ref={spot} testID={`feld-${label}`} style={[{ gap: 5 }, half && { flex: 1 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: half ? 8 : 12, minHeight: 60, paddingHorizontal: half ? 12 : 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
         <Icon name={icon} size={23} color={C.blue} />
         <View style={{ flex: 1 }}>
           {!!value && <T size={12} color={C.muted}>{label}</T>}
           <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#66718F" value={value} onChangeText={onChangeText}
             onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} secureTextEntry={secure && !show} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false}
-            style={[{ fontFamily: F.medium, fontSize: 16.5, color: C.ink, paddingVertical: 2 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
+            style={[{ fontFamily: F.medium, fontSize: 16.5, color: C.ink, paddingVertical: 2, paddingHorizontal: 0 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
           {!!hint && <T size={12.5} color={C.muted}>{hint}</T>}
         </View>
         {secure && <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
@@ -292,7 +292,7 @@ export default function Register() {
       {/* Kopf: Bild mit Logo, „Registrieren“ und Untertitel */}
       <View style={{ height: 300, overflow: 'hidden' }}>
         <Image source={pro ? HEAD_KURIER : HEAD_KUNDE} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel={pro ? 'Kurier mit Rucksack in der Stadt' : 'Stadt im Abendlicht'} />
-        <Fade to="right" stops={[[0, WHITE, 0.92], [0.6, WHITE, 0.55], [1, WHITE, 0]]} />
+        <Fade to="right" stops={pro ? [[0, WHITE, 0.96], [0.6, WHITE, 0.82], [1, WHITE, 0]] : [[0, WHITE, 0.92], [0.6, WHITE, 0.55], [1, WHITE, 0]]} />
         <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
             style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
