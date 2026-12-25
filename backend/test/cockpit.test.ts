@@ -34,7 +34,7 @@ test('Cockpit: Kennzahlen, Aufgaben und Ereignisse; nur mit Statistik-Recht', as
   assert.equal(c.week.delivered, 1); assert.equal(c.week.gmvCents, 3200); assert.equal(c.week.earningsCents, 500);
   assert.equal(c.today.delivered, 0);
   assert.equal(c.week.newCustomers, 1);
-  assert.ok(c.todo.some((x: any) => x.label === 'Fahrer warten auf Prüfung' && x.n === 1 && x.href === '#/verify'));
+  assert.ok(c.todo.some((x: any) => x.label === 'Kuriere warten auf Prüfung' && x.n === 1 && x.href === '#/verify'));
   assert.ok(c.todo.some((x: any) => x.label === 'Händler in Prüfung' && x.n === 1 && x.href === '#/market/business'));
   assert.ok(c.todo.some((x: any) => x.href === '#/konto' && x.hint), 'Hinweis: Zwei-Faktor-Anmeldung einschalten');
   assert.ok(c.feed.some((e: any) => e.text.startsWith('Zugestellt: Kommode')));

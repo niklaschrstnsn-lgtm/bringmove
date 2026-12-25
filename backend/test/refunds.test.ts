@@ -335,7 +335,7 @@ test('Statistik, Cockpit und Datenexport geben den Stand nach Erstattungen wiede
   assert.ok(cockpit.today.refundCents >= 10200);
   const exp = (await call('GET', '/me/export', d.token)).body;
   const row = exp.auftraegeAlsFahrer.find((x: any) => x.erstattungen);
-  assert.ok(row); assert.equal(row.verdienstAktuell, 0); assert.equal(row.erstattungen[0].verantwortung, 'Fahrer/Unternehmen');
+  assert.ok(row); assert.equal(row.verdienstAktuell, 0); assert.equal(row.erstattungen[0].verantwortung, 'Kurier/Unternehmen');
 });
 
 test('Auszahlung in Bearbeitung (SEPA-Datei erzeugt) gilt als ausgezahlt: keine Anpassung, offene Forderung statt Minusstand', async () => {
@@ -379,7 +379,7 @@ test('Belege zeigen Original und tatsächlichen Stand nach Teilerstattung (Kunde
   await refund(a, { amount: 30, reason: 'Kratzer', liability: 'driver', liabilityNote: 'Zustellfoto zeigt Kratzer' });
   const k: any = receipt(a, customer);
   assert.equal(k.refunded, 30); assert.equal(k.paidNet, 72); assert.equal(k.payment.label, 'Teilweise erstattet');
-  assert.equal(k.refunds.length, 1); assert.equal(k.refunds[0].liability, 'Fahrer/Unternehmen');
+  assert.equal(k.refunds.length, 1); assert.equal(k.refunds[0].liability, 'Kurier/Unternehmen');
   const f: any = receipt(a, d.uid);
   assert.equal(f.current.fee, 10, 'Provision wird erst nach entschiedener Prüfung anteilig storniert');
   assert.equal(f.current.net, 90, 'Verdienst nicht endgültig gekürzt, nur in Prüfung');
