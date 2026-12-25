@@ -52,25 +52,25 @@ const S = [
   [0,     'tief', 'flur',                     [1.03,2,0,0],[1.13,-3,1,0],     '20% 60%|10% 60%'],
   [1.55,  'folie', 'gross'],
   [3.75,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1500, rein:-1}],
-  [6.3,   'foto', 'fahrer-abend-1400.webp',   [1.04,0,0,0],[1.2,-2,1,.5],     '50% 45%|56% 50%'],
-  [8.1,   'tief', 'stuhl',                    [1.12,2,1,-.4],[1.05,-2,1,.2],  '50% 0%|52% 50%', {k:[[.45,'<i class="gut">✓</i>Gebracht',H ? 0 : 30,H ? -42 : -26]]}],
+  [6.3,   'clip', 'einladen', 0, 0,           '50|48', {ab:.2}],
+  [8.1,   'clip', 'stuhl', 0, 0,              '50|60', {ab:.3,k:[[.45,'<i class="gut">✓</i>Gebracht',H ? -26 : 30,H ? -34 : -26]]}],
   [9.95,  'app', '02-anfrage.png',            [.9,0,3,-7],[1.06,0,-1,5],      'sachen-flur-1400.webp', {tip:[[1.2,50,24]],k:[[2.5,'<i>1</i>Was?',-29,-22],[2.85,'<i>2</i>Wo?',29,-6],[3.3,'<i>3</i>Wann?',-28,12]]}],
   [14.45, 'folie', 'fotos'],
   [17.4,  'app', '03-angebote-lang.png',      [.95,0,2,6],[1.08,0,0,-5],      'stuhl-uebergabe-1400.webp', {scroll:[.7,2.4,-24],k:[[.6,'39 €<small>Beispiel-Angebot</small>',-29,-16],[1.1,'42 €<small>Beispiel-Angebot</small>',29,2]]}],
   [20.0,  'app', '04-buchen.png',             [.98,0,2,-5],[1.08,0,-1,3],     'stuhl-uebergabe-1400.webp', {tip:[[1.25,50,88]],k:[[.35,'<i class="gut">✓</i>Preis vorher klar',H ? 0 : 30,H ? -43 : -12]]}],
-  [22.55, 'foto', 'nachttisch-kombi-1024.webp',[1.03,0,0,0],[1.17,2,0,.4],    '50% 40%|50% 50%'],
+  [22.55, 'clip', 'abend', 0, 0,              '50|60', {ab:1.6}],
   [24.3,  'foto', 'uebergabe-code-1400.webp', [1.04,0,0,0],[1.22,1,-3,0],     '40% 40%|42% 50%', {code:1,blitz:1.05}],
   [26.65, 'app', '05-live.png',               [.95,0,3,-7],[1.18,0,5,4],      'darmstadt.webp', {ring:[48,30]}],
   [29.0,  'folie', 'karte'],
-  [31.85, 'tief', 'bezahlen',                 [1.04,2,0,0],[1.16,-2,1,0],     '50% 35%|48% 50%'],
+  [31.85, 'clip', 'bezahlen', 0, 0,           '50|52', {ab:1.35,schwenk:15}],
   [34.0,  'folie', 'null'],
   [36.4,  'folie', 'sofa'],
   [37.2,  'folie', 'waschmaschine'],
   [38.1,  'folie', 'handy'],
-  [38.95, 'tief', 'stuhl',                    [1.05,-2,1,0],[1.16,2,2,.3],    '50% 0%|52% 50%'],
-  [40.6,  'foto', 'fahrer-abend-1400.webp',   [1.3,-3,2,0],[1.14,2,0,0],      '50% 45%|60% 50%'],
+  [38.95, 'clip', 'stuhl', 0, 0,              '50|57', {ab:2.7}],
+  [40.6,  'clip', 'abend', 0, 0,              '50|50', {ab:0}],
   [42.5,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1900}],
-  [43.3,  'fahrt', 'rad', 0, 0, 0,            {h:H ? .62 : .98, unten:H ? .1 : -.04, tempo:-1000, huepf:5}],
+  [43.3,  'clip', 'fahrrad', 0, 0,            '50|66', {ab:.3}],
   [44.15, 'fahrt', 'fuss', 0, 0, 0,           {h:H ? .72 : 1.08, unten:H ? .03 : -.12, tempo:-260, huepf:14}],
   [45.0,  'folie', 'preis'],
   [47.45, 'foto', 'other.webp',               [1.05,2,0,0],[1.4,-6,1,0],      '95% 50%|80% 50%'],
@@ -139,8 +139,8 @@ const folie = {
 };
 // Einzelbild eines Clips laden und passend zugeschnitten auf die Leinwand zeichnen (x = Bildmitte in %, quer | hoch)
 const malen = async (s, l) => {
-  const x = s[6] || {}, n = Math.max(1, Math.min(CLIP_BILDER, 1 + Math.round(((x.ab || 0) + l * (x.tempo || 1)) * 25))), src = `/c/${s[2]}/${String(n).padStart(3, '0')}.jpg`; if (s.src === src) return; s.src = src;
-  const b = new Image(); b.src = src; await b.decode(); const k = Math.max(B / b.width, HO / b.height), w = b.width * k, h = b.height * k, m = +s[5].split('|')[H ? 1 : 0] / 100;
+  const x = s[6] || {}, n = Math.max(1, Math.min(CLIP_BILDER, 1 + Math.round(((x.ab || 0) + l * (x.tempo || 1)) * 25))), src = `/c/${s[2]}/${String(n).padStart(3, '0')}.jpg`; 
+  const b = new Image(); b.src = src; await b.decode(); const k = Math.max(B / b.width, HO / b.height), w = b.width * k, h = b.height * k, m = (+s[5].split('|')[H ? 1 : 0] + (H && x.schwenk || 0) * io((l - .9) / .9)) / 100; // schwenk: im Hochformat wandert der Ausschnitt nach rechts
   $(s.el, 'canvas').getContext('2d').drawImage(b, Math.min(0, Math.max(B - w, B / 2 - m * w)), (HO - h) / 2, w, h);
 };
 window.seek = zeit => {

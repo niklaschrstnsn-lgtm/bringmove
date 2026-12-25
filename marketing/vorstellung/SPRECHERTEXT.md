@@ -14,3 +14,6 @@ Alle Aussagen stimmen mit dem überein, was es gibt oder was die Website schon a
 9. Du möchtest selbst Kurier werden? Mit Auto, Fahrrad oder zu Fuß. Deinen Preis legst du selbst fest.
 10. Und wenn du ein Geschäft hast: Bekomm zum Start deine eigene Seite, mit Fotos, Öffnungszeiten und Angeboten.
 11. BringMove. Start in Darmstadt, danach Stadt für Stadt. Trag dich jetzt auf die Warteliste ein: bringmove.de.
+
+## Filmszenen
+Die fünf Szenen in `clips/` sind mit ElevenLabs erzeugt (Modell LTX 2 Fast, 6 Sekunden, ohne Ton). Startbild bei `stuhl`, `bezahlen`, `abend` und `einladen` ist das gleichnamige Foto der Website, `fahrrad` entstand nur aus einer Beschreibung.
