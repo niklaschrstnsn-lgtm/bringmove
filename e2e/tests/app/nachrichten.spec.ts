@@ -95,3 +95,43 @@ test('Postfach: Chat und Benachrichtigungen löschen', async ({ page }) => {
   await btn(page, 'Alle löschen').click(); await expect(page.getByText('Alle Benachrichtigungen löschen?').filter({ visible: true })).toBeVisible(); await btn(page, 'Alle löschen').click();
   await expect(page.getByText('Keine Benachrichtigungen').filter({ visible: true }).last()).toBeVisible(); expect(errors).toEqual([]);
 });
+
+const SHOTS = process.env.POSTFACH_BILDER, shot = async (page: Page, name: string) => { if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+if (SHOTS) test.use({ deviceScaleFactor: 2 });
+/** Mit dem Finger wischen (echte Berührung über den Browser) */
+async function swipe(page: Page, text: string, dx: number, dy = 0) {
+  const box = (await page.getByText(text, { exact: true }).filter({ visible: true }).last().boundingBox())!, x = 330, y = box.y + box.height / 2, cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 12; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 12, y: y + dy * i / 12 }] }); await page.waitForTimeout(12); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(450);
+}
+const hints = (page: Page, titles: string[]) => page.evaluate(list => { const db = (globalThis as any).__BM_DB; list.forEach((t, i) => db.run("INSERT INTO notifications (id, user_id, type, title, body, data, important, created_at) SELECT ?, id, 'hint', ?, 'Kurzer Text', '{}', 0, ? FROM users WHERE role = 'customer' ORDER BY created_at DESC LIMIT 1", ['n' + t, t, Date.now() - i])); }, titles);
+
+test('Postfach: wischen zum Löschen, mehrere auswählen', async ({ page }) => {
+  const errors = watchErrors(page), see = (t: string) => expect(page.getByText(t, { exact: true }).filter({ visible: true }).last()).toBeVisible(), gone = (t: string) => expect(page.getByText(t, { exact: true }).filter({ visible: true })).toHaveCount(0);
+  await open(page, { contact: false });
+  await register(page, 'customer', { first: 'Wanda', last: 'Wisch', email: email('wisch'), phone: '0151 22224444' });
+  await hints(page, ['Meldung A', 'Meldung B', 'Meldung C', 'Meldung D', 'Meldung E']);
+  await page.getByRole('button', { name: /^Benachrichtigungen öffnen/ }).filter({ visible: true }).last().click(); await see('Meldung A');
+  // Kurz wischen zeigt „Löschen“, öffnet die Meldung nicht; Tipp auf die Zeile schließt wieder; senkrecht passiert nichts
+  await swipe(page, 'Meldung A', -110); await expect(btn(page, /^Löschen$/)).toBeVisible(); await see('Meldung A'); await shot(page, 'wischen');
+  await page.getByText('Meldung A', { exact: true }).filter({ visible: true }).last().click(); await expect(page.getByRole('button', { name: 'Löschen', exact: true }).filter({ visible: true })).toHaveCount(0); await see('Meldung A');
+  await swipe(page, 'Meldung A', -8, -60); await expect(page.getByRole('button', { name: 'Löschen', exact: true }).filter({ visible: true })).toHaveCount(0);
+  await swipe(page, 'Meldung A', -110); await btn(page, /^Löschen$/).click(); await gone('Meldung A'); await see('Meldung B');
+  // Ganz durchwischen löscht sofort
+  await swipe(page, 'Meldung B', -300); await gone('Meldung B'); await see('Meldung C');
+  // Mehrere auswählen
+  await btn(page, 'Auswählen').click(); await expect(btn(page, 'Nichts ausgewählt')).toBeDisabled();
+  const pick = (t: string) => page.getByRole('checkbox', { name: `Auswählen: ${t}` }).filter({ visible: true });
+  await pick('Meldung C').click(); await expect(pick('Meldung C')).toBeChecked(); await pick('Meldung D').click(); await shot(page, 'auswahl');
+  await btn(page, '2 Meldungen löschen').click(); await see('2 Meldungen löschen?'); await btn(page, 'Ja, löschen').click();
+  await gone('Meldung C'); await gone('Meldung D'); await see('Meldung E'); await expect(btn(page, 'Auswählen')).toBeVisible();
+  await back(page);
+  // Chats: wischen und „Löschen“, danach über die Auswahl
+  await page.getByRole('tab', { name: /^Nachrichten/ }).filter({ visible: true }).last().click(); await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toBeVisible();
+  await swipe(page, 'BringMove Support', -300); await expect(btn(page, /^Löschen$/)).toBeVisible(); await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toBeVisible(); // Chats nie nur durch Wischen
+  await btn(page, /^Löschen$/).click(); await expect(page.getByText(/^Willkommen bei BringMove!/).filter({ visible: true })).toHaveCount(0);
+  await supportWrites(page, 'Neue Antwort'); await see('Neue Antwort');
+  await btn(page, 'Auswählen').click(); await btn(page, 'Alle auswählen').click(); await shot(page, 'chats'); await btn(page, '1 Chat löschen').click(); await btn(page, 'Ja, löschen').click();
+  await gone('Neue Antwort'); await see('Fragen? Schreib uns.'); expect(errors).toEqual([]);
+});

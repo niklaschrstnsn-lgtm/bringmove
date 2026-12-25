@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Empty, HeaderSub, Icon, LinkBtn, Screen, Sheet, T, Thumb } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { LoadState } from '@/components/LoadState';
+import { PickBar, PickFooter, SwipeRow, usePick, type Pick } from '@/components/SwipeRow';
 import { C } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { linkTo, queryClient, refreshAll } from '@/lib/session';
@@ -24,12 +25,12 @@ const URGENT = ['at_dropoff', 'delay', 'case_question', 'selfie_due'];
 /** Chat-Nachrichten stehen unter „Nachrichten“, nicht noch einmal hier */
 const isChat = (n: Notification) => n.type === 'message' && n.link?.screen === 'chat';
 
-/** Papierkorb am Ende einer Zeile (auch in screens/Messages.tsx) */
-export const TrashBtn = ({ label, onPress }: { label: string; onPress: () => void }) => <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ width: 52, minHeight: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}><Icon name="trash" size={20} color={C.muted} /></Pressable>;
 const Heading = ({ children }: { children: string }) => <T accessibilityRole="header" w="semibold" size={14} color={C.muted} style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 4 }}>{children}</T>;
 
+export const NotesFooter = ({ pick }: { pick: Pick }) => <PickFooter pick={pick} one="Meldung" many="Meldungen" text="Deine Aufträge und Chats bleiben erhalten." remove={async ids => { const r = await post('/notifications/delete', { ids }); queryClient.setQueryData<Notification[]>(['notifications'], l => l?.filter(x => !ids.includes(x.id))); refreshAll(); return r; }} />;
+
 /** Benachrichtigungen (auch im Postfach) */
-export function NotificationList() {
+export function NotificationList({ pick }: { pick: Pick }) {
   const q = useQuery({ queryKey: ['notifications'], queryFn: () => get<Notification[]>('/notifications'), refetchInterval: 6000 });
   const list = (q.data ?? []).filter(n => !isChat(n)), unread = list.filter(n => !n.read), read = list.filter(n => n.read);
   const open = async (n: Notification) => { await post(`/notifications/${n.id}/read`).catch(() => {}); refreshAll(); linkTo(n.link); };
@@ -40,8 +41,7 @@ export function NotificationList() {
   const item = (n: Notification) => {
     const orange = n.important && !n.read && URGENT.includes(n.type);
     return (
-      <View key={n.id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: C.line }}>
-      <Pressable accessibilityRole="button" onPress={() => open(n)} style={{ flex: 1, flexDirection: 'row', gap: 12, paddingVertical: 14, paddingLeft: 20 }}>
+      <SwipeRow key={n.id} id={n.id} name={n.title} pick={pick} far onPress={() => open(n)} trash={`Löschen: ${n.title}`} onTrash={() => remove(n)} onSwipe={() => remove(n)}>
         {n.image ? <Thumb uri={n.image} size={48} radius={10} /> : <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: orange ? C.orangeBg : C.soft2, alignItems: 'center', justifyContent: 'center' }}><Icon name={iconOf(n.type)} size={23} color={orange ? C.orange : C.navy} /></View>}
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -51,14 +51,13 @@ export function NotificationList() {
           <T raw={n.type === 'message'} size={14.5} color={n.read ? C.muted : C.ink}>{n.body}</T>
           <T size={13} color={C.muted}>{ago(n.at)}</T>
         </View>
-      </Pressable>
-      <TrashBtn label={`Löschen: ${n.title}`} onPress={() => remove(n)} />
-      </View>
+      </SwipeRow>
     );
   };
   return (
     <>
       <LoadState q={q} what="Meldungen" />
+      <PickBar pick={pick} ids={list.map(n => n.id)} />
       {!!unread.length && <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}><Heading>Neu</Heading>
         <Pressable onPress={async () => { await post('/notifications/read-all').catch(() => {}); refreshAll(); }} accessibilityRole="button" style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 }}><T w="semibold" size={14} color={C.blue}>Alle als gelesen</T></Pressable></View>}
       {unread.map(item)}
@@ -66,7 +65,7 @@ export function NotificationList() {
       {read.map(item)}
       {q.data && !list.length && <Empty icon="bell" title="Keine Benachrichtigungen" text="Hier erscheinen Updates zu deinen Aufträgen." />}
       {!!list.length && <T size={13} color={C.muted} center style={{ marginTop: 18, paddingHorizontal: 20 }}>Gelesene Meldungen bleiben 90 Tage sichtbar.</T>}
-      {!!list.length && <LinkBtn label="Alle löschen" size={15} color={C.red} onPress={() => setAll(true)} />}
+      {!!list.length && !pick.on && <LinkBtn label="Alle löschen" size={15} color={C.red} onPress={() => setAll(true)} />}
       <Sheet visible={all} onClose={() => setAll(false)} title="Alle Benachrichtigungen löschen?" actions={<><Button label="Alle löschen" kind="danger" loading={busy} onPress={removeAll} /><Button label="Abbrechen" kind="link" onPress={() => setAll(false)} /></>}>
         <T>Deine Aufträge und Chats bleiben erhalten.</T>
       </Sheet>
@@ -75,5 +74,6 @@ export function NotificationList() {
 }
 
 export default function Notifications() {
-  return <Screen header={<HeaderSub title="Benachrichtigungen" />} padded={false} gap={0}><NotificationList /></Screen>;
+  const pick = usePick();
+  return <Screen header={<HeaderSub title="Benachrichtigungen" />} padded={false} gap={0} footer={pick.on ? <NotesFooter pick={pick} /> : undefined}><NotificationList pick={pick} /></Screen>;
 }
