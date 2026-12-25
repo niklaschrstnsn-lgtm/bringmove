@@ -1,6 +1,6 @@
-/* Kurze Geräusche zum Vorstellungsvideo, hier im Code erzeugt (keine fremden Aufnahmen). Töne in C-Dur, passend zur Musik.
- * Zeiten wie in film.html (Szenenbeginn + Zeitpunkt in der Szene). Ändert sich dort der Schnitt, hier mitziehen.
- * geraeusche(datei, dauer) schreibt eine Stereo-WAV mit 48 kHz. */
+/* Kurze Geräusche zu den Filmen, hier im Code erzeugt (keine fremden Aufnahmen). Töne in C-Dur, passend zur Musik.
+ * Zeiten wie in szenen/<film>.js (Szenenbeginn + Zeitpunkt in der Szene). Ändert sich dort der Schnitt, hier mitziehen.
+ * geraeusche(datei, dauer, film) schreibt eine Stereo-WAV mit 48 kHz. */
 import { writeFileSync } from 'node:fs';
 const SR = 48000, VOR = .5, PI2 = Math.PI * 2, C5 = 523.25, E5 = 659.26, G5 = 783.99, C6 = 1046.5, E6 = 1318.51, G6 = 1567.98, C7 = 2093;
 let saat = 7; const rausch = () => ((saat = (saat * 16807) % 2147483647) / 1073741823.5) - 1; // immer gleich, damit der Film wiederholbar ist
@@ -25,8 +25,8 @@ const KLANG = {
   schimmer: () => misch(...[C5, E5, G5, C6, E6].map((f, i) => [ton(1.6, f, 3.2, GLOCKE), .6, i * .055])),
 };
 /** [Zeit, Klang, Lautstärke in dB, Seite −1…1, Wert] */
-const wischer = [3.75, 9.95, 17.4, 22.55, 31.85, 40.6, 47.45].map(t => [t - .31, 'wisch', -17, 'zug']);
-const PLAN = [...wischer,
+const wischer = (...z) => z.map(t => [t - .31, 'wisch', -17, 'zug']);
+const PLAN = { vorstellung: [...wischer(3.75, 9.95, 17.4, 22.55, 31.85, 40.6, 46, 52.85),
   [1.55, 'flug', -23, 0], [1.72, 'aufsetzen', -15, 0], [2.36, 'plopp', -21, .3, G5],                                                  // Sofa fällt, Fragezeichen
   [8.6, 'gut', -25, .3], [11.1, 'tippen', -19, 0], [12.5, 'plopp', -21, -.4, C6], [12.85, 'plopp', -21, .4, E6], [13.3, 'plopp', -21, -.4, G6], // Gebracht, Was, Wo, Wann
   [14.5, 'flug', -25, -.4], [14.7, 'flug', -25, 0], [14.9, 'flug', -25, .4], [15.7, 'plopp', -21, 0, C6],                                // drei Fotos, Link
@@ -34,16 +34,24 @@ const PLAN = [...wischer,
   ...[0, 1, 2, 3].map(i => [24.73 + i * .13, 'taste', -21, .3, [C6, E6, G6, C7][i]]), [25.28, 'gut', -25, .3, G6], [25.35, 'kamera', -17, 0], // Abholcode, Foto
   [31.4, 'hinweis', -24, .3], [34.02, 'aufsetzen', -17, 0], [34.05, 'gut', -26, 0, C6],                                                   // Ankunft, 0 €
   [36.4, 'flug', -23, -.5], [37.2, 'flug', -23, .5], [38.1, 'flug', -23, 0],                                                             // Sofa, Waschmaschine, Handy
-  [43.4, 'klingel', -26, .1], [45.77, 'taste', -21, 0, C6], [46.09, 'taste', -21, 0, E6], [46.41, 'taste', -21, 0, G6],                  // Fahrrad, Preis steigt
-  [47.75, 'tuerglocke', -25, .3], [51.7, 'plopp', -22, -.4, C6], [52.3, 'plopp', -22, .4, E6], [53.3, 'plopp', -22, -.4, G6],             // Laden, Fotos/Zeiten/Angebote
-  [54.8, 'schimmer', -25, 0], [58.8, 'flug', -25, 0]];
-export function geraeusche(datei, dauer) {
+  [48.8, 'klingel', -26, .1], [51.17, 'taste', -21, 0, C6], [51.49, 'taste', -21, 0, E6], [51.81, 'taste', -21, 0, G6],                  // Fahrrad, Preis steigt
+  [53.15, 'tuerglocke', -25, .3], [57.1, 'plopp', -22, -.4, C6], [57.7, 'plopp', -22, .4, E6], [58.7, 'plopp', -22, -.4, G6],             // Laden, Fotos/Zeiten/Angebote
+  [60.2, 'schimmer', -25, 0], [64.2, 'flug', -25, 0],
+  [43.1, 'hinweis', -25, 0]],                                                                                                            // Gespräch in der einfachen Ansicht
+kurier: [...wischer(5, 10.4, 14.2, 21.1, 26.8, 30.6, 36.6),
+  [1.5, 'klingel', -26, .1], [5.9, 'hinweis', -25, 0], [8.72, 'taste', -21, 0, C6], [9.04, 'taste', -21, 0, E6], [9.36, 'taste', -21, 0, G6],  // Fahrrad, Aufträge, Preis steigt
+  [10.95, 'plopp', -21, -.3, C6], [11.17, 'plopp', -21, .4, E6], [12.15, 'gut', -26, 0, E6], [12.65, 'plopp', -22, 0, G5], [13.15, 'flug', -23, -.5], // Tage, Auftrag ja und nein
+  [14.7, 'plopp', -22, -.4, C6], [19.2, 'gut', -26, 0, C6], [21.5, 'plopp', -22, .4, C6],                                               // Privat, Grenze, Gewerbe
+  [23.8, 'plopp', -22, -.3, C6], [24.45, 'plopp', -22, -.3, E6], [25.65, 'plopp', -22, .4, G6], [27.98, 'kamera', -17, 0],              // Fahrrad, Lastenrad, zu Fuß, Foto
+  ...[0, 1, 2, 3].map(i => [28.7 + i * .13, 'taste', -21, .3, [C6, E6, G6, C7][i]]), [29.35, 'gut', -25, .3, G6],                         // Code
+  [32.62, 'aufsetzen', -17, 0], [32.65, 'gut', -26, 0, C6], [35.1, 'plopp', -22, -.4, G5], [36.8, 'schimmer', -25, 0]] };                // 0 €, Versicherung, Schluss
+export function geraeusche(datei, dauer, film) {
   const n = Math.round(dauer * SR), L = new Float32Array(n), R = new Float32Array(n);
-  for (const [t, art, db, seite, wert] of PLAN) {
+  for (const [t, art, db, seite, wert] of PLAN[film]) {
     const x = KLANG[art](wert), spitze = x.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6), g = 10 ** (db / 20) / spitze, s = Math.round((t + VOR) * SR);
     for (let i = 0; i < x.length && s + i < n; i++) { if (s + i < 0) continue; const w = ((seite === 'zug' ? -.7 + 1.4 * i / x.length : seite) + 1) * Math.PI / 4; L[s + i] += x[i] * g * Math.cos(w) * Math.SQRT2; R[s + i] += x[i] * g * Math.sin(w) * Math.SQRT2; }
   }
   const b = Buffer.alloc(44 + n * 4); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
   const z = v => Math.round(Math.max(-1, Math.min(1, v)) * 32767); for (let i = 0; i < n; i++) { b.writeInt16LE(z(L[i]), 44 + i * 4); b.writeInt16LE(z(R[i]), 46 + i * 4); }
-  writeFileSync(datei, b); return PLAN;
+  writeFileSync(datei, b); return PLAN[film];
 }

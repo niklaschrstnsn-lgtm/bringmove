@@ -182,8 +182,10 @@ Jede Eintragung speichert `utm_*` und die Einstiegsseite. Der CSV-Export zeigt d
 - **Variante B:** `dist/` auf einen beliebigen statischen Host legen und `/api/*` per Reverse-Proxy an das Backend weiterleiten. Die Header aus `scripts/serve.mjs → HEADERS` übernehmen. Liegt die API auf einer anderen Domain, `API_BASE=https://api.… npm run build` setzen und `connect-src` in der CSP erweitern.
 - Release-Build: `SITE_URL=https://… CONTACT_EMAIL=… npm run build:release`
 
-## Vorstellungsvideo
+## Videos
 
 Auf der Startseite steht „BringMove in einer Minute“ (`#video`). Zuerst lädt nur ein Standbild, das Video erst nach dem Tippen: überall im Querformat, auch auf dem Handy (`assets/video/bringmove-quer.mp4`; `bringmove-hoch.mp4` ist die Fassung für soziale Medien und nicht eingebunden). Es nennt Warteliste und direkte Bezahlung und erscheint deshalb nur bei `LAUNCH_MODE=waitlist` ohne `PAYMENT_MODE=platform` (Vorlagen-Block `{{#film}}`).
 
-Neu erzeugen: App-Bilder mit `e2e/werbung` aufnehmen, Texte und Schnitt in `marketing/vorstellung/film.html` ändern (Sprechertext: `SPRECHERTEXT.md`, Aufnahme: `stimme.mp3`, Filmszenen: `clips/`, Geräusche: `geraeusche.mjs`, Musik: `MUSIK=Datei`), dann `node marketing/vorstellung/bauen.mjs quer` bzw. `hoch` (braucht ffmpeg; `FOTOS=Ordner/` nennt den Ordner mit den Titelfotos und Branchenbildern) und die Dateien aus `marketing/werbevideo/export/web/` nach `website/src/assets/video/` kopieren.
+Auf der Kurier-Seite steht unter denselben Bedingungen „Kurier werden, kurz erklärt“ (`kurier-quer.mp4`, `kurier-hoch.mp4` für soziale Medien). Es nennt die 250-€-Grenze für Private und „BringMove zieht nichts ab“; ändert sich eines davon, muss das Video neu gebaut oder ausgeblendet werden.
+
+Neu erzeugen: App-Bilder mit `e2e/werbung` aufnehmen, Texte und Schnitt in `marketing/vorstellung/szenen/<film>.js` ändern (Sprechertext: `SPRECHERTEXT.md`, Aufnahme: `szenen/<film>.mp3`, Bildaufbau: `film.html`, Filmszenen: `clips/`, Geräusche: `geraeusche.mjs`, Musik: `MUSIK=Datei`), dann `node marketing/vorstellung/bauen.mjs quer` bzw. `hoch`, für das Kurier-Video mit `--film=kurier` (braucht ffmpeg; `FOTOS=Ordner/` nennt den Ordner mit den Titelfotos und Branchenbildern) und die Dateien aus `marketing/werbevideo/export/web/` nach `website/src/assets/video/` kopieren.

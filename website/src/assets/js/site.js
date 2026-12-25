@@ -36,13 +36,13 @@
     }
   }
 
-  /* ---------- Vorstellungsvideo: überall im Querformat, lädt erst nach dem Tippen ---------- */
+  /* ---------- Videos (Startseite, Kurier-Seite): überall im Querformat, lädt erst nach dem Tippen ---------- */
   for (const link of $$('[data-film]')) link.addEventListener('click', e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     const box = document.createElement('div'), v = document.createElement('video');
     box.className = 'film'; v.controls = true; v.playsInline = true; v.autoplay = true;
-    v.setAttribute('aria-label', 'Vorstellungsvideo: BringMove in einer Minute');
+    v.setAttribute('aria-label', link.dataset.film || 'Vorstellungsvideo: BringMove in einer Minute');
     v.src = link.getAttribute('href');
     box.append(v); link.replaceWith(box); v.focus(); v.play()?.catch(() => { /* Browser verlangt einen zweiten Tipp */ });
   });
