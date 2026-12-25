@@ -213,8 +213,9 @@ export type Offer = { id: string; mode?: 'car' | 'cargobike' | 'bike' | 'foot'; 
 export type Notification = { id: string; type: string; title: string; body: string; link?: { screen: string; params?: Record<string, string> }; image?: string; important: boolean; read: boolean; at: number };
 export type Thread = { thread: string; orderId: string | null; title: string; subtitle: string; image: string | null; /** Gesprächspartner (null = Support, Marktplatz) */ person?: { avatarUrl: string | null; initials: string } | null; canWrite: boolean; last: { body: string; mine: boolean; at: number } | null; unread: number };
 /** Fertige Nachrichten für diese Unterhaltung; null = freier Text. locked = Chat für dieses Konto gesperrt */
-export type Replies = { replies: string[] | null; locked: boolean };
-export type Message = { id: string; body: string; system: boolean; mine: boolean; fromSupport: boolean; at: number };
+/** assistant: nur im Support-Chat (backend/src/supportbot.ts). bot = Assistent antwortet, waiting = an das Team übergeben, human = ein Mitarbeiter schreibt */
+export type Replies = { replies: string[] | null; locked: boolean; assistant?: { state: 'bot' | 'waiting' | 'human'; links: { label: string; to: string }[]; quick: string[] } };
+export type Message = { id: string; body: string; system: boolean; bot?: boolean; mine: boolean; fromSupport: boolean; at: number };
 export type Case = { id: string; orderId: string | null; orderTitle: string; type: string; description: string; step: number; question: string | null; answer: string | null; createdAt: number; photos: string[]; history: { text: string; at: number }[] };
 export type Payment = { status: 'authorized' | 'captured' | 'released' | 'refunded' | 'direct'; label: string; amount: number; test: boolean; provider: string; at: number;
   /** Nur bei 'direct' (Kunde zahlt den Kurier selbst): wann fällig, vom Kurier bestätigt, womit */ due?: 'pickup' | 'delivery'; paid?: boolean; methods?: PayMethod[]; methodText?: string };

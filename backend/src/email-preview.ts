@@ -22,6 +22,7 @@ konto.mails.push(
   ['E-Mail-Adresse geändert (an alte Adresse)', renderMail(templates.emailChangedNotice('Lea', 'lea.neu@example.de'))],
   ['Konsole: Passwort zurücksetzen', renderMail(templates.staffPasswordReset('Lea', 'beispiel-token'))],
   ['Konsole: Passwort geändert', renderMail(templates.staffPasswordChanged('Lea'))],
+  ['Konsole: Support-Chat wartet', renderMail(templates.staffHandover('Lea', 'Schaden oder Problem bei der Übergabe', false))],
   ['Konsole: Neue Anmeldung', renderMail(templates.staffLoginNotice('Lea', 'Passwort und Code aus der Authenticator-App', 'Chrome auf Android'))],
 );
 // Ereignis-Mails mit Beispiel-Auftrag (ohne Datenbank: Details werden direkt gesetzt)

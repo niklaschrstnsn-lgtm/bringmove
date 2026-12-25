@@ -41,7 +41,7 @@ export default function HelpContact() {
     <HelpScreen title="Kontakt aufnehmen" sub={sub}>
       <List>
         <Row icon="headset" label={<View><T w="semibold" size={15.5}>Support-Assistent</T><T size={13.5} color={C.muted}>Sofort-Antworten zu deinen Aufträgen</T></View>} onPress={() => router.push('/help/assistent')} />
-        <Row icon="chat" label={<View><T w="semibold" size={15.5}>Chat mit einem Mitarbeiter</T><T size={13.5} color={C.muted}>Schreib uns, wir antworten dir im Chat</T></View>} onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />
+        <Row icon="chat" label={<View><T w="semibold" size={15.5}>Support-Chat</T><T size={13.5} color={C.muted}>Schreib uns. Du bekommst sofort eine Antwort, auf Wunsch übernimmt ein Mitarbeiter.</T></View>} onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />
       </List>
       <View style={{ gap: 2, marginTop: 4 }}><T w="bold" size={18} color={C.navy}>Nachricht mit Foto senden</T><T size={14} color={C.muted}>Für alles, was wir genauer prüfen sollen. Du bekommst eine Fall-Nummer.</T></View>
       <T w="bold" size={16} color={C.navy}>Anliegen auswählen *</T>

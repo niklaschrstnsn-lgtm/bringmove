@@ -406,7 +406,9 @@ export function registerStaffRoutes(app: FastifyInstance) {
       const last = one('SELECT body, sender_id, created_at FROM messages WHERE thread = ? AND system = 0 ORDER BY created_at DESC LIMIT 1', r.thread)!;
       const read = staffId ? one('SELECT last_read_at FROM thread_reads WHERE user_id = ? AND thread = ?', staffId, r.thread)?.last_read_at ?? 0 : 0;
       const u = one('SELECT role FROM users WHERE id = ?', uid);
-      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id, unread: !!last.sender_id && last.created_at > read, handover: openHandover(uid), businessShop: !!one(`SELECT 1 FROM shops s JOIN shop_subscriptions p ON p.shop_id = s.id WHERE s.owner_id = ? AND p.plan = 'business'`, uid) };
+      // Assistent hat schon geantwortet und nichts übergeben → wartet nicht auf das Team
+      const byBot = !!last.sender_id && !openHandover(uid) && !!one('SELECT 1 FROM messages WHERE thread = ? AND system = 2 AND created_at >= ?', r.thread, last.created_at);
+      return { userId: uid, name: name(uid), role: u?.role, last: { body: String(last.body).slice(0, 140), fromUser: !!last.sender_id, at: last.created_at }, waiting: !!last.sender_id && !byBot, unread: !!last.sender_id && !byBot && last.created_at > read, byBot, handover: openHandover(uid), businessShop: !!one(`SELECT 1 FROM shops s JOIN shop_subscriptions p ON p.shop_id = s.id WHERE s.owner_id = ? AND p.plan = 'business'`, uid) };
     }).sort((x, y) => HO_RANK(y) - HO_RANK(x) || Number(y.waiting && y.businessShop) - Number(x.waiting && x.businessShop)); // Übergaben vom Assistenten zuerst, dringende ganz oben
   }
   app.get('/api/staff/chats', async req => supportThreads(requireStaff(req, 'chats.read').userId));
@@ -414,7 +416,7 @@ export function registerStaffRoutes(app: FastifyInstance) {
     const s = requireStaff(req, 'chats.read'); const thread = `support:${P(req).uid}`;
     one('SELECT 1 FROM users WHERE id = ?', P(req).uid) ?? fail(404, 'not_found', 'Konto nicht gefunden.');
     if (s.userId) run('INSERT OR REPLACE INTO thread_reads (user_id, thread, last_read_at) VALUES (?,?,?)', s.userId, thread, now());
-    return { user: { id: P(req).uid, name: name(P(req).uid) }, handover: openHandover(P(req).uid), messages: all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at', thread).map(m => ({ id: m.id, body: m.body, fromUser: !!m.sender_id, system: !!m.system, at: m.created_at })) };
+    return { user: { id: P(req).uid, name: name(P(req).uid) }, handover: openHandover(P(req).uid), messages: all('SELECT id, sender_id, body, system, created_at FROM messages WHERE thread = ? ORDER BY created_at, rowid', thread).map(m => ({ id: m.id, body: m.body, fromUser: !!m.sender_id, system: !!m.system, bot: m.system === 2, at: m.created_at })) };
   });
   app.post('/api/staff/chats/:uid', async req => {
     const s = requireStaff(req, 'chats.write'); const uid = P(req).uid;

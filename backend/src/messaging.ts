@@ -121,8 +121,8 @@ export const unreadNotes = (uid: string) => one(`SELECT COUNT(*) n FROM notifica
 export function readChatNotes(uid: string, thread: string) {
   run(`UPDATE notifications SET read = 1 WHERE user_id = ? AND read = 0 AND ${CHAT_NOTE} AND instr(data, ?) > 0`, uid, `"thread":${JSON.stringify(thread)}`);
 }
-export function postMessage(thread: string, senderId: string | null, body: string, system = false) {
+export function postMessage(thread: string, senderId: string | null, body: string, system: boolean | 2 = false) {
   const mid = id('m');
-  run('INSERT INTO messages (id,thread,sender_id,body,system,created_at) VALUES (?,?,?,?,?,?)', mid, thread, senderId, body, system ? 1 : 0, now());
+  run('INSERT INTO messages (id,thread,sender_id,body,system,created_at) VALUES (?,?,?,?,?,?)', mid, thread, senderId, body, Number(system), now()); // 2 = Antwort des Support-Assistenten (supportbot.ts)
   return mid;
 }
