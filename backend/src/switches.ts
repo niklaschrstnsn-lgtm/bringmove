@@ -1,6 +1,6 @@
 /* Bereiche in der Konsole ein- und ausschalten (Wunsch Eigentümer 25.12.2026), ohne Render und ohne Deploy.
  *  - Nur der Inhaber (Recht system.manage), jede Änderung steht im Audit-Protokoll. Daten werden dabei nie gelöscht.
- *  - Solange hier nichts gewählt wurde, gilt der Wert vom Server (GROUPS, LOCAL). Danach gilt die Wahl aus der Konsole.
+ *  - Solange hier nichts gewählt wurde, gilt der Wert vom Server (GROUPS, LOCAL, MARKET). Danach gilt die Wahl aus der Konsole.
  *  - Steht auf dem Server ausdrücklich „off“, bleibt der Bereich aus und lässt sich hier nicht einschalten (Notbremse).
  *  - Alle Stellen lesen config.<schlüssel> erst bei der Anfrage, deshalb wirkt eine Änderung sofort. */
 import type { FastifyInstance } from 'fastify';
@@ -9,7 +9,7 @@ import { all, now, run } from './db.ts';
 import { fail } from './domain.ts';
 import { audit, requireStaff } from './staff.ts';
 
-type Key = 'groups' | 'local';
+type Key = 'groups' | 'local' | 'market';
 const SWITCHES: { key: Key; env: string; label: string; text: string; onText: string; offText: string }[] = [
   { key: 'groups', env: 'GROUPS', label: 'Community', text: 'Gruppen, Beiträge und private Nachrichten für Kunden und Kuriere.',
     onText: 'Alle Kunden und Kuriere mit Zugang zur App sehen dann Gruppen, Beiträge und private Nachrichten.',
@@ -17,8 +17,11 @@ const SWITCHES: { key: Key; env: string; label: string; text: string; onText: st
   { key: 'local', env: 'LOCAL', label: 'Webseiten für Geschäfte', text: 'Eigene Seiten der Geschäfte und ihr Zugang unter laden.bringmove.de.',
     onText: 'Geschäfte können sich dann registrieren, und freigegebene Seiten sind öffentlich.',
     offText: 'Alle Seiten der Geschäfte sind dann nicht mehr erreichbar, und Geschäfte ohne Zugangscode kommen nicht mehr hinein. Es wird nichts gelöscht.' },
+  { key: 'market', env: 'MARKET', label: 'Marktplatz', text: 'Gebrauchtes verkaufen, verschenken und suchen, mit Chat und Transport vom Verkäufer.',
+    onText: 'Alle Kunden und Kuriere mit Zugang zur App können dann Artikel einstellen, suchen und Verkäufern schreiben. Schau bitte jeden Tag in der Konsole unter „Marktplatz“ nach Meldungen und Inseraten in Prüfung.',
+    offText: 'Niemand sieht dann noch Inserate, und neue lassen sich nicht einstellen. Laufende Käufe und Chats bleiben erreichbar. Es wird nichts gelöscht, beim Einschalten ist alles wieder da.' },
 ];
-const server: Record<Key, boolean> = { groups: config.groups, local: config.local }; // Werte vom Server beim Start
+const server: Record<Key, boolean> = { groups: config.groups, local: config.local, market: config.market }; // Werte vom Server beim Start
 const locked = (env: string) => process.env[env] === 'off';
 const saved = () => new Map(all('SELECT * FROM feature_switches').map(r => [r.key as string, r]));
 

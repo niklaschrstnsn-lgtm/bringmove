@@ -23,16 +23,16 @@ function CatChip({ label, on, onPress }: { label: string; on: boolean; onPress: 
 function SearchHeader({ tab, text, onText, onSubmit, onClear, onFocus, onBlur, place, onPlace, right }: {
   tab?: boolean; text: string; onText: (v: string) => void; onSubmit: () => void; onClear: () => void; onFocus: () => void; onBlur: () => void; place: string; onPlace: () => void; right?: ReactNode;
 }) {
-  const narrow = useWindowDimensions().width < 380; // kleine Handys: Platzhalter sonst abgeschnitten
+  const narrow = useWindowDimensions().width < 420; // kleine Handys: Platzhalter sonst abgeschnitten
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: tab ? 16 : 10, paddingTop: 10, paddingBottom: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
       {!tab && <Pressable onPress={() => router.canGoBack() ? router.back() : router.replace('/')} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={24} /></Pressable>}
-      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', height: 50, borderRadius: 8, backgroundColor: '#EEF2FA', paddingLeft: 6, paddingRight: 5 }}>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', height: 50, borderRadius: 25, backgroundColor: '#EEF2FA', paddingLeft: 6, paddingRight: 5 }}>
         <Pressable onPress={onSubmit} accessibilityRole="button" accessibilityLabel="Suchen" style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="search" size={22} color={C.navy} /></Pressable>
         <TextInput value={text} onChangeText={onText} onSubmitEditing={onSubmit} onFocus={onFocus} onBlur={onBlur} returnKeyType="search" placeholder={narrow ? 'Suchen …' : 'Was suchst du?'} placeholderTextColor="#7D879E" accessibilityLabel="Marktplatz durchsuchen"
           style={[{ flex: 1, minWidth: 0, fontSize: 16, color: C.ink, paddingVertical: 8 }, { outlineStyle: 'none' } as object]} />
         {!!text && <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel="Suche leeren" style={{ width: 34, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={19} color={C.muted} /></Pressable>}
-        <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel="Ort und Umkreis" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, maxWidth: 128, paddingHorizontal: 10, borderRadius: 13, backgroundColor: '#fff' }}>
+        <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel="Ort und Umkreis" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, maxWidth: 128, paddingHorizontal: 11, borderRadius: 20, backgroundColor: '#fff' }}>
           <Icon name="pin" size={17} color={C.blue} /><T w="semibold" size={13} color={C.navy} numberOfLines={1}>{place}</T>
         </Pressable>
       </View>

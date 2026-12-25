@@ -814,6 +814,8 @@ export function assertItemMessage(uid: string, it: { other: string; item: Row })
 export function registerMarketRoutes(app: FastifyInstance) {
   // Suchtext für ältere Inserate nachtragen (einmalig, danach bei jeder Änderung)
   for (const i of all('SELECT id, title, description, category FROM items WHERE search_text IS NULL')) run('UPDATE items SET search_text = ? WHERE id = ?', searchText(i.title, i.description, i.category), i.id);
+  // Ausgeschaltet (Konsole → Schalter): Stöbern, Einstellen und Anschreiben sind auch am Server zu. Laufende Käufe, Belege und das Händlerprofil der Geschäfte bleiben erreichbar
+  app.addHook('onRequest', async req => { if (!config.market && /^\/api\/market\/(items|suggest|sellers|favorites|my|drafts|searches|reports|offers)([/?]|$)/.test(req.url)) fail(404, 'market_off', 'Der Marktplatz ist gerade nicht geöffnet.'); });
   registerMarketStaffRoutes(app);
   registerSavedSearchRoutes(app);
   app.get('/api/market/meta', async () => ({ categories: MARKET_CATEGORIES, conditions: CONDITIONS, reportReasons: REPORT_REASONS, kinds: ITEM_KINDS, attributes: CATEGORY_ATTRS,

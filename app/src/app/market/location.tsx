@@ -11,7 +11,7 @@ import { Icon } from '@/components/Icon';
 import { RadiusMap } from '@/components/RadiusMap';
 import { C } from '@/lib/theme';
 import { get } from '@/lib/api';
-import { setMarketPlace, useMarketPlace, marketLive } from '@/lib/market';
+import { setMarketPlace, useMarketPlace, useMarketLive } from '@/lib/market';
 import { usePlace, zipOk } from '@/lib/places';
 
 const STEPS = [1, 2, 5, 10, 15, 25, 50, 100];
@@ -107,4 +107,4 @@ function RadiusSlider({ value, onChange }: { value: number; onChange: (v: number
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function MarketLocationGate() { return marketLive() ? <MarketLocation /> : <MarketSoon />; }
+export default function MarketLocationGate() { return useMarketLive() ? <MarketLocation /> : <MarketSoon />; }

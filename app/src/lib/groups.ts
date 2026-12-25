@@ -4,7 +4,6 @@ import type { ImageSourcePropType } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { get, isDemo } from '@/lib/api';
 import { queryClient, useSession } from '@/lib/session';
-import { marketLive } from '@/lib/market';
 import { easy, watchEasy } from '@/lib/theme';
 
 /** In Demo und Entwicklung an (zum Nachstellen von „noch aus“: bringmove.preview.groups = 0), live nur mit GROUPS=on (meta.groups). Nicht für Geschäftskonten */
@@ -18,10 +17,10 @@ export function useGroupsLive() {
   return live(meta.data) && !me?.shopAccount;
 }
 
-/** Leiste der Kunden mit „Community“ und rundem Plus (nicht in der einfachen Ansicht, nicht mit Marktplatz) */
+/** Leiste der Kunden mit „Community“ und rundem Plus (nicht in der einfachen Ansicht). Der Marktplatz steht dann auf der Startseite, im Plus und im Menü */
 export function useCommunityBar() {
   const { me } = useSession(), live = useGroupsLive(), big = useSyncExternalStore(watchEasy, () => easy.on, () => false);
-  return live && me?.role === 'customer' && !big && !marketLive();
+  return live && me?.role === 'customer' && !big;
 }
 
 export type Group = { id: string; name: string; kind: 'place' | 'campus'; about: string; cover: string; coverUrl: string | null; join: 'open' | 'request'; members: number; state: 'active' | 'pending' | null; admin: boolean; waiting: number };

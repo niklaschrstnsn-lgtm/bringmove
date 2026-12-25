@@ -1,6 +1,6 @@
 /* Marktplatz: meine Inserate, Käufe, Verkäufe und Merkliste */
 import { useFees } from '@/lib/fees';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
@@ -91,4 +91,4 @@ function Mine() {
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function MineGate() { return marketLive() ? <Mine /> : <MarketSoon />; }
+export default function MineGate() { return useMarketLive() ? <Mine /> : <MarketSoon />; }

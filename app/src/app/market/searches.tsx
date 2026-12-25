@@ -1,5 +1,5 @@
 /* Meine Suchaufträge: gespeicherte Marktplatz-Suchen mit Benachrichtigung bei neuen Treffern */
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -49,4 +49,4 @@ function Searches() {
 }
 
 /** Marktplatz vorerst aus: nur „Bald verfügbar“ */
-export default function SearchesGate() { return marketLive() ? <Searches /> : <MarketSoon />; }
+export default function SearchesGate() { return useMarketLive() ? <Searches /> : <MarketSoon />; }

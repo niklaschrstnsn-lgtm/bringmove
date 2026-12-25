@@ -20,7 +20,7 @@ import { splitAd } from '@/lib/adfill';
 import { useGroupsLive } from '@/lib/groups';
 import { C, F } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
-import { marketLive } from '@/lib/market';
+import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
 import { sitesLive } from '@/lib/local';
 import { useNow, useOrders } from '@/lib/hooks';
@@ -146,15 +146,15 @@ function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; 
 
 function Tiles() {
   const { me } = useSession();
-  const market = marketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
+  const market = useMarketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
   if (!market && !shops && !groups) return null;
-  const bar = groups && !market; // „Aufträge“ steht dann nicht in der Leiste (TabBar)
+  const bar = groups; // „Aufträge“ steht dann nicht in der Leiste (TabBar)
   return (
     <View style={{ gap: 8 }}>
       <T w="semibold" size={20} color={C.navy}>Mehr bei BringMove</T>
       <View style={{ ...homeCard, overflow: 'hidden' }}>
         {bar && <Tile first icon="box" label="Meine Aufträge" onPress={() => router.navigate('/customer/orders' as any)} />}
-        {market && <Tile first icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
+        {market && <Tile first={!bar} icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
         {shops && <Tile first={!market && !bar} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
         {groups && <Tile first={!market && !shops && !bar} icon="team" label="Gruppen aus deinem Ort" onPress={() => router.navigate((bar ? '/customer/community' : '/groups') as any)} />}
       </View>

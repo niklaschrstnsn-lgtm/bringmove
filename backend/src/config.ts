@@ -48,6 +48,8 @@ export const config = {
   local: env.LOCAL === 'on' || (env.NODE_ENV !== 'production' && env.LOCAL !== 'off'),
   /** Gruppen für Orte und Hochschulen (groups.ts). Im Live-Betrieb aus, bis GROUPS=on gesetzt ist */
   groups: env.GROUPS === 'on' || (env.NODE_ENV !== 'production' && env.GROUPS !== 'off'),
+  /** Marktplatz (market.ts). Im Live-Betrieb aus, bis der Inhaber ihn in der Konsole einschaltet (switches.ts) oder MARKET=on gesetzt ist */
+  market: env.MARKET === 'on' || (env.NODE_ENV !== 'production' && env.MARKET !== 'off'),
   /** Nur Demo (dort gibt es keine Konsole): Wer als Erstes beitritt, ist Admin der Gruppe */
   groupsFirstAdmin: env.GROUPS_FIRST_ADMIN === 'true' && env.NODE_ENV !== 'production',
   /** Diese Konten können vorher schon bauen (dieselben wie bei den Läden), die Seiten sind dann nur über den Vorschau-Link zu sehen */
