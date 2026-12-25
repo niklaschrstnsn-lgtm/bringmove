@@ -1,0 +1,265 @@
+/* Gruppen (Wunsch Eigentümer 25.12.2026, docs/GRUPPEN.md): Leute aus einem Ort oder von einer Hochschule helfen sich gegenseitig.
+ *  - Gruppen legt nur das Team an (Konsole → Marktplatz → Gruppen). Mitglieder und Beiträge sieht nur, wer in der Gruppe ist.
+ *  - Beitritt offen oder auf Anfrage. Anfragen beantworten die Admins der Gruppe, ohne Admin das Team. Mindestens 18 Jahre (Bestätigung).
+ *  - Keine Adressen, Nummern, Links in Beiträgen (contact.ts). Gemeldetes prüft das Team; Admins können Beiträge löschen und Leute entfernen.
+ *  - Beiträge ohne neue Antwort verschwinden nach KEEP_DAYS Tagen. Gelöscht heißt gelöscht; eine Meldung enthält den Text als Beleg.
+ *  - Live aus, bis GROUPS=on gesetzt ist (config.groups). Keine Geschäftskonten. */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { config } from './config.ts';
+import { all, one, run, tx, id, now, type Row } from './db.ts';
+import { berlinDate, fail, shortName, str } from './domain.ts';
+import { requireAuth } from './auth.ts';
+import { throttle } from './ratelimit.ts';
+import { notify } from './messaging.ts';
+import { messageFindings } from './contact.ts';
+import { chatPerson } from './profile.ts';
+import { birthDateProblem } from './regeln.ts';
+import { assertPrivateAccount } from './shopaccount.ts';
+import { slugify } from './local.ts';
+import { byTriage, isReportReason, reportLabel, triageOf, worstTriage } from './moderation.ts';
+import { audit, requireStaff } from './staff.ts';
+
+const DAY = 86400_000;
+export const KEEP_DAYS = 90, REJOIN_DAYS = 7;
+export const POST_KINDS: Record<string, string> = { transport: 'Gemeinsam transportieren', moving: 'Umzugshilfe', ride: 'Fahrt teilen', general: 'Allgemein' };
+type Body = Record<string, any>;
+const B = (req: FastifyRequest) => (req.body ?? {}) as Body, P = (req: FastifyRequest) => req.params as Record<string, string>;
+
+/* ---------- Lesen ---------- */
+/** Gesperrte und gelöschte Konten zählen nicht mit und ihre Beiträge sieht niemand */
+const LIVE = 'u.deleted_at IS NULL AND u.blocked_at IS NULL';
+const member = (gid: string, uid: string) => one('SELECT * FROM community_members WHERE group_id = ? AND user_id = ?', gid, uid);
+const isIn = (gid: string, uid: string) => member(gid, uid)?.status === 'active';
+const isAdmin = (gid: string, uid: string) => { const m = member(gid, uid); return m?.status === 'active' && m.role === 'admin'; };
+const adminsOf = (gid: string) => all(`SELECT m.user_id FROM community_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.status = 'active' AND m.role = 'admin' AND ${LIVE}`, gid).map(r => r.user_id as string);
+const countOf = (gid: string, status: string) => one(`SELECT COUNT(*) n FROM community_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.status = ? AND ${LIVE}`, gid, status)!.n as number;
+const group = (gid: string) => one('SELECT * FROM communities WHERE id = ? AND hidden_at IS NULL', gid) ?? fail(404, 'not_found', 'Diese Gruppe gibt es nicht mehr.')!;
+
+function groupOut(g: Row, uid: string) {
+  const m = member(g.id, uid), admin = m?.status === 'active' && m.role === 'admin';
+  return { id: g.id as string, name: g.name as string, kind: g.kind as string, about: g.about as string, join: g.join_mode as string, members: countOf(g.id, 'active'),
+    state: m?.status === 'active' || m?.status === 'pending' ? m.status as string : null, admin, waiting: admin ? countOf(g.id, 'pending') : 0 };
+}
+function person(uid: string, gid: string) {
+  const u = one('SELECT first_name, last_name FROM users WHERE id = ?', uid)!;
+  return { id: uid, name: shortName(u.first_name, u.last_name), admin: isAdmin(gid, uid), ...chatPerson(uid) };
+}
+const REPLIES = `(SELECT COUNT(*) FROM community_replies r JOIN users u ON u.id = r.author_id WHERE r.post_id = p.id AND ${LIVE})`;
+const postOut = (p: Row, uid: string, admin: boolean) => ({ id: p.id as string, kind: p.kind as string, text: p.body as string, at: p.created_at as number, replies: p.replies as number, mine: p.author_id === uid, canDelete: admin || p.author_id === uid, author: person(p.author_id, p.group_id) });
+/** Beitrag samt Gruppe, nur für Mitglieder. Wer nicht dabei ist, erfährt auch nicht, dass es ihn gibt */
+function openPost(pid: string, uid: string) {
+  const p = one(`SELECT p.*, ${REPLIES} replies FROM community_posts p JOIN users u ON u.id = p.author_id WHERE p.id = ? AND ${LIVE}`, pid);
+  if (!p || !isIn(p.group_id, uid)) fail(404, 'not_found', 'Diesen Beitrag gibt es nicht mehr.');
+  return { p: p!, g: group(p!.group_id) };
+}
+function openReply(rid: string, uid: string) {
+  const r = one('SELECT * FROM community_replies WHERE id = ?', rid) ?? fail(404, 'not_found', 'Diese Antwort gibt es nicht mehr.')!;
+  return { r, ...openPost(r.post_id, uid) };
+}
+
+/* ---------- Schreiben ---------- */
+function text(b: Body, max: number) {
+  const t = str(b, 'text', { max }).replace(/\r/g, '').replace(/\n{3,}/g, '\n\n');
+  if (t.length < 2) fail(400, 'validation', 'Bitte schreib ein paar Worte.');
+  const found = messageFindings(t, false);
+  if (found.length) fail(400, 'contact_blocked', `Nicht gesendet: ${found.join(', ')} erkannt. Zu deinem Schutz bleiben Adressen, Telefonnummern und Links aus der Gruppe draußen.`);
+  return t;
+}
+const link = (g: string) => ({ screen: 'groups/group', params: { id: g } }), postLink = (p: string) => ({ screen: 'groups/post', params: { id: p } });
+/** Volljährig? Bekanntes Geburtsdatum zählt, sonst die Bestätigung beim ersten Beitritt */
+function assertAdult(uid: string, adult: unknown) {
+  const born = one('SELECT birth_date FROM users WHERE id = ?', uid)?.birth_date as string | null;
+  if (born && birthDateProblem(born, berlinDate())?.code === 'too_young') fail(403, 'too_young', 'Gruppen sind erst ab 18 Jahren.');
+  if (one('SELECT 1 FROM community_consents WHERE user_id = ?', uid)) return;
+  if (adult !== true) fail(400, 'adult', 'Bitte bestätige, dass du mindestens 18 Jahre alt bist und die Regeln einhältst.');
+  run('INSERT INTO community_consents (user_id, created_at) VALUES (?,?)', uid, now());
+}
+function join(g: Row, uid: string, adult: unknown) {
+  const m = member(g.id, uid);
+  if (m?.status === 'active' || m?.status === 'pending') return m.status as string;
+  if (m?.status === 'removed' && m.decided_at > now() - REJOIN_DAYS * DAY) fail(409, 'too_soon', `Dein Beitritt wurde abgelehnt oder beendet. Nach ${REJOIN_DAYS} Tagen kannst du wieder anfragen.`);
+  throttle('groupjoin:' + uid, 20, DAY, 'Du bist heute schon vielen Gruppen beigetreten. Morgen geht es weiter.');
+  assertAdult(uid, adult);
+  // Wer entfernt wurde, kommt auch in eine offene Gruppe nur noch auf Anfrage
+  const status = g.join_mode === 'open' && !m ? 'active' : 'pending';
+  run(`INSERT INTO community_members (group_id, user_id, role, status, created_at, decided_at) VALUES (?,?,'member',?,?,NULL)
+    ON CONFLICT(group_id, user_id) DO UPDATE SET role = 'member', status = excluded.status, created_at = excluded.created_at, decided_at = NULL`, g.id, uid, status, now());
+  if (config.groupsFirstAdmin && countOf(g.id, 'active') === 1 && status === 'active') run(`UPDATE community_members SET role = 'admin' WHERE group_id = ? AND user_id = ?`, g.id, uid);
+  if (status === 'pending') for (const a of adminsOf(g.id)) notify(a, { type: 'message', title: 'Neue Anfrage für deine Gruppe', body: `${person(uid, g.id).name} möchte in die Gruppe „${g.name}“.`, link: link(g.id) });
+  return status;
+}
+/** accept/decline = Anfrage, remove = entfernen, admin/member = Rolle. Admins dürfen keine anderen Admins entfernen oder zurückstufen, das macht das Team */
+function change(g: Row, uid: string, action: string, by: string | null) {
+  const m = member(g.id, uid) ?? fail(404, 'not_found', 'Diese Person ist nicht in der Gruppe.')!, set = (status: string, role: string) => run('UPDATE community_members SET status = ?, role = ?, decided_at = ? WHERE group_id = ? AND user_id = ?', status, role, now(), g.id, uid);
+  const tell = (title: string, body: string, to = true) => notify(uid, { type: 'message', title, body, ...(to ? { link: link(g.id) } : {}) });
+  const need = (ok: boolean) => { if (!ok) fail(409, 'state', 'Das hat sich inzwischen geändert. Bitte lade die Seite neu.'); };
+  if (action === 'accept') { need(m.status === 'pending'); set('active', 'member'); tell('Du bist dabei', `Deine Anfrage für die Gruppe „${g.name}“ wurde angenommen.`); return; }
+  if (action === 'decline') { need(m.status === 'pending'); set('removed', 'member'); tell('Anfrage abgelehnt', `Deine Anfrage für die Gruppe „${g.name}“ wurde abgelehnt.`, false); return; }
+  need(m.status === 'active');
+  if (by && m.role === 'admin' && uid !== by && action !== 'admin') fail(403, 'forbidden', 'Andere Admins kann nur das BringMove-Team ändern. Schreib uns im Support-Chat.');
+  if (action === 'remove') { set('removed', 'member'); tell('Du bist nicht mehr in der Gruppe', `Du wurdest aus der Gruppe „${g.name}“ entfernt. Ist das ein Fehler, schreib uns im Support-Chat.`, false); return; }
+  if (action === 'admin') { if (m.role === 'admin') return; set('active', 'admin'); tell('Du bist jetzt Admin', `Du kannst in der Gruppe „${g.name}“ Anfragen beantworten und Beiträge löschen.`); return; }
+  if (action === 'member') { if (m.role === 'member') return; set('active', 'member'); if (uid !== by) tell('Du bist kein Admin mehr', `Du bist weiter Mitglied der Gruppe „${g.name}“.`); return; }
+  fail(400, 'validation', 'Unbekannte Aktion.');
+}
+const dropPost = (pid: string) => { run('DELETE FROM community_replies WHERE post_id = ?', pid); run('DELETE FROM community_posts WHERE id = ?', pid); };
+/** Löschen durch Admin oder Team: die Person erfährt den Grund */
+const tellRemoved = (uid: string, what: string, g: Row, reason: string) => notify(uid, { type: 'message', title: `${what} gelöscht`, body: `${what} in der Gruppe „${g.name}“ wurde gelöscht. Grund: ${reason} Ist das ein Fehler, schreib uns im Support-Chat.` });
+const reasonOf = (b: Body) => { const r = str(b, 'reason', { min: 5, max: 300 }); return /[.!?]$/.test(r) ? r : r + '.'; };
+
+/* ---------- Melden ---------- */
+type Target = 'grouppost' | 'groupreply';
+function report(uid: string, type: Target, target: Row, g: Row, b: Body) {
+  if (target.author_id === uid) fail(400, 'validation', 'Du kannst dich nicht selbst melden.');
+  const reason = String(b.reason ?? ''); if (!isReportReason(reason)) fail(400, 'validation', 'Bitte wähle einen Grund.');
+  throttle('groupreport:' + uid, 10, 60 * 60_000, 'Zu viele Meldungen. Bitte versuche es später erneut.');
+  if (one(`SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND status = 'open'`, uid, type, target.id)) return { ok: true, duplicate: true };
+  const u = one('SELECT first_name, last_name FROM users WHERE id = ?', target.author_id)!;
+  const details = [str(b, 'details', { optional: true, max: 1000 }), `Gruppe „${g.name}“, ${type === 'grouppost' ? 'Beitrag' : 'Antwort'} von ${u.first_name} ${u.last_name}:\n${target.body}`].filter(Boolean).join('\n\n');
+  run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,?,?,?,?,?,'open',?)`, id('rp'), type, target.id, uid, reason, details, now());
+  notify(uid, { type: 'message', title: 'Meldung eingegangen', body: `Danke! Unser Team prüft die Meldung (${reportLabel(reason)}).` });
+  return { ok: true };
+}
+const nameOf = (uid: string | null) => { const u = uid ? one('SELECT first_name, last_name FROM users WHERE id = ?', uid) : null; return u ? `${u.first_name} ${u.last_name}` : '–'; };
+const TYPES = `target_type IN ('grouppost','groupreply')`;
+const targetRow = (type: string, tid: string) => type === 'grouppost' ? one('SELECT * FROM community_posts WHERE id = ?', tid) : one('SELECT r.*, p.group_id FROM community_replies r JOIN community_posts p ON p.id = r.post_id WHERE r.id = ?', tid);
+function openReports() {
+  return all(`SELECT target_type, target_id, COUNT(*) n, MAX(created_at) last FROM reports WHERE ${TYPES} AND status = 'open' GROUP BY target_type, target_id ORDER BY last DESC LIMIT 200`).map(r => {
+    const t = targetRow(r.target_type, r.target_id), rows = all(`SELECT id, reason, details, created_at, reporter_id, triage FROM reports WHERE target_type = ? AND target_id = ? AND status = 'open' ORDER BY created_at`, r.target_type, r.target_id);
+    return { type: r.target_type as string, id: r.target_id as string, count: r.n as number, triage: worstTriage(rows), group: t ? one('SELECT name FROM communities WHERE id = ?', t.group_id)!.name as string : null,
+      author: t ? { id: t.author_id as string, name: nameOf(t.author_id) } : null, text: t ? t.body as string : null,
+      reports: rows.map(x => ({ id: x.id, triage: triageOf(x), reason: reportLabel(x.reason), details: x.details, at: x.created_at, by: nameOf(x.reporter_id) })) };
+  }).sort(byTriage);
+}
+
+export function registerGroupRoutes(app: FastifyInstance) {
+  /** Angemeldet, kein Geschäftskonto, Gruppen eingeschaltet */
+  const user = (req: FastifyRequest) => { const a = requireAuth(req); if (!config.groups) fail(404, 'not_found', 'Gruppen gibt es noch nicht.'); assertPrivateAccount(a.userId); return a.userId; };
+  const inside = (req: FastifyRequest) => { const uid = user(req), g = group(P(req).gid); if (!isIn(g.id, uid)) fail(403, 'not_member', 'Das sehen nur Mitglieder der Gruppe.'); return { uid, g }; };
+
+  app.get('/api/groups', async req => {
+    const uid = user(req);
+    return { confirmed: !!one('SELECT 1 FROM community_consents WHERE user_id = ?', uid), groups: all('SELECT * FROM communities WHERE hidden_at IS NULL ORDER BY sort, name').map(g => groupOut(g, uid)) };
+  });
+  app.get('/api/groups/:gid', async req => {
+    const uid = user(req), g = group(P(req).gid), out = groupOut(g, uid), kind = String((req.query as any)?.kind ?? '');
+    const rows = out.state !== 'active' ? [] : all(`SELECT p.*, ${REPLIES} replies FROM community_posts p JOIN users u ON u.id = p.author_id WHERE p.group_id = ? AND ${LIVE} ${Object.hasOwn(POST_KINDS, kind) ? 'AND p.kind = ?' : ''} ORDER BY p.last_at DESC LIMIT 100`, ...[g.id, ...(Object.hasOwn(POST_KINDS, kind) ? [kind] : [])]);
+    return { ...out, confirmed: !!one('SELECT 1 FROM community_consents WHERE user_id = ?', uid), posts: rows.map(p => postOut(p, uid, out.admin)) };
+  });
+  app.post('/api/groups/:gid/join', async req => { const uid = user(req), g = group(P(req).gid); return { state: join(g, uid, B(req).adult) }; });
+  /** Austreten oder Anfrage zurückziehen. Eigene Beiträge bleiben, man kann sie vorher löschen */
+  app.post('/api/groups/:gid/leave', async req => { const uid = user(req), g = group(P(req).gid); run(`DELETE FROM community_members WHERE group_id = ? AND user_id = ? AND status != 'removed'`, g.id, uid); return { ok: true }; });
+  app.get('/api/groups/:gid/members', async req => {
+    const { uid, g } = inside(req), admin = isAdmin(g.id, uid);
+    const list = (status: string) => all(`SELECT m.user_id FROM community_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.status = ? AND ${LIVE} ORDER BY m.role, m.created_at LIMIT 500`, g.id, status).map(r => ({ ...person(r.user_id, g.id), me: r.user_id === uid }));
+    return { name: g.name, admin, join: g.join_mode, members: list('active'), waiting: admin ? list('pending') : [] };
+  });
+  app.post('/api/groups/:gid/members/:uid', async req => {
+    const { uid, g } = inside(req); if (!isAdmin(g.id, uid)) fail(403, 'forbidden', 'Das dürfen nur Admins der Gruppe.');
+    if (P(req).uid === uid && B(req).action === 'remove') fail(400, 'validation', 'Tippe auf „Gruppe verlassen“, wenn du nicht mehr dabei sein möchtest.');
+    change(g, P(req).uid, String(B(req).action ?? ''), uid); return { ok: true };
+  });
+
+  /** Admins stellen ein, ob man einfach beitritt oder erst anfragt */
+  app.post('/api/groups/:gid/join-mode', async req => {
+    const { uid, g } = inside(req), mode = String(B(req).join ?? ''); if (!isAdmin(g.id, uid)) fail(403, 'forbidden', 'Das dürfen nur Admins der Gruppe.');
+    if (!['open', 'request'].includes(mode)) fail(400, 'validation', 'Bitte wähle, wie man beitritt.');
+    run('UPDATE communities SET join_mode = ? WHERE id = ?', mode, g.id); return { ok: true };
+  });
+
+  app.post('/api/groups/:gid/posts', async req => {
+    const { uid, g } = inside(req), kind = String(B(req).kind ?? ''); if (!Object.hasOwn(POST_KINDS, kind)) fail(400, 'validation', 'Bitte wähle, worum es geht.');
+    const body = text(B(req), 1500);
+    throttle('grouppost:' + uid, 10, DAY, 'Du hast heute schon viele Beiträge geschrieben. Morgen geht es weiter.');
+    const pid = id('gp'); run('INSERT INTO community_posts (id, group_id, author_id, kind, body, created_at, last_at) VALUES (?,?,?,?,?,?,?)', pid, g.id, uid, kind, body, now(), now());
+    return { id: pid };
+  });
+  app.get('/api/group-posts/:pid', async req => {
+    const uid = user(req), { p, g } = openPost(P(req).pid, uid), admin = isAdmin(g.id, uid);
+    return { ...postOut(p, uid, admin), group: { id: g.id, name: g.name }, answers: all(`SELECT r.* FROM community_replies r JOIN users u ON u.id = r.author_id WHERE r.post_id = ? AND ${LIVE} ORDER BY r.created_at, r.rowid LIMIT 500`, p.id)
+      .map(r => ({ id: r.id, text: r.body, at: r.created_at, mine: r.author_id === uid, canDelete: admin || r.author_id === uid, author: person(r.author_id, g.id) })) };
+  });
+  app.post('/api/group-posts/:pid/replies', async req => {
+    const uid = user(req), { p, g } = openPost(P(req).pid, uid), body = text(B(req), 1000);
+    throttle('groupreplymin:' + uid, 10, 60_000, 'Du schreibst gerade sehr schnell. Bitte warte einen Moment.');
+    throttle('groupreply:' + uid, 100, DAY, 'Du hast heute schon sehr viel geschrieben. Morgen geht es weiter.');
+    // Wer mitredet, bekommt Bescheid, solange er noch in der Gruppe ist
+    const others = [...new Set([p.author_id, ...all('SELECT DISTINCT author_id FROM community_replies WHERE post_id = ? LIMIT 30', p.id).map(r => r.author_id)])].filter(u => u !== uid && isIn(g.id, u));
+    tx(() => { run('INSERT INTO community_replies (id, post_id, author_id, body, created_at) VALUES (?,?,?,?,?)', id('gr'), p.id, uid, body, now()); run('UPDATE community_posts SET last_at = ? WHERE id = ?', now(), p.id); });
+    for (const u of others) notify(u, { type: 'message', title: `${person(uid, g.id).name} hat geantwortet`, body: `${g.name}: ${body.slice(0, 100)}`, link: postLink(p.id) });
+    return { ok: true };
+  });
+  app.post('/api/group-posts/:pid/delete', async req => {
+    const uid = user(req), { p, g } = openPost(P(req).pid, uid), mine = p.author_id === uid; if (!mine && !isAdmin(g.id, uid)) fail(403, 'forbidden', 'Das dürfen nur Admins der Gruppe.');
+    const reason = mine ? '' : reasonOf(B(req)); tx(() => dropPost(p.id)); if (!mine) tellRemoved(p.author_id, 'Dein Beitrag', g, reason);
+    return { ok: true };
+  });
+  app.post('/api/group-replies/:rid/delete', async req => {
+    const uid = user(req), { r, g } = openReply(P(req).rid, uid), mine = r.author_id === uid; if (!mine && !isAdmin(g.id, uid)) fail(403, 'forbidden', 'Das dürfen nur Admins der Gruppe.');
+    const reason = mine ? '' : reasonOf(B(req)); run('DELETE FROM community_replies WHERE id = ?', r.id); if (!mine) tellRemoved(r.author_id, 'Deine Antwort', g, reason);
+    return { ok: true };
+  });
+  app.post('/api/group-posts/:pid/report', async req => { const uid = user(req), { p, g } = openPost(P(req).pid, uid); return report(uid, 'grouppost', p, g, B(req)); });
+  app.post('/api/group-replies/:rid/report', async req => { const uid = user(req), { r, g } = openReply(P(req).rid, uid); return report(uid, 'groupreply', r, g, B(req)); });
+
+  /* ---------- Konsole (auch bei ausgeschalteten Gruppen, zum Vorbereiten) ---------- */
+  const staffGroup = (req: FastifyRequest) => one('SELECT * FROM communities WHERE id = ?', P(req).gid) ?? fail(404, 'not_found', 'Gruppe nicht gefunden.')!;
+  const fields = (b: Body) => { const kind = String(b.kind ?? 'place'), mode = String(b.join ?? 'open'); if (!['place', 'campus'].includes(kind) || !['open', 'request'].includes(mode)) fail(400, 'validation', 'Bitte wähle Art und Beitritt.'); return { name: str(b, 'name', { min: 3, max: 60 }), about: str(b, 'about', { min: 10, max: 400 }), kind, mode }; };
+  app.get('/api/staff/groups', async req => {
+    requireStaff(req, 'market.read');
+    return { live: config.groups, reports: openReports(), groups: all('SELECT * FROM communities ORDER BY hidden_at IS NOT NULL, sort, name').map(g => ({ id: g.id, name: g.name, kind: g.kind, about: g.about, join: g.join_mode, hidden: !!g.hidden_at, members: countOf(g.id, 'active'), waiting: countOf(g.id, 'pending'), admins: adminsOf(g.id).map(u => ({ id: u, name: nameOf(u) })), posts: one('SELECT COUNT(*) n FROM community_posts WHERE group_id = ?', g.id)!.n })) };
+  });
+  app.post('/api/staff/groups', async req => {
+    const s = requireStaff(req, 'market.business'), f = fields(B(req)), base = slugify(f.name) || 'gruppe'; let gid = base;
+    for (let i = 2; one('SELECT 1 FROM communities WHERE id = ?', gid); i++) gid = `${base}-${i}`;
+    run('INSERT INTO communities (id, kind, name, about, join_mode, sort, created_at) VALUES (?,?,?,?,?,?,?)', gid, f.kind, f.name, f.about, f.mode, 100, now());
+    audit(s, 'Gruppe angelegt', gid, f.name); return { id: gid };
+  });
+  app.post('/api/staff/groups/:gid', async req => {
+    const s = requireStaff(req, 'market.business'), g = staffGroup(req), b = B(req);
+    if (typeof b.hidden === 'boolean') { run('UPDATE communities SET hidden_at = ? WHERE id = ?', b.hidden ? now() : null, g.id); audit(s, b.hidden ? 'Gruppe ausgeblendet' : 'Gruppe wieder sichtbar', g.id, g.name); return { ok: true }; }
+    const f = fields({ name: g.name, about: g.about, kind: g.kind, join: g.join_mode, ...b });
+    run('UPDATE communities SET name = ?, about = ?, kind = ?, join_mode = ? WHERE id = ?', f.name, f.about, f.kind, f.mode, g.id); audit(s, 'Gruppe geändert', g.id, `${f.name}, Beitritt ${f.mode === 'open' ? 'offen' : 'auf Anfrage'}`);
+    return { ok: true };
+  });
+  app.get('/api/staff/groups/:gid/members', async req => {
+    requireStaff(req, 'market.read'); const g = staffGroup(req);
+    return all(`SELECT m.user_id, m.role, m.status, m.created_at FROM community_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ? AND m.status != 'removed' AND ${LIVE} ORDER BY m.status = 'active', m.role, m.created_at LIMIT 500`, g.id).map(m => ({ id: m.user_id, name: nameOf(m.user_id), admin: m.role === 'admin', waiting: m.status === 'pending', since: m.created_at }));
+  });
+  app.post('/api/staff/groups/:gid/members/:uid', async req => {
+    const action = String(B(req).action ?? ''), s = requireStaff(req, ['admin', 'member'].includes(action) ? 'market.business' : 'market.moderate'), g = staffGroup(req);
+    change(g, P(req).uid, action, null); audit(s, `Gruppe: ${({ accept: 'Anfrage angenommen', decline: 'Anfrage abgelehnt', remove: 'Mitglied entfernt', admin: 'zum Admin gemacht', member: 'Admin zurückgestuft' } as Record<string, string>)[action]}`, P(req).uid, g.name);
+    return { ok: true };
+  });
+  app.post('/api/staff/group-reports/:type/:tid/close', async req => {
+    const s = requireStaff(req, 'market.moderate'), { type, tid } = P(req), b = B(req), remove = b.remove === true, status = remove || b.status === 'actioned' ? 'actioned' : 'dismissed';
+    if (type !== 'grouppost' && type !== 'groupreply') fail(400, 'validation', 'Unbekanntes Ziel.');
+    const reason = remove ? reasonOf(b) : str(b, 'reason', { optional: true, max: 300 }) || (status === 'actioned' ? 'Maßnahme ergriffen' : 'Kein Verstoß');
+    if (remove) { const t = targetRow(type, tid) ?? fail(404, 'not_found', 'Der Inhalt ist schon gelöscht.')!, g = one('SELECT * FROM communities WHERE id = ?', t.group_id)!; tx(() => { if (type === 'grouppost') dropPost(tid); else run('DELETE FROM community_replies WHERE id = ?', tid); }); tellRemoved(t.author_id, type === 'grouppost' ? 'Dein Beitrag' : 'Deine Antwort', g, reason); }
+    for (const r of all(`SELECT id, reporter_id FROM reports WHERE target_type = ? AND target_id = ? AND status = 'open'`, type, tid)) {
+      run('UPDATE reports SET status = ?, resolved_at = ?, note = ? WHERE id = ?', status, now(), reason, r.id);
+      if (r.reporter_id) notify(r.reporter_id, { type: 'message', title: 'Deine Meldung wurde geprüft', body: status === 'actioned' ? 'Danke! Wir haben Maßnahmen ergriffen.' : 'Danke! Wir haben das geprüft und keinen Verstoß festgestellt.' });
+    }
+    audit(s, remove ? 'Gruppen-Beitrag gelöscht' : status === 'actioned' ? 'Gruppen-Meldungen: Maßnahme' : 'Gruppen-Meldungen: kein Verstoß', tid, reason);
+    return { ok: true };
+  });
+}
+
+/* ---------- Datenschutz ---------- */
+/** Beiträge ohne neue Antwort nach KEEP_DAYS Tagen löschen; entfernte und abgelehnte Personen nach derselben Zeit vergessen */
+export function cleanupGroups(t = now()) {
+  const old = all('SELECT id FROM community_posts WHERE last_at < ?', t - KEEP_DAYS * DAY); tx(() => { for (const p of old) dropPost(p.id); });
+  run(`DELETE FROM community_members WHERE status = 'removed' AND decided_at < ?`, t - KEEP_DAYS * DAY);
+  return old.length;
+}
+export function forgetGroups(uid: string) {
+  for (const p of all('SELECT id FROM community_posts WHERE author_id = ?', uid)) dropPost(p.id);
+  run('DELETE FROM community_replies WHERE author_id = ?', uid); run('DELETE FROM community_members WHERE user_id = ?', uid); run('DELETE FROM community_consents WHERE user_id = ?', uid);
+}
+export function groupsExport(uid: string) {
+  const iso = (t: number) => new Date(t).toISOString(), c = one('SELECT created_at FROM community_consents WHERE user_id = ?', uid);
+  return { volljaehrigBestaetigtAm: c ? iso(c.created_at) : null,
+    mitgliedschaften: all('SELECT c.name, m.role, m.status, m.created_at FROM community_members m JOIN communities c ON c.id = m.group_id WHERE m.user_id = ?', uid).map(m => ({ gruppe: m.name, rolle: m.role === 'admin' ? 'Admin' : 'Mitglied', stand: ({ active: 'dabei', pending: 'angefragt', removed: 'entfernt oder abgelehnt' } as Record<string, string>)[m.status], seit: iso(m.created_at) })),
+    beitraege: all('SELECT c.name, p.kind, p.body, p.created_at FROM community_posts p JOIN communities c ON c.id = p.group_id WHERE p.author_id = ? ORDER BY p.created_at', uid).map(p => ({ gruppe: p.name, art: POST_KINDS[p.kind], text: p.body, am: iso(p.created_at) })),
+    antworten: all('SELECT body, created_at FROM community_replies WHERE author_id = ? ORDER BY created_at', uid).map(r => ({ text: r.body, am: iso(r.created_at) })) };
+}

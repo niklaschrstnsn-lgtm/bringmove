@@ -35,6 +35,8 @@ services:
       # Kostenlose Webseiten für Geschäfte (docs/LOCAL.md): on = für alle, leer = nur Vorschau-Konten, off = ganz aus
       # LOCAL=on öffnet zugleich den eigenen Eingang für Geschäfte im Vorstart (ohne Zugangscode)
       - { key: LOCAL, sync: false }
+      # Gruppen für Orte und Hochschulen (docs/GRUPPEN.md): on = sichtbar, leer = aus
+      - { key: GROUPS, sync: false }
       # direct = direkt bezahlen ohne Gebühren, platform = wie vorher über BringMove mit Gebühren (docs/DIREKT_BEZAHLEN.md)
       - { key: PAYMENT_MODE, value: direct }
       # Laden-Abos per Überweisung: Empfänger, Anschrift, IBAN, Steuernummer, Umsatzsteuer (nur im Dashboard eintragen)

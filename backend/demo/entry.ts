@@ -51,7 +51,7 @@ Object.assign(g.process.env, {
   SHOP_PLAN_PRICES: g.__BM_SHOP_PRICES ?? g.localStorage?.getItem('bringmove.preview.shopprices') ?? '', // Laden-Abos: ohne Angabe „Preis noch offen“
   // Angaben zum Geschäft sofort freigeben (keine Konsole in der Demo); Klicktests prüfen die Wartezeit mit bringmove.preview.business = manual
   AUTO_APPROVE_BUSINESS: g.localStorage?.getItem('bringmove.preview.business') === 'manual' ? 'false' : 'true',
-  AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
+  GROUPS_FIRST_ADMIN: 'true', AUTO_APPROVE_IDENTITY: 'true', AUTO_APPROVE_DRIVERS: 'true', PUSH_ENABLED: 'false', NODE_ENV: 'development', DEMO_SIMULATE_DRIVE: 'true',
 });
 /** Bilder der Testseite (localsample.ts) stecken im Bundle, nicht im Browser-Speicher */
 const SAMPLES: Record<string, string> = {

@@ -17,6 +17,7 @@ import { RunningOrders } from './Start';
 import { HOME_BG, HomeHero, HomeSheet, TrustCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
 import { splitAd } from '@/lib/adfill';
+import { useGroupsLive } from '@/lib/groups';
 import { C, F, R } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { marketLive } from '@/lib/market';
@@ -147,14 +148,15 @@ function Tile({ icon, label, onPress, first }: { icon: IconName; label: string; 
 
 function Tiles() {
   const { me } = useSession();
-  const market = marketLive(), shops = shopsLive() || sitesLive();
-  if (!market && !shops) return null;
+  const market = marketLive(), shops = shopsLive() || sitesLive(), groups = useGroupsLive() && !!me;
+  if (!market && !shops && !groups) return null;
   return (
     <View style={{ gap: 8 }}>
       <T w="bold" size={17} color={C.navy}>Mehr bei BringMove</T>
       <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, overflow: 'hidden' }}>
         {market && <Tile first icon="store" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />}
         {shops && <Tile first={!market} icon="tag" label="Läden in deiner Nähe" onPress={() => router.push('/shops' as any)} />}
+        {groups && <Tile first={!market && !shops} icon="users" label="Gruppen aus deinem Ort" onPress={() => router.push('/groups' as any)} />}
       </View>
     </View>
   );

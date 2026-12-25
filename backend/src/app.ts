@@ -59,6 +59,7 @@ import { sendDigests } from './email.ts';
 import { messageFindings } from './contact.ts';
 import { assertReply, repliesFor } from './chatreplies.ts';
 import { assertChatOpen, assertIdentity, blockedAttempt, chatLocked, cleanupWatch, finishIdentity, forgetWatch, identityRequestOut, rememberSuspended } from './watch.ts';
+import { cleanupGroups, forgetGroups, registerGroupRoutes } from './groups.ts';
 import { refreshAllProviders, refreshProvider, rollingTotals, yearTotals } from './psttg.ts';
 import { openHint, registerHintRoutes } from './hints.ts';
 import { registerSupportBotRoutes, answerHandover, answerInChat, chatHelp, supportRole } from './supportbot.ts';
@@ -112,7 +113,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.get('/api/health', async () => ({ ok: true, time: now(), commit: (process.env.RENDER_GIT_COMMIT ?? '').slice(0, 7) || null }));
   app.get('/api/vehicles', async () => vehicleCatalog());
   app.get('/api/meta', async () => ({ categories: CATEGORIES, slots: SLOTS, districts: Object.entries(DISTRICTS).map(([zip, d]) => ({ zip, name: d.name })), today: berlinDate(), maxValue: 100, paymentTest: !config.directPay && config.paymentProvider !== 'stripe', paymentMode: config.directPay ? 'direct' : 'platform', // direct = Kunden zahlen direkt an Kurier und Verkäufer, keine Gebühren (directpay.ts)
-    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
+    beta: !!config.betaCode, shopSignup: shopSignupOpen(), /* ohne Einladungscode, auch im Vorstart */ shopOpen: config.local || (config.shops && !config.betaCode && !config.appClosed), local: config.local, /* öffentliche Seiten von Geschäften */ localSites: localCount(), groups: config.groups, contactGate: config.contactGate, terms: config.termsLive, googleClientId: googleEnabled() ? config.googleClientId : null, apple: appleEnabled() ? { clientId: config.appleClientId, redirectUri: config.appleRedirectUri || config.publicUrl + '/app/login' } : null, webBundle, webPush: webPushEnabled() ? WP.vapid().publicKey : null,
     // Auftraggeber: Lieferpreis + Servicegebühr; Kurier: Lieferpreis − Provision (pricing.ts). costGuide = unverbindlicher Fahrtkosten-Richtwert
     fees: { serviceFee: config.serviceFeeCents / 100, commissionPercent: config.platformFeePercent }, costGuide: { perKm: config.costGuideCentsPerKm / 100 } }));
 
@@ -414,7 +415,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       run(`UPDATE orders SET status = 'cancelled', cancelled_by = 'customer', cancelled_at = ? WHERE customer_id = ? AND status = 'open'`, now(), a.userId);
       run(`UPDATE offers SET status = 'withdrawn' WHERE driver_id = ? AND status = 'pending'`, a.userId);
       rememberPrivateUsage(a.userId); rememberSuspended(a.userId); forgetWatch(a.userId);
-      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetShopAccount(a.userId);
+      onAccountDeleted(a.userId); forgetShops(a.userId); forgetLocal(a.userId); forgetLocalFollows(a.userId); forgetGroups(a.userId); forgetShopAccount(a.userId);
       onPayeeAccountDeleted(a.userId);
       run(`UPDATE users SET deleted_at = ?, email = ?, first_name = 'Gelöschtes', last_name = 'Konto', phone = NULL, middle_name = NULL, avatar_upload = NULL, bio = NULL, google_sub = NULL, apple_sub = NULL WHERE id = ?`, now(), `deleted-${a.userId}@bringmove.invalid`, a.userId);
       run('UPDATE sessions SET revoked = 1 WHERE user_id = ?', a.userId);
@@ -878,6 +879,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerBusinessRoutes(app);
   registerShopRoutes(app); registerShopExtraRoutes(app);
   registerLocalRoutes(app);
+  registerGroupRoutes(app);
   registerRecipientRoutes(app);
 
   /* ================= Support-Konsole (staff.ts, Oberfläche unter /console/) ================= */
@@ -907,6 +909,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerJob('psttg.totals', 'Steuer: Jahressummen je Anbieter abgleichen', 24 * 3600_000, () => refreshAllProviders());
   registerJob('privatelimit.cleanup', 'Datenschutz: gemerkte Jahresgrenzen gelöschter Konten nach Jahresende löschen', 24 * 3600_000, () => cleanupPrivateLimit());
   registerJob('watch.cleanup', 'Datenschutz: Umgehungsversuche und Storno-Zählung nach 90 Tagen löschen', 24 * 3600_000, () => cleanupWatch());
+  registerJob('groups.cleanup', 'Gruppen: Beiträge ohne neue Antwort nach 90 Tagen löschen', 24 * 3600_000, () => cleanupGroups());
   registerJob('locations.cleanup', 'Datenschutz: Live-Standorte beenden und löschen, sobald der Auftrag nicht mehr unterwegs ist', 5 * 60_000, () => cleanupSharing());
   if (backupEnabled()) registerJob('db.backup', 'Datensicherung der Datenbank (täglich, 7 Tage aufheben)', 6 * 3600_000, () => backupDatabase());
   registerJob('ratelimit.cleanup', 'Alte Drosselungs-Einträge löschen', 3600_000, () => run('DELETE FROM rate_hits WHERE at < ?', now() - 86400_000));

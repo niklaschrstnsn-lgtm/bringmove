@@ -35,6 +35,7 @@ import { marketExport } from './market.ts';
 import { businessExport } from './business.ts';
 import { shopExport } from './shops.ts';
 import { isShopAccount, phoneOf } from './shopaccount.ts';
+import { groupsExport } from './groups.ts';
 import { localExport, localFollowsExport } from './local.ts';
 import { orderMoney } from './refunds.ts';
 
@@ -151,6 +152,7 @@ export function exportUserData(uid: string) {
     laeden: shopExport(uid),
     webseite: localExport(uid),
     gefolgteGeschaefte: localFollowsExport(uid),
+    gruppen: groupsExport(uid),
     hochgeladeneDateien: all('SELECT id, mime, created_at FROM uploads WHERE user_id = ? ORDER BY created_at', uid).map(f => ({ id: f.id, typ: f.mime, am: iso(f.created_at) })),
   };
 }
