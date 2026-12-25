@@ -129,6 +129,8 @@ test.describe('am Computer', () => {
     await menu.getByRole('tab', { name: /^Nachrichten/ }).click(); await expect(menu.getByRole('tab', { name: /^Nachrichten/ })).toHaveAttribute('aria-selected', 'true');
     await menu.getByRole('tab', { name: 'Konto' }).click(); await expect(page.getByText('pc@test.de').filter({ visible: true }).first()).toBeVisible(); await expect(low).toHaveCount(0);
     await menu.getByRole('tab', { name: 'Meine Webseite' }).click(); await btn(page, 'Testseite öffnen').click(); await expect(page.getByText('Auch unterwegs bearbeiten')).toBeVisible();
+    for (const n of [/^Nachrichten/, 'Meine Webseite', 'Konto', 'Meine Webseite']) { await menu.getByRole('tab', { name: n }).click(); await expect(menu.getByRole('tab', { name: n })).toHaveAttribute('aria-selected', 'true'); }
+    await expect(page.getByText('Auch unterwegs bearbeiten')).toHaveCount(1); // Seiten stapeln sich nicht
     await page.setViewportSize({ width: 390, height: 844 }); await expect(menu).toHaveCount(0); expect(errors).toEqual([]); // schmales Fenster: wieder die Ansicht fürs Handy
   });
   test('Editor zeigt Bereiche und Seite nebeneinander, ein Klick auf die Seite öffnet den Bereich', async ({ page }) => {

@@ -29,13 +29,15 @@ function Bar({ path }: { path: string }) {
     { label: 'Nachrichten', to: '/shop/messages', on: p => p.startsWith('/shop/messages') || p.startsWith('/chat'), n: me!.unreadMessages },
     { label: 'Konto', to: '/shop/mine', on: p => p === '/shop/mine' },
   ];
-  const home = () => inside ? router.navigate((localLive() && !shops ? '/local' : '/shop') as any) : shopDoor ? leaveToSite() : router.navigate('/local' as any);
+  // Das Menü wechselt die Seite, statt immer neue übereinander zu legen: innerhalb der Laden-Tabs umschalten, sonst zurückgehen bzw. ersetzen
+  const go = (to: string) => to === '/local' ? router.dismissTo(to as any) : /^\/shop(\/(items|desk|messages|mine))?$/.test(path) ? router.navigate(to as any) : router.replace(to as any);
+  const home = () => inside ? go(localLive() && !shops ? '/local' : '/shop') : shopDoor ? leaveToSite() : router.navigate('/local' as any);
   const to = ziel ?? 'webseite';
   return <View style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
     <View style={{ width: '100%', maxWidth: DESK_W, alignSelf: 'center', height: 68, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 28 }}>
       <Pressable onPress={home} accessibilityRole="link" accessibilityLabel={inside ? 'BringMove, zur Übersicht' : 'BringMove, zurück zur Website'}><Logo height={34} /></Pressable>
       <View accessibilityRole="tablist" accessibilityLabel="Menü für Geschäfte" style={{ flex: 1, flexDirection: 'row', gap: 4 }}>{items.map(i => { const on = i.on(path);
-        return <Pressable key={i.to} onPress={() => router.navigate(i.to as any)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={i.label + (i.n ? `, ${i.n} neu` : '')} style={({ hovered }: any) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: R.field, backgroundColor: on ? C.soft : hovered ? '#F4F6FB' : 'transparent' })}>
+        return <Pressable key={i.to} onPress={() => go(i.to)} accessibilityRole="tab" aria-selected={on} accessibilityLabel={i.label + (i.n ? `, ${i.n} neu` : '')} style={({ hovered }: any) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: R.field, backgroundColor: on ? C.soft : hovered ? '#F4F6FB' : 'transparent' })}>
           <T w={on ? 'semibold' : 'medium'} size={15.5} color={on ? C.blue : C.navy}>{i.label}</T>
           {!!i.n && <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{i.n > 99 ? '99+' : i.n}</T></View>}
         </Pressable>; })}</View>
