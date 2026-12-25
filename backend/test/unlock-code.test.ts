@@ -72,7 +72,7 @@ test('Abholcode: Sperre nach 3 Fehlversuchen, Support setzt zurück, Ablauf geht
   const photos = await lock(oid, 'pickup', pickupCode);
   assert.equal((await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: photos })).body.error, 'code_locked');
   assert.equal((await call('GET', `/staff/orders/${oid}`, sam)).body.codeLock.pickup, true);
-  // 7. Falscher Status: Übergabecode lässt sich am Abholort nicht entsperren
+  // 7. Falscher Status: Übergabe-Code lässt sich am Abholort nicht entsperren
   assert.equal((await unlock(oid, sam, { field: 'delivery' })).body.error, 'state');
   // Ungültige Eingaben
   assert.equal((await unlock(oid, sam, {})).body.error, 'validation');
@@ -93,7 +93,7 @@ test('Abholcode: Sperre nach 3 Fehlversuchen, Support setzt zurück, Ablauf geht
   assert.equal((await unlock(oid, sam, { field: 'pickup' })).body.error, 'state');
 });
 
-test('Neuer Übergabecode: alter Code gilt nicht mehr, neuer funktioniert', async () => {
+test('Neuer Übergabe-Code: alter Code gilt nicht mehr, neuer funktioniert', async () => {
   const { oid, pickupCode } = await atPickup();
   await call('POST', `/orders/${oid}/confirm-pickup`, d, { code: pickupCode, photoIds: [await upload(d), await upload(d)] });
   await call('POST', `/orders/${oid}/arrive-dropoff`, d);
@@ -117,7 +117,7 @@ test('Neuer Übergabecode: alter Code gilt nicht mehr, neuer funktioniert', asyn
   // 8. Audit: Aktion mit Mitarbeiter, Zeit, Auftrag und Ergebnis – aber nie ein Code
   const rows = auditRows(oid); const ok = rows.find(a => /Ergebnis: erfolgreich/.test(a.detail));
   assert.ok(ok); assert.equal(ok.actor_id, samId); assert.equal(ok.actor_label, 'Sam Support'); assert.ok(ok.created_at > 0);
-  assert.match(ok.detail, /Übergabecode; Art: neuer Code/);
+  assert.match(ok.detail, /Übergabe-Code; Art: neuer Code/);
   for (const a of all('SELECT * FROM audit_log')) for (const code of [oldCode, newCode]) assert.ok(!leaks(a, code), 'Audit enthält nie einen Code');
 });
 

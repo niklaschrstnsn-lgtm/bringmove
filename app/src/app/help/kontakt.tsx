@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Image, Platform, Pressable, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, ErrorText, Icon, Select, T } from '@/components/ui';
+import { Button, ErrorText, Icon, List, Row, Select, T } from '@/components/ui';
 import { HelpNote, HelpScreen } from '@/components/Help';
 import { C, F } from '@/lib/theme';
 import { useSession } from '@/lib/session';
@@ -13,13 +13,13 @@ import { CONTACT_REASONS } from '@/lib/help';
 const MAX = 1000;
 
 export default function HelpContact() {
-  const { token, showToast } = useSession();
+  const { token, me, showToast } = useSession();
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState('');
   const [file, setFile] = useState<{ id: string; local: string } | null>(null);
   const [tried, setTried] = useState(false);
   const { run, busy, error, setError } = useAction();
-  const sub = 'Schreibe uns einfach eine Nachricht – wir melden uns schnellstmöglich bei dir.';
+  const sub = 'Wähle, wie du uns erreichen möchtest.';
 
   if (!token) return (
     <HelpScreen title="Kontakt aufnehmen" sub={sub}>
@@ -39,9 +39,11 @@ export default function HelpContact() {
 
   return (
     <HelpScreen title="Kontakt aufnehmen" sub={sub}>
-      <HelpNote icon="headset" title="Schneller geht’s mit dem Assistenten" text="Er kennt den Stand deiner Aufträge und holt bei Bedarf einen Mitarbeiter dazu.">
-        <Button small kind="outline" label="Support-Assistent öffnen" onPress={() => router.push('/help/assistent')} />
-      </HelpNote>
+      <List>
+        <Row icon="headset" label={<View><T w="semibold" size={15.5}>Support-Assistent</T><T size={13.5} color={C.muted}>Sofort-Antworten zu deinen Aufträgen</T></View>} onPress={() => router.push('/help/assistent')} />
+        <Row icon="chat" label={<View><T w="semibold" size={15.5}>Chat mit einem Mitarbeiter</T><T size={13.5} color={C.muted}>Schreib uns, wir antworten dir im Chat</T></View>} onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />
+      </List>
+      <View style={{ gap: 2, marginTop: 4 }}><T w="bold" size={18} color={C.navy}>Nachricht mit Foto senden</T><T size={14} color={C.muted}>Für alles, was wir genauer prüfen sollen. Du bekommst eine Fall-Nummer.</T></View>
       <T w="bold" size={16} color={C.navy}>Anliegen auswählen *</T>
       <Select label="Anliegen" icon="headset" value={reason} options={CONTACT_REASONS.map(r => ({ value: r, label: r }))} onChange={setReason} />
 

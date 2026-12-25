@@ -10,6 +10,7 @@ test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page 
   await expect(page.getByText('Schritt 1 von 6').filter({ visible: true })).toBeVisible();
   await back(page);
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
+  await btn(page, /^Meine Angaben & Prüfung/).click();
   for (const doc of ['Ausweis', 'Live-Selfie', 'Fahrzeug']) await expect(page.getByLabel(`${doc}: Fehlt`).filter({ visible: true })).toBeVisible();
   await expect(page.getByText('Geprüft', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await btn(page, 'Unterlagen einreichen').click();
@@ -18,14 +19,16 @@ test('Fahrer: registrieren, Unterlagen einreichen, online gehen', async ({ page 
   await expect(page.getByText('Du bist online').filter({ visible: true }).first()).toBeVisible();
   // Verfügbarkeit: über das Profil feste Zeiten wählen und eine Abwesenheit eintragen
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
-  await btn(page, 'Verfügbarkeit bearbeiten').click();
+  await btn(page, /^Verfügbarkeit/).click();
   await page.getByRole('radio', { name: 'Nur zu festen Zeiten' }).filter({ visible: true }).click();
   await btn(page, '+ Wochenende').click();
   await btn(page, 'Montag 08:00–10:00').click();
   await page.getByRole('checkbox', { name: /eine Zeit lang nicht da/ }).filter({ visible: true }).click();
   await btn(page, 'Speichern').click();
   await expect(page.getByText(/Mo, Sa, So · abwesend/).filter({ visible: true }).first()).toBeVisible();
+  await btn(page, /^Meine Angaben & Prüfung/).click();
   await expect(page.getByLabel('Ausweis: Geprüft').filter({ visible: true })).toBeVisible();
+  await back(page);
   // Neutraler Hinweis zu Gewerbe und Steuern: 10 Aufträge in diesem Jahr nachstellen (nur Demo-Datenbank im Browser)
   await page.evaluate(async () => {
     const db = (globalThis as any).__BM_DB;

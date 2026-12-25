@@ -92,7 +92,7 @@ test('Marktplatz-Chat: Hinweis, Warnung, Sperre nur für diesen Chat, Meldung, F
   const s = await customer(), b = await customer();
   const item = async (title: string) => { const r = await call('POST', '/market/items', s.token, { title, description: 'Gut erhalten, nur Abholung.', category: 'moebel', size: 'M', condition: 'good', price: 40, zip: '64283', pickup: true, imageIds: [await upload(s.token)] }); assert.equal(r.status, 200, JSON.stringify(r.body)); return `item:${r.body.id}:${b.id}`; };
   const t1 = await item('Bücherregal Eiche'), t2 = await item('Sessel grau');
-  let r = await say(b.token, t1, 'Können wir das privat machen?'); assert.equal(r.body.error, 'contact_blocked'); assert.match(r.body.message, /Zahlung und Übergabecode/);
+  let r = await say(b.token, t1, 'Können wir das privat machen?'); assert.equal(r.body.error, 'contact_blocked'); assert.match(r.body.message, /Zahlung und Übergabe-Code/);
   r = await say(b.token, t1, 'Schreib mir auf WhatsApp'); assert.match(r.body.message, /Beim nächsten Versuch/); assert.equal((await reports(b.id)).length, 0);
   r = await say(b.token, t1, '20 Euro cash?'); assert.equal(r.body.error, 'chat_locked');
   assert.equal((await say(b.token, t1, 'Ist es noch da?')).body.error, 'chat_locked'); assert.equal((await call('GET', `/threads/${encodeURIComponent(t1)}/replies`, b.token)).body.locked, true);

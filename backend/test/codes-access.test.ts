@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/* Abhol- und Übergabecode sieht nur der Kunde des Auftrags. Kein Mitarbeiterkonto (Nur lesen, Support,
+/* Abhol- und Übergabe-Code sieht nur der Kunde des Auftrags. Kein Mitarbeiterkonto (Nur lesen, Support,
  * Administration, Inhaber) bekommt einen Code – weder über die App-Schnittstelle noch über die Konsole. */
 process.env.DB_PATH = ':memory:';
 process.env.UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'bm-up-'));
@@ -84,7 +84,7 @@ test('Abholcode: nur der Kunde sieht ihn, kein Mitarbeiter und nicht der Fahrer'
   }
 });
 
-test('Übergabecode: nach der Freigabe nur beim Kunden, auch nach der Zustellung', async () => {
+test('Übergabe-Code: nach der Freigabe nur beim Kunden, auch nach der Zustellung', async () => {
   const oid = await booked();
   const pickupCode = (await call('GET', `/orders/${oid}`, c)).body.pickupCode;
   assert.equal((await call('POST', `/orders/${oid}/arrive-pickup`, d, { early: true })).body.status, 'at_pickup');
@@ -93,12 +93,12 @@ test('Übergabecode: nach der Freigabe nur beim Kunden, auch nach der Zustellung
   assert.equal((await call('POST', `/orders/${oid}/arrive-dropoff`, d)).body.status, 'at_dropoff');
   const rev = await call('POST', `/orders/${oid}/reveal-code`, c);
   const code = rev.body.deliveryCode as string;
-  assert.match(code, /^\d{4}$/, 'Übergabe-PIN ist 4-stellig');
+  assert.match(code, /^\d{4}$/, 'Übergabe-Code ist 4-stellig');
   const check = async () => {
-    assert.equal(leaks((await call('GET', `/orders/${oid}`, d)).body, code), false, 'Fahrer darf den Übergabecode nicht sehen');
+    assert.equal(leaks((await call('GET', `/orders/${oid}`, d)).body, code), false, 'Fahrer darf den Übergabe-Code nicht sehen');
     for (const [role, token] of Object.entries(staff)) {
       const r = await call('GET', `/orders/${oid}`, token);
-      assert.equal(r.body.deliveryCode, null, `${role} darf den Übergabecode nicht sehen`);
+      assert.equal(r.body.deliveryCode, null, `${role} darf den Übergabe-Code nicht sehen`);
       for (const { url, r: v } of await staffViews(token, oid)) assert.equal(leaks(v.body, code), false, `${role} sieht den Code über ${url}`);
     }
   };

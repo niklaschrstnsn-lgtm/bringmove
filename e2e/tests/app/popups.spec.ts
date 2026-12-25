@@ -40,7 +40,7 @@ test('Kunde: „Dein Kurier ist da“ einmal je Auftrag, nicht beim Ausfüllen; 
   await tap(page, 'Start');
 
   // Beim Ausfüllen einer Anfrage kommt es nicht dazwischen
-  await btn(page, /^Anfragen:/).click(); await btn(page, 'Transport anfragen').click();
+  await page.getByRole('tab', { name: /^Anfragen:/ }).filter({ visible: true }).last().click(); await btn(page, 'Transport anfragen').click();
   await see(page, 'Schritt 1 von 4');
   await seed(page);
   await page.waitForTimeout(10_000);

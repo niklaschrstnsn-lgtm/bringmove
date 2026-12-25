@@ -1,10 +1,10 @@
 import { useFees } from '@/lib/fees';
 import { useState } from 'react';
-import { MODE_ICON, ModeLine } from '@/components/Modes';
+import { MODE_ICON, MODE_LABEL } from '@/components/Modes';
 import { openLegal, showWithdrawal, useTermsLive } from '@/lib/legal';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, Info, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { Avatar, Bell, Button, Card, Empty, Icon, IconFill, List, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useSession, marketPath, queryClient } from '@/lib/session';
 import { marketLive } from '@/lib/market';
@@ -13,14 +13,12 @@ import { sitesLive } from '@/lib/local';
 import { pickAndUpload, useAction } from '@/lib/hooks';
 import { del, patch, post, type Me } from '@/lib/api';
 import { wantsEasy } from '@/lib/easy';
-import { dmy, floorLabel } from '@/lib/format';
+import { floorLabel, money } from '@/lib/format';
 import { ContactCheck } from '@/components/ContactCheck';
-import { CheckLine } from '@/components/CheckLine';
-import { Soon } from '@/components/Soon';
 import { HintCard } from '@/components/HintCard';
 import { IdentityNotice } from '@/components/IdentityNotice';
 import { AccountEnd } from '@/components/AccountEnd';
-import { LimitBar } from '@/components/PrivateLimit';
+import { leftOf } from '@/components/PrivateLimit';
 
 export default function Profile() {
   const { direct } = useFees();
@@ -38,6 +36,8 @@ export default function Profile() {
   if (!token || !me) return <Screen header={header}><Empty icon="user" title="Nicht angemeldet" text="Melde dich an, um dein Profil zu sehen."><Button label="Anmelden" onPress={() => router.push('/login')} style={{ alignSelf: 'stretch', marginTop: 10 }} /></Empty></Screen>;
   const d = me.driver;
   // Menü in Gruppen: Postfach, Verlauf & Marktplatz · Einstellungen · Hilfe & Rechtliches · Konto
+  /** Zeile mit kleinem Text darunter */
+  const two = (title: string, text: string) => <View style={{ gap: 1 }}><T size={15.5}>{title}</T><T size={13.5} color={C.muted}>{text}</T></View>;
   const group = (title: string) => <T w="bold" size={13} color={C.muted} style={{ letterSpacing: 0.6, marginTop: 6, marginBottom: -6 }}>{title.toUpperCase()}</T>;
   const menu = (
     <>
@@ -48,7 +48,7 @@ export default function Profile() {
         {marketLive() ? <>
           <Row icon="tag" label="Marktplatz" onPress={() => router.navigate(marketPath(me) as any)} />
           <Row icon="box" label="Mein Marktplatz" onPress={() => router.push('/market/mine')} />
-        </> : <Row icon="tag" label="Marktplatz" right={<Soon long />} />}
+        </> : null}
         {(shopsLive() || sitesLive()) && <Row icon="store" label="Läden aus der Region" onPress={() => router.push('/shops' as any)} />}
         {shopsLive() && me.hasShop && <Row icon="briefcase" label="Mein Laden" onPress={() => router.push('/shops/mine' as any)} />}
       </List>
@@ -59,8 +59,6 @@ export default function Profile() {
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
         {me?.role === 'driver' && <Row icon="pin" label="Live-Standort & Datenschutz" value={d?.locationSharing ? 'Aktiv' : 'Aus'} onPress={() => router.push('/driver/location')} />}
         {me?.role === 'customer' && <>
-          <Row icon="pin" label={<T size={15.5} color={C.greyText}>Gespeicherte Adressen</T>} right={<Soon long />} />
-          <Row icon="card" label={<T size={15.5} color={C.greyText}>Zahlungsarten</T>} right={<Soon long />} />
           <Row icon="expand" label={<View><T size={15.5}>Ansicht „Einfach & groß“</T><T size={13} color={C.muted}>Große Schrift und einfache Seiten</T></View>} right={<Toggle value={wantsEasy(me)} label="Ansicht Einfach und groß" onChange={() => setSheet('easy')} />} />
         </>}
       </List>
@@ -122,7 +120,7 @@ export default function Profile() {
       <ContactCheck me={me} what={d ? 'Angebote abzugeben und Geld zu bekommen' : 'zu buchen'} />
       <IdentityNotice me={me} />
       {d?.hint && <HintCard hint={d.hint} />}
-      <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>
+      {!d && <T w="bold" size={18} color={C.navy}>Persönliche Daten</T>}
       {!d ? <>
         <List>
           {nameRow}
@@ -139,95 +137,33 @@ export default function Profile() {
           : <Pressable accessibilityRole="button" onPress={() => router.push('/address/home')} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.soft, borderRadius: 10, padding: 14 }}><Icon name="plus" size={20} color={C.blue} /><T w="semibold" size={16} color={C.blue}>Lieferadresse hinterlegen</T></Pressable>}
         <T size={13} color={C.muted}>Wird bei neuen Anfragen automatisch als Ziel eingetragen. Die Abholadresse gibst du bei jedem Auftrag neu an.</T>
       </> : <>
-        <List>{nameRow}{me.birthDate ? <Row icon="cal" label="Geburtsdatum" value={me.birthDate} /> : null}</List>
-        {me.company && <>
-          <T w="bold" size={18} color={C.navy}>Unternehmen</T>
-          <Card padded style={{ gap: 12 }}>
-            {([
-              ['truck', 'Firma', me.company.legalForm && !me.company.name.includes(me.company.legalForm) ? `${me.company.name} (${me.company.legalForm})` : me.company.name],
-              ['pin', 'Anschrift', me.company.street ? `${me.company.street}, ${me.company.zip} ${me.company.city}` : null],
-              ['doc', me.company.vatId ? 'USt-IdNr.' : 'Steuernummer', me.company.vatId ?? me.company.taxNo],
-              ['id', 'Handelsregister', me.company.registerNo ? `${me.company.registerNo}, ${me.company.registerCourt}` : null],
-              ['car', 'Fahrzeuge', me.company.fleetSize ? `${me.company.fleetSize}${me.company.heavyVehicles ? ' (auch über 3,5 t)' : ''}` : null],
-            ] as const).filter(([, , v]) => !!v).map(([icon, label, value]) => (
-              <View key={label} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-                <Icon name={icon} size={22} color={C.navy} />
-                <View style={{ flex: 1 }}><T size={13} color={C.muted}>{label}</T><T w="semibold" size={15.5}>{value}</T></View>
-              </View>
-            ))}
-          </Card>
-          <Info tone="grey">{me.company.submitted ? 'Änderungen an den Firmendaten bitte über den Support.' : 'Die Firmendaten fehlen noch. Reiche sie über „Unterlagen einreichen“ ein.'}</Info>
-        </>}
-        {me.company && <>
-          <T w="bold" size={18} color={C.navy}>Team</T>
-          <Card onPress={() => router.push('/driver/team')} accessibilityLabel="Team verwalten">
-            <Row icon="users" label={<View style={{ gap: 2 }}><T size={15.5}>{d.teamSize ? `${d.teamSize} ${d.teamSize === 1 ? 'Kurier' : 'Kuriere'} im Team` : 'Noch keine Kuriere im Team'}</T><T size={13.5} color={C.muted}>Kuriere einladen und Lieferfahrten zuweisen</T></View>} right={<Icon name="right" size={18} />} />
-          </Card>
-        </>}
-        {me.employer && <>
-          <T w="bold" size={18} color={C.navy}>Unternehmen</T>
-          <Card padded style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="truck" size={22} color={C.navy} /><T w="semibold" size={16}>{`Du fährst für ${me.employer.name}`}</T></View>
-            <T size={14} color={C.muted}>Dein Unternehmen gibt Angebote ab, teilt dir Lieferfahrten zu und bekommt die Auszahlung.</T>
-          </Card>
-        </>}
-        {d.privateLimit && <>
-          <T w="bold" size={18} color={C.navy}>Privat ohne Gewerbe</T>
-          <Card padded onPress={() => router.push('/driver/private')} accessibilityLabel="Stand der Jahresgrenze und Gewerbe hinzufügen" style={{ gap: 10 }}>
-            <LimitBar l={d.privateLimit} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><T w="semibold" size={14.5} color={C.blue}>{d.privateLimit.request?.status === 'pending' ? 'Gewerbenachweis wird geprüft' : 'Gewerbe hinzufügen'}</T><Icon name="right" size={18} /></View>
-          </Card>
-        </>}
-        <T w="bold" size={18} color={C.navy}>Einsatzgebiet</T>
-        <Card onPress={() => router.push('/driver/area')}>
-          <Row icon="pin" label={<View style={{ gap: 2 }}><T size={15.5}>{d.workArea?.baseDistrict ?? 'Kein fester Standort'}</T><T size={13.5} color={C.muted}>{`Umkreis ${d.workArea?.radiusKm ?? 10} km${d.workArea?.notifyOffline ? ' · auch offline benachrichtigen' : ''}`}</T></View>} right={<Icon name="right" size={18} />} />
-        </Card>
-        <T w="bold" size={18} color={C.navy}>Verfügbarkeit</T>
-        <Card onPress={() => router.push('/driver/availability')} accessibilityLabel="Verfügbarkeit bearbeiten">
-          <Row icon="cal" label={<View style={{ gap: 2 }}><T size={15.5}>{d.availability?.limited ? 'Feste Zeiten' : 'Immer verfügbar'}</T><T size={13.5} color={C.muted}>{d.availability?.limited ? d.availability.summary : (d.availability?.summary !== 'Immer verfügbar' && d.availability?.summary) || 'Anfragen zu allen Zeiten'}</T></View>} right={<Icon name="right" size={18} />} />
-        </Card>
-        {d.accountType === 'individual' && <>
-          <T w="bold" size={18} color={C.navy}>Transportarten</T>
-          <Card onPress={() => router.push('/driver/modes')} accessibilityLabel="Transportarten bearbeiten">
-            <Row icon={MODE_ICON[(d.modes ?? ['car'])[0]]} label={<View style={{ gap: 4 }}><ModeLine modes={d.modes ?? ['car']} color={C.navy} /><T size={13.5} color={C.muted}>Benachrichtigt wirst du nur bei passenden Aufträgen.</T></View>} right={<Icon name="right" size={18} />} />
-          </Card>
-        </>}
-        {(d.modes ?? ['car']).includes('car') && <>
-        <T w="bold" size={18} color={C.navy}>Fahrzeug</T>
-        <Card>
-          <Row icon="car" label="Fahrzeug" value={d.vehicle.name && d.vehicle.name !== d.vehicle.type ? `${d.vehicle.name}\n${d.vehicle.type ?? ''}` : d.vehicle.type ?? '–'} />
-          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="expand" label="Ladefläche" value={d.vehicle.cargo || d.vehicle.area || '–'} /></View>
-          <View style={{ borderTopWidth: 1, borderTopColor: C.line }}><Row icon="id" label="Kennzeichen" value={d.vehicle.plate ?? '–'} /></View>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/driver/vehicle')} style={{ flexDirection: 'row', gap: 6, alignSelf: 'flex-end', padding: 12, paddingHorizontal: 16 }}><Icon name="pencil" size={16} color={C.blue} /><T w="semibold" color={C.blue}>Bearbeiten</T></Pressable>
-        </Card>
-        <Info>Änderungen an Fahrzeug oder Kennzeichen lösen eine kurze Neuprüfung aus.</Info>
-        </>}
+        {/* Kurier: kurze Liste, Einzelheiten auf eigenen Seiten (App-Test 25.12.2026, vorher über 20 Abschnitte untereinander) */}
+        {group('Fahren')}
+        <List>
+          <Row icon="pin" label={two('Einsatzgebiet', d.workArea?.baseDistrict ? `${d.workArea.baseDistrict} · Umkreis ${d.workArea.radiusKm} km` : 'Alle Gebiete, kein fester Standort')} onPress={() => router.push('/driver/area')} />
+          <Row icon="cal" label={two('Verfügbarkeit', d.availability?.limited ? d.availability.summary : (d.availability?.summary !== 'Immer verfügbar' && d.availability?.summary) || 'Immer verfügbar')} onPress={() => router.push('/driver/availability')} />
+          {d.accountType === 'individual' && <Row icon={MODE_ICON[(d.modes ?? ['car'])[0]]} label={two('Transportarten', (d.modes ?? ['car']).map(m => MODE_LABEL[m]).join(', '))} onPress={() => router.push('/driver/modes')} />}
+          {(d.modes ?? ['car']).includes('car') && <Row icon="car" label={two('Fahrzeug', [d.vehicle.name ?? d.vehicle.type, d.vehicle.plate].filter(Boolean).join(' · ') || 'Noch nicht angegeben')} onPress={() => router.push('/driver/vehicle')} />}
+        </List>
         {!me.employer && <>
-          <T w="bold" size={18} color={C.navy}>Preise & Einnahmen</T>
+          {group('Preise & Einnahmen')}
           <List>
             <Row icon="truck" label="Meine Festpreis-Angebote" onPress={() => router.push('/driver/listings')} />
             <Row icon="chart" label="Meine Einnahmen" onPress={() => router.push('/driver/earnings')} />
             {!direct && <Row icon="card" label="Auszahlungskonto" onPress={() => router.push('/driver/payout-account')} />}
-            {!me.company && <Row icon="tag" label="Kurier-Abo (freiwillig)" right={<Soon long />} onPress={showWithdrawal() ? () => router.push('/driver/subscription') : undefined} />}
+            {d.privateLimit && <Row icon="briefcase" label={two('Privat ohne Gewerbe', d.privateLimit.request?.status === 'pending' ? 'Gewerbenachweis wird geprüft' : `Noch ${money(leftOf(d.privateLimit))} in diesem Jahr frei`)} onPress={() => router.push('/driver/private')} />}
+            {!me.company && showWithdrawal() && <Row icon="tag" label="Kurier-Abo (freiwillig)" onPress={() => router.push('/driver/subscription')} />}
           </List>
-          {!me.company && <>
-            <T w="bold" size={18} color={C.navy}>Für ein Unternehmen fahren</T>
-            <List><Row icon="users" label="Einladungscode eingeben" onPress={() => router.push('/driver/join')} /></List>
-          </>}
         </>}
-        <T w="bold" size={18} color={C.navy}>Verifizierung</T>
-        <Card padded style={{ gap: 10 }}>
-          <CheckLine label="Ausweis" state={d.checks.id} />
-          <CheckLine label="Live-Selfie" state={d.checks.selfie} />
-          {d.checks.vehicle && <CheckLine label="Fahrzeug" state={d.checks.vehicle} />}
-          {['incomplete', 'rejected'].includes(d.verification) && !me.employer && <Button label="Unterlagen einreichen" kind="outline" onPress={() => router.push('/driver/onboarding')} />}
-          {d.lastSelfieAt && d.checks.selfie !== 'missing' && <View style={{ flexDirection: 'row', gap: 12 }}><Icon name="cal" size={20} color={C.muted} /><T size={16}>Letzte Selfie-Prüfung: {dmy(d.lastSelfieAt)}</T></View>}
-        </Card>
-        <T w="bold" size={18} color={C.navy}>Bewertungen</T>
-        <Card onPress={() => router.push(`/reviews/${me.id}`)} accessibilityLabel="Bewertungen ansehen">
-          <Row icon="star" label={d.ratingCount ? `${String(d.rating?.toFixed(1)).replace('.', ',')} von 5 · ${d.ratingCount} Bewertung${d.ratingCount === 1 ? '' : 'en'}` : 'Noch keine Bewertungen'} right={<Icon name="right" size={18} />} />
-        </Card>
-        <T w="bold" size={18} color={C.navy}>Mehr</T>
+        {group(me.company || me.employer ? 'Über dich & Unternehmen' : 'Über dich')}
+        <List>
+          <Row icon="id" label={two('Meine Angaben & Prüfung', { verified: 'Geprüft', pending: 'Wird geprüft' }[d.verification as string] ?? 'Unterlagen fehlen')} onPress={() => router.push('/driver/checks')} />
+          <Row icon="star" label={two('Bewertungen', d.ratingCount ? `${String(d.rating?.toFixed(1)).replace('.', ',')} von 5 · ${d.ratingCount} Bewertung${d.ratingCount === 1 ? '' : 'en'}` : 'Noch keine Bewertungen')} onPress={() => router.push(`/reviews/${me.id}`)} />
+          {me.company && <Row icon="briefcase" label={two('Unternehmen', me.company.name)} onPress={() => router.push('/driver/company')} />}
+          {me.company && <Row icon="users" label={two('Team', d.teamSize ? `${d.teamSize} ${d.teamSize === 1 ? 'Kurier' : 'Kuriere'} im Team` : 'Kuriere einladen und Lieferfahrten zuweisen')} onPress={() => router.push('/driver/team')} />}
+          {me.employer && <Row icon="truck" label={two(`Du fährst für ${me.employer.name}`, 'Dein Unternehmen gibt Angebote ab, teilt dir Lieferfahrten zu und bekommt die Auszahlung.')} />}
+          {!me.employer && !me.company && <Row icon="users" label={two('Für ein Unternehmen fahren', 'Einladungscode eingeben')} onPress={() => router.push('/driver/join')} />}
+        </List>
       </>}
       {menu}
       <Sheet visible={sheet === 'easy'} onClose={() => setSheet(null)} title={toEasy ? 'Sind Sie sicher?' : 'Zurück zur normalen Ansicht?'} actions={<>

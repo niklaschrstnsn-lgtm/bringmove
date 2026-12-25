@@ -12,7 +12,7 @@ import { CancelSheet } from '@/components/CancelSheet';
 import { Avatar, Button, Card, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
-import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel } from '@/lib/format';
+import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel, twoLines } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
 import { PickupCodeCard, PickupCodeTask, useCodeToSend } from '@/components/PickupCode';
 
@@ -44,18 +44,19 @@ export default function OrderDetail() {
         <LinkBtn label="Buchung zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
       {o.status === 'open' && !o.direct?.waiting && <Soft style={{ gap: 8 }}><Chip label={o.reopened ? 'Wieder offen' : 'Warte auf Angebote'} tone="blue" dot /><T>{o.offerCount ? `${o.offerCount} Angebot${o.offerCount === 1 ? '' : 'e'}` : 'Noch keine Angebote'} · veröffentlicht {ago(o.createdAt)}</T>
         {o.offerCount > 0 && <Button label="Angebote vergleichen" onPress={() => router.push(`/customer/offers/${o.id}`)} />}
+        {o.canEdit && <Button label="Anfrage bearbeiten" kind="outline" onPress={() => router.push({ pathname: '/customer/request', params: { edit: o.id } })} />}
         <LinkBtn label="Anfrage zurückziehen" color={C.red} size={14} onPress={() => setCancel(true)} /></Soft>}
       {o.status === 'cancelled' && <Info tone="grey">{o.cancelledBy === 'customer' ? 'Dieser Auftrag wurde von dir storniert.' : o.cancelledBy === 'staff' ? 'Dieser Auftrag wurde von unserem Team beendet.' : 'Dieser Auftrag wurde storniert.'}</Info>}
       {o.status === 'expired' && <Info tone="grey">Diese Anfrage ist abgelaufen – das Zeitfenster ist vorbei.</Info>}
       <Card style={{ flexDirection: 'row', gap: 14, padding: 12 }}><Thumb uri={o.image} size={104} />
-        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
+        <View style={{ flex: 1, gap: 4 }}><T w="bold" size={19} color={C.navy}>{o.title}</T><T size={13} color={C.muted}>{o.category} · Größe {o.size}{o.value != null ? ` · Warenwert ${money(o.value)}` : ''}</T>{o.price != null && !(d && o.status !== 'cancelled') && <T w="bold" size={19} color={C.navy}>{money(o.price)}</T>}
           {o.payment && <T size={13} color={o.payment.status === 'captured' || o.payment.paid ? C.green : C.muted}>{o.payment.test ? 'Testzahlung' : 'Zahlung'}: {o.payment.label}</T>}</View></Card>
       {d && o.price != null && o.status !== 'cancelled' && <PriceBreakdown total={o.price} partner={d.name} fee={o.serviceFee} payment={o.payment} />}
-      {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} />
+      {d && <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Avatar initials={d.initials} uri={d.avatarUrl} />
         <View style={{ flex: 1 }}><T w="bold" size={17} color={C.navy}>{d.name}</T><View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>{d.rating ? <><Stars value={d.rating} size={14} /><T size={14}>{rating(d.rating)}</T></> : <T size={14} color={C.muted}>Neu bei BringMove</T>}</View><T size={13} color={C.muted}>{vehicleText(d, o.mode)}</T></View>
         {ride && <Button small label="Chat" kind="outline" onPress={chat} style={{ minWidth: 80 }} />}</Card>}
       <List>
-        <Row icon="clock" label="Zeitfenster" value={o.window.label.replace(', ', '\n')} />
+        <Row icon="clock" label="Zeitfenster" value={twoLines(o.window.label)} />
         <Row icon="pin" label="Abholung" value={`${o.pickup.street}\n${o.pickup.district}`} />
         <Row icon="flag" label="Lieferung" value={`${o.drop.street}\n${o.drop.district}`} />
         <Row icon="users" label="Tragehilfe" value={withAgreed(carryLong(o.carry), o.carryAgreed)} />
@@ -72,8 +73,8 @@ export default function OrderDetail() {
       </List>
       {o.pickupCode && d && !sendCode && <PickupCodeCard o={o} />}
       {ride && d && (o.status === 'at_dropoff'
-        ? <Card padded style={{ gap: 8 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${o.id}`)} /></Card>
-        : <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="lock" size={22} color={C.muted} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Dein Übergabecode</T><T size={13} color={C.muted}>Wird freigegeben, sobald {firstName(d.name)} am Lieferort ist.</T></View></Card>)}
+        ? <Card padded style={{ gap: 8 }}><T w="bold" size={16} color={C.navy}>Dein Übergabe-Code</T><Button label="Code anzeigen" onPress={() => router.push(`/customer/code/${o.id}`)} /></Card>
+        : <Card padded style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Icon name="lock" size={22} color={C.muted} /><View style={{ flex: 1 }}><T w="bold" size={16} color={C.navy}>Dein Übergabe-Code</T><T size={13} color={C.muted}>Wird freigegeben, sobald {firstName(d.name)} am Lieferort ist.</T></View></Card>)}
       {o.status === 'in_transit' && o.locationSharing && <LiveBadge />}
       {o.status === 'in_transit' && <Button label="Lieferung verfolgen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (

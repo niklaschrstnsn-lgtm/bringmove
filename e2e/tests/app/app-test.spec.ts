@@ -119,7 +119,7 @@ test('Kennzeichen: „DA.U“ wird erklärt und nicht gespeichert, E und Saison 
   await register(page, 'driver', { first: 'Fiona', last: 'Fahrer', email: email('fahrer') });
   await onboardDriver(page);
   await tap(page, 'Profil');
-  await btn(page, /^Bearbeiten$/).click();
+  await btn(page, /^Fahrzeug/).click();
   await fill(page, 'Kennzeichen', '????');
   await expect(btn(page, 'Speichern')).toBeDisabled();
   await fill(page, 'Kennzeichen', 'DA.U');

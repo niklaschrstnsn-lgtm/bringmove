@@ -36,7 +36,7 @@ export function blockedAttempt(uid: string, thread: string, found: string[], bod
     fail(403, 'chat_locked', LOCKED);
   }
   const what = `Nicht gesendet: ${found.join(', ')} erkannt.`;
-  return fail(400, 'contact_blocked', `${what} ${config.directPay ? 'Bitte bleibt für Absprachen hier im Chat.' : 'Nur über BringMove sind Zahlung und Übergabecode abgesichert.'}${list.length === MAX_ATTEMPTS - 1 ? ' Beim nächsten Versuch wird dieser Chat für dich gesperrt.' : ''}`);
+  return fail(400, 'contact_blocked', `${what} ${config.directPay ? 'Bitte bleibt für Absprachen hier im Chat.' : 'Nur über BringMove sind Zahlung und Übergabe-Code abgesichert.'}${list.length === MAX_ATTEMPTS - 1 ? ' Beim nächsten Versuch wird dieser Chat für dich gesperrt.' : ''}`);
 }
 /** Meldungen zu einer Person mit „Kein Verstoß“ geschlossen → ihre Chats wieder öffnen */
 export const liftLocks = (uid: string) => run('UPDATE chat_locks SET lifted_at = ? WHERE user_id = ? AND lifted_at IS NULL', now(), uid);

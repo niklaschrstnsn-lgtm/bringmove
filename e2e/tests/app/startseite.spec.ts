@@ -19,7 +19,7 @@ test('Kunde: Suchfeld der Startseite öffnet die Anfrage mit dem Gegenstand', as
   await tap(page, 'Widerrufsbelehrung');
   await expect(page.getByText(/Entwurf – noch nicht rechtlich geprüft/).filter({ visible: true })).toBeVisible();
   await back(page);
-  await btn(page, /^Anfragen:/).click();
+  await page.getByRole('tab', { name: /^Anfragen:/ }).filter({ visible: true }).last().click();
   await expect(page.getByText(/Kuriere aus deiner Region holen es ab/).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Kurier-Angebote durchstöbern' }).filter({ visible: true }).last()).toBeVisible();
   expect(errors).toEqual([]);
@@ -54,18 +54,15 @@ test('Kunde: Liste „Transport anfragen“ öffnet dieselbe Anfrage, passend vo
   await verifyCustomer(page, '0151 44443336');
   const radio = (name: string) => page.getByRole('radio', { name, exact: true }).filter({ visible: true }).last();
   const step1 = () => expect(page.getByText('Schritt 1 von 4').filter({ visible: true })).toBeVisible();
-  await btn(page, 'Möbel transportieren').click(); await step1();
+  await page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last().click(); await step1();
   await expect(radio('Möbel')).toBeChecked();
   await back(page);
-  await btn(page, 'Mehrere Gegenstände').click(); await step1();
+  await page.getByRole('button', { name: 'Mehrere Gegenstände', exact: true }).filter({ visible: true }).last().click(); await step1();
   await expect(radio('Mehrere Gegenstände in einem Transport')).toBeChecked();
   await expect(page.getByText('Gegenstand 2').filter({ visible: true })).toBeVisible();
   await back(page);
-  await btn(page, 'Sonstiger Transport').click(); await step1();
-  await expect(radio('Kategorie Sonstiges')).toBeChecked();
-  await back(page);
-  // Ohne Vorauswahl: Kategorie wählt der Kunde selbst
-  await btn(page, 'Zwischen Privatpersonen').click(); await step1();
+  // Einzeln: Kategorie wählt der Kunde selbst
+  await btn(page, 'Einzelner Gegenstand').click(); await step1();
   await expect(radio('Einzelner Gegenstand')).toBeChecked();
   await expect(radio('Kategorie Möbel')).not.toBeChecked();
   await back(page);

@@ -6,8 +6,8 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Button, Field, Screen, T } from '@/components/ui';
 import { BigPick, EasyHead, Fill, MintNote, PHOTO } from '@/components/Easy';
 import { C, R, easy } from '@/lib/theme';
-import { DAYS, dayToDate } from '@/lib/draft';
-import { availableSlots } from '@/lib/format';
+import { dateToDay, dayToDate, MAX_DAYS } from '@/lib/draft';
+import { availableSlots, addDays, isoDate } from '@/lib/format';
 import { useSession } from '@/lib/session';
 
 const ARTS = {
@@ -19,7 +19,7 @@ const longDay = (iso: string) => { const d = new Date(iso + 'T12:00:00'); return
 
 export default function EasyRequest() {
   const { me } = useSession(), p = useLocalSearchParams<{ art?: string; text?: string }>(), a = ARTS[p.art as keyof typeof ARTS] ?? ARTS.wunsch;
-  const days = DAYS.filter(d => availableSlots(dayToDate(d)).length);
+  const days = Array.from({ length: MAX_DAYS + 1 }, (_, i) => dateToDay(addDays(isoDate(), i))).filter(d => availableSlots(dayToDate(d)).length);
   const [text, setText] = useState(p.text ?? ''), [day, setDay] = useState(days.find(d => d !== 'Heute') ?? days[0]), [err, setErr] = useState('');
   const slots = availableSlots(dayToDate(day)), [slot, setSlot] = useState('10:00–12:00'), cur = slots.includes(slot) ? slot : slots[0];
   if (!me) return <Redirect href="/" />;

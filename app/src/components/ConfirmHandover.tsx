@@ -1,5 +1,5 @@
 /* Bezahlt der Kunde direkt (backend/src/directpay.ts), fragt die Seite vor dem Bestätigen, ob das Geld da ist.
- * Abholung bzw. Übergabe bestätigen: Abholcode (6-stellig) bzw. Übergabe-PIN (4-stellig, ältere Aufträge 6) + 2 Pflichtfotos */
+ * Abholung bzw. Übergabe bestätigen: Abholcode (6-stellig) bzw. Übergabe-Code (4-stellig, ältere Aufträge 6) + 2 Pflichtfotos */
 import { useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -46,8 +46,8 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
         <ItemsChecklist list={o.items.list} checked={checked} stage={kind} onToggle={id => setChecked(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]))} />
         <T size={13.5} color={C.muted}>Fehlt etwas oder passt es nicht? Tippe unten auf „Problem melden“ – bestätige erst, wenn alles stimmt.</T>
       </>}
-      {due && <Info icon="alert">{`Lass dir zuerst ${money(due.amount)} geben (${due.methodText}). ${isPick ? 'Nimm die Ware erst danach mit.' : 'Gib den PIN erst danach ein.'}`}</Info>}
-      <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-PIN des Kunden eingeben'}</T>
+      {due && <Info icon="alert">{`Lass dir zuerst ${money(due.amount)} geben (${due.methodText}). ${isPick ? 'Nimm die Ware erst danach mit.' : 'Gib den Code erst danach ein.'}`}</Info>}
+      <T w="bold" size={21} color={C.navy}>{isPick ? 'Code des Verkäufers eingeben' : 'Übergabe-Code des Kunden eingeben'}</T>
       <CodeInput length={len} value={code} onChange={v => { setCode(v); setError(null); }} error={!!error} />
       <ErrorText>{locked ? 'Zu viele Fehlversuche. Bitte kontaktiere den Support.' : error}</ErrorText>
       <T w="bold" size={21} color={C.navy}>Pflichtfotos (2)</T>

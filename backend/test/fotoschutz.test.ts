@@ -65,7 +65,7 @@ function assertUntouched(l: ReturnType<typeof legacy>) {
 let seq = 0;
 async function driver() {
   seq++;
-  const r = await call('POST', '/auth/register', undefined, { role: 'driver', email: `fahrer${seq}@example.org`, password: PW, acceptTerms: true, firstName: 'Test', lastName: `Fahrer${seq}`, phone: `0151 5500${String(seq).padStart(4, '0')}` });
+  const r = await call('POST', '/auth/register', undefined, { role: 'driver', email: `fahrer${seq}@example.org`, password: PW, acceptTerms: true, firstName: 'Test', lastName: `Fahrer ${String.fromCharCode(64 + seq)}`, phone: `0151 5500${String(seq).padStart(4, '0')}` });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return { token: r.body.token as string, uid: r.body.user.id as string };
 }

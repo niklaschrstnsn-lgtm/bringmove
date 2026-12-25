@@ -48,7 +48,7 @@ export default function ListingDetail() {
         {l.mode === 'car' && l.driver?.cargo ? <Row icon="expand" label="Ladefläche" value={l.driver.cargo} /> : null}
       </List>
       {l.driver && <LinkBtn label="Bewertungen ansehen" onPress={() => router.push(`/reviews/${l.driver!.id}`)} />}
-      <Info>{'So funktioniert’s: Du gibst Gegenstand, Adressen und Zeitfenster an. Der Kurier bestätigt – dann bekommst du Abholcode und Übergabecode wie gewohnt. Kann er nicht, wird deine Anfrage automatisch für alle Kuriere sichtbar.'}</Info>
+      <Info>{'So funktioniert’s: Du gibst Gegenstand, Adressen und Zeitfenster an. Der Kurier bestätigt – dann bekommst du Abholcode und Übergabe-Code wie gewohnt. Kann er nicht, wird deine Anfrage automatisch für alle Kuriere sichtbar.'}</Info>
       {l.driver && !l.mine && !!token && <ReportButton userId={l.driver.id} />}
       {busy && <Loading />}
     </Screen>

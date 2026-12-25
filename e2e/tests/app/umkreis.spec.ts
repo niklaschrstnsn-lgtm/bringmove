@@ -14,7 +14,7 @@ test('Fahrer: Einsatzgebiet per PLZ (auch außerhalb Darmstadt) und Umkreis-Kart
   await register(page, 'driver', { first: 'Udo', last: 'Umkreis', email: email('umkreis'), phone: '0151 31313131' });
   await onboardDriver(page);
   await tab(page, 'Profil');
-  await tap(page, 'Kein fester Standort');
+  await tap(page, 'Einsatzgebiet');
   await fill(page, 'Mein Standort (PLZ)', '10115');
   await see(page, 'Berlin (Berlin) – BringMove startet hier bald');
   await btn(page, '50 km').click();
@@ -27,9 +27,8 @@ test('Fahrer: Einsatzgebiet per PLZ (auch außerhalb Darmstadt) und Umkreis-Kart
   await see(page, /10 km um Darmstadt-Kranichstein/);
   await btn(page, 'Speichern').click();
   await see(page, 'Einsatzgebiet gespeichert');
-  await see(page, 'Darmstadt-Kranichstein');
-  await see(page, 'Umkreis 10 km');
-  await tap(page, 'Darmstadt-Kranichstein');
+  await see(page, 'Darmstadt-Kranichstein · Umkreis 10 km');
+  await tap(page, 'Einsatzgebiet');
   await fill(page, 'Mein Standort (PLZ)', '99999');
   await see(page, 'Diese PLZ gibt es nicht.');
   await expect(btn(page, 'Speichern')).toBeDisabled();

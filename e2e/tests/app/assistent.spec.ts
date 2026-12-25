@@ -9,6 +9,7 @@ test('Support-Assistent: Antworten, Freitext, Übergabe an einen Mitarbeiter', a
   await verifyCustomer(page);
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
   await tap(page, 'Hilfe & Support');
+  await btn(page, 'Kontakt aufnehmen').click();
   await btn(page, /^Support-Assistent/).click();
   await expect(page.getByText('Hallo Ada! Ich bin der BringMove-Assistent.').filter({ visible: true })).toBeVisible();
 
@@ -42,6 +43,7 @@ test('Support-Assistent: Schaden geht sofort an einen Mitarbeiter', async ({ pag
   await verifyCustomer(page);
   await page.getByRole('tab', { name: 'Profil' }).filter({ visible: true }).last().click();
   await tap(page, 'Hilfe & Support');
+  await btn(page, 'Kontakt aufnehmen').click();
   await btn(page, /^Support-Assistent/).click();
   await fill(page, 'Dein Anliegen', 'Mein Tisch ist kaputt angekommen');
   await btn(page, 'Senden').click();

@@ -16,7 +16,7 @@ import { openLegal, useTermsLive } from '@/lib/legal';
 export const CASE_STEPS = ['Eingegangen', 'Wird geprüft', 'Rückfrage erforderlich', 'In Prüfung', 'Abgeschlossen'];
 
 export default function Help() {
-  const { token, me } = useSession();
+  const { token } = useSession();
   const termsLive = useTermsLive();
   const [q, setQ] = useState('');
   const cases = useQuery({ queryKey: ['cases'], queryFn: () => get<Case[]>('/cases'), enabled: !!token });
@@ -26,11 +26,10 @@ export default function Help() {
       <HelpSearch value={q} onChange={setQ} placeholder="Deine Frage suchen …" />
       {q.trim() ? (hits.length ? hits.map(([a, b]) => <FaqItem key={a} q={a} a={b} />)
         : <T size={14} color={C.muted} center>Keine Treffer. Schreib uns gern über „Kontakt aufnehmen“.</T>) : <>
-        {token && <HelpCard art="info" title="Support-Assistent" text="Sofort-Antworten zu deinem Auftrag – bei Bedarf mit einem Mitarbeiter." onPress={() => router.push('/help/assistent')} />}
         <HelpCard art="kunde" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
         <HelpCard art="kurier" title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
         <HelpCard art="fragen" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />
-        <HelpCard art="kontakt" title="Kontakt aufnehmen" text="Schreibe uns direkt – wir helfen dir schnellstmöglich." onPress={() => router.push('/help/kontakt')} />
+        <HelpCard art="kontakt" title="Kontakt aufnehmen" text="Sofort-Antwort vom Assistenten, Chat mit einem Mitarbeiter oder Nachricht mit Foto." onPress={() => router.push('/help/kontakt')} />
         <HelpCard art="sicherheit" title="Sicherheit & Vertrauen" text="Alles rund um Sicherheit, Prüfungen und Datenschutz." onPress={() => router.push('/help/thema/sicherheit')} />
       </>}
 
@@ -39,7 +38,6 @@ export default function Help() {
       <SectionHeader title="Weitere Hilfe" />
       <List>
         <Row icon="warn" label="Problem mit einem Auftrag melden" onPress={() => router.push('/problem')} />
-        {token && <Row icon="chat" label="Chat mit dem Support" onPress={() => router.push(`/chat/${encodeURIComponent(`support:${me?.id}`)}`)} />}
       </List>
       <Info tone="grey"><T w="bold" size={15}>Bei Gefahr sofort 110 wählen.</T></Info>
 

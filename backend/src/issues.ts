@@ -44,7 +44,7 @@ export function reportIssue(auth: Auth, orderId: string, b: Record<string, any>)
       stage === 'pickup' ? 'Abholung nicht möglich' : 'Übergabe nicht möglich', `${label}${note ? ` – ${note}` : ''}`, now(), now(), stage === 'delivery' ? 'high' : 'normal', 'Auftrag');
     endSharingFor(orderId, 'issue');
     photoIds.forEach(pid => run('INSERT INTO case_photos (case_id, upload_id) VALUES (?,?)', cid, pid));
-    run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Vom Fahrer gemeldet', now());
+    run('INSERT INTO case_events (case_id, text, created_at) VALUES (?,?,?)', cid, 'Vom Kurier gemeldet', now());
     run('INSERT INTO order_events (order_id, text, created_at) VALUES (?,?,?)', orderId, `${stage === 'pickup' ? 'Abholung' : 'Übergabe'} nicht möglich: ${label} (Fall ${cid})`, now());
     postMessage(`order:${orderId}`, null, `${stage === 'pickup' ? 'Abholung' : 'Übergabe'} nicht möglich: ${label}`, true);
   });

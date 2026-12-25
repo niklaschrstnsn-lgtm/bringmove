@@ -2,7 +2,7 @@
  *
  *  - Nur freigegebene Händlerkonten (business.ts) können beim Anlegen einen Empfänger angeben: Name und E-Mail.
  *    Telefon wird bewusst nicht erfasst – es gibt keine SMS an Empfänger (Datenminimierung).
- *  - Der Empfänger braucht kein Konto. Sobald die Lieferung gebucht ist, bekommt er eine E-Mail mit Liefercode und einem
+ *  - Der Empfänger braucht kein Konto. Sobald die Lieferung gebucht ist, bekommt er eine E-Mail mit Übergabe-Code und einem
  *    Link zur Sendungsverfolgung (ohne Anmeldung, nur mit dem geheimen Link). Bei Zustellung und Stornierung folgt je eine kurze E-Mail.
  *  - Der Kurier sieht den Namen des Empfängers erst nach bestätigter Zahlung und Abholung (wie die genaue Lieferadresse), nie die E-Mail.
  *  - Die Verfolgungsseite zeigt nur Geschäft, Gegenstand, Status, Zeitfenster, Stadtteil und den Vornamen des Kuriers.
@@ -63,11 +63,11 @@ function mailBody(o: Row, r: Row, what: 'confirmed' | 'delivered' | 'cancelled')
   if (what === 'cancelled') return { subject: `Lieferung storniert: ${o.title}`, name: r.name.split(' ')[0], heading: 'Die Lieferung wurde storniert', kicker: `Lieferung von ${shop}`, tone: 'orange', icon: '!',
     lines: [`Die Lieferung von „${o.title}“ durch BringMove findet nicht statt.`, `Bitte wende dich an ${shop}, um einen neuen Termin zu vereinbaren.`], help: false };
   return {
-    subject: `${shop} liefert dir „${o.title}“`, name: r.name.split(' ')[0], preheader: `Liefercode und Sendungsverfolgung`,
+    subject: `${shop} liefert dir „${o.title}“`, name: r.name.split(' ')[0], preheader: `Übergabe-Code und Sendungsverfolgung`,
     heading: 'Deine Lieferung ist gebucht', kicker: `Lieferung von ${shop}`, tone: 'blue', icon: '🚚',
     lines: [`${shop} lässt dir „${o.title}“ über BringMove liefern. Ein geprüfter Kurier bringt die Ware im angegebenen Zeitfenster.`],
-    details: [['Gegenstand', o.title], ['Zeitfenster', `${dayLabel(o.win_date)}, ${o.win_slot} Uhr`], ['Liefercode', String(o.delivery_code)]],
-    note: { tone: 'warn', text: 'Gib den Liefercode erst an den Kurier weiter, wenn du die Ware erhalten und angesehen hast. Mit dem Code bestätigst du die Übergabe.' },
+    details: [['Gegenstand', o.title], ['Zeitfenster', `${dayLabel(o.win_date)}, ${o.win_slot} Uhr`], ['Übergabe-Code', String(o.delivery_code)]],
+    note: { tone: 'warn', text: 'Gib den Übergabe-Code erst an den Kurier weiter, wenn du die Ware erhalten und angesehen hast. Mit dem Code bestätigst du die Übergabe.' },
     button: track,
     after: [`Fragen zur Ware klärst du bitte mit ${shop}.`],
     help: false,
@@ -100,7 +100,7 @@ function trackingPage(t: ReturnType<typeof trackingFor> | null) {
   const body = t ? `<p class="k">Lieferung von ${esc(t.shop)}</p><h1>${esc(t.title)}</h1>
 <div class="s ${t.status === 'delivered' ? 'ok' : t.status === 'cancelled' || t.status === 'expired' ? 'no' : ''}">${esc(t.statusLabel)}</div>
 <dl><dt>Zeitfenster</dt><dd>${esc(t.window)}</dd><dt>Lieferung nach</dt><dd>${esc(t.district)}</dd>${t.courier ? `<dt>Kurier</dt><dd>${esc(t.courier)}</dd>` : ''}</dl>
-<p class="m">Den Liefercode findest du in der E-Mail. Gib ihn erst weiter, wenn du die Ware erhalten hast. Fragen zur Ware klärst du bitte mit ${esc(t.shop)}.</p>`
+<p class="m">Den Übergabe-Code findest du in der E-Mail. Gib ihn erst weiter, wenn du die Ware erhalten hast. Fragen zur Ware klärst du bitte mit ${esc(t.shop)}.</p>`
     : `<h1>Lieferung nicht gefunden</h1><p class="m">Bitte prüfe den Link aus deiner E-Mail.</p>`;
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Sendungsverfolgung · BringMove</title><style>body{margin:0;background:#F2F5FB;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica,Arial,sans-serif;color:#1B2443}

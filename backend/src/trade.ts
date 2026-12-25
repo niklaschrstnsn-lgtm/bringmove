@@ -94,5 +94,5 @@ export function tradeOut(d: Record<string, any>) {
 /** Freigabe durch das Team erst, wenn ein angekündigter Gewerbenachweis vorliegt (private Mitnahme blockiert nicht) */
 export function assertTradeReady(uid: string) {
   const d = one('SELECT trade_status FROM drivers WHERE user_id = ?', uid);
-  if (d?.trade_status === 'later' && !hasDoc(uid)) fail(409, 'trade_missing', 'Der Gewerbenachweis fehlt noch. Der Fahrer muss ihn erst in der App nachreichen.');
+  if (d?.trade_status === 'later' && !hasDoc(uid)) fail(409, 'trade_missing', 'Der Gewerbenachweis fehlt noch. Der Kurier muss ihn erst in der App nachreichen.');
 }

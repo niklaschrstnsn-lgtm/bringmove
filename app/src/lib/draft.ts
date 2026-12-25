@@ -1,4 +1,4 @@
-import { post, uploadPhoto, type Order } from './api';
+import { patch, post, uploadPhoto, type Order } from './api';
 import { addDays, isoDate } from './format';
 import { itemsTitle, largestSize, type ItemIn } from '@/components/Items';
 import { effectiveNeed, type VehicleNeed } from '@/components/VehicleNeed';
@@ -35,11 +35,31 @@ export type Req = { title: string; category: string; size: string; value: string
   /** Transport zu einem Marktplatz-Kauf: Gegenstand und Abholung kommen vom Server aus dem Kauf */
   purchaseId?: string };
 export const DAYS = ['Heute', 'Morgen', 'Übermorgen'];
-export const dayToDate = (d: string) => addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
+/** So weit im Voraus nimmt das Backend Termine an (backend/src/domain.ts slotAvailable) */
+export const MAX_DAYS = 14;
+const ISO = /^\d{4}-\d\d-\d\d$/;
+/** Tag aus dem Formular: „Heute“, „Morgen“, „Übermorgen“ oder ein Datum aus dem Kalender (2026-12-31) */
+export const isDay = (d?: string) => !!d && (DAYS.includes(d) || ISO.test(d));
+export const isIsoDay = (d?: string) => !!d && ISO.test(d);
+export const dayToDate = (d: string) => ISO.test(d) ? d : addDays(isoDate(), Math.max(0, DAYS.indexOf(d)));
+export const dateToDay = (iso: string) => DAYS.find(d => dayToDate(d) === iso) ?? iso;
+/** Mit Datum: „Morgen (26.12.)“ oder „Di, 29.12.“ */
+export const dayText = (d: string) => { const iso = dayToDate(d), dm = `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+  return DAYS.includes(dateToDay(iso)) ? `${dateToDay(iso)} (${dm})` : `${new Intl.DateTimeFormat('de-DE', { weekday: 'short' }).format(new Date(iso + 'T12:00:00')).replace('.', '')}, ${dm}`; };
+
+/** Angaben aus einem Auftrag ins Formular: für „Ähnlichen Transport erneut anfragen“ und „Anfrage bearbeiten“ */
+export function reqFromOrder(o: Order): Partial<Req> {
+  const d = o.details;
+  return { title: o.title, category: o.category, size: o.size, value: o.value != null ? String(o.value).replace('.', ',') : '', pickupStreet: o.pickup.street ?? '', pickupZip: o.pickup.zip,
+    sellerName: o.pickup.sellerName ?? '', sellerPhone: o.pickup.sellerPhone ?? '', noSellerPhone: !o.pickup.sellerPhone, dropStreet: o.drop.street ?? '', dropZip: o.drop.zip, notes: o.notes, ...(o.carry ?? {}),
+    weight: o.weight ?? undefined, adUrl: o.ad?.url ?? '', assembly: o.assembly?.kind, vehicleNeed: o.vehicleNeed?.level, kind: d?.pickupPlace?.key === 'shop' ? 'waren' : undefined,
+    ...(d ? { details: { furnitureType: d.furnitureType ?? undefined, fragile: d.fragile, sensitive: d.sensitive, packed: d.packed, pickupPlace: d.pickupPlace?.key, dropPlace: d.dropPlace?.key, dropPlaceNote: d.dropPlace?.note ?? undefined,
+      pickupAccess: d.pickupAccess ?? undefined, dropAccess: d.dropAccess ?? undefined, dropContactName: d.dropContact?.name, dropContactPhone: d.dropContact?.phone ?? undefined } } : {}),
+    ...(o.items ? { multi: true, items: o.items.list.map(i => ({ name: i.name, quantity: i.quantity, size: i.size })) } : {}) };
+}
 
 /** Wandelt den Entwurf in den API-Body um (lädt lokale Fotos vorher hoch) */
-/** extra: z. B. { withdrawalConsent: true } bei Direktbuchung (Zustimmung wird nicht im Entwurf gespeichert) */
-export async function publishDraft(r: Req, extra: Record<string, unknown> = {}): Promise<Order> {
+async function bodyOf(r: Req) {
   const photoIds: string[] = [];
   for (const p of r.photos ?? []) photoIds.push(p.id ?? (await uploadPhoto(p.local ?? p.url)).id);
   const { noSellerPhone, wishPrice: _wish, multi, items, vehicleNeed, express, toCustomer, recipientName, recipientEmail, details, kind: _kind, itemOk, ...rest } = r;
@@ -48,5 +68,9 @@ export async function publishDraft(r: Req, extra: Record<string, unknown> = {}):
   const list = multi && items?.length ? { items: items.map(i => ({ ...i, name: i.name.trim() })), title: itemsTitle(items), size: largestSize(items) } : {};
   // Fahrzeugstufe nur, wenn sie zur Größe noch passt (Festpreis-Buchungen haben keine)
   const need = r.listingId ? 'any' : effectiveNeed(vehicleNeed, multi && items?.length ? largestSize(items) : r.size, multi ? items : null);
-  return post<Order>('/orders', { ...rest, ...list, ...(itemOk ? { itemOk: true } : {}), ...(need !== 'any' ? { vehicleNeed: need } : {}), ...(express && !r.listingId && expressOpenNow() ? { express: true } : {}), ...(det ? { details: det } : {}), ...(toCustomer && !r.listingId ? { recipient: { name: (recipientName ?? '').trim(), email: (recipientEmail ?? '').trim() } } : {}), weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds, ...extra });
+  return { ...rest, ...list, ...(itemOk ? { itemOk: true } : {}), ...(need !== 'any' ? { vehicleNeed: need } : {}), ...(express && !r.listingId && expressOpenNow() ? { express: true } : {}), ...(det ? { details: det } : {}), ...(toCustomer && !r.listingId ? { recipient: { name: (recipientName ?? '').trim(), email: (recipientEmail ?? '').trim() } } : {}), weight: r.weight ?? 'unknown', sellerPhone: noSellerPhone ? '' : r.sellerPhone, value: String(r.value).replace(',', '.'), date: dayToDate(r.day), photoIds };
 }
+/** extra: z. B. { withdrawalConsent: true } bei Direktbuchung (Zustimmung wird nicht im Entwurf gespeichert) */
+export const publishDraft = async (r: Req, extra: Record<string, unknown> = {}) => post<Order>('/orders', { ...(await bodyOf(r)), ...extra });
+/** Offene Anfrage ändern (nur solange kein Angebot angenommen ist) */
+export const saveRequest = async (id: string, r: Req) => patch<Order>(`/orders/${id}`, await bodyOf(r));

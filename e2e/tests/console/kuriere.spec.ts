@@ -4,8 +4,8 @@ import { test, expect } from '@playwright/test';
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 
 test('Kuriere: Liste, nur online, Suche und Sprung ins Konto', async ({ page, request }) => {
-  const tag = String(Date.now()).slice(-6), mail = `kurier${tag}@e2e.test`;
-  const reg = await request.post('/api/auth/register', { data: { role: 'driver', firstName: 'Kai', lastName: `Kurier${tag}`, email: mail, password: 'Sicher!Passwort1', acceptTerms: true, phone: `0151 7${tag}` } });
+  const tag = String(Date.now()).slice(-6), name = `Kurier${[...tag].map(d => "abcdefghij"[+d]).join("")}`, mail = `kurier${tag}@e2e.test`;
+  const reg = await request.post('/api/auth/register', { data: { role: 'driver', firstName: 'Kai', lastName: name, email: mail, password: 'Sicher!Passwort1', acceptTerms: true, phone: `0151 7${tag}` } });
   expect(reg.ok(), await reg.text()).toBeTruthy();
 
   await page.goto('/console/');
@@ -15,7 +15,7 @@ test('Kuriere: Liste, nur online, Suche und Sprung ins Konto', async ({ page, re
   await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Kuriere', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kuriere' })).toBeVisible();
   await page.getByLabel('Kuriere suchen').fill(mail); await page.getByLabel('Kuriere suchen').press('Enter');
-  const row = page.getByRole('row', { name: new RegExp(`Kai Kurier${tag}`) });
+  const row = page.getByRole('row', { name: new RegExp(`Kai ${name}`) });
   await expect(row.getByText('offline', { exact: true })).toBeVisible();
   await expect(row.getByText('Einzelkurier')).toBeVisible();
 

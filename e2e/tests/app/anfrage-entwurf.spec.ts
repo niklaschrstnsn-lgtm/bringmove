@@ -35,7 +35,7 @@ test('Entwurf speichern, nach dem Neuladen weitermachen und veröffentlichen', a
   await open(page);
   await register(page, 'customer', { first: 'Erna', last: 'Entwurf', email: email('entwurf') });
   await verifyCustomer(page);
-  await btn(page, 'Möbel transportieren').click();
+  await page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last().click();
   await upToStep3(page, 'Eichenregal');
   await closeForm(page);
   await visible(page, 'Anfrage schließen?');
@@ -44,7 +44,7 @@ test('Entwurf speichern, nach dem Neuladen weitermachen und veröffentlichen', a
   await expect(row(page, 'Eichenregal')).toBeVisible();
 
   // Eine zweite Anfrage lässt den Entwurf in Ruhe – auch wenn sie verworfen wird
-  await btn(page, 'Einzelnen Gegenstand').click();
+  await btn(page, 'Einzelner Gegenstand').click();
   await fill(page, 'Bezeichnung', 'Hocker');
   await closeForm(page);
   await btn(page, 'Verwerfen').click();
@@ -81,7 +81,7 @@ test('Entwurf: nur im eigenen Konto, alter Termin wird neu gewählt, löschen', 
   const errors = watchErrors(page), erna = email('erna');
   await open(page, { contact: false });
   await register(page, 'customer', { first: 'Erna', last: 'Entwurf', email: erna });
-  await btn(page, 'Möbel transportieren').click();
+  await page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last().click();
   await upToStep3(page, 'Kommode');
   await tap(page, 'Morgen'); await pickSlot(page);
   await btn(page, /Weiter/).click();
@@ -92,7 +92,7 @@ test('Entwurf: nur im eigenen Konto, alter Termin wird neu gewählt, löschen', 
   await logout(page);
 
   await register(page, 'customer', { first: 'Otto', last: 'Other', email: email('otto'), phone: '0151 22223333' });
-  await expect(btn(page, 'Möbel transportieren')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last()).toBeVisible();
   await expect(row(page, 'Kommode')).toHaveCount(0);
   await logout(page);
 
@@ -108,7 +108,7 @@ test('Entwurf: nur im eigenen Konto, alter Termin wird neu gewählt, löschen', 
   await btn(page, 'Weiter bearbeiten').click();
   await closeForm(page);
   await btn(page, 'Entwurf löschen').click();
-  await expect(btn(page, 'Möbel transportieren')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Möbel', exact: true }).filter({ visible: true }).last()).toBeVisible();
   await expect(row(page, 'Kommode')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('bringmove.drafts'))).toBeNull();
   expect(errors).toEqual([]);

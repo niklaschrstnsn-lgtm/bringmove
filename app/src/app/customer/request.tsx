@@ -7,10 +7,10 @@ import { PriceBreakdown, WithdrawalCheck } from '@/components/Legal';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Segmented, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText } from '@/components/ui';
+import { Button, Check, ChoiceChips, Field, HeaderSub, Icon, IconFill, Info, Label, Lines, RadioList, Screen, Select, Sheet, Soft, StepTitle, T, Thumb, TileChoice, ErrorText } from '@/components/ui';
 import { Glyph, type IconName } from '@/components/Icon';
 import { fillFrom, readAd, splitAd, type AdInfo } from '@/lib/adfill';
-import { QuickTiles, QUICK, autoTitle, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
+import { QuickTiles, QUICK, autoTitle, FURNITURE_SIZE, More, FurnitureChips, Handling, handlingLine, PickupDetails, DropDetails, detailErrors, detailsLine, type Details } from '@/components/RequestDetails';
 import { C, R } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
@@ -20,12 +20,13 @@ import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
 import { VehicleNeedPicker, effectiveNeed, NEED_LABEL } from '@/components/VehicleNeed';
 import { ItemsEditor, itemsTitle, itemLine, largestSize, piecesIn, type ItemIn } from '@/components/Items';
-import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName, dmy } from '@/lib/format';
+import { CATEGORIES, SIZES, SLOTS, DISTRICTS, FLOORS, WEIGHTS, ASSEMBLY_OPTIONS, ASSEMBLY_LABEL, availableSlots, fitsSchedule, money, carryLong, weightLabel, adLinkOk, adGuess, textGuess, sizeName, dmy, addDays, isoDate } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { get, post } from '@/lib/api';
 
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
-import { publishDraft, dayToDate, DAYS, type Req } from '@/lib/draft';
+import { publishDraft, saveRequest, reqFromOrder, dayToDate, dateToDay, dayText, isDay, isIsoDay, MAX_DAYS, type Req } from '@/lib/draft';
+import { DayPicker } from '@/components/DayPicker';
 import { ASK_ITEM, forbiddenItem, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
 
 /** Unklare Bezeichnung („Messer“): Frage, die der Kunde bestätigt. Transport aus Kauf: schon im Marktplatz geprüft */
@@ -97,11 +98,13 @@ const KIND: Record<string, Partial<Req>> = {
 };
 
 export default function RequestWizard() {
-  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string; day?: string; slot?: string }>();
+  const params = useLocalSearchParams<{ step?: string; from?: string; listing?: string; item?: string; purchase?: string; ad?: string; title?: string; art?: string; draft?: string; shop?: string; day?: string; slot?: string; edit?: string }>();
   const { savedDrafts } = useSession();
   // Entwurf nur beim Öffnen lesen: Nach dem Veröffentlichen oder Löschen ist er weg, die Seite aber noch kurz sichtbar
   const [saved] = useState(() => savedDrafts.find(d => d.id === params.draft));
-  const from = useQuery({ queryKey: ['order', params.from], queryFn: () => get<Order>(`/orders/${params.from}`), enabled: !!params.from });
+  // Offene Anfrage bearbeiten (?edit=…) oder eine ähnliche neu stellen (?from=…)
+  const old = params.edit ?? params.from;
+  const from = useQuery({ queryKey: ['order', old], queryFn: () => get<Order>(`/orders/${old}`), enabled: !!old });
   // Direktbuchung über ein Fahrer-Angebot (Festpreis)
   const listing = useQuery({ queryKey: ['listing', params.listing], queryFn: () => get<Listing>(`/listings/${params.listing}`), enabled: !!params.listing });
   const item = useQuery({ queryKey: ['market-item', params.item], queryFn: () => get<MarketItem>(`/market/items/${params.item}`), enabled: !!params.item });
@@ -109,9 +112,10 @@ export default function RequestWizard() {
   const purchase = useQuery({ queryKey: ['market-purchase', params.purchase], queryFn: () => get<Purchase>(`/market/purchases/${params.purchase}`), enabled: !!params.purchase });
   // Lieferung aus einem Laden: Ladenadresse als Abholung
   const store = useQuery({ queryKey: ['shop', params.shop], queryFn: () => get<Shop>(`/shops/${params.shop}`), enabled: !!params.shop });
-  if ((params.shop && !store.data && !store.isError) || (params.from && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={listing ? 'Zum Festpreis buchen' : 'Transport anfragen'} />}><View /></Screen>;
+  if ((params.shop && !store.data && !store.isError) || (old && !from.data) || (params.listing && !listing.data) || (params.item && !item.data && !item.isError) || (params.purchase && !purchase.data && !purchase.isError)) return <Screen header={<HeaderSub title={params.edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} />}><View /></Screen>;
+  if (params.edit && !from.data!.canEdit) return <Screen header={<HeaderSub title="Anfrage bearbeiten" />}><Info icon="alert">Diese Anfrage lässt sich nicht mehr ändern, weil schon ein Angebot angenommen ist oder sie beendet wurde.</Info><Button label="Zum Auftrag" onPress={() => router.dismissTo(`/customer/order/${params.edit}`)} /></Screen>;
   const p = purchase.data?.canBookTransport && purchase.data.pickup ? purchase.data : undefined;
-  return <Wizard step0={Number(params.step ?? 1)} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} store={store.data} day={params.day} slot={params.slot} />;
+  return <Wizard edit={!!params.edit} step0={Number(params.step ?? (params.edit ? 4 : 1))} saved={saved} from={from.data} listing={listing.data} item={item.data} purchase={p} ad={params.ad} title={params.title} art={params.art} store={store.data} day={params.day} slot={params.slot} />;
 }
 
 const RANK: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3 };
@@ -122,7 +126,7 @@ const MARKET_CAT: Record<string, string> = { moebel: 'Möbel', haushalt: 'Elektr
 const weightFromItem = (w: string | null | undefined, helpers?: number) => w ? { weight: w, ...(w === 'heavy' && !helpers ? { helpers: 1 } : {}) } : {};
 
 /** Anzeigen-Link übernehmen: Titel, Kategorie und Größe nur vorschlagen, wenn der Kunde dort noch nichts eingetragen hat */
-function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, store, day, slot }: { /** Schon gewählt in „Ihre Anfrage“ (einfache Ansicht) */ day?: string; slot?: string; store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
+function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, art, store, day, slot }: { /** from ist eine offene Anfrage, die geändert wird */ edit?: boolean; /** Schon gewählt in „Ihre Anfrage“ (einfache Ansicht) */ day?: string; slot?: string; store?: Shop; step0: number; saved?: SavedDraft; from?: Order; listing?: Listing; item?: MarketItem; purchase?: Purchase; ad?: string; title?: string; art?: string }) {
   const fees = useFees();
   const { token, me, draft, saveDraft, keepDraft, dropDraft, showToast } = useSession();
   const home = me?.homeAddress;
@@ -132,19 +136,20 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   // Direktbuchung: nur Zeiten, zu denen der Anbieter fährt
   const sched = listing?.schedule;
   const slotsOn = (day: string) => availableSlots(dayToDate(day)).filter(s => fitsSchedule(sched, dayToDate(day), s));
-  const firstDay = DAYS.find(d => slotsOn(d).length) ?? 'Morgen';
+  const nextDays = Array.from({ length: MAX_DAYS + 1 }, (_, i) => dateToDay(addDays(isoDate(), i))), hasDay = nextDays.some(d => slotsOn(d).length);
+  const firstDay = nextDays.find(d => slotsOn(d).length) ?? 'Morgen';
   // Entwurf von einem anderen Tag oder mit abgelaufener Zeit: „Morgen“ meint jetzt einen anderen Tag → Tag und Zeit neu wählen lassen
-  const [oldTime] = useState(() => !!saved && (dmy(saved.at) !== dmy(Date.now()) || (!!saved.data.slot && !slotsOn(saved.data.day).includes(saved.data.slot))));
+  const [oldTime] = useState(() => !!saved && ((isIsoDay(saved.data.day) ? !slotsOn(saved.data.day).length : dmy(saved.at) !== dmy(Date.now())) || (!!saved.data.slot && !slotsOn(saved.data.day).includes(saved.data.slot))));
   // Nur wenn die wartende Anfrage hier geöffnet wurde, darf Speichern oder Verwerfen sie ablösen
   const [fromWaiting] = useState(() => !saved && !from && !purchase && !item && !store && !(ad && adGuess(ad)) && !title?.trim() && !(art && KIND[art]) && !!draft);
   const [r, setR] = useState<Req>(() => {
     const base: Req = { title: '', category: 'Möbel', size: 'M', value: '', photos: [], pickupStreet: '', pickupZip: '', sellerName: '', sellerPhone: '',
       dropStreet: '', dropZip: '', notes: '', day: firstDay, slot: '' };
     if (saved) return { ...base, ...(saved.data as Req), ...(oldTime ? { day: firstDay, slot: '', express: undefined } : {}) };
-    if (from) return { ...base, title: from.title, category: from.category, size: from.size, value: from.value != null ? String(from.value).replace('.', ',') : '', pickupStreet: from.pickup.street ?? '', pickupZip: from.pickup.zip,
-      sellerName: from.pickup.sellerName ?? '', sellerPhone: from.pickup.sellerPhone ?? '', noSellerPhone: !from.pickup.sellerPhone, dropStreet: from.drop.street ?? '', dropZip: from.drop.zip, notes: from.notes, ...(from.carry ?? {}),
-      weight: from.weight ?? undefined, adUrl: from.ad?.url ?? '',
-      ...(from.items ? { multi: true, items: from.items.list.map(i => ({ name: i.name, quantity: i.quantity, size: i.size })) } : {}) };
+    if (from) { const same: Req = { ...base, ...reqFromOrder(from) };
+      if (!edit) return same;
+      // Bearbeiten: Fotos, Termin und die schon beantwortete Rückfrage („Messer“) bleiben, wie sie sind
+      return { ...same, day: dateToDay(from.window.date), slot: from.window.slot, itemOk: askItem(same) ?? undefined, photos: (from.photoIds ?? []).map((pid, i) => ({ id: pid, url: from.photos[i] })) }; }
     // Neue Anfrage: Ziel ist die hinterlegte Lieferadresse
     const withHome = home ? { ...base, dropStreet: home.street, dropZip: home.zip, dropFloor: home.floor, dropElevator: home.elevator } : base;
     // Kauf mit freigegebener Abholadresse: alles außer Lieferung, Zeit und Tragehilfe steht fest
@@ -162,7 +167,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
     // … oder mit einer Bezeichnung aus dem Suchfeld der Startseite (?title=…); unbekannte Begriffe: Kategorie und Größe wählt der Kunde selbst
     const start = ad && adGuess(ad) ? fillFrom({ ...withHome, adUrl: ad }, {}, readAd(ad, '')).req : title?.trim() ? { ...withHome, title: title.trim().slice(0, 80), ...(textGuess(title) ?? { category: '', size: '' }) }
       : art && KIND[art] ? { ...withHome, ...KIND[art], ...(art === 'mehrere' ? { title: itemsTitle(KIND.mehrere.items!) } : {}) } : (draft as Req) ?? withHome;
-    if (day && DAYS.includes(day)) Object.assign(start, { day, slot: slot && availableSlots(dayToDate(day)).includes(slot) ? slot : '' }, art === 'waren' ? { kind: 'waren', details: { pickupPlace: 'shop' } } : {});
+    if (day && isDay(day)) Object.assign(start, { day, slot: slot && availableSlots(dayToDate(day)).includes(slot) ? slot : '' }, art === 'waren' ? { kind: 'waren', details: { pickupPlace: 'shop' } } : {});
     if (!listing) return start.listingId ? { ...start, listingId: undefined } : start;
     // Direktbuchung: Größe und Helfer an das Angebot anpassen
     return { ...start, day: firstDay, slot: '', listingId: listing.id, size: RANK[start.size] > RANK[listing.maxSize] ? listing.maxSize : start.size, helpers: Math.min(start.helpers ?? 0, listing.helpers) };
@@ -213,7 +218,10 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   };
   const setCategory = (v: string) => setR(x => ({ ...x, category: v, kind: x.kind ?? 'einzeln', assembly: v === 'Möbel' ? x.assembly : undefined, details: { ...x.details, furnitureType: v === 'Möbel' ? x.details?.furnitureType : undefined } }));
   const pickQuick = (q: (typeof QUICK)[number]) => setR(x => ({ ...x, title: autoTitle(x.title) ? q.title : x.title, category: q.category, size: q.size, assembly: undefined, details: { ...x.details, furnitureType: undefined } }));
-  const pickFurniture = (f?: string) => setR(x => ({ ...x, title: f && f !== 'Sonstige Möbel' && !x.multi && autoTitle(x.title) ? f : x.title, details: { ...x.details, furnitureType: f } }));
+  // Größe zum Möbelstück vorschlagen, solange der Kunde sie nicht selbst gewählt hat (Festpreis: höchstens, was das Angebot erlaubt)
+  const [ownSize, setOwnSize] = useState((!!saved && saved.data.size !== 'M') || !!from);
+  const sizeFor = (f?: string) => { const s = f ? FURNITURE_SIZE[f] : undefined; return s && listing && RANK[s] > RANK[listing.maxSize] ? listing.maxSize : s; };
+  const pickFurniture = (f?: string) => setR(x => ({ ...x, size: !ownSize && !x.multi ? sizeFor(f) ?? x.size : x.size, title: f && f !== 'Sonstige Möbel' && !x.multi && autoTitle(x.title) ? f : x.title, details: { ...x.details, furnitureType: f } }));
   // Anzeige → Formular (lib/adfill.ts): was zuletzt erkannt wurde, was davon übernommen ist und der eingefügte Text (bleibt auf dem Gerät)
   const [adInfo, setAdInfo] = useState<AdInfo>(() => readAd(r.adUrl ?? '', ''));
   const [adFilled, setAdFilled] = useState<string[]>(() => ad ? fillFrom({ ...r, title: '', weight: undefined, helpers: 0, details: {} }, {}, readAd(ad, '')).filled : []);
@@ -247,7 +255,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   }
 
   // Nur bei normalen Anfragen: Festpreis-Buchung und Marktplatz-Kauf hängen an einem Angebot, das sich ändern kann
-  const canKeep = !listing && !purchase;
+  const canKeep = !listing && !purchase && !edit;
   async function keep() {
     // Gäste: Die Anfrage liegt schon auf dem Gerät und steht auf der Startseite
     if (!token) { await saveDraft(r); setDiscard(false); showToast({ title: 'Entwurf gespeichert', text: 'Du findest ihn auf der Startseite.' }); router.dismissTo('/'); return; }
@@ -258,6 +266,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
     setDiscard(false); showToast({ title: 'Entwurf gespeichert', text: 'Du findest ihn auf der Startseite und unter Aufträge.' }); router.dismissTo('/customer');
   }
   async function throwAway() {
+    if (edit && from) { setDiscard(false); router.dismissTo(`/customer/order/${from.id}`); return; }
     if (saved) await dropDraft(saved.id); else await saveDraft(null);
     setDiscard(false); router.dismissTo('/customer');
   }
@@ -267,6 +276,21 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
     if (Object.keys(e).length) { setShowErr(true); setErrorTick(n => n + 1); return; }
     setShowErr(false);
     if (step < 4) { setStep(step + 1); return; }
+    if (edit && from) {
+      // Bearbeiten beginnt in der Übersicht: auch die übersprungenen Schritte prüfen (z. B. Zeitfenster inzwischen vorbei)
+      const bad = [1, 2, 3].find(s => Object.keys(errorsFor(r, s, slotsOn, zipPlaces)).length);
+      if (bad) { setStep(bad); setShowErr(true); setErrorTick(n => n + 1); return; }
+      setBusy(true); setNetErr(null);
+      try {
+        const o = await saveRequest(from.id, r); await refreshAll();
+        showToast({ title: 'Anfrage geändert', text: from.offerCount && !o.offerCount ? 'Die Kuriere sind informiert und können ein neues Angebot abgeben.' : undefined });
+        router.dismissTo(`/customer/order/${from.id}`);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 0) setNetErr(e.message);
+        else showToast({ title: e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.' });
+      } finally { setBusy(false); }
+      return;
+    }
     if (!token && !purchase) { await saveDraft(r); router.replace({ pathname: '/login', params: { publish: '1' } }); return; }
     if (me && me.registration.done < me.registration.steps) { await saveDraft(r); if (saved) await dropDraft(saved.id); router.replace('/customer/verify'); return; }
     setBusy(true); setNetErr(null);
@@ -301,10 +325,10 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
   );
 
   const carry = carryLong({ helpers: r.helpers ?? 0, pickupFloor: r.pickupFloor ?? 0, pickupElevator: !!r.pickupElevator, dropFloor: r.dropFloor ?? 0, dropElevator: !!r.dropElevator });
-  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
+  const label = step < 4 ? 'Weiter' : netErr ? 'Erneut versuchen' : edit ? 'Änderungen speichern' : !token ? (listing ? 'Anmelden und buchen' : 'Anmelden und veröffentlichen') : listing ? 'Zahlungspflichtig buchen' : 'Anfrage veröffentlichen';
   const directBanner = listing && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Direktbuchung · Festpreis {money(listing.price)}</T><T size={14}>„{listing.title}“ von {listing.driver?.company ?? listing.driver?.name} · {listing.area === 'all' ? 'Ganzes Einsatzgebiet' : `Nur ${listing.area.map(a => a.name).join(', ')}`}, {SIZE_SHORT[listing.maxSize]}.</T>{listing.mode !== 'car' && <T w="semibold" size={14} color={C.navy}>{comesWith(listing)}</T>}</Soft>;
   return (
-    <Screen key={step} errorTick={errorTick} header={<HeaderSub title="Transport anfragen" sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
+    <Screen key={step} errorTick={errorTick} header={<HeaderSub title={edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
         <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
@@ -330,7 +354,8 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         <TileChoice small value={r.category} onChange={setCategory} options={CATEGORIES.map(c => ({ value: c, label: c, icon: CAT_ICON[c] ?? 'box', a11y: `Kategorie ${c}` }))} />
         <ErrorText>{errs.category}</ErrorText></>}
         {r.category === 'Möbel' && !r.multi && <FurnitureChips value={r.details?.furnitureType} onChange={pickFurniture} />}
-        {!r.multi && <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={set('size')} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />}
+        {!r.multi && <Select icon="expand" label="Größe (ca.)" value={r.size} onChange={v => { setOwnSize(true); set('size')(v); }} options={Object.entries(SIZES).filter(([k]) => !listing || RANK[k] <= RANK[listing.maxSize]).map(([k, l]) => ({ value: k, label: l }))} error={errs.size} />}
+        {!r.multi && !ownSize && r.category === 'Möbel' && !!r.details?.furnitureType && sizeFor(r.details.furnitureType) === r.size && <T size={13} color={C.muted}>{`Vorschlag für „${r.details.furnitureType}“ – bitte prüfen.`}</T>}
         </>}
         <Label>{r.multi && !purchase ? 'Wie schwer ist das schwerste Teil ungefähr?' : 'Wie schwer ist es ungefähr?'}</Label>
         <RadioList value={r.weight ?? 'unknown'} options={Object.entries(WEIGHTS).filter(([k]) => !listing?.limits || listing.limits.weights.includes(k)).map(([value, w]) => ({ value, label: w.label, hint: w.hint, a11y: `${w.label} – ${w.hint}` }))} onChange={k => setR(x => {
@@ -397,7 +422,7 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
           {r.toCustomer && <>
             <Field icon="user" label="Name des Empfängers" value={r.recipientName ?? ''} onChangeText={set('recipientName')} placeholder="Vor- und Nachname" error={errs.recipientName} />
             <Field icon="mail" label="E-Mail des Empfängers" value={r.recipientEmail ?? ''} onChangeText={set('recipientEmail')} keyboardType="email-address" autoCapitalize="none" placeholder="name@beispiel.de" error={errs.recipientEmail} />
-            <Info tone="grey">Nach der Buchung bekommt der Empfänger eine E-Mail mit Liefercode und einem Link zur Sendungsverfolgung. Er braucht kein Konto. Der Kurier sieht nur den Namen, und erst nach der Abholung.</Info>
+            <Info tone="grey">Nach der Buchung bekommt der Empfänger eine E-Mail mit Übergabe-Code und einem Link zur Sendungsverfolgung. Er braucht kein Konto. Der Kurier sieht nur den Namen, und erst nach der Abholung.</Info>
           </>}
         </>}
         <View style={{ height: 1, backgroundColor: C.line, marginTop: 4 }} />
@@ -405,10 +430,10 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         {canExpress && <RadioList value={r.express ? 'now' : 'plan'} onChange={v => set('express')(v === 'now')} options={[
           { value: 'now', label: 'Soforttransport', hint: `Abholung und Lieferung bis ca. ${expressUntil()} Uhr`, icon: 'bolt', badge: 'Verfügbar' }, { value: 'plan', label: 'Geplanter Transport', hint: 'Tag und Uhrzeit wählen', icon: 'cal' }]} />}
         {isExpress ? <Info tone="grey">{`Angebote bis ${expressOffersUntil()} Uhr. ${EXPRESS_HINT}`}</Info> : <>
-        <Segmented options={DAYS.map(d => ({ value: d, label: d }))} value={r.day} onChange={d => setR(x => ({ ...x, day: d, slot: slotsOn(d).includes(x.slot) ? x.slot : '' }))} />
+        <DayPicker value={r.day} free={d => !!slotsOn(d).length} onChange={d => setR(x => ({ ...x, day: d, slot: slotsOn(d).includes(x.slot) ? x.slot : '' }))} />
         <ChoiceChips options={SLOTS.map(s => ({ value: s, label: s }))} value={r.slot} onChange={set('slot')} disabled={s => !slots.includes(s)} /></>}
         <ErrorText>{errs.slot}</ErrorText>
-        {sched && (sched.limited || sched.awayUntil) && <Info tone="grey">{`Der Anbieter fährt: ${sched.summary ?? ''}. Andere Zeiten sind ausgegraut.`}{!DAYS.some(d => slotsOn(d).length) ? ' In den nächsten Tagen ist kein passendes Zeitfenster frei – schreib dem Anbieter oder frag einen Transport für alle Kuriere an.' : ''}</Info>}
+        {sched && (sched.limited || sched.awayUntil) && <Info tone="grey">{`Der Anbieter fährt: ${sched.summary ?? ''}. Andere Zeiten sind ausgegraut.`}{!hasDay ? ' In den nächsten 14 Tagen ist kein passendes Zeitfenster frei – schreib dem Anbieter oder frag einen Transport für alle Kuriere an.' : ''}</Info>}
         <View style={{ height: 1, backgroundColor: C.line, marginTop: 4 }} />
         <Label icon="handshake" note="(optional)">Zusatzleistungen</Label>
         <T w="semibold" size={15} color={C.navy}>Tragehilfe</T>
@@ -421,7 +446,8 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         <T size={13} color={C.muted}>{listing ? (listing.helpers ? `Bei diesem Angebot sind bis zu ${listing.helpers} Helfer im Festpreis enthalten.` : 'Bei diesem Angebot ist keine Tragehilfe dabei.') : 'Für schwere oder sperrige Stücke bringt der Kurier Helfer mit. Das macht das Angebot meist etwas teurer (ca. 15 € je Helfer).'}</T>
       </>}
       {step === 4 && <>
-        <StepTitle t="Übersicht" s="Prüfe deine Anfrage." />
+        <StepTitle t="Übersicht" s={edit ? 'Tippe auf „Bearbeiten“, wo du etwas ändern möchtest.' : 'Prüfe deine Anfrage.'} />
+        {edit && !!from?.offerCount && <Info icon="alert">{`Du hast schon ${from.offerCount === 1 ? '1 Angebot' : `${from.offerCount} Angebote`}. Änderst du etwas, das Kuriere vorher sehen (z. B. Gegenstand, Zeit oder Ort), gelten diese nicht mehr. Die Kuriere können dann neu anbieten.`}</Info>}
         {tooMuch && listing?.limits && <Info icon="alert">{`Das passt nicht zu diesem Angebot. ${comesWith(listing).split(' · ')[0]}: höchstens ${listing.limits.pieces} Teile, ${listing.limits.kg}\u00A0kg und ${listing.limits.km}\u00A0km. Ändere deine Angaben oder stell eine normale Anfrage.`}</Info>}
         <Lines>
         <Sum big icon={CAT_ICON[r.category] ?? 'box'} label={r.multi && !purchase ? `Gegenstände (${piecesIn(r.items ?? [])} Teile)` : r.title}
@@ -429,8 +455,9 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
           image={r.photos[0] ? r.photos[0].local ?? r.photos[0].url : undefined} onPress={() => setStep(1)} />
         <Sum icon="pin" label="Abholung" value={`${r.pickupStreet}, ${zipName(r.pickupZip)}`} onPress={purchase ? undefined : () => setStep(2)} />
         <Sum icon="pin" label="Lieferung" value={`${r.dropStreet}, ${zipName(r.dropZip)}`} onPress={() => setStep(3)} />
-        <Sum icon="clock" label="Zeit" value={isExpress ? `Sofort · heute bis ca. ${expressUntil()} Uhr` : `Abholung ${r.day}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
+        <Sum icon="clock" label="Zeit" value={isExpress ? `Sofort · heute bis ca. ${expressUntil()} Uhr` : `Abholung ${dayText(r.day)}, ${r.slot} Uhr`} onPress={() => setStep(3)} />
         {!!detailsLine(r.details, r.category) && <Sum icon="doc" label="Details" value={detailsLine(r.details, r.category)} onPress={() => setStep(1)} />}
+        {!!r.notes.trim() && <Sum icon="msg" label="Hinweise an den Kurier" value={r.notes.trim()} onPress={() => setStep(3)} />}
         {!!r.details?.dropContactName?.trim() && <Sum icon="user" label="Ansprechpartner vor Ort" value={`${r.details.dropContactName.trim()}${r.details.dropContactPhone?.trim() ? ` · ${r.details.dropContactPhone.trim()}` : ''}`} onPress={() => setStep(3)} />}
         {!!r.value.trim() && <Sum icon="tag" label="Warenwert" value={money(Number(r.value.replace(',', '.')))} onPress={() => setStep(1)} />}
         {!!r.adUrl?.trim() && <Sum icon="send" label="Anzeige" value={r.adUrl.trim()} onPress={() => setStep(1)} />}
@@ -451,14 +478,14 @@ function Wizard({ step0, saved, from, listing, item, purchase, ad, title, art, s
         </View>}
         {netErr ? <Soft style={{ flexDirection: 'row', gap: 14 }}><Icon name="wifiOff" size={40} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>Verbindung unterbrochen</T><T color={C.muted}>Deine Eingaben bleiben gespeichert. Bitte versuche es erneut.</T></View></Soft>
           : <Info>{listing ? `Nur ${listing.driver?.company ?? listing.driver?.name} sieht deine Buchung – zunächst nur mit Stadtteil. Nach der Bestätigung gilt der Festpreis von ${money(listing.price)}. Kann der Kurier nicht, wird deine Anfrage für alle Kuriere sichtbar.` : 'Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach deiner Bestätigung freigegeben.'}</Info>}
-        {!listing && <ContractNotice variant="request" />}
+        {!listing && !edit && <ContractNotice variant="request" />}
         {listing && me && <ContactCheck me={me} what="zu buchen" />}
       </>}
-      <Sheet visible={discard} onClose={() => setDiscard(false)} title={saved ? 'Entwurf schließen?' : canKeep ? 'Anfrage schließen?' : 'Anfrage verwerfen?'} actions={<>
+      <Sheet visible={discard} onClose={() => setDiscard(false)} title={edit ? 'Änderungen verwerfen?' : saved ? 'Entwurf schließen?' : canKeep ? 'Anfrage schließen?' : 'Anfrage verwerfen?'} actions={<>
         {canKeep && <Button label={saved ? 'Änderungen speichern' : 'Als Entwurf speichern'} onPress={keep} />}
         <Button label={saved ? 'Entwurf löschen' : 'Verwerfen'} kind="danger" onPress={throwAway} />
         <Button label="Weiter bearbeiten" kind={canKeep ? 'link' : 'outline'} onPress={() => setDiscard(false)} /></>}>
-        <T>{canKeep ? 'Als Entwurf kannst du später weitermachen. Kuriere sehen ihn nicht.' : 'Deine Eingaben gehen verloren.'}</T>
+        <T>{edit ? 'Deine Anfrage bleibt so, wie sie war.' : canKeep ? 'Als Entwurf kannst du später weitermachen. Kuriere sehen ihn nicht.' : 'Deine Eingaben gehen verloren.'}</T>
       </Sheet>
       <Sheet visible={photoInfo} onClose={() => setPhotoInfo(false)} title="Warum Fotos?" actions={<Button label="Verstanden" onPress={() => setPhotoInfo(false)} />}>
         <T>Fotos helfen Kurieren, Größe und Gewicht besser einzuschätzen – so bekommst du passendere Angebote. Bitte nur den Gegenstand fotografieren.</T>

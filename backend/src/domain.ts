@@ -1,6 +1,6 @@
 /* Fachliche Regeln und Konstanten von BringMove */
 import { randomInt } from 'node:crypto';
-import { plz } from './plz.ts';
+import { plz, allPlz } from './plz.ts';
 import { forbiddenItem, FORBIDDEN_TEXT, plateFormat, PLATE_TEXT } from './regeln.ts';
 
 export class HttpError extends Error {
@@ -57,6 +57,8 @@ export function normPhone(s: string): string {
   if (!/^\+\d{9,15}$/.test(n)) fail(400, 'phone', 'Bitte gib eine gültige Handynummer ein.');
   return n;
 }
+/** Name: mindestens ein Buchstabe, keine Zahlen („123“) – gleiche Regel wie in der App (register.tsx) */
+export const nameProblem = (s: string) => !/\p{L}/u.test(s) || /\d/.test(s) ? 'Bitte gib deinen Namen ohne Zahlen an.' : null;
 export const maskPhone = (p?: string | null) => !p ? null : p.startsWith('+49') ? `+49 ${p.slice(3, 6)} •••• ${p.slice(-4)}` : `${p.slice(0, 6)} •••• ${p.slice(-4)}`;
 /* Ob eine PLZ zu einem Servicegebiet gehört, entscheidet serviceareas.ts (Tabelle service_areas) – hier nur der Einstieg,
  * damit domain.ts ohne Datenbank auskommt. 'active' = wird bedient, 'paused' = Gebiet pausiert, null = kein Gebiet. */
@@ -73,6 +75,15 @@ export function place(zip: string | null | undefined): { name: string; lat: numb
   if (d) return d;
   const p = plz(zip);
   return p ? { name: p.town, lat: p.lat, lng: p.lng } : undefined;
+}
+/** Passt die PLZ zum Ort? Fehlertext oder null. Nur bei klaren Fehlern: Der Ort ist bekannt, liegt aber mehr als 10 km von der PLZ entfernt.
+ *  (App-Test 25.12.2026: „BringMove, Darmstadt“ stand 19,7 km entfernt, weil im Profil eine PLZ aus einem anderen Ort eingetragen war.) */
+export function zipCityProblem(zip: string, city: string): string | null {
+  const p = plz(zip), name = city.trim().toLowerCase();
+  if (!p || !name) return null;
+  const same = allPlz().filter(x => x.places.some(n => { const l = n.toLowerCase(); return l === name || l.startsWith(name + ' ') || l.startsWith(name + '-') || name.startsWith(l + ' ') || name.startsWith(l + '-'); }));
+  if (!same.length || same.some(x => km(x, p) <= 10)) return null;
+  return `Die PLZ ${zip} gehört zu ${p.town}, nicht zu ${city.trim()}. Bitte prüfe PLZ und Ort.`;
 }
 /** Wie district(), aber für neue Aufträge: das Gebiet muss gerade aktiv sein */
 export function servicedDistrict(zip: string, field: string) {
@@ -137,11 +148,16 @@ export function dayLabel(date: string) {
   const d = new Date(date + 'T12:00:00Z');
   return `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getUTCDay()]}, ${date.slice(8, 10)}.${date.slice(5, 7)}.`;
 }
+/** Wie dayLabel(), aber immer mit Datum: „Heute (25.12.)“ */
+export function dayLabelLong(date: string) {
+  const l = dayLabel(date);
+  return l.includes(',') ? l : `${l} (${date.slice(8, 10)}.${date.slice(5, 7)}.)`;
+}
 export const money = (cents: number) => (cents / 100).toFixed(2).replace('.', ',') + ' €';
 export const code6 = () => String(100000 + Math.floor(Math.random() * 900000));
-/** 6-stelliger Code aus kryptografisch sicherem Zufall (für vom Support neu erzeugte Abhol- und Übergabecodes) */
+/** 6-stelliger Code aus kryptografisch sicherem Zufall (für vom Support neu erzeugte Abhol- und Übergabe-Codes) */
 export const secureCode6 = () => String(randomInt(100000, 1000000));
-/** 4-stelliger Übergabe-PIN des Kunden (Eigentümer 21.12.2026); nach 3 Fehlversuchen gesperrt (MAX_CODE_ATTEMPTS) */
+/** 4-stelliger Übergabe-Code des Kunden (Eigentümer 21.12.2026); nach 3 Fehlversuchen gesperrt (MAX_CODE_ATTEMPTS) */
 export const secureCode4 = () => String(randomInt(1000, 10000));
 export const shortName = (first: string, last: string) => `${first} ${last.charAt(0)}.`;
 

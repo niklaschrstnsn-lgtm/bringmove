@@ -6,7 +6,7 @@ import { config } from './config.ts';
 import { isPrivateFile } from './files.ts';
 import {
   ACTIVE, RIDE, MAX_CODE_ATTEMPTS, MAX_VALUE_CENTS, CATEGORIES, SIZES, place, PRICE_HINT,
-  fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, slotStart, berlinDate, dayLabel,
+  fail, str, num, street, district, servicedDistrict, checkTitle, normPhone, slotAvailable, slotEnd, slotStart, berlinDate, dayLabel, dayLabelLong,
   money, code6, secureCode6, secureCode4, shortName, hm, km, etaMinutes,
 } from './domain.ts';
 import { notify, postMessage, sendSms } from './messaging.ts';
@@ -90,7 +90,7 @@ export function expireOrders() {
   }
 }
 
-const photos = (orderId: string, kind: string) => all(`SELECT u.file FROM order_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.order_id = ? AND p.kind = ? ORDER BY p.created_at`, orderId, kind).map(r => uploadUrl(r.file));
+const photos = (orderId: string, kind: string) => all(`SELECT u.file FROM order_photos p JOIN uploads u ON u.id = p.upload_id WHERE p.order_id = ? AND p.kind = ? ORDER BY p.created_at, p.rowid`, orderId, kind).map(r => uploadUrl(r.file));
 
 /** Sicht auf einen Auftrag – je nach Rolle unterschiedlich viel Information */
 /** Verdienst einer Fahrt für den Vertragspartner: ursprüngliche Werte + Stand nach Erstattungen (refunds.ts) */
@@ -119,7 +119,7 @@ export function orderView(o: Row, auth: Auth) {
     id: o.id, title: o.title, category: o.category, size: o.size, value: o.value_cents ? o.value_cents / 100 : null,
     image: uploadUrl(o.image), photos: photos(o.id, 'listing'),
     status: o.status, reopened: !!o.reopened, createdAt: o.created_at,
-    window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: express?.label ?? `${dayLabel(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
+    window: { date: o.win_date, slot: o.win_slot, originalSlot: o.win_slot_original, label: express?.label ?? `${dayLabelLong(o.win_date)}, ${o.win_slot.replace('–', ' – ')} Uhr` },
     // Sofort-Transport (express.ts): 2-Stunden-Fenster und Angebotsfrist – null bei normalen Anfragen
     express,
     // Anfrage verfeinern (details.ts): Art, Haken, Übergabeort – Zugangshinweise/Ansprechpartner je nach Rolle unten
@@ -168,6 +168,8 @@ export function orderView(o: Row, auth: Auth) {
       // Geschäfte → Kunden: Empfänger (Name, E-Mail, informiert am) – null bei normalen Lieferungen
       recipient: recipientOut(o.id),
       details: detailsOut(o.id, { full: true }),
+      // Bearbeiten: geht das noch, und welche hochgeladenen Fotos gehören dazu?
+      canEdit: isOwner && editable(o), photoIds: isOwner ? all(`SELECT upload_id FROM order_photos WHERE order_id = ? AND kind = 'listing' ORDER BY created_at, rowid`, o.id).map(p => p.upload_id) : undefined,
     });
   } else if (isDriver) {
     // Genaue Adresse, Verkäufer-Kontakt und Kundenname erst nach bestätigter Zahlung
@@ -271,14 +273,13 @@ export function estimateFor(b: Record<string, any>, serviceCents: number) {
   return { min: lo * 100 + serviceCents, max: hi * 100 + serviceCents, km, modes: orderModes(o, km) };
 }
 
-export function createOrder(auth: Auth, b: Record<string, any>) {
-  // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
-  const u = one('SELECT email, phone_verified FROM users WHERE id = ?', auth.userId)!;
-  if (config.contactCheck && !u.phone_verified && !phoneExempt(u.email)) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
+/** Angaben zu einer Anfrage prüfen – gleiche Regeln beim Anlegen und beim Bearbeiten */
+function readRequest(auth: Auth, b: Record<string, any>, ex: ReturnType<typeof expressFrom>) {
   // Mehrere Gegenstände: Titel und Größe ergeben sich aus der Liste (größte Position), sonst wie bisher
   const items = itemsFrom(b.items);
   const title = items ? itemsTitle(items) : str(b, 'title', { max: 80 }); checkTitle(title);
-  assertNoContact(title, 'der Bezeichnung'); assertNoContact(str(b, 'notes', { optional: true, max: 300 }) || '', 'den Hinweisen'); // sehen alle Kuriere vor der Buchung
+  const notes = str(b, 'notes', { optional: true, max: 300 });
+  assertNoContact(title, 'der Bezeichnung'); assertNoContact(notes || '', 'den Hinweisen'); // sehen alle Kuriere vor der Buchung
   const category = str(b, 'category'); if (!CATEGORIES.includes(category)) fail(400, 'validation', 'Unbekannte Kategorie.');
   const size = items ? largestSize(items) : str(b, 'size'); if (!SIZES.includes(size as any)) fail(400, 'validation', 'Unbekannte Größe.');
   // Warenwert ist optional (0 = keine Angabe); eine Obergrenze gilt nur, wenn MAX_VALUE_CENTS > 0
@@ -294,31 +295,44 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   const sellerPhoneRaw = str(b, 'sellerPhone', { optional: true, max: 40 });
   const sellerPhone = sellerPhoneRaw ? normPhone(sellerPhoneRaw) : '';
   // Sofort-Transport: Termin ergibt sich aus der Uhrzeit (heute, nächste 2 Stunden), sonst wie bisher das gewählte Zeitfenster
-  const ex = expressFrom(b, !!b.listingId);
   const date = ex ? ex.date : str(b, 'date'), slot = ex ? ex.slot : str(b, 'slot');
   if (!ex && !slotAvailable(date, slot)) fail(400, 'slot', 'Bitte wähle ein gültiges Zeitfenster.');
   const c = carryFrom(b);
   const weight = weightFrom(b.weight), ad = adUrl(b.adUrl);
   const assembly = assemblyFrom(b, category);
-  if (assembly !== 'none' && b.listingId) fail(400, 'listing_assembly', 'Festpreis-Angebote enthalten keinen Abbau/Aufbau. Frag die Montage als normale Anfrage an.');
+  return { items, title, notes, category, size, value, pStreet, pZip, pD, dStreet, dZip, dD, seller, sellerPhone, date, slot, c, weight, ad, assembly };
+}
+const uploadsFrom = (auth: Auth, b: Record<string, any>) => (Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [])
+  .map((pid: any) => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', String(pid ?? ''), auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.')) as Row[];
+/** Unklare Bezeichnung („Messer“): Die App fragt nach und schickt itemOk mit, sonst sieht sich das Team die Anfrage an */
+const unclearNames = (title: string, items: ReturnType<typeof itemsFrom>) => (items ? items.map(i => i.name) : [title]).filter(n => itemRule(n)?.kind === 'ask');
+const saveExtras = (oid: string, r: ReturnType<typeof readRequest>) => run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ? WHERE id = ?',
+  r.c.helpers, r.c.pickupFloor, r.c.pickupElevator ? 1 : 0, r.c.dropFloor, r.c.dropElevator ? 1 : 0, r.weight, r.ad, r.assembly, oid);
+const savePhotos = (oid: string, ups: Row[]) => ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
+
+export function createOrder(auth: Auth, b: Record<string, any>) {
+  // Kunden: nur bestätigte Handynummer, keine Ausweisprüfung (Entscheidung Eigentümer 08.12.2026)
+  const u = one('SELECT email, phone_verified FROM users WHERE id = ?', auth.userId)!;
+  if (config.contactCheck && !u.phone_verified && !phoneExempt(u.email)) fail(403, 'registration_incomplete', 'Bestätige zuerst deine Handynummer.');
+  const ex = expressFrom(b, !!b.listingId);
+  const r = readRequest(auth, b, ex), { items, title, category, size, date, slot, c } = r;
+  if (r.assembly !== 'none' && b.listingId) fail(400, 'listing_assembly', 'Festpreis-Angebote enthalten keinen Abbau/Aufbau. Frag die Montage als normale Anfrage an.');
   // Direktbuchung über ein Fahrer-Angebot (Festpreis): nur dieser Anbieter sieht die Anfrage
   if (b.listingId) requireWithdrawalConsent(b);
-  const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: pZip, dropZip: dZip, helpers: c.helpers, date, slot, weight, pieces: items ? piecesIn(items) : 1 }) : null;
+  const listing = b.listingId ? checkDirectBooking(String(b.listingId), auth.userId, { size, pickupZip: r.pZip, dropZip: r.dZip, helpers: c.helpers, date, slot, weight: r.weight, pieces: items ? piecesIn(items) : 1 }) : null;
   const wish = wishFrom(b, listing != null);
   const need = needFrom(b, size, items, listing != null);
   const recipient = recipientFrom(b, auth.userId, listing != null);
   const details = detailsFrom(b, category);
-  const photoIds: string[] = Array.isArray(b.photoIds) ? b.photoIds.slice(0, 3) : [];
-  const ups = photoIds.map(pid => one('SELECT id, file FROM uploads WHERE id = ? AND user_id = ?', pid, auth.userId) ?? fail(400, 'upload', 'Foto nicht gefunden.'));
-  // Unklare Bezeichnung („Messer“): Die App fragt nach und schickt itemOk mit, sonst sieht sich das Team die Anfrage an
-  const unclear = (items ? items.map(i => i.name) : [title]).filter(n => itemRule(n)?.kind === 'ask');
+  const ups = uploadsFrom(auth, b), unclear = unclearNames(title, items);
   const oid = id('o');
   tx(() => {
     run(`INSERT INTO orders (id,customer_id,title,category,size,value_cents,image,pickup_street,pickup_zip,pickup_district,seller_name,seller_phone,drop_street,drop_zip,drop_district,notes,win_date,win_slot,status,pickup_code,delivery_code,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,
-      oid, auth.userId, title, category, size, value, ups[0]?.file ?? null, pStreet, pZip, pD.name, seller, sellerPhone, dStreet, dZip, dD.name, str(b, 'notes', { optional: true, max: 300 }), date, slot, code6(), secureCode4(), now()); // Abholcode 6-stellig, Übergabe-PIN 4-stellig
-    run('UPDATE orders SET helpers = ?, pickup_floor = ?, pickup_elevator = ?, drop_floor = ?, drop_elevator = ?, weight = ?, ad_url = ?, assembly = ?, wish_price_cents = ? WHERE id = ?', c.helpers, c.pickupFloor, c.pickupElevator ? 1 : 0, c.dropFloor, c.dropElevator ? 1 : 0, weight, ad, assembly, wish, oid);
-    ups.forEach(up => run(`INSERT INTO order_photos (id,order_id,upload_id,kind,created_at) VALUES (?,?,?, 'listing', ?)`, id('p'), oid, up.id, now()));
+      oid, auth.userId, title, category, size, r.value, ups[0]?.file ?? null, r.pStreet, r.pZip, r.pD.name, r.seller, r.sellerPhone, r.dStreet, r.dZip, r.dD.name, r.notes, date, slot, code6(), secureCode4(), now()); // Abholcode 6-stellig, Übergabe-Code 4-stellig
+    saveExtras(oid, r);
+    if (wish != null) run('UPDATE orders SET wish_price_cents = ? WHERE id = ?', wish, oid);
+    savePhotos(oid, ups);
     if (isMulti(items)) saveItems(oid, items);
     if (need) saveNeed(oid, need);
     if (ex) saveExpress(oid, ex);
@@ -334,6 +348,47 @@ export function createOrder(auth: Auth, b: Record<string, any>) {
   // sonst: Fahrer im Umkreis informieren (online, oder offline mit eingeschalteter Benachrichtigung)
   else notifyNearby(getOrder(oid), 'new');
   return getOrder(oid);
+}
+
+/** Offene Anfrage bearbeiten (App-Test 25.12.2026, Punkt 13): nur solange kein Angebot angenommen ist.
+ *  Ausgenommen: Direktbuchung, die noch auf Bestätigung wartet, Sofort-Transport und Transport zu einem Marktplatz-Kauf. */
+export const editable = (o: Row) => o.status === 'open' && !o.direct_driver_id && !expressOut(o.id) && !one('SELECT 1 FROM purchases WHERE transport_order_id = ?', o.id);
+/** Alles, was Kuriere vor ihrem Angebot sehen. Ändert sich davon etwas, gelten ihre Angebote nicht mehr. */
+const courierSees = (oid: string) => {
+  const o = getOrder(oid);
+  return JSON.stringify([o.title, o.category, o.size, o.value_cents, o.pickup_zip, o.drop_zip, o.notes || '', o.win_date, o.win_slot, o.helpers, o.pickup_floor, o.pickup_elevator, o.drop_floor, o.drop_elevator, o.weight, o.ad_url, o.assembly,
+    itemsOut(o)?.list.map((i: any) => [i.name, i.quantity, i.size]) ?? null, needOut(o)?.level ?? null, detailsOut(oid), photos(oid, 'listing')]);
+};
+export function updateOrder(auth: Auth, orderId: string, b: Record<string, any>) {
+  const o = getOrder(orderId);
+  if (o.customer_id !== auth.userId) fail(404, 'not_found', 'Auftrag nicht gefunden.');
+  if (o.status !== 'open') fail(409, 'state', 'Die Anfrage kann nicht mehr geändert werden, weil schon ein Angebot angenommen ist oder sie beendet wurde.');
+  if (!editable(o)) fail(409, 'not_editable', 'Diese Anfrage lässt sich nicht ändern. Zieh sie zurück und stell eine neue.');
+  const r = readRequest(auth, b, null), need = needFrom(b, r.size, r.items, false), details = detailsFrom(b, r.category), ups = uploadsFrom(auth, b);
+  const old = one('SELECT title FROM orders WHERE id = ?', orderId)!.title as string, oldItems = itemsOut(o)?.list.map((i: any) => i.name as string) ?? [old];
+  const unclear = unclearNames(r.title, r.items).filter(n => !oldItems.includes(n));
+  const before = courierSees(orderId), near = [o.pickup_zip, o.win_date, o.win_slot, o.size].join('|');
+  let affected: string[] = [], changed = false;
+  tx(() => {
+    run(`UPDATE orders SET title = ?, category = ?, size = ?, value_cents = ?, image = ?, pickup_street = ?, pickup_zip = ?, pickup_district = ?, seller_name = ?, seller_phone = ?, drop_street = ?, drop_zip = ?, drop_district = ?, notes = ?, win_date = ?, win_slot = ? WHERE id = ?`,
+      r.title, r.category, r.size, r.value, ups[0]?.file ?? null, r.pStreet, r.pZip, r.pD.name, r.seller, r.sellerPhone, r.dStreet, r.dZip, r.dD.name, r.notes, r.date, r.slot, orderId);
+    saveExtras(orderId, r);
+    run(`DELETE FROM order_photos WHERE order_id = ? AND kind = 'listing'`, orderId); savePhotos(orderId, ups);
+    run('DELETE FROM order_items WHERE order_id = ?', orderId); if (isMulti(r.items)) saveItems(orderId, r.items);
+    run('DELETE FROM order_vehicle_needs WHERE order_id = ?', orderId); if (need) saveNeed(orderId, need);
+    run('DELETE FROM order_details WHERE order_id = ?', orderId); if (details) saveDetails(orderId, details);
+    if (unclear.length && b.itemOk !== true) unclearItem(auth.userId, orderId, unclear);
+    changed = courierSees(orderId) !== before;
+    if (!changed) return;
+    affected = all(`SELECT driver_id FROM offers WHERE order_id = ? AND status = 'pending'`, orderId).map(f => f.driver_id as string);
+    run(`UPDATE offers SET status = 'outdated', updated_at = ? WHERE order_id = ? AND status = 'pending'`, now(), orderId);
+    event(orderId, affected.length ? `Anfrage geändert, ${affected.length === 1 ? 'das bisherige Angebot gilt' : `${affected.length} bisherige Angebote gelten`} nicht mehr` : 'Anfrage geändert');
+  });
+  const n = getOrder(orderId);
+  for (const uid of affected) notify(uid, { orderId, type: 'order_changed', title: 'Anfrage geändert', body: `„${n.title}“ hat neue Angaben. Dein Angebot gilt nicht mehr, du kannst ein neues abgeben.`, link: { screen: 'driver/job', params: { id: orderId } } });
+  // Neue PLZ, Zeit oder Größe: Jetzt passen vielleicht andere Kuriere. Wer gerade schon eine Mitteilung bekam, bekommt keine zweite.
+  if (changed && [n.pickup_zip, n.win_date, n.win_slot, n.size].join('|') !== near) notifyNearby(n, 'changed', affected);
+  return n;
 }
 
 /** Preis in Mitteilungen an Kunden: immer der Gesamtpreis inkl. Servicegebühr */
@@ -667,13 +722,13 @@ function checkCode(o: Row, given: unknown, field: 'pickup' | 'delivery') {
   if (String(given ?? '').trim() !== o[`${field}_code`]) {
     run(`UPDATE orders SET ${field}_attempts = ${field}_attempts + 1 WHERE id = ?`, o.id);
     const left = MAX_CODE_ATTEMPTS - attempts - 1;
-    if (left <= 0) { event(o.id, `${field === 'pickup' ? 'Abholcode' : 'Übergabecode'} gesperrt (3 Fehlversuche)`); notify(o.customer_id, { orderId: o.id, type: 'code_locked', title: 'Code-Eingabe gesperrt', body: `Bei „${o.title}“ wurde der Code dreimal falsch eingegeben. Der Support meldet sich.`, important: true }); }
+    if (left <= 0) { event(o.id, `${field === 'pickup' ? 'Abholcode' : 'Übergabe-Code'} gesperrt (3 Fehlversuche)`); notify(o.customer_id, { orderId: o.id, type: 'code_locked', title: 'Code-Eingabe gesperrt', body: `Bei „${o.title}“ wurde der Code dreimal falsch eingegeben. Der Support meldet sich.`, important: true }); }
     fail(400, 'wrong_code', left > 0 ? `Der Code stimmt nicht. Noch ${left} Versuch${left === 1 ? '' : 'e'}.` : 'Zu viele Fehlversuche. Bitte kontaktiere den Support.');
   }
 }
 /** Code-Sperre aufheben (Support-Konsole, staff.ts → Recht orders.manage).
  *  Nur wenn der Code wirklich gesperrt ist (3 Fehlversuche) und der Auftrag am passenden Ort steht:
- *  Abholcode bei 'at_pickup', Übergabecode bei 'at_dropoff'.
+ *  Abholcode bei 'at_pickup', Übergabe-Code bei 'at_dropoff'.
  *  renew = false: nur die Fehlversuche zurücksetzen. renew = true: zusätzlich einen neuen Code (crypto.randomInt) erzeugen;
  *  der alte gilt dann nicht mehr. Der Code wird nie zurückgegeben, nie protokolliert und nicht per SMS verschickt
  *  (Entscheidung Eigentümer 20.12.2026): Der Kunde sieht ihn in der App und gibt einen neuen Abholcode selbst an den Verkäufer weiter.
@@ -682,11 +737,11 @@ function checkCode(o: Row, given: unknown, field: 'pickup' | 'delivery') {
 export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew: boolean, inTx: () => void) {
   const o = getOrder(orderId);
   const state = field === 'pickup' ? 'at_pickup' : 'at_dropoff';
-  if (o.status !== state) fail(409, 'state', field === 'pickup' ? 'Der Abholcode lässt sich nur entsperren, solange der Kurier am Abholort ist.' : 'Der Übergabecode lässt sich nur entsperren, solange der Kurier am Lieferort ist.');
+  if (o.status !== state) fail(409, 'state', field === 'pickup' ? 'Der Abholcode lässt sich nur entsperren, solange der Kurier am Abholort ist.' : 'Der Übergabe-Code lässt sich nur entsperren, solange der Kurier am Lieferort ist.');
   if (o[`${field}_attempts`] < MAX_CODE_ATTEMPTS) fail(409, 'not_locked', 'Dieser Code ist nicht gesperrt.');
   let code = '';
   if (renew) do code = field === 'pickup' ? secureCode6() : secureCode4(); while (code === o[`${field}_code`]);
-  const label = field === 'pickup' ? 'Abholcode' : 'Übergabecode';
+  const label = field === 'pickup' ? 'Abholcode' : 'Übergabe-Code';
   tx(() => {
     // Bedingte Änderung: Ein zweiter, gleichzeitiger Versuch findet keine Sperre mehr und wird abgewiesen
     const r = renew
@@ -702,8 +757,8 @@ export function unlockCode(orderId: string, field: 'pickup' | 'delivery', renew:
     ? { orderId, type: 'code_unlocked', title: 'Neuer Abholcode', body: `Für „${o.title}“ gibt es einen neuen Abholcode. Du findest ihn im Auftrag – gib ihn an den Verkäufer weiter. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true }
     : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Abholcode wieder eingegeben werden.`, link: { screen: 'customer/order', params: { id: orderId } }, important: true });
   else notify(o.customer_id, renew
-    ? { orderId, type: 'code_unlocked', title: 'Neuer Übergabecode', body: `Für „${o.title}“ gibt es einen neuen Übergabecode. Zeige ihn dem Kurier erst, wenn du deinen Gegenstand geprüft hast. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true }
-    : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Übergabecode wieder eingegeben werden.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
+    ? { orderId, type: 'code_unlocked', title: 'Neuer Übergabe-Code', body: `Für „${o.title}“ gibt es einen neuen Übergabe-Code. Zeige ihn dem Kurier erst, wenn du deinen Gegenstand geprüft hast. Der alte Code gilt nicht mehr.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true }
+    : { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kann der Übergabe-Code wieder eingegeben werden.`, link: { screen: 'customer/code', params: { id: orderId } }, important: true });
   if (driver) notify(driver, { orderId, type: 'code_unlocked', title: 'Code-Eingabe wieder frei', body: `Bei „${o.title}“ kannst du den ${label} wieder eingeben${renew ? ' – es gibt einen neuen Code, der alte gilt nicht mehr' : ''}.`, link: { screen: 'driver/ride' }, important: true });
   return getOrder(orderId);
 }

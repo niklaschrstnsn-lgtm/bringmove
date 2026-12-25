@@ -101,8 +101,8 @@ function orderState(o: Row, forDriver: boolean): { text: string[]; actions: BotA
     case 'at_pickup': return { text: [forDriver ? 'Du bist am Abholort. Lass dir den Abholcode nennen.' : `${who} ist gerade am Abholort von „${o.title}“.`, ...delayText], actions: [open] };
     case 'in_transit': return { text: [forDriver ? `„${o.title}“ ist unterwegs zum Lieferort.` : `„${o.title}“ ist unterwegs zu dir. ${who} fährt gerade zum Lieferort.`, ...delayText],
       actions: forDriver ? [open] : [{ label: 'Lieferung verfolgen', kind: 'open', to: `/customer/track/${o.id}` }, open] };
-    case 'at_dropoff': return { text: forDriver ? ['Du bist am Lieferort. Der Kunde nennt dir den Übergabe-PIN.'] : [`${who} ist am Lieferort. Nenne bei der Übergabe deinen 4-stelligen Übergabe-PIN.`],
-      actions: forDriver ? [open] : [{ label: 'Übergabe-PIN anzeigen', kind: 'open', to: `/customer/code/${o.id}` }, open] };
+    case 'at_dropoff': return { text: forDriver ? ['Du bist am Lieferort. Der Kunde nennt dir den Übergabe-Code.'] : [`${who} ist am Lieferort. Nenne bei der Übergabe deinen 4-stelligen Übergabe-Code.`],
+      actions: forDriver ? [open] : [{ label: 'Übergabe-Code anzeigen', kind: 'open', to: `/customer/code/${o.id}` }, open] };
     default: return { text: [`„${o.title}“ ist abgeschlossen.`], actions: [open] };
   }
 }
@@ -154,24 +154,24 @@ export function botReply(uid: string, role: string, input: { topic?: string; tex
   }
   if (topic === 'payment' && config.directPay) return { topic, done: true, text: [
     'BringMove kostet dich nichts. Du zahlst nur den Lieferpreis, und zwar direkt an den Kurier.',
-    'Bezahlt wird bei der Übergabe. Wie der Kurier bezahlt werden kann, zum Beispiel bar, steht beim Angebot und im Auftrag. Gib ihm danach deinen Übergabe-PIN.',
+    'Bezahlt wird bei der Übergabe. Wie der Kurier bezahlt werden kann, zum Beispiel bar, steht beim Angebot und im Auftrag. Gib ihm danach deinen Übergabe-Code.',
     'Zahle nichts im Voraus. BringMove nimmt kein Geld an und kann deshalb auch nichts erstatten.'],
     actions: [{ label: 'Meine Aufträge', kind: 'open', to: '/customer/orders' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
   if (topic === 'payment') return { topic, done: true, text: [
     `So bezahlst du: Beim Buchen zahlst du den Lieferpreis des Kuriers plus ${money(serviceCents())} Servicegebühr – alles in einer Zahlung über BringMove.`,
-    'Der Kurier bekommt sein Geld erst, wenn du die Übergabe mit deinem Übergabe-PIN bestätigt hast. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück.',
+    'Der Kurier bekommt sein Geld erst, wenn du die Übergabe mit deinem Übergabe-Code bestätigt hast. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück.',
     'Belege findest du am abgeschlossenen Auftrag.', ...testNote()],
     actions: [{ label: 'Meine Aufträge', kind: 'open', to: '/customer/orders' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
   if (topic === 'payout' && config.directPay) return { topic, done: true, text: [
     'Der Kunde bezahlt dich direkt bei der Übergabe. Du bekommst den ganzen Lieferpreis, BringMove zieht nichts ab.',
-    'Lass dir das Geld geben, bevor du den Übergabe-PIN eingibst. Womit Kunden dich bezahlen können, stellst du unter „Verdienst“ ein.'],
+    'Lass dir das Geld geben, bevor du den Übergabe-Code eingibst. Womit Kunden dich bezahlen können, stellst du unter „Verdienst“ ein.'],
     actions: [{ label: 'Verdienst öffnen', kind: 'open', to: '/driver/earnings' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
   if (topic === 'payout') {
     const b = balance(uid);
     return { topic, done: true, text: [
       `Dein Verdienst, der jetzt ausgezahlt werden kann: ${money(b.available)}.`,
       ...(b.held > 0 ? [`${money(b.held)} sind noch zurückgehalten, weil zu diesen Fahrten ein Fall offen ist.`] : []),
-      'Dein Verdienst wird freigegeben, sobald die Übergabe mit dem Übergabe-PIN bestätigt ist. Die Auszahlung beantragst du unter „Verdienst“.', ...testNote()],
+      'Dein Verdienst wird freigegeben, sobald die Übergabe mit dem Übergabe-Code bestätigt ist. Die Auszahlung beantragst du unter „Verdienst“.', ...testNote()],
       actions: [{ label: 'Verdienst öffnen', kind: 'open', to: '/driver/earnings' }, { label: 'Problem mit einer Zahlung', kind: 'topic', topic: 'payment_problem' }] };
   }
   if (topic === 'verification') {

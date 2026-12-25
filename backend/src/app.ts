@@ -27,7 +27,7 @@ import { licenseFrom, courierStatus, withoutTrade, saveTradeFromOnboarding, uplo
 import { termsStamp, termsRequired, requireTerms, acceptTerms, requireVerifiedContact, contactOpen, assertContactDone, phoneExempt } from './terms.ts';
 import { config } from './config.ts';
 import { all, one, run, tx, id, now } from './db.ts';
-import { HttpError, fail, str, num, isEmail, normPhone, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, plateFrom, money } from './domain.ts';
+import { HttpError, fail, str, num, isEmail, normPhone, nameProblem, maskPhone, district, street, strongPassword, shortName, berlinDate, addDays, SLOTS, CATEGORIES, DISTRICTS, slotAvailable, slotEnd, plateFrom, money } from './domain.ts';
 import { birthDateProblem, plateFormat, realDate } from './regeln.ts';
 import { hashPassword, verifyPassword, createSession, signToken, requireAuth, requireAdmin, hashCode, type Auth } from './auth.ts';
 import { notify, postMessage, readChatNotes, unreadNotes, sendSms, smsConfigured } from './messaging.ts';
@@ -181,6 +181,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (kind === 'shop') assertShopSignup(opts.email);
     if (one('SELECT 1 FROM users WHERE email = ?', opts.email)) fail(409, 'email_taken', kind === 'shop' ? 'Zu dieser E-Mail gibt es bereits ein Konto. Nimm für dein Geschäft bitte eine andere E-Mail-Adresse.' : 'Zu dieser E-Mail gibt es bereits ein Konto.');
     if (!opts.firstName || !opts.lastName) fail(400, 'validation', 'Bitte gib Vor- und Nachnamen an.');
+    const badName = nameProblem(opts.firstName) ?? nameProblem(opts.lastName); if (badName) fail(400, 'name', badName);
     const uid = id('u');
     if (!b.phone && !phoneExempt(opts.email)) {
       if (kind === 'shop') fail(400, 'phone', 'Bitte gib eine Handynummer an. Es darf dieselbe sein wie in deinem privaten Konto.');
@@ -489,6 +490,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     if (q.scope === 'past') return list.filter(o => ['delivered', 'cancelled', 'expired'].includes(o.status));
     return list;
   });
+  app.patch('/api/orders/:oid', async req => { const a = requireAuth(req, 'customer'); return O.orderView(O.updateOrder(a, (req.params as any).oid, B(req)), a); });
   app.get('/api/orders/:oid', async req => { const a = requireAuth(req); return O.orderView(O.getOrder((req.params as any).oid)!, a); });
   // Kleines Kundenprofil (profile.ts): nur für Kuriere, und nur zu einem Auftrag, den sie gerade sehen dürfen
   app.get('/api/orders/:oid/customer', async req => { const a = requireAuth(req, 'driver'); const o = O.getOrder((req.params as any).oid)!; O.orderView(o, a); return customerPublic(o.customer_id); });

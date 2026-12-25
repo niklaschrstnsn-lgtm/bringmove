@@ -27,7 +27,7 @@ let nUser = 0;
 /** Neues Kundenkonto über die API; optional mit bestätigter Handynummer (eindeutig) */
 async function newUser(verified = false) {
   const n = ++nUser;
-  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `neu${n}@test.de`, password: TEST_PASSWORD, acceptTerms: true, firstName: `Neu${n}`, lastName: 'Test' });
+  const r = await call('POST', '/auth/register', undefined, { role: 'customer', email: `neu${n}@test.de`, password: TEST_PASSWORD, acceptTerms: true, firstName: `Neu ${String.fromCharCode(65 + n % 26)}`, lastName: 'Test' });
   const token = r.body.token as string;
   if (verified) { const c = await call('POST', '/me/phone/send-code', token, { phone: `0151 55${String(n).padStart(5, '0')}` }); await call('POST', '/me/phone/verify', token, { code: c.body.devCode }); }
   return { token, id: r.body.user.id as string };

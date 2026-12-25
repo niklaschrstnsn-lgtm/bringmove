@@ -82,7 +82,7 @@ export default function Offers() {
           {!!pick.helpers && <T w="semibold" center color={C.navy}>{helpersIncl(pick.helpers)}</T>}
           <CarryLine wanted={pick.carryWanted} pledge={pick.carryTo} />
           <PriceBreakdown total={pick.price} partner={pick.driver.company ?? pick.driver.name} methods={pick.driver.payMethods} atPickup={!!order.recipient} />
-          <T size={13} color={C.muted}>{fees.direct ? 'Mit der Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. ' : `Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem PIN bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
+          <T size={13} color={C.muted}>{fees.direct ? 'Mit der Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Bis zur Abholung kannst du kostenlos stornieren. ' : `Du bezahlst den Gesamtpreis beim Buchen. Der Anteil des Kuriers wird erst freigegeben, wenn die Übergabe mit deinem Übergabe-Code bestätigt ist. Mit der bezahlten Buchung werden Adresse und Kontakt freigegeben. Andere Angebote werden automatisch abgelehnt. Stornierst du vor der Abholung, bekommst du den vollen Betrag zurück. `}{termsLive ? 'Mit „Zahlungspflichtig buchen“ akzeptierst du die AGB.' : ''}</T>
           </>}
       </Sheet>
       <CancelSheet order={order} visible={cancel} onClose={() => setCancel(false)} />
