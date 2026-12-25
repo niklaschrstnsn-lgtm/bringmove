@@ -65,7 +65,7 @@ function targetOf(link?: Link): string | undefined {
     'customer/delay': `/customer/delay/${p.id}`, 'customer/rate': `/customer/rate/${p.id}`, 'driver/job': `/driver/job/${p.id}`, 'driver/ride': '/driver/ride', 'driver/earnings': '/driver/earnings', 'driver/team': '/driver/team', 'driver/profile': '/driver/profile',
     driver: '/driver', 'driver/payout-account': '/driver/payout-account', 'driver/onboarding': '/driver/onboarding', 'driver/selfie': '/driver/selfie', 'driver/private': '/driver/private', identity: '/identity',
     chat: `/chat/${encodeURIComponent(p.thread ?? '')}`, case: `/case/${p.id}`,
-    shop: `/shops/${p.id}`, 'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', local: '/local', 'local/site': `/site/${p.slug}`, 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations',
+    shop: `/shops/${p.id}`, 'shops/shop': `/shops/${p.id}`, 'shops/mine': '/shops/mine', local: '/local', 'local/site': `/site/${p.slug}`, 'shops/plan': '/shops/plan', 'shops/desk': '/shops/desk', 'shops/reservations': '/shops/reservations', 'groups/group': `/groups/${p.id}`, 'groups/post': `/groups/post/${p.id}`,
     'market/item': `/market/item/${p.id}`, 'market/purchase': `/market/purchase/${p.id}`, 'market/business': '/market/business', 'market/payouts': '/market/payouts', market: marketPath(queryClient.getQueryData<Me>(['me'])), 'market/search': `${marketPath(queryClient.getQueryData<Me>(['me']))}?search=${p.id}`,
   };
   // Laden-Konto: gleiche Ziele im eigenen Bereich

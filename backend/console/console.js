@@ -269,7 +269,7 @@
   }
   let lastCounts = null;
   /** Zahlen an den Menüpunkten aus der Übersicht */
-  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) + (o.market.orderReports || 0) + (o.market.businesses || 0) } : {}) });
+  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0) + (o.market.userReports || 0) + (o.market.orderReports || 0) + (o.market.groups || 0) + (o.market.businesses || 0) } : {}) });
   /** Menü-Zahlen im Hintergrund aktualisieren (bei jedem Seitenwechsel und jede Minute) – ohne die Seite neu zu zeichnen */
   async function refreshCounts() {
     if (!token || !me || !can('tickets.read')) return;
@@ -299,7 +299,7 @@
           tile(o.drivers.online, 'Fahrer online', '#/couriers/online'), tile(o.orders.open, 'Offene Anfragen', '#/orders'), tile(o.orders.active, 'Laufende Fahrten', '#/orders'), tile(o.orders.deliveredToday, 'Zugestellt (24 h)', '#/orders'),
           o.payouts ? tile(o.payouts.requested, 'Auszahlungen beantragt', '#/payouts', true) : null),
         o.market ? el('h3', {}, 'Marktplatz') : null,
-        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market/review', true), tile(o.market.reports, 'Offene Meldungen', '#/market/reported', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market/disputes', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market/users', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market/business', true), tile(o.market.active, 'Aktive Inserate', '#/market/active')) : null,
+        o.market ? el('div', { class: 'grid' }, tile(o.market.review, 'Inserate in Prüfung', '#/market/review', true), tile(o.market.reports, 'Offene Meldungen', '#/market/reported', true), tile(o.market.disputes || 0, 'Streitfälle', '#/market/disputes', true), tile(o.market.userReports || 0, 'Gemeldete Nutzer', '#/market/users', true), tile(o.market.businesses || 0, 'Händler in Prüfung', '#/market/business', true), tile(o.market.groups || 0, 'Gruppen: Meldungen und Anfragen', '#/market/groups', true), tile(o.market.active, 'Aktive Inserate', '#/market/active')) : null,
         el('p', { class: 'muted small' }, `${o.users.customers} Kunden · ${o.users.drivers} Fahrer registriert`)];
     },
 
@@ -546,6 +546,7 @@
       if (st === 'business') return marketBusinesses();
       if (st === 'shops') return marketShops();
       if (st === 'sites') return marketSites();
+      if (st === 'groups') return marketGroups();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
       const S = { review: ['in Prüfung', 'orange'], active: ['aktiv', 'green'], reserved: ['reserviert', 'blue'], sold: ['verkauft', ''], removed: ['entfernt', 'red'], expired: ['abgelaufen', ''], paused: ['pausiert', ''] };
@@ -1098,12 +1099,12 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
-  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'promotions'];
+  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'groups', 'promotions'];
   /** Reiter der Marktplatz-Ansicht (Inserate, Käufe/Streitfälle, gemeldete Nutzer) */
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { if (location.hash === '#/market/' + val) render(); else location.hash = '#/market/' + val; } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('groups', 'Gruppen'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1205,6 +1206,35 @@
     return [el('h1', {}, 'Marktplatz'), marketTabs('sites'),
       el('p', { class: 'muted small' }, 'Kostenlose Webseiten von Geschäften. Prüfe vor der Freigabe, ob es das Geschäft gibt und Name, Adresse und Impressum zusammenpassen. Texte und Bilder können Geschäfte danach ohne neue Prüfung ändern.'),
       waiting.length ? [el('h2', {}, `Wartet auf Prüfung (${waiting.length})`), waiting.map(card)] : null, rest.length ? [el('h2', {}, 'Veröffentlicht'), rest.map(card)] : null, list.length ? null : empty('Noch keine Webseiten eingereicht.')];
+  }
+  /* Gruppen für Orte und Hochschulen (backend/src/groups.ts): Meldungen, Anfragen, Admins ernennen, Gruppen anlegen */
+  async function marketGroups() {
+    const d = await api('GET', '/staff/groups'), mod = can('market.moderate'), boss = can('market.business'), open = marketGroups.open;
+    const people = open && d.groups.some(g => g.id === open) ? await api('GET', `/staff/groups/${open}/members`) : [];
+    const ask = (text, old, min) => { const v = prompt(text, old || ''); if (v === null) return null; if (v.trim().length >= min) return v.trim(); toast(`Bitte mindestens ${min} Zeichen angeben.`); return null; };
+    const close = (x, body, done) => act(() => api('POST', `/staff/group-reports/${x.type}/${x.id}/close`, body), done);
+    const person = (g, p, action, label, cls) => el('button', { class: cls || 'secondary', onclick: () => { if (action !== 'remove' || confirm(`${p.name} aus „${g.name}“ entfernen?`)) act(() => api('POST', `/staff/groups/${g.id}/members/${p.id}`, { action }), 'Gespeichert'); } }, label);
+    const create = () => { const name = ask('Name der Gruppe (z. B. Griesheim):', '', 3); if (!name) return; const kind = confirm('Ist das eine Hochschule? OK = Hochschule, Abbrechen = Ort') ? 'campus' : 'place';
+      const about = ask('Kurze Beschreibung (mind. 10 Zeichen):', kind === 'place' ? `Für alle aus ${name}: zusammen transportieren, beim Umzug helfen, Fahrten teilen.` : 'Für Studierende und Beschäftigte. Keine offizielle Gruppe der Hochschule.', 10); if (about) act(() => api('POST', '/staff/groups', { name, about, kind }), 'Gruppe angelegt'); };
+    const who = p => can('users.read') ? el('a', { href: '#/users/' + p.id }, p.name) : p.name;
+    return [el('h1', {}, 'Marktplatz'), marketTabs('groups'),
+      el('p', { class: 'muted small' }, d.live ? 'Gruppen sind in der App sichtbar.' : 'Gruppen sind in der App noch ausgeschaltet (GROUPS=on auf Render schaltet sie ein). Du kannst sie hier schon vorbereiten.'),
+      d.reports.length ? el('h2', {}, `Gemeldet (${d.reports.length})`) : null,
+      d.reports.map(x => el('div', { class: 'card' }, el('div', { class: 'row between' }, el('div', {}, el('strong', {}, `${x.type === 'grouppost' ? 'Beitrag' : 'Antwort'}${x.group ? ` in „${x.group}“` : ''}`), x.author ? el('div', { class: 'muted small' }, 'Von: ', who(x.author)) : null), el('div', {}, pill(...TRIAGE[x.triage]), ' ', pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange'))),
+        x.text ? el('p', { style: 'white-space:pre-wrap' }, x.text) : el('p', { class: 'muted small' }, 'Der Inhalt ist schon gelöscht. Der Text steht in der Meldung.'),
+        el('ul', { class: 'small' }, x.reports.map(r => el('li', {}, triagePick(r), `${r.reason} (${r.by}, ${fmt(r.at)})`, r.details ? el('div', { class: 'muted', style: 'white-space:pre-wrap;margin:4px 0 8px' }, r.details) : null))),
+        mod ? el('div', { class: 'row' }, el('button', { onclick: () => close(x, { status: 'dismissed' }, 'Meldungen geschlossen') }, 'Kein Verstoß'),
+          x.text ? el('button', { class: 'danger', onclick: () => { const reason = ask('Grund (sieht die Person, mind. 5 Zeichen):', '', 5); if (reason) close(x, { remove: true, reason }, 'Gelöscht'); } }, 'Löschen') : el('button', { onclick: () => close(x, { status: 'actioned' }, 'Meldungen geschlossen') }, 'Maßnahme ergriffen')) : null)),
+      el('div', { class: 'row between' }, el('h2', {}, `Gruppen (${d.groups.length})`), boss ? el('button', { onclick: create }, 'Gruppe anlegen') : null),
+      d.groups.map(g => el('div', { class: 'card group-card' }, el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, g.name), el('div', { class: 'muted small' }, `${g.kind === 'campus' ? 'Hochschule' : 'Ort'} · ${g.members} Mitglieder · ${g.posts} Beiträge · Beitritt ${g.join === 'open' ? 'offen' : 'auf Anfrage'}`)),
+        el('div', {}, g.hidden ? pill('ausgeblendet', 'red') : null, ' ', g.waiting ? pill(`${g.waiting} Anfrage${g.waiting === 1 ? '' : 'n'}`, 'orange') : null)),
+        el('p', { class: 'small' }, g.about), el('div', { class: 'small muted' }, 'Admins: ', g.admins.length ? g.admins.map((p, i) => [i ? ', ' : '', who(p)]) : 'noch keiner, Anfragen beantwortet das Team'),
+        el('div', { class: 'row', style: 'margin-top:8px' }, el('button', { class: 'secondary', onclick: () => { marketGroups.open = open === g.id ? null : g.id; render(); } }, open === g.id ? 'Mitglieder schließen' : 'Mitglieder'),
+          boss ? [el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/groups/${g.id}`, { join: g.join === 'open' ? 'request' : 'open' }), 'Gespeichert') }, g.join === 'open' ? 'Beitritt nur auf Anfrage' : 'Beitritt öffnen'),
+            el('button', { class: 'secondary', onclick: () => { const about = ask('Beschreibung (mind. 10 Zeichen):', g.about, 10); if (about) act(() => api('POST', `/staff/groups/${g.id}`, { about }), 'Gespeichert'); } }, 'Text ändern'),
+            el('button', { class: 'secondary', onclick: () => act(() => api('POST', `/staff/groups/${g.id}`, { hidden: !g.hidden }), 'Gespeichert') }, g.hidden ? 'Wieder einblenden' : 'Ausblenden')] : null),
+        open === g.id ? (people.length ? el('table', {}, people.map(p => el('tr', {}, el('td', {}, who(p), ' ', p.waiting ? pill('Anfrage', 'orange') : p.admin ? pill('Admin', 'blue') : null), el('td', { class: 'small muted' }, fmt(p.since)), el('td', {}, el('div', { class: 'row' },
+          p.waiting ? (mod ? [person(g, p, 'accept', 'Annehmen', ' '), person(g, p, 'decline', 'Ablehnen')] : null) : [boss ? person(g, p, p.admin ? 'member' : 'admin', p.admin ? 'Admin zurückstufen' : 'Zum Admin machen') : null, mod ? person(g, p, 'remove', 'Entfernen', 'danger') : null]))))) : el('p', { class: 'muted small' }, 'Noch keine Mitglieder.')) : null))];
   }
   async function marketShops() {
     const list = await api('GET', '/staff/shops').catch(e => { if (e.code === 'not_found') return null; throw e; });

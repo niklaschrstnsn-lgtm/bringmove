@@ -841,6 +841,30 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX local_follows_user ON local_follows(user_id)');
     },
   },
+  {
+    // Gruppen für Orte und Hochschulen (groups.ts), dazu die ersten Gruppen in Darmstadt. Weitere legt das Team in der Konsole an
+    id: '2026-12-25-01-groups',
+    up: db => {
+      db.exec(`CREATE TABLE communities (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('place','campus')), name TEXT NOT NULL, about TEXT NOT NULL, join_mode TEXT NOT NULL DEFAULT 'open' CHECK (join_mode IN ('open','request')),
+        sort INTEGER NOT NULL DEFAULT 100, hidden_at INTEGER, created_at INTEGER NOT NULL)`);
+      db.exec(`CREATE TABLE community_members (group_id TEXT NOT NULL REFERENCES communities(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member','admin')),
+        status TEXT NOT NULL CHECK (status IN ('active','pending','removed')), created_at INTEGER NOT NULL, decided_at INTEGER, PRIMARY KEY (group_id, user_id))`);
+      db.exec('CREATE INDEX community_members_user ON community_members(user_id)');
+      db.exec(`CREATE TABLE community_posts (id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES communities(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, last_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX community_posts_group ON community_posts(group_id, last_at)');
+      db.exec('CREATE INDEX community_posts_author ON community_posts(author_id)');
+      db.exec(`CREATE TABLE community_replies (id TEXT PRIMARY KEY, post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL)`);
+      db.exec('CREATE INDEX community_replies_post ON community_replies(post_id, created_at)');
+      db.exec('CREATE INDEX community_replies_author ON community_replies(author_id)');
+      db.exec('CREATE TABLE community_consents (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL)');
+      const add = db.prepare('INSERT INTO communities (id, kind, name, about, join_mode, sort, created_at) VALUES (?,?,?,?,?,?,?)'), t = Date.now();
+      const place = (id: string, name: string, sort: number) => add.run(id, 'place', name, `Für alle aus ${name}: zusammen transportieren, beim Umzug helfen, Fahrten teilen.`, 'open', sort, t);
+      const campus = (id: string, name: string, sort: number) => add.run(id, 'campus', name, 'Für Studierende und Beschäftigte: Umzug ins Wohnheim, Möbel holen, Fahrten teilen. Keine offizielle Gruppe der Hochschule.', 'open', sort, t);
+      place('darmstadt', 'Darmstadt', 1); place('bessungen', 'Bessungen', 2); place('eberstadt', 'Eberstadt', 3); place('arheilgen', 'Arheilgen', 4); place('kranichstein', 'Kranichstein', 5);
+      campus('tu-darmstadt', 'TU Darmstadt', 10); campus('hochschule-darmstadt', 'Hochschule Darmstadt', 11); campus('evangelische-hochschule-darmstadt', 'Evangelische Hochschule Darmstadt', 12);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

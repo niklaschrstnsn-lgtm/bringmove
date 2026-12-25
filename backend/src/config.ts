@@ -46,6 +46,10 @@ export const config = {
   shopsPreviewEmails: env.SHOPS === 'off' ? [] : (env.SHOPS_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   /** BringMove Local (local.ts): kostenlose Webseiten für Geschäfte. Im Live-Betrieb aus, bis LOCAL=on gesetzt ist; LOCAL=off schaltet auch die Vorschau ab */
   local: env.LOCAL === 'on' || (env.NODE_ENV !== 'production' && env.LOCAL !== 'off'),
+  /** Gruppen für Orte und Hochschulen (groups.ts). Im Live-Betrieb aus, bis GROUPS=on gesetzt ist */
+  groups: env.GROUPS === 'on' || (env.NODE_ENV !== 'production' && env.GROUPS !== 'off'),
+  /** Nur Demo (dort gibt es keine Konsole): Wer als Erstes beitritt, ist Admin der Gruppe */
+  groupsFirstAdmin: env.GROUPS_FIRST_ADMIN === 'true' && env.NODE_ENV !== 'production',
   /** Diese Konten können vorher schon bauen (dieselben wie bei den Läden), die Seiten sind dann nur über den Vorschau-Link zu sehen */
   localPreviewEmails: env.LOCAL === 'off' ? [] : (env.SHOPS_PREVIEW_EMAILS || env.PHONE_EXEMPT_EMAILS || '').split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean),
   /** Ohne bestätigte E-Mail-Adresse und Handynummer kommt niemand in die App (terms.ts contactOpen, Eigentümer 22.12.2026).

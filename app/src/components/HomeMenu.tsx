@@ -8,6 +8,7 @@ import { EASY_LABEL, EasySheet } from './EasySwitch';
 import { C } from '@/lib/theme';
 import { shopsLive } from '@/lib/shops';
 import { localLive, sitesLive } from '@/lib/local';
+import { useGroupsLive } from '@/lib/groups';
 import { useSession } from '@/lib/session';
 
 const ITEMS: Record<'customer' | 'driver', { icon: IconName; label: string; to: string }[]> = {
@@ -30,11 +31,11 @@ const ITEMS: Record<'customer' | 'driver', { icon: IconName; label: string; to: 
 };
 
 export function HomeMenu({ role }: { role: 'customer' | 'driver' }) {
-  const [open, setOpen] = useState(false), [look, setLook] = useState(false), { me } = useSession();
+  const [open, setOpen] = useState(false), [look, setLook] = useState(false), { me } = useSession(), groups = useGroupsLive();
   return <>
     <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Menü öffnen" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="menu" size={26} color={C.navy} /></Pressable>
     <Sheet visible={open} onClose={() => setOpen(false)} title="Menü">
-      <View>{[...ITEMS[role].slice(0, 3), ...(shopsLive() || sitesLive() ? [{ icon: 'store' as IconName, label: 'Läden aus der Region', to: '/shops' }] : []), ...(localLive() && me?.hasSite ? [{ icon: 'monitor' as IconName, label: 'Webseite für mein Geschäft', to: '/local' }] : []), ...ITEMS[role].slice(3)].map((it, i) => (
+      <View>{[...ITEMS[role].slice(0, 3), ...(shopsLive() || sitesLive() ? [{ icon: 'store' as IconName, label: 'Läden aus der Region', to: '/shops' }] : []), ...(groups && me ? [{ icon: 'users' as IconName, label: 'Gruppen', to: '/groups' }] : []), ...(localLive() && me?.hasSite ? [{ icon: 'monitor' as IconName, label: 'Webseite für mein Geschäft', to: '/local' }] : []), ...ITEMS[role].slice(3)].map((it, i) => (
         <Pressable key={it.label} onPress={() => { setOpen(false); router.navigate(it.to as any); }} accessibilityRole="button" accessibilityLabel={it.label}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderTopWidth: i ? 1 : 0, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
           <Glyph name={it.icon} size={24} /><T w="medium" size={16} color={C.navy} style={{ flex: 1 }}>{it.label}</T><Icon name="right" size={18} color={C.navySoft} />
