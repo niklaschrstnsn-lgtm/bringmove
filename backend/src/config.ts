@@ -82,6 +82,9 @@ export const config = {
   websiteDir: env.WEBSITE_DIR ?? '',
   /** Optional: Ordner der exportierten Web-App (app/dist, gebaut mit EXPO_BASE_URL=/app). Wird unter /app/ ausgeliefert. */
   webAppDir: env.WEBAPP_DIR ?? '',
+  /** Eigene Adressen für App und Geschäfte, z. B. app.bringmove.de und laden.bringmove.de; leer = bringmove.de/app und /laden (hosts.ts) */
+  appHost: (env.APP_HOST ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
+  shopHost: (env.SHOP_HOST ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
   /** Ordner der Support-Konsole (ausgeliefert unter /console/). Leer = keine Konsole. */
   consoleDir: env.CONSOLE_DIR ?? 'console',
   /** Jarvis (persönlicher Sprachassistent des Inhabers in der Konsole, jarvis.ts): ElevenLabs-Agent und optional ein API-Schlüssel.
@@ -131,7 +134,7 @@ export const config = {
   googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
   /** „Mit Apple anmelden“: Services-ID aus dem Apple-Developer-Konto (z. B. de.bringmove.web); leer = aus */
   appleClientId: (env.APPLE_CLIENT_ID ?? '').trim(),
-  /** Bei Apple hinterlegte Rückkehr-Adresse (Return URL); Standard: <PUBLIC_URL>/app/login */
+  /** Bei Apple hinterlegte Rückkehr-Adresse (Return URL); Standard: <Adresse der App>/login */
   appleRedirectUri: (env.APPLE_REDIRECT_URI ?? '').trim(),
   /** Vermittlungsprovision vom Lieferpreis in Prozent, trägt der Kurier; je Auftrag bei Bestätigung festgeschrieben (orders.fee_percent) */
   platformFeePercent: directPay ? 0 : Number(env.PLATFORM_FEE_PERCENT ?? 8),
