@@ -66,7 +66,7 @@ test('Support: sieht Textbausteine, aber keine Admin-Bereiche', async ({ page })
 test('Handy-Breite: kein seitliches Scrollen, Menü klappt auf', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, OWNER);
-  for (const p of ['Prüfungen', 'Textbausteine', 'Team']) {
+  for (const p of ['Prüfungen', 'Textbausteine', 'Schalter', 'Team', 'Audit-Protokoll']) {
     await page.getByRole('button', { name: 'Menü öffnen' }).click();
     await nav(page, p).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

@@ -2,7 +2,7 @@
 
 Wunsch des Eigentümers vom 25.12.2026, nachgebaut nach seiner Vorlage mit sechs Bildschirmen (Community, Gruppen, Gruppe, Neuer Beitrag, Chat, Mein Profil). Leute aus einem Ort oder von einer Hochschule tun sich zusammen: gemeinsam transportieren, beim Umzug helfen, Fahrten teilen, Dinge verschenken.
 
-**Stand:** gebaut und getestet, live aus. Einschalten: auf Render `GROUPS` = `on` setzen und neu bereitstellen. Ausschalten: Wert löschen. Die Daten bleiben dabei erhalten.
+**Stand:** gebaut und getestet, live aus. Ein- und Ausschalten: Konsole → „Schalter“ → Community (nur Inhaber, wirkt sofort). Solange dort nichts gewählt wurde, gilt `GROUPS` auf Render; `GROUPS=off` sperrt fest. Die Daten bleiben dabei erhalten.
 
 ## So funktioniert es
 
