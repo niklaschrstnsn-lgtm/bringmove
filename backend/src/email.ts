@@ -267,12 +267,12 @@ export const templates = {
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
   launch: (role: 'driver' | 'customer' | 'company' | 'market' | 'shop', name: string, wid: string): Mail => ({
-    subject: role === 'driver' ? 'Die Kurier-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : 'BringMove ist da',
+    subject: role === 'driver' ? 'Die Kurier-Registrierung bei BringMove ist offen' : role === 'company' ? 'Transportunternehmen können sich jetzt bei BringMove registrieren' : role === 'market' ? 'Der BringMove-Marktplatz ist da' : role === 'shop' ? 'Du kannst dein Geschäft jetzt bei BringMove eintragen' : 'BringMove ist da',
     name, heading: 'Es geht los!', kicker: 'BringMove ist da', tone: 'green', icon: '★', help: false,
     steps: role === 'customer'
       ? ['App öffnen und kostenlos registrieren.', 'Gegenstand, Abholung und Lieferadresse eingeben.', 'Angebote von Kurieren aus deiner Region vergleichen und eines annehmen.']
       : role === 'shop'
-        ? ['App öffnen und kostenlos registrieren.', 'Angaben zum Geschäft und Impressum einreichen.', 'Nach der Prüfung Öffnungszeiten und Artikel zeigen.']
+        ? ['Als Geschäft kostenlos registrieren, direkt im Browser.', 'Branche wählen, Texte, Fotos und Impressum eintragen.', 'Nach unserer Prüfung ist deine Seite online.']
       : role === 'market'
         ? ['App öffnen und kostenlos registrieren.', 'Im Marktplatz stöbern oder einen Artikel mit Fotos einstellen.', 'Beim Kauf die Lieferung durch einen BringMove-Kurier gleich mitbuchen.']
       : ['App öffnen und registrieren.', role === 'company' ? 'Firmendaten und Nachweise einreichen.' : 'Ausweis und Live-Selfie einreichen, mit Auto auch das Fahrzeug angeben.', 'Nach der Prüfung online gehen und Angebote abgeben.'],
@@ -281,11 +281,11 @@ export const templates = {
       : role === 'company'
         ? 'Die BringMove-App ist verfügbar. Registriere dein Unternehmen in der App unter „Als Kurier“ als „Transportfirma“ und übernimm nach der Prüfung deiner Firmendaten Aufträge in eurer Region.'
         : role === 'shop'
-          ? 'Geschäfte aus deiner Region können sich jetzt bei BringMove anmelden. Nach der Prüfung zeigst du dort Öffnungszeiten, Artikel und Neuigkeiten.'
+          ? 'Geschäfte aus deiner Region können sich jetzt bei BringMove anmelden und kostenlos eine eigene Seite anlegen, mit Öffnungszeiten, Fotos und Angeboten.'
         : role === 'market'
           ? 'Der BringMove-Marktplatz ist verfügbar. Kauf und verkauf gebrauchte Möbel und Geräte in deiner Region – die Lieferung buchst du gleich mit.'
           : 'Die BringMove-App ist verfügbar. Registriere dich und lass dir deinen nächsten Einkauf von einem Kurier aus der Region bringen.'],
-    button: { label: 'Zur App', url: `${config.websiteUrl}/${role === 'customer' || role === 'market' || role === 'shop' ? '#app' : 'fahrer/#anmelden'}` },
+    button: { label: role === 'shop' ? 'Geschäft eintragen' : 'Zur App', url: `${config.websiteUrl}/${role === 'shop' ? 'geschaeft-eintragen/#eintragen' : role === 'customer' || role === 'market' ? '#app' : 'fahrer/#anmelden'}` },
     marketing: { unsubscribeUrl: link('/abmelden/', unsubscribeToken(wid)) },
   }),
 };
