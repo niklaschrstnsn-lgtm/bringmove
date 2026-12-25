@@ -898,6 +898,11 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX message_images_upload ON message_images(upload_id)');
     },
   },
+  {
+    // Ein-/Aus-Schalter der Konsole (switches.ts). Keine Zeile = Wert vom Server
+    id: '2026-12-25-05-feature-switches',
+    up(db) { db.exec('CREATE TABLE feature_switches (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by TEXT NOT NULL)'); },
+  },
 ];
 
 export function runMigrations(db: Db) {

@@ -51,6 +51,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { stripMetadata } from './images.ts';
 import { classifyCase } from './triage.ts';
 import { registerServiceAreaRoutes } from './serviceareas.ts';
+import { loadSwitches, registerSwitchRoutes } from './switches.ts';
 import { registerCockpit } from './cockpit.ts';
 import { registerJarvis } from './jarvis.ts';
 import { registerCampaigns } from './campaigns.ts';
@@ -914,6 +915,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   registerPrivacyRoutes(app);
   registerSnippetRoutes(app);
   registerServiceAreaRoutes(app);
+  loadSwitches(); registerSwitchRoutes(app);
   registerCockpit(app);
   registerJarvis(app);
   registerCampaigns(app);

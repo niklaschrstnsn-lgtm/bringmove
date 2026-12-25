@@ -255,7 +255,7 @@
     ['#/cockpit', 'Cockpit', 'stats.read'], ['jarvis.html', 'Jarvis', 'stats.read'], ['#/', 'Übersicht', null], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/snippets', 'Textbausteine', 'chats.read'], ['#/verify', 'Prüfungen', 'drivers.read'],
     ['#/users', 'Nutzer', 'users.read'], ['#/couriers', 'Kuriere', 'users.read'], ['#/orders', 'Aufträge', 'orders.read'], ['#/market', 'Marktplatz', 'market.read'], ['#/payments', 'Zahlungen', 'payouts.manage'], ['#/payouts', 'Auszahlungen', 'payouts.manage'], ['#/claims', 'Rückforderungen', 'payouts.manage'],
     ['#/reviews', 'Bewertungen', 'tickets.read'], ['#/waitlist', 'Warteliste', 'contact.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'],
-    ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
+    ['#/switches', 'Schalter', 'system.manage'], ['#/team', 'Team', 'tickets.read'], ['#/audit', 'Audit-Protokoll', 'audit.read'],
   ];
   function shell(content, counts) {
     const cur = '#/' + (location.hash.slice(2).split('/')[0] || '');
@@ -339,13 +339,29 @@
         el('div', { class: 'card' }, el('h2', {}, 'Schnellzugriff'),
           el('div', { class: 'quick' },
             [['#/verify', 'Prüfungen', 'drivers.read'], ['#/tickets', 'Tickets', 'tickets.read'], ['#/chats', 'Support-Chat', 'chats.read'], ['#/market', 'Marktplatz', 'market.read'],
-              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read']]
+              ['#/orders', 'Aufträge', 'orders.read'], ['#/users', 'Nutzer', 'users.read'], ['#/areas', 'Gebiete & Nachfrage', 'orders.read'], ['#/stats', 'Statistik', 'stats.read'], ['#/campaigns', 'Werbung', 'stats.read'], ['#/switches', 'Schalter', 'system.manage']]
               .filter(([, , p]) => can(p)).map(([href, label]) => el('a', { class: 'btn-link', href }, label)),
             sys ? el('button', { class: 'secondary', onclick: () => act(() => api('POST', '/staff/jobs/run', {}), 'Alle Aufgaben ausgeführt') }, 'Hintergrundaufgaben ausführen') : null)),
         el('div', { class: 'card' }, el('h2', {}, 'Was gerade passiert'),
           c.feed.length ? c.feed.map(e => el('a', { class: 'feed', href: e.href }, el('span', { class: 'ico', 'aria-hidden': 'true' }, e.icon), el('span', { class: 'txt' }, e.text), el('span', { class: 'muted small' }, ago(e.at))))
             : el('p', { class: 'muted' }, 'Noch nichts passiert.')),
         el('p', { class: 'muted small' }, 'Tipp: Im Handy-Browser „Zum Startbildschirm hinzufügen“ – dann öffnet sich das Cockpit wie eine App.')];
+    },
+
+    /** Bereiche ein- und ausschalten, nur Inhaber (switches.ts) */
+    async switches() {
+      if (!can('system.manage')) return [el('h1', {}, 'Schalter'), el('div', { class: 'card' }, 'Bereiche schaltet nur der Inhaber ein und aus.')];
+      const items = await api('GET', '/staff/switches');
+      return [el('h1', {}, 'Schalter'), el('p', { class: 'muted' }, 'Hier schaltest du ganze Bereiche ein oder aus. Es wirkt sofort und löscht nichts.'),
+        items.map(s => el('div', { class: 'card' },
+          el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0 0 4px' }, s.label), s.on ? pill('eingeschaltet', 'green') : pill('ausgeschaltet', 'orange')),
+            s.locked ? null : el('button', { class: s.on ? 'danger' : null, onclick: () => {
+              if (!confirm(`„${s.label}“ ${s.on ? 'ausschalten' : 'einschalten'}?\n\n${s.on ? s.offText : s.onText}`)) return;
+              act(() => api('POST', `/staff/switches/${s.key}`, { on: !s.on }), `${s.label}: ${s.on ? 'ausgeschaltet' : 'eingeschaltet'}`);
+            }, 'aria-label': `${s.label} ${s.on ? 'ausschalten' : 'einschalten'}` }, s.on ? 'Ausschalten' : 'Einschalten')),
+          el('p', {}, s.text),
+          el('p', { class: 'muted small' }, s.locked ? 'Auf dem Server fest ausgeschaltet, hier nicht änderbar.' : s.changedAt ? `Zuletzt geändert: ${fmt(s.changedAt)}, ${s.changedBy}` : `Noch nie hier geändert. Es gilt der Wert vom Server: ${s.server ? 'ein' : 'aus'}.`))),
+        el('p', { class: 'muted small' }, 'Wer die App gerade offen hat, sieht die Änderung nach dem Neuladen, spätestens nach einer Stunde.')];
     },
 
     /** Servicegebiete in ganz Deutschland: neue Orte freischalten, Nachfrage außerhalb sehen (serviceareas.ts) */
@@ -1218,7 +1234,7 @@
       const about = ask('Kurze Beschreibung (mind. 10 Zeichen):', kind === 'place' ? `Für alle aus ${name}: zusammen transportieren, beim Umzug helfen, Fahrten teilen.` : 'Für Studierende und Beschäftigte. Keine offizielle Gruppe der Hochschule.', 10); if (about) act(() => api('POST', '/staff/groups', { name, about, kind }), 'Gruppe angelegt'); };
     const who = p => can('users.read') ? el('a', { href: '#/users/' + p.id }, p.name) : p.name;
     return [el('h1', {}, 'Marktplatz'), marketTabs('groups'),
-      el('p', { class: 'muted small' }, d.live ? 'Gruppen sind in der App sichtbar.' : 'Gruppen sind in der App noch ausgeschaltet (GROUPS=on auf Render schaltet sie ein). Du kannst sie hier schon vorbereiten.'),
+      el('p', { class: 'muted small' }, d.live ? 'Gruppen sind in der App sichtbar.' : 'Gruppen sind in der App noch ausgeschaltet (der Inhaber schaltet sie unter „Schalter“ ein). Du kannst sie hier schon vorbereiten.'),
       d.reports.length ? el('h2', {}, `Gemeldet (${d.reports.length})`) : null,
       d.reports.map(x => el('div', { class: 'card' }, el('div', { class: 'row between' }, el('div', {}, el('strong', {}, `${x.type === 'grouppost' ? 'Beitrag' : 'Antwort'}${x.group ? ` in „${x.group}“` : ''}`), x.author ? el('div', { class: 'muted small' }, 'Von: ', who(x.author)) : null), el('div', {}, pill(...TRIAGE[x.triage]), ' ', pill(`${x.count} Meldung${x.count === 1 ? '' : 'en'}`, 'orange'))),
         x.title ? el('strong', {}, x.title) : null, x.text ? el('p', { style: 'white-space:pre-wrap' }, x.text) : el('p', { class: 'muted small' }, 'Der Inhalt ist schon gelöscht. Der Text steht in der Meldung.'),

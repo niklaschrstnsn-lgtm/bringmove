@@ -106,7 +106,7 @@ Diese Zahlen sieht nur, wer Zugang zur Search Console hat. Geschäfte sehen in i
 
 **Folgen:** Kunden folgen einem Geschäft direkt in der Liste oder auf seiner Seite (`local_follows`, `POST /api/local/sites/:slug/follow`). Veröffentlicht es ein neues Angebot, bekommen sie eine Mitteilung, höchstens eine am Tag. Auf der öffentlichen Seite steht der Knopf erst, wenn die App für Kunden offen ist. Das Geschäft sieht nur die Anzahl, keine Namen.
 
-`LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar.
+Konsole → „Schalter“ → Webseiten für Geschäfte (nur Inhaber, wirkt sofort, gilt vor dem Wert auf Render). Oder `LOCAL=on` auf Render, dann neu ausrollen (die Website schreibt die zweite Sitemap in die `robots.txt`). `LOCAL=off` schaltet alles ab. Ohne Angabe ist es live aus und nur für einzeln freigegebene Konten im Entwurf nutzbar.
 
 ## Offen
 - Datenschutzerklärung der App nennt Geschäftsseiten seit 25.12.2026 (nicht anwaltlich geprüft); Nutzungsbedingungen fehlen noch (Prüfung durch einen Anwalt), Impressumspflichten besonderer Berufe klären.

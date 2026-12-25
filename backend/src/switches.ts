@@ -1,0 +1,47 @@
+/* Bereiche in der Konsole ein- und ausschalten (Wunsch Eigentümer 25.12.2026), ohne Render und ohne Deploy.
+ *  - Nur der Inhaber (Recht system.manage), jede Änderung steht im Audit-Protokoll. Daten werden dabei nie gelöscht.
+ *  - Solange hier nichts gewählt wurde, gilt der Wert vom Server (GROUPS, LOCAL). Danach gilt die Wahl aus der Konsole.
+ *  - Steht auf dem Server ausdrücklich „off“, bleibt der Bereich aus und lässt sich hier nicht einschalten (Notbremse).
+ *  - Alle Stellen lesen config.<schlüssel> erst bei der Anfrage, deshalb wirkt eine Änderung sofort. */
+import type { FastifyInstance } from 'fastify';
+import { config } from './config.ts';
+import { all, now, run } from './db.ts';
+import { fail } from './domain.ts';
+import { audit, requireStaff } from './staff.ts';
+
+type Key = 'groups' | 'local';
+const SWITCHES: { key: Key; env: string; label: string; text: string; onText: string; offText: string }[] = [
+  { key: 'groups', env: 'GROUPS', label: 'Community', text: 'Gruppen, Beiträge und private Nachrichten für Kunden und Kuriere.',
+    onText: 'Alle Kunden und Kuriere mit Zugang zur App sehen dann Gruppen, Beiträge und private Nachrichten.',
+    offText: 'Niemand sieht dann noch Gruppen und Beiträge. Es wird nichts gelöscht, beim Einschalten ist alles wieder da.' },
+  { key: 'local', env: 'LOCAL', label: 'Webseiten für Geschäfte', text: 'Eigene Seiten der Geschäfte und ihr Zugang unter laden.bringmove.de.',
+    onText: 'Geschäfte können sich dann registrieren, und freigegebene Seiten sind öffentlich.',
+    offText: 'Alle Seiten der Geschäfte sind dann nicht mehr erreichbar, und Geschäfte ohne Zugangscode kommen nicht mehr hinein. Es wird nichts gelöscht.' },
+];
+const server: Record<Key, boolean> = { groups: config.groups, local: config.local }; // Werte vom Server beim Start
+const locked = (env: string) => process.env[env] === 'off';
+const saved = () => new Map(all('SELECT * FROM feature_switches').map(r => [r.key as string, r]));
+
+/** Beim Start: gespeicherte Wahl übernehmen */
+export function loadSwitches() {
+  const rows = saved();
+  for (const s of SWITCHES) { const r = rows.get(s.key); if (r && !locked(s.env)) config[s.key] = !!r.enabled; }
+}
+function list() {
+  const rows = saved();
+  return SWITCHES.map(({ key, env, ...s }) => { const r = rows.get(key); return { key, ...s, on: config[key], server: server[key], locked: locked(env), changedAt: r?.updated_at ?? null, changedBy: r?.updated_by ?? null }; });
+}
+
+export function registerSwitchRoutes(app: FastifyInstance) {
+  app.get('/api/staff/switches', async req => { requireStaff(req, 'system.manage'); return list(); });
+  app.post('/api/staff/switches/:key', async req => {
+    const staff = requireStaff(req, 'system.manage'), key = (req.params as { key: string }).key, on = (req.body as { on?: unknown } | null)?.on;
+    const s = SWITCHES.find(x => x.key === key) ?? fail(404, 'not_found', 'Diesen Schalter gibt es nicht.');
+    if (typeof on !== 'boolean') fail(400, 'validation', 'Bitte wähle „ein“ oder „aus“.');
+    if (locked(s!.env)) fail(409, 'locked', `„${s!.label}“ ist auf dem Server fest ausgeschaltet.`);
+    run('INSERT INTO feature_switches (key, enabled, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT(key) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at, updated_by = excluded.updated_by', s!.key, on ? 1 : 0, now(), staff.label);
+    config[s!.key] = on as boolean;
+    audit(staff, on ? 'Bereich eingeschaltet' : 'Bereich ausgeschaltet', s!.key, s!.label);
+    return list();
+  });
+}
