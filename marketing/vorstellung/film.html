@@ -1,6 +1,7 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><title>BringMove Vorstellung</title>
 <!-- Film zur Sprecherstimme. Szenenarten:
      tief  = Foto mit Tiefe (Figur -v und Hintergrund -h bewegen sich getrennt, Ordner ebenen/)
+     clip  = echte Filmszene (Ordner clips/, von bauen.mjs in Einzelbilder zerlegt): Zahl vor dem Bildausschnitt = Startsekunde im Clip
      fahrt = Kamera fährt mit (Figur bleibt im Bild, Umgebung zieht vorbei)
      foto  = Foto mit Kamerafahrt · app = App-Bildschirm mit Fingertipp · folie = animierte Grafik
      Zeiten in Sekunden der Tonspur (stimme.mp3), sie beginnt nach VOR Sekunden. Alles hängt nur an seek(t), damit jedes Einzelbild gleich herauskommt. -->
@@ -45,31 +46,31 @@ body{font-family:In,sans-serif;color:#fff;--u:1px}.hoch{--u:1.32px}
 <div id="film"></div><div id="blitz"></div><div class="wisch" id="wisch"><b></b></div><img id="marke" src="/i/logo.png"><div id="klein"></div><div id="text"></div><div id="blende"></div>
 <script>
 const H = innerHeight > innerWidth, B = innerWidth, HO = innerHeight; if (H) document.body.classList.add('hoch');
-const U = H ? 1.32 : 1, VOR = .5, ENDE = 65.2; window.DAUER = ENDE;
+const U = H ? 1.32 : 1, VOR = .5, ENDE = 65.2; window.DAUER = ENDE; const CLIP_BILDER = 153;
 /* Szenen: [Beginn, Art, Inhalt, Kamera von → nach (Zoom, x %, y %, Drehung), Bildausschnitt quer | hoch, Extra] */
 const S = [
   [0,     'tief', 'flur',                     [1.03,2,0,0],[1.13,-3,1,0],     '20% 60%|10% 60%'],
   [1.55,  'folie', 'gross'],
   [3.75,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1500, rein:-1}],
-  [6.3,   'foto', 'fahrer-abend-1400.webp',   [1.04,0,0,0],[1.2,-2,1,.5],     '50% 45%|56% 50%'],
-  [8.1,   'tief', 'stuhl',                    [1.12,2,1,-.4],[1.05,-2,1,.2],  '50% 0%|52% 50%', {k:[[.45,'<i class="gut">✓</i>Gebracht',H ? 0 : 30,H ? -42 : -26]]}],
+  [6.3,   'clip', 'einladen', 0, 0,           '50|48', {ab:.2}],
+  [8.1,   'clip', 'stuhl', 0, 0,              '50|60', {ab:.3,k:[[.45,'<i class="gut">✓</i>Gebracht',H ? -26 : 30,H ? -34 : -26]]}],
   [9.95,  'app', '02-anfrage.png',            [.9,0,3,-7],[1.06,0,-1,5],      'sachen-flur-1400.webp', {tip:[[1.2,50,24]],k:[[2.5,'<i>1</i>Was?',-29,-22],[2.85,'<i>2</i>Wo?',29,-6],[3.3,'<i>3</i>Wann?',-28,12]]}],
   [14.45, 'folie', 'fotos'],
   [17.4,  'app', '03-angebote-lang.png',      [.95,0,2,6],[1.08,0,0,-5],      'stuhl-uebergabe-1400.webp', {scroll:[.7,2.4,-24],k:[[.6,'39 €<small>Beispiel-Angebot</small>',-29,-16],[1.1,'42 €<small>Beispiel-Angebot</small>',29,2]]}],
   [20.0,  'app', '04-buchen.png',             [.98,0,2,-5],[1.08,0,-1,3],     'stuhl-uebergabe-1400.webp', {tip:[[1.25,50,88]],k:[[.35,'<i class="gut">✓</i>Preis vorher klar',H ? 0 : 30,H ? -43 : -12]]}],
-  [22.55, 'foto', 'nachttisch-kombi-1024.webp',[1.03,0,0,0],[1.17,2,0,.4],    '50% 40%|50% 50%'],
+  [22.55, 'clip', 'abend', 0, 0,              '50|60', {ab:1.6}],
   [24.3,  'foto', 'uebergabe-code-1400.webp', [1.04,0,0,0],[1.22,1,-3,0],     '40% 40%|42% 50%', {code:1,blitz:1.05}],
   [26.65, 'app', '05-live.png',               [.95,0,3,-7],[1.18,0,5,4],      'darmstadt.webp', {ring:[48,30]}],
   [29.0,  'folie', 'karte'],
-  [31.85, 'tief', 'bezahlen',                 [1.04,2,0,0],[1.16,-2,1,0],     '50% 35%|48% 50%'],
+  [31.85, 'clip', 'bezahlen', 0, 0,           '50|52', {ab:1.35,schwenk:15}],
   [34.0,  'folie', 'null'],
   [36.4,  'folie', 'sofa'],
   [37.2,  'folie', 'waschmaschine'],
   [38.1,  'folie', 'handy'],
-  [38.95, 'tief', 'stuhl',                    [1.05,-2,1,0],[1.16,2,2,.3],    '50% 0%|52% 50%'],
-  [40.6,  'foto', 'fahrer-abend-1400.webp',   [1.3,-3,2,0],[1.14,2,0,0],      '50% 45%|60% 50%'],
+  [38.95, 'clip', 'stuhl', 0, 0,              '50|57', {ab:2.7}],
+  [40.6,  'clip', 'abend', 0, 0,              '50|50', {ab:0}],
   [42.5,  'fahrt', 'van', 0, 0, 0,            {h:H ? .3 : .62, unten:H ? .33 : .15, tempo:-1900}],
-  [43.3,  'fahrt', 'rad', 0, 0, 0,            {h:H ? .62 : .98, unten:H ? .1 : -.04, tempo:-1000, huepf:5}],
+  [43.3,  'clip', 'fahrrad', 0, 0,            '50|66', {ab:.3}],
   [44.15, 'fahrt', 'fuss', 0, 0, 0,           {h:H ? .72 : 1.08, unten:H ? .03 : -.12, tempo:-260, huepf:14}],
   [45.0,  'folie', 'preis'],
   [47.45, 'foto', 'other.webp',               [1.05,2,0,0],[1.4,-6,1,0],      '95% 50%|80% 50%'],
@@ -110,6 +111,7 @@ S.forEach((s, i) => {
   const chips = (x.k || []).map(k => `<div class="karte chip">${k[1]}</div>`).join(''), staub = Array.from({ length: 14 }, () => '<div class="staub"></div>').join('');
   const drauf = `<div class="licht"></div>${staub}<div class="dunkel"></div>`;
   if (art === 'foto') s.el = el(`<div class="shot"><div class="lage kam" style="background-image:url(/p/${f});background-position:${p}">${x.wasser ? `<div class="lage" style="background-image:url(/p/${f});background-position:${p};filter:url(#wasser);-webkit-mask:linear-gradient(0deg,#000 0 13%,transparent 21%)"></div>` : ''}</div>${drauf}${x.code ? `<div class="karte code"><span><small>Abholcode (Beispiel)</small><b style="letter-spacing:.22em;font-size:${74 * U}px"></b></span><i class="gut">✓</i></div>` : ''}${chips}</div>`);
+  if (art === 'clip') s.el = el(`<div class="shot"><canvas class="lage" width="${B}" height="${HO}" style="width:100%;height:100%"></canvas><div class="dunkel"></div>${chips}</div>`);
   if (art === 'tief') s.el = el(`<div class="shot"><div class="lage hin" style="background-image:url(/e/${f}-h.jpg);background-position:${p}"></div><div class="lage vor" style="background-image:url(/e/${f}-v.webp);background-position:${p}"></div>${drauf}${chips}</div>`);
   if (art === 'fahrt') s.el = el(`<div class="shot"><div class="band" style="background-image:url(/e/${f}-h.jpg)"></div><div class="schatten"></div><img class="figur" src="/e/${f}-v.webp" style="height:${x.h * 100}%;bottom:${x.unten * 100}%"><div class="dunkel"></div></div>`);
   if (art === 'app') s.el = el(`<div class="shot"><div class="lage hinten"><div class="lage weich" style="background-image:url(/p/${pos});background-position:60% 50%"></div></div>${staub}<div class="tel"><div><img src="${bild(f)}">${(x.tip || []).map(t => `<span class="finger" style="left:${t[1]}%;top:${t[2]}%"></span>`).join('')}${x.ring ? `<span class="ring" style="left:${x.ring[0]}%;top:${x.ring[1]}%"></span>` : ''}<div class="glanz"></div></div></div><div class="dunkel"></div>${chips}</div>`);
@@ -135,13 +137,20 @@ const folie = {
   handy(e, l) { const p = feder(l * 1.7); $(e, '.ding').style.transform = `translate(-50%,-50%) translateY(${(1 - p) * HO - HO * .07}px) perspective(1600px) rotateY(${(1 - p) * 180 + Math.sin(l * 3) * 10}deg) scale(${1 + l * .06})`; },
   preis(e, l) { const p = feder(l * 1.4), v = [25, 30, 35, 40], k = Math.min(3, Math.max(0, Math.floor((l - .45) / .32))), seit = l - .45 - k * .32; setze($(e, '.preis'), 0, -HO * .07 + (1 - p) * 300, p * (1 + l * .02)); $(e, 'b').textContent = v[k] + ' €'; $(e, 'b').style.transform = `scale(${1 + .16 * Math.exp(-14 * Math.max(0, seit))})`; $(e, '.plus').style.transform = `scale(${1 + .4 * Math.exp(-12 * Math.max(0, seit))})`; },
 };
+// Einzelbild eines Clips laden und passend zugeschnitten auf die Leinwand zeichnen (x = Bildmitte in %, quer | hoch)
+const malen = async (s, l) => {
+  const x = s[6] || {}, n = Math.max(1, Math.min(CLIP_BILDER, 1 + Math.round(((x.ab || 0) + l * (x.tempo || 1)) * 25))), src = `/c/${s[2]}/${String(n).padStart(3, '0')}.jpg`; 
+  const b = new Image(); b.src = src; await b.decode(); const k = Math.max(B / b.width, HO / b.height), w = b.width * k, h = b.height * k, m = (+s[5].split('|')[H ? 1 : 0] + (H && x.schwenk || 0) * io((l - .9) / .9)) / 100; // schwenk: im Hochformat wandert der Ausschnitt nach rechts
+  $(s.el, 'canvas').getContext('2d').drawImage(b, Math.min(0, Math.max(B - w, B / 2 - m * w)), (HO - h) / 2, w, h);
+};
 window.seek = zeit => {
-  const t = zeit - VOR; let blitz = 0;
+  const t = zeit - VOR, warten = []; let blitz = 0;
   S.forEach((s, i) => {
     const [a, art, f, v, z, , x = {}] = s, von = i ? a : -VOR, l = t - von, lang = s.bis - von, on = l >= 0 && l < lang + X;
     s.el.style.visibility = on ? 'visible' : 'hidden'; if (!on) return; s.el.style.zIndex = i; s.el.style.opacity = i && !WISCH.includes(a) ? c1(l / X) : 1;
     const [hx, hy, hr] = hand(t, i), p = l / (lang + X), m = v ? v.map((q, k) => q + (z[k] - q) * p) : 0, stoss = i ? 1 + .09 * (1 - aus(l / .5)) : 1;
     const kam = (k, g) => `translate(${m[1] * g + hx * g}%,${m[2] * g + hy}%) rotate(${m[3] + hr}deg) scale(${(1 + (Math.max(m[0], 1.03) - 1) * g) * stoss + Math.abs(m[1] * g) * .021 + Math.abs(m[2] * g) * .021 + .006})`;
+    if (art === 'clip') { warten.push(malen(s, Math.max(0, l))); $(s.el, 'canvas').style.transform = `scale(${stoss})`; }
     if (art === 'foto') { $(s.el, '.kam').style.transform = kam(0, 1); if (x.wasser) document.getElementById('fluss').setAttribute('dy', -t * 26); }
     if (art === 'tief') { $(s.el, '.hin').style.transform = kam(0, .55); $(s.el, '.vor').style.transform = kam(0, 1.5); }
     if (art === 'fahrt') {
@@ -176,6 +185,7 @@ window.seek = zeit => {
   for (const [k, u] of T.entries()) { const on = t >= u[0] && t < Math.min(u[1] + .12, T[k + 1]?.[0] ?? 99); u.el.style.display = on ? '' : 'none'; if (!on) continue; u.el.style.color = cur[2] === 'handy' ? '#08123F' : ''; u.el.style.textShadow = cur[2] === 'handy' ? 'none' : '';
     const n = u[2].length, dauer = (u[1] - u[0]) * .82; let vor = 0; for (const e of u.el.children) { const q = (t - u[0]) - dauer * vor / n, p = feder((q + .1) * 1.8); e.style.opacity = c1((q + .1) * 9); e.style.transform = `translateY(${(1 - p) * 26}px)`; vor += e.textContent.length + 1; } }
   document.getElementById('blende').style.opacity = c1((zeit - ENDE + .35) / .35);
+  return Promise.all(warten);
 };
 seek(0);
 </script></body></html>

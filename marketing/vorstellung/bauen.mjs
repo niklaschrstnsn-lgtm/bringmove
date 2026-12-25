@@ -3,7 +3,7 @@
  * Vorher App-Bilder aufnehmen: cd e2e && npx playwright test -c werbung.config.ts
  * Start: node marketing/vorstellung/bauen.mjs quer|hoch [--probe]   → marketing/werbevideo/export/ (nicht im Repo) */
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,9 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url)), IMG = ROOT + 'we
 const form = process.argv[2] === 'hoch' ? 'hoch' : 'quer', probe = process.argv.includes('--probe'), FPS = 30, PARTS = 4;
 const [width, height] = form === 'hoch' ? [1080, 1920] : [1920, 1080];
 const OUT = ROOT + 'marketing/werbevideo/export/', TMP = `${OUT}bilder-${form}/`; rmSync(TMP, { recursive: true, force: true }); mkdirSync(TMP, { recursive: true }); mkdirSync(OUT + 'web/', { recursive: true });
-const DIRS = { '/f/': ROOT + 'website/src/assets/fonts/', '/i/': IMG, '/p/': PHOTOS, '/s/': ROOT + 'marketing/screenshots/', '/e/': ROOT + 'marketing/vorstellung/ebenen/' };
+const CLIPS = TMP + 'clips/', DIRS = { '/f/': ROOT + 'website/src/assets/fonts/', '/i/': IMG, '/p/': PHOTOS, '/s/': ROOT + 'marketing/screenshots/', '/e/': ROOT + 'marketing/vorstellung/ebenen/', '/c/': CLIPS };
+// Filmszenen in Einzelbilder zerlegen
+for (const f of readdirSync(ROOT + 'marketing/vorstellung/clips/').filter(x => x.endsWith('.mp4'))) { const d = CLIPS + f.slice(0, -4) + '/'; mkdirSync(d, { recursive: true }); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', ROOT + 'marketing/vorstellung/clips/' + f, '-q:v', '2', d + '%03d.jpg']); }
 const srv = createServer((q, r) => { const u = q.url, k = u.slice(0, 3); try { r.end(readFileSync(DIRS[k] ? DIRS[k] + u.slice(3) : ROOT + 'marketing/vorstellung/film.html')); } catch { console.error('fehlt:', u); r.writeHead(404).end(); } }).listen(0);
 const url = `http://localhost:${srv.address().port}/`, br = await chromium.launch();
 const open = async () => { const p = await br.newPage({ viewport: { width, height } }); await p.goto(url, { waitUntil: 'networkidle' }); await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())])); return p; };
