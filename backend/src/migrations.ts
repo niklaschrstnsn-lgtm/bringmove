@@ -913,6 +913,19 @@ export const MIGRATIONS: Migration[] = [
       db.exec('CREATE INDEX business_ads_place ON business_ads(place, status)'); db.exec('CREATE INDEX business_ads_owner ON business_ads(owner_id)');
     },
   },
+  {
+    // „Weniger davon“ in der Liste „In deiner Nähe“ (nearby.ts)
+    id: '2026-12-25-07-nearby',
+    up(db) { db.exec('CREATE TABLE nearby_hidden (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, key))'); },
+  },
+  {
+    // Was dem Team schon per E-Mail gemeldet wurde (teamnews.ts). Bestehende offene Fälle gelten als bekannt, damit es beim Update keine Sammel-Mail gibt
+    id: '2026-12-25-08-team-news',
+    up(db) {
+      db.exec('CREATE TABLE team_news (ref TEXT PRIMARY KEY, created_at INTEGER NOT NULL)');
+      db.exec(`INSERT INTO team_news (ref, created_at) SELECT 'r:' || id, 0 FROM reports WHERE status = 'open' UNION ALL SELECT 'i:' || id, 0 FROM items WHERE status = 'review'`);
+    },
+  },
 ];
 
 export function runMigrations(db: Db) {

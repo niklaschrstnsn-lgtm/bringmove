@@ -23,6 +23,7 @@ konto.mails.push(
   ['Konsole: Passwort zurücksetzen', renderMail(templates.staffPasswordReset('Lea', 'beispiel-token'))],
   ['Konsole: Passwort geändert', renderMail(templates.staffPasswordChanged('Lea'))],
   ['Konsole: Support-Chat wartet', renderMail(templates.staffHandover('Lea', 'Schaden oder Problem bei der Übergabe', false))],
+  ['Konsole: Etwas zu prüfen', renderMail(templates.teamNews('Lea', ['2 neue Meldungen', '1 Inserat in Prüfung'], false))],
   ['Konsole: Neue Anmeldung', renderMail(templates.staffLoginNotice('Lea', 'Passwort und Code aus der Authenticator-App', 'Chrome auf Android'))],
 );
 // Ereignis-Mails mit Beispiel-Auftrag (ohne Datenbank: Details werden direkt gesetzt)

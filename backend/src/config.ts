@@ -50,6 +50,8 @@ export const config = {
   groups: env.GROUPS === 'on' || (env.NODE_ENV !== 'production' && env.GROUPS !== 'off'),
   /** Marktplatz (market.ts). Im Live-Betrieb aus, bis der Inhaber ihn in der Konsole einschaltet (switches.ts) oder MARKET=on gesetzt ist */
   market: env.MARKET === 'on' || (env.NODE_ENV !== 'production' && env.MARKET !== 'off'),
+  /** „In deiner Nähe“ (nearby.ts). Im Live-Betrieb aus, bis der Inhaber es in der Konsole einschaltet oder NEARBY=on gesetzt ist */
+  nearby: env.NEARBY === 'on' || (env.NODE_ENV !== 'production' && env.NEARBY !== 'off'),
   /** Anzeigen von Geschäften (bizads.ts). Im Live-Betrieb aus, bis der Inhaber sie in der Konsole einschaltet oder ADS=on gesetzt ist */
   ads: env.ADS === 'on' || (env.NODE_ENV !== 'production' && env.ADS !== 'off'),
   /** Preise der Anzeigen für 7 Tage in Cent, auf dem Server änderbar: erst Startseite klein, mittel, groß, dann Community klein, mittel, groß.

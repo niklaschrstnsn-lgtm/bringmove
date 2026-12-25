@@ -426,6 +426,13 @@ export function registerLocalRoutes(app: FastifyInstance) {
   });
 }
 
+/** Neue Geschäfte für „In deiner Nähe“ (nearby.ts). Es zählt, wann die Seite angelegt wurde: Neu veröffentlichen bringt nicht wieder nach oben */
+export function newSites(uid: string, since: number) {
+  if (!localFor(uid)) return [];
+  return all('SELECT * FROM local_sites WHERE live IS NOT NULL AND created_at > ? AND owner_id != ? ORDER BY created_at DESC LIMIT 100', since, uid).filter(s => visible(s) && (config.dev || !s.test)).map(s => {
+    const c = cardOf(s), d = JSON.parse(s.live) as Doc; return { id: s.id as string, owner: s.owner_id as string, slug: s.slug as string, name: c.name, text: c.tagline, image: c.image ?? c.logo ?? null, branch: c.branch, city: d.contact.city, zip: d.contact.zip, at: s.created_at as number, following: follows(s.id, uid) };
+  });
+}
 /** Freigegebene und sichtbare Seite eines Geschäfts, für Anzeigen (bizads.ts) */
 export function siteCardOf(uid: string) {
   const s = own(uid); if (!s || !visible(s)) return null;
