@@ -300,7 +300,7 @@ a.feed .txt { overflow-wrap: anywhere; }
   table[data-ready=list] tr.click { padding-right: 38px; }
   tr.click:hover td { background: none; }
   table[data-ready=list] td { position: relative; display: block; padding: 3px 0 3px 116px; border: 0; font-size: 15px; overflow-wrap: anywhere; }
-  table[data-ready=list] td::before { content: attr(data-label); position: absolute; left: 0; top: 3px; width: 108px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+  table[data-ready=list] td::before { content: attr(data-label); font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif; position: absolute; left: 0; top: 3px; width: 108px; color: var(--muted); font-size: 14px; line-height: 1.4; }
   table[data-ready=list] td.long { min-height: 44px; }
   table[data-ready=list] td:first-child, table[data-ready=list] td:not([data-label]) { padding-left: 0; }
   table[data-ready=list] td:first-child { font-size: 16px; }
@@ -331,6 +331,10 @@ a.feed .txt { overflow-wrap: anywhere; }
   table.t-orders td:nth-child(6) { margin-top: 4px; }
 
   /* Unterhaltungen */
+  .card > .row.between:has(> button:last-child:nth-child(2)) { flex-wrap: nowrap; align-items: flex-start; }
+  .card > .row.between > :first-child { min-width: 0; }
+  .card > .row.between > button { flex: none; }
+  main > .row.between { margin-bottom: 12px; }
   .chat-list > a { position: relative; margin: 0 -16px; padding: 11px 38px 11px 16px !important; border-top: .5px solid var(--line); border-bottom: 0 !important; }
   .chat { max-height: none; padding: 4px 0; }
   .msg { max-width: 80%; padding: 9px 14px; border-radius: 18px; font-size: 16px; }
