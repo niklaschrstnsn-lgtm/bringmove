@@ -57,7 +57,7 @@ stehen in `docs/texte/VERTRAG_UND_EIGENVERANTWORTUNG.md`.
    insbesondere ggf. erforderliche **Gewerbeanmeldung**, **Versteuerung** ihrer Einnahmen, erforderliche
    **Erlaubnisse/Lizenzen** (z. B. Güterkraftverkehr ab 3,5 t zulässiger Gesamtmasse) und **passenden Versicherungsschutz**.
 2. Bei der Anmeldung geben Kuriere ihren Status an (Stand App, 21.12.2026):
-   - **Privat / Gelegentliche Mitnahme:** nur mit dem Auto auf eigenen Wegen, gegen eine Beteiligung an den Fahrtkosten.
+   - **Privat / Gelegentliche Mitnahme:** nur mit dem Auto auf eigenen Wegen, gegen eine Beteiligung an den Fahrtkosten. **[OFFEN, 25.12.2026: Die App erlaubt privat jetzt auch Rad, Lastenrad und zu Fuß, bis 250 € im Kalenderjahr. Anwaltlich prüfen und Text anpassen.]**
      Die App zeigt dazu einen unverbindlichen Richtwert.
    - **Gewerblich / Kleingewerbe:** regelmäßige Lieferungen mit Gewinnabsicht, zu Fuß, mit Rad, Lastenrad oder Auto.
      Der Gewerbenachweis wird geprüft.

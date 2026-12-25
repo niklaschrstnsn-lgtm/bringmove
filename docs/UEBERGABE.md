@@ -35,7 +35,7 @@ Diese Datei ist für eine **neue Sitzung, auch aus einem anderen Claude-Konto**.
 ## 3. Was in der neuen App und Website fertig ist
 - **App:** neues Logo und Farben, Gäste-Start mit Videos, Registrierung, Startseiten Kunde und Kurier, Hilfe, Google-/Apple-Anmeldung (braucht noch Zugänge, H-22), Marktplatz nur „Bald verfügbar“.
 - **Zahlung:** Kunde zahlt Lieferpreis + 2,99 € beim Buchen über BringMove, 8 % Provision vom Lieferpreis, Freigabe nach dem Übergabe-PIN, Trinkgeld 100 % an den Kurier, Storno vor der Abholung mit voller Erstattung. Mollie Connect ist nur vorbereitet.
-- **Kuriere:** „Privat / gelegentliche Mitnahme“ nur mit dem Auto, sonst gewerblich. Pflicht-Bestätigungen mit Protokoll, Prüfstand, Jahressummen für PStTG, Hinweise in Stufen, Melden mit Ampel, Abo nur als Struktur.
+- **Kuriere:** „Privat ohne Gewerbe“ gelegentlich bis 250 € im Kalenderjahr mit jeder Transportart (seit 25.12.2026 auch Rad und zu Fuß), sonst gewerblich. Pflicht-Bestätigungen mit Protokoll, Prüfstand, Jahressummen für PStTG, Hinweise in Stufen, Melden mit Ampel, Abo nur als Struktur.
 - **Live-Standort:** freiwillig, je Auftrag, nur unterwegs, gerundet, ohne Verlauf. Neue Aufträge offline nur nach Einschalten.
 - **Website:** neuer Stand ohne Marktplatz, Start in Darmstadt, Warteliste bundesweit.
 - Einzelheiten zu jedem Punkt: `CLAUDE.md` („Eine Zahlungswahrheit“, „Live-Standort“, „Website auf aktuellem Stand“).

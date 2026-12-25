@@ -21,7 +21,7 @@ test('Transportarten: Fahrrad-Fahrer ohne Führerschein, nur passende Aufträge,
 
   // Fahrer nur mit Fahrrad: kein Führerschein-, kein Fahrzeug-Schritt
   await register(page, 'driver', { first: 'Rita', last: 'Rad', email: fahrer, phone: '0151 33334444' });
-  await onboardDriver(page, 'later', ['Fahrrad']); // Rad: immer gewerblich, keine private Kostenteilung
+  await onboardDriver(page, 'none', ['Fahrrad']); // privat ohne Gewerbe geht mit jeder Transportart
   await goOnline(page);
   await expect(page.getByText('Schlüsselbund', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('Kleiderschrank Eiche', { exact: true })).toHaveCount(0);
