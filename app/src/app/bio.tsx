@@ -12,9 +12,9 @@ const MAX = 400;
 export default function Bio() {
   const me = useMe();
   const [v, setV] = useState(me?.bio ?? '');
-  const { run, busy, error } = useAction();
+  const { run, done, busy, error } = useAction();
   const driver = me?.role === 'driver';
-  const save = async () => { if (await run(() => put('/me/bio', { bio: v }), { title: v.trim() ? 'Gespeichert' : 'Text entfernt' })) router.back(); };
+  const save = async () => { if (await run(() => put('/me/bio', { bio: v }), { title: v.trim() ? 'Gespeichert' : 'Text entfernt', tick: true })) router.back(); };
   return (
     <Screen header={<HeaderSub title="Über mich" />}>
       <T color={C.muted}>{driver
@@ -25,7 +25,7 @@ export default function Bio() {
       <T size={13} color={v.length >= MAX ? C.red : C.muted} style={{ textAlign: 'right' }}>{v.length} / {MAX}</T>
       <ErrorText>{error}</ErrorText>
       <Info tone="grey">Bitte keine Telefonnummern, E-Mail-Adressen oder Links – ihr schreibt euch in der App. Das schützt vor Betrug.</Info>
-      <Button label="Speichern" loading={busy} onPress={save} />
+      <Button label="Speichern" loading={busy} done={done} onPress={save} />
     </Screen>
   );
 }

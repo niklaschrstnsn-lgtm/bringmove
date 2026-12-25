@@ -20,7 +20,7 @@ export default function AreaScreen() {
 }
 
 function AreaForm({ a }: { a: AreaInfo }) {
-  const { run, busy } = useAction();
+  const { run, done, busy } = useAction();
   const [zip, setZip] = useState(a.baseZip ?? '');
   const [radius, setRadius] = useState(a.radiusKm);
   const [offline, setOffline] = useState(a.notifyOffline);
@@ -28,10 +28,10 @@ function AreaForm({ a }: { a: AreaInfo }) {
   const ok = zipOk(zip) && !!place.data?.known;
   const invalid = !!zip && !ok;
   const save = async () => {
-    if (await run(() => patch('/driver/area', { baseZip: zip || null, radiusKm: radius, notifyOffline: offline }), { title: 'Einsatzgebiet gespeichert', text: zip ? `Aufträge bis ${radius} km um ${place.data?.name ?? zip}.` : `Aufträge im Umkreis von ${radius} km.` })) router.back();
+    if (await run(() => patch('/driver/area', { baseZip: zip || null, radiusKm: radius, notifyOffline: offline }), { title: 'Einsatzgebiet gespeichert', text: zip ? `Aufträge bis ${radius} km um ${place.data?.name ?? zip}.` : `Aufträge im Umkreis von ${radius} km.`, tick: true })) router.back();
   };
   return (
-    <Screen header={<HeaderSub title="Einsatzgebiet" />} footer={<Button label="Speichern" loading={busy} disabled={invalid} onPress={save} />}>
+    <Screen header={<HeaderSub title="Einsatzgebiet" />} footer={<Button label="Speichern" loading={busy} done={done} disabled={invalid} onPress={save} />}>
       <View style={{ gap: 4 }}><T w="bold" size={22} color={C.navy}>Wo möchtest du fahren?</T><T size={16}>Du bekommst nur Aufträge, deren Abholung in deinem Umkreis liegt.</T></View>
       <ZipField label="Mein Standort (PLZ)" icon="pin" value={zip} onChange={setZip} mode="any" source="driver" />
       {!zip ? <View style={{ gap: 2 }}>

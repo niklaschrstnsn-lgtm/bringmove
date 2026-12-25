@@ -57,7 +57,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
   const [draftId, setDraftId] = useState(draft?.id);
   const [savingDraft, setSavingDraft] = useState(false);
   const meta = useMarketMeta();
-  const { run, busy, error } = useAction();
+  const { run, done, busy, error } = useAction();
   const home = me?.homeAddress?.zip;
   const [f, setF] = useState<Form>(() => item
     ? { kind: item.kind, title: item.title, description: item.description ?? '', category: item.category, condition: item.condition, priceType: item.priceType,
@@ -128,7 +128,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
       quantity: qty, trade: f.trade, weight: f.weight || null, attrs };
     if (!item || photosChanged) body.imageIds = photos.map(p => p.id).filter(Boolean);
     if (!item && draftId) body.draftId = draftId;
-    const r = await run(() => item ? patch<MarketItem>(`/market/items/${item.id}`, body) : post<MarketItem>('/market/items', body));
+    const r = await run(() => item ? patch<MarketItem>(`/market/items/${item.id}`, body) : post<MarketItem>('/market/items', body), { tick: true });
     if (!r) return;
     if (!item && draftId) void qc.invalidateQueries({ queryKey: ['market-drafts'] });
     showToast(r.status === 'review'
@@ -157,7 +157,7 @@ function SellForm({ item, draft, startKind }: { item?: MarketItem; draft?: Marke
 
   return (
     <Screen header={<HeaderSub title={item ? 'Inserat bearbeiten' : wanted ? 'Gesuch aufgeben' : 'Artikel verkaufen'} />}
-      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} onPress={save} />
+      footer={<View style={{ gap: 6 }}>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<Button label={item ? 'Speichern' : 'Veröffentlichen'} disabled={missing.length > 0 || uploading > 0} loading={busy} done={done} onPress={save} />
         {!item && <Button kind="outline" label="Als Entwurf speichern" disabled={uploading > 0 || busy} loading={savingDraft} onPress={saveDraft} />}</View>}>
       <Segmented options={[{ value: 'offer' as const, label: 'Ich biete' }, { value: 'wanted' as const, label: 'Ich suche' }]} value={f.kind} onChange={v => setF(x => ({ ...x, kind: v, priceType: v === 'wanted' && x.priceType === 'free' ? 'negotiable' : x.priceType }))} />
       {wanted && <T size={13} color={C.muted}>Ein Gesuch zeigt anderen, was du suchst. Wer den Artikel hat, schreibt dir eine Nachricht. Foto und Budget sind freiwillig.</T>}

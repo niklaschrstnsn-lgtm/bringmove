@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Chip, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { Button, Chip, CopyBtn, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, Row, Screen, Sheet, T, Toggle } from '@/components/ui';
 import { ServerIcon } from '@/components/Icon';
 import { LocalPreview } from '@/components/LocalPreview';
 import { MissingList, PublishSheet } from '@/components/LocalPublish';
@@ -82,7 +82,6 @@ function Dashboard({ d }: { d: LocalMine }) {
   const s = d.site!, x = s.draft, st = STATUS[s.status], { run, busy, error } = useAction(), { showToast } = useSession(), [ask, setAsk] = useState(false), [kill, setKill] = useState(false);
   const pause = async (on: boolean) => { const r = await run(() => post<LocalMine>('/local/mine/pause', { paused: !on }), { title: on ? 'Deine Seite ist wieder online' : 'Deine Seite macht Pause' }); if (r) setLocal(r); };
   const remove = async () => { const r = await run(() => del<LocalMine>('/local/mine'), { title: 'Webseite gelöscht' }); if (r) { setKill(false); setLocal(r); } };
-  const copy = async () => { try { await (globalThis as any).navigator.clipboard.writeText(s.url); showToast({ title: 'Adresse kopiert' }); } catch { showToast({ title: s.url! }); } };
   const look = () => s.online && !isDemo() ? void Linking.openURL(s.url!) : router.push('/local/view' as any), lines = hoursLines(x.hours).filter(l => l.time !== 'Geschlossen');
   const page = <>
     {s.test && <Info icon="info" plain>Testseite: Das Geschäft und alle Angaben sind frei erfunden. Probier alles aus.</Info>}
@@ -90,7 +89,7 @@ function Dashboard({ d }: { d: LocalMine }) {
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><T w="bold" size={20} color={C.navy}>{x.name}</T><Chip dot label={st.label} tone={st.tone} /></View>
       <T color={C.muted}>{s.test && s.status === 'live' ? 'So sieht es aus, wenn deine Seite online ist. Die Testseite selbst erscheint nicht bei Google.' : st.text}</T>{s.reason ? <T color={C.red}>{s.reason}</T> : null}
-      {s.url && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}><T size={14} color={C.navySoft} selectable>{isDemo() ? s.url.replace('demo:', 'bringmove.de') : s.url.replace(/^https?:\/\//, '')}</T>{!isDemo() && <LinkBtn size={14} icon="copy" label="Kopieren" onPress={() => void copy()} />}</View>}
+      {s.url && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}><T size={14} color={C.navySoft} selectable>{isDemo() ? s.url.replace('demo:', 'bringmove.de') : s.url.replace(/^https?:\/\//, '')}</T>{!isDemo() && <CopyBtn size={14} text={s.url} what="Adresse" onFail={() => showToast({ title: s.url! })} />}</View>}
     </View>
     <View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Button label="Bearbeiten" icon="pencil" onPress={() => edit()} /></View><View style={{ flex: 1 }}><Button label="Ansehen" kind="outline" icon="eye" onPress={look} /></View></View>
   </>, todo = <>

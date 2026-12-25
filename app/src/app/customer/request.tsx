@@ -15,7 +15,7 @@ import { C, R, easy } from '@/lib/theme';
 import { useSession, refreshAll, MAX_DRAFTS, type SavedDraft } from '@/lib/session';
 import { ApiError, type BusinessOwn, type Listing, type MarketItem, type Order, type Purchase } from '@/lib/api';
 import type { Shop } from '@/lib/shops';
-import { pickAndUpload } from '@/lib/hooks';
+import { pickAndUpload, tick } from '@/lib/hooks';
 import { ModeLine, type Mode } from '@/components/Modes';
 import { expressOpenNow, expressUntil, expressOffersUntil, EXPRESS_HINT } from '@/components/Express';
 import { VehicleNeedPicker, effectiveNeed, NEED_LABEL } from '@/components/VehicleNeed';
@@ -189,7 +189,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   const [showErr, setShowErr] = useState(false);
   const [errorTick, setErrorTick] = useState(0); // jedes „Weiter“ mit Fehler springt zum ersten fehlerhaften Feld
   const [netErr, setNetErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [done, setDone] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [photoInfo, setPhotoInfo] = useState(false);
   const [consent, setConsent] = useState(false), { width } = useWindowDimensions();
@@ -298,6 +298,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
       const o = await publishDraft(r, listing ? { withdrawalConsent: consent } : {});
       if (saved) await dropDraft(saved.id); else await saveDraft(null);
       await refreshAll();
+      setDone(true); await tick(); // Haken im Knopf, dann weiter
       if (purchase) {
         showToast({ title: 'Transport angefragt', text: 'Der Verkäufer ist informiert. Kuriere in der Nähe machen dir Angebote.' });
         router.back();
@@ -310,7 +311,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) setNetErr(e.message);
       else { const msg = e instanceof ApiError ? e.message : 'Etwas ist schiefgelaufen.'; showToast({ title: msg }); }
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setDone(false); }
   }
   const back = () => { if (step > 1) { setStep(step - 1); setShowErr(false); setNetErr(null); } else router.back(); };
 
@@ -331,7 +332,7 @@ function Wizard({ edit, step0, saved, from, listing, item, purchase, ad, title, 
   return (
     <Screen key={step} errorTick={errorTick} header={<HeaderSub title={edit ? 'Anfrage bearbeiten' : 'Transport anfragen'} sub={`Schritt ${step} von 4`} onBack={back} right={<Pressable accessibilityRole="button" onPress={() => setDiscard(true)} hitSlop={10} accessibilityLabel="Abbrechen"><Icon name="home" size={24} /></Pressable>} />}
       footer={<>{step === 4 && listing && !!token && <WithdrawalCheck on={consent} onChange={setConsent} />}
-        <Button label={label} onPress={next} loading={busy} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
+        <Button label={label} onPress={next} loading={busy} done={done} arrow={step < 4 && !netErr} disabled={step === 4 && !!listing && (tooMuch || (!!token && !consent))} /></>}>
       {Stepper}
       {directBanner}
       {purchase && <Soft style={{ gap: 4 }}><T w="bold" color={C.navy}>Transport für deinen Kauf</T><T size={14}>„{purchase.item.title}“ von {purchase.other?.name}. Abholadresse und Verkäufer-Handynummer kommen direkt aus dem Kauf – du musst nichts abtippen. Den Abholcode bekommt der Verkäufer per SMS.</T></Soft>}

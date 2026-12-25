@@ -77,6 +77,7 @@ test('Community: Beitrag in der Nähe, privat schreiben, Foto, gelesen, blockier
 
   // Emil ist in keiner Gruppe, sieht den Beitrag in der Nähe und schreibt privat. Mindestalter einmal bestätigen
   await register(page, 'customer', { first: 'Emil', last: 'Roth', email: emil }); await community(page); await tab(page, 'Verschenken').click(); await see(page, 'Schreibtisch zu verschenken'); await shot(page, 'verschenken');
+  await expect(btn(page, 'Beitrag schreiben')).toBeVisible(); await page.waitForTimeout(500); // Seitenwechsel abwarten: Die Community darunter hat denselben Ort-Knopf
   await btn(page, 'Ort: Darmstadt und Umgebung').click(); await btn(page, 'Griesheim').click(); await see(page, 'Nichts aus Griesheim'); await btn(page, 'Alle Orte ansehen').click(); await see(page, 'Schreibtisch zu verschenken');
   await btn(page, 'Nachricht an Dora H. schreiben').click(); await expect(btn(page, 'Weiter')).toBeDisabled(); await page.getByRole('checkbox', { name: /mindestens 18 Jahre/ }).filter({ visible: true }).click(); await btn(page, 'Weiter').click();
   const field = page.getByPlaceholder('Nachricht schreiben …').filter({ visible: true }), send = async (t: string) => { await field.fill(t); await btn(page, 'Senden').click(); };

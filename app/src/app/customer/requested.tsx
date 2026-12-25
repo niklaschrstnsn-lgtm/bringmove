@@ -1,11 +1,11 @@
 /* Erfolgsseite nach dem Veröffentlichen (Vorlage des Eigentümers, 23.12.2026). Davor läuft gut 3 Sekunden die Suchanimation (Searching.tsx). Zeigt nur, was wirklich passiert:
  * Die Nummer ist dieselbe wie später auf dem Beleg (backend/src/receipts.ts), erledigt ist nur der erste Schritt. */
 import { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Icon, Screen, T } from '@/components/ui';
+import { Button, CopyBtn, Icon, Screen, T } from '@/components/ui';
 import { reachText, SearchIntro } from '@/components/Searching';
 import { PushCard } from '@/components/PushCard';
 import { C, R } from '@/lib/theme';
@@ -20,10 +20,6 @@ export default function Requested() {
   const { showToast } = useSession();
   const o = useQuery({ queryKey: ['order', id], queryFn: () => get<Order>(`/orders/${id}`), enabled: !!id });
   const number = o.data ? `BM-${new Date(o.data.createdAt).getFullYear()}-${id.replace(/^o_/, '').slice(0, 8).toUpperCase()}` : '…';
-  const copy = async () => {
-    try { await (globalThis as any).navigator.clipboard.writeText(number); showToast({ title: 'Auftragsnummer kopiert' }); }
-    catch { showToast({ title: 'Kopieren nicht möglich', text: `Deine Auftragsnummer: ${number}` }); }
-  };
   if (searching) return <Screen><SearchIntro n={notified} onDone={() => setSearching(false)} /></Screen>;
   const steps = [reachText(notified), ...STEPS];
   return (
@@ -35,7 +31,7 @@ export default function Requested() {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.lineStrong, borderRadius: R.card, paddingLeft: 14, paddingVertical: 8 }}>
         <View style={{ flex: 1 }}><T size={13.5} color={C.muted}>Auftragsnummer</T><T w="bold" size={18} color={C.navy}>{number}</T></View>
-        <Pressable onPress={copy} disabled={!o.data} accessibilityRole="button" accessibilityLabel="Auftragsnummer kopieren" style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon name="copy" size={22} color={C.blue} /></Pressable>
+        <CopyBtn text={number} what="Auftragsnummer" disabled={!o.data} onFail={() => showToast({ title: 'Kopieren nicht möglich', text: `Deine Auftragsnummer: ${number}` })} />
       </View>
       <View style={{ paddingHorizontal: 10, paddingTop: 4 }}>{steps.map((s, i) => (
         <View key={s} style={{ flexDirection: 'row', gap: 14, minHeight: 42 }}>

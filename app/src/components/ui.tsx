@@ -11,7 +11,7 @@ import { Glyph, Icon, IconFill, type IconName } from './Icon';
 import { useMarketLive } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { DESK_W, useDesk } from '@/lib/desk';
-import { PulseDot, useSheetMotion } from './anim';
+import { PulseDot, useSheetMotion, Knob, Pop, Shake } from './anim';
 
 /* ---------- Text ---------- */
 type W = 'regular' | 'medium' | 'semibold' | 'bold' | 'extrabold';
@@ -130,8 +130,8 @@ export function HeaderTitle({ title, sub, right }: { title: string; sub?: string
 }
 
 /* ---------- Buttons ---------- */
-export function Button({ label, onPress, kind = 'primary', disabled, loading, arrow, icon, small, style }: {
-  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; arrow?: boolean; icon?: IconName; small?: boolean; style?: StyleProp<ViewStyle>;
+export function Button({ label, onPress, kind = 'primary', disabled, loading, done, arrow, icon, small, style }: {
+  label: string; onPress?: () => void; kind?: 'primary' | 'outline' | 'link' | 'danger' | 'grey'; disabled?: boolean; loading?: boolean; /** Geklappt: Der Ladekreis wird kurz zum Haken (useAction mit tick) */ done?: boolean; arrow?: boolean; icon?: IconName; small?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const { C, st, neo } = useKit();
   const off = disabled || kind === 'grey';
@@ -139,16 +139,25 @@ export function Button({ label, onPress, kind = 'primary', disabled, loading, ar
   const bg = off ? (neo && kind !== 'grey' ? '#AFC0EE' : C.grey) : kind === 'primary' ? C.blue : kind === 'danger' ? C.red : kind === 'outline' ? (neo ? C.soft : '#fff') : 'transparent';
   const fg = off ? '#fff' : kind === 'outline' ? (neo ? C.blue : C.navy) : kind === 'link' ? C.blue : '#fff';
   return (
-    <Pressable disabled={off || loading} onPress={onPress} accessibilityRole="button" accessibilityState={{ disabled: !!off }}
+    <Pressable disabled={off || loading || done} onPress={onPress} accessibilityRole="button" accessibilityLabel={done ? 'Erledigt' : undefined} accessibilityState={{ disabled: !!off }}
       style={({ pressed }) => [st.btn, small && { minHeight: 42, paddingVertical: 8, ...(neo ? { borderRadius: 13 } : {}) }, { backgroundColor: pressed && kind === 'primary' ? C.blueDark : bg },
         kind === 'outline' && !off && (neo ? pressed && { opacity: 0.8 } : { borderWidth: 1, borderColor: C.lineStrong }), kind === 'link' && { minHeight: 40 }, style]}>
-      {loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
+      {done ? <Pop on start><Icon name="check" size={24} color={fg} strokeWidth={3} /></Pop> : loading ? <ActivityIndicator color={fg} /> : <>{icon && <Icon name={icon} size={20} color={fg} />}<T w="semibold" size={small ? 15 : 16} color={fg} center>{label}</T>{arrow && <Icon name="arrow" size={20} color={fg} />}</>}
     </Pressable>
   );
 }
 export function LinkBtn({ label, onPress, color: own, size = 16, icon }: { label: string; onPress: () => void; color?: string; size?: number; icon?: IconName }) {
   const kit = useKit(), color = own ?? kit.C.blue;
   return <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={say(label)} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, minHeight: 44 }}>{icon && <Icon name={icon} size={20} color={color} />}<T w="semibold" size={size} color={color}>{label}</T></Pressable>;
+}
+
+/** Kopieren mit Rückmeldung am Knopf selbst: zwei Sekunden „Kopiert“ mit Haken, dann wieder normal. Geht es nicht, zeigt onFail den Text */
+export function CopyBtn({ text, label = 'Kopieren', what, onFail, size = 14.5, disabled }: { text: string; label?: string; /** für Vorlesehilfen, z. B. „Auftragsnummer“ */ what: string; onFail: () => void; size?: number; disabled?: boolean }) {
+  const { C } = useKit(), [ok, setOk] = useState(false);
+  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 2000); return () => clearTimeout(t); }, [ok]);
+  const copy = async () => { try { await (globalThis as any).navigator.clipboard.writeText(text); setOk(true); } catch { onFail(); } };
+  return <Pressable onPress={() => void copy()} disabled={disabled} hitSlop={6} accessibilityRole="button" accessibilityLabel={ok ? `${what} kopiert` : `${what} kopieren`} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 8 }}>
+    {ok ? <Pop on start><Icon name="check" size={20} color={C.green} strokeWidth={2.6} /></Pop> : <Icon name="copy" size={20} color={C.blue} />}<T w="semibold" size={size} color={ok ? C.green : C.blue}>{ok ? 'Kopiert' : label}</T></Pressable>;
 }
 
 /* ---------- Karten & Hinweise ---------- */
@@ -267,7 +276,7 @@ export function Lines({ children }: { children: ReactNode }) {
 export function Toggle({ value, onChange, locked, label }: { value: boolean; onChange?: (v: boolean) => void; locked?: boolean; label?: string }) {
   const { C, st } = useKit();
   return <Pressable disabled={locked} onPress={() => onChange?.(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={say(label)}
-    style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><View style={[st.knob, value && { left: 23 }]} /></Pressable>;
+    style={[st.toggle, value && { backgroundColor: C.blue }, locked && { backgroundColor: '#BFC6D4' }]}><Knob on={value} style={st.knob} /></Pressable>;
 }
 export function Empty({ icon = 'box', title, text, children }: { icon?: IconName; title: string; text: string; children?: ReactNode }) {
   return <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 12 }}><Icon name={icon} size={44} color="#3C4D80" /><T w="bold" size={18} color={C.navy} center>{title}</T><T color={C.muted} center>{text}</T>{children}</View>;
@@ -379,13 +388,13 @@ export function CodeInput({ value, onChange, error, length = 6 }: { value: strin
   const { C, st } = useKit();
   const ref = useRef<any>(null);
   return (
-    <Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
+    <Shake on={!!error}><Pressable onPress={() => ref.current?.focus()} style={{ flexDirection: 'row', gap: 8 }}>
       {Array.from({ length }).map((_, i) => (
         <View key={i} style={[st.codeBox, value.length === i && { borderColor: C.blue }, error && { borderColor: C.red }]}><T w="bold" size={24} color={C.navy}>{value[i] ?? ''}</T></View>
       ))}
       <TextInput ref={ref} value={value} onChangeText={t => onChange(t.replace(/\D/g, '').slice(0, length))} keyboardType="number-pad" maxLength={length} autoComplete="one-time-code" textContentType="oneTimeCode"
         style={{ position: 'absolute', inset: 0, opacity: 0.01, color: 'transparent' } as any} accessibilityLabel={`${length}-stelliger Code`} />
-    </Pressable>
+    </Pressable></Shake>
   );
 }
 export function CodeShow({ code }: { code: string }) {
