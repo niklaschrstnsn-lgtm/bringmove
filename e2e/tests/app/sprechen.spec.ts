@@ -113,7 +113,8 @@ test('Sprechen: ohne Mikrofon dasselbe Gespräch mit Tippen, 320 px ohne Überla
   await btn(page, 'Sprache').click(); await btn(page, 'Gespräch beginnen').click(); await expect(seen(page, 'Tippen und antworten').last()).toBeVisible();
   await btn(page, 'Jetzt antworten').click(); await expect(seen(page, /Das Mikrofon ist nicht freigegeben/).last()).toBeVisible();
   await page.getByLabel('Oder hier schreiben').filter({ visible: true }).last().fill('Sofa'); await btn(page, 'Antwort senden').click(); await asked(page, /Sofa\. Stimmt das/);
-  await btn(page, 'Ja').click(); await asked(page, /^Wie groß ist es/); await btn(page, 'Eine Frage zurück').click(); await asked(page, /Sofa\. Stimmt das/);
+  const ruhig = () => expect(seen(page, /Das Mikrofon ist nicht freigegeben/).last()).toBeVisible(); // der Hinweis kommt nach dem Vorlesen und schiebt die Knöpfe nach unten
+  await ruhig(); await btn(page, 'Ja').click(); await asked(page, /^Wie groß ist es/); await ruhig(); await btn(page, 'Eine Frage zurück').click(); await asked(page, /Sofa\. Stimmt das/);
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => `${e.tagName} ${Math.round(e.getBoundingClientRect().right)} ${(e.textContent ?? '').slice(0, 40)}`).slice(0, 8));
   await expect.poll(wide).toEqual([]); // die Startanimation mit dem Logo darf vorher fertig werden
   await shot(page, '57-sprechen-320');
