@@ -436,12 +436,12 @@
       const hoPill = h => pill(`${h.priority === 'urgent' ? 'Dringend' : h.priority === 'high' ? 'Wichtig' : 'Vom Assistenten'}: ${h.topicLabel}`, h.priority === 'urgent' ? 'red' : h.priority === 'high' ? 'orange' : 'blue');
       const list = await api('GET', '/staff/chats');
       const side = el('div', { class: 'card' }, el('h2', {}, 'Unterhaltungen'), list.length ? list.map(c => el('a', { href: '#/chats/' + c.userId, style: 'display:block;padding:8px 0;border-bottom:1px solid var(--line);color:inherit' },
-        el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : pill('beantwortet', 'green')),
+        el('div', { class: 'row between' }, el('strong', {}, c.name), c.waiting ? pill('wartet', c.unread ? 'red' : 'orange') : c.byBot ? pill('vom Assistenten beantwortet') : pill('beantwortet', 'green')),
         c.handover ? el('div', { style: 'margin:3px 0' }, hoPill(c.handover)) : null, c.businessShop ? el('div', { style: 'margin:3px 0' }, pill('Laden mit Business', 'blue')) : null,
         el('div', { class: 'muted small' }, `${ROLE[c.role] || ''} · ${fmt(c.last.at)}`), el('div', { class: 'small' }, (c.last.fromUser ? '' : 'Du: ') + c.last.body))) : empty('Noch keine Nachrichten.'));
       if (!uid) return [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' }, side, el('div', { class: 'card muted' }, 'Wähle links eine Unterhaltung.'))];
       const t = await api('GET', '/staff/chats/' + encodeURIComponent(uid));
-      const box = el('div', { class: 'chat' }, t.messages.map(m => el('div', { class: 'msg ' + (m.fromUser ? 'user' : 'support') }, m.body, el('span', { class: 't' }, fmt(m.at)))));
+      const box = el('div', { class: 'chat' }, t.messages.map(m => el('div', { class: 'msg ' + (m.fromUser ? 'user' : 'support') }, m.body, el('span', { class: 't' }, (m.bot ? 'Assistent · ' : '') + fmt(m.at)))));
       const input = el('textarea', { placeholder: 'Antwort an ' + t.user.name, 'aria-label': 'Antwort', maxlength: 1000 });
       const picker = can('chats.write') ? await snippetPicker(input, t.user.name.split(' ')[0]) : null;
       const view = [el('h1', {}, 'Support-Chat'), el('div', { class: 'cols' },

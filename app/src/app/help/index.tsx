@@ -29,7 +29,7 @@ export default function Help() {
         <HelpCard art="kunde" title="Ich bin Kunde" text="Antworten und Hilfe für unsere Kunden." onPress={() => router.push('/help/kunde')} />
         <HelpCard art="kurier" title="Ich bin Kurier" text="Informationen und Support für unsere Kuriere." onPress={() => router.push('/help/kurier')} />
         <HelpCard art="fragen" title="Häufige Fragen" text="Die wichtigsten Fragen auf einen Blick." onPress={() => router.push('/help/faq')} />
-        <HelpCard art="kontakt" title="Kontakt aufnehmen" text="Sofort-Antwort vom Assistenten, Chat mit einem Mitarbeiter oder Nachricht mit Foto." onPress={() => router.push('/help/kontakt')} />
+        <HelpCard art="kontakt" title="Kontakt aufnehmen" text="Sofort-Antwort im Support-Chat, Gespräch mit einem Mitarbeiter oder Nachricht mit Foto." onPress={() => router.push('/help/kontakt')} />
         <HelpCard art="sicherheit" title="Sicherheit & Vertrauen" text="Alles rund um Sicherheit, Prüfungen und Datenschutz." onPress={() => router.push('/help/thema/sicherheit')} />
       </>}
 

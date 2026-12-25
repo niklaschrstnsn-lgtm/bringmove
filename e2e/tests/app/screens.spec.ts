@@ -64,6 +64,7 @@ test('Kunde: Profil, Datenauskunft, Hilfe, Benachrichtigungen, Support-Chat, Anf
   await page.getByPlaceholder('Nachricht schreiben …').filter({ visible: true }).fill('Hallo, kurze Frage');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Hallo, kurze Frage').filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(/Wobei kann ich dir helfen\?/).filter({ visible: true })).toBeVisible(); // der Assistent antwortet sofort
   await back(page);
 
   // Offene Anfrage ohne Angebote zurückziehen – von der Übersicht aus (Nachrichten erneut antippen)

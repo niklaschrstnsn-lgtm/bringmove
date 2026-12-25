@@ -235,6 +235,14 @@ export const templates = {
     button: { label: 'Das war ich nicht – Passwort ändern', url: consoleUrl('#/passwort-vergessen') },
     after: ['Diese Hinweis-Mail kommt nach jeder Anmeldung in der Konsole. Warst du es selbst, musst du nichts tun.'],
   }),
+  staffHandover: (name: string, topic: string, urgent: boolean): Mail => ({
+    subject: urgent ? 'Dringend: Jemand wartet im Support-Chat' : 'Jemand wartet im Support-Chat',
+    name, heading: urgent ? 'Dringende Anfrage im Support-Chat' : 'Neue Anfrage im Support-Chat', kicker: 'Konsole · Support', tone: urgent ? 'red' : 'blue', icon: '!', help: false,
+    lines: ['Der Support-Assistent hat eine Unterhaltung an das Team übergeben. In der Konsole steht sie ganz oben.'],
+    details: [['Thema', topic], ['Wann', berlinTime()]],
+    button: { label: 'Support-Chat öffnen', url: consoleUrl('#/chats') },
+    after: ['Diese Mail kommt höchstens alle 15 Minuten, auch wenn mehrere Leute warten.'],
+  }),
   emailChangedNotice: (name: string, newEmail: string): Mail => ({
     subject: 'Deine E-Mail-Adresse wurde geändert',
     name, heading: 'Deine E-Mail-Adresse wurde geändert', kicker: 'Sicherheit', tone: 'orange', icon: '!',
