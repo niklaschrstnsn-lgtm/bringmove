@@ -562,6 +562,7 @@
       if (st === 'business') return marketBusinesses();
       if (st === 'shops') return marketShops();
       if (st === 'sites') return marketSites();
+      if (st === 'ads') return marketAds();
       if (st === 'groups') return marketGroups();
       if (st === 'promotions') return marketPromotions();
       const list = await api('GET', '/staff/market/items?status=' + st);
@@ -1115,12 +1116,12 @@
   }
 
   /** Neues Selfie neben Ausweis-Vorderseite (und dem vorherigen Selfie), mit Anmeldung geladen */
-  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'groups', 'promotions'];
+  const MARKET_TABS = ['review', 'reported', 'active', 'removed', 'all', 'disputes', 'purchases', 'users', 'orders', 'business', 'shops', 'sites', 'ads', 'groups', 'promotions'];
   /** Reiter der Marktplatz-Ansicht (Inserate, Käufe/Streitfälle, gemeldete Nutzer) */
   function marketTabs(st) {
     const tab = (val, label) => el('button', { class: st === val ? 'on' : null, 'aria-pressed': String(st === val), onclick: () => { if (location.hash === '#/market/' + val) render(); else location.hash = '#/market/' + val; } }, label);
     return el('div', { class: 'tabs' }, tab('review', 'In Prüfung'), tab('reported', 'Gemeldet'), tab('active', 'Aktiv'), tab('removed', 'Entfernt'), tab('all', 'Alle'),
-      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('groups', 'Gruppen'), tab('promotions', 'Werbung'));
+      el('span', { style: 'width:12px' }), tab('disputes', 'Streitfälle'), tab('purchases', 'Laufende Käufe'), tab('users', 'Gemeldete Nutzer'), tab('orders', 'Gemeldete Aufträge'), tab('business', 'Händler'), tab('shops', 'Läden'), tab('sites', 'Webseiten'), tab('ads', 'Anzeigen'), tab('groups', 'Gruppen'), tab('promotions', 'Werbung'));
   }
   const PST = { requested: ['angefragt', 'blue'], accepted: ['reserviert', 'orange'], paid: ['bezahlt', 'blue'], disputed: ['Problem gemeldet', 'red'], completed: ['abgeschlossen', 'green'], declined: ['abgelehnt', ''], cancelled: ['storniert', ''] };
   async function marketPurchases(st) {
@@ -1222,6 +1223,29 @@
     return [el('h1', {}, 'Marktplatz'), marketTabs('sites'),
       el('p', { class: 'muted small' }, 'Kostenlose Webseiten von Geschäften. Prüfe vor der Freigabe, ob es das Geschäft gibt und Name, Adresse und Impressum zusammenpassen. Texte und Bilder können Geschäfte danach ohne neue Prüfung ändern.'),
       waiting.length ? [el('h2', {}, `Wartet auf Prüfung (${waiting.length})`), waiting.map(card)] : null, rest.length ? [el('h2', {}, 'Veröffentlicht'), rest.map(card)] : null, list.length ? null : empty('Noch keine Webseiten eingereicht.')];
+  }
+  /* Bezahlte Anzeigen von Geschäften (backend/src/bizads.ts): prüfen, Geldeingang bestätigen, beenden */
+  async function marketAds() {
+    const d = await api('GET', '/staff/biz-ads'), ok = can('market.business');
+    const STATE = { review: ['prüfen', 'orange'], accepted: ['Zahlung offen', 'orange'], running: ['läuft', 'green'], ended: ['beendet', ''], rejected: ['abgelehnt', ''], cancelled: ['geschlossen', ''] };
+    const why = (text, go) => { const r = prompt(text); if (r && r.trim().length >= 5) act(() => go(r.trim()), 'Gespeichert'); else if (r) toast('Bitte einen Grund mit mindestens 5 Zeichen angeben.'); };
+    const send = (x, action, body) => api('POST', `/staff/biz-ads/${x.id}/${action}`, body || {}), sum = x => euro(Math.round(x.amount * 100));
+    const card = x => el('div', { class: 'card' },
+      el('div', { class: 'row between' }, el('div', {}, el('h2', { style: 'margin:0' }, x.title), el('div', { class: 'muted small' }, `${x.shop} · ${x.placeName}, ${x.sizeName.toLowerCase()} · ${sum(x)} · bestellt ${fmt(x.at)}`)), pill(...STATE[x.status])),
+      el('div', { class: 'row', style: 'align-items:flex-start;margin-top:10px' }, x.image ? el('img', { src: x.image, alt: 'Bild der Anzeige', style: 'width:110px;height:80px;object-fit:cover;border-radius:8px' }) : null, el('p', { style: 'margin:0;flex:1;min-width:180px' }, x.text)),
+      x.status === 'accepted' ? el('p', { class: 'small' }, `Verwendungszweck ${x.code}, zahlbar bis ${fmt(x.dueAt)}`) : null,
+      x.startsAt ? el('p', { class: 'small muted' }, `Laufzeit ${fmt(x.startsAt)} bis ${fmt(x.endsAt)} · gesehen: ${x.seen} · angetippt: ${x.taps}${x.invoice ? ` · Rechnung ${x.invoice}` : ''}`) : null,
+      x.reason ? el('p', { class: 'small muted' }, 'Grund: ' + x.reason) : null,
+      el('div', { class: 'row', style: 'margin-top:12px' }, x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener' }, 'Seite des Geschäfts') : null,
+        ok && x.status === 'review' ? [el('button', { onclick: () => act(() => send(x, 'accept'), 'Freigegeben, das Geschäft bekommt jetzt die Bankverbindung') }, 'Anzeige freigeben'),
+          el('button', { class: 'secondary', onclick: () => why('Was soll das Geschäft ändern? (mind. 5 Zeichen, wird angezeigt)', reason => send(x, 'reject', { reason })) }, 'Ablehnen')] : null,
+        ok && x.status === 'accepted' ? el('button', { onclick: () => { if (confirm(`Sind ${sum(x)} mit dem Verwendungszweck ${x.code} auf dem Konto? Danach läuft die Anzeige 7 Tage, und die Rechnung wird erstellt.`)) act(() => send(x, 'paid'), 'Anzeige läuft, Rechnung ist erstellt'); } }, 'Geld ist da') : null,
+        ok && ['accepted', 'running'].includes(x.status) ? el('button', { class: 'danger', onclick: () => why('Grund (sieht das Geschäft, mind. 5 Zeichen). Schon bezahltes Geld überweist du selbst zurück.', reason => send(x, 'stop', { reason })) }, 'Beenden') : null));
+    const now = d.ads.filter(x => ['review', 'accepted', 'running'].includes(x.status)), old = d.ads.filter(x => !now.includes(x));
+    return [el('h1', {}, 'Marktplatz'), marketTabs('ads'),
+      el('p', { class: 'muted small' }, `Preise für 7 Tage: ${d.places.map(p => `${p.name} ${p.sizes.map(s => `${s.name.toLowerCase()} ${s.price == null ? 'offen' : euro(Math.round(s.price * 100))}`).join(', ')}`).join(' · ')}. ${d.live ? 'Geschäfte können bestellen.' : 'Noch ausgeschaltet, der Inhaber schaltet Werbung unter „Schalter“ ein.'}`),
+      d.ready ? null : el('div', { class: 'card' }, 'Bestellen geht erst, wenn Bankverbindung und Rechnungsangaben auf Render eingetragen sind (INVOICE_NAME, INVOICE_ADDRESS, INVOICE_IBAN, INVOICE_TAX_ID, INVOICE_VAT).'),
+      now.map(card), old.length ? [el('h2', {}, 'Frühere Anzeigen'), old.map(card)] : null, d.ads.length ? null : empty('Noch keine Anzeigen bestellt.')];
   }
   /* Gruppen für Orte und Hochschulen (backend/src/groups.ts): Meldungen, Anfragen, Admins ernennen, Gruppen anlegen */
   async function marketGroups() {

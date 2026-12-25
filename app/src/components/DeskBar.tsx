@@ -1,6 +1,6 @@
 /* Kopfleiste für Geschäfte am Computer (lib/desk.ts): Logo und Menü wie auf einer Website, ersetzt die untere Leiste der App */
 import { useEffect } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { router, usePathname, useLocalSearchParams } from 'expo-router';
 import { Bell, Button, T } from '@/components/ui';
 import { Logo } from '@/components/Start';
@@ -8,12 +8,13 @@ import { useMyShop } from '@/components/ShopManage';
 import { DESK_W, useDesk } from '@/lib/desk';
 import { leaveToSite, shopDoor } from '@/lib/door';
 import { localLive } from '@/lib/local';
+import { useAdsLive } from '@/lib/ads';
 import { shopsLive } from '@/lib/shops';
 import { useSession } from '@/lib/session';
 import { C, R } from '@/lib/theme';
 
 type Item = { label: string; to: string; on: (p: string) => boolean; n?: number };
-const TITLE: [RegExp, string][] = [[/^\/register/, 'Geschäft registrieren'], [/^\/login/, 'Als Geschäft anmelden'], [/^\/local\/edit/, 'Webseite bearbeiten'], [/^\/local/, 'Meine Webseite'], [/^\/shop\/messages|^\/chat/, 'Nachrichten'], [/^\/shop\/mine/, 'Konto']];
+const TITLE: [RegExp, string][] = [[/^\/register/, 'Geschäft registrieren'], [/^\/login/, 'Als Geschäft anmelden'], [/^\/local\/ads/, 'Werbung'], [/^\/local\/edit/, 'Webseite bearbeiten'], [/^\/local/, 'Meine Webseite'], [/^\/shop\/messages|^\/chat/, 'Nachrichten'], [/^\/shop\/mine/, 'Konto']];
 
 export function DeskBar() {
   const desk = useDesk(), path = usePathname();
@@ -21,11 +22,12 @@ export function DeskBar() {
   return desk ? <Bar path={path} /> : null;
 }
 function Bar({ path }: { path: string }) {
-  const { token, me, logout } = useSession(), { ziel } = useLocalSearchParams<{ ziel?: string }>(), inside = !!token && !!me && !me.contactOpen;
+  const { token, me, logout } = useSession(), { ziel } = useLocalSearchParams<{ ziel?: string }>(), inside = !!token && !!me && !me.contactOpen, ads = useAdsLive(), slim = useWindowDimensions().width < 1200; // schmaler Bildschirm: engeres Menü, Abmelden steht unter „Konto“
   const shops = inside && shopsLive(), open = useMyShop(shops).data?.extras?.openReservations ?? 0;
   const items: Item[] = !inside ? [] : [
     ...(shops ? [{ label: 'Übersicht', to: '/shop', on: (p: string) => p === '/shop' }, { label: 'Artikel', to: '/shop/items', on: (p: string) => p.startsWith('/shop/items') }, { label: 'Reservierungen', to: '/shop/desk', on: (p: string) => p.startsWith('/shop/desk'), n: open }] : []),
-    ...(localLive() ? [{ label: 'Meine Webseite', to: '/local', on: (p: string) => p.startsWith('/local') }] : []),
+    ...(localLive() ? [{ label: 'Meine Webseite', to: '/local', on: (p: string) => p.startsWith('/local') && p !== '/local/ads' }] : []),
+    ...(ads && localLive() ? [{ label: 'Werbung', to: '/local/ads', on: (p: string) => p === '/local/ads' }] : []),
     { label: 'Nachrichten', to: '/shop/messages', on: p => p.startsWith('/shop/messages') || p.startsWith('/chat'), n: me!.unreadMessages },
     { label: 'Konto', to: '/shop/mine', on: p => p === '/shop/mine' },
   ];
@@ -34,18 +36,18 @@ function Bar({ path }: { path: string }) {
   const home = () => inside ? go(localLive() && !shops ? '/local' : '/shop') : shopDoor ? leaveToSite() : router.navigate('/local' as any);
   const to = ziel ?? 'webseite';
   return <View style={{ backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: C.line }}>
-    <View style={{ width: '100%', maxWidth: DESK_W, alignSelf: 'center', height: 68, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 28 }}>
+    <View style={{ width: '100%', maxWidth: DESK_W, alignSelf: 'center', height: 68, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: slim ? 12 : 16 }}>
       <Pressable onPress={home} accessibilityRole="link" accessibilityLabel={inside ? 'BringMove, zur Übersicht' : 'BringMove, zurück zur Website'}><Logo height={34} /></Pressable>
-      <View accessibilityRole="tablist" accessibilityLabel="Menü für Geschäfte" style={{ flex: 1, flexDirection: 'row', gap: 4 }}>{items.map(i => { const on = i.on(path);
-        return <Pressable key={i.to} onPress={() => go(i.to)} accessibilityRole="tab" aria-selected={on} accessibilityLabel={i.label + (i.n ? `, ${i.n} neu` : '')} style={({ hovered }: any) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 14, borderRadius: R.field, backgroundColor: on ? C.soft : hovered ? '#F4F6FB' : 'transparent' })}>
-          <T w={on ? 'semibold' : 'medium'} size={15.5} color={on ? C.blue : C.navy}>{i.label}</T>
+      <View accessibilityRole="tablist" accessibilityLabel="Menü für Geschäfte" style={{ flex: 1, flexDirection: 'row', gap: slim ? 0 : 2 }}>{items.map(i => { const on = i.on(path);
+        return <Pressable key={i.to} onPress={() => go(i.to)} accessibilityRole="tab" aria-selected={on} accessibilityLabel={i.label + (i.n ? `, ${i.n} neu` : '')} style={({ hovered }: any) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: slim ? 8 : 11, borderRadius: R.field, backgroundColor: on ? C.soft : hovered ? '#F4F6FB' : 'transparent' })}>
+          <T w={on ? 'semibold' : 'medium'} size={slim ? 14.5 : 15.5} color={on ? C.blue : C.navy}>{i.label}</T>
           {!!i.n && <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{i.n > 99 ? '99+' : i.n}</T></View>}
         </Pressable>; })}</View>
       {inside ? <Bell /> : !token && <View style={{ flexDirection: 'row', gap: 10 }}>
         {!path.startsWith('/login') && <Button small kind="outline" label="Anmelden" style={{ paddingHorizontal: 18 }} onPress={() => router.replace({ pathname: '/login', params: { ziel: to } } as any)} />}
         {!path.startsWith('/register') && <Button small label="Geschäft registrieren" style={{ paddingHorizontal: 18 }} onPress={() => router.replace({ pathname: '/register', params: { role: 'shop', ziel: to } } as any)} />}
       </View>}
-      {!!token && <Button small kind="outline" label="Abmelden" style={{ paddingHorizontal: 16 }} onPress={() => { router.replace('/login?ziel=webseite' as any); void logout(); }} />}
+      {!!token && !(slim && inside) && <Button small kind="outline" label="Abmelden" style={{ paddingHorizontal: 16 }} onPress={() => { router.replace('/login?ziel=webseite' as any); void logout(); }} />}
     </View>
   </View>;
 }

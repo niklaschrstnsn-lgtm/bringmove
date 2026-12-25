@@ -25,7 +25,7 @@ const live = async () => (await call('GET', '/meta')).body.groups;
 test('nur der Inhaber sieht und bedient die Schalter', async () => {
   for (const h of [admin, {} as Record<string, string>]) { assert.ok([401, 403].includes((await call('GET', '/staff/switches', h)).status)); assert.ok([401, 403].includes((await call('POST', '/staff/switches/groups', h, { on: false })).status)); }
   assert.equal(await live(), true); assert.equal(one('SELECT COUNT(*) n FROM feature_switches')!.n, 0);
-  assert.deepEqual((await call('GET', '/staff/switches', boss)).body.map((s: any) => [s.key, s.on, s.changedAt]), [['groups', true, null], ['local', true, null], ['market', true, null]]);
+  assert.deepEqual((await call('GET', '/staff/switches', boss)).body.map((s: any) => [s.key, s.on, s.changedAt]), [['groups', true, null], ['local', true, null], ['market', true, null], ['ads', true, null]]);
 });
 
 test('ausschalten und einschalten wirkt sofort, steht im Protokoll und behält die Daten', async () => {

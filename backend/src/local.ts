@@ -426,6 +426,12 @@ export function registerLocalRoutes(app: FastifyInstance) {
   });
 }
 
+/** Freigegebene und sichtbare Seite eines Geschäfts, für Anzeigen (bizads.ts) */
+export function siteCardOf(uid: string) {
+  const s = own(uid); if (!s || !visible(s)) return null;
+  const d = JSON.parse(s.live) as Doc, c = cardOf(s);
+  return { name: d.name, slug: s.slug as string, url: siteUrl(s.slug), image: c.image ?? c.logo ?? null, test: !!s.test, company: d.imprint.company || d.name, address: `${d.contact.street}, ${d.contact.zip} ${d.contact.city}` };
+}
 export function forgetLocal(uid: string) { const s = own(uid); if (s) { run('DELETE FROM local_follows WHERE site_id = ?', s.id); run('DELETE FROM local_stats WHERE site_id = ?', s.id); run('DELETE FROM local_sites WHERE id = ?', s.id); } }
 /** Kontolöschung: auch niemandem mehr folgen */
 export const forgetLocalFollows = (uid: string) => { run('DELETE FROM local_follows WHERE user_id = ?', uid); };
