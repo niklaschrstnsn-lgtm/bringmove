@@ -3,7 +3,7 @@
   "ogTitle": "Menschen verbinden. Dinge bewegen. – BringMove",
   "description": "Sofa, Karton oder Blumen: Kuriere aus deiner Region holen ab und bringen es zu dir – mit Auto, Rad oder zu Fuß. Start in Darmstadt, Warteliste bundesweit.",
   "schema": ["org", "website"],
-  "updated": "2026-12-24",
+  "updated": "2026-12-26",
   "priority": 1.0,
   "ogImage": "og-home.png"
 }-->
@@ -11,39 +11,170 @@
 {{> header}}
 <main id="main">
 
-  <!-- ============ HERO ============ -->
-  <section class="hero hero--photo hero--v3" aria-labelledby="hero-title" data-hero>
-    {{> hero-bg}}
-    <div class="container hero-grid">
-      <div class="hero-copy">
-        <p class="eyebrow eyebrow--light"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Start in Darmstadt · Warteliste bundesweit{{else}}Startet in Darmstadt &amp; Umgebung{{/waitlist}}</p>
-        <h1 id="hero-title" class="display"><span class="line"><span>Menschen verbinden.</span></span> <span class="line"><span class="hl">Dinge bewegen.</span></span></h1>
-        <p class="lead">Sofa gekauft, aber kein Auto? <strong>Kuriere aus deiner Region</strong> holen es ab und bringen es zu dir – mit dem Auto, dem Fahrrad oder zu Fuß. {{#direct}}Du vergleichst die Angebote und zahlst den Preis bei der Übergabe direkt an den Kurier. BringMove ist für dich kostenlos.{{else}}Du vergleichst die Angebote und siehst den Gesamtpreis inklusive Servicegebühr, bevor du buchst.{{/direct}}</p>
-        <div class="cta-row">
-          <a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="hero_app">{{#waitlist}}Jetzt auf die Warteliste{{else}}Jetzt Lieferung buchen{{/waitlist}} <bm-icon name="arrowRight" size="20"></bm-icon></a>
-          <a class="btn btn--ghost-light btn--lg" href="#ablauf">So funktioniert’s</a>
+  <!-- ============ KOPF: Was BringMove macht, dazu direkt das Formular ============ -->
+  <section class="hero start" aria-labelledby="hero-title" data-hero>
+    <div class="container start-grid">
+      <div class="start-copy">
+        <p class="live"><span class="pulse" aria-hidden="true"></span>{{#waitlist}}Start in Darmstadt, Warteliste offen{{else}}In Darmstadt und Umgebung{{/waitlist}}</p>
+        <h1 id="hero-title" class="start-title">Abholen und liefern lassen in Darmstadt</h1>
+        <p class="start-lead">Vom Kleinanzeigen-Sofa bis zum Blumenstrauß: Kuriere aus deiner Region bringen es, mit Auto, Rad oder zu Fuß.</p>
+        {{#waitlist}}<form class="waitlist start-form" id="app" data-waitlist data-start data-default-role="customer" novalidate>
+{{> start-form}}</form>{{else}}<div class="cta-row">
+          <a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="hero_app">Jetzt Lieferung buchen</a>
+          <a class="btn btn--ghost-light btn--lg" href="/fahrer/" data-keep-utm>Als Kurier verdienen</a>
         </div>
         {{storeBadgesLight}}
-        <p class="hero-trust"><bm-icon name="checkCircle" size="18"></bm-icon><span>{{#waitlist}}Kostenlos eintragen – wir melden uns zum Start.{{else}}Läuft direkt im Browser – ohne Download.{{/waitlist}}</span></p>
+        <p class="hero-trust"><bm-icon name="checkCircle" size="18"></bm-icon><span>Läuft direkt im Browser, ohne Download.</span></p>{{/waitlist}}
         {{#testpay}}<p class="hero-trust hero-test"><bm-icon name="info" size="18"></bm-icon><span>Die Bezahlung ist noch eine Testzahlung: Es wird kein echtes Geld abgebucht.</span></p>{{/testpay}}
       </div>
-      <div class="hero-visual" data-tilt>
-        <img class="app-shot hero-shot" src="/assets/img/app/app-start.webp" width="458" height="972" alt="Startseite der BringMove-App: Suchfeld „Was soll transportiert werden?“ und Knopf „Transport anfragen“" fetchpriority="high">
-        <div class="float-chip float-chip--a" aria-hidden="true"><span class="chip-ic chip-ic--ok"><bm-icon name="check" size="16"></bm-icon></span><span><b>Abholcode bestätigt</b><small>Sessel ist an Bord</small></span></div>
-        <div class="float-chip float-chip--b" aria-hidden="true"><span class="chip-ic"><bm-icon name="live" size="16"></bm-icon></span><span><b>Kurier ist unterwegs</b><small>Live-Standort für diesen Auftrag</small></span></div>
+    </div>
+    <img class="start-photo" src="/assets/img/photos/sofa-tragen-768.webp" width="768" height="1024" fetchpriority="high" alt="Zwei Menschen tragen ein graues Sofa aus der Tür eines Altbaus">
+  </section>
+
+  <div class="container">
+    <ul class="facts-line" aria-label="BringMove auf einen Blick">
+      <li><bm-icon name="euro" size="22"></bm-icon>{{#direct}}Keine Vermittlungsgebühr{{else}}{{serviceFee}} Servicegebühr{{/direct}}</li>
+      <li><bm-icon name="compare" size="22"></bm-icon>Preis vor der Buchung klar</li>
+      <li><bm-icon name="idCard" size="22"></bm-icon>Ausweisfotos von Hand geprüft</li>
+      <li><bm-icon name="key" size="22"></bm-icon>Übergabe mit Code</li>
+    </ul>
+  </div>
+
+  <!-- ============ FÜR WEN: vier Zielgruppen als Reiter (ohne JavaScript stehen alle untereinander) ============ -->
+  <section class="section s-sec" id="fuer-wen" aria-labelledby="wen-title" data-aud>
+    <div class="container">
+      <h2 id="wen-title" class="h2 s-h2">Was BringMove für dich tut</h2>
+      <div class="aud-tabs" role="tablist" aria-labelledby="wen-title" hidden>
+        <button type="button" role="tab" id="tab-privat" aria-controls="privat">Privat</button>
+        <button type="button" role="tab" id="tab-fahrer" aria-controls="fahrer">Kuriere</button>
+        <button type="button" role="tab" id="tab-firmen" aria-controls="firmen">Firmen</button>
+        <button type="button" role="tab" id="tab-geschaefte" aria-controls="geschaefte">Geschäfte</button>
+      </div>
+      <div class="aud" id="privat">
+        <img src="/assets/img/photos/stuhl-uebergabe-760.webp" srcset="/assets/img/photos/stuhl-uebergabe-760.webp 760w, /assets/img/photos/stuhl-uebergabe-1400.webp 1400w" sizes="(min-width: 900px) 620px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Ein Kurier reicht einer Kundin an der Haustür einen Stuhl">
+        <div class="aud-copy">
+          <h3>Gekauft, verkauft oder verschenkt?</h3>
+          <p>Ein Kurier holt es ab und bringt es hin. Du brauchst kein Auto und musst bei der Abholung nicht dabei sein.</p>
+          <ul>
+            <li><bm-icon name="check" size="20"></bm-icon>Angebote vergleichen und selbst auswählen</li>
+            <li><bm-icon name="check" size="20"></bm-icon>{{#direct}}Du zahlst nur den Preis des Kuriers{{else}}Preis des Kuriers plus {{serviceFee}} Servicegebühr{{/direct}}</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Auf Wunsch bis zu zwei Helfer zum Tragen</li>
+          </ul>
+          <div class="cta-row"><a class="btn btn--primary btn--lg" href="{{#waitlist}}#app{{else}}{{webApp}}{{/waitlist}}" data-pick="customer" data-track="cta_click" data-cta="home_customer">{{#waitlist}}Als Kunde eintragen{{else}}Jetzt Lieferung buchen{{/waitlist}}</a></div>
+        </div>
+      </div>
+      <div class="aud" id="fahrer">
+        <img src="/assets/img/photos/fahrrad-640.webp" srcset="/assets/img/photos/fahrrad-640.webp 640w, /assets/img/photos/fahrrad-1200.webp 1200w" sizes="(min-width: 900px) 620px, 100vw" width="1200" height="900" loading="lazy" decoding="async" alt="Ein Kurier mit Lieferrucksack fährt auf dem Fahrrad durch die Stadt">
+        <div class="aud-copy">
+          <h3>Deine Zeit, dein Preis</h3>
+          <p>Übernimm Lieferungen in deiner Nähe, wann es dir passt. Ablehnen hat keine Nachteile.</p>
+          <ul>
+            <li><bm-icon name="check" size="20"></bm-icon>Mit Auto, Lastenrad, Fahrrad oder zu Fuß</li>
+            <li><bm-icon name="check" size="20"></bm-icon>{{#direct}}Der Kunde zahlt direkt an dich, BringMove zieht nichts ab{{else}}Du legst deinen Preis selbst fest{{/direct}}</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Gelegentlich privat bis 250&nbsp;€ im Kalenderjahr, regelmäßig mit Gewerbe</li>
+          </ul>
+          <div class="cta-row"><a class="btn btn--primary btn--lg" {{#waitlist}}href="#app"{{else}}href="/fahrer/" data-keep-utm{{/waitlist}} data-pick="driver" data-track="cta_click" data-cta="home_driver">Als Kurier {{#waitlist}}eintragen{{else}}starten{{/waitlist}}</a>
+          <a class="aud-more" href="/fahrer/" data-keep-utm data-track="cta_click" data-cta="home_driver_teaser">Alles für Kuriere</a></div>
+        </div>
+      </div>
+      <div class="aud" id="firmen">
+        <img src="/assets/img/photos/transporter-laden-760.webp" srcset="/assets/img/photos/transporter-laden-760.webp 760w, /assets/img/photos/transporter-laden-1280.webp 1280w" sizes="(min-width: 900px) 620px, 100vw" width="1280" height="720" loading="lazy" decoding="async" alt="Transporter mit Waschmaschine, Kühlschrank und Sessel, gesichert mit einem Gurt">
+        <div class="aud-copy">
+          <h3>Aufträge aus deiner Region</h3>
+          <p>Für Speditionen, Kurierdienste und Umzugsfirmen: Ihr seht Anfragen aus der Gegend und bietet euren eigenen Preis an.</p>
+          <ul>
+            <li><bm-icon name="check" size="20"></bm-icon>Ihr entscheidet, was ihr übernehmt</li>
+            <li><bm-icon name="check" size="20"></bm-icon>{{#direct}}Keine Provision, keine Monatsgebühr{{else}}Keine Monatsgebühr{{/direct}}</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Wir prüfen die Firmendaten vor dem ersten Auftrag</li>
+          </ul>
+          <div class="cta-row"><a class="btn btn--primary btn--lg" {{#waitlist}}href="#app"{{else}}href="/fahrer/#unternehmen" data-keep-utm{{/waitlist}} data-pick="company" data-track="cta_click" data-cta="home_company">Transportfirma {{#waitlist}}eintragen{{else}}anmelden{{/waitlist}}</a>
+          <a class="aud-more" href="/fahrer/#unternehmen" data-keep-utm>Alles für Firmen</a></div>
+        </div>
+      </div>
+      <div class="aud" id="geschaefte">
+        <img src="/assets/img/geschaefte/beispiel-computer.webp" width="1440" height="968" loading="lazy" decoding="async" alt="Beispielseite eines Blumenladens mit großem Foto, Öffnungszeit und Knopf zum Anrufen">
+        <div class="aud-copy">
+          <h3>Eine eigene Seite für deinen Laden</h3>
+          <p>Mit Öffnungszeiten, Fotos und Angeboten. Eingekauft und bezahlt wird weiter bei dir im Laden.</p>
+          <ul>
+            <li><bm-icon name="check" size="20"></bm-icon>Eintrag und eigene Seite sind kostenlos</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Texte und Fotos änderst du selbst, auch am Handy</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Für Läden, Cafés, Werkstätten und Dienstleister</li>
+          </ul>
+          <div class="cta-row"><a class="btn btn--primary btn--lg" href="/geschaeft-eintragen/" data-keep-utm data-track="cta_click" data-cta="home_shop_teaser">Geschäft eintragen</a></div>
+          <p class="shop-find" data-sites hidden>Du suchst ein Geschäft? <span data-to="/geschaefte">Geschäfte aus deiner Region ansehen</span></p>
+          <p class="aud-note">Das Blumenhaus Müller im Bild ist erfunden.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ============ VORTEILS-LEISTE ============ -->
-  <div class="container strip-wrap">
-    <ul class="strip" aria-label="BringMove auf einen Blick">
-      <li><span class="strip-ic"><bm-icon name="shield" size="26"></bm-icon></span><span><b>Fotoprüfung vor dem Start</b><small>Unser Team sieht Ausweis und Selfie von Hand durch</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="euro" size="26"></bm-icon></span><span><b>Preis vorher klar</b><small>{{#direct}}Du zahlst nur den Preis des Kuriers{{else}}Preis des Kuriers plus {{serviceFee}} Servicegebühr{{/direct}}</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="route" size="26"></bm-icon></span><span><b>Auto, Rad oder zu Fuß</b><small>Passend zu Größe und Strecke</small></span></li>
-      <li><span class="strip-ic"><bm-icon name="key" size="26"></bm-icon></span><span><b>Abhol- und Übergabe-Code</b><small>Fotos bei Abholung und Lieferung</small></span></li>
-    </ul>
-  </div>
+  <!-- ============ ABLAUF ============ -->
+  <section class="section s-sec section--tint" id="ablauf" aria-labelledby="ablauf-title">
+    <div class="container">
+      <h2 id="ablauf-title" class="h2 s-h2">In vier Schritten bis vor deine Tür</h2>
+      <ol class="s-steps">
+        <li><img src="/assets/img/photos/kundin-handy-440.webp" width="440" height="520" loading="lazy" decoding="async" alt="Eine Frau schaut lächelnd auf ihr Handy"><div><h3>1. Anfragen</h3><p>Was, wo, wann. Mit Fotos oder dem Link zur Anzeige.</p></div></li>
+        <li><img src="/assets/img/photos/fahrzeuge-760.webp" width="760" height="428" loading="lazy" decoding="async" alt="Kleinwagen, Kombi und Transporter am Straßenrand"><div><h3>2. Kurier wählen</h3><p>Kuriere schicken dir ihren Preis. Du siehst ihn, bevor du buchst.</p></div></li>
+        <li><img src="/assets/img/photos/nachttisch-kombi-760.webp" width="760" height="570" loading="lazy" decoding="async" alt="Ein Kurier lädt einen Nachttisch in den Kofferraum"><div><h3>3. Abholen lassen</h3><p>Der Verkäufer nennt seinen Abholcode, der Kurier macht Fotos.</p></div></li>
+        <li><img src="/assets/img/photos/bezahlen-bar-760.webp" width="760" height="507" loading="lazy" decoding="async" alt="Eine Kundin gibt dem Kurier an der Haustür Geld, daneben steht die gelieferte Stehlampe"><div><h3>4. Annehmen</h3><p>Du prüfst alles in Ruhe und nennst {{#direct}}deinen Übergabe-Code. Bezahlt wird direkt beim Kurier.{{else}}dem Kurier deinen Übergabe-Code.{{/direct}}</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ PREISE: Richtwerte aus dem Backend (build.mjs) ============ -->
+  <section class="section s-sec" id="preise" aria-labelledby="preise-title">
+    <div class="container price">
+      <div>
+        <h2 id="preise-title" class="h2 s-h2">Was kostet eine Lieferung?</h2>
+        <p class="s-sub">Jeder Kurier nennt seinen eigenen Preis. {{#direct}}Du zahlst ihn bei der Übergabe direkt an ihn, BringMove verlangt von dir nichts.{{else}}Dazu kommen {{serviceFee}} Servicegebühr, den Gesamtpreis siehst du vor der Buchung.{{/direct}} Zur Orientierung zeigt dir die App diese Richtwerte:</p>
+        <ul class="price-list">
+          <li><img src="/assets/img/kategorien/k-handy.webp" width="800" height="600" loading="lazy" decoding="async" alt=""><span>Sehr klein<small>z. B. ein Handy</small></span><b>{{priceXS}}</b></li>
+          <li><img src="/assets/img/kategorien/k-sessel.webp" width="800" height="600" loading="lazy" decoding="async" alt=""><span>Mittel<small>z. B. ein Sessel</small></span><b>{{priceM}}</b></li>
+          <li><img src="/assets/img/kategorien/k-sofa.webp" width="800" height="600" loading="lazy" decoding="async" alt=""><span>Groß<small>z. B. Sofa oder Waschmaschine</small></span><b>{{priceL}}</b></li>
+        </ul>
+        <p class="price-note">Unverbindlich, bis {{freeKm}}&nbsp;km. Weite Strecken, Stockwerke ohne Aufzug und Helfer kommen dazu. <a href="/transport-kosten/">So setzt sich der Preis zusammen</a></p>
+      </div>
+      <div class="price-shot"><img class="app-shot" src="/assets/img/app/app-buchung.webp" width="458" height="972" loading="lazy" decoding="async" alt="App-Ansicht mit Beispieldaten: Angebot eines Kuriers für einen Sessel mit Termin, Abholort und Lieferort"></div>
+    </div>
+  </section>
+
+  <!-- ============ SICHERHEIT ============ -->
+  <section class="section s-sec safe" id="vorteile" aria-labelledby="vorteile-title">
+    <div class="container safe-grid">
+      <div>
+        <h2 id="vorteile-title" class="h2 s-h2">Geprüft, fotografiert, mit Code übergeben</h2>
+        <dl>
+          <div><dt>Ausweis und Selfie</dt><dd>Unser Team sieht die Fotos von Hand durch, bevor ein Kurier Angebote abgeben kann. Das ist eine Sichtprüfung, keine Garantie.</dd></div>
+          <div><dt>Abholcode und Übergabe-Code</dt><dd>Damit ist klar, wann der Kurier den Gegenstand bekommen und wann er ihn dir gegeben hat.</dd></div>
+          <div><dt>Fotos bei Abholung und Lieferung</dt><dd>So ist der Zustand auf beiden Seiten festgehalten.</dd></div>
+          <div><dt>Live-Standort</dt><dd>Nur während einer aktiven Lieferung und wenn der Kurier seinen Standort teilt.</dd></div>
+          <div><dt>Hilfe in der App</dt><dd>Stimmt etwas nicht, meldest du es mit Fotos und schreibst mit unserem Team.</dd></div>
+        </dl>
+      </div>
+      <img src="/assets/img/photos/uebergabe-code-760.webp" srcset="/assets/img/photos/uebergabe-code-760.webp 760w, /assets/img/photos/uebergabe-code-1400.webp 1400w" sizes="(min-width: 900px) 560px, 100vw" width="1400" height="933" loading="lazy" decoding="async" alt="Kundin und Kurier vergleichen den Code auf ihren Handys, dahinter steht ein Sessel">
+    </div>
+  </section>
+
+  <!-- ============ WAS ============ -->
+  <section class="section s-sec" id="was" aria-labelledby="was-title">
+    <div class="container">
+      <h2 id="was-title" class="h2 s-h2">Vom Handy bis zum Sofa</h2>
+      <p class="s-sub">Füg einfach den Link zur Anzeige ein, zum Beispiel von Kleinanzeigen, eBay, Facebook Marketplace oder Vinted. Dann sieht der Kurier Fotos und Maße selbst.</p>
+      <ul class="kats">
+        <li class="kat"><img src="/assets/img/kategorien/k-sofa.webp" width="800" height="600" loading="lazy" decoding="async" alt="Graues Sofa"><div><h3>Sofas</h3><p>Auch große Polstermöbel</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-sessel.webp" width="800" height="600" loading="lazy" decoding="async" alt="Blauer Sessel"><div><h3>Sessel &amp; Stühle</h3><p>Sessel, Stühle, Hocker</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-bett.webp" width="800" height="600" loading="lazy" decoding="async" alt="Holzbett"><div><h3>Betten &amp; Schränke</h3><p>Auf Wunsch mit Ab- und Aufbau</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-tisch.webp" width="800" height="600" loading="lazy" decoding="async" alt="Esstisch aus Holz"><div><h3>Tische &amp; Regale</h3><p>Esstisch, Schreibtisch, Kommode</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-waschmaschine.webp" width="800" height="600" loading="lazy" decoding="async" alt="Waschmaschine"><div><h3>Große Geräte</h3><p>Waschmaschine, Trockner, Kühlschrank</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-fernseher.webp" width="800" height="600" loading="lazy" decoding="async" alt="Fernseher"><div><h3>Fernseher &amp; Lampen</h3><p>Fernseher, Lampen, Küchengeräte</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-fahrrad.webp" width="800" height="600" loading="lazy" decoding="async" alt="Fahrrad"><div><h3>Fahrrad &amp; Sport</h3><p>Fahrräder, Kinderwagen, Sportgeräte</p></div></li>
+        <li class="kat"><img src="/assets/img/kategorien/k-handy.webp" width="800" height="600" loading="lazy" decoding="async" alt="Smartphone"><div><h3>Kleine Sachen</h3><p>Handy, Laptop, Konsole – Übergabe mit Code</p></div></li>
+      </ul>
+      <p class="kats-more">Auch Kartons, Koffer und Blumen. Kleines kommt mit dem Rad oder zu Fuß, Großes mit dem Auto oder Transporter. Tipps gibt es im <a href="/ratgeber/">Ratgeber</a>: <a href="/moebeltransport/">einzelne Möbel transportieren lassen</a>, <a href="/moebeltransport-darmstadt/">Möbeltransport in Darmstadt</a>, <a href="/kleinanzeigen-abholen-lassen/">Kleinanzeigen-Kauf abholen lassen</a> und <a href="/transport-kosten/">was ein Transport kostet</a>.</p>
+      <p class="s-ban"><bm-icon name="ban" size="20"></bm-icon><span><b>Nicht erlaubt:</b> {{prohibitedList}}.</span></p>
+    </div>
+  </section>
 
 {{#film}}  <!-- ============ VIDEO ============ -->
   <section class="section section--film" id="video" aria-labelledby="video-title">
@@ -57,118 +188,12 @@
     </div>
   </section>
 
-{{/film}}  <!-- ============ ABLAUF ============ -->
-  <section class="section" id="ablauf" aria-labelledby="ablauf-title">
-    <div class="container">
-      <header class="section-head section-head--center reveal">
-        <p class="kicker">So einfach funktioniert’s</p>
-        <h2 id="ablauf-title" class="h2">In vier Schritten bis vor deine Tür.</h2>
-      </header>
-      <ol class="photo-steps">
-        <li class="reveal"><figure><img src="/assets/img/photos/kundin-handy-440.webp" width="440" height="520" loading="lazy" decoding="async" alt="Eine Frau schaut lächelnd auf ihr Handy"><span class="ps-n">1</span></figure><h3>Anfrage stellen</h3><p>Was, wo, wann – mit Fotos oder dem Link zur Anzeige. Die App zeigt dir einen unverbindlichen Richtwert.</p></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/fahrzeuge-760.webp" width="760" height="428" loading="lazy" decoding="async" alt="Kleinwagen, Kombi und Transporter am Straßenrand"><span class="ps-n">2</span></figure><h3>Kurier wählen</h3><p>Kuriere schicken dir Angebote mit ihrem Preis. {{#direct}}Du siehst den Preis, bevor du buchst, und zahlst ihn bei der Übergabe direkt an den Kurier.{{else}}Dazu kommen {{serviceFee}} Servicegebühr. Den Gesamtpreis siehst du, bevor du buchst.{{/direct}}</p></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/nachttisch-kombi-760.webp" width="760" height="570" loading="lazy" decoding="async" alt="Ein Kurier lädt einen Nachttisch in den Kofferraum"><span class="ps-n">3</span></figure><h3>Abgeholt</h3><p>Der Verkäufer nennt seinen Abholcode, der Kurier macht Fotos und bringt den Gegenstand zu dir.</p></li>
-        <li class="reveal"><figure><img src="/assets/img/photos/stuhl-uebergabe-760.webp" width="760" height="507" loading="lazy" decoding="async" alt="Übergabe an der Haustür: Ein Kurier reicht einer Kundin einen Stuhl"><span class="ps-n">4</span></figure><h3>Geliefert</h3><p>Du prüfst alles in Ruhe und nennst dem Kurier dann deinen vierstelligen Übergabe-Code.</p></li>
-      </ol>
-      <p class="steps-more reveal"><bm-icon name="sparkle" size="18"></bm-icon><span>Noch schneller: Stöbere in Kurier-Angeboten. Den Preis legen die Kuriere selbst fest, du buchst direkt.</span></p>
-    </div>
-  </section>
-
-  <!-- ============ VORTEILE ============ -->
-  <section class="section section--flush" id="vorteile" aria-labelledby="vorteile-title">
-    <div class="container">
-      <div class="benefits reveal">
-        <div class="benefits-copy">
-          <h2 id="vorteile-title" class="h2">Deine Vorteile mit BringMove</h2>
-          <ul class="benefits-list">
-            <li><bm-icon name="check" size="18"></bm-icon>Kein eigenes Auto nötig</li>
-            <li><bm-icon name="check" size="18"></bm-icon>{{#direct}}Nur der Lieferpreis, direkt an den Kurier, ohne Gebühren{{else}}Lieferpreis plus {{serviceFee}} Servicegebühr, als Gesamtpreis vor der Buchung{{/direct}}</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Fotos von Ausweis und Selfie sieht unser Team durch, bevor ein Kurier Angebote abgeben kann</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Lieferung live verfolgen: nur während einer aktiven Lieferung und wenn der Kurier seinen Standort teilt</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Abholcode und Übergabe-Code</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Fotos bei Abholung und Lieferung</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Bis zu zwei Helfer zum Tragen</li>
-            <li><bm-icon name="check" size="18"></bm-icon>Hilfe direkt in der App</li>
-          </ul>
-        </div>
-        <div class="benefits-art" aria-hidden="true"><bm-icon name="box" size="120"></bm-icon></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ WAS ============ -->
-  <section class="section section--tint" id="was" aria-labelledby="was-title">
-    <div class="container">
-      <header class="section-head reveal">
-        <p class="kicker">Was Kuriere bringen</p>
-        <h2 id="was-title" class="h2">Ob Sofa oder Handy: Es kommt zu dir.</h2>
-        <p class="sub">Große Möbel genauso wie kleine Sachen, für die du nicht extra quer durch die Stadt fahren willst. Ideal für Käufe über Kleinanzeigen, Marketplace &amp; Co.</p>
-      </header>
-      <ul class="kats">
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-sofa.webp" width="800" height="600" loading="lazy" decoding="async" alt="Graues Sofa"><div><h3>Sofas</h3><p>Auch große Polstermöbel</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-sessel.webp" width="800" height="600" loading="lazy" decoding="async" alt="Blauer Sessel"><div><h3>Sessel &amp; Stühle</h3><p>Sessel, Stühle, Hocker</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-bett.webp" width="800" height="600" loading="lazy" decoding="async" alt="Holzbett"><div><h3>Betten &amp; Schränke</h3><p>Auf Wunsch mit Ab- und Aufbau</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-tisch.webp" width="800" height="600" loading="lazy" decoding="async" alt="Esstisch aus Holz"><div><h3>Tische &amp; Regale</h3><p>Esstisch, Schreibtisch, Kommode</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-waschmaschine.webp" width="800" height="600" loading="lazy" decoding="async" alt="Waschmaschine"><div><h3>Große Geräte</h3><p>Waschmaschine, Trockner, Kühlschrank</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-fernseher.webp" width="800" height="600" loading="lazy" decoding="async" alt="Fernseher"><div><h3>Fernseher &amp; Lampen</h3><p>Fernseher, Lampen, Küchengeräte</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-fahrrad.webp" width="800" height="600" loading="lazy" decoding="async" alt="Fahrrad"><div><h3>Fahrrad &amp; Sport</h3><p>Fahrräder, Kinderwagen, Sportgeräte</p></div></li>
-        <li class="kat reveal"><img src="/assets/img/kategorien/k-handy.webp" width="800" height="600" loading="lazy" decoding="async" alt="Smartphone"><div><h3>Kleine Sachen</h3><p>Handy, Laptop, Konsole – Übergabe mit Code</p></div></li>
-      </ul>
-      <p class="kats-more">Auch Kartons, Koffer und Blumen. Kleines kommt mit dem Rad oder zu Fuß, Großes mit dem Auto oder Transporter. Tipps gibt es im <a href="/ratgeber/">Ratgeber</a>: <a href="/moebeltransport/">einzelne Möbel transportieren lassen</a>, <a href="/moebeltransport-darmstadt/">Möbeltransport in Darmstadt</a>, <a href="/kleinanzeigen-abholen-lassen/">Kleinanzeigen-Kauf abholen lassen</a> und <a href="/transport-kosten/">was ein Transport kostet</a>.</p>
-      <div class="rules reveal">
-        <div class="rules-list">
-          <h3 class="h4">Gut zu wissen</h3>
-          <ul class="checks">
-            <li><bm-icon name="stairs" size="20"></bm-icon><span><b>Stockwerk, Aufzug und bis zu zwei Helfer</b> gibst du gleich in der Anfrage an – der Kurier plant danach.</span></li>
-            <li><bm-icon name="pin" size="20"></bm-icon><span>Abholung <b>und</b> Lieferung liegen im <a href="#region">Startgebiet</a>.</span></li>
-            <li><bm-icon name="link" size="20"></bm-icon><span>Am einfachsten: <b>Link zur Anzeige</b> einfügen – von Kleinanzeigen, eBay, Facebook Marketplace, Vinted oder markt.de. Dann sieht der Kurier Fotos und Maße selbst.</span></li>
-            <li class="no"><bm-icon name="ban" size="20"></bm-icon><span><b>Nicht erlaubt:</b> {{prohibitedList}}.</span></li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </section>
-
-
-
-  <!-- ============ REGION ============ -->
-  <section class="section" id="region" aria-labelledby="region-title">
-    <div class="container region">
-      <div class="region-copy reveal">
-        <p class="kicker">{{#waitlist}}Wo geht’s los?{{else}}Startgebiet{{/waitlist}}</p>
-        <h2 id="region-title" class="h2">{{#waitlist}}Start in Darmstadt. Danach Stadt für Stadt.{{else}}Wir fangen bewusst klein an: in Darmstadt und Umgebung.{{/waitlist}}</h2>
-        <p class="sub">{{#waitlist}}Wir beginnen in Darmstadt und Umgebung. Auf die Warteliste kannst du dich in ganz Deutschland eintragen – als Kunde, Kurier, Unternehmen oder Geschäft. Wo die meisten zusammenkommen, geht es als Nächstes weiter.{{else}}Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.{{/waitlist}}</p>
-        <form class="zipcheck" data-zipcheck novalidate>
-          <label for="zip-check">{{#waitlist}}Wo wohnst du?{{else}}Liegt deine PLZ im Startgebiet?{{/waitlist}}</label>
-          <div class="zipcheck-row">
-            <input id="zip-check" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="Deine PLZ" aria-describedby="zip-result">
-            <button class="btn btn--dark" type="submit">Prüfen</button>
-          </div>
-          <p class="zipcheck-result" id="zip-result" role="status" aria-live="polite"></p>
-        </form>
-        {{#waitlist}}{{else}}<ul class="districts m-chips" aria-label="Postleitzahlen im Startgebiet">{{districtList}}</ul>{{/waitlist}}
-      </div>
-{{#waitlist}}      <div class="region-steps reveal">
-        <ol class="rs-list">
-          <li><span class="rs-n">1</span><div><b>Du trägst dich ein</b><span>Mit deiner PLZ – kostenlos und unverbindlich.</span></div></li>
-          <li><span class="rs-n">2</span><div><b>Wir starten in Darmstadt</b><span>Danach kommen die Regionen dazu, in denen sich genug Kunden und Kuriere eintragen.</span></div></li>
-          <li><span class="rs-n">3</span><div><b>Du bekommst Bescheid</b><span>Per E-Mail, sobald BringMove in deiner Region startet.</span></div></li>
-        </ol>
-      </div>
-{{else}}      <div class="region-map reveal">
-        {{areaMap}}
-        <span class="map-chip"><bm-icon name="pin" size="18"></bm-icon>Unser Startgebiet</span>
-        <div class="map-card"><span class="map-card-ic"><bm-icon name="check" size="18"></bm-icon></span><div><b>Darmstadt &amp; Umgebung</b><small>{{districtCount}} Postleitzahlen · Abholung und Lieferung</small></div></div>
-      </div>
-{{/waitlist}}    </div>
-  </section>
-
+{{/film}}
   <!-- ============ EINFACH & GROSS ============ -->
   <section class="section section--tight" id="einfach" aria-labelledby="einfach-title">
     <div class="container">
-      <div class="easy-row reveal">
+      <div class="easy-row">
         <div class="easy-copy">
-          <p class="kicker">Ansicht „Einfach &amp; groß“</p>
           <h2 id="einfach-title" class="h2">Große Schrift. Klare Schritte.</h2>
           <p>Wer es übersichtlich mag, stellt die App auf „Einfach &amp; groß“ um. Das ist auch praktisch für Eltern und Großeltern.</p>
           <ul class="easy-list">
@@ -182,41 +207,34 @@
     </div>
   </section>
 
-  <!-- ============ FAHRER-BANNER ============ -->
-  <section class="section section--tight" id="fahrer" aria-labelledby="fahrer-title">
-    <div class="container">
-      <div class="driver-banner reveal">
-        <img class="driver-banner-photo" src="/assets/img/photos/fahrrad-640.webp" width="640" height="480" loading="lazy" decoding="async" alt="Ein Kurier mit Lieferrucksack fährt auf dem Fahrrad durch die Stadt">
-        <div class="driver-banner-copy">
-          <p class="kicker">Für Kuriere &amp; Transportunternehmen</p>
-          <h2 id="fahrer-title" class="h3">Du bist mit Auto, Rad oder zu Fuß unterwegs?</h2>
-          <p>Übernimm Lieferungen in deiner Nähe, wann es dir passt. Den Preis legst du selbst fest, und Ablehnen hat keine Nachteile.</p>
-        </div>
-        <a class="btn btn--primary btn--lg" href="/fahrer/" data-keep-utm data-track="cta_click" data-cta="home_driver_teaser">Jetzt Kurier werden <bm-icon name="arrowRight" size="20"></bm-icon></a>
+{{#waitlist}}{{else}}  <!-- ============ REGION (nur ohne Warteliste) ============ -->
+  <section class="section" id="region" aria-labelledby="region-title">
+    <div class="container region">
+      <div class="region-copy">
+        <h2 id="region-title" class="h2">Wir fangen bewusst klein an: in Darmstadt und Umgebung.</h2>
+        <p class="sub">Lieber eine Region richtig gut als überall ein bisschen. Abholung und Lieferung müssen deshalb im Startgebiet liegen. Weitere Städte folgen, sobald hier alles rund läuft.</p>
+        <form class="zipcheck" data-zipcheck novalidate>
+          <label for="zip-check">Liegt deine PLZ im Startgebiet?</label>
+          <div class="zipcheck-row">
+            <input id="zip-check" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="Deine PLZ" aria-describedby="zip-check-result">
+            <button class="btn btn--dark" type="submit">Prüfen</button>
+          </div>
+          <p class="zipcheck-result" id="zip-check-result" role="status" aria-live="polite"></p>
+        </form>
+        <ul class="districts m-chips" aria-label="Postleitzahlen im Startgebiet">{{districtList}}</ul>
+      </div>
+      <div class="region-map">
+        {{areaMap}}
+        <span class="map-chip"><bm-icon name="pin" size="18"></bm-icon>Unser Startgebiet</span>
+        <div class="map-card"><span class="map-card-ic"><bm-icon name="check" size="18"></bm-icon></span><div><b>Darmstadt &amp; Umgebung</b><small>{{districtCount}} Postleitzahlen · Abholung und Lieferung</small></div></div>
       </div>
     </div>
   </section>
 
-{{#waitlist}}  <!-- ============ GESCHÄFTE ============ -->
-  <section class="section section--tight section--shops" id="geschaefte" aria-labelledby="geschaefte-title">
-    <div class="container">
-      <div class="shop-row reveal">
-        <div>
-          <p class="kicker">Für Geschäfte vor Ort</p>
-          <h2 id="geschaefte-title" class="h3">Du hast einen Laden in deiner Stadt?</h2>
-          <p>Trag dich kostenlos ein und bekomm zum Start eine eigene Seite mit Öffnungszeiten, Fotos und Angeboten. Eingekauft und bezahlt wird weiter bei dir im Laden.</p>
-        </div>
-        <a class="btn btn--dark btn--lg" href="/geschaeft-eintragen/" data-keep-utm data-track="cta_click" data-cta="home_shop_teaser">So sieht deine Seite aus <bm-icon name="arrowRight" size="20"></bm-icon></a>
-      </div>
-      <p class="shop-find" data-sites hidden>Du suchst ein Geschäft? <span data-to="/geschaefte">Geschäfte aus deiner Region ansehen</span></p>
-    </div>
-  </section>
-
-{{else}}{{/waitlist}}  <!-- ============ FAQ ============ -->
+{{/waitlist}}  <!-- ============ FAQ ============ -->
   <section class="section section--tint" id="faq" aria-labelledby="faq-title">
     <div class="container faq-wrap">
-      <header class="section-head reveal">
-        <p class="kicker">FAQ</p>
+      <header class="section-head">
         <h2 id="faq-title" class="h2">Häufige Fragen</h2>
         <p class="sub">Noch etwas offen? <a href="/kontakt/">Schreib uns.</a></p>
       </header>
@@ -234,27 +252,34 @@
     </div>
   </section>
 
-  <!-- ============ APP / ABSCHLUSS-CTA ============ -->
-  <section class="section section--tight" id="app" aria-labelledby="app-title">
-    <div class="container">
-      <div class="app-cta reveal">
-        <div class="app-cta-copy">
-          <p class="kicker kicker--light">{{#waitlist}}Warteliste{{else}}Die App{{/waitlist}}</p>
-          <h2 id="app-title" class="h2">{{#waitlist}}Sei dabei, wenn’s bei dir losgeht.{{else}}Dein nächster Fund kommt zu dir.{{/waitlist}}</h2>
-          <p class="app-cta-soon">{{#waitlist}}Wir starten in Darmstadt, danach folgen weitere Regionen. Zum Start sind auch ein Marktplatz und eine Community mit Gruppen dabei. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
-          {{#waitlist}}{{else}}<div class="cta-row app-cta-web"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="app_section">BringMove im Browser öffnen <bm-icon name="arrowRight" size="20"></bm-icon></a></div>{{/waitlist}}
-          <p class="app-cta-live">Lade dir die App, erstelle deine erste Anfrage und vergleiche die Angebote von Kurieren aus deiner Region.</p>
-          {{storeBadgesLight}}
-          <form class="waitlist" data-waitlist novalidate>
-{{> waitlist-form}}</form>
-        </div>
-        <div class="app-cta-visual"><img class="app-shot" src="/assets/img/app/app-buchung.webp" width="458" height="972" loading="lazy" decoding="async" alt=""></div>
+  <!-- ============ ABSCHLUSS ============ -->
+{{#waitlist}}  <section class="section s-sec end" id="region" aria-labelledby="region-title">
+    <div class="container end-grid">
+      <div>
+        <h2 id="region-title" class="h2 s-h2">Start in Darmstadt. Danach Stadt für Stadt.</h2>
+        <p class="s-sub">Eintragen kannst du dich in ganz Deutschland. Wo die meisten zusammenkommen, geht es als Nächstes weiter, und du bekommst eine E-Mail. Zum Start sind auch ein Marktplatz und eine Community mit Gruppen dabei. BringMove läuft dann direkt im Browser, ohne Download.</p>
+        <div class="cta-row"><a class="btn btn--primary btn--lg" href="#app" data-pick data-track="cta_click" data-cta="end">Kostenlos eintragen</a></div>
       </div>
+      <img class="app-shot" src="/assets/img/app/app-start.webp" width="458" height="972" loading="lazy" decoding="async" alt="Startseite der BringMove-App mit Suchfeld und Knopf für einen neuen Transport">
     </div>
   </section>
-</main>
+{{else}}  <section class="section s-sec end" id="app" aria-labelledby="app-title">
+    <div class="container end-grid">
+      <div>
+        <h2 id="app-title" class="h2 s-h2">Dein nächster Fund kommt zu dir</h2>
+        <p class="s-sub">BringMove läuft direkt im Browser, auf dem Handy und am Computer. Du kannst es auch auf deinen Startbildschirm legen.</p>
+        <div class="cta-row"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="app_section">BringMove im Browser öffnen</a></div>
+        {{storeBadgesLight}}
+        <p class="s-sub">Noch nicht in deiner Region? Trag dich ein, dann schreiben wir dir zum Start.</p>
+        <form class="waitlist start-form" data-waitlist data-start data-default-role="customer" novalidate>
+{{> start-form}}</form>
+      </div>
+      <img class="app-shot" src="/assets/img/app/app-start.webp" width="458" height="972" loading="lazy" decoding="async" alt="Startseite der BringMove-App mit Suchfeld und Knopf für einen neuen Transport">
+    </div>
+  </section>
+{{/waitlist}}</main>
 <div class="sticky-cta" data-sticky-cta data-target="#app" hidden>
-  <a class="btn btn--primary btn--block" href="{{webApp}}" data-track="cta_click" data-cta="sticky_mobile_home">{{#waitlist}}Jetzt auf die Warteliste{{else}}Jetzt Lieferung buchen{{/waitlist}}</a>
+  <a class="btn btn--primary btn--block" href="{{#waitlist}}#app{{else}}{{webApp}}{{/waitlist}}" data-pick data-track="cta_click" data-cta="sticky_mobile_home">{{#waitlist}}Kostenlos eintragen{{else}}Jetzt Lieferung buchen{{/waitlist}}</a>
 </div>
 {{> footer}}
 </body>

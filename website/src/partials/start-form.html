@@ -1,0 +1,41 @@
+<fieldset class="who">
+  <legend>Ich möchte</legend>
+  <label class="who-opt"><input type="radio" name="role" value="customer"><span><bm-icon name="box" size="22"></bm-icon>etwas liefern lassen</span></label>
+  <label class="who-opt"><input type="radio" name="role" value="driver"><span><bm-icon name="bike" size="22"></bm-icon>als Kurier verdienen</span></label>
+  <label class="who-opt"><input type="radio" name="role" value="company"><span><bm-icon name="van" size="22"></bm-icon>Transport&shy;firma anmelden</span></label>
+  <label class="who-opt"><input type="radio" name="role" value="shop"><span><bm-icon name="bag" size="22"></bm-icon>Geschäft eintragen</span></label>
+</fieldset>
+<p class="field-err" data-err="role"></p>
+<p class="shop-now" data-shop-now hidden>Geschäfte können schon loslegen: <a href="/geschaeft-eintragen/" data-keep-utm>Jetzt als Geschäft registrieren</a></p>
+<div class="plz">
+  <label for="wl-zip">Deine Postleitzahl</label>
+  <div class="plz-box">
+    <span class="plz-cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <input id="wl-zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required aria-describedby="zip-result">
+  </div>
+  <p class="field-err" data-err="zip"></p>
+  <p class="plz-result" id="zip-result" role="status" aria-live="polite" data-zip-result></p>
+</div>
+<div class="more" data-more>
+  <div class="field" data-for="company shop" hidden>
+    <label for="wl-company"><span data-label="company">Name des Unternehmens</span><span data-label="shop" hidden>Name des Geschäfts</span></label>
+    <input id="wl-company" name="companyName" autocomplete="organization" maxlength="120">
+    <p class="field-err" data-err="companyName"></p>
+  </div>
+  <div class="field" data-for="driver company shop" hidden>
+    <label for="wl-name"><span data-label="driver">Vorname</span><span data-label="company shop" hidden>Vorname der Ansprechperson</span></label>
+    <input id="wl-name" name="firstName" autocomplete="given-name" maxlength="60">
+    <p class="field-err" data-err="firstName"></p>
+  </div>
+  <div class="field">
+    <label for="wl-email">E-Mail-Adresse</label>
+    <input id="wl-email" name="email" type="email" autocomplete="email" required maxlength="160" placeholder="du@beispiel.de">
+    <p class="field-err" data-err="email"></p>
+  </div>
+  <div class="hp" aria-hidden="true"><label for="wl-website">Website</label><input id="wl-website" name="website" tabindex="-1" autocomplete="off"></div>
+  <label class="consent"><input type="checkbox" name="consent" required><span>Ich möchte per E-Mail informiert werden, sobald BringMove für mich startet. Meine Angaben werden nur dafür genutzt; ich kann jederzeit widersprechen. Details in der <a href="/datenschutz/">Datenschutzerklärung</a>.</span></label>
+  <p class="field-err" data-err="consent"></p>
+</div>
+<button class="btn btn--primary btn--lg btn--block" type="submit"><span class="btn-label"><span data-step="1">Postleitzahl prüfen</span><span data-step="2">Kostenlos eintragen</span></span><span class="spinner" aria-hidden="true"></span></button>
+<p class="form-status" role="status" aria-live="polite" data-status></p>
+<p class="wl-privacy">Kostenlos und unverbindlich, jederzeit abmelden. <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutzerklärung</a>, <a href="/impressum/" target="_blank" rel="noopener">Impressum</a></p>

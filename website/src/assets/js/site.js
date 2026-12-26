@@ -253,7 +253,7 @@
       if (CFG.waitlist) {
         const show = name => {
           out.innerHTML = `✓ ${zip}${name ? ' ' + esc(name) : ''}: <a href="#app">Trag dich ein</a> – je mehr aus deiner Gegend mitmachen, desto früher starten wir bei dir.`; out.classList.add('ok');
-          const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) wz.value = zip;
+          const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) { wz.value = zip; wz.dispatchEvent(new Event('input', { bubbles: true })); }
         };
         if (CFG.preview) show(DISTRICTS.get(zip));
         else fetch(`${CFG.apiBase}/api/places/${zip}?source=website`).then(r => r.ok ? r.json() : null).then(p => {
@@ -262,7 +262,7 @@
         }).catch(() => show(DISTRICTS.get(zip)));
       } else if (DISTRICTS.has(zip)) {
         out.innerHTML = `✓ ${zip} ${DISTRICTS.get(zip)} liegt im Startgebiet. <a href="#app">Jetzt eintragen</a> und zum Start Bescheid bekommen.`; out.classList.add('ok');
-        const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) wz.value = zip;
+        const wz = document.querySelector('#wl-zip'); if (wz && !wz.value) { wz.value = zip; wz.dispatchEvent(new Event('input', { bubbles: true })); }
         $(`.map-pt[data-zip="${zip}"]`)?.classList.add('is-hit');
       } else {
         out.innerHTML = `${zip} ist noch nicht dabei. <a href="#app">Trag dich ein</a> – wir sagen dir Bescheid, wenn BringMove zu dir kommt.`; out.classList.add('no');
@@ -284,7 +284,40 @@
     consent: 'Bitte bestätige, dass wir dich per E-Mail informieren dürfen.',
   };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const roleParam = { kunde: 'customer', fahrer: 'driver', firma: 'company', unternehmen: 'company', geschaeft: 'shop', laden: 'shop', marktplatz: 'customer', market: 'customer' }[params.get('rolle')] || params.get('rolle');
+  const roleParam = { kunde: 'customer', fahrer: 'driver', kurier: 'driver', firma: 'company', unternehmen: 'company', geschaeft: 'shop', laden: 'shop', marktplatz: 'customer', market: 'customer' }[params.get('rolle')] || params.get('rolle');
+  /** Startseite: Postleitzahl in fünf Kästchen. Nach der fünften Ziffer erscheinen der Ort und die übrigen Felder. */
+  function startForm(form, setErr) {
+    const zip = form.elements.zip, cells = $$('.plz-cells i', form), out = $('[data-zip-result]', form), more = $('[data-more]', form);
+    let asked = '', unknown = '';
+    more.hidden = true;
+    const paint = () => cells.forEach((c, i) => { c.textContent = zip.value[i] || ''; c.classList.toggle('is-next', i === Math.min(zip.value.length, 4)); });
+    const say = (text, ok) => { out.textContent = text; out.classList.toggle('ok', ok); };
+    const firstField = () => $$('input', more).find(i => i.name !== 'website' && !i.closest('[hidden]'))?.focus();
+    async function look(jump) {
+      const v = zip.value; asked = v;
+      let p = null;
+      if (!CFG.preview) try { const r = await fetch(`${CFG.apiBase}/api/places/${v}?source=website`); p = r.ok ? await r.json() : null; } catch { /* ohne Antwort geht es trotzdem weiter */ }
+      if (zip.value !== v) return;
+      if (p && p.known === false) { asked = ''; unknown = v; say('', false); return setErr('zip', 'Diese Postleitzahl kennen wir nicht. Bitte prüfe sie noch einmal.'); }
+      const name = p?.name || DISTRICTS.get(v) || '', here = p?.serviced ?? DISTRICTS.has(v);
+      say(here ? `${name || v}: Hier starten wir zuerst.` : `${name || v}: Je mehr sich hier eintragen, desto früher starten wir.`, true);
+      window.bmTrack('zip_check', { in_area: here });
+      more.hidden = false; form.classList.add('is-open');
+      if (jump) firstField();
+    }
+    zip.addEventListener('input', () => { paint(); setErr('zip', ''); if (zip.value !== asked) { asked = ''; say('', false); } if (zip.value.length === 5 && !asked) look(false); });
+    zip.addEventListener('change', paint); // automatisch ausgefüllt
+    const mail = form.elements.email;
+    mail.addEventListener('input', () => mail.closest('.field').classList.toggle('is-ok', /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail.value.trim())));
+    paint(); if (zip.value.length === 5) look(false); // vom Browser wiederhergestellt
+    /** Beim Absenden: false, solange erst die Postleitzahl dran ist */
+    return { open() {
+      if (zip.value && zip.value === unknown) { setErr('zip', 'Diese Postleitzahl kennen wir nicht. Bitte prüfe sie noch einmal.'); zip.focus(); return false; }
+      if (!more.hidden) return true;
+      if (/^\d{5}$/.test(zip.value)) look(true); else { setErr('zip', MSG.zip); zip.focus(); }
+      return false;
+    } };
+  }
   for (const form of $$('[data-waitlist]')) {
     const btn = $('button[type="submit"]', form), status = $('[data-status]', form);
     const field = n => form.elements[n];
@@ -297,10 +330,12 @@
       $$('[data-for]', form).forEach(el => { el.hidden = !el.dataset.for.split(' ').includes(r); });
       $$('[data-label]', form).forEach(el => { el.hidden = !el.dataset.label.split(' ').includes(r); });
       setErr('role', '');
+      const now = $('[data-shop-now]', form); if (now) now.hidden = r !== 'shop';
     };
     const setErr = (name, msg) => {
       const el = name === 'role' ? radios[0] : field(name), err = $(`[data-err="${name}"]`, form);
       if (err) { err.textContent = msg || ''; err.id = err.id || `wl-${name}-err`; }
+      if (el) el.closest('.field')?.classList.remove('is-ok');
       if (el && name !== 'role') { msg ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'); if (err && msg && el.type !== 'checkbox') el.setAttribute('aria-describedby', err.id); }
     };
     radios.forEach(r => r.addEventListener('change', applyRole));
@@ -317,11 +352,13 @@
       return errs;
     };
     field('zip').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 5); });
+    const start2 = 'start' in form.dataset ? startForm(form, setErr) : null;
     form.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true') { const n = e.target.name; const errs = validate(); if (!errs[n]) setErr(n, ''); } });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       if (form.classList.contains('is-loading')) return;
       status.textContent = ''; status.className = 'form-status';
+      if (start2 && !start2.open()) return;
       const errs = validate();
       const first = Object.keys(errs)[0];
       if (first) { (first === 'role' ? radios[0] : field(first)).focus(); return; }
@@ -330,7 +367,7 @@
         role: r, email: field('email').value.trim(), zip: field('zip').value.trim(), consent: true,
         firstName: r === 'customer' ? '' : field('firstName').value.trim(),
         companyName: r === 'company' || r === 'shop' ? field('companyName').value.trim() : '',
-        vehicleType: r === 'driver' ? field('vehicleType').value : '',
+        vehicleType: r === 'driver' ? field('vehicleType')?.value ?? '' : '',
         website: field('website')?.value || '', page: location.pathname, utm,
       };
       form.classList.add('is-loading'); btn.disabled = true;
@@ -358,7 +395,15 @@
         const done = document.createElement('div');
         done.className = 'form-done'; done.setAttribute('role', 'status'); done.tabIndex = -1;
         done.innerHTML = `<h3><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.2 9.6"/></svg>Fast geschafft${name}!</h3>${doi}<p>Danach schreiben wir dir, ${what}. ${area}</p>${CFG.preview ? '<p><small>Vorschau: Dieser Eintrag wurde nicht gespeichert.</small></p>' : ''}`;
+        if (form.id) done.id = form.id; // Ziel der Knöpfe „Kostenlos eintragen“
         form.replaceWith(done); done.focus({ preventScroll: false });
+        if ('start' in form.dataset) {
+          const again = document.createElement('button');
+          again.type = 'button'; again.className = 'linklike'; again.textContent = 'E-Mail-Adresse falsch? Noch einmal eintragen';
+          again.addEventListener('click', () => { done.replaceWith(form); field('email').focus(); field('email').select(); });
+          done.append(again);
+          $('[data-sticky-cta]')?.remove();
+        }
         window.bmTrack('generate_lead', { role: r, in_area: !!data.inArea });
       } catch {
         status.textContent = 'Keine Verbindung zum Server. Bitte prüfe deine Internetverbindung und versuche es erneut.'; status.classList.add('err');
@@ -368,12 +413,41 @@
     });
   }
 
+  /* ---------- Startseite: vier Zielgruppen als Reiter; „eintragen“-Knöpfe stellen das Formular passend ein ---------- */
+  const aud = $('[data-aud]');
+  if (aud) {
+    const list = $('[role="tablist"]', aud), tabs = $$('[role="tab"]', list), panels = tabs.map(t => document.getElementById(t.getAttribute('aria-controls')));
+    const show = (i, focus) => tabs.forEach((t, j) => { const on = i === j; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; panels[j].hidden = !on; if (on && focus) t.focus(); });
+    list.hidden = false;
+    panels.forEach((p, i) => { p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', tabs[i].id); });
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(i));
+      t.addEventListener('keydown', e => {
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (to !== undefined) { e.preventDefault(); show((to + tabs.length) % tabs.length, true); }
+      });
+    });
+    const fromHash = () => { const i = panels.findIndex(p => '#' + p.id === location.hash); if (i >= 0) { show(i); aud.scrollIntoView(); } return i >= 0; };
+    addEventListener('hashchange', fromHash);
+    if (!fromHash()) show(Math.max(0, ['customer', 'driver', 'company', 'shop'].indexOf(roleParam)));
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href$="#app"]'), form = $('[data-start]');
+    if (!a || !form || new URL(a.href).pathname !== location.pathname) return;
+    const r = $$('input[name="role"]', form).find(x => x.value === a.dataset.pick);
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+    e.preventDefault(); form.scrollIntoView(); // selbst scrollen: Der Sprung zum Anker nähme dem Feld den Fokus
+    $('[data-more]', form).hidden ? form.elements.zip.focus({ preventScroll: true }) : form.elements.email.focus({ preventScroll: true });
+  });
+
   /* ---------- Seite für Geschäfte: Sobald die Registrierung für Geschäfte offen ist, führt der Knopf direkt dorthin, sonst zur Warteliste ---------- */
   const shopPage = $('.shop-page');
   const appUrl = CFG.shopApp || `${CFG.apiBase}/laden/`; // eigene Adresse für Geschäfte: Links unter /app/ würde eine installierte BringMove-App übernehmen (backend/src/app.ts)
   const sites = document.querySelectorAll('[data-sites]'); // Link zur Übersicht aller Geschäfte: erst, wenn dort jemand steht
   if ((shopPage || sites.length) && !CFG.preview) fetch(`${CFG.apiBase}/api/meta`).then(r => r.ok ? r.json() : null).then(m => {
-    if (m && m.localSites > 0) sites.forEach(e => { const s = e.querySelector('[data-to]'), a = document.createElement('a'); a.href = s.dataset.to; a.textContent = s.textContent; s.replaceWith(a); e.hidden = false; }); // vorher kein Link, damit niemand (auch Google nicht) auf einer leeren Seite landet
+    if (m && m.localSites > 0) sites.forEach(e => { const s = e.querySelector('[data-to]'), a = document.createElement('a'); a.href = s.dataset.to; a.textContent = s.textContent; s.replaceWith(a); e.hidden = false; });
+    if (m && m.shopOpen) doc.classList.add('shop-open'); // Startseite: Geschäfte müssen nicht auf die Warteliste
+    // vorher kein Link, damit niemand (auch Google nicht) auf einer leeren Seite landet
     if (!shopPage || !m || !m.shopOpen) return; // Geschäfte kommen noch nicht ohne Einladungscode hinein
     shopPage.querySelectorAll('[data-shop-wait]').forEach(e => { e.hidden = true; });
     shopPage.querySelectorAll('[data-shop-open]').forEach(e => { e.hidden = false; });
@@ -388,7 +462,7 @@
     doc.dataset.edge = (bar && getComputedStyle(bar).display !== 'none') || atEdge.hero ? 'dark' : atEdge.footer ? 'footer' : 'light';
   };
   if ('IntersectionObserver' in window) {
-    for (const [key, sel] of [['hero', '.hero--photo'], ['footer', '.site-footer']]) {
+    for (const [key, sel] of [['hero', '.hero--photo, .start'], ['footer', '.site-footer']]) {
       const el = document.querySelector(sel);
       if (el) new IntersectionObserver(([en]) => { atEdge[key] = en.isIntersecting; edge(); }, { rootMargin: '-99% 0px 0px 0px' }).observe(el);
     }

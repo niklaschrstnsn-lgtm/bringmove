@@ -33,7 +33,7 @@ const GUIDES = ['/ratgeber/', '/moebeltransport/', '/moebeltransport-darmstadt/'
   '/waschmaschine-transportieren/', '/kuehlschrank-transportieren/', '/fahrrad-transportieren/', '/sperrgut-versenden/', '/kleinanzeigen-abholen-lassen/', '/transport-kosten/'];
 const results = [];
 async function t(name, fn) {
-  try { await fn(); results.push(['✓', name]); } catch (e) { results.push(['✗', name, e.message.split('\n')[0]]); }
+  try { await fn(); results.push(['✓', name]); } catch (e) { results.push(['✗', name, e.message.split('\n').slice(0, 9).join(' | ')]); }
 }
 /** Mehrere Seiten gleichzeitig prüfen (gleicher Umfang, schneller) */
 async function each(list, fn, n = 3) { const rest = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (rest.length) await fn(rest.shift()); })); }
@@ -128,13 +128,20 @@ try {
   if (WAITLIST) await t('Vorstart: PLZ-Check bundesweit, PLZ wird ins Formular übernommen', async () => {
     const { page, ctx } = await open('/');
     assert.equal(await page.locator('.region-map').count(), 0);
-    await page.fill('#zip-check', '10115'); await page.click('[data-zipcheck] button');
-    await page.waitForFunction(() => /Berlin/.test(document.querySelector('#zip-result')?.textContent || ''));
-    assert.match(await page.textContent('#zip-result'), /10115 Berlin.*Trag dich ein/);
-    assert.equal(await page.inputValue('#wl-zip'), '10115');
-    await page.fill('#zip-check', '00000'); await page.click('[data-zipcheck] button');
-    await page.waitForFunction(() => /kennen wir nicht/.test(document.querySelector('#zip-result')?.textContent || ''));
-    await page.locator('#region').screenshot({ path: join(SHOTS, 'region-bundesweit.png') });
+    const ort = re => page.locator('#zip-result', { hasText: re }).waitFor();
+    // Knopf ohne vollständige PLZ: Hinweis statt weiterer Felder
+    await page.click('[data-waitlist] button[type="submit"]');
+    assert.match(await page.textContent('[data-err="zip"]'), /fünfstellige/); assert.equal(await page.locator('#wl-email').isVisible(), false);
+    // echtes Tippen: Ziffern stehen in den Kästchen, Buchstaben nicht; nach der fünften Ziffer kommen Ort und Felder
+    await page.locator('#wl-zip').pressSequentially('1a0115');
+    assert.equal(await page.inputValue('#wl-zip'), '10115'); assert.equal(await page.locator('.plz-cells').innerText().then(x => x.replace(/\s/g, '')), '10115');
+    await ort(/Berlin: Je mehr sich hier eintragen/); assert.ok(await page.locator('#wl-email').isVisible());
+    await page.fill('#wl-zip', '64283'); await ort(/Darmstadt-Mitte: Hier starten wir zuerst/);
+    await page.fill('#wl-zip', '00000');
+    await page.waitForFunction(() => /kennen wir nicht/.test(document.querySelector('[data-err="zip"]').textContent));
+    assert.equal(await page.textContent('#zip-result'), '');
+    await page.click('[data-waitlist] button[type="submit"]'); assert.match(await page.textContent('[data-err="zip"]'), /kennen wir nicht/);
+    await page.locator('.start').screenshot({ path: join(SHOTS, 'start-plz-unbekannt.png') });
     await ctx.close();
   });
 
@@ -161,12 +168,12 @@ try {
   if (!WAITLIST) await t('PLZ-Check erkennt Startgebiet und markiert die Karte', async () => {
     const { page, ctx } = await open('/');
     await page.fill('#zip-check', '64285'); await page.click('[data-zipcheck] button');
-    assert.match(await page.textContent('#zip-result'), /Bessungen liegt im Startgebiet/);
+    assert.match(await page.textContent('#zip-check-result'), /Bessungen liegt im Startgebiet/);
     assert.equal(await page.locator('.map-pt.is-hit').getAttribute('data-zip'), '64285');
     await page.fill('#zip-check', '60311'); await page.click('[data-zipcheck] button');
-    assert.match(await page.textContent('#zip-result'), /noch nicht dabei/);
+    assert.match(await page.textContent('#zip-check-result'), /noch nicht dabei/);
     await page.fill('#zip-check', '12'); await page.click('[data-zipcheck] button');
-    assert.match(await page.textContent('#zip-result'), /fünfstellige/);
+    assert.match(await page.textContent('#zip-check-result'), /fünfstellige/);
     await page.locator('.region-map').screenshot({ path: join(SHOTS, 'karte.png') });
     await ctx.close();
   });
@@ -174,19 +181,23 @@ try {
   await t('Kunden-Warteliste: Fehlermeldungen, dann erfolgreiche Eintragung', async () => {
     const { page, ctx } = await open('/');
     const form = page.locator('[data-waitlist]');
+    assert.ok(await form.locator('input[name="role"][value="customer"]').isChecked());
+    await page.fill('#wl-zip', '64283'); await page.locator('#wl-email').waitFor();
+    assert.equal(await page.locator('#wl-name').isVisible(), false); // Privat: nur PLZ, E-Mail, Zustimmung
     await form.locator('button[type="submit"]').click();
     assert.match(await form.locator('[data-err="email"]').textContent(), /gültige E-Mail/);
     assert.match(await form.locator('[data-err="consent"]').textContent(), /bestätige/);
     assert.equal(await page.locator('#wl-email').getAttribute('aria-invalid'), 'true');
-    assert.match(await form.locator('[data-err="role"]').textContent(), /wie du BringMove nutzen/);
-    await form.locator('label.role-opt', { hasText: 'Kunde' }).click();
-    await page.fill('#wl-email', 'e2e-kunde@example.de'); await page.fill('#wl-zip', '64283');
+    await page.fill('#wl-email', 'e2e-kunde@example.de');
     // Datenschutz und Impressum sind vor dem Absenden sichtbar verlinkt
     for (const l of ['Datenschutzerklärung', 'Impressum']) assert.ok(await form.locator('.wl-privacy').getByRole('link', { name: l }).isVisible(), l);
     await form.locator('input[name="consent"]').check();
     await form.locator('button[type="submit"]').click();
     await page.locator('.form-done').waitFor();
     assert.match(await page.textContent('.form-done'), /Darmstadt-Mitte/);
+    await page.locator('.form-done').screenshot({ path: join(SHOTS, 'start-fertig.png') });
+    // Tippfehler in der Adresse: zurück ins ausgefüllte Formular
+    await page.locator('.form-done button').click(); assert.equal(await page.inputValue('#wl-email'), 'e2e-kunde@example.de'); assert.ok(await page.locator('#wl-email').evaluate(e => e === document.activeElement));
     await ctx.close();
   });
 
@@ -243,12 +254,12 @@ try {
   await t('Rollenwahl: Geschäft vor Ort hat eigene Felder und eine eigene Gruppe', async () => {
     const { page, ctx } = await open('/?rolle=geschaeft', { ...devices['Pixel 7'] });
     assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
+    await page.fill('#wl-zip', '64283'); await page.locator('#wl-email').waitFor();
     assert.match(await page.locator('label[for="wl-company"]').innerText(), /Name des Geschäfts/);
     assert.match(await page.locator('label[for="wl-name"]').innerText(), /Ansprechperson/);
-    assert.equal(await page.locator('#wl-vehicle').isVisible(), false);
     // Formular bleibt innerhalb der Karte (ragte am Handy rechts heraus)
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.app-cta [data-waitlist] *')].every(e => e.getBoundingClientRect().right <= document.querySelector('.app-cta').getBoundingClientRect().right)), 'Formular ragt aus der Karte');
-    await page.fill('#wl-name', 'Kim'); await page.fill('#wl-email', 'laden@example.de'); await page.fill('#wl-zip', '64283');
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('[data-waitlist] *')].every(e => e.getBoundingClientRect().right <= document.querySelector('[data-waitlist]').getBoundingClientRect().right)), 'Formular ragt aus der Karte');
+    await page.fill('#wl-name', 'Kim'); await page.fill('#wl-email', 'laden@example.de');
     await page.locator('[data-waitlist] input[name="consent"]').check();
     await page.locator('[data-waitlist] button[type="submit"]').click();
     assert.match(await page.textContent('[data-err="companyName"]'), /Namen deines Geschäfts/);
@@ -259,9 +270,9 @@ try {
     const list = await (await fetch(BASE + '/api/admin/waitlist?role=shop')).json();
     assert.equal(list.items.find(r => r.email === 'laden@example.de')?.company_name, 'Blumen Beispiel');
     if (WAITLIST) {
-      await page.goto(BASE + '/'); await page.locator('#geschaefte').scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
+      await page.goto(BASE + '/'); await page.click('#tab-geschaefte');
       await page.locator('#geschaefte').screenshot({ path: join(SHOTS, 'geschaeft-abschnitt.png') });
-      await page.locator('#geschaefte .shop-row a').click(); await page.waitForURL(/\/geschaeft-eintragen\//); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
+      await page.locator('#geschaefte a.btn').click(); await page.waitForURL(/\/geschaeft-eintragen\//); assert.ok(await page.locator('input[name="role"][value="shop"]').isChecked());
     }
     await ctx.close();
   });
@@ -280,7 +291,7 @@ try {
   if (WAITLIST) await t('Startseite: Link zu allen Geschäften erst, wenn dort jemand steht', async () => {
     for (const n of [0, 3]) {
       const { page, ctx } = await open('/robots.txt'); await page.route('**/api/meta', r => r.fulfill({ json: { localSites: n } }));
-      const got = page.waitForResponse(/\/api\/meta/); await page.goto(BASE + '/'); await got; await page.waitForTimeout(200);
+      const got = page.waitForResponse(/\/api\/meta/); await page.goto(BASE + '/'); await got; await page.waitForTimeout(200); await page.click('#tab-geschaefte');
       const a = page.locator('[data-sites] a[href="/geschaefte"]'); assert.equal(await a.count(), n ? 1 : 0); assert.equal(await page.locator('[data-sites]').isVisible(), n > 0); await ctx.close();
     }
   });
@@ -316,14 +327,13 @@ try {
     assert.match(await page.textContent('.form-done'), /Transportunternehmen/);
     const list = await (await fetch(BASE + '/api/admin/waitlist?role=company')).json();
     assert.equal(list.items.find(r => r.email === 'firma@example.de')?.company_name, 'Muster Transporte GmbH');
-    // Startseite: keine Vorauswahl; Kunde blendet Name und Firma aus, Fahrer zeigt sie
+    // Startseite: Kunde ist vorausgewählt und braucht keinen Namen, Kuriere geben den Vornamen an, Firmen auch den Firmennamen
     await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-    assert.equal(await page.locator('input[name="role"]:checked').count(), 0);
-    await page.locator('label.role-opt', { hasText: 'Kunde' }).click();
-    assert.equal(await page.locator('#wl-name').isVisible(), false);
-    await page.locator('label.role-opt', { hasText: 'Kurier' }).first().click();
-    assert.ok(await page.locator('#wl-name').isVisible());
-    assert.ok(await page.locator('#wl-vehicle').isVisible());
+    await page.fill('#wl-zip', '64283'); await page.locator('#wl-email').waitFor();
+    for (const [who, name, company] of [['Kurier', true, false], ['firma', true, true], ['liefern lassen', false, false]]) {
+      await page.locator('label.who-opt', { hasText: who }).click();
+      assert.equal(await page.locator('#wl-name').isVisible(), name, who); assert.equal(await page.locator('#wl-company').isVisible(), company, who);
+    }
     await ctx.close();
   });
 
@@ -345,7 +355,7 @@ try {
 
   await t('UTM-Parameter werden von der Startseite zur Fahrer-Seite weitergegeben', async () => {
     const { page, ctx } = await open('/?utm_source=tiktok&utm_campaign=test');
-    const href = await page.locator('#fahrer a.btn').getAttribute('href');
+    const href = await page.locator('#fahrer .aud-more').getAttribute('href');
     assert.match(href, /^\/fahrer\/\?utm_source=tiktok&utm_campaign=test/);
     await ctx.close();
   });
@@ -412,7 +422,7 @@ try {
 
   await t('Warteliste: Bestätigungsmail → Bestätigungsseite → Abmeldeseite', async () => {
     const { page, ctx } = await open('/?rolle=kunde');
-    await page.fill('#wl-email', 'doi@example.de'); await page.fill('#wl-zip', '64289');
+    await page.fill('#wl-zip', '64289'); await page.fill('#wl-email', 'doi@example.de');
     await page.locator('[data-waitlist] input[name="consent"]').check();
     await page.locator('[data-waitlist] button[type="submit"]').click();
     await page.locator('.form-done').waitFor();
@@ -442,7 +452,38 @@ try {
     };
     const ad = await top('/?rolle=kunde&utm_source=facebook&utm_campaign=kunden');
     assert.ok(ad < 4, `Formular erst nach ${ad.toFixed(1)} Bildschirmen`);
-    assert.ok(await top('/') > ad, 'ohne Werbe-Link bleibt das Formular unten');
+    if (WAITLIST) assert.ok(await top('/') < .5, 'im Vorstart steht das Formular immer im Kopf');
+    else assert.ok(await top('/') > ad, 'ohne Werbe-Link bleibt das Formular unten');
+  });
+
+  await t('Startseite: vier Reiter für Zielgruppen, auch per Tastatur und Link, ohne JavaScript alles sichtbar', async () => {
+    const { page, ctx } = await open('/', { ...devices['Pixel 7'] });
+    const ids = ['privat', 'fahrer', 'firmen', 'geschaefte'], shown = () => page.evaluate(x => x.filter(i => !document.getElementById(i).hidden), ids);
+    assert.deepEqual(await shown(), ['privat']);
+    for (const id of ids) { await page.click('#tab-' + id); assert.deepEqual(await shown(), [id]); assert.equal(await page.getAttribute('#tab-' + id, 'aria-selected'), 'true'); assert.equal(await noOverflow(page), 0, id); await page.locator('#fuer-wen').screenshot({ path: join(SHOTS, `start-${id}.png`) }); }
+    await page.keyboard.press('ArrowRight'); assert.deepEqual(await shown(), ['privat']);
+    await page.keyboard.press('ArrowLeft'); assert.deepEqual(await shown(), ['geschaefte']); await page.keyboard.press('Home'); assert.deepEqual(await shown(), ['privat']);
+    if (WAITLIST) { // Knopf im Reiter stellt das Formular passend ein und führt hin
+      await page.click('#tab-fahrer'); await page.click('#fahrer a.btn');
+      assert.ok(await page.locator('input[name="role"][value="driver"]').isChecked()); assert.ok(await page.locator('#wl-zip').evaluate(e => e === document.activeElement));
+      await page.waitForTimeout(900); assert.ok(await page.locator('#app').evaluate(e => { const y = e.getBoundingClientRect().top; return y >= 0 && y < innerHeight / 2; }));
+    }
+    await ctx.close();
+    const link = await open('/#fahrer'); assert.ok(await link.page.locator('#fahrer').isVisible()); assert.equal(await link.page.locator('#privat').isVisible(), false); await link.ctx.close();
+    const plain = await open('/', { javaScriptEnabled: false }); for (const id of ids) assert.ok(await plain.page.locator('#' + id).isVisible(), id + ' ohne JavaScript'); assert.ok(await plain.page.locator('#wl-email').isVisible()); await plain.ctx.close();
+  });
+
+  if (WAITLIST) await t('Startseite: Hinweis für Geschäfte nur, wenn ihr Eingang offen ist; Knopfleiste verdeckt das Formular nicht', async () => {
+    for (const shopOpen of [true, false]) {
+      const { page, ctx } = await open('/robots.txt', { ...devices['Pixel 7'] }); await page.route('**/api/meta', r => r.fulfill({ json: { shopOpen, localSites: 0 } }));
+      const got = page.waitForResponse(/\/api\/meta/); await page.goto(BASE + '/'); await got; await page.waitForTimeout(200);
+      assert.equal(await page.locator('[data-shop-now]').isVisible(), false);
+      await page.locator('label.who-opt', { hasText: 'Geschäft' }).click(); assert.equal(await page.locator('[data-shop-now]').isVisible(), shopOpen);
+      await page.fill('#wl-zip', '64283'); await page.locator('#wl-email').waitFor();
+      await page.locator('[data-waitlist] button[type="submit"]').scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+      assert.equal(await page.locator('[data-sticky-cta]').evaluate(e => e.classList.contains('is-visible')), false);
+      await ctx.close();
+    }
   });
 
   await t('Marktplatz nur ein Satz „zum Start dabei“, keine Auswahl, alter Link zählt als Kunde; frühere Einträge bleiben bestätigbar', async () => {
@@ -450,7 +491,7 @@ try {
     assert.equal(await page.locator('input[name="role"][value="market"]').count(), 0);
     assert.ok(await page.locator('input[name="role"][value="customer"]').isChecked());
     const home = await (await fetch(BASE + '/')).text(), soon = 'Zum Start sind auch ein Marktplatz und eine Community mit Gruppen dabei.'; // angekündigt, solange Kunden noch nicht in die App kommen
-    assert.equal(home.split(soon).length, 2); assert.doesNotMatch(home.replace(soon, ''), /Marktplatz|App Store|Google Play|Demnächst/);
+    assert.equal(home.split(soon).length, WAITLIST ? 2 : 1); assert.doesNotMatch(home.replace(soon, ''), /Marktplatz|App Store|Google Play|Demnächst/);
     for (const path of ['/fahrer/', '/kontakt/', '/warteliste-bestaetigen/']) assert.doesNotMatch(await (await fetch(BASE + path)).text(), /Marktplatz|App Store|Google Play|Demnächst/, path);
     await api('/api/waitlist', { role: 'market', email: 'markt@example.de', zip: '64289', consent: true });
     const token = await mailToken('markt@example.de', 'waitlistConfirm');

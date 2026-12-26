@@ -171,6 +171,8 @@ const districtList = D.districts.map(d => { const m = /^Darmstadt-(.+)$/.exec(d.
 /* ---------------- Preis-Richtwerte (Ratgeberseiten) ---------------- */
 const euro = n => `${n.toFixed(2).replace('.', ',')}&nbsp;€`;
 const hintRange = (size, extra = 0) => { const [lo, hi] = D.hint.size[size]; return `${euro(lo + extra + D.serviceFee)} bis ${euro(hi + extra + D.serviceFee)}`; };
+// Kurzform für die Startseite: ganze Euro ohne Nachkommastellen
+const priceRange = size => D.hint.size[size].map(v => { const n = v + D.serviceFee; return Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','); }).join(' bis ') + '&nbsp;€';
 const table = (head, rows) => `<div class="guide-table"><table><thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([a, ...r]) => `<tr><th scope="row">${a}</th>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 const H = D.hint;
 const hintTable = table(['Größe', 'Richtwert gesamt'], [['Sehr klein, passt in einen Rucksack', hintRange('XS')], ['Klein, z. B. Karton', hintRange('S')], ['Mittel, z. B. Stuhl', hintRange('M')], ['Groß, z. B. Sofa oder Waschmaschine', hintRange('L')]]);
@@ -198,6 +200,7 @@ const vars = {
   districtNames: D.districts.map(d => d.name.replace('Darmstadt-', '')).join(', '),
   darmstadtNames: listOf(D.districts.filter(d => d.name.startsWith('Darmstadt-')).map(d => d.name.replace('Darmstadt-', ''))),
   umlandNames: listOf(D.districts.filter(d => !d.name.startsWith('Darmstadt')).map(d => d.name)),
+  priceXS: priceRange('XS'), priceM: priceRange('M'), priceL: priceRange('L'),
   hintS: hintRange('S'), hintL: hintRange('L'), hintTable, extraTable, exampleTable, freeKm: H.freeKm,
   districtCount: D.districts.length,
   maxValueNum: D.maxValue,
