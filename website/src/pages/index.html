@@ -163,6 +163,25 @@
 {{/waitlist}}    </div>
   </section>
 
+  <!-- ============ EINFACH & GROSS ============ -->
+  <section class="section section--tight" id="einfach" aria-labelledby="einfach-title">
+    <div class="container">
+      <div class="easy-row reveal">
+        <div class="easy-copy">
+          <p class="kicker">Ansicht „Einfach &amp; groß“</p>
+          <h2 id="einfach-title" class="h2">Große Schrift. Klare Schritte.</h2>
+          <p>Wer es übersichtlich mag, stellt die App auf „Einfach &amp; groß“ um. Das ist auch praktisch für Eltern und Großeltern.</p>
+          <ul class="easy-list">
+            <li><bm-icon name="check" size="20"></bm-icon>Große Knöpfe und wenig Text auf jeder Seite</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Eine Frage nach der anderen, zum Tippen oder Sprechen</li>
+            <li><bm-icon name="check" size="20"></bm-icon>Jederzeit im Profil ein- und ausschalten</li>
+          </ul>
+        </div>
+        <div class="easy-visual"><img class="app-shot" src="/assets/img/app/app-einfach.webp" width="458" height="972" loading="lazy" decoding="async" alt="Ansicht „Einfach &amp; groß“ der BringMove-App mit großen Karten für Hilfe im Alltag, Geschäfte und Transport"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ FAHRER-BANNER ============ -->
   <section class="section section--tight" id="fahrer" aria-labelledby="fahrer-title">
     <div class="container">
@@ -222,7 +241,7 @@
         <div class="app-cta-copy">
           <p class="kicker kicker--light">{{#waitlist}}Warteliste{{else}}Die App{{/waitlist}}</p>
           <h2 id="app-title" class="h2">{{#waitlist}}Sei dabei, wenn’s bei dir losgeht.{{else}}Dein nächster Fund kommt zu dir.{{/waitlist}}</h2>
-          <p class="app-cta-soon">{{#waitlist}}Wir starten in Darmstadt, danach folgen weitere Regionen. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
+          <p class="app-cta-soon">{{#waitlist}}Wir starten in Darmstadt, danach folgen weitere Regionen. Zum Start sind auch ein Marktplatz und eine Community mit Gruppen dabei. BringMove läuft dann direkt im Browser – auf dem Handy und am Computer, ohne Download.{{else}}BringMove läuft direkt im Browser – auf dem Handy und am Computer, ohne Download. Du kannst es auch auf deinen Startbildschirm legen.{{/waitlist}}</p>
           {{#waitlist}}{{else}}<div class="cta-row app-cta-web"><a class="btn btn--primary btn--lg" href="{{webApp}}" data-track="cta_click" data-cta="app_section">BringMove im Browser öffnen <bm-icon name="arrowRight" size="20"></bm-icon></a></div>{{/waitlist}}
           <p class="app-cta-live">Lade dir die App, erstelle deine erste Anfrage und vergleiche die Angebote von Kurieren aus deiner Region.</p>
           {{storeBadgesLight}}
