@@ -4,10 +4,10 @@ import { useFees } from '@/lib/fees';
 import { useMarketLive } from '@/lib/market';
 import { MarketSoon } from '@/components/MarketSoon';
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Empty, HeaderSub, LinkBtn, Loading, Screen, Segmented, T } from '@/components/ui';
+import { Button, Empty, HeaderSub, LinkBtn, Loading, Screen, Segmented, T, Photo } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { Icon } from '@/components/Icon';
 import { Badge, ItemGrid, PURCHASE_LABEL } from '@/components/ItemCard';
@@ -39,7 +39,7 @@ function DraftRow({ d, onDelete }: { d: MarketDraft; onDelete: () => void }) {
       <Pressable onPress={() => router.push({ pathname: '/market/sell', params: { draft: d.id } })} accessibilityRole="button" accessibilityLabel={`Entwurf ${name} weiter bearbeiten`}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 52, height: 52, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
-          {d.image ? <Image source={{ uri: d.image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="tag" size={22} color={C.muted} />}
+          {d.image ? <Photo source={{ uri: d.image }} style={{ width: '100%', height: '100%' }} /> : <Icon name="tag" size={22} color={C.muted} />}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <T w="bold" size={15.5} color={C.navy} numberOfLines={1}>{name}</T>

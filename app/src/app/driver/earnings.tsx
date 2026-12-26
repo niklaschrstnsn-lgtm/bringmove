@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { Button, Card, Check, Chip, ErrorText, Field, HeaderSub, Icon, IconFill, Info, Loading, Screen, SectionHeader, Sheet, Soft, T, Thumb } from '@/components/ui';
+import { Button, Card, Check, Chip, ErrorText, Field, HeaderSub, Icon, IconFill, Info, Loading, Screen, SectionHeader, Sheet, Soft, T, Thumb, PhotoBusy } from '@/components/ui';
 import { CountUp, FadeIn, GrowBar } from '@/components/anim';
 import { C, F, R, pen, isGlass } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
@@ -89,9 +89,10 @@ export default function EarningsScreen() {
   const [photos, setPhotos] = useState<{ id: string; uri: string }[]>([]);
   const [uploading, setUploading] = useState(false);
   const addPhotos = async () => {
-    setUploading(true); act.setError(null);
+    act.setError(null);
     try {
-      for (const p of await pickPhotos(5 - photos.length)) { const up = await preparePhoto(p); setPhotos(ps => [...ps, { id: up.id, uri: up.uri }].slice(0, 5)); }
+      const list = await pickPhotos(5 - photos.length); setUploading(list.length > 0);
+      for (const p of list) { const up = await preparePhoto(p); setPhotos(ps => [...ps, { id: up.id, uri: up.uri }].slice(0, 5)); }
     } catch (err) { act.setError(err instanceof Error ? err.message : 'Foto konnte nicht hochgeladen werden.'); }
     finally { setUploading(false); }
   };
@@ -241,7 +242,8 @@ export default function EarningsScreen() {
         <Field label={disputeKind === 'objection' ? 'Dein Widerspruch' : 'Deine Stellungnahme'} value={text} onChangeText={setText} multiline />
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {photos.map(p => <Thumb key={p.id} uri={p.uri} size={56} radius={10} />)}
-          {photos.length < 5 && <Button label={uploading ? 'Lädt …' : 'Fotos als Belege anfügen'} kind="outline" disabled={uploading} onPress={addPhotos} />}
+          {uploading && <PhotoBusy small style={{ width: 56, height: 56 }} />}
+          {photos.length < 5 && !uploading && <Button label="Fotos als Belege anfügen" kind="outline" onPress={addPhotos} />}
         </View>
         <ErrorText>{act.error}</ErrorText>
       </Sheet>

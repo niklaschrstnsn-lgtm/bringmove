@@ -1,11 +1,11 @@
 /* Neuen Beitrag erstellen (Vorlage des Eigentümers, Bild 4): Art, Fotos, Titel, Kategorie, Standort, „In meiner Nähe anzeigen“, Beschreibung.
  * /groups/write/neu fragt zusätzlich nach der Gruppe (rundes Plus, Kacheln der Community). */
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
-import { Button, Empty, ErrorText, Loading, Screen, Sheet, T, Toggle } from '@/components/ui';
+import { Button, Empty, ErrorText, Loading, Screen, Sheet, T, Toggle, Photo, PhotoBusy } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { CButton, CHead, CO, Pills, PlaceList, goBack } from '@/components/Community';
 import { GroupGate } from '@/components/GroupParts';
@@ -54,9 +54,9 @@ function Write() {
     {!photos.length && !loading ? <Pressable onPress={() => void add()} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, minHeight: 92, marginTop: 3, borderRadius: 13, borderWidth: 1, borderColor: line('#DCE2EF'), backgroundColor: CO.pill, opacity: pressed ? 0.7 : 1 })}>
       <Icon name="image" size={32} color={C.navySoft} strokeWidth={1.7} /><View><T w="medium" size={16.5} color={C.navy}>Fotos hinzufügen</T><T size={14} color={C.muted}>(max. {MAX_PHOTOS})</T></View></Pressable>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 3 }}>
-        {photos.map((p, i) => <View key={p.id}><Image source={{ uri: p.uri }} resizeMode="cover" style={{ width: 96, height: 96, borderRadius: 13 }} accessibilityLabel={`Foto ${i + 1}`} />
+        {photos.map((p, i) => <View key={p.id}><Photo source={{ uri: p.uri }} resizeMode="cover" style={{ width: 96, height: 96, borderRadius: 13 }} accessibilityLabel={`Foto ${i + 1}`} />
           <Pressable onPress={() => setPhotos(l => l.filter(x => x.id !== p.id))} accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} entfernen`} hitSlop={10} style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(4,11,46,.72)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} color="#fff" /></Pressable></View>)}
-        {loading > 0 ? <View style={{ width: 96, height: 96, borderRadius: 13, backgroundColor: CO.pill, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={CO.blue} /></View>
+        {loading > 0 ? <PhotoBusy style={{ width: 96, height: 96, borderRadius: 13 }} />
           : photos.length < MAX_PHOTOS && <Pressable onPress={() => void add()} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen" style={{ width: 96, height: 96, borderRadius: 13, backgroundColor: CO.pill, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={26} color={CO.blue} /></Pressable>}
       </View>}
     {free && <Line label="Gruppe" value={mine.find(g => g.id === gid)?.name ?? 'Auswählen'} onPress={() => setSheet('group')} />}

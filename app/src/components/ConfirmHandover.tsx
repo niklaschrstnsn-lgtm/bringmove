@@ -2,9 +2,9 @@
  * Abholung bzw. Übergabe bestätigen: Abholcode (6-stellig) bzw. Übergabe-Code (4-stellig, ältere Aufträge 6) + 2 Pflichtfotos.
  * Code, Fotos und Haken merkt sich das Handy (lib/handover.ts): Lädt die Seite neu, geht es dort weiter, wo man war. */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, Sheet, T, Task, ErrorText } from './ui';
+import { Bell, Button, Chip, CodeInput, HeaderSub, Icon, IconFill, Info, LinkBtn, Screen, Sheet, T, Task, ErrorText, Photo } from './ui';
 import { C } from '@/lib/theme';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { ApiError, post, type Order } from '@/lib/api';
@@ -56,8 +56,8 @@ export function ConfirmHandover({ o, kind }: { o: Order; kind: 'pickup' | 'deliv
   };
   const tile = (i: number, label: string) => (
     <Pressable onPress={() => take(i)} disabled={taking !== null} accessibilityRole="button" accessibilityLabel={`Foto ${label.replace('\n', ' ')}`} aria-busy={taking === i} style={{ flex: 1, minHeight: 180, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card }}>
-      {taking === i ? <><ActivityIndicator size="large" color={C.blue} style={{ height: 40 }} /><T w="semibold" color={C.navy}>Einen Moment …</T></>
-        : photos[i] ? <>{photos[i]!.local ? <Image source={{ uri: photos[i]!.local! }} style={{ width: '100%', height: 110, borderRadius: 16 }} /> : <View style={{ width: '100%', height: 110, alignItems: 'center', justifyContent: 'center' }}><T w="semibold" color={C.navy} center>Foto gespeichert</T></View>}<View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></>
+      {taking === i ? <><ActivityIndicator size="large" color={C.blue} style={{ height: 40 }} /><T w="semibold" color={C.navy}>Foto lädt …</T></>
+        : photos[i] ? <>{photos[i]!.local ? <Photo source={{ uri: photos[i]!.local! }} style={{ width: '100%', height: 110, borderRadius: 16 }} /> : <View style={{ width: '100%', height: 110, alignItems: 'center', justifyContent: 'center' }}><T w="semibold" color={C.navy} center>Foto gespeichert</T></View>}<View style={{ position: 'absolute', top: 8, right: 8 }}><IconFill name="ok" size={26} color={C.green} /></View></>
         : <><Icon name="camera" size={40} color={C.blue} /><T w="semibold" color={C.navy}>Foto aufnehmen</T></>}
       <T w="medium" center>{label}</T>
     </Pressable>

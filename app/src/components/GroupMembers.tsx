@@ -23,7 +23,7 @@ export function GroupMembers({ id }: { id: string }) {
   const act = async (p: Person, action: string, title: string) => { if (await run(() => post(`/groups/${id}/members/${p.id}`, { action }), { title })) setOpen(false); };
   if (!d) return q.isError ? <Empty icon="users" title="Nur für Mitglieder" text="Tritt der Gruppe bei, um die Mitglieder zu sehen." /> : <Loading />;
   const take = async (body: { photoId?: string; preset?: string }) => { if (await run(() => post(`/groups/${id}/cover`, body), { title: 'Titelbild geändert' })) setCover(false); };
-  const own = async () => { setLoading(true); try { const [p] = await pickPhotos(1); if (p) await take({ photoId: (await preparePhoto(p)).id }); } catch { showToast({ title: 'Das Foto konnte nicht hochgeladen werden.' }); } finally { setLoading(false); } };
+  const own = async () => { try { const [p] = await pickPhotos(1); if (!p) return; setLoading(true); await take({ photoId: (await preparePhoto(p)).id }); } catch { showToast({ title: 'Das Foto konnte nicht hochgeladen werden.' }); } finally { setLoading(false); } };
   const more = (p: Person) => p.me && !p.admin ? undefined : <Pressable onPress={() => { setWho(p); setOpen(true); }} accessibilityRole="button" accessibilityLabel={`Mehr zu ${p.name}`} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="more" size={20} color={C.muted} /></Pressable>;
   return <View style={{ gap: 18 }}>
     {d.waiting.length > 0 && <View style={{ gap: 12 }}><T w="bold" size={17} color={C.navy}>Anfragen</T>{d.waiting.map(p => <View key={p.id} style={{ gap: 8 }}><PersonLine p={p} />

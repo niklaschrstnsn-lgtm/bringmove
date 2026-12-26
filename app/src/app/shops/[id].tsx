@@ -1,9 +1,9 @@
 /* Laden-Profil: Kopf mit Folgen und Route, Artikel, Neuigkeiten, Bewertungen, Öffnungszeiten und Impressum */
 import { useState } from 'react';
-import { Image, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T } from '@/components/ui';
+import { Button, ChoiceChips, Empty, ErrorText, Field, HeaderSub, Info, LinkBtn, Loading, Screen, Sheet, Stars, T, Photo } from '@/components/ui';
 import { ArticleGrid, Count, Left, OpenLine, people, priceText, RatingLine, ShopLogo, ShopsSoon, Tabs } from '@/components/ShopParts';
 import { Impressum } from '@/components/BusinessInfo';
 import { openSite, useSites } from '@/components/SiteList';
@@ -48,7 +48,7 @@ function ShopPage() {
   const bring = (a?: ShopArticle) => { setItem(null); router.push({ pathname: '/customer/request', params: { shop: s.id, ...(a ? { title: a.name } : {}) } }); };
   return (
     <Screen header={header} onRefresh={() => q.refetch()} refreshing={q.isRefetching}>
-      {s.cover && <Image source={{ uri: s.cover }} accessibilityLabel={`Foto von ${s.name}`} style={{ width: '100%', height: 170, borderRadius: R.card, backgroundColor: C.greyBg }} resizeMode="cover" />}
+      {s.cover && <Photo source={{ uri: s.cover }} accessibilityLabel={`Foto von ${s.name}`} style={{ width: '100%', height: 170, borderRadius: R.card, backgroundColor: C.greyBg }} resizeMode="cover" />}
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
         <ShopLogo s={s} size={68} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -75,7 +75,7 @@ function ShopPage() {
 
       {tab === 'news' && (s.posts.length ? s.posts.map((p, i) => <View key={p.id} style={{ gap: 8, paddingTop: i ? 14 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
         <T size={13} color={C.muted}>{dmy(p.at)}</T><T raw>{p.text}</T>
-        {p.image && <Image source={{ uri: p.image }} style={{ width: '100%', height: 200, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
+        {p.image && <Photo source={{ uri: p.image }} style={{ width: '100%', height: 200, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
       </View>) : <Empty icon="bell" title="Noch nichts Neues" text="Folge dem Laden, dann bekommst du seine Neuigkeiten als Mitteilung." />)}
 
       {tab === 'reviews' && <>
@@ -107,7 +107,7 @@ function ShopPage() {
       </>}
 
       <Sheet visible={!!item} onClose={() => setItem(null)} title={item?.name ?? ''} actions={<>{item?.available && !s.mine && !biz && <Button label="Reservieren" onPress={() => openReserve(item)} />}{item?.available && deliverable(item) && <Button label="Liefern lassen" kind="outline" icon="truck" onPress={() => bring(item)} />}<Button label="Schließen" kind="link" onPress={() => setItem(null)} /></>}>
-        {item?.image && <Image source={{ uri: item.image }} style={{ width: '100%', height: 240, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
+        {item?.image && <Photo source={{ uri: item.image }} style={{ width: '100%', height: 240, borderRadius: R.field, backgroundColor: C.greyBg }} resizeMode="cover" />}
         {item && <T w="bold" size={19} color={C.navy}>{priceText(item)}</T>}
         {item?.description ? <T raw>{item.description}</T> : null}
         {item && !item.available && <T color={C.muted}>Gerade nicht da. Frag am besten direkt im Laden nach.</T>}

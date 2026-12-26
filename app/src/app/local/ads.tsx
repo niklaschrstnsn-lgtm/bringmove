@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Chip, Empty, ErrorText, Field, HeaderSub, LinkBtn, Loading, Screen, Sheet, T } from '@/components/ui';
+import { Button, Chip, Empty, ErrorText, Field, HeaderSub, LinkBtn, Loading, Screen, Sheet, T, PhotoBusy } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { AdCard } from '@/components/AdSlot';
 import { C, R, live } from '@/lib/theme';
@@ -57,7 +57,7 @@ const from = (p: AdPlaceInfo) => { const l = p.sizes.flatMap(s => s.price ?? [])
 function Ads({ d }: { d: MyAds }) {
   const desk = useDesk(), { run, busy, error, setError } = useAction(), [place, setPlace] = useState<AdPlace>('home'), [size, setSize] = useState<AdSize>('medium'), [title, setTitle] = useState(''), [text, setText] = useState(''), [photo, setPhoto] = useState<{ id: string; uri: string } | null>(null), [ask, setAsk] = useState(false), [loading, setLoading] = useState(false), [bad, setBad] = useState(false);
   const p = d.places.find(x => x.id === place)!, z = p.sizes.find(x => x.id === size)!, body = text.slice(0, z.maxText), taken = d.ads.some(a => a.place === place && ['review', 'accepted', 'running'].includes(a.status)), short = title.trim().length < 3 || body.trim().length < 3;
-  const pick = async () => { setLoading(true); setError(null); try { const [x] = await pickPhotos(1); if (x) { const u = await preparePhoto(x); setPhoto({ id: u.id, uri: u.uri }); } } catch { setError('Das Foto konnte nicht hochgeladen werden.'); } setLoading(false); };
+  const pick = async () => { if (loading) return; setError(null); try { const [x] = await pickPhotos(1); if (x) { setLoading(true); const u = await preparePhoto(x); setPhoto({ id: u.id, uri: u.uri }); } } catch { setError('Das Foto konnte nicht hochgeladen werden.'); } setLoading(false); };
   const go = () => { setError(null); if (short) { setBad(true); return; } setAsk(true); };
   const order = async () => { const r = await run(() => post<MyAds>('/biz-ads', { place, title: title.trim(), text: body.trim(), size, imageId: photo?.id, amount: z.price, confirm: true }), { title: 'Bestellt', text: 'Wir prüfen deine Anzeige und melden uns.' }); if (r) { setAsk(false); setTitle(''); setText(''); setPhoto(null); setBad(false); save(r); } };
   const again = (a: MyAd) => { setPlace(a.place); setSize(a.size); setTitle(a.title); setText(a.text); };
@@ -71,7 +71,7 @@ function Ads({ d }: { d: MyAds }) {
       <Field label="Überschrift" value={title} onChangeText={v => setTitle(v.slice(0, 50))} error={bad && title.trim().length < 3 ? 'Bitte schreib eine kurze Überschrift.' : null} placeholder="Zum Beispiel: Frische Tulpen" />
       <Field label="Text" value={body} onChangeText={v => setText(v.slice(0, z.maxText))} error={bad && body.trim().length < 3 ? 'Bitte schreib einen kurzen Text.' : null} placeholder="Was gibt es bei dir?" multiline />
       <T size={13} color={C.muted}>{`Noch ${z.maxText - body.length} Zeichen. Bitte nur Angebote, die es wirklich gibt.`}</T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}><LinkBtn label={loading ? 'Foto wird geladen …' : photo ? 'Anderes Foto' : 'Eigenes Foto wählen'} icon="camera" size={14.5} onPress={() => void pick()} />{photo && <LinkBtn label="Bild meiner Seite nehmen" size={14.5} color={C.muted} onPress={() => setPhoto(null)} />}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 18 }}>{loading ? <PhotoBusy style={{ width: 96, height: 72 }} /> : <LinkBtn label={photo ? 'Anderes Foto' : 'Eigenes Foto wählen'} icon="camera" size={14.5} onPress={() => void pick()} />}{photo && !loading && <LinkBtn label="Bild meiner Seite nehmen" size={14.5} color={C.muted} onPress={() => setPhoto(null)} />}</View>
       <View style={{ gap: 8 }}><T w="medium" color={C.navy}>So sieht sie aus</T><View style={{ maxWidth: 420, width: '100%' }}><AdCard ad={{ title: title || 'Deine Überschrift', size, text: body || 'Dein Text', image: photo?.uri ?? d.site.image, name: d.site.name }} /></View></View>
       {!ask && <ErrorText>{error}</ErrorText>}
       {taken ? <T color={C.muted}>Für diesen Platz hast du schon eine Anzeige.</T> : <Button label={`Weiter, ${z.price === null ? '' : money(z.price)}`} disabled={z.price === null || p.fullUntil !== null || loading} onPress={go} />}
