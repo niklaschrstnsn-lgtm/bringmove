@@ -2,13 +2,14 @@
  * Bausteine der Startseiten (Kunde und Kurier) nach den Entwürfen des Eigentümers vom 21.12.2026:
  * Kopfzeile, schmales Foto vom Residenzschloss, Abschnitt mit Knopf, Zeile „Sicherheit“.
  * Seit 26.12.2026 auch für Geschäfte und etwas niedriger (Vorschlag A), die übrigen Teile stehen in HomeParts.tsx.
+ * Auch Anmeldung und Registrierung haben diesen Kopf (Wunsch Eigentümer, 26.12.2026).
  * Seit 25.12.2026 gestaltet wie die Startseite der Community (Wunsch Eigentümer): größeres Foto, erste Karte darüber, runde Karten.
  */
 import { type ReactNode } from 'react';
-import { Image, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Fade } from './Fade';
-import { Bell, Photo, T, softShadow } from './ui';
+import { Bell, Icon, Photo, T, softShadow } from './ui';
 import { HomeMenu } from './HomeMenu';
 import { Logo } from './Start';
 import { C, easy, live, paint } from '@/lib/theme';
@@ -24,15 +25,15 @@ const DARK = '8,16,38'; // sehr dunkles Blau über dem Foto, damit weiße Schrif
 const LIP = 28; // so weit ragt die erste Karte über das Foto
 
 /** Kopf wie in den Vorlagen: Menü links, Logo mittig, Glocke rechts; darunter das Foto mit Text; die erste Karte (HomeSheet) ragt darüber, wie die Ortswahl auf der Startseite der Community. */
-export function HomeHero({ greeting, title, sub, role, image }: { greeting?: string; title: string; sub?: string; role: 'customer' | 'driver' | 'shop'; /** eigenes Titelbild des Geschäfts */ image?: string | null }) {
+export function HomeHero({ greeting, title, sub, role, image, onBack }: { greeting?: string; title: string; sub?: string; role: 'customer' | 'driver' | 'shop'; /** eigenes Titelbild des Geschäfts */ image?: string | null; /** Anmeldung und Registrierung: Zurück statt Menü, keine Glocke */ onBack?: () => void }) {
   const insets = useSafeAreaInsets(), { width } = useWindowDimensions();
   const head = HEAD[role === 'driver' ? 'driver' : 'customer'];
   return (
     <View>
       <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: paint('#F5F7FD') }}>
-        <HomeMenu role={role} />
+        {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Zurück" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={26} color={C.navy} /></Pressable> : <HomeMenu role={role} />}
         <View style={{ flex: 1, alignItems: 'center' }}><Logo height={32} /></View>
-        <Bell />
+        {onBack ? <View style={{ width: 44 }} /> : <Bell />}
       </View>
       <View style={{ height: Math.min(212, Math.max(184, width * 0.47)), overflow: 'hidden', justifyContent: 'flex-end' }}>
         {/* unten ausgerichtet: Schloss bzw. Kurier bleiben auch auf breiten Bildschirmen sichtbar */}

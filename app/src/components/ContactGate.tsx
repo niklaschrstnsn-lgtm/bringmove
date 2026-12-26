@@ -15,10 +15,9 @@ import { api, type Me } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useDesk } from '@/lib/desk';
 import { refreshAll, useSession } from '@/lib/session';
-import { CLASSIC as C } from '@/lib/theme';
-import { Classic } from '@/lib/look';
+import { C, ground } from '@/lib/theme';
 
-function ContactGatePage() {
+export function ContactGate() {
   const { me, showToast } = useSession();
   const path = usePathname();
   const was = useRef<string | null>(null); // Konto, das gerade noch gesperrt war
@@ -45,9 +44,9 @@ function Gate({ me, open }: { me: Me; open: { email: boolean; phone: boolean } }
     </View>
   );
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', zIndex: 40 }]} accessibilityViewIsModal>
+    <View style={[StyleSheet.absoluteFill, ground(), { zIndex: 40 }]} accessibilityViewIsModal>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-        {!desk && <Logo height={34} />}
+        {!desk && <View style={{ alignItems: 'center', paddingBottom: 6 }}><Logo height={34} /></View>}
         <View style={{ gap: 6 }}>
           <T w="bold" size={22} color={C.navy}>Registrierung abschließen</T>
           <T size={16}>{open.email && open.phone ? 'Bestätige deine E-Mail-Adresse und deine Handynummer, dann kann es losgehen.' : open.email ? 'Bestätige noch deine E-Mail-Adresse, dann kann es losgehen.' : 'Bestätige noch deine Handynummer, dann kann es losgehen.'}</T>
@@ -78,6 +77,3 @@ function ChangeEmail() {
     </View>
   );
 }
-
-/** Behält die bisherige Gestaltung (lib/look.ts) */
-export function ContactGate() { return <Classic><ContactGatePage /></Classic>; }

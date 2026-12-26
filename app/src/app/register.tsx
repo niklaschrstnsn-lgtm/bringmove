@@ -1,6 +1,6 @@
 /*
- * Registrierung im neuen Design (Vorlage des Eigentümers 21.12.2026):
- * Kopfbild mit Logo und „Registrieren“, Umschalter „Als Kunde“ / „Als Kurier“ / „Als Geschäft“, Felder als Karten,
+ * Registrierung, seit 26.12.2026 gestaltet wie die neuen Startseiten (Wunsch Eigentümer):
+ * Kopf mit Foto (HomeHero) und „Registrieren“, Umschalter „Als Kunde“ / „Als Kurier“ / „Als Geschäft“, Felder wie überall in der App,
  * Vorteile-Karte, bei Kurier/Unternehmen Schrittanzeige und Hinweis zur Prüfung,
  * „Jetzt registrieren“ bzw. „Weiter“, darunter Google/Apple und „Einloggen“.
  * Alles von vorher bleibt: Transportunternehmen (Auswahl unter „Als Kurier“), Vor- und Nachname,
@@ -9,29 +9,25 @@
 import { backTo, openAfterLogin } from '@/lib/weiter';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, Platform, Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { Fade, WHITE } from '@/components/Fade';
-import { Button, Check, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText, useErrorSpot } from '@/components/ui';
+import { HomeHero, HomeSheet, homeCard } from '@/components/HomeHero';
+import { Button, Check, Field, Icon, IconFill, Info, LinkBtn, Screen, Select, T, ErrorText } from '@/components/ui';
 import type { IconName } from '@/components/Icon';
 import { openLegal, useTermsLive } from '@/lib/legal';
 import { useFees } from '@/lib/fees';
-import { CLASSIC as C, F } from '@/lib/theme';
-import { Classic } from '@/lib/look';
+import { C, R } from '@/lib/theme';
 import { homePath, queryClient, useSession } from '@/lib/session';
 import { ApiError, get, patch, type Me } from '@/lib/api';
 import { SocialButtons, takePendingGoogle, type GoogleSignup } from '@/components/GoogleButton';
 import type { AppleResult } from '@/components/AppleButton';
 import { useQuery } from '@tanstack/react-query';
 import { LEGAL_FORMS } from '@/lib/company';
-import { Logo } from '@/components/Start';
 import { leaveToSite, shopDoor } from '@/lib/door';
 import { useDesk } from '@/lib/desk';
 import { DeskExample, DeskSplit } from '@/components/DeskBar';
 
 type Kind = 'customer' | 'driver' | 'company' | 'shop';
-const HEAD_KUNDE = require('@/assets/images/brand/register-kunde.jpg');
-const HEAD_KURIER = require('@/assets/images/brand/register-kurier.jpg');
 const SUB: Record<Kind, string> = { customer: 'Werde Teil unserer Community', driver: 'Werde Kurier bei BringMove', company: 'Registriere dein Transportunternehmen', shop: 'Zeig dein Geschäft in deiner Region' };
 const PERKS: Record<Kind, { title: string; lines: string[] }> = {
   customer: { title: 'Deine Vorteile als Kunde', lines: ['Transport einfach anfragen', 'Angebote von Kurieren aus deiner Region', 'Übergabe mit Code und Fotos'] },
@@ -51,32 +47,6 @@ const CHECK_TEXT: Record<'driver' | 'company', string> = {
 /** Schild mit Haken (gefüllt, wie in der Vorlage) */
 function ShieldOk({ size = 40 }: { size?: number }) {
   return <Svg width={size} height={size * 1.1} viewBox="0 0 40 44"><Path d="M20 2 4 8v12c0 11 7 19 16 22 9-3 16-11 16-22V8L20 2Z" fill={C.blue} /><Path d="m12 22 6 6 11-12" stroke="#fff" strokeWidth={4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>;
-}
-
-/** Eingabefeld als Karte: Symbol links, Platzhalter = Bezeichnung (klein darüber, sobald etwas drinsteht), Hinweis darunter, Auge bei Passwörtern */
-function RegField({ icon, label, hint, value, onChangeText, error, secure, keyboardType, autoCapitalize = 'none', half }: {
-  /** zwei Felder nebeneinander (Vorname, Nachname). Sonst nie flex: 1, sonst schrumpft das Feld und der Fehlertext liegt unter dem nächsten (Nachtest 25.12.2026) */ half?: boolean; icon: IconName; label: string; hint?: string; value: string; onChangeText: (v: string) => void; error?: string; secure?: boolean; keyboardType?: KeyboardTypeOptions; autoCapitalize?: 'none' | 'words';
-}) {
-  const [focus, setFocus] = useState(false);
-  const [show, setShow] = useState(false);
-  const spot = useErrorSpot(!!error, 90);
-  return (
-    <View ref={spot} testID={`feld-${label}`} style={[{ gap: 5 }, half && { flex: 1 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: half ? 8 : 12, minHeight: 60, paddingHorizontal: half ? 12 : 16, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1.5, borderColor: error ? C.red : focus ? C.blue : '#E4EAF6', shadowColor: '#0A1E5C', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 }}>
-        <Icon name={icon} size={23} color={C.blue} />
-        <View style={{ flex: 1 }}>
-          {!!value && <T size={12} color={C.muted}>{label}</T>}
-          <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor="#66718F" value={value} onChangeText={onChangeText}
-            onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} secureTextEntry={secure && !show} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false}
-            style={[{ fontFamily: F.medium, fontSize: 16.5, color: C.ink, paddingVertical: 2, paddingHorizontal: 0 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
-          {!!hint && <T size={12.5} color={C.muted}>{hint}</T>}
-        </View>
-        {secure && <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
-          style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}><Icon name={show ? 'eye' : 'eyeOff'} size={22} color={C.navy} /></Pressable>}
-      </View>
-      {!!error && <T size={13} color={C.red}>{error}</T>}
-    </View>
-  );
 }
 
 /** Überblick ohne Nummern – gezählt wird nur im Onboarding (Schritt 1 von 7 …) */
@@ -103,12 +73,12 @@ function Steps({ labels }: { labels: string[] }) {
 function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
   const opts: { k: Kind; label: string; icon: IconName }[] = [{ k: 'customer', label: 'Als Kunde', icon: 'user' }, { k: 'driver', label: 'Als Kurier', icon: 'car' }, { k: 'shop', label: 'Als Geschäft', icon: 'store' }];
   return (
-    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: '#fff', shadowColor: '#0A1E5C', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+    <View accessibilityRole="radiogroup" style={{ ...homeCard, flexDirection: 'row', padding: 5 }}>
       {opts.map(o => {
         const on = kind === o.k || (o.k === 'driver' && kind === 'company');
         return (
           <Pressable key={o.k} onPress={() => { if (!on) onPick(o.k); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={o.label}
-            style={{ flex: 1, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.blue : 'transparent' }}>
+            style={{ flex: 1, height: 58, borderRadius: R.field, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.blue : 'transparent' }}>
             <Icon name={o.icon} size={22} color={on ? '#fff' : C.navy} />
             <T w="semibold" size={14.5} numberOfLines={1} color={on ? '#fff' : C.navy}>{o.label}</T>
           </Pressable>
@@ -122,7 +92,7 @@ function Toggle({ kind, onPick }: { kind: Kind; onPick: (k: Kind) => void }) {
 const phoneOk = (s: string) => { const d = s.replace(/[^\d+]/g, ''); return /^\+\d{9,15}$/.test(d.startsWith('+') ? d : d.startsWith('00') ? '+' + d.slice(2) : d.startsWith('0') ? '+49' + d.slice(1) : '+49' + d); };
 const nameBad = (s: string) => !/\p{L}/u.test(s) || /\d/.test(s);
 
-function RegisterPage() {
+export default function Register() {
   const { model, direct } = useFees();
   const params = useLocalSearchParams<{ role?: string; google?: string; ziel?: string; weiter?: string }>(), weiter = backTo(params.weiter);
   const { register, google, apple, showToast } = useSession();
@@ -207,7 +177,7 @@ function RegisterPage() {
         {([['driver', 'Einzelperson', 'user', 'Ich liefere selbst'], ['company', 'Transportfirma', 'truck', 'Auch Spedition oder Umzug']] as const).map(([k, label, icon, sub]) => {
           const on = kind === k;
           return <Pressable key={k} onPress={() => setKind(k)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Als ${label}`}
-            style={{ flex: 1, gap: 4, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : '#E4EAF6', backgroundColor: on ? C.soft : '#fff' }}>
+            style={{ flex: 1, gap: 4, padding: 14, borderRadius: R.card, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : C.card }}>
             <Icon name={icon} size={22} color={on ? C.blue : C.navy} /><T w="semibold" size={15.5} color={on ? C.blue : C.navy}>{label}</T><T size={13} color={C.muted}>{sub}</T>
           </Pressable>;
         })}
@@ -222,27 +192,27 @@ function RegisterPage() {
     {shop && <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>}
     {company && <>
       <T w="bold" size={17} color={C.navy}>Unternehmen</T>
-      <RegField icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" error={errOf('Firmenname', 'Bitte den Firmennamen angeben.')} />
+      <Field icon="truck" label="Firmenname (wie im Register)" value={f.companyName} onChangeText={set('companyName')} autoCapitalize="words" error={errOf('Firmenname', 'Bitte den Firmennamen angeben.')} />
       <Select icon="doc" label="Rechtsform" value={f.legalForm} onChange={set('legalForm')} options={LEGAL_FORMS.map(v => ({ value: v, label: v }))} />
       <T w="bold" size={17} color={C.navy}>Ansprechpartner</T>
     </>}
     <View style={{ flexDirection: 'row', gap: 10 }}>
-      <RegField half icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
-      <RegField half icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
+      <Field half icon="user" label="Vorname" value={f.firstName} onChangeText={set('firstName')} autoCapitalize="words" error={errOf('Vorname', f.firstName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Vornamen angeben.')} />
+      <Field half icon="user" label="Nachname" value={f.lastName} onChangeText={set('lastName')} autoCapitalize="words" error={errOf('Nachname', f.lastName.trim() ? 'Bitte ohne Zahlen.' : 'Bitte Nachnamen angeben.')} />
     </View>
-    {!gs && <RegField icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address"
+    {!gs && <Field icon="mail" label={company || shop ? 'Geschäftliche E-Mail-Adresse' : 'E-Mail-Adresse'} value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none"
       error={errOf('E-Mail', 'Bitte E-Mail angeben.') ?? (tried && emailBad ? 'Bitte gib eine gültige E-Mail-Adresse ein.' : undefined)} />}
-    <RegField icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
+    <Field icon="phone" label={kind === 'customer' ? 'Telefonnummer' : 'Telefonnummer *'} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad"
       hint={gate ? 'Pflicht: Du bekommst gleich einen Code per SMS.' : kind === 'customer' ? 'Wird zur Bestätigung per SMS und zur Kommunikation benötigt.' : 'Wird zur Verifizierung und Kommunikation benötigt.'}
       error={tried && phoneBad ? 'Bitte gib eine gültige Handynummer ein, z. B. 0151 23456789.' : (noPhone && !f.phone.trim()) || (tried && noNumber) ? 'Bitte gib deine Handynummer an.' : undefined} />
     {!gs && <>
-      <RegField icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
+      <Field icon="lock" label="Passwort" value={f.password} onChangeText={set('password')} secure autoCapitalize="none" hint="Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen."
         error={errOf('Passwort', 'Bitte ein Passwort wählen.') ?? (tried && pwBad ? 'Mindestens 10 Zeichen, eine Zahl und ein Sonderzeichen.' : undefined)} />
-      <RegField icon="lock" label="Passwort bestätigen" value={f.password2} onChangeText={set('password2')} secure error={errOf('Passwort-Bestätigung', 'Die Passwörter stimmen nicht überein.')} />
+      <Field icon="lock" label="Passwort bestätigen" value={f.password2} onChangeText={set('password2')} secure autoCapitalize="none" error={errOf('Passwort-Bestätigung', 'Die Passwörter stimmen nicht überein.')} />
     </>}
 
     {/* Vorteile (am Computer stehen sie links neben dem Formular) */}
-    {!deskShop && <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 18, borderRadius: 20, backgroundColor: '#E6EEFD' }}>
+    {!deskShop && <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', padding: 16, borderRadius: R.card, backgroundColor: C.soft }}>
       {pro ? <Icon name={company ? 'truck' : 'car'} size={44} color={C.blue} /> : shop ? <Icon name="store" size={44} color={C.blue} /> : <ShieldOk />}
       <View style={{ flex: 1, gap: 4 }}>
         <T w="bold" size={16.5} color={C.navy}>{PERKS[kind].title}</T>
@@ -253,7 +223,7 @@ function RegisterPage() {
     {/* Kurier/Unternehmen: Prüfung */}
     {pro && (
       <Pressable onPress={() => setWhy(!why)} accessibilityRole="button" accessibilityState={{ expanded: why }} accessibilityLabel="Verifizierung erforderlich – mehr erfahren"
-        style={{ flexDirection: 'row', gap: 14, padding: 16, borderRadius: 20, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E4EAF6' }}>
+        style={{ ...homeCard, flexDirection: 'row', gap: 14, padding: 16 }}>
         <ShieldOk size={38} />
         <View style={{ flex: 1, gap: 4 }}>
           <T w="bold" size={16} color={C.navy}>Verifizierung erforderlich</T>
@@ -268,7 +238,7 @@ function RegisterPage() {
     {pro && <Info tone="grey">{model}</Info>}
 
     {beta && (codeOpen || betaCode
-      ? <RegField icon="lock" label="Einladungscode" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
+      ? <Field icon="lock" label="Einladungscode" autoCapitalize="none" value={betaCode} onChangeText={setBetaCode} error={errOf('Einladungscode', 'Im Moment geht die Registrierung nur mit Einladungscode.')} />
       : <View style={{ alignSelf: 'flex-start' }}><LinkBtn label="Du hast einen Einladungscode?" size={15} icon="lock" onPress={() => setCodeOpen(true)} /></View>)}
     {kind === 'customer' && <Check on={big} onPress={() => setBig(!big)} label="Große, einfache Ansicht mit großer Schrift einschalten (jederzeit änderbar)" />}
     <Check on={terms} onPress={() => setTerms(!terms)} label={termsLive ? 'Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.' : 'Ich möchte ein Konto bei BringMove und habe die Datenschutzerklärung gelesen.'} />
@@ -293,30 +263,12 @@ function RegisterPage() {
     </DeskSplit>
   </Screen>;
   return (
-    <Screen padded={false} gap={0} bg="#F6F8FD" errorTick={errorTick}>
-      {/* Kopf: Bild mit Logo, „Registrieren“ und Untertitel */}
-      <View style={{ height: 300, overflow: 'hidden' }}>
-        <Image source={pro ? HEAD_KURIER : HEAD_KUNDE} resizeMode="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }} accessibilityLabel={pro ? 'Kurier mit Rucksack in der Stadt' : 'Stadt im Abendlicht'} />
-        <Fade to="right" stops={pro ? [[0, WHITE, 0.96], [0.6, WHITE, 0.82], [1, WHITE, 0]] : [[0, WHITE, 0.92], [0.6, WHITE, 0.55], [1, WHITE, 0]]} />
-        <View style={{ paddingHorizontal: 20, paddingTop: 10, gap: 6 }}>
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8}
-            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center', marginLeft: -4 }}>
-            <Icon name="back" size={22} color={C.navy} />
-          </Pressable>
-          <View style={{ marginTop: 6 }}><Logo height={44} /></View>
-          <T w="extrabold" size={36} color={C.navy} style={{ marginTop: 10 }}>Registrieren</T>
-          <T w="semibold" size={16.5} color={C.navy}>{SUB[kind]}</T>
-        </View>
-      </View>
-
-      {/* Weißes Feld über dem Bild */}
-      <View style={{ marginTop: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#F6F8FD', paddingHorizontal: 18, paddingTop: 0, paddingBottom: 30, gap: 14 }}>
-        {shopDoor ? <View style={{ height: 10 }} /> : <View style={{ marginTop: -4 }}><Toggle kind={kind} onPick={setKind} /></View>}
-        {form}
-      </View>
+    <Screen bleed padded={false} gap={0} errorTick={errorTick}>
+      <HomeHero role={pro ? 'driver' : 'customer'} title="Registrieren" sub={SUB[kind]} onBack={() => (router.canGoBack() ? router.back() : shopDoor ? leaveToSite() : router.replace('/'))} />
+      <HomeSheet gap={14}>
+        {!shopDoor && <Toggle kind={kind} onPick={setKind} />}
+        {shopDoor ? <View style={{ ...homeCard, padding: 18, gap: 14 }}>{form}</View> : form}
+      </HomeSheet>
     </Screen>
   );
 }
-
-/** Behält die bisherige Gestaltung (lib/look.ts) */
-export default function Register() { return <Classic><RegisterPage /></Classic>; }
