@@ -4,7 +4,7 @@ import { ActivityIndicator, Animated, Image, Modal, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
-import { C, CLASSIC, CLASSIC_R, F, R, easy, onTheme, shadow, paint, pen, line, ground } from '@/lib/theme';
+import { C, F, R, easy, onTheme, shadow, paint, pen, line, ground } from '@/lib/theme';
 import { useLook } from '@/lib/look';
 import { sie } from '@/lib/sie';
 import { Glyph, Icon, IconFill, type IconName } from './Icon';
@@ -312,16 +312,16 @@ export function ErrorText({ children }: { children?: string | null }) {
 }
 
 /* ---------- Formulare ---------- */
-export function Field({ label, icon, value, onChangeText, error, suffix, keyboardType, placeholder, multiline, secure, autoCapitalize }: {
-  label?: string; icon?: IconName; value: string; onChangeText: (v: string) => void; error?: string | null; suffix?: string; keyboardType?: KeyboardTypeOptions; placeholder?: string; multiline?: boolean; secure?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
+export function Field({ label, icon, hint, half, value, onChangeText, error, suffix, keyboardType, placeholder, multiline, secure, autoCapitalize }: {
+  label?: string; icon?: IconName; /** kurze Erklärung unter dem Feld, macht bei einem Fehler Platz */ hint?: string; /** zwei Felder nebeneinander, sonst nie flex: 1 (Fehlertext läge unter dem nächsten Feld) */ half?: boolean; value: string; onChangeText: (v: string) => void; error?: string | null; suffix?: string; keyboardType?: KeyboardTypeOptions; placeholder?: string; multiline?: boolean; secure?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
 }) {
   const { C, st } = useKit();
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false); // Passwort per Auge-Symbol sichtbar machen
   const spot = useErrorSpot(!!error, 40);
   return (
-    <View ref={spot} style={{ gap: 6 }}>
-      <View style={[st.field, focus && { borderColor: C.blue }, !!error && { borderColor: C.red }, multiline && { alignItems: 'flex-start' }]}>
+    <View ref={spot} testID={label ? `feld-${label}` : undefined} style={[{ gap: 6 }, half && { flex: 1 }]}>
+      <View style={[st.field, half && { paddingHorizontal: 12, gap: 8 }, focus && { borderColor: C.blue }, !!error && { borderColor: C.red }, multiline && { alignItems: 'flex-start' }]}>
         {icon && <View style={{ width: 24, alignItems: 'center' }}><Icon name={icon} size={20} color={C.navySoft} /></View>}
         <View style={{ flex: 1 }}>
           {label ? <T size={13.5} color={C.muted}>{label}</T> : null}
@@ -333,7 +333,7 @@ export function Field({ label, icon, value, onChangeText, error, suffix, keyboar
         {secure ? <Pressable onPress={() => setShow(!show)} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort anzeigen'} hitSlop={8}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 }}><Icon name={show ? 'eyeOff' : 'eye'} size={22} color={C.muted} /></Pressable> : null}
       </View>
-      {error ? <T size={13.5} color={C.red}>{error}</T> : null}
+      {error ? <T size={13.5} color={C.red}>{error}</T> : hint ? <T size={13} color={C.muted}>{hint}</T> : null}
     </View>
   );
 }
@@ -518,7 +518,7 @@ export function MapSvg({ progress = 0.6, car = true, seed = 7, height = 196, rad
 /** Nicht gewählte Pille */
 /** Schatten der Karten wie in der Community */
 export const softShadow = { ...shadow, shadowOpacity: 0.06 };
-const makeStyles = (C: typeof CLASSIC, R: typeof CLASSIC_R, neo: boolean) => StyleSheet.create({
+const makeStyles = (neo: boolean) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, minHeight: 62, backgroundColor: C.page },
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingHorizontal: 8, backgroundColor: C.page },
@@ -553,9 +553,8 @@ const makeStyles = (C: typeof CLASSIC, R: typeof CLASSIC_R, neo: boolean) => Sty
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: paint('#D6DBE6'), alignSelf: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.soft, borderRadius: R.card, borderWidth: 1, borderColor: C.line },
 });
-export let st = makeStyles(C, R, !easy.on);
-let stClassic = makeStyles(CLASSIC, CLASSIC_R, false);
-onTheme(() => { st = makeStyles(C, R, !easy.on); stClassic = makeStyles(CLASSIC, CLASSIC_R, false); });
+export let st = makeStyles(!easy.on);
+onTheme(() => { st = makeStyles(!easy.on); });
 /** Farben, Rundungen und Stile der Seite, auf der der Baustein steht (lib/look.ts) */
-function useKit() { const l = useLook(); return { ...l, st: l.classic ? stClassic : st }; }
+function useKit() { const l = useLook(); return { ...l, st }; }
 export { Icon, IconFill };
