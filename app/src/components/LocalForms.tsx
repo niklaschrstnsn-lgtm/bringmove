@@ -1,7 +1,7 @@
 /* Eingaben im Editor der eigenen Webseite, je Bereich ein Formular (app/local/edit.tsx) */
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { pick } from '@/lib/camera';
 import { Button, ChoiceChips, Field, LinkBtn, RadioList, Select, T } from '@/components/ui';
 import { Icon, ServerIcon, type IconName } from '@/components/Icon';
 import { HoursEditor } from '@/components/HoursEditor';
@@ -23,7 +23,7 @@ function useUpload(addImg: FormProps['addImg']) {
   return { busy,
     one: (set: (id: string) => void, logo = false) => guard(async () => {
       if (!logo) { const u = await pickAndUpload('library'); if (u) { addImg(u.id, u.local); set(u.id); } return; }
-      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 }); if (r.canceled || !r.assets?.[0]) return;
+      const r = await pick({ mediaTypes: ['images'], quality: 0.9 }); if (r.canceled || !r.assets?.[0]) return;
       const uri = await onWhite(r.assets[0].uri), u = await uploadPhoto(uri, 'image/jpeg'); addImg(u.id, uri); set(u.id);
     }),
     many: (max: number, add: (ids: string[]) => void) => guard(async () => { const ids: string[] = []; for (const p of await pickPhotos(max)) { const u = await preparePhoto(p); addImg(u.id, u.uri); ids.push(u.id); } if (ids.length) add(ids); }),

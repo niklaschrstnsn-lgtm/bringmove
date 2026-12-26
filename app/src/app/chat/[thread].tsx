@@ -34,10 +34,10 @@ export default function Chat() {
   const msgs = useQuery({ queryKey: ['messages', key], queryFn: () => get<Message[]>(`/threads/${encodeURIComponent(key)}/messages`), refetchInterval: 3000 });
   const threads = useQuery({ queryKey: ['threads'], queryFn: () => get<Thread[]>('/threads') });
   const t = threads.data?.find(x => x.thread === key);
-  // Auftrag und Festpreis-Angebot: nur fertige Nachrichten vom Server (backend/src/chatreplies.ts), sonst freier Text
+  // Festpreis-Angebot: nur fertige Nachrichten vom Server (backend/src/chatreplies.ts). Auftrag: fertige Nachrichten und freier Text; ist der gesperrt, bleiben die Knöpfe
   const rq = useQuery({ queryKey: ['replies', key], queryFn: () => get<Replies>(`/threads/${encodeURIComponent(key)}/replies`), refetchInterval: key.startsWith('support:') ? 6000 : key.startsWith('person:') ? 10_000 : false });
   const isPerson = key.startsWith('person:'), person = rq.data?.person; // privater Chat aus der Community (components/PersonChat.tsx)
-  const fixed = rq.data?.replies ?? null, transport = /^(order|listing):/.test(key), isOrder = key.startsWith('order:');
+  const fixed = rq.data?.replies ?? null, isOrder = key.startsWith('order:'), locked = !!rq.data?.locked, transport = /^(order|listing):/.test(key) && (!rq.data?.free || locked);
   const [text, setText] = useState(draft ?? '');
   // Kontaktfilter (backend/src/contact.ts): Telefonnummern, E-Mails, Links und Umgehungsversuche werden nicht zugestellt
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -69,7 +69,7 @@ export default function Chat() {
   const aboutItem = key.startsWith('item:'), itemBuyer = aboutItem && key.endsWith(':' + me?.id);
   const quick = aboutItem
     ? (itemBuyer ? ['Ist das noch aktuell?', 'Wann passt es dir?', 'Danke!'] : ['Ja, ist noch aktuell.', 'Wann passt es dir?', 'Danke!']) // passt für Angebote und Gesuche
-    : [];
+    : isOrder && !transport ? fixed ?? [] : [];
   const canWrite = person ? person.canWrite : t?.canWrite ?? true;
   const about = t?.subtitle ? aboutPath(key, me?.role === 'driver') : null;
   const [report, setReport] = useState(false);
@@ -106,8 +106,9 @@ export default function Chat() {
       <ToastView footer />
       <View style={{ padding: 12, paddingBottom: 12 + insets.bottom, gap: 8, borderTopWidth: 1, borderTopColor: C.line }}>
         {!canWrite ? <T size={isPerson ? 14 : 13} color={C.muted} center>{!isPerson ? 'Dieser Chat ist abgeschlossen.' : person?.blocked ? `Du hast ${person.name} blockiert. Über die drei Punkte oben kannst du das ändern.` : 'Du kannst dieser Person gerade nicht schreiben.'}</T>
-        : rq.data?.locked ? <T size={13.5} color={C.muted} center>Dieser Chat ist für dich gesperrt, weil mehrmals Kontaktdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an.</T>
+        : locked && !isOrder ? <T size={13.5} color={C.muted} center>Dieser Chat ist für dich gesperrt, weil mehrmals Kontaktdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an.</T>
         : transport ? <>
+          {locked && <T size={13.5} color={C.muted} center>Eigene Nachrichten sind für dich gesperrt, weil mehrmals Bankdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an. Diese Nachrichten gehen weiter:</T>}
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 13, padding: 10 }}><Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>{(fixed ?? []).map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10, opacity: sending ? 0.6 : 1 }}><T w="semibold" size={14} color={C.navy}>{q}</T></Pressable>)}
             {isOrder && <Pressable onPress={() => router.push('/help')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 11 }}><Icon name="headset" size={18} color={C.blue} /><T w="semibold" size={14} color={C.blue}>Ich brauche Hilfe</T></Pressable>}</View>
@@ -115,7 +116,7 @@ export default function Chat() {
         </> : <>
           {!!helper?.quick.length && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{helper.quick.map((q, i) => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: i ? C.field : C.blue, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10, opacity: sending ? 0.6 : 1 }}><T w="semibold" size={13.5} color={i ? C.navy : C.blue}>{q}</T></Pressable>)}</ScrollView>}
           {helper?.state === 'waiting' && <T size={13} color={C.muted} center>Unser Team hat deine Nachricht. Du kannst noch etwas dazuschreiben.</T>}
-          {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}</ScrollView>}
+          {quick.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{quick.map(q => <Pressable key={q} disabled={sending} onPress={() => send(q)} accessibilityRole="button" style={{ borderWidth: 1.5, borderColor: C.field, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 7 }}><T w="semibold" size={13} color={C.navy}>{q}</T></Pressable>)}{isOrder && <Pressable onPress={() => router.push('/help')} accessibilityRole="button" style={{ flexDirection: 'row', gap: 6, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 7 }}><Icon name="headset" size={17} color={C.blue} /><T w="semibold" size={13} color={C.blue}>Ich brauche Hilfe</T></Pressable>}</ScrollView>}
           {!!blocked && <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 8, backgroundColor: C.orangeBg, borderRadius: 13, padding: 10 }}>
             <Icon name="warn" size={18} color={C.orange} /><T size={13} color={C.ink} style={{ flex: 1 }}>{blocked}</T></View>}
           {photo && <View style={{ alignSelf: 'flex-start', marginLeft: 44 }}><Image source={{ uri: photo.uri }} resizeMode="cover" style={{ width: 84, height: 84, borderRadius: 12 }} accessibilityLabel="Ausgewähltes Foto" /><Pressable onPress={() => setPhoto(null)} accessibilityRole="button" accessibilityLabel="Foto entfernen" hitSlop={10} style={{ position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(4,11,46,.72)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={16} color="#fff" /></Pressable></View>}

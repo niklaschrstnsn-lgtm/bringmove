@@ -25,10 +25,10 @@ test('Inhaber: Jarvis über Anmeldung und Menü öffnen', async ({ page }) => {
 
   // Zurück ins Cockpit und über das Menü wieder zu Jarvis
   await page.getByRole('link', { name: 'Cockpit' }).click();
-  await expect(page.getByRole('heading', { name: 'Cockpit', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Hallo/, level: 1 })).toBeVisible();
   const menu = page.getByRole('button', { name: /Menü/ });
   if (await menu.isVisible()) await menu.click();
-  await page.getByRole('link', { name: 'Jarvis', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Jarvis', exact: true }).click();
   await expect(page.getByText('Bereit, Sir.')).toBeVisible();
   expect(errors).toEqual([]);
 });

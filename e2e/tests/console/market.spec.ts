@@ -2,6 +2,7 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { haupt, named, unter, zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 const PHOTO = readFileSync(fileURLToPath(new URL('../../fixtures/foto.jpg', import.meta.url)));
@@ -41,8 +42,9 @@ test('Marktplatz-Moderation: Inserate in Prüfung freigeben und entfernen', asyn
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
+  await zu(page, 'Alle Zahlen');
   await expect(page.getByText('Inserate in Prüfung')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
+  await zu(page, 'Marktplatz');
   await expect(page.getByRole('heading', { name: 'Stehlampe Messing' })).toBeVisible();
 
   await page.locator('.card', { hasText: 'Stehlampe Messing' }).getByRole('button', { name: 'Freigeben' }).click();
@@ -80,8 +82,9 @@ test('Marktplatz-Streitfall: Käufer meldet Problem, Team storniert mit Begründ
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
+  await zu(page, 'Alle Zahlen');
   await expect(page.getByText('Streitfälle', { exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
+  await zu(page, 'Marktplatz');
   await page.getByRole('button', { name: 'Streitfälle' }).click();
   const card = page.locator('.card', { hasText: 'Kaffeemaschine Siebträger' });
   await expect(card.getByText('Maschine ist defekt, nicht wie beschrieben')).toBeVisible();
@@ -107,16 +110,17 @@ test('Händlerprofil: Team prüft Pflichtangaben und gibt frei – Inserate ersc
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  // Wartende Händler zählen im Menü mit, die Kachel führt direkt in die Händlerliste
-  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).locator('.badge-n')).toBeVisible();
+  // Wartende Händler zählen im Bereich Geschäfte mit, die Kachel führt direkt in die Händlerliste
+  await expect(haupt(page).getByRole('link', { name: named('Geschäfte') }).locator('.badge-n')).toBeVisible();
+  await zu(page, 'Alle Zahlen');
   await page.getByRole('link', { name: /Händler in Prüfung/ }).click();
   await expect(page).toHaveURL(/#\/market\/business$/);
-  await expect(page.getByRole('button', { name: 'Händler', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // Zurück kommt man auch über Menü und Reiter dorthin; die Liste beginnt wieder bei „In Prüfung“
+  await expect(unter(page, 'Händler')).toHaveAttribute('aria-current', 'page');
+  // Zurück kommt man auch über das Menü dorthin; die Liste beginnt wieder bei „In Prüfung“
   await page.getByRole('button', { name: 'Freigegeben', exact: true }).click();
-  await page.getByRole('button', { name: 'Streitfälle', exact: true }).click();
-  await expect(page).toHaveURL(/#\/market\/disputes$/);
-  await page.getByRole('button', { name: 'Händler', exact: true }).click();
+  await zu(page, 'Läden');
+  await expect(page).toHaveURL(/#\/market\/shops$/);
+  await zu(page, 'Händler');
   const card = page.locator('.card', { hasText: 'Holzwerkstatt E2E' });
   await expect(card.getByText('Kleinunternehmer (§ 19 UStG)')).toBeVisible();
   await card.getByRole('button', { name: 'Freigeben' }).click();

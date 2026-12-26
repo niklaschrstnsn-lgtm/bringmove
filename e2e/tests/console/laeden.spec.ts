@@ -1,5 +1,6 @@
 /* Konsole: Laden-Profile ansehen, mit Grund ausblenden und wieder einblenden */
 import { test, expect } from '@playwright/test';
+import { zu } from './menu';
 
 const OWNER = { email: 'inhaber@e2e.test', password: 'E2e!Passwort123' };
 
@@ -20,8 +21,7 @@ test('Läden: ausblenden mit Grund und wieder einblenden', async ({ page, reques
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
-  await page.getByRole('button', { name: 'Läden', exact: true }).click();
+  await zu(page, 'Läden');
   const card = page.locator('.card', { hasText: name });
   await expect(card.getByText('sichtbar', { exact: true })).toBeVisible();
   // Kostenloser Testzeitraum
@@ -48,8 +48,7 @@ test('Läden: offene Abo-Zahlung nach Geldeingang bestätigen', async ({ page })
   await page.getByLabel('E-Mail').fill(OWNER.email);
   await page.getByLabel('Passwort').fill(OWNER.password);
   await page.getByRole('button', { name: 'Anmelden' }).click();
-  await page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: /^Marktplatz/ }).click();
-  await page.getByRole('button', { name: 'Läden', exact: true }).click();
+  await zu(page, 'Läden');
   const card = page.locator('.card', { hasText: 'BM-TEST1' });
   await expect(card.getByText(/10,00.€ von Blumen Abo/)).toBeVisible();
   if (process.env.DIREKT_SHOTS) await page.screenshot({ path: `${process.env.DIREKT_SHOTS}/8-konsole.png` });

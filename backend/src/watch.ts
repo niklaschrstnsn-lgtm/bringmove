@@ -1,6 +1,6 @@
 /* Auffälligkeiten (Eigentümer 23.12.2026): feste Regeln, keine KI. Der Server zählt und legt eine Meldung in die Konsole
  * (Marktplatz → „Gemeldete Nutzer“, ohne Melder). Konten sperrt nur ein Mensch.
- *  - Marktplatz-Chat: Kontaktdaten oder Absprachen an BringMove vorbei. Nach dem 3. Versuch ist DIESER Chat für den Absender gesperrt.
+ *  - Marktplatz- und Auftrags-Chat: Kontaktdaten oder Absprachen an BringMove vorbei. Nach dem 3. Versuch ist DIESER Chat für den Absender gesperrt.
  *    Schließt das Team die Meldung mit „Kein Verstoß“, ist der Chat wieder offen.
  *  - Stornos nach der Buchung: ab 3 in 30 Tagen (Kunde oder Kurier).
  *  - Gleicher Name und gleiches Geburtsdatum bei mehreren Kurierkonten, oder ein Kurierkonto war schon gesperrt: Hinweis bei der Prüfung.
@@ -21,7 +21,7 @@ function autoReport(uid: string, reason: string, tag: string, details: string) {
   run(`INSERT INTO reports (id, target_type, target_id, reporter_id, reason, details, status, created_at) VALUES (?,'user',?,NULL,?,?,'open',?)`, id('rp'), uid, reason, `${tag}\n\n${details}`.slice(0, 5000), now());
 }
 
-/* ---------- Marktplatz-Chat ---------- */
+/* ---------- Marktplatz- und Auftrags-Chat ---------- */
 const LOCKED = 'Dieser Chat ist für dich gesperrt, weil mehrmals Kontaktdaten oder Absprachen außerhalb von BringMove erkannt wurden. Unser Team sieht sich das an. Stimmt das nicht, schreib uns im Support-Chat.';
 export const chatLocked = (uid: string, thread: string) => !!one('SELECT 1 FROM chat_locks WHERE user_id = ? AND thread = ? AND lifted_at IS NULL', uid, thread);
 export function assertChatOpen(uid: string, thread: string) { if (chatLocked(uid, thread)) fail(403, 'chat_locked', LOCKED); }
@@ -32,7 +32,7 @@ export function blockedAttempt(uid: string, thread: string, found: string[], bod
   const list = all('SELECT found, excerpt FROM contact_attempts WHERE user_id = ? AND thread = ? AND created_at > ? ORDER BY created_at, rowid', uid, thread, since);
   if (list.length >= MAX_ATTEMPTS) {
     run('INSERT INTO chat_locks (user_id, thread, created_at, lifted_at) VALUES (?,?,?,NULL) ON CONFLICT(user_id, thread) DO UPDATE SET created_at = excluded.created_at, lifted_at = NULL', uid, thread, now());
-    autoReport(uid, AUTO_REASONS.contact, 'Automatisch erkannt: Umgehung im Marktplatz-Chat', `Chat: ${thread}\n\nNicht zugestellte Nachrichten:\n${list.map(a => `${a.found}: ${a.excerpt}`).join('\n')}`);
+    autoReport(uid, AUTO_REASONS.contact, `Automatisch erkannt: Umgehung im ${thread.startsWith('order:') ? 'Auftrags' : 'Marktplatz'}-Chat`, `Chat: ${thread}\n\nNicht zugestellte Nachrichten:\n${list.map(a => `${a.found}: ${a.excerpt}`).join('\n')}`);
     fail(403, 'chat_locked', LOCKED);
   }
   const what = `Nicht gesendet: ${found.join(', ')} erkannt.`;

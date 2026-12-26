@@ -1,6 +1,8 @@
-/* Fertige Nachrichten statt freiem Text (Eigentümer 23.12.2026): im Auftrags-Chat (order:) und bei Fragen zu Festpreis-Angeboten (listing:).
- * Alles, was der Kurier braucht, steht schon im Auftrag. So lassen sich keine Kontaktdaten austauschen und nichts an der App vorbei absprechen.
- * Marktplatz (item:) und Support (support:) behalten freien Text. Alte Nachrichten bleiben lesbar.
+/* Fertige Nachrichten zum Antippen.
+ *  - Fragen zu Festpreis-Angeboten (listing:), also vor der Buchung: nur diese Nachrichten (Eigentümer 23.12.2026).
+ *  - Auftrags-Chat (order:), also nach der Buchung: Knöpfe und freier Text (Eigentümer 25.12.2026). Freier Text läuft durch den
+ *    Filter (contact.ts) und die Sperre nach drei Versuchen (watch.ts); die Knöpfe gehen auch dann noch.
+ * Marktplatz (item:) und Support (support:) haben freien Text ohne feste Knöpfe vom Server.
  * Die App holt die Knöpfe hier ab (GET /api/threads/:thread/replies). OLD: Schnellantworten älterer App-Versionen, gelten weiter. */
 import { fail } from './domain.ts';
 
@@ -19,15 +21,19 @@ const OLD: Record<'order' | 'listing', string[]> = {
 };
 const kindOf = (thread: string) => (thread.startsWith('order:') ? 'order' as const : thread.startsWith('listing:') ? 'listing' as const : null);
 
-/** Knöpfe für diese Unterhaltung; null = freier Text erlaubt */
+/** Freier Text zusätzlich zu den Knöpfen? */
+export const freeText = (thread: string) => kindOf(thread) === 'order';
+/** Knöpfe für diese Unterhaltung; null = keine festen Nachrichten, nur freier Text */
 export function repliesFor(thread: string, role: Role): string[] | null {
   const k = kindOf(thread);
   return k === 'order' ? ORDER[role] : k === 'listing' ? LISTING[role] : null;
 }
-export function assertReply(thread: string, role: Role, body: string) {
+/** Eine der fertigen Nachrichten (auch die älterer App-Versionen)? */
+export function isReply(thread: string, role: Role, body: string) {
   const list = repliesFor(thread, role);
-  if (!list || list.includes(body) || OLD[kindOf(thread)!].includes(body)) return;
-  fail(400, 'buttons_only', kindOf(thread) === 'order'
-    ? 'Hier schickst du fertige Nachrichten über die Knöpfe. Alles Wichtige steht im Auftrag. Bei Problemen hilft dir der Support.'
-    : 'Hier schickst du fertige Fragen und Antworten über die Knöpfe. Einzelheiten gibst du beim Buchen an.');
+  return !!list && (list.includes(body) || OLD[kindOf(thread)!].includes(body));
+}
+export function assertReply(thread: string, role: Role, body: string) {
+  if (!repliesFor(thread, role) || isReply(thread, role, body)) return;
+  fail(400, 'buttons_only', 'Hier schickst du fertige Fragen und Antworten über die Knöpfe. Einzelheiten gibst du beim Buchen an.');
 }

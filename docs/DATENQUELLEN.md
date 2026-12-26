@@ -25,3 +25,6 @@ Live-Karte (`LiveMap.tsx`) und Umkreis-Karte (`RadiusMap.tsx`) laden Kacheln von
 (© OpenStreetMap-Mitwirkende, ODbL). Die Nutzungsregeln erlauben das nur in kleinem Umfang – vor dem Start mit
 vielen Nutzern eigenen Kachelserver oder Kartendienst anbinden (gehört zu den Anbindungen am Ende, `HUMAN_TASKS.md`).
 Ohne Kacheln bleibt die Umkreis-Karte verständlich: Orte und PLZ-Punkte kommen aus der eigenen Datenbank.
+
+## Karte im Cockpit der Konsole
+`backend/console/karte-darmstadt.jpg`: Ausschnitt von Darmstadt, einmalig aus Kacheln von OpenStreetMap erstellt und dunkel eingefärbt. © OpenStreetMap-Mitwirkende, Daten unter ODbL. Der Hinweis steht sichtbar auf der Karte. Beim Öffnen der Konsole wird nichts von fremden Servern geladen.
