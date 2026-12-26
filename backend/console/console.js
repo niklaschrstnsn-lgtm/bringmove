@@ -422,7 +422,7 @@
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { setMenu(false); document.querySelector('.tab-more')?.focus(); } });
   let lastCounts = null;
   /** Zahlen an den Menüpunkten aus der Übersicht */
-  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending, ...(o.payouts ? { '#/payouts': o.payouts.requested } : {}),
+  const countsFrom = o => ({ '#/tickets': o.tickets.open, '#/chats': o.chats.unanswered, '#/verify': o.drivers.pending + o.identity.pending + o.selfies.pending + (o.trade ? o.trade.pending : 0), ...(o.payouts ? { '#/payouts': o.payouts.requested } : {}),
     ...(o.market ? { '#/market': o.market.review + o.market.reports + (o.market.disputes || 0), '#/market/users': o.market.userReports || 0, '#/market/orders': o.market.orderReports || 0, '#/market/groups': o.market.groups || 0, '#/market/business': o.market.businesses || 0 } : {}) });
   /** Menü-Zahlen im Hintergrund aktualisieren (bei jedem Seitenwechsel und jede Minute) – ohne die Seite neu zu zeichnen */
   async function refreshCounts() {
@@ -650,16 +650,17 @@
       const v = await api('GET', '/staff/verifications');
       const V = { pending: ['wartet', 'orange'], suspended: ['gesperrt', 'red'], rejected: ['abgelehnt', ''] };
       const driverAct = (d, action, body, ok) => act(() => api('POST', `/staff/drivers/${d.id}/${action}`, body), ok);
-      return [el('h1', {}, 'Prüfungen'),
-        el('div', { class: 'card' }, el('h2', {}, 'Selfie in Prüfung'),
+      // Offenes zuerst: Sonst steht die eine offene Prüfung unter lauter leeren Kästen
+      const parts = [
+        [v.selfies.length, v.selfies.length, n => el('div', { class: 'card' }, el('h2', {}, 'Selfie in Prüfung', n),
           el('p', { class: 'muted small' }, 'Neues Live-Selfie mit dem Ausweisfoto vergleichen. Erst nach der Bestätigung kann der Kurier wieder online gehen.'),
           v.selfies.length ? v.selfies.map(x => el('div', { class: 'selfie-item' },
             el('div', { class: 'row between' }, el('div', {}, el('a', { href: '#/users/' + x.id }, x.company || x.name), x.company ? el('span', { class: 'small muted' }, ' · ' + x.name) : null,
               el('div', { class: 'muted small' }, `eingereicht ${fmt(x.submittedAt)}${x.lastOkAt ? ` · zuletzt bestätigt ${fmt(x.lastOkAt)}` : ''}`)),
               can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(x, 'selfie-ok', {}, 'Selfie bestätigt') }, 'Bestätigen'),
                 el('button', { class: 'danger', onclick: () => { const r = prompt('Warum passt das Selfie nicht? (sieht der Kurier)'); if (r) driverAct(x, 'selfie-reject', { reason: r }, 'Selfie abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration')),
-            can('documents.read') ? selfieCompare(x.id) : null)) : empty('Keine Selfies in Prüfung.')),
-        el('div', { class: 'card', id: 'private' }, el('h2', {}, 'Private Kuriere'),
+            can('documents.read') ? selfieCompare(x.id) : null)) : empty('Keine Selfies in Prüfung.'))],
+        [v.private.requests.length, v.private.limits.length, n => el('div', { class: 'card', id: 'private' }, el('h2', {}, 'Private Kuriere', n),
           el('p', { class: 'muted small' }, 'Ohne Gewerbe gehen höchstens 250 € im Kalenderjahr. Danach sperrt die App neue Aufträge von selbst. Die Zahl der Fahrten ist nur ein Hinweis, sie sperrt nicht.'),
           v.private.requests.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
             el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), ' ', pill('Gewerbenachweis prüfen', 'orange'), el('div', { class: 'muted small' }, `hochgeladen ${fmt(x.at)} · Nachweis im Profil ansehen`)),
@@ -667,18 +668,21 @@
               el('button', { class: 'danger', onclick: () => { const r = prompt('Was passt am Nachweis nicht? (sieht der Kurier)'); if (r) driverAct(x, 'trade-reject', { reason: r }, 'Nachweis abgelehnt'); } }, 'Ablehnen')) : el('span', { class: 'muted small' }, 'nur Administration'))),
           v.private.limits.map(x => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
             el('div', {}, el('a', { href: '#/users/' + x.id }, x.name), el('div', { class: 'muted small' }, privateLine(x))), pill(...privatePill(x)))),
-          !v.private.requests.length && !v.private.limits.length ? empty('Niemand nahe an der Grenze, keine Nachweise zu prüfen.') : null),
-        el('div', { class: 'card' }, el('h2', {}, 'Kurierprüfung'), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Kurier', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
+          !v.private.requests.length && !v.private.limits.length ? empty('Niemand nahe an der Grenze, keine Nachweise zu prüfen.') : null)],
+        [v.drivers.filter(d => d.verification === 'pending').length, v.drivers.length, n => el('div', { class: 'card' }, el('h2', {}, 'Kurierprüfung', n), v.drivers.length ? el('div', { class: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Kurier', 'Fahrzeug', 'Identität', 'Status', ''].map(h => el('th', {}, h)))),
           el('tbody', {}, v.drivers.map(d => el('tr', {}, el('td', {}, el('a', { href: '#/users/' + d.id }, d.company || d.name), d.company ? el('div', {}, pill('Unternehmen', 'blue'), ' ', el('span', { class: 'small' }, d.name)) : null, el('div', { class: 'muted small' }, `seit ${fmt(d.since)}`), duplicateNotes(d.duplicates),
               d.trade ? el('div', {}, d.trade.proofUploaded ? pill('Gewerbe: Nachweis da', 'green') : d.trade.status === 'none' ? pill('Privat ohne Gewerbe (Eigenverantwortung bestätigt)', 'grey') : pill('Gewerbe: Nachweis fehlt', 'orange'), ' ', d.trade.insuranceConfirmed ? el('span', { class: 'muted small' }, 'Versicherung bestätigt') : null) : null),
             el('td', {}, d.vehicle.type || d.modes || '–', el('div', { class: 'muted small' }, [d.modes && d.modes !== 'Auto' ? d.modes : '', d.vehicle.plate, d.vehicle.area].filter(Boolean).join(' · '))), el('td', {}, wordIdent(d.identity)), el('td', {}, pill(...(V[d.verification] || [d.verification]))),
             el('td', {}, can('drivers.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => driverAct(d, 'verify', {}, 'Kurier freigegeben') }, 'Freigeben'),
               d.verification === 'pending' ? el('button', { class: 'danger', onclick: () => { const r = prompt('Grund der Ablehnung (sieht der Kurier):'); if (r) driverAct(d, 'reject', { reason: r }, 'Abgelehnt'); } }, 'Ablehnen') : null) : el('span', { class: 'muted small' }, 'nur Administration'))))))) : empty('Keine Kuriere in Prüfung.'),
-          el('p', { class: 'muted small' }, 'Vor der Freigabe die Prüfunterlagen im Profil ansehen (Name klicken): Ausweis, Selfie, Gewerbeanmeldung (auch bei privaten Kurieren), bei Unternehmen Firmendaten. Ohne Gewerbenachweis ist keine Freigabe möglich.')),
-        el('div', { class: 'card' }, el('h2', {}, 'Identitätsprüfung'), v.identities.length ? v.identities.map(u => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+          el('p', { class: 'muted small' }, 'Vor der Freigabe die Prüfunterlagen im Profil ansehen (Name klicken): Ausweis, Selfie, Gewerbeanmeldung (auch bei privaten Kurieren), bei Unternehmen Firmendaten. Ohne Gewerbenachweis ist keine Freigabe möglich.'))],
+        [v.identities.length, v.identities.length, n => el('div', { class: 'card' }, el('h2', {}, 'Identitätsprüfung', n), v.identities.length ? v.identities.map(u => el('div', { class: 'row between', style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
           el('div', {}, el('a', { href: '#/users/' + u.id }, u.name), el('span', { class: 'muted small' }, ` · ${ROLE[u.role]} · ${u.email}`)),
           can('identity.verify') ? el('div', { class: 'row' }, el('button', { onclick: () => act(() => api('POST', `/staff/users/${u.id}/identity`, { approve: true }), 'Identität bestätigt') }, 'Bestätigen'),
-            el('button', { class: 'danger', onclick: () => act(() => api('POST', `/staff/users/${u.id}/identity`, { approve: false }), 'Abgelehnt') }, 'Ablehnen')) : null)) : empty('Keine offenen Identitätsprüfungen.'))];
+            el('button', { class: 'danger', onclick: () => act(() => api('POST', `/staff/users/${u.id}/identity`, { approve: false }), 'Abgelehnt') }, 'Ablehnen')) : null)) : empty('Keine offenen Identitätsprüfungen.'))],
+      ];
+      const rank = ([open, any]) => (open ? 0 : any ? 1 : 2);
+      return [el('h1', {}, 'Prüfungen'), ...parts.sort((a, b) => rank(a) - rank(b)).map(([open, , card]) => card(open ? el('span', { class: 'badge-n' }, open) : null))];
     },
 
     async users(uid) {
