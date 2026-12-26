@@ -1,7 +1,7 @@
 /* Foto eines Inserats bearbeiten: drehen, zuschneiden (Seitenverhältnis + Ausschnitt), als Titelbild, verschieben, entfernen */
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
-import { Button, ChoiceChips, Sheet, T } from '@/components/ui';
+import { ActivityIndicator, View } from 'react-native';
+import { Button, ChoiceChips, Sheet, T, Photo } from '@/components/ui';
 import { C } from '@/lib/theme';
 import { ASPECTS, NO_EDIT, renderPhoto, type Edit } from '@/lib/photos';
 
@@ -55,7 +55,7 @@ export function PhotoEditor({ photo, index, count, onClose, onApply, onCover, on
         </View>
       </>}>
       <View style={{ height: 240, borderRadius: 13, overflow: 'hidden', backgroundColor: C.soft2, alignItems: 'center', justifyContent: 'center' }}>
-        {preview && <Image source={{ uri: preview }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel="Vorschau" />}
+        {preview && <Photo source={{ uri: preview }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel="Vorschau" />}
         {working && <View style={{ position: 'absolute' }}><ActivityIndicator color={C.blue} /></View>}
       </View>
       {failed && <T size={13} color={C.red}>Dieses Foto lässt sich hier nicht bearbeiten. Du kannst es trotzdem verwenden.</T>}

@@ -1,10 +1,10 @@
 /* Marktplatz: ein Inserat – Fotos, Preis, Verkäufer, Kaufen (private Zahlung), Preisvorschlag, Nachricht, Merken, Melden.
  * Für die Verkäuferin/den Verkäufer: Kaufanfragen und Preisvorschläge, Bearbeiten, Verkauft, Verlängern, Löschen. */
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, MAX_W, Radio, Row, Screen, Sheet, Stars, T } from '@/components/ui';
+import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, MAX_W, Radio, Row, Screen, Sheet, Stars, T, Photo } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Badge, PURCHASE_LABEL, SIZE_LABEL, STATUS_LABEL, priceLabel } from '@/components/ItemCard';
 import { C, paint } from '@/lib/theme';
@@ -27,7 +27,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
   return (
     <View style={{ marginHorizontal: -20, marginTop: -14 }}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={e => setIdx(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={50}>
-        {images.map((u, n) => <Image key={u} source={{ uri: u }} style={{ width: w, height: Math.round(w * 0.8), backgroundColor: C.soft2 }} resizeMode="cover" accessibilityLabel={`Foto ${n + 1} von ${images.length}: ${title}`} />)}
+        {images.map((u, n) => <Photo key={u} source={{ uri: u }} style={{ width: w, height: Math.round(w * 0.8), backgroundColor: C.soft2 }} resizeMode="cover" accessibilityLabel={`Foto ${n + 1} von ${images.length}: ${title}`} />)}
       </ScrollView>
       {images.length > 1 && <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>{images.map((u, n) => <View key={u} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: n === idx ? C.card : paint('rgba(255,255,255,.5)') }} />)}</View>}
     </View>

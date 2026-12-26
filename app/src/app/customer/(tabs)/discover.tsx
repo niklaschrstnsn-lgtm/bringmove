@@ -1,9 +1,9 @@
 /* „Geschäfte in Ihrer Nähe“ (Ansicht „Einfach & groß“): gleiche Daten wie die normale Liste (shops/index.tsx) */
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Empty, Field, Loading, Screen, T } from '@/components/ui';
+import { Empty, Field, Loading, Screen, T, Photo } from '@/components/ui';
 import { BannerCard, EasyHead, MintNote, PHOTO, ViewBtn } from '@/components/Easy';
 import { ShopLogo } from '@/components/ShopParts';
 import { openSite, useSites } from '@/components/SiteList';
@@ -48,7 +48,7 @@ export default function Discover() {
     {!live ? null : loading && !every.length ? <Loading /> : !list ? <>{groups.map(g => <BannerCard key={g.id} icon={g.icon} title={g.title} photo={g.photo} action={<ViewBtn a11y={`${g.title} ansehen`} onPress={() => show(g.id)} />} />)}
       <BannerCard icon="store" title="Alle Geschäfte" photo={PHOTO.wohnen} action={<ViewBtn a11y="Alle Geschäfte ansehen" onPress={() => show('alle')} />} /></>
       : loading ? <Loading /> : entries.length ? entries.map(e => <Pressable key={e.key} onPress={e.go} accessibilityRole="button" accessibilityLabel={`${e.name} ansehen`} style={({ pressed }) => ({ borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: C.card, overflow: 'hidden', opacity: pressed ? 0.85 : 1 })}>
-        {e.image && <Image source={{ uri: e.image }} style={{ width: '100%', height: 142 }} resizeMode="cover" />}
+        {e.image && <Photo source={{ uri: e.image }} style={{ width: '100%', height: 142 }} resizeMode="cover" />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}><ShopLogo s={e} size={56} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>{e.name}</T><T size={14.5} color={C.muted}>{e.sub}</T>{e.open && <T w="semibold" size={14.5} color={e.open.open ? C.green : C.muted}>{e.open.label}</T>}</View></View>
         <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><View accessibilityElementsHidden style={{ minHeight: 48, borderRadius: 24, backgroundColor: C.greenFill, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={16.5} color="#fff">Ansehen</T></View></View>
       </Pressable>) : empty ? null : <Empty icon="store" title="Noch kein Geschäft gefunden" text="Schauen Sie bald wieder vorbei oder suchen Sie nach etwas anderem." />}

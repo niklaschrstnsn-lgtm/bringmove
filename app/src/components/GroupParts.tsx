@@ -1,9 +1,9 @@
 /* Bausteine der Gruppen: Beitrag, Person, Fotos, Melden, Löschen mit Grund */
 import { useState, type ReactNode } from 'react';
-import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Avatar, Button, Empty, ErrorText, Field, HeaderSub, MAX_W, Radio, Screen, Sheet, T } from '@/components/ui';
+import { Avatar, Button, Empty, ErrorText, Field, HeaderSub, MAX_W, Radio, Screen, Sheet, T, Photo } from '@/components/ui';
 import { Glyph, Icon } from '@/components/Icon';
 import { CO } from '@/components/Community';
 import { BlockSheet, WriteButton } from '@/components/PersonActions';
@@ -36,11 +36,11 @@ export function PersonLine({ p, at, right }: { p: GroupPerson; at?: number; righ
 export function Photos({ list, height = 220 }: { list: string[]; height?: number }) {
   const [open, setOpen] = useState<string | null>(null), { width, height: screen } = useWindowDimensions(), insets = useSafeAreaInsets(), full = Math.min(width, MAX_W) - 40;
   if (!list.length) return null;
-  const pic = (uri: string, i: number, w: number) => <Pressable key={uri} onPress={() => setOpen(uri)} accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} von ${list.length} vergrößern`}><Image source={{ uri }} resizeMode="cover" style={{ width: w, height, borderRadius: 14, backgroundColor: C.soft2 }} /></Pressable>;
+  const pic = (uri: string, i: number, w: number) => <Pressable key={uri} onPress={() => setOpen(uri)} accessibilityRole="button" accessibilityLabel={`Foto ${i + 1} von ${list.length} vergrößern`}><Photo source={{ uri }} resizeMode="cover" style={{ width: w, height, borderRadius: 14, backgroundColor: C.soft2 }} /></Pressable>;
   return <>
     {list.length === 1 ? pic(list[0]!, 0, full) : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>{list.map((u, i) => pic(u, i, full * 0.82))}</ScrollView>}
     <Modal visible={!!open} transparent animationType="fade" onRequestClose={() => setOpen(null)}><View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
-      {open && <Image source={{ uri: open }} resizeMode="contain" style={{ width: '100%', height: screen * 0.8 }} accessibilityLabel="Foto" />}
+      {open && <Photo source={{ uri: open }} resizeMode="contain" style={{ width: '100%', height: screen * 0.8 }} accessibilityLabel="Foto" />}
       <Pressable onPress={() => setOpen(null)} accessibilityRole="button" accessibilityLabel="Foto schließen" style={{ position: 'absolute', top: insets.top + 12, right: 14, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" size={24} color="#fff" /></Pressable>
     </View></Modal>
   </>;

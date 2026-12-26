@@ -1,13 +1,13 @@
 /* Marktplatz in der Ansicht „Einfach & groß“ (Wunsch Eigentümer 25.12.2026): suchen, Bereich und Ort wählen, große Artikel untereinander.
  * Gleiche Inserate und Endpunkte wie screens/Market.tsx, aber ohne Filter, Galerie und Gesuche. Kaufen, Schreiben und Verkaufen laufen über die normalen Seiten. */
 import { useEffect, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { EasyHead, BigPick, MintNote } from './Easy';
 import { Badge, priceLabel } from './ItemCard';
 import { LoadState } from './LoadState';
-import { Button, Empty, Field, Icon, Loading, Screen, T } from './ui';
+import { Button, Empty, Field, Icon, Loading, Screen, T, Photo } from './ui';
 import { get, type MarketCard } from '@/lib/api';
 import { short } from '@/lib/format';
 import { useMarketMeta, useMarketPlace } from '@/lib/market';
@@ -45,7 +45,7 @@ export function EasyMarket() {
 /** Ein Artikel über die ganze Breite. Bezahlte Plätze bleiben als „Anzeige“ erkennbar */
 function EasyItem({ i }: { i: MarketCard }) {
   return <Pressable onPress={() => router.push(`/market/item/${i.id}`)} accessibilityRole="button" accessibilityLabel={`${i.title}, ${priceLabel(i)}`} style={({ pressed }) => ({ borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: '#fff', overflow: 'hidden', opacity: pressed ? 0.85 : 1 })}>
-    <View style={{ width: '100%', height: 200, backgroundColor: C.soft2 }}>{i.image ? <Image source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={48} color={C.grey} /></View>}
+    <View style={{ width: '100%', height: 200, backgroundColor: C.soft2 }}>{i.image ? <Photo source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Icon name="box" size={48} color={C.grey} /></View>}
       {(i.top || i.status !== 'active') && <View style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', gap: 6 }}>{i.top && <Badge label="Anzeige" />}{i.status === 'reserved' && <Badge label="Reserviert" tone="orange" />}</View>}</View>
     <View style={{ padding: 14, gap: 4 }}><T raw w="bold" size={18} color={C.navy}>{i.title}</T><T w="extrabold" size={20} color={i.priceType === 'free' ? C.green : C.navy}>{priceLabel(i).replace(/ VB$/, ', verhandelbar')}</T>
       <T size={15} color={C.muted}>{short(i.district)}{i.km != null ? `, ${String(i.km).replace('.', ',')} km entfernt` : ''}{i.business ? ', vom Händler' : ''}</T>

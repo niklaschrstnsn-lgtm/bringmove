@@ -1,7 +1,7 @@
 /* „In deiner Nähe“: Zeile eines Eintrags und der Abschnitt auf der Startseite. Bei jedem Eintrag steht, warum man ihn sieht. */
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { T } from '@/components/ui';
+import { T, Photo } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { homeCard } from '@/components/HomeHero';
 import { C, R } from '@/lib/theme';
@@ -12,7 +12,7 @@ const ICON = { item: 'tag', post: 'team', shop: 'store' } as const;
 export function NearbyRow({ e, first, onMore }: { e: NearbyItem; first?: boolean; onMore?: () => void }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>
     <Pressable onPress={() => router.push(e.link as any)} accessibilityRole="button" accessibilityLabel={`${e.label}: ${e.title}. ${e.reason}`} style={({ pressed }) => ({ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: onMore ? 4 : 14, backgroundColor: pressed ? C.soft2 : 'transparent' })}>
-      {e.image ? <Image source={{ uri: e.image }} resizeMode="cover" style={{ width: 72, height: 72, borderRadius: R.field, backgroundColor: C.soft2 }} />
+      {e.image ? <Photo source={{ uri: e.image }} resizeMode="cover" style={{ width: 72, height: 72, borderRadius: R.field, backgroundColor: C.soft2 }} />
         : <View style={{ width: 72, height: 72, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name={ICON[e.kind]} size={28} color={C.blue} /></View>}
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         <T w="medium" size={13.5} color={C.blue} numberOfLines={1}>{e.label}</T>

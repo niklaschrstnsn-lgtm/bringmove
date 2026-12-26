@@ -1,10 +1,10 @@
 /* „Ihre Anfrage“ (Ansicht „Einfach & groß“): eine Frage pro Seite, nichts doppelt (Nachtest 25.12.2026). Gleiche Prüfungen, gleiche Hinweise und
  * derselbe Weg zum Server wie im normalen Formular (customer/request.tsx, lib/draft.ts publishDraft). Vor dem letzten Knopf wird nichts abgeschickt. */
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Check, Field, Icon, Info, LinkBtn, RadioList, Screen, Select, Sheet, T } from '@/components/ui';
+import { Button, Check, Field, Icon, Info, LinkBtn, RadioList, Screen, Select, Sheet, T, Photo, PhotoBusy } from '@/components/ui';
 import { BigPick, EasyHead, Fill, MintNote, PHOTO } from '@/components/Easy';
 import { ContractNotice } from '@/components/ContractNotice';
 import type { IconName } from '@/components/Icon';
@@ -13,7 +13,7 @@ import { ApiError, post } from '@/lib/api';
 import { dateToDay, dayToDate, MAX_DAYS, publishDraft, type Req } from '@/lib/draft';
 import { ASSEMBLY_LABEL, DISTRICTS, FLOORS, addDays, availableSlots, isoDate, money, sizeName, textGuess } from '@/lib/format';
 import { useFees } from '@/lib/fees';
-import { pickAndUpload } from '@/lib/hooks';
+import { pickAndUpload, useUpload } from '@/lib/hooks';
 import { usePlace, zipOk, zipProblem, type Place } from '@/lib/places';
 import { keepSpoken, spokenFor, type Data } from '@/lib/gespraech';
 import { ASK_ITEM, FORBIDDEN_TEXT, itemRule } from '@/lib/regeln';
@@ -60,6 +60,7 @@ const fromTalk = (d: Data): Partial<Req> => ({ title: d.title ?? '', itemOk: d.i
   dropStreet: d.drop.street ?? '', dropZip: d.drop.zip ?? '', dropFloor: d.drop.floor, dropElevator: d.drop.lift, ...(d.day ? { day: dateToDay(d.day), slot: d.slot ?? '' } : {}) });
 
 export default function EasyRequest() {
+  const { upload, uploading } = useUpload();
   const { me, showToast } = useSession(), fees = useFees(), p = useLocalSearchParams<{ art?: string; text?: string; gesprochen?: string }>(), art = (p.art && p.art in ARTS ? p.art : 'wunsch') as keyof typeof ARTS, a = ARTS[art];
   const [spoken] = useState(() => p.gesprochen ? spokenFor(me?.id) : null), home = me?.homeAddress, days = Array.from({ length: MAX_DAYS + 1 }, (_, i) => dateToDay(addDays(isoDate(), i))).filter(d => availableSlots(dayToDate(d)).length);
   const [r, setR] = useState<Req>(() => { const day = days.find(d => d !== 'Heute') ?? days[0], slots = availableSlots(dayToDate(day));
@@ -104,7 +105,7 @@ export default function EasyRequest() {
       if (x instanceof ApiError && x.status === 0) setOffline(true); else showToast({ title: x instanceof ApiError ? x.message : 'Das hat leider nicht geklappt. Bitte versuchen Sie es noch einmal.' });
     } finally { setBusy(false); }
   };
-  const addPhoto = async () => { try { const up = await pickAndUpload('library'); if (up) set({ photos: [...r.photos, { id: up.id, url: up.url ?? up.local, local: up.local }] }); } catch (x) { showToast({ title: x instanceof ApiError ? x.message : 'Das Foto konnte nicht hinzugefügt werden.' }); } };
+  const addPhoto = () => upload('photo', async picked => { try { const up = await pickAndUpload('library', false, false, false, picked); if (up) setR(x => ({ ...x, photos: [...x.photos, { id: up.id, url: up.url ?? up.local, local: up.local }] })); } catch (x) { showToast({ title: x instanceof ApiError ? x.message : 'Das Foto konnte nicht hinzugefügt werden.' }); } });
 
   const address = (k: 'pickup' | 'drop'): ReactNode => {
     const street = k === 'pickup' ? r.pickupStreet : r.dropStreet, zip = k === 'pickup' ? r.pickupZip : r.dropZip, floor = (k === 'pickup' ? r.pickupFloor : r.dropFloor) ?? 0, lift = !!(k === 'pickup' ? r.pickupElevator : r.dropElevator), place = k === 'pickup' ? pickupPlace : dropPlace;
@@ -122,7 +123,7 @@ export default function EasyRequest() {
   const where = (street: string, zip: string, place?: Place) => `${street.trim()}, ${zip} ${DISTRICTS[zip] ?? place?.name ?? ''}`.trim();
 
   return <Screen gap={18} errorTick={tick} header={<EasyHead title="Ihre Anfrage" onBack={back} onHome={() => r.title.trim() ? setLeave(true) : router.navigate('/customer')} />}
-    footer={page === 'pruefen' ? <Button icon="check" label="Anfrage abschicken" loading={busy} onPress={() => void send()} /> : <Button label={check ? 'Übernehmen' : 'Weiter'} arrow={!check} onPress={next} />}>
+    footer={page === 'pruefen' ? <Button icon="check" label="Anfrage abschicken" loading={busy || uploading()} onPress={() => void send()} /> : <Button label={check ? 'Übernehmen' : 'Weiter'} arrow={!check} onPress={next} />}>
     {page !== 'pruefen' && !check && <View style={{ gap: 6 }} accessibilityLabel={`Frage ${at + 1} von ${pages.length - 1}`}><T size={14.5} color={C.muted}>{`Frage ${at + 1} von ${pages.length - 1}`}</T>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: C.stepLine }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.greenFill, width: `${Math.round(((at + 1) / (pages.length - 1)) * 100)}%` }} /></View></View>}
     {page === 'was' && <>
@@ -158,8 +159,8 @@ export default function EasyRequest() {
         <Line icon="cal" label="Wann" value={`${longDay(dayToDate(r.day))}\n${r.slot.replace('–', ' – ')} Uhr`} onPress={() => edit('wann')} />
         <Line icon="msg" label="Hinweis für den Kurier" value={r.notes.trim() || 'Keiner'} action={r.notes.trim() ? 'Ändern' : 'Hinzufügen'} onPress={() => edit('hinweis')} />
       </View>
-      {!!r.photos.length && <View style={{ flexDirection: 'row', gap: 10 }}>{r.photos.map((f, i) => <View key={f.id ?? i} style={{ width: 96, gap: 4 }}><Image source={{ uri: f.local ?? f.url }} style={{ width: 96, height: 84, borderRadius: 13 }} accessibilityLabel={`Foto ${i + 1}`} /><LinkBtn label="Löschen" size={14} onPress={() => set({ photos: r.photos.filter((_, k) => k !== i) })} /></View>)}</View>}
-      {r.photos.length < 3 && <Button kind="outline" icon="camera" label={r.photos.length ? 'Noch ein Foto hinzufügen' : 'Foto hinzufügen (freiwillig)'} onPress={() => void addPhoto()} />}
+      {(!!r.photos.length || uploading()) && <View style={{ flexDirection: 'row', gap: 10 }}>{r.photos.map((f, i) => <View key={f.id ?? i} style={{ width: 96, gap: 4 }}><Photo source={{ uri: f.local ?? f.url }} style={{ width: 96, height: 84, borderRadius: 13 }} accessibilityLabel={`Foto ${i + 1}`} /><LinkBtn label="Löschen" size={14} onPress={() => set({ photos: r.photos.filter((_, k) => k !== i) })} /></View>)}{uploading() && <PhotoBusy style={{ width: 96, height: 84 }} />}</View>}
+      {r.photos.length < 3 && !uploading() && <Button kind="outline" icon="camera" label={r.photos.length ? 'Noch ein Foto hinzufügen' : 'Foto hinzufügen (freiwillig)'} onPress={() => void addPhoto()} />}
       <MintNote title={estimate.data ? `Richtwert: etwa ${money(estimate.data.min / 100)} bis ${money(estimate.data.max / 100)}` : 'Kosten vor Bestätigung'} text={`${estimate.data ? (fees.direct ? 'Nur zur Orientierung, ohne Gebühren. ' : 'Nur zur Orientierung, mit Servicegebühr. ') : ''}Die Kuriere nennen Ihnen ihren Preis. Sie sehen ihn, bevor Sie verbindlich zusagen.`} />
       <Info>Kuriere sehen vorerst nur den Stadtteil. Die genaue Adresse wird erst nach Ihrer Bestätigung freigegeben.</Info>
       <Info>BringMove vermittelt nur – für den Gegenstand und seinen Wert sind Sie selbst verantwortlich.</Info>

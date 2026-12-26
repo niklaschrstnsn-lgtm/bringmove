@@ -1,6 +1,6 @@
 /* Marktplatz: Karte eines Inserats (Raster mit zwei Spalten) und kleine Hilfen */
-import { Image, Pressable, View } from 'react-native';
-import { T } from '@/components/ui';
+import { Pressable, View } from 'react-native';
+import { T, Photo } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { C } from '@/lib/theme';
 import { money, short } from '@/lib/format';
@@ -24,7 +24,7 @@ export function ItemCard({ i, onPress, showStatus }: { i: MarketCard; onPress: (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${i.title}, ${priceLabel(i)}`}
       style={{ flexBasis: '47%', flexGrow: 1, maxWidth: '50%', borderRadius: 13, borderWidth: i.highlighted ? 2 : 1, borderColor: i.highlighted ? C.blue : C.line, backgroundColor: i.highlighted ? C.soft : C.card, overflow: 'hidden' }}>
       <View style={{ aspectRatio: 1, backgroundColor: C.soft2 }}>
-        {i.image ? <Image source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Icon name={i.kind === 'wanted' ? 'search' : 'box'} size={32} color={C.grey} />{i.kind === 'wanted' && <T w="semibold" size={13} color={C.muted}>Gesucht</T>}</View>}
+        {i.image ? <Photo source={{ uri: i.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Icon name={i.kind === 'wanted' ? 'search' : 'box'} size={32} color={C.grey} />{i.kind === 'wanted' && <T w="semibold" size={13} color={C.muted}>Gesucht</T>}</View>}
         {(i.top || i.kind === 'wanted') && <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', gap: 4 }}>{i.top && <Badge label="Anzeige" />}{i.kind === 'wanted' && <Badge label="Gesuch" tone="orange" />}</View>}
         {i.favorite && <View style={{ position: 'absolute', top: 8, right: 8, backgroundColor: C.card, borderRadius: 10, padding: 4 }}><Icon name="heart" size={16} color={C.red} /></View>}
         {(showStatus || i.status !== 'active') && i.status !== 'active' && <View style={{ position: 'absolute', left: 8, top: 8 }}><Badge label={STATUS_LABEL[i.status]} tone={i.status === 'sold' || i.status === 'removed' ? 'grey' : 'orange'} /></View>}
