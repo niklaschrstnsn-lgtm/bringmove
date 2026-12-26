@@ -4,7 +4,7 @@
   color-scheme: dark;
   --blue: #2F6FE4; --blue-dark: #2861CC; --link: #93BCFF; --acc: #5C9DFF; --gold: #F6C34F; --navy: #0B1226; --ink: #F3F6FF; --muted: #C0CBE4;
   --line: rgba(190, 208, 250, .17); --soft: rgba(92, 157, 255, .2); --soft2: rgba(170, 195, 245, .08); --fill: rgba(170, 195, 245, .14); --bg: #080D1C; --solid: #17223F;
-  --card: rgba(128, 154, 210, .13); --edge: rgba(200, 216, 255, .2); --glass: rgba(13, 21, 43, .78);
+  --card: rgba(128, 154, 210, .13); --edge: rgba(200, 216, 255, .2); --glass: rgba(13, 21, 43, .92);
   --green: #6BE397; --green-bg: rgba(60, 200, 115, .18); --orange: #FFB870; --orange-bg: rgba(255, 150, 60, .18); --red: #FF9A94; --red-bg: rgba(255, 90, 80, .18); --alarm: #E5484D;
   --grey-bg: rgba(190, 205, 240, .16); --radius: 16px; --bar: #5C9DFF; --c1: #4C97FF; --c2: #CDD5E6;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); font-size: 15px;
