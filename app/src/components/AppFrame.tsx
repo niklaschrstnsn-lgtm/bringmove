@@ -1,20 +1,24 @@
-import { C, isDark } from '@/lib/theme';
-import { useEffect, useState, type ReactNode } from 'react';
+import { C, isDark, watchEasy } from '@/lib/theme';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/** Der Rahmen liegt außerhalb des Neuaufbaus beim Designwechsel und muss seine Farbe deshalb selbst mitbekommen */
+const useGround = () => useSyncExternalStore(watchEasy, () => C.sheet, () => C.sheet);
 /** Rahmen um alle Seiten. In der Android-App reicht der Inhalt bis unter Tastatur und Handy-Tasten, das Handy schiebt ihn nicht mehr selbst hoch.
  *  Deshalb hier einmal für alle Seiten: Tastatur offen → die Seite wird kürzer; Handy-Tasten → heller Grund, damit kein Text durchscheint. */
-export const AppFrame = Platform.OS === 'android' ? AndroidFrame : ({ children }: { children: ReactNode }) => <View style={{ flex: 1, backgroundColor: C.card }}>{children}</View>;
+export const AppFrame = Platform.OS === 'android' ? AndroidFrame : PlainFrame;
+
+function PlainFrame({ children }: { children: ReactNode }) { return <View style={{ flex: 1, backgroundColor: useGround() }}>{children}</View>; }
 
 function AndroidFrame({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets(), start = usePathname() === '/', [typing, setTyping] = useState(false);
+  const insets = useSafeAreaInsets(), start = usePathname() === '/', [typing, setTyping] = useState(false), color = useGround();
   useEffect(() => {
     const on = Keyboard.addListener('keyboardDidShow', () => setTyping(true)), off = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
     return () => { on.remove(); off.remove(); };
   }, []);
-  return <View style={{ flex: 1, backgroundColor: C.card }}>
+  return <View style={{ flex: 1, backgroundColor: color }}>
     {/* Über der Tastatur gibt es keine Handy-Tasten, der Abstand dafür fällt dann weg */}
     <SafeAreaInsetsContext.Provider value={typing ? { ...insets, bottom: 0 } : insets}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">{children}</KeyboardAvoidingView>

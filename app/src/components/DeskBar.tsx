@@ -35,7 +35,7 @@ function Bar({ path }: { path: string }) {
   const go = (to: string) => to === '/local' ? router.dismissTo(to as any) : /^\/shop(\/(items|desk|messages|mine))?$/.test(path) ? router.navigate(to as any) : router.replace(to as any);
   const home = () => inside ? go(localLive() && !shops ? '/local' : '/shop') : shopDoor ? leaveToSite() : router.navigate('/local' as any);
   const to = ziel ?? 'webseite';
-  return <View style={{ backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+  return <View style={{ backgroundColor: C.sheet, borderBottomWidth: 1, borderBottomColor: C.line }}>
     <View style={{ width: '100%', maxWidth: DESK_W, alignSelf: 'center', height: 68, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: slim ? 12 : 16 }}>
       <Pressable onPress={home} accessibilityRole="link" accessibilityLabel={inside ? 'BringMove, zur Übersicht' : 'BringMove, zurück zur Website'}><Logo height={34} /></Pressable>
       <View accessibilityRole="tablist" accessibilityLabel="Menü für Geschäfte" style={{ flex: 1, flexDirection: 'row', gap: slim ? 0 : 2 }}>{items.map(i => { const on = i.on(path);

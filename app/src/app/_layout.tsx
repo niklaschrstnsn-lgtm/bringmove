@@ -45,7 +45,7 @@ function Root() {
   const loaded = ready && fonts;
   useEffect(() => { if (loaded && !intro) SplashScreen.hideAsync().catch(() => {}); }, [loaded, intro]); // ohne Intro blendet sonst niemand das Startbild aus
   if (!loaded) return null; // natives Startbild bleibt sichtbar
-  return <Fragment key={look}>
+  return <><Fragment key={look}>
     <DeskBar />
     {/* eigener Kasten, damit die Leiste am Computer auch über den Sperrseiten stehen bleibt */}
     <View style={{ flex: 1 }}>
@@ -58,11 +58,13 @@ function Root() {
       <TermsGate />
       <ShopDoor />
     </View>
-    {intro && <Intro onDone={done} />}
     <StatusBar style={intro || isDark() ? 'light' : 'dark'} />
     {/* Android: die drei Handy-Tasten unten waren weiß auf weiß; hell nur auf der dunklen Startseite */}
     <NavigationBar style={intro || start || isDark() ? 'light' : 'dark'} />
-  </Fragment>;
+  </Fragment>
+    {/* außerhalb des key: ein Designwechsel in den ersten Sekunden darf das Logo nicht neu starten */}
+    {intro && <Intro onDone={done} />}
+  </>;
 }
 
 export default function Layout() {
