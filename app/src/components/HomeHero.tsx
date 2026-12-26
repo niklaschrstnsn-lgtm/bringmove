@@ -11,16 +11,15 @@ import { Fade } from './Fade';
 import { Bell, Icon, T, softShadow } from './ui';
 import { HomeMenu } from './HomeMenu';
 import { Logo } from './Start';
-import { C } from '@/lib/theme';
+import { C, easy, live, paint } from '@/lib/theme';
 
 // Fotos des Eigentümers (Residenzschloss, 21.12.2026), jeweils Bild + Seitenverhältnis
 const HEAD = {
   customer: { image: require('@/assets/images/brand/home-kunde.jpg'), ratio: 1200 / 975 },
   driver: { image: require('@/assets/images/brand/home-kurier.jpg'), ratio: 1120 / 895 },
 };
-export const HOME_BG = '#fff';
 /** Karte wie in der Community */
-export const homeCard = { backgroundColor: '#fff', borderRadius: 18, borderWidth: 1, borderColor: '#E3E8F2', ...softShadow };
+export const homeCard = live(() => ({ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: easy.on ? '#E3E8F2' : C.line, ...softShadow }));
 const DARK = '8,16,38'; // sehr dunkles Blau über dem Foto, damit weiße Schrift lesbar ist
 const LIP = 28; // so weit ragt die erste Karte über das Foto
 
@@ -30,7 +29,7 @@ export function HomeHero({ greeting, title, sub, role }: { greeting?: string; ti
   const head = HEAD[role];
   return (
     <View>
-      <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F7FD' }}>
+      <View style={{ paddingTop: insets.top + 6, paddingBottom: 6, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: paint('#F5F7FD') }}>
         <HomeMenu role={role} />
         <View style={{ flex: 1, alignItems: 'center' }}><Logo height={32} /></View>
         <Bell />

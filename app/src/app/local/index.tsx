@@ -49,7 +49,7 @@ function Days({ days }: { days: LocalStats['days'] }) {
   return <View style={{ gap: 6 }}>
     <T size={14} color={C.muted}>{d ? <><T w="semibold" size={14} color={C.navy}>{d.n} Besucher</T> am {isoToDmy(d.day)}</> : 'Besucher je Tag, tippe auf einen Balken'}</T>
     <View style={{ height: 96, flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.lineStrong }}>{days.map((x, i) => <Pressable key={x.day} onPress={() => setAt(i)} onHoverIn={() => setAt(i)} onHoverOut={() => setAt(null)} accessibilityLabel={`${isoToDmy(x.day)}: ${x.n} Besucher`} style={{ flex: 1, height: '100%', justifyContent: 'flex-end', paddingHorizontal: 1 }}>
-      <View style={{ height: x.n ? Math.max(3, Math.round(90 * x.n / max)) : 0, backgroundColor: C.blue, opacity: at == null || at === i ? 1 : 0.45, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} /></Pressable>)}</View>
+      <View style={{ height: x.n ? Math.max(3, Math.round(90 * x.n / max)) : 0, backgroundColor: C.fill, opacity: at == null || at === i ? 1 : 0.45, borderTopLeftRadius: 3, borderTopRightRadius: 3 }} /></Pressable>)}</View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><T size={13} color={C.muted}>{isoToDmy(days[0].day).slice(0, 6)}</T><T size={13} color={C.muted}>Heute</T></View>
   </View>;
 }
@@ -58,7 +58,7 @@ function Bars({ rows }: { rows: [string, number][] }) {
   const max = Math.max(1, ...rows.map(r => r[1]));
   return <View style={{ gap: 10 }}>{rows.map(([label, n]) => <View key={label} accessible accessibilityLabel={`${label}: ${n}`} style={{ gap: 4 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T size={14.5} style={{ flex: 1 }}>{label}</T><T w="semibold" size={14.5} color={C.navy}>{n}</T></View>
-    <View style={{ height: 6, borderRadius: 3, backgroundColor: C.soft }}><View style={{ height: 6, borderRadius: 3, width: `${100 * n / max}%`, backgroundColor: C.blue }} /></View></View>)}</View>;
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: C.soft }}><View style={{ height: 6, borderRadius: 3, width: `${100 * n / max}%`, backgroundColor: C.fill }} /></View></View>)}</View>;
 }
 /** Zahlen in Echtzeit: Solange die Übersicht offen ist, werden sie alle 10 Sekunden neu geholt */
 function Numbers({ s }: { s: LocalSite }) {

@@ -15,7 +15,7 @@ import { localLive, type LocalMine } from '@/lib/local';
 function Step({ done, title, text, onPress, first }: { done: boolean; title: string; text: string; onPress: () => void; first?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}${done ? ', erledigt' : ''}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line, opacity: pressed ? 0.6 : 1 })}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: done ? 0 : 1.5, borderColor: C.lineStrong, backgroundColor: done ? C.green : '#fff' }}>{done && <Icon name="check" size={17} color="#fff" strokeWidth={2.6} />}</View>
+      <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: done ? 0 : 1.5, borderColor: C.lineStrong, backgroundColor: done ? C.greenFill : C.card }}>{done && <Icon name="check" size={17} color="#fff" strokeWidth={2.6} />}</View>
       <View style={{ flex: 1 }}><T w="semibold" size={16} color={C.navy}>{title}</T><T size={14} color={C.muted}>{text}</T></View>
       <Icon name="right" size={18} color={C.navySoft} />
     </Pressable>

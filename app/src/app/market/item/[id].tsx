@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Avatar, Button, Card, Check, ErrorText, Field, HeaderSub, Info, LinkBtn, List, Loading, MAX_W, Radio, Row, Screen, Sheet, Stars, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { Badge, PURCHASE_LABEL, SIZE_LABEL, STATUS_LABEL, priceLabel } from '@/components/ItemCard';
-import { C } from '@/lib/theme';
+import { C, paint } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction } from '@/lib/hooks';
 import { del, get, post, put, type MarketItem, type MarketOffer } from '@/lib/api';
@@ -29,7 +29,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={e => setIdx(Math.round(e.nativeEvent.contentOffset.x / w))} scrollEventThrottle={50}>
         {images.map((u, n) => <Image key={u} source={{ uri: u }} style={{ width: w, height: Math.round(w * 0.8), backgroundColor: C.soft2 }} resizeMode="cover" accessibilityLabel={`Foto ${n + 1} von ${images.length}: ${title}`} />)}
       </ScrollView>
-      {images.length > 1 && <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>{images.map((u, n) => <View key={u} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: n === idx ? '#fff' : 'rgba(255,255,255,.5)' }} />)}</View>}
+      {images.length > 1 && <View style={{ position: 'absolute', bottom: 10, alignSelf: 'center', flexDirection: 'row', gap: 6 }}>{images.map((u, n) => <View key={u} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: n === idx ? C.card : paint('rgba(255,255,255,.5)') }} />)}</View>}
     </View>
   );
 }
@@ -231,7 +231,7 @@ export default function ItemScreen() {
         <T>Mit Werbung sehen mehr Leute in deiner Nähe {wanted ? 'dein Gesuch' : 'deinen Artikel'} – du kannst sie auch später noch im Inserat buchen.</T>
         {(meta.data?.promotions ?? []).map(p => { const on = promo === p.id;
           return <Pressable key={p.id} onPress={() => setPromo(p.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${p.label} für ${money(p.price)}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : '#fff' }}>
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: on ? C.blue : C.line, backgroundColor: on ? C.soft : C.card }}>
             <Icon name={p.id === 'bump' ? 'up' : p.id === 'top' ? 'star' : p.id === 'gallery' ? 'image' : 'eye'} size={22} color={C.blue} />
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><T w="bold" color={C.navy} style={{ flex: 1 }}>{p.label}</T><T w="bold" color={C.navy}>{money(p.price)}</T></View>

@@ -29,7 +29,7 @@ function ThreadRow({ t, pick, onDelete, onSwipe }: { t: Thread; pick: Pick; onDe
         {!!t.subtitle && <T size={13.5} color={C.muted} numberOfLines={1}>{t.subtitle}</T>}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <T size={14.5} color={t.unread ? C.ink : C.muted} w={t.unread ? 'semibold' : 'regular'} numberOfLines={1} style={{ flex: 1 }}>{last}</T>
-          {t.unread > 0 && <View accessibilityLabel={`${t.unread} ungelesen`} style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
+          {t.unread > 0 && <View accessibilityLabel={`${t.unread} ungelesen`} style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: C.fill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}><T w="bold" size={11} color="#fff" style={{ lineHeight: 13 }}>{t.unread}</T></View>}
         </View>
       </View>
     </SwipeRow>

@@ -19,7 +19,7 @@ export function ShopDoor() {
   const leave = (to: any) => { router.replace(to); void logout(); };
   if (!shopDoor || !token || !me || shop) return null;
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', zIndex: 50 }]} accessibilityViewIsModal>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: C.card, zIndex: 50 }]} accessibilityViewIsModal>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
         <Logo height={34} />
         <T w="bold" size={22} color={C.navy} accessibilityRole="header">{me.role === 'driver' ? 'Für Kuriere startet BringMove bald' : 'Für Kunden startet BringMove bald'}</T>

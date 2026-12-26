@@ -17,7 +17,7 @@ export function AdCard({ ad, onPress, onWhy }: { ad: Pick<ShownAd, 'size' | 'tit
     : ad.image ? <Image source={{ uri: ad.image }} resizeMode="cover" style={{ width: px, height: px, borderRadius: R.field, backgroundColor: C.soft2 }} />
     : <View style={{ width: px, height: px, borderRadius: R.field, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name="store" size={small ? 24 : 34} color={C.blue} /></View>;
   return <View style={{ ...homeCard, overflow: 'hidden' }}>
-    <Pressable disabled={!onPress} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Anzeige von ${ad.name}: ${ad.title}`} style={({ pressed }) => [{ backgroundColor: pressed ? C.soft2 : '#fff' }, !large && { flexDirection: 'row', alignItems: 'center', gap: small ? 12 : 14, padding: small ? 12 : 14, paddingBottom: small ? 0 : 6 }]}>
+    <Pressable disabled={!onPress} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Anzeige von ${ad.name}: ${ad.title}`} style={({ pressed }) => [{ backgroundColor: pressed ? C.soft2 : C.card }, !large && { flexDirection: 'row', alignItems: 'center', gap: small ? 12 : 14, padding: small ? 12 : 14, paddingBottom: small ? 0 : 6 }]}>
       {image}
       <View style={[{ gap: 2 }, large ? { padding: 14, paddingBottom: 4 } : { flex: 1 }]}><T w="semibold" size={small ? 15.5 : large ? 18 : 16.5} color={C.navy} numberOfLines={small ? 1 : 2} raw>{ad.title}</T><T size={small ? 14 : 14.5} color={C.navySoft} numberOfLines={small ? 1 : large ? 4 : 3} raw>{ad.text}</T></View>
     </Pressable>

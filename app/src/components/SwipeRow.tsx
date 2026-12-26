@@ -67,13 +67,13 @@ export function SwipeRow({ id, name, pick, onPress, trash, onTrash, onSwipe, far
   const role = selecting ? { accessibilityRole: 'checkbox' as const, accessibilityLabel: say(`Auswählen: ${name}`), accessibilityState: { checked: on, disabled: !can }, 'aria-checked': on } : { accessibilityRole: 'button' as const };
   return (
     <View onLayout={e => swipe.measure(e.nativeEvent.layout.width)} style={{ overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: C.line }}>
-      {shown && <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: C.red, alignItems: 'flex-end' }}>
+      {shown && <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: C.redFill, alignItems: 'flex-end' }}>
         <Pressable onPress={onSwipe} accessibilityRole="button" accessibilityLabel={say('Löschen')} style={{ width: OPEN, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}><Icon name="trash" size={22} color="#fff" /><T w="semibold" size={14} color="#fff">Löschen</T></Pressable>
       </View>}
       <Animated.View {...swipe.pan.panHandlers} style={[{ flexDirection: 'row', alignItems: 'center', backgroundColor: on ? C.soft : C.page, transform: [{ translateX: swipe.x }] }, Platform.OS === 'web' && ({ touchAction: 'pan-y' } as object)]}>
         <Pressable {...role} disabled={selecting && !can} onPress={press} onLongPress={can && !selecting ? () => { if (!swipe.justMoved()) pick.start(id); } : undefined}
           style={{ flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 14, paddingLeft: 20, paddingRight: selecting || !trash ? 20 : 0, opacity: selecting && !can ? 0.45 : 1 }}>
-          {selecting && <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? C.blue : C.lineStrong, backgroundColor: on ? C.blue : '#fff', alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View>}
+          {selecting && <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? C.blue : C.lineStrong, backgroundColor: on ? C.fill : C.card, alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={16} color="#fff" strokeWidth={3} />}</View>}
           {children}
         </Pressable>
         {!!trash && !selecting && <TrashBtn label={trash} onPress={onTrash} />}

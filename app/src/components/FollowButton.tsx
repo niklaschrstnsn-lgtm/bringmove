@@ -30,7 +30,7 @@ function Follow({ path, name, following, mine }: Props) {
   };
   return (
     <Pressable onPress={() => void press()} disabled={busy} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? `${name} nicht mehr folgen` : `${name} folgen`} hitSlop={6}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 40, paddingHorizontal: 15, borderRadius: 20, borderWidth: 1, borderColor: on ? C.lineStrong : C.blue, backgroundColor: on ? '#fff' : C.blue, opacity: pressed ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 40, paddingHorizontal: 15, borderRadius: 20, borderWidth: 1, borderColor: on ? C.lineStrong : C.blue, backgroundColor: on ? C.card : C.fill, opacity: pressed ? 0.8 : 1 })}>
       {busy && want === null ? <ActivityIndicator size="small" color={on ? C.navy : '#fff'} /> : <Icon name={on ? 'check' : 'plus'} size={17} color={on ? C.navy : '#fff'} strokeWidth={2.4} />}
       <T w="semibold" size={14.5} color={on ? C.navy : '#fff'}>{on ? 'Du folgst' : 'Folgen'}</T>
     </Pressable>

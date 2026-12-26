@@ -32,6 +32,7 @@ export default function ShopAccount() {
         <Row icon="mail" label={me.email} value="Ändern" onPress={go('/edit/email')} />
         <Row icon="phone" label={me.phone ?? 'Keine Handynummer'} value="Ändern" onPress={go('/edit/phone')} />
         <Row icon="bell" label="Benachrichtigungen einstellen" onPress={go('/settings')} />
+        <Row icon="sun" label="Design" onPress={go('/design')} />
         <Row icon="lock" label="Passwort" onPress={go('/password')} />
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={go('/security')} />
       </List>

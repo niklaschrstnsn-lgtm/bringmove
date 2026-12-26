@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, CopyBtn, Icon, Screen, T } from '@/components/ui';
 import { reachText, SearchIntro } from '@/components/Searching';
 import { PushCard } from '@/components/PushCard';
-import { C, R } from '@/lib/theme';
+import { C, R, pen } from '@/lib/theme';
 import { get, type Order } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -36,7 +36,7 @@ export default function Requested() {
       <View style={{ paddingHorizontal: 10, paddingTop: 4 }}>{steps.map((s, i) => (
         <View key={s} style={{ flexDirection: 'row', gap: 14, minHeight: 42 }}>
           <View style={{ alignItems: 'center', width: 22 }}>
-            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: i ? C.lineStrong : C.blue, backgroundColor: i ? '#fff' : C.blue, alignItems: 'center', justifyContent: 'center' }}>{i ? <T w="semibold" size={12} color={C.muted} style={{ lineHeight: 15 }}>{i + 1}</T> : <Icon name="check" size={13} color="#fff" strokeWidth={3} />}</View>
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: i ? C.lineStrong : C.blue, backgroundColor: i ? C.card : C.fill, alignItems: 'center', justifyContent: 'center' }}>{i ? <T w="semibold" size={12} color={C.muted} style={{ lineHeight: 15 }}>{i + 1}</T> : <Icon name="check" size={13} color="#fff" strokeWidth={3} />}</View>
             {i < steps.length - 1 && <View style={{ flex: 1, width: 1.5, backgroundColor: C.lineStrong }} />}
           </View>
           <T w={i ? 'regular' : 'semibold'} size={15} color={i ? C.navySoft : C.navy} style={{ flex: 1 }}>{s}</T>
@@ -51,6 +51,6 @@ export default function Requested() {
 function Skyline() {
   return <View aria-hidden style={{ marginHorizontal: -20, marginTop: 8, height: 96 }}>
     <Svg width="100%" height="100%" viewBox="0 0 400 96" preserveAspectRatio="xMidYMax slice">
-      <Path fill="#E3ECFC" d="M0 96V74h18v-8l12-8 12 8v8h16V62h26v12h14V58l10-7 10 7v16h12V56h22V40l4-3v-9l4-9 4 9v9l4 3v16h26V46l6-8 6 8v10h24V40l4-3v-8l4-8 4 8v8l4 3v34h16v-8l11-8 11 8v8h16V22c0-5 5-5 5 0v-6c0-6 6-6 6 0v-5c0-7 7-7 7 0v5c0-6 6-6 6 0v6c0-5 5-5 5 0v52h13V62h20v-6l9-7 9 7v18h17v22z" />
+      <Path fill={pen('#E3ECFC')} d="M0 96V74h18v-8l12-8 12 8v8h16V62h26v12h14V58l10-7 10 7v16h12V56h22V40l4-3v-9l4-9 4 9v9l4 3v16h26V46l6-8 6 8v10h24V40l4-3v-8l4-8 4 8v8l4 3v34h16v-8l11-8 11 8v8h16V22c0-5 5-5 5 0v-6c0-6 6-6 6 0v-5c0-7 7-7 7 0v5c0-6 6-6 6 0v6c0-5 5-5 5 0v52h13V62h20v-6l9-7 9 7v18h17v22z" />
     </Svg></View>;
 }

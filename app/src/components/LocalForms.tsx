@@ -5,7 +5,7 @@ import { pick } from '@/lib/camera';
 import { Button, ChoiceChips, Field, LinkBtn, RadioList, Select, T } from '@/components/ui';
 import { Icon, ServerIcon, type IconName } from '@/components/Icon';
 import { HoursEditor } from '@/components/HoursEditor';
-import { C, R } from '@/lib/theme';
+import { C, R, pen } from '@/lib/theme';
 import { get, uploadPhoto } from '@/lib/api';
 import { pickAndUpload } from '@/lib/hooks';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
@@ -33,7 +33,7 @@ function Picture({ label, id, p, onChange, logo, h = 130 }: { label: string; id:
   const up = useUpload(p.addImg), url = p.img(id);
   return <View style={{ gap: 6 }}>
     <T w="medium" size={14} color={C.navySoft}>{label}</T>
-    <Pressable onPress={() => up.one(onChange, logo)} accessibilityRole="button" accessibilityLabel={`${label} ${url ? 'ändern' : 'hochladen'}`} style={{ height: h, width: logo ? h : '100%', borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: url ? '#fff' : C.soft2 }}>
+    <Pressable onPress={() => up.one(onChange, logo)} accessibilityRole="button" accessibilityLabel={`${label} ${url ? 'ändern' : 'hochladen'}`} style={{ height: h, width: logo ? h : '100%', borderRadius: R.card, overflow: 'hidden', borderWidth: 1, borderColor: C.lineStrong, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: url ? C.card : C.soft2 }}>
       {url ? <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} resizeMode={logo ? 'contain' : 'cover'} /> : <><Icon name="upload" size={24} color={C.navySoft} /><T size={14} color={C.navySoft}>{up.busy ? 'Lädt …' : 'Hochladen'}</T></>}
     </Pressable>
     {url && <View style={{ flexDirection: 'row', gap: 18 }}><LinkBtn size={14} label={up.busy ? 'Lädt …' : 'Ändern'} onPress={() => up.one(onChange, logo)} /><LinkBtn size={14} color={C.muted} label="Entfernen" onPress={() => onChange(null)} /></View>}
@@ -166,7 +166,7 @@ function Legal({ doc, o, set }: FormProps) {
 function Google({ doc, set, o }: FormProps) {
   const b = o.branches.find(x => x.id === doc.branch), title = `${doc.name || 'Dein Geschäft'}${b && b.id !== 'other' ? ` – ${b.name}` : ''}${doc.contact.city ? ` in ${doc.contact.city}` : ''}`, text = (doc.seo || [doc.tagline, doc.about.text].filter(Boolean).join('. ') || 'Hier steht deine Beschreibung.').slice(0, 155);
   return <><Note>So könnte dein Eintrag bei Google aussehen. Ob und an welcher Stelle er erscheint, entscheidet Google.</Note>
-    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 14, gap: 3 }}><T size={13} color={C.muted}>bringmove.de › geschaefte</T><T size={18} color="#1a0dab">{title}</T><T size={14} color={C.navySoft}>{text}</T></View>
+    <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 14, gap: 3 }}><T size={13} color={C.muted}>bringmove.de › geschaefte</T><T size={18} color={pen('#1a0dab')}>{title}</T><T size={14} color={C.navySoft}>{text}</T></View>
     <Field label="Eigene Beschreibung (freiwillig)" multiline value={doc.seo} onChangeText={seo => set({ seo: seo.slice(0, 155) })} placeholder="Was findet man bei dir, und wo?" /><Note>{doc.seo.length} von 155 Zeichen. Ohne eigene Beschreibung nehmen wir den Anfang von „Über uns“.</Note></>;
 }
 const Hours = ({ doc, set, issues }: FormProps) => <><HoursEditor value={doc.hours} onChange={hours => set({ hours })} />{issues.hours && <T size={14} color={C.red}>{issues.hours}</T>}</>;

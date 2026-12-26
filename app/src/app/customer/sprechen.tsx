@@ -103,14 +103,14 @@ export default function Talking() {
 
   const listening = phase === 'listen', busy = phase === 'think', alarm = way?.alarm, status = phase === 'wait' && !can ? 'Bitte tippen Sie Ihre Antwort' : STATUS[phase];
   return <Screen gap={16} header={<EasyHead title="Gespräch" />} footer={<Button kind="danger" icon="phone" label="Gespräch beenden" onPress={hangUp} />}>
-    {way ? <View accessibilityRole={alarm ? 'alert' : undefined} style={{ gap: 14, padding: 16, borderRadius: R.card, borderWidth: alarm ? 2 : 1, borderColor: alarm ? C.red : C.stepLine, backgroundColor: '#fff' }}>
+    {way ? <View accessibilityRole={alarm ? 'alert' : undefined} style={{ gap: 14, padding: 16, borderRadius: R.card, borderWidth: alarm ? 2 : 1, borderColor: alarm ? C.red : C.stepLine, backgroundColor: C.card }}>
       <T w={alarm ? 'bold' : 'regular'} size={18} color={C.navy}>{way.say}</T>
       {way.buttons.map((b, i) => <Button key={b.to} icon={b.to.startsWith('tel:') ? 'phone' : undefined} kind={alarm && !i ? 'danger' : i ? 'outline' : 'primary'} label={b.label} onPress={() => open(b.to)} />)}
       <Button kind="outline" label="Gespräch fortsetzen" onPress={() => next(now.current, '')} /></View>
     : <>
       <View style={{ gap: 8, padding: 18, borderRadius: R.card, backgroundColor: C.soft }}>{!!lead && <T size={17}>{lead}</T>}<T accessibilityRole="header" accessibilityLiveRegion={synth() ? 'none' : 'polite'} w="bold" size={21} color={C.navy}>{ask.text}</T></View>
       {can && step !== 'fertig' && <View style={{ alignItems: 'center', gap: 8 }}>
-        <Pressable disabled={busy} onPress={() => { if (listening) rec.current?.stop?.(); else { silent.current = 0; listen(true); } }} accessibilityRole="button" accessibilityLabel={listening ? 'Fertig gesprochen' : 'Jetzt antworten'} style={({ pressed }) => ({ width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: listening ? C.green : C.navy, opacity: pressed || busy ? 0.75 : 1 })}><Icon name="mic" size={50} color="#fff" /></Pressable></View>}
+        <Pressable disabled={busy} onPress={() => { if (listening) rec.current?.stop?.(); else { silent.current = 0; listen(true); } }} accessibilityRole="button" accessibilityLabel={listening ? 'Fertig gesprochen' : 'Jetzt antworten'} style={({ pressed }) => ({ width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: listening ? C.greenFill : C.deep, opacity: pressed || busy ? 0.75 : 1 })}><Icon name="mic" size={50} color="#fff" /></Pressable></View>}
       <T w="bold" size={17} color={C.navy} center accessibilityLiveRegion="polite">{status}</T>
       {!!said && <View style={{ gap: 2 }}><T size={15} color={C.muted} center>Sie haben gesagt</T><T raw size={18} color={C.navy} center>{said}</T></View>}
       {!!problem && <T size={16} color={C.red} center accessibilityLiveRegion="polite">{problem}</T>}

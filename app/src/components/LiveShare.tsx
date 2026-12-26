@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, ErrorText, Icon, LinkBtn, Sheet, T } from './ui';
-import { C } from '@/lib/theme';
+import { C, line } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { askPermission, getSharing, openDeviceSettings, setSharing, useDeviceBlocked, useWeakSignal } from '@/lib/location';
@@ -33,7 +33,7 @@ export function LiveShareCard({ o, onlyActive }: { o: Order; onlyActive?: boolea
     if (await run(() => setSharing(o.id, true, info.data?.consent.version), { title: 'Live-Standort geteilt', text: 'Er endet automatisch am Lieferort.' })) setOpen(false);
   };
   if (active) return (
-    <Card padded style={{ gap: 8, borderColor: '#BFE6CF' }}>
+    <Card padded style={{ gap: 8, borderColor: line('#BFE6CF') }}>
       <LiveBadge />
       <T size={14}>{active.precise ? 'Der Kunde sieht auf der Karte, in welcher Straße du bist.' : 'Der Kunde sieht ungefähr, wo du bist.'} Lass BringMove offen, sonst bleibt der Punkt stehen. Das Teilen endet automatisch, sobald du am Lieferort bist.</T>
       {blocked && <><T size={14} color={C.orange}>Dein Gerät gibt den Standort gerade nicht frei, der Kunde sieht nichts.</T><LinkBtn label="Einstellungen öffnen" size={14} onPress={openDeviceSettings} /></>}

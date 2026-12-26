@@ -3,7 +3,7 @@ import { Image, Pressable, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Field, HeaderSub, Icon, IconFill, Info, Radio, Screen, Sheet, T, ErrorText } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { C, line } from '@/lib/theme';
 import { useSession } from '@/lib/session';
 import { useAction, pickAndUpload } from '@/lib/hooks';
 import { get, post, type Case, type Order } from '@/lib/api';
@@ -42,7 +42,7 @@ export default function Problem() {
       <T w="bold" size={16} color={C.navy}>Fotos <T color={C.muted}>{needPhoto ? '(Pflicht bei Beschädigung)' : '(optional)'}</T></T>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {photos.map((p, i) => <View key={p.id} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, overflow: 'hidden' }}><Image source={{ uri: p.local }} style={{ width: '100%', height: '100%' }} /><View style={{ position: 'absolute', top: 6, right: 6 }}><IconFill name="ok" size={22} color={C.green} /></View></View>)}
-        {photos.length < 3 && <Pressable accessibilityRole="button" onPress={async () => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos([...photos, up]); }} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#B8C3DC', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="camera" size={28} color={C.blue} /><T size={14} center>+ Foto{'\n'}hinzufügen</T></Pressable>}
+        {photos.length < 3 && <Pressable accessibilityRole="button" onPress={async () => { const up = await run(() => pickAndUpload('camera')); if (up) setPhotos([...photos, up]); }} style={{ flex: 1, aspectRatio: 1.1, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', borderColor: line('#B8C3DC'), alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="camera" size={28} color={C.blue} /><T size={14} center>+ Foto{'\n'}hinzufügen</T></Pressable>}
         {photos.length < 1 && <View style={{ flex: 1 }} />}
       </View>
       <Info>Bitte nur den Gegenstand fotografieren – keine Personen, Hausnummern oder Kennzeichen.</Info>

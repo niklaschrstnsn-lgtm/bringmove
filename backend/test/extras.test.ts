@@ -128,6 +128,11 @@ test('Sammel-E-Mail für Konten ohne Push; nicht mit Push, nicht abbestellt, hö
   assert.equal((await call('GET', '/me', k)).body.settings.easy, true);
   await call('PATCH', '/me', k, { settings: { easy: false } });
   assert.equal((await call('GET', '/me', k)).body.settings.easy, false);
+  // Design der App: nur bekannte Namen, alles andere lässt die Einstellung unverändert
+  await call('PATCH', '/me', k, { settings: { design: 'dunkel' } });
+  assert.equal((await call('GET', '/me', k)).body.settings.design, 'dunkel');
+  await call('PATCH', '/me', k, { settings: { design: 'neon' } });
+  assert.equal((await call('GET', '/me', k)).body.settings.design, 'dunkel');
 });
 
 test('Chat-Filter vor der Buchung: Kontaktdaten, Links und Umgehungsversuche werden nicht zugestellt', async () => {

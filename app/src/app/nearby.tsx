@@ -23,7 +23,7 @@ function List() {
   const hide = async () => { const e = more; setMore(null); if (!e) return; try { await post('/nearby/hide', { key: e.key }); showToast({ title: 'Ausgeblendet', text: 'Nur du siehst diesen Eintrag nicht mehr.' }); } catch { showToast({ title: 'Das hat nicht geklappt', text: 'Bitte versuche es noch einmal.' }); } void refresh(); };
   const openPlace = () => { setDraft(zip); setWhere(true); }, take = (z: string) => { setMarketPlace({ zip: z }); setWhere(false); };
   return <>
-    <Pressable onPress={openPlace} accessibilityRole="button" accessibilityLabel={`Ort: ${place ?? 'noch keiner gewählt'}`} style={({ pressed }) => ({ ...homeCard, borderRadius: 27, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, backgroundColor: pressed ? C.soft2 : '#fff' })}>
+    <Pressable onPress={openPlace} accessibilityRole="button" accessibilityLabel={`Ort: ${place ?? 'noch keiner gewählt'}`} style={({ pressed }) => ({ ...homeCard, borderRadius: 27, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, backgroundColor: pressed ? C.soft2 : C.card })}>
       <Icon name="pin" size={21} color={C.blue} /><T w="medium" size={16} color={C.navy} style={{ flex: 1 }} numberOfLines={1}>{place ?? 'Deinen Ort wählen'}</T><Icon name="down" size={20} color={C.navy} /></Pressable>
     <Segmented options={[{ value: 'best', label: 'Für dich' }, { value: 'new', label: 'Neueste zuerst' }]} value={sort} onChange={setSort} />
     {q.isError ? <Empty icon="alert" title="Nicht verfügbar" text="Bitte versuche es später erneut."><Button label="Erneut versuchen" onPress={() => q.refetch()} /></Empty> : !q.data ? <Loading />

@@ -6,7 +6,7 @@ import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Avatar, Bell, Button, Card, Empty, HeaderSub, HeaderTitle, Icon, IconFill, List, Row, Screen, T, Toggle } from '@/components/ui';
 import { AvatarEdit } from '@/components/AvatarEdit';
-import { C, easy } from '@/lib/theme';
+import { C, DESIGNS, easy } from '@/lib/theme';
 import { useSession, marketPath } from '@/lib/session';
 import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
@@ -58,6 +58,7 @@ export default function Profile({ page }: { page?: boolean }) {
       {group('Einstellungen')}
       <List>
         <Row icon="bell" label="Benachrichtigungen einstellen" onPress={() => router.push('/settings')} />
+        {me && !easy.on && <Row icon="sun" label="Design" value={DESIGNS.find(x => x.value === (me.settings.design ?? 'blau'))?.label} onPress={() => router.push('/design')} />}
         <Row icon="lock" label="Passwort" onPress={() => router.push('/password')} />
         <Row icon="shield" label="Sicherheit & Sitzungen" onPress={() => router.push('/security')} />
         {me?.role === 'driver' && <Row icon="pin" label="Live-Standort & Datenschutz" value={d?.locationSharing ? 'Aktiv' : 'Aus'} onPress={() => router.push('/driver/location')} />}

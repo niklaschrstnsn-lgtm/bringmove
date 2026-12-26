@@ -124,9 +124,9 @@ export default function EasyRequest() {
   return <Screen gap={18} errorTick={tick} header={<EasyHead title="Ihre Anfrage" onBack={back} onHome={() => r.title.trim() ? setLeave(true) : router.navigate('/customer')} />}
     footer={page === 'pruefen' ? <Button icon="check" label="Anfrage abschicken" loading={busy} onPress={() => void send()} /> : <Button label={check ? 'Übernehmen' : 'Weiter'} arrow={!check} onPress={next} />}>
     {page !== 'pruefen' && !check && <View style={{ gap: 6 }} accessibilityLabel={`Frage ${at + 1} von ${pages.length - 1}`}><T size={14.5} color={C.muted}>{`Frage ${at + 1} von ${pages.length - 1}`}</T>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.stepLine }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.green, width: `${Math.round(((at + 1) / (pages.length - 1)) * 100)}%` }} /></View></View>}
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.stepLine }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.greenFill, width: `${Math.round(((at + 1) / (pages.length - 1)) * 100)}%` }} /></View></View>}
     {page === 'was' && <>
-      {!check && <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: '#fff', overflow: 'hidden', minHeight: 116 }}><Fill photo={a.photo} width="36%" />
+      {!check && <View style={{ flexDirection: 'row', borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: C.card, overflow: 'hidden', minHeight: 116 }}><Fill photo={a.photo} width="36%" />
         <View style={{ flex: 1, padding: 14, gap: 4, justifyContent: 'center' }}><T w="bold" size={18} color={C.navy}>{a.title}</T><T size={15}>{a.text}</T></View></View>}
       <Question t={a.ask} />
       <Field value={r.title} onChangeText={v => set({ title: v.slice(0, 80) })} placeholder={a.example} error={e.title} />

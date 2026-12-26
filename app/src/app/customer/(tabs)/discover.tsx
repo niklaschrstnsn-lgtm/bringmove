@@ -47,10 +47,10 @@ export default function Discover() {
     {empty && <MintNote title={`${picked!.title}: noch kein Geschäft dabei`} text={every.length ? 'Diese Geschäfte sind schon dabei:' : 'Schauen Sie bald wieder vorbei.'} />}
     {!live ? null : loading && !every.length ? <Loading /> : !list ? <>{groups.map(g => <BannerCard key={g.id} icon={g.icon} title={g.title} photo={g.photo} action={<ViewBtn a11y={`${g.title} ansehen`} onPress={() => show(g.id)} />} />)}
       <BannerCard icon="store" title="Alle Geschäfte" photo={PHOTO.wohnen} action={<ViewBtn a11y="Alle Geschäfte ansehen" onPress={() => show('alle')} />} /></>
-      : loading ? <Loading /> : entries.length ? entries.map(e => <Pressable key={e.key} onPress={e.go} accessibilityRole="button" accessibilityLabel={`${e.name} ansehen`} style={({ pressed }) => ({ borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: '#fff', overflow: 'hidden', opacity: pressed ? 0.85 : 1 })}>
+      : loading ? <Loading /> : entries.length ? entries.map(e => <Pressable key={e.key} onPress={e.go} accessibilityRole="button" accessibilityLabel={`${e.name} ansehen`} style={({ pressed }) => ({ borderWidth: 1, borderColor: C.line, borderRadius: R.card, backgroundColor: C.card, overflow: 'hidden', opacity: pressed ? 0.85 : 1 })}>
         {e.image && <Image source={{ uri: e.image }} style={{ width: '100%', height: 142 }} resizeMode="cover" />}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}><ShopLogo s={e} size={56} /><View style={{ flex: 1 }}><T w="bold" size={18} color={C.navy}>{e.name}</T><T size={14.5} color={C.muted}>{e.sub}</T>{e.open && <T w="semibold" size={14.5} color={e.open.open ? C.green : C.muted}>{e.open.label}</T>}</View></View>
-        <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><View accessibilityElementsHidden style={{ minHeight: 48, borderRadius: 24, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={16.5} color="#fff">Ansehen</T></View></View>
+        <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}><View accessibilityElementsHidden style={{ minHeight: 48, borderRadius: 24, backgroundColor: C.greenFill, alignItems: 'center', justifyContent: 'center' }}><T w="bold" size={16.5} color="#fff">Ansehen</T></View></View>
       </Pressable>) : empty ? null : <Empty icon="store" title="Noch kein Geschäft gefunden" text="Schauen Sie bald wieder vorbei oder suchen Sie nach etwas anderem." />}
   </Screen>;
 }

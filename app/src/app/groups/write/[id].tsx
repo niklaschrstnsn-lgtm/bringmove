@@ -9,14 +9,14 @@ import { Button, Empty, ErrorText, Loading, Screen, Sheet, T, Toggle } from '@/c
 import { Icon } from '@/components/Icon';
 import { CButton, CHead, CO, Pills, PlaceList, goBack } from '@/components/Community';
 import { GroupGate } from '@/components/GroupParts';
-import { C, F } from '@/lib/theme';
+import { C, F, line, live, pen } from '@/lib/theme';
 import { get, post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
 import { pickPhotos, preparePhoto } from '@/lib/photos';
 import { KINDS, MAX_PHOTOS, PLACES, TEXT_MAX, TITLE_MAX, TOPICS, nearestPlace, topicLabel, usePlace, type Group, type PostKind } from '@/lib/groups';
 
-const box = { borderWidth: 1, borderColor: '#D9DFEC', borderRadius: 13, backgroundColor: '#fff', paddingHorizontal: 16 } as const;
+const box = live(() => ({ borderWidth: 1, borderColor: line('#D9DFEC'), borderRadius: 13, backgroundColor: C.card, paddingHorizontal: 16 }));
 const plain = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null;
 function Line({ label, value, onPress, left, right, two }: { label: string; value: string; onPress: () => void; left?: ReactNode; right?: ReactNode; /** Wert unter der Bezeichnung */ two?: boolean }) {
   return <View style={[box, { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingRight: right ? 4 : 14 }]}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
@@ -51,7 +51,7 @@ function Write() {
   if (free && !mine.length) return <Screen header={head}><Empty icon="team" title="Erst einer Gruppe beitreten" text="Beiträge schreibst du in einer Gruppe, zum Beispiel für deinen Stadtteil."><Button label="Gruppen ansehen" onPress={() => router.replace('/groups' as any)} /></Empty></Screen>;
   return <Screen header={head} gap={11} footer={<>{missing.length > 0 && <T size={13.5} color={C.muted} center>Es fehlt noch: {missing.join(', ')}</T>}<CButton label="Beitrag veröffentlichen" disabled={missing.length > 0 || loading > 0} loading={busy} onPress={send} /></>}>
     <Pills fill options={KINDS} value={kind} onChange={setKind} />
-    {!photos.length && !loading ? <Pressable onPress={() => void add()} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, minHeight: 92, marginTop: 3, borderRadius: 13, borderWidth: 1, borderColor: '#DCE2EF', backgroundColor: CO.pill, opacity: pressed ? 0.7 : 1 })}>
+    {!photos.length && !loading ? <Pressable onPress={() => void add()} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, minHeight: 92, marginTop: 3, borderRadius: 13, borderWidth: 1, borderColor: line('#DCE2EF'), backgroundColor: CO.pill, opacity: pressed ? 0.7 : 1 })}>
       <Icon name="image" size={32} color={C.navySoft} strokeWidth={1.7} /><View><T w="medium" size={16.5} color={C.navy}>Fotos hinzufügen</T><T size={14} color={C.muted}>(max. {MAX_PHOTOS})</T></View></Pressable>
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 3 }}>
         {photos.map((p, i) => <View key={p.id}><Image source={{ uri: p.uri }} resizeMode="cover" style={{ width: 96, height: 96, borderRadius: 13 }} accessibilityLabel={`Foto ${i + 1}`} />
@@ -60,11 +60,11 @@ function Write() {
           : photos.length < MAX_PHOTOS && <Pressable onPress={() => void add()} accessibilityRole="button" accessibilityLabel="Fotos hinzufügen" style={{ width: 96, height: 96, borderRadius: 13, backgroundColor: CO.pill, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={26} color={CO.blue} /></Pressable>}
       </View>}
     {free && <Line label="Gruppe" value={mine.find(g => g.id === gid)?.name ?? 'Auswählen'} onPress={() => setSheet('group')} />}
-    <View style={[box, { paddingVertical: 8 }]}><T size={13.5} color={C.muted}>Titel</T><TextInput accessibilityLabel="Titel" value={title} onChangeText={v => { setTitle(v.slice(0, TITLE_MAX)); clear(); }} placeholder={k.title} placeholderTextColor="#6B7590" style={[{ fontFamily: F.regular, fontSize: 16, color: C.navy, paddingVertical: 2, paddingHorizontal: 0 }, plain]} /></View>
+    <View style={[box, { paddingVertical: 8 }]}><T size={13.5} color={C.muted}>Titel</T><TextInput accessibilityLabel="Titel" value={title} onChangeText={v => { setTitle(v.slice(0, TITLE_MAX)); clear(); }} placeholder={k.title} placeholderTextColor={pen('#6B7590')} style={[{ fontFamily: F.regular, fontSize: 16, color: C.navy, paddingVertical: 2, paddingHorizontal: 0 }, plain]} /></View>
     <Line label="Kategorie" value={topicLabel(topic) || 'Auswählen'} onPress={() => setSheet('topic')} />
     <Line two label="Standort" value={place} onPress={() => setSheet('place')} left={<Icon name="pin" size={22} color={C.navy} />} right={<Pressable onPress={() => void locate()} disabled={finding} accessibilityRole="button" accessibilityLabel="Meinen Standort verwenden" style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>{finding ? <ActivityIndicator color={CO.blue} /> : <Icon name="target" size={24} color={CO.blue} />}</Pressable>} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingVertical: 2 }}><View style={{ flex: 1 }}><T w="medium" size={16} color={C.navy}>In meiner Nähe anzeigen</T><T size={13} color={C.muted}>{near ? 'Alle in der Community sehen den Beitrag.' : 'Nur deine Gruppe sieht den Beitrag.'}</T></View><Toggle label="In meiner Nähe anzeigen" value={near} onChange={setNear} /></View>
-    <View style={[box, { paddingVertical: 9 }, !!error && { borderColor: C.red }]}><T size={13.5} color={C.muted}>Beschreibung</T><TextInput accessibilityLabel="Beschreibung" multiline value={text} onChangeText={v => { setText(v.slice(0, TEXT_MAX)); clear(); }} placeholder="Was möchtest du teilen?" placeholderTextColor="#6B7590" style={[{ fontFamily: F.regular, fontSize: 16, lineHeight: 22, color: C.navy, minHeight: 84, paddingVertical: 2, paddingHorizontal: 0, textAlignVertical: 'top' }, plain]} />
+    <View style={[box, { paddingVertical: 9 }, !!error && { borderColor: C.red }]}><T size={13.5} color={C.muted}>Beschreibung</T><TextInput accessibilityLabel="Beschreibung" multiline value={text} onChangeText={v => { setText(v.slice(0, TEXT_MAX)); clear(); }} placeholder="Was möchtest du teilen?" placeholderTextColor={pen('#6B7590')} style={[{ fontFamily: F.regular, fontSize: 16, lineHeight: 22, color: C.navy, minHeight: 84, paddingVertical: 2, paddingHorizontal: 0, textAlignVertical: 'top' }, plain]} />
       <T size={13} color={C.muted} style={{ textAlign: 'right' }}>{text.length}/{TEXT_MAX}</T></View>
     <ErrorText>{error}</ErrorText>
     <T size={13.5} color={C.muted}>Bitte keine Adressen, Telefonnummern oder Links, und auf Fotos keine Personen, Hausnummern oder Kennzeichen. Beiträge ohne neue Antwort verschwinden nach 90 Tagen.</T>

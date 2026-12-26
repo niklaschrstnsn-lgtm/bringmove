@@ -28,13 +28,13 @@ export default function RideComplete() {
     return () => clearTimeout(t);
   }, []);
   const o = q.data;
-  if (!o) return <View style={{ flex: 1, backgroundColor: '#fff' }}><Loading /></View>;
+  if (!o) return <View style={{ flex: 1, backgroundColor: C.card }}><Loading /></View>;
   const e = o.earning ?? { price: o.price ?? 0, fee: 0, net: o.price ?? 0 };
   const rated = !!o.myRating || sent;
   const pickStars = (n: number) => { setStars(n); setTags(tags.filter(t => ratingTags('customer', n).includes(t))); };
   const rate = async () => { if (await run(() => post(`/orders/${id}/rating`, { stars, comment: tags.join(' · ') }))) setSent(true); };
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
+    <View style={{ flex: 1, backgroundColor: C.card, paddingTop: insets.top, paddingBottom: insets.bottom + 16 }}>
       <Confetti width={width} height={height} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingHorizontal: 20, justifyContent: 'center', gap: 6, paddingVertical: 12 }}>
         <SuccessCheck size={height < 720 ? 80 : 104} />

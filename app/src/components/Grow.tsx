@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, View, type GestureResponderEvent } from 'react-native';
 import { router } from 'expo-router';
 import { useReducedMotion } from '@/components/anim';
-import { easy } from '@/lib/theme';
+import { easy, C } from '@/lib/theme';
 
 type Box = { x: number; y: number; w: number; h: number };
 let play: ((b: Box) => void) | null = null;
@@ -32,6 +32,6 @@ export function GrowHost() {
   }, [box, v]);
   const go = (from: number, to: number) => v.interpolate({ inputRange: [0, 0.7, 1], outputRange: [from, to, to] });
   return <View ref={host} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden' }}>
-    {box && <Animated.View testID="waechst" style={{ position: 'absolute', left: go(box.x, 0), top: go(box.y, 0), width: go(box.w, box.W), height: go(box.h, box.H), borderRadius: go(18, 0), backgroundColor: '#fff', boxShadow: '0 8px 30px rgba(11,31,85,0.18)', opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }) } as any} />}
+    {box && <Animated.View testID="waechst" style={{ position: 'absolute', left: go(box.x, 0), top: go(box.y, 0), width: go(box.w, box.W), height: go(box.h, box.H), borderRadius: go(18, 0), backgroundColor: C.card, boxShadow: '0 8px 30px rgba(11,31,85,0.18)', opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }) } as any} />}
   </View>;
 }

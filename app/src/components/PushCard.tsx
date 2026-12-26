@@ -3,7 +3,7 @@
  * variant="prompt": Hinweis auf Startseite, Postfach, Erfolgs- und Wartebildschirm, nur solange aus, wegtippbar (Ruhe für 30 Tage auf diesem Gerät). */
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
-import { C } from '@/lib/theme';
+import { C, line } from '@/lib/theme';
 import { storage } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { disableWebPush, enableWebPush, useWebPushKey, webPushState, type WebPushState } from '@/lib/webpush';
@@ -42,7 +42,7 @@ export function PushCard({ variant = 'settings', text }: { variant?: 'settings' 
     if (hidden || (state !== 'off' && state !== 'ios-install')) return null;
     const dismiss = () => { setHidden(true); void storage.set(DISMISS, String(Date.now())); };
     return (
-      <Card padded style={{ gap: 10, backgroundColor: C.soft, borderColor: '#D6E0F5' }}>
+      <Card padded style={{ gap: 10, backgroundColor: C.soft, borderColor: line('#D6E0F5') }}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
           <Icon name="bell" size={24} color={C.blue} />
           <View style={{ flex: 1, gap: 2 }}>

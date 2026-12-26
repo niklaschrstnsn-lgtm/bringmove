@@ -14,11 +14,11 @@ import { DraftCard } from './DraftCard';
 import { SavedDrafts } from './SavedDrafts';
 import { PickupCodeReminder, useCodeToSend } from './PickupCode';
 import { RunningOrders } from './Start';
-import { HOME_BG, HomeHero, HomeSheet, TrustCard, homeCard } from './HomeHero';
+import { HomeHero, HomeSheet, TrustCard, homeCard } from './HomeHero';
 import { ListingCard } from './ListingCard';
 import { splitAd } from '@/lib/adfill';
 import { useGroupsLive } from '@/lib/groups';
-import { C, F } from '@/lib/theme';
+import { C, F, line } from '@/lib/theme';
 import { useSession, refreshAll, marketPath } from '@/lib/session';
 import { useMarketLive } from '@/lib/market';
 import { shopsLive } from '@/lib/shops';
@@ -108,12 +108,12 @@ function RequestSearch({ onBook }: { onBook: (title: string) => void }) { // nim
   const [text, setText] = useState('');
   const go = () => { onBook(text.trim()); setText(''); };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, ...homeCard, borderRadius: 28, minHeight: 56, paddingLeft: 18, paddingRight: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, ...homeCard, backgroundColor: C.float, borderRadius: 28, minHeight: 56, paddingLeft: 18, paddingRight: 6 }}>
       <Icon name="search" size={22} color={C.blue} />
       <TextInput value={text} onChangeText={setText} onSubmitEditing={go} returnKeyType="go" maxLength={600} placeholder="Gegenstand oder Link einfügen" placeholderTextColor={C.muted} accessibilityLabel="Was soll transportiert werden?"
         style={[{ flex: 1, minWidth: 0, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 14 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} />
       <Pressable onPress={go} accessibilityRole="button" accessibilityLabel="Anfrage starten"
-        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? C.blueDark : C.blue, alignItems: 'center', justifyContent: 'center' })}>
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? C.fillDark : C.fill, alignItems: 'center', justifyContent: 'center' })}>
         <Icon name="arrow" size={20} color="#fff" />
       </Pressable>
     </View>
@@ -134,7 +134,7 @@ function RequestList({ onOpen }: { onOpen: (art?: string) => void }) {
     </Pressable>
     {[KINDS.slice(0, 2), KINDS.slice(2)].map((row, i) => <View key={i} style={{ flexDirection: 'row', gap: 12 }}>{row.map(k => (
       <Pressable key={k.art} onPress={() => onOpen(k.art)} accessibilityRole="button" accessibilityLabel={k.label}
-        style={({ pressed }) => ({ ...homeCard, flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : '#fff' })}>
+        style={({ pressed }) => ({ ...homeCard, flex: 1, minHeight: 112, alignItems: 'center', justifyContent: 'center', gap: 9, paddingVertical: 12, paddingHorizontal: 6, backgroundColor: pressed ? C.soft2 : C.card })}>
         <Glyph name={k.icon} size={36} color={C.blue} /><T w="medium" size={15.5} color={C.navy} center style={{ lineHeight: 19 }}>{k.label}</T>
       </Pressable>))}</View>)}
   </View>;
@@ -193,14 +193,14 @@ export function CustomerHome() {
   const running = active.data ?? [];
 
   return (
-    <Screen bleed padded={false} gap={0} bg={HOME_BG} onRefresh={refreshAll}>
+    <Screen bleed padded={false} gap={0} onRefresh={refreshAll}>
       <HomeHero greeting={`Hallo ${me.firstName}!`} title={'Transport einfach.\nSicher. Schnell.'} sub="In Darmstadt und Umgebung" role="customer" />
       <HomeSheet>
         <RequestSearch onBook={book} />
         <DraftCard />
 
         {me.registration.done < me.registration.steps && (
-          <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: '#D6E2FB' }}>
+          <Card onPress={() => router.push('/customer/verify')} accessibilityLabel="Registrierung abschließen" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: C.soft, borderColor: line('#D6E2FB') }}>
             <IconFill name="info" size={24} />
             <View style={{ flex: 1 }}><T w="bold" size={15.5} color={C.navy}>Registrierung abschließen</T><T size={13.5} color={C.muted}>Handynummer bestätigen · {me.registration.done} von {me.registration.steps} erledigt</T></View>
             <T w="semibold" size={14} color={C.blue}>Weiter</T><Icon name="right" size={18} color={C.blue} />

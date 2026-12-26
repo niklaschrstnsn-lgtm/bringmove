@@ -27,7 +27,8 @@ import { TermsGate } from '@/components/TermsGate';
 import { useWebUpdates } from '@/lib/update';
 import { useLocationSharing } from '@/lib/location';
 import { useEasyLook } from '@/lib/easy';
-import { C } from '@/lib/theme';
+import { useDesign } from '@/lib/design';
+import { ground, isDark } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -36,19 +37,19 @@ function Root() {
   useNotificationToasts();
   useWebUpdates();
   useLocationSharing();
-  const look = useEasyLook();
-  const start = usePathname() === '/';
+  const path = usePathname(), start = path === '/';
+  const look = `${useEasyLook()}-${useDesign(path)}`;
   const [fonts] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold, BricolageGrotesque_700Bold, Montserrat_700Bold });
   const [intro, setIntro] = useState(introNeeded);
   const done = useCallback(() => setIntro(false), []);
   const loaded = ready && fonts;
   useEffect(() => { if (loaded && !intro) SplashScreen.hideAsync().catch(() => {}); }, [loaded, intro]); // ohne Intro blendet sonst niemand das Startbild aus
   if (!loaded) return null; // natives Startbild bleibt sichtbar
-  return <Fragment key={look}>
+  return <><Fragment key={look}>
     <DeskBar />
     {/* eigener Kasten, damit die Leiste am Computer auch über den Sperrseiten stehen bleibt */}
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.page }, animation: Platform.OS === 'web' ? 'none' : 'default' }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: ground(), animation: Platform.OS === 'web' ? 'none' : 'default' }} />
       <GrowHost />
       <CameraHost />
       <AccountHost />
@@ -57,11 +58,13 @@ function Root() {
       <TermsGate />
       <ShopDoor />
     </View>
-    {intro && <Intro onDone={done} />}
-    <StatusBar style={intro ? 'light' : 'dark'} />
+    <StatusBar style={intro || isDark() ? 'light' : 'dark'} />
     {/* Android: die drei Handy-Tasten unten waren weiß auf weiß; hell nur auf der dunklen Startseite */}
-    <NavigationBar style={intro || start ? 'light' : 'dark'} />
-  </Fragment>;
+    <NavigationBar style={intro || start || isDark() ? 'light' : 'dark'} />
+  </Fragment>
+    {/* außerhalb des key: ein Designwechsel in den ersten Sekunden darf das Logo nicht neu starten */}
+    {intro && <Intro onDone={done} />}
+  </>;
 }
 
 export default function Layout() {

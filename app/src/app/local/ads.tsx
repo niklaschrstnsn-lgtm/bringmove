@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Chip, Empty, ErrorText, Field, HeaderSub, LinkBtn, Loading, Screen, Sheet, T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { AdCard } from '@/components/AdSlot';
-import { C, R } from '@/lib/theme';
+import { C, R, live } from '@/lib/theme';
 import { get, post } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { useDesk } from '@/lib/desk';
@@ -21,7 +21,7 @@ const STATE: Record<MyAd['status'], { label: string; tone: 'blue' | 'green' | 'o
   review: { label: 'Wird geprüft', tone: 'orange' }, accepted: { label: 'Bitte bezahlen', tone: 'blue' }, running: { label: 'Läuft', tone: 'green' }, ended: { label: 'Beendet', tone: 'grey' }, rejected: { label: 'Bitte ändern', tone: 'orange' }, cancelled: { label: 'Geschlossen', tone: 'grey' },
 };
 const Line = ({ k, v, bold }: { k: string; v: string; bold?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T color={C.navySoft}>{k}</T><T w={bold ? 'bold' : 'medium'} color={C.navy} selectable style={{ flexShrink: 1, textAlign: 'right' }}>{v}</T></View>;
-const box = { borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 16, gap: 10, backgroundColor: '#fff' } as const;
+const box = live(() => ({ borderWidth: 1, borderColor: C.line, borderRadius: R.card, padding: 16, gap: 10, backgroundColor: C.card }));
 
 function Mine({ a, onAgain }: { a: MyAd; onAgain: (a: MyAd) => void }) {
   const { run, busy, error } = useAction(), [ask, setAsk] = useState(false), st = STATE[a.status];
@@ -46,7 +46,7 @@ function Mine({ a, onAgain }: { a: MyAd; onAgain: (a: MyAd) => void }) {
 
 function Option({ name, text, right, sub, icon, on, off, onPress }: { name: string; text: string; right: string; sub?: string; icon?: 'home' | 'team'; on: boolean; off: boolean; onPress: () => void }) {
   return <Pressable disabled={off} onPress={onPress} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on, disabled: off }} accessibilityLabel={`${name}, ${right}`}
-    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.card, borderWidth: on ? 2 : 1, borderColor: on ? C.blue : C.line, margin: on ? 0 : 1, backgroundColor: on ? C.soft2 : '#fff', opacity: off ? 0.6 : 1 }}>
+    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.card, borderWidth: on ? 2 : 1, borderColor: on ? C.blue : C.line, margin: on ? 0 : 1, backgroundColor: on ? C.soft2 : C.card, opacity: off ? 0.6 : 1 }}>
     {icon && <Icon name={icon} size={24} color={C.blue} />}
     <View style={{ flex: 1 }}><T w="semibold" size={16} color={C.navy}>{name}</T><T size={14} color={C.muted}>{text}</T></View>
     <View style={{ alignItems: 'flex-end' }}><T w="bold" size={17} color={C.navy}>{right}</T>{sub && <T size={13} color={C.muted}>{sub}</T>}</View>

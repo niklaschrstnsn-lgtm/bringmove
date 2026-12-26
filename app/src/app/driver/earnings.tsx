@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { Button, Card, Check, Chip, ErrorText, Field, HeaderSub, Icon, IconFill, Info, Loading, Screen, SectionHeader, Sheet, Soft, T, Thumb } from '@/components/ui';
 import { CountUp, FadeIn, GrowBar } from '@/components/anim';
-import { C, F, R } from '@/lib/theme';
+import { C, F, R, pen, isGlass } from '@/lib/theme';
 import { useAction } from '@/lib/hooks';
 import { api, get, post, type Claim, type ClaimStatus, type Earnings, type Payout } from '@/lib/api';
 import { dmy, isoToDmy, money } from '@/lib/format';
@@ -132,20 +132,20 @@ export default function EarningsScreen() {
     <Screen header={<HeaderSub title="Meine Einnahmen" />} onRefresh={() => q.refetch()}>
       {/* Guthaben */}
       {viaPlatform && <FadeIn>
-        <View style={{ backgroundColor: C.blue, borderRadius: R.card, padding: 20, gap: 6, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: C.fill, borderRadius: R.card, padding: 20, gap: 6, overflow: 'hidden' }}>
           <View style={{ position: 'absolute', right: -40, top: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.08)' }} />
           <View style={{ position: 'absolute', right: 30, bottom: -60, width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.06)' }} />
-          <T size={15} color="#DCE6FF">Verfügbares Guthaben</T>
+          <T size={15} color={pen('#DCE6FF')}>Verfügbares Guthaben</T>
           <CountUp value={e.available} format={money} style={{ fontFamily: F.extrabold, fontSize: 40, color: '#fff', letterSpacing: -1 }} />
-          {e.held > 0 && <T size={13} color="#DCE6FF">{money(e.held)} zurückgehalten wegen offener Klärung</T>}
-          {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color="#DCE6FF">Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
-          {e.inReview > 0 && <T size={13} color="#DCE6FF">{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
-          {e.offsetPending > 0 && <T size={13} color="#DCE6FF">{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
-          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: '#fff', borderRadius: 13, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
-            <T w="semibold" size={17} color={C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
+          {e.held > 0 && <T size={13} color={pen('#DCE6FF')}>{money(e.held)} zurückgehalten wegen offener Klärung</T>}
+          {e.guarded && (e.notPayable ?? 0) > 0 && <T size={13} color={pen('#DCE6FF')}>Testzahlung: {money(e.notPayable ?? 0)} stammen aus Testfahrten oder Lieferfahrten ohne echte Kundenzahlung und sind nicht auszahlbar.</T>}
+          {e.inReview > 0 && <T size={13} color={pen('#DCE6FF')}>{money(e.inReview)} in Prüfung wegen einer Erstattung</T>}
+          {e.offsetPending > 0 && <T size={13} color={pen('#DCE6FF')}>{money(Math.min(e.offsetPending, Math.max(0, e.available)))} werden mit deiner Zustimmung verrechnet</T>}
+          <Pressable accessibilityRole="button" disabled={!canPayout} onPress={() => setConfirm(true)} style={({ pressed }) => [{ marginTop: 10, backgroundColor: isGlass() ? '#FFFFFF' : C.card, borderRadius: 13, paddingVertical: 13, alignItems: 'center', opacity: canPayout ? 1 : 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+            <T w="semibold" size={17} color={isGlass() ? C.navy : C.blue}>{running ? 'Auszahlung läuft …' : 'Jetzt auszahlen'}</T>
           </Pressable>
-          {!e.account ? <T size={13} color="#DCE6FF" center>Verbinde zuerst dein Bankkonto.</T>
-            : !running && e.available < e.minPayout ? <T size={13} color="#DCE6FF" center>Auszahlungen ab {money(e.minPayout)} möglich.</T> : null}
+          {!e.account ? <T size={13} color={pen('#DCE6FF')} center>Verbinde zuerst dein Bankkonto.</T>
+            : !running && e.available < e.minPayout ? <T size={13} color={pen('#DCE6FF')} center>Auszahlungen ab {money(e.minPayout)} möglich.</T> : null}
         </View>
       </FadeIn>}
 
@@ -193,7 +193,7 @@ export default function EarningsScreen() {
             {e.week.days.map((d, i) => (
               <View key={d.date} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
                 <T size={11} color={C.muted} style={{ height: 14 }}>{d.amount ? Math.round(d.amount) + ' €' : ''}</T>
-                <GrowBar ratio={d.amount / max} delay={i * 60} height={110} color={d.date === todayIso ? C.blue : '#8FB0FF'} />
+                <GrowBar ratio={d.amount / max} delay={i * 60} height={110} color={d.date === todayIso ? C.blue : pen('#8FB0FF')} />
                 <T size={12} w={d.date === todayIso ? 'bold' : 'regular'} color={d.date === todayIso ? C.blue : C.muted}>{DAYS[i]}</T>
               </View>
             ))}

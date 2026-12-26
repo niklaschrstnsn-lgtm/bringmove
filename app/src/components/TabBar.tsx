@@ -66,14 +66,14 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
   };
   return (
     <>
-    <View style={{ paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: C.line }}>
+    <View style={{ paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(insets.bottom, 10) + 4, backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line }}>
     {/* am Computer so breit wie der Inhalt (MAX_W), nicht über den ganzen Bildschirm verteilt */}
     <View accessibilityRole="tablist" accessibilityLabel="Hauptnavigation" style={{ flexDirection: 'row', alignItems: 'flex-end', width: '100%', maxWidth: MAX_W, alignSelf: 'center' }}>
       {items.map((it, i) => {
         const on = active === it.name, off = disabled.includes(it.name);
         const color = off ? C.disabled : on ? (community ? CO.blue : C.iconBlue) : C.iconGrey;
         if (i === 2 && community) return <Pressable key={it.name} onPress={() => go(it.name)} accessibilityRole="tab" accessibilityState={{ selected: false }} accessibilityLabel="Anfragen: Transport, Beitrag und mehr" style={{ flex: 1, alignItems: 'center', alignSelf: 'center' }}>
-          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: CO.blue, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={26} color="#fff" strokeWidth={2.4} /></View></Pressable>;
+          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: CO.fill, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={26} color="#fff" strokeWidth={2.4} /></View></Pressable>;
         if (i === 2 && role !== 'shop') {
           const idle = role === 'driver' && midIdle && !on;
           const c = off ? C.disabled : on ? C.iconBlue : idle ? C.greyText : C.iconGrey;
@@ -88,7 +88,7 @@ export function TabBar({ state, navigateToTab, role, disabled = [], midIdle, des
           <Pressable key={it.name} onPress={() => go(it.name)} style={{ flex: 1, alignItems: 'center', gap: 3 }} accessibilityRole="tab" accessibilityLabel={it.name === 'market' ? 'Marktplatz' : `${it.name === 'desk' ? 'Reservierungen' : it.label}${it.badge ? `, ${it.badge} neu` : ''}`} accessibilityState={{ selected: on, disabled: off }} aria-selected={on}>
             <View style={{ height: 28, justifyContent: 'center' }}>
               {on && it.fill === 'team' ? <Glyph name="teamFill" size={22} color={color} /> : on && it.fill === 'home' ? <Glyph name="home" size={25} color={color} /> : on && it.fill ? <IconFill name="user" size={25} color={color} /> : <Icon name={it.icon} size={25} color={color} strokeWidth={1.8} />}
-              {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
+              {it.badge ? <View style={{ position: 'absolute', top: -2, right: -10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.redFill, borderWidth: 2, borderColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><T w="bold" size={10.5} color="#fff" style={{ lineHeight: 12 }}>{it.badge > 99 ? '99+' : it.badge}</T></View> : null}
             </View>
             <T w={on ? 'semibold' : 'medium'} size={slim ? 11 : 12} color={color} numberOfLines={1}>{it.label}</T>
           </Pressable>
@@ -121,7 +121,7 @@ function EasyBar({ state, navigateToTab, unread, bottom }: Pick<Props, 'state' |
       return <Pressable key={it.name} onPress={() => { const r = state.routes.find(x => x.name === it.name); if (r && at !== it.name) navigateToTab(r.key); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={(it.name === 'orders' ? 'Meine Aufträge' : it.label) + (n ? `, ${n} neu` : '')}
         style={{ flexGrow: 1, flexBasis: 'auto', alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 14, backgroundColor: on ? C.soft : 'transparent' }}>
         <View>{it.name === 'index' ? <Glyph name="home" size={27} color={on ? C.green : C.navy} /> : <Icon name={it.icon} size={27} color={on ? C.green : C.navy} strokeWidth={2.1} />}
-          {n ? <View style={{ position: 'absolute', top: -4, right: -12, minWidth: 21, height: 21, borderRadius: 11, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff">{n > 9 ? '9+' : n}</T></View> : null}</View>
+          {n ? <View style={{ position: 'absolute', top: -4, right: -12, minWidth: 21, height: 21, borderRadius: 11, backgroundColor: C.redFill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><T w="bold" size={11} color="#fff">{n > 9 ? '9+' : n}</T></View> : null}</View>
         <T w={on ? 'bold' : 'semibold'} size={narrow ? 12.5 : 14} color={C.navy} numberOfLines={1}>{it.label}</T></Pressable>; })}</View></View>;
 }
 

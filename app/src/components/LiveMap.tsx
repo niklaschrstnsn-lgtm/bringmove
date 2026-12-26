@@ -69,13 +69,13 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         onResponderRelease={endDrag} onResponderTerminate={endDrag}>
         {tiles.map(t => <Image key={`${z}-${t.x}-${t.y}`} source={{ uri: `https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png` }} style={{ position: 'absolute', left: t.x * TILE - left, top: t.y * TILE - top, width: TILE, height: TILE }} />)}
         {!!width && <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }}>
-          {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.blue} strokeOpacity={0.45} strokeWidth={5} strokeDasharray="2 9" strokeLinecap="round" />}
+          {route.length > 1 && <Polyline points={line(route)} fill="none" stroke={C.fill} strokeOpacity={0.45} strokeWidth={5} strokeDasharray="2 9" strokeLinecap="round" />}
           {/* Abholung (grün) und Ziel (dunkelblau, Fahne) */}
           <Circle cx={P.x} cy={P.y} r={9} fill={C.green} stroke="#fff" strokeWidth={3} opacity={target === 'drop' ? 0.85 : 1} />
-          <G x={D.x} y={D.y}><Circle r={12} fill={C.navy} stroke="#fff" strokeWidth={3} /><Path d="M-3 5 V-6 L5 -3 L-3 0" stroke="#fff" strokeWidth={2} fill="#fff" strokeLinejoin="round" /></G>
+          <G x={D.x} y={D.y}><Circle r={12} fill={C.deep} stroke="#fff" strokeWidth={3} /><Path d="M-3 5 V-6 L5 -3 L-3 0" stroke="#fff" strokeWidth={2} fill="#fff" strokeLinejoin="round" /></G>
           {V && <G x={V.x} y={V.y}>
-            <Circle r={22} fill={C.blue} opacity={0.15} />
-            <Circle r={13} fill={C.blue} stroke="#fff" strokeWidth={3} />
+            <Circle r={22} fill={C.fill} opacity={0.15} />
+            <Circle r={13} fill={C.fill} stroke="#fff" strokeWidth={3} />
             {heading != null && <Path d="M0 -9 L5 3 L0 0 L-5 3 Z" fill="#fff" transform={`rotate(${heading})`} />}
           </G>}
         </Svg>}
@@ -90,14 +90,14 @@ export function LiveMap({ pickup, drop, driver, heading, route = [], target = 'd
         {view !== 'all' && <MapPill label="Ganze Strecke" onPress={() => setMode('all')} />}
       </View>
       <Pressable onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} style={{ position: 'absolute', right: 0, top: 0, backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 6, paddingVertical: 2, borderBottomLeftRadius: 6 }} accessibilityRole="link">
-        <T size={10} color={C.muted}>© OpenStreetMap-Mitwirkende</T>
+        <T size={10} color="#535D78">© OpenStreetMap-Mitwirkende</T>
       </Pressable>
     </View>
   );
 }
 const MapBtn = ({ label, text, off, onPress }: { label: string; text: string; off: boolean; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={off} onPress={onPress} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-    <T w="bold" size={22} color={off ? C.line : C.navy}>{text}</T></Pressable>);
+    <T w="bold" size={22} color={off ? C.line : C.deep}>{text}</T></Pressable>);
 const MapPill = ({ label, onPress }: { label: string; onPress: () => void }) => (
   <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: C.line }}>
-    <T w="semibold" size={14} color={C.navy}>{label}</T></Pressable>);
+    <T w="semibold" size={14} color={C.deep}>{label}</T></Pressable>);

@@ -1,10 +1,11 @@
 /* Icons im Lucide-Stil (gleiches Set wie im Prototyp), gerendert mit react-native-svg */
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { C } from '@/lib/theme';
+import { C, inkArt, look } from '@/lib/theme';
 import { useLook } from '@/lib/look';
 
 const P: Record<string, string> = {
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   keyboard: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/>',
   flower: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/>',
   basket: '<path d="m15 11-1 9M19 11l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4M4.5 15.5h15M5 11l4-7M9 11l1 9"/>',
@@ -142,7 +143,7 @@ export function ServerIcon({ name, src, size = 22, color = C.navy }: { name: str
 
 /* Gefüllte Varianten aus den Screens */
 export function IconFill({ name, size = 22, color: own }: { name: 'info' | 'ok' | 'alert' | 'pending' | 'pin' | 'user' | 'star' | 'shield'; size?: number; color?: string }) {
-  const look = useLook(), color = own ?? look.C.blue;
+  const kit = useLook(), color = own ?? kit.C.blue;
   const s = { width: size, height: size, viewBox: '0 0 24 24' };
   switch (name) {
     case 'info': return <Svg {...s}><Circle cx="12" cy="12" r="11" fill={color} /><Path d="M12 11v6M12 7.2v.1" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" /></Svg>;
@@ -198,7 +199,7 @@ export function Glyph({ name, size = 24, color }: { name: IconName | ArtName; si
   const [viewBox, w, src] = ART[name as ArtName], c = color ?? C.iconNavy;
   return (
     <Svg width={size * w} height={size} viewBox={viewBox} fill="none" style={{ flexShrink: 0, marginHorizontal: (size - size * w) / 2 }}>
-      {parse(`art-${name}`, src).map((e, i) => { const a = camel(e.attrs) as any; if (a.fill === '@') a.fill = c; if (a.stroke === '@') a.stroke = c;
+      {parse(`art-${name}-${look()}`, inkArt(src)).map((e, i) => { const a = camel(e.attrs) as any; if (a.fill === '@') a.fill = c; if (a.stroke === '@') a.stroke = c;
         return e.tag === 'path' ? <Path key={i} {...a} /> : e.tag === 'circle' ? <Circle key={i} {...a} /> : <Rect key={i} {...a} />; })}
     </Svg>
   );

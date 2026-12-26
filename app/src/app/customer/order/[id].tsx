@@ -10,7 +10,7 @@ import { TipCard } from '@/components/Tip';
 import { useFees } from '@/lib/fees';
 import { CancelSheet } from '@/components/CancelSheet';
 import { Avatar, Button, Card, Chip, HeaderSub, Icon, Info, LinkBtn, List, Loading, Row, Screen, SectionHeader, Soft, Stars, StatusSteps, T, Task, Thumb } from '@/components/ui';
-import { C } from '@/lib/theme';
+import { C, line } from '@/lib/theme';
 import { useOrder } from '@/lib/hooks';
 import { ago, dmy, firstName, hm, money, rating, carryLong, weightLabel, twoLines } from '@/lib/format';
 import { ItemsList } from '@/components/Items';
@@ -80,7 +80,7 @@ export default function OrderDetail() {
       {o.status === 'in_transit' && o.locationSharing && <LiveBadge />}
       {o.status === 'in_transit' && <Button label="Lieferung verfolgen" onPress={() => router.push(`/customer/track/${o.id}`)} />}
       {!!o.events?.length && <><SectionHeader title="Verlauf" /><Card padded style={{ gap: 14 }}>{o.events.map((e, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.blue, marginTop: 3, borderWidth: 3, borderColor: '#E1E9FD' }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
+        <View key={i} style={{ flexDirection: 'row', gap: 12 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: C.fill, marginTop: 3, borderWidth: 3, borderColor: line('#E1E9FD') }} /><View style={{ flex: 1 }}><T w="bold" size={14.5}>{dmy(e.at)}, {hm(e.at)}</T><T size={14.5}>{e.text}</T></View></View>))}</Card></>}
       {o.status === 'delivered' && o.payment?.status !== 'direct' && !fees.direct && <TipCard o={o} test={o.payment?.test} />}
       {o.status === 'delivered' && !o.myRating && <Button label="Kurier bewerten" onPress={() => router.push(`/customer/rate/${o.id}`)} />}
       {o.status === 'delivered' && <LinkBtn label="Beleg ansehen" onPress={() => router.push(`/receipt/${o.id}`)} />}
