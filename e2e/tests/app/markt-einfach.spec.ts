@@ -4,7 +4,7 @@ import { open, register, verifyCustomer, watchErrors, btn, account, back, email,
 
 const see = (page: Page, text: string | RegExp) => expect(page.getByText(text).filter({ visible: true }).last()).toBeVisible();
 const shot = async (page: Page, name: string) => { if (process.env.EINFACH_BILDER) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.EINFACH_BILDER}/${name}.png` }); } };
-const turnOn = async (page: Page) => { await account(page); await page.getByRole('switch', { name: 'Ansicht Einfach und groß' }).filter({ visible: true }).last().click(); await btn(page, 'Ja, einschalten').click(); await see(page, 'Guten Tag!'); };
+const turnOn = async (page: Page) => { await account(page); await page.getByRole('switch', { name: 'Ansicht Einfach und groß' }).filter({ visible: true }).last().click(); await btn(page, 'Einfache Ansicht einschalten').click(); await see(page, 'Guten Tag!'); };
 /** Inserate direkt in die Demo-Datenbank: 12 Stück, damit „Mehr Artikel zeigen“ erscheint */
 const seed = (page: Page) => page.evaluate(() => {
   const db = (globalThis as any).__BM_DB, t = Date.now();
